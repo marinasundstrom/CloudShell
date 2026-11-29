@@ -15,7 +15,8 @@ public sealed class LocalDockerContainerApplicationRuntimeResourceProvider(
     ResourceGraphModel graph,
     ResourceResolver resolver,
     ILocalDockerContainerApplicationRuntimeBridge runtime,
-    IConfiguration configuration) : IResourceProvider
+    IConfiguration configuration,
+    IContainerHostCommandPlatform? commandPlatform = null) : IResourceProvider
 {
     public string Id => "local-docker-container-application.runtime";
 
@@ -134,7 +135,8 @@ public sealed class LocalDockerContainerApplicationRuntimeResourceProvider(
                 ResourceEndpointNetworkMapping.ForEndpoint(
                     resourceId,
                     endpoint.Name,
-                    $"{protocol}://localhost:{probePort.ToString(CultureInfo.InvariantCulture)}",
+                    (commandPlatform?.CreatePlan(graphResource.EffectiveResourceId).Connectivity ?? ContainerHostConnectivity.Local)
+                        .ServiceUrl(protocol, probePort),
                     ResourceExposureScope.Local,
                     sourceEndpointName: endpoint.Name)
             ],

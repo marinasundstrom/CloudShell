@@ -57,7 +57,8 @@ public sealed class LocalSqlServerDockerRuntimeHandler(
     IHostEnvironment hostEnvironment,
     IConfiguration configuration,
     ILocalSqlServerReadinessProbe readinessProbe,
-    IOptions<LocalSqlServerDockerRuntimeOptions> options) : ISqlServerRuntimeHandler
+    IOptions<LocalSqlServerDockerRuntimeOptions> options,
+    IContainerHostCommandPlatform? commandPlatform = null) : ISqlServerRuntimeHandler
 {
     private const string RuntimeLifecycleFailedDiagnosticCode =
         "application.sqlServer.localDockerRuntimeLifecycleFailed";
@@ -83,6 +84,7 @@ public sealed class LocalSqlServerDockerRuntimeHandler(
             return [];
         }
 
+        var resourceId = resource.EffectiveResourceId;
         try
         {
             switch (operationId.Value)
@@ -92,11 +94,11 @@ public sealed class LocalSqlServerDockerRuntimeHandler(
                     statusByResourceId[resource.EffectiveResourceId] = SqlServerRuntimeStatus.Running;
                     break;
                 case ResourceActionIds.Stop:
-                    await RemoveAsync(definition, cancellationToken);
+                    await RemoveAsync(resourceId, definition, cancellationToken);
                     statusByResourceId[resource.EffectiveResourceId] = SqlServerRuntimeStatus.Stopped;
                     break;
                 case ResourceActionIds.Restart:
-                    await RemoveAsync(definition, cancellationToken);
+                    await RemoveAsync(resourceId, definition, cancellationToken);
                     await StartAsync(resource, definition, cancellationToken);
                     statusByResourceId[resource.EffectiveResourceId] = SqlServerRuntimeStatus.Running;
                     break;
@@ -124,7 +126,9 @@ public sealed class LocalSqlServerDockerRuntimeHandler(
         LocalSqlServerDockerDefinition definition,
         CancellationToken cancellationToken)
     {
-        var status = await docker.RunAsync(
+        var resourceId = resource.EffectiveResourceId;
+        var connectivity = commandPlatform?.CreatePlan(resourceId).Connectivity ?? ContainerHostConnectivity.Local;
+        var status = await docker.ForResource(resourceId).RunAsync(
             ["container", "inspect", "--format", "{{.State.Status}}", definition.ContainerName],
             cancellationToken,
             throwOnError: false);
@@ -136,7 +140,7 @@ public sealed class LocalSqlServerDockerRuntimeHandler(
                 return;
             }
 
-            await docker.RunAsync(["start", definition.ContainerName], cancellationToken);
+            await docker.ForResource(resourceId).RunAsync(["start", definition.ContainerName], cancellationToken);
             await WaitUntilReadyAsync(resource, definition, cancellationToken);
             return;
         }
@@ -145,6 +149,7 @@ public sealed class LocalSqlServerDockerRuntimeHandler(
         Directory.CreateDirectory(volumeMount.SourcePath);
 
         await RunSqlServerContainerAsync(
+            resourceId,
             definition,
             [
                 "run",
@@ -156,7 +161,7 @@ public sealed class LocalSqlServerDockerRuntimeHandler(
                 "-e",
                 $"MSSQL_SA_PASSWORD={ResolveAdministratorPassword(definition)}",
                 "-p",
-                $"127.0.0.1:{ResolveTdsPort(resource).ToString(CultureInfo.InvariantCulture)}:1433",
+                connectivity.FormatPort(ResolveTdsPort(resource), 1433),
                 "-v",
                 $"{volumeMount.SourcePath}:{volumeMount.TargetPath}{(volumeMount.ReadOnly ? ":ro" : string.Empty)}",
                 definition.ContainerImage
@@ -167,11 +172,12 @@ public sealed class LocalSqlServerDockerRuntimeHandler(
     }
 
     private async Task RunSqlServerContainerAsync(
+        string resourceId,
         LocalSqlServerDockerDefinition definition,
         IReadOnlyList<string> arguments,
         CancellationToken cancellationToken)
     {
-        var result = await docker.RunAsync(
+        var result = await docker.ForResource(resourceId).RunAsync(
             arguments,
             cancellationToken,
             throwOnError: false);
@@ -180,11 +186,11 @@ public sealed class LocalSqlServerDockerRuntimeHandler(
             return;
         }
 
-        await RemoveAsync(definition, cancellationToken);
+        await RemoveAsync(resourceId, definition, cancellationToken);
         if (IsTransientMountSourceFailure(result))
         {
             await Task.Delay(500, cancellationToken);
-            result = await docker.RunAsync(
+            result = await docker.ForResource(resourceId).RunAsync(
                 arguments,
                 cancellationToken,
                 throwOnError: false);
@@ -193,11 +199,11 @@ public sealed class LocalSqlServerDockerRuntimeHandler(
                 return;
             }
 
-            await RemoveAsync(definition, cancellationToken);
+            await RemoveAsync(resourceId, definition, cancellationToken);
         }
 
         throw new InvalidOperationException(
-            $"Docker command 'docker {string.Join(' ', arguments)}' failed with exit code {result.ExitCode.ToString(CultureInfo.InvariantCulture)}: {result.Error}");
+            $"Docker container creation failed with exit code {result.ExitCode.ToString(CultureInfo.InvariantCulture)}: {result.Error}");
     }
 
     private static bool IsTransientMountSourceFailure(LocalSqlServerDockerCommandResult result) =>
@@ -287,26 +293,28 @@ public sealed class LocalSqlServerDockerRuntimeHandler(
     }
 
     private async Task RemoveAsync(
+        string resourceId,
         LocalSqlServerDockerDefinition definition,
         CancellationToken cancellationToken)
     {
-        await docker.RunAsync(
+        await docker.ForResource(resourceId).RunAsync(
             ["rm", "-f", definition.ContainerName],
             cancellationToken,
             throwOnError: false,
             commandTimeout: definition.RemoveTimeout);
 
-        await WaitUntilRemovedAsync(definition, cancellationToken);
+        await WaitUntilRemovedAsync(resourceId, definition, cancellationToken);
     }
 
     private async Task WaitUntilRemovedAsync(
+        string resourceId,
         LocalSqlServerDockerDefinition definition,
         CancellationToken cancellationToken)
     {
         var deadline = DateTimeOffset.UtcNow.Add(definition.RemoveTimeout);
         while (true)
         {
-            var inspect = await docker.RunAsync(
+            var inspect = await docker.ForResource(resourceId).RunAsync(
                 ["container", "inspect", "--format", "{{.State.Status}}", definition.ContainerName],
                 cancellationToken,
                 throwOnError: false);
@@ -384,6 +392,8 @@ public sealed class LocalSqlServerDockerRuntimeHandler(
 
 public interface ILocalSqlServerDockerCommandRunner
 {
+    ILocalSqlServerDockerCommandRunner ForResource(string resourceId) => this;
+
     LocalSqlServerDockerCommandResult Run(
         IReadOnlyList<string> arguments,
         bool throwOnError = true);
@@ -396,8 +406,12 @@ public interface ILocalSqlServerDockerCommandRunner
 }
 
 public sealed class ProcessLocalSqlServerDockerCommandRunner(
-    IContainerHostCommandPlatform commandPlatform) : ILocalSqlServerDockerCommandRunner
+    IContainerHostCommandPlatform commandPlatform,
+    string? resourceId = null) : ILocalSqlServerDockerCommandRunner
 {
+    public ILocalSqlServerDockerCommandRunner ForResource(string resourceId) =>
+        new ProcessLocalSqlServerDockerCommandRunner(commandPlatform, resourceId);
+
     public LocalSqlServerDockerCommandResult Run(
         IReadOnlyList<string> arguments,
         bool throwOnError = true) =>
@@ -411,7 +425,7 @@ public sealed class ProcessLocalSqlServerDockerCommandRunner(
         bool throwOnError = true,
         TimeSpan? commandTimeout = null)
     {
-        var plan = commandPlatform.CreatePlan();
+        var plan = resourceId is null ? commandPlatform.CreatePlan() : commandPlatform.CreatePlan(resourceId);
         if (!plan.IsAvailable)
         {
             if (throwOnError)

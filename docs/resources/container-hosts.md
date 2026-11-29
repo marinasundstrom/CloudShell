@@ -4,10 +4,8 @@ Container hosts are placement/control boundaries for container-backed runtime
 work. They are not the user-facing application resource and they are not the
 runtime container instances that implement an app.
 
-Use this feature doc for current generic container-host behavior. Docker-specific
-remote host details remain tracked by the
-[Remote Docker Hosts proposal](../proposals/containers/remote-docker-hosts.md)
-until they become supported product behavior.
+The [Remote Docker Hosts proposal](../proposals/containers/remote-docker-hosts.md)
+tracks Docker host registration, provider-owned persistence, and discovery work.
 
 ## Concepts
 
@@ -48,6 +46,8 @@ Current attributes:
 | `container.host.endpoint` | Non-secret endpoint display/connection value, defaulting to `unix:///var/run/docker.sock`. |
 | `container.registry` | Default registry, defaulting to `docker.io`. |
 | `container.host.default` | Boolean marker for default host selection. |
+| `container.host.serviceHost` | Optional IP address or DNS name for clients of published services. |
+| `container.host.portBindAddress` | Optional IP address on the Docker host on which to publish ports. |
 
 Current capability markers:
 
@@ -80,6 +80,7 @@ resource internals. The descriptor contains:
 - `CredentialsAvailable`
 - non-secret metadata
 - advertised host capabilities
+- optional service hostname and port bind address
 
 `ContainerHostDescriptor` is projected through
 `ResourceOrchestrationDescriptor` using the resource type
@@ -260,6 +261,50 @@ boundary. On macOS, the Podman installer can place the CLI at
 `/opt/podman/bin/podman` without adding it to `PATH`; a host descriptor can use
 `cloudshell.executable` metadata to select that executable explicitly.
 
+### Docker service connectivity
+
+Docker commands and the published services have separate network paths. For
+the implicit host, set `CloudShell:Docker:Endpoint`, `ServiceHost`, and
+`PortBindAddress` under `CloudShell:Docker` in the Control Plane configuration.
+All three are optional. With no endpoint configured, the Docker CLI uses its
+normal environment and active context. CloudShell can infer a service hostname
+from a network endpoint, including an SSH context. Use `ServiceHost` when the
+SSH name is an alias, when the engine sits behind a proxy, or when clients
+reach services through a different route. For a local port forward, set it to
+`localhost`.
+
+Published ports default to `127.0.0.1` on the Docker host. Set
+`PortBindAddress` to the specific host interface reachable from the Control
+Plane for direct remote access. A tunnel can keep the default loopback
+binding. CloudShell leaves firewall rules and routing to the administrator.
+
+An explicit graph host carries its own settings:
+
+```csharp
+var host = resources.AddContainerHost("sql-host")
+    .UseDocker("ssh://docker-host.example.com")
+    .AsDefault(false)
+    .WithServiceHost("sql-host.example.com")
+    .WithPortBindAddress("192.0.2.10");
+
+resources.AddSqlServer("database").UseContainerHost(host);
+```
+
+The container application, SQL Server, and RabbitMQ command runtimes use the
+selected host for lifecycle commands and publication. Clients, readiness
+checks, and endpoint projections for those resources use the effective service
+hostname for loopback or unspecified endpoint requests. An application that
+declares its own non-loopback hostname retains it. Existing containers must
+be recreated to pick up changes to their port bindings. Docker bind mounts
+still refer to paths available to the selected daemon.
+
+Launchers and language SDKs can emit the optional attributes on the existing
+host resource definition. The Control Plane uses the workload's host
+dependency and keeps the authored values in the graph. Endpoint mappings on
+the existing resource API carry client addresses, which allows remote clients
+and UI extensions to use the same addresses. Use non-secret values in host
+attributes and keep credentials in Docker's transport configuration.
+
 ## Runtime Boundaries
 
 Container hosts select where provider-owned runtime work can be materialized.
@@ -327,7 +372,7 @@ on the same resource model shape even if their fluent builder names differ.
 - The generic container-host provider is currently a supporting graph resource
   and descriptor bridge, not a full standalone host runtime implementation.
 - Docker, Podman, and the bounded Apple Container acceptance subset are the
-  concrete command-backed runtime paths. Remote Docker host support remains
+  concrete command-backed runtime paths. Remote Docker host registration and discovery remain
   partially implemented and tracked separately.
 - Apple Container image-backed single-replica lifecycle, state/label/network
   inspection, logs, loopback publication, isolated peer communication, and

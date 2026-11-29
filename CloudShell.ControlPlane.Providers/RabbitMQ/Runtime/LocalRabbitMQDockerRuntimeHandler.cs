@@ -66,7 +66,8 @@ public sealed class LocalRabbitMQDockerRuntimeHandler(
     IHostEnvironment hostEnvironment,
     IConfiguration configuration,
     IOptions<LocalRabbitMQDockerRuntimeOptions> options,
-    IRabbitMQBootstrapCredentialProvider bootstrapCredentials) : IRabbitMQRuntimeHandler
+    IRabbitMQBootstrapCredentialProvider bootstrapCredentials,
+    IContainerHostCommandPlatform? commandPlatform = null) : IRabbitMQRuntimeHandler
 {
     private const string RuntimeLifecycleFailedDiagnosticCode =
         "application.rabbitmq.localDockerRuntimeLifecycleFailed";
@@ -91,6 +92,7 @@ public sealed class LocalRabbitMQDockerRuntimeHandler(
             return [];
         }
 
+        var resourceId = resource.EffectiveResourceId;
         try
         {
             switch (operationId.Value)
@@ -100,12 +102,12 @@ public sealed class LocalRabbitMQDockerRuntimeHandler(
                     statusByResourceId[resource.EffectiveResourceId] = RabbitMQRuntimeStatus.Running;
                     break;
                 case ResourceActionIds.Stop:
-                    await RemoveAsync(definition, cancellationToken);
+                    await RemoveAsync(resourceId, definition, cancellationToken);
                     bootstrapCredentials.Forget(resource.EffectiveResourceId);
                     statusByResourceId[resource.EffectiveResourceId] = RabbitMQRuntimeStatus.Stopped;
                     break;
                 case ResourceActionIds.Restart:
-                    await RemoveAsync(definition, cancellationToken);
+                    await RemoveAsync(resourceId, definition, cancellationToken);
                     bootstrapCredentials.Forget(resource.EffectiveResourceId);
                     await StartAsync(resource, definition, cancellationToken);
                     statusByResourceId[resource.EffectiveResourceId] = RabbitMQRuntimeStatus.Running;
@@ -134,7 +136,9 @@ public sealed class LocalRabbitMQDockerRuntimeHandler(
         LocalRabbitMQDockerDefinition definition,
         CancellationToken cancellationToken)
     {
-        var status = await docker.RunAsync(
+        var resourceId = resource.EffectiveResourceId;
+        var connectivity = commandPlatform?.CreatePlan(resourceId).Connectivity ?? ContainerHostConnectivity.Local;
+        var status = await docker.ForResource(resourceId).RunAsync(
             ["container", "inspect", "--format", "{{.State.Status}}", definition.ContainerName],
             cancellationToken,
             throwOnError: false);
@@ -145,7 +149,7 @@ public sealed class LocalRabbitMQDockerRuntimeHandler(
                 return;
             }
 
-            await docker.RunAsync(["start", definition.ContainerName], cancellationToken);
+            await docker.ForResource(resourceId).RunAsync(["start", definition.ContainerName], cancellationToken);
             return;
         }
 
@@ -179,13 +183,13 @@ public sealed class LocalRabbitMQDockerRuntimeHandler(
         arguments.AddRange(
         [
             "-p",
-            $"127.0.0.1:{ResolveEndpointPort(resource, "amqp", "tcp").ToString(CultureInfo.InvariantCulture)}:5672"
+            connectivity.FormatPort(ResolveEndpointPort(resource, "amqp", "tcp"), 5672)
         ]);
 
         if (TryResolveEndpointPort(resource, "management", "http", out var managementPort))
         {
             arguments.Add("-p");
-            arguments.Add($"127.0.0.1:{managementPort.ToString(CultureInfo.InvariantCulture)}:15672");
+            arguments.Add(connectivity.FormatPort(managementPort, 15672));
         }
 
         var volumeMount = await TryResolveRabbitMQDataMountAsync(resource, cancellationToken);
@@ -198,15 +202,16 @@ public sealed class LocalRabbitMQDockerRuntimeHandler(
 
         arguments.Add(definition.ContainerImage);
 
-        await RunRabbitMQContainerAsync(definition, arguments, cancellationToken);
+        await RunRabbitMQContainerAsync(resourceId, definition, arguments, cancellationToken);
     }
 
     private async Task RunRabbitMQContainerAsync(
+        string resourceId,
         LocalRabbitMQDockerDefinition definition,
         IReadOnlyList<string> arguments,
         CancellationToken cancellationToken)
     {
-        var result = await docker.RunAsync(
+        var result = await docker.ForResource(resourceId).RunAsync(
             arguments,
             cancellationToken,
             throwOnError: false);
@@ -215,11 +220,11 @@ public sealed class LocalRabbitMQDockerRuntimeHandler(
             return;
         }
 
-        await RemoveAsync(definition, cancellationToken);
+        await RemoveAsync(resourceId, definition, cancellationToken);
         if (IsTransientMountSourceFailure(result))
         {
             await Task.Delay(500, cancellationToken);
-            result = await docker.RunAsync(
+            result = await docker.ForResource(resourceId).RunAsync(
                 arguments,
                 cancellationToken,
                 throwOnError: false);
@@ -228,11 +233,11 @@ public sealed class LocalRabbitMQDockerRuntimeHandler(
                 return;
             }
 
-            await RemoveAsync(definition, cancellationToken);
+            await RemoveAsync(resourceId, definition, cancellationToken);
         }
 
         throw new InvalidOperationException(
-            $"Docker command 'docker {string.Join(' ', arguments)}' failed with exit code {result.ExitCode.ToString(CultureInfo.InvariantCulture)}: {result.Error}");
+            $"Docker container creation failed with exit code {result.ExitCode.ToString(CultureInfo.InvariantCulture)}: {result.Error}");
     }
 
     private static bool IsTransientMountSourceFailure(LocalRabbitMQDockerCommandResult result) =>
@@ -333,9 +338,10 @@ public sealed class LocalRabbitMQDockerRuntimeHandler(
     }
 
     private async Task RemoveAsync(
+        string resourceId,
         LocalRabbitMQDockerDefinition definition,
         CancellationToken cancellationToken) =>
-        await docker.RunAsync(
+        await docker.ForResource(resourceId).RunAsync(
             ["rm", "-f", definition.ContainerName],
             cancellationToken,
             throwOnError: false,
@@ -493,6 +499,8 @@ internal static class LocalRabbitMQDockerRuntimeDefinitions
 
 public interface ILocalRabbitMQDockerCommandRunner
 {
+    ILocalRabbitMQDockerCommandRunner ForResource(string resourceId) => this;
+
     LocalRabbitMQDockerCommandResult Run(
         IReadOnlyList<string> arguments,
         bool throwOnError = true);
@@ -505,8 +513,12 @@ public interface ILocalRabbitMQDockerCommandRunner
 }
 
 public sealed class ProcessLocalRabbitMQDockerCommandRunner(
-    IContainerHostCommandPlatform commandPlatform) : ILocalRabbitMQDockerCommandRunner
+    IContainerHostCommandPlatform commandPlatform,
+    string? resourceId = null) : ILocalRabbitMQDockerCommandRunner
 {
+    public ILocalRabbitMQDockerCommandRunner ForResource(string resourceId) =>
+        new ProcessLocalRabbitMQDockerCommandRunner(commandPlatform, resourceId);
+
     public LocalRabbitMQDockerCommandResult Run(
         IReadOnlyList<string> arguments,
         bool throwOnError = true) =>
@@ -520,7 +532,7 @@ public sealed class ProcessLocalRabbitMQDockerCommandRunner(
         bool throwOnError = true,
         TimeSpan? commandTimeout = null)
     {
-        var plan = commandPlatform.CreatePlan();
+        var plan = resourceId is null ? commandPlatform.CreatePlan() : commandPlatform.CreatePlan(resourceId);
         if (!plan.IsAvailable)
         {
             if (throwOnError)

@@ -6,6 +6,8 @@ namespace CloudShell.ControlPlane.Providers;
 
 public interface ILocalContainerApplicationCommandRunner
 {
+    ILocalContainerApplicationCommandRunner ForResource(string resourceId) => this;
+
     LocalContainerApplicationCommandResult Run(
         string fileName,
         IReadOnlyList<string> arguments,
@@ -33,9 +35,13 @@ public sealed record LocalContainerApplicationCommandResult(
 }
 
 public sealed class ProcessLocalContainerApplicationCommandRunner(
-    IContainerHostCommandPlatform containerHostCommandPlatform) :
+    IContainerHostCommandPlatform containerHostCommandPlatform,
+    string? resourceId = null) :
     ILocalContainerApplicationCommandRunner
 {
+    public ILocalContainerApplicationCommandRunner ForResource(string resourceId) =>
+        new ProcessLocalContainerApplicationCommandRunner(containerHostCommandPlatform, resourceId);
+
     public LocalContainerApplicationCommandResult Run(
         string fileName,
         IReadOnlyList<string> arguments,
@@ -147,7 +153,9 @@ public sealed class ProcessLocalContainerApplicationCommandRunner(
         commandPlan = null;
         if (IsContainerRuntimeCommand(fileName))
         {
-            commandPlan = containerHostCommandPlatform.CreatePlan();
+            commandPlan = resourceId is null
+                ? containerHostCommandPlatform.CreatePlan()
+                : containerHostCommandPlatform.CreatePlan(resourceId);
             if (!commandPlan.IsAvailable)
             {
                 if (throwOnError)

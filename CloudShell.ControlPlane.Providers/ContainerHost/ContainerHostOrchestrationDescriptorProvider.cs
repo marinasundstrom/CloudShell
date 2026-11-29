@@ -25,7 +25,9 @@ public sealed class ContainerHostOrchestrationDescriptorProvider : IResourceOrch
             ResolveEndpoint(resource),
             IsDefault: ResolveDefault(resource),
             Registry: ResolveRegistry(resource),
-            Capabilities: ResolveCapabilities(resource));
+            Capabilities: ResolveCapabilities(resource),
+            ServiceHost: NormalizeOptional(GetAttribute(resource, ContainerHostResourceTypeProvider.Attributes.ServiceHost)),
+            PortBindAddress: NormalizeOptional(GetAttribute(resource, ContainerHostResourceTypeProvider.Attributes.PortBindAddress)));
 
         return Task.FromResult(new ResourceOrchestrationDescriptor(
             resource.Id,

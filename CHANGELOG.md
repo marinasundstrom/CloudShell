@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Added independent Docker service hostname and port bind address settings for implicit and explicit hosts. The container application, SQL Server, and RabbitMQ runtimes use the selected host for Docker commands and published endpoints. ApplicationTopology can use a remote SQL Server container through its Docker host settings. See [ADR-20261129-001](ADR.md#adr-20261129-001-separate-docker-service-addresses-from-port-bindings).
+
 - Corrected log, trace, and metric resource selector bindings, included runtime producers in log resource filters, and clarified log loading/empty states and trace empty-state guidance. Replica filters now include parent-owned console sources.
 
 - Resource Templates now uses the reusable Monaco code editor for editable imports and read-only exports, with YAML/JSON highlighting and automatic light/dark themes. Format changes preserve import text; export previews retain their actual serialized format.

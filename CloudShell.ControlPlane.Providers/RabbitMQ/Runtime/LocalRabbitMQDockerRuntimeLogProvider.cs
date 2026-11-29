@@ -98,7 +98,7 @@ public sealed class LocalRabbitMQDockerRuntimeLogProvider(
 
         arguments.Add(definition.ContainerName);
 
-        var result = await docker.RunAsync(
+        var result = await docker.ForResource(resource.Id).RunAsync(
             arguments,
             cancellationToken,
             throwOnError: false);

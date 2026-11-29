@@ -15,7 +15,8 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
     ILocalContainerApplicationCommandRunner commandRunner,
     IOptions<LocalDockerContainerApplicationRuntimeOptions> options,
     IConfiguration configuration,
-    IHostEnvironment? hostEnvironment = null) : ILocalDockerContainerApplicationRuntimeBridge
+    IHostEnvironment? hostEnvironment = null,
+    IContainerHostCommandPlatform? commandPlatform = null) : ILocalDockerContainerApplicationRuntimeBridge
 {
     private const string ReplicaGroupLabel = "cloudshell.replica-group-id";
     private const string RuntimeRevisionLabel = "cloudshell.runtime-revision-id";
@@ -31,9 +32,8 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
     private readonly int _replicaCleanupLimit = Math.Max(
         1,
         configuration.GetValue<int?>("ReplicatedContainerHealth:RuntimeReplicaCleanupLimit") ?? 10);
-    private ContainerApplicationRuntimeStatus? _cachedStatus;
-    private ContainerApplicationRuntimeStatus? _lastStableStatus;
-    private DateTimeOffset _cachedStatusTimestamp;
+    private readonly Dictionary<string, ObservedStatus> _observedStatuses =
+        new(StringComparer.OrdinalIgnoreCase);
 
     public bool CanHandle(GraphResource resource) =>
         TryResolveDefinition(resource, out _);
@@ -70,13 +70,14 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
         }
 
         var now = DateTimeOffset.UtcNow;
+        var resourceId = resource.EffectiveResourceId;
         var statusCacheDuration = definition.StatusCacheDuration ?? _statusCacheDuration;
         lock (_statusGate)
         {
-            if (_cachedStatus is not null &&
-                now - _cachedStatusTimestamp <= statusCacheDuration)
+            if (_observedStatuses.TryGetValue(resourceId, out var cached) &&
+                now - cached.Timestamp <= statusCacheDuration)
             {
-                return _cachedStatus.Value;
+                return cached.Status;
             }
         }
 
@@ -84,17 +85,14 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
         var status = probe.Status;
         lock (_statusGate)
         {
-            if (probe.IsTransient && _lastStableStatus is not null)
+            var lastStable = _observedStatuses.GetValueOrDefault(resourceId)?.LastStable;
+            if (probe.IsTransient && lastStable is { } stable)
             {
-                status = _lastStableStatus.Value;
+                status = stable;
             }
 
-            _cachedStatus = status;
-            _cachedStatusTimestamp = now;
-            if (status != ContainerApplicationRuntimeStatus.Unknown)
-            {
-                _lastStableStatus = status;
-            }
+            _observedStatuses[resourceId] = new(
+                status, now, status == ContainerApplicationRuntimeStatus.Unknown ? lastStable : status);
         }
 
         return status;
@@ -112,12 +110,12 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
 
         lock (_statusGate)
         {
-            if (_cachedStatus is null)
+            if (!_observedStatuses.TryGetValue(resource.EffectiveResourceId, out var cached))
             {
                 return false;
             }
 
-            status = _cachedStatus.Value;
+            status = cached.Status;
             return true;
         }
     }
@@ -133,7 +131,7 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
 
         for (var replica = 1; replica <= replicas; replica++)
         {
-            var result = commandRunner.Run(
+            var result = commandRunner.ForResource(definition.ResourceId).Run(
                 "docker",
                 [
                     "container",
@@ -198,16 +196,16 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
             {
                 case ResourceActionIds.Start:
                     await StartAsync(definition, resource, cancellationToken);
-                    ObserveStatus(ContainerApplicationRuntimeStatus.Running);
+                    ObserveStatus(resource.EffectiveResourceId, ContainerApplicationRuntimeStatus.Running);
                     break;
                 case ResourceActionIds.Stop:
                     await RemoveAsync(definition, resource, cancellationToken);
-                    ObserveStatus(ContainerApplicationRuntimeStatus.Stopped);
+                    ObserveStatus(resource.EffectiveResourceId, ContainerApplicationRuntimeStatus.Stopped);
                     break;
                 case ResourceActionIds.Restart:
                     await RemoveAsync(definition, resource, cancellationToken);
                     await StartAsync(definition, resource, cancellationToken, cleanExistingReplicas: false);
-                    ObserveStatus(ContainerApplicationRuntimeStatus.Running);
+                    ObserveStatus(resource.EffectiveResourceId, ContainerApplicationRuntimeStatus.Running);
                     break;
                 default:
                     throw new NotSupportedException(
@@ -267,7 +265,7 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
                     await RemoveReplicaAsync(definition, replica, cancellationToken);
                 }
 
-                await commandRunner.RunAsync(
+                await commandRunner.ForResource(definition.ResourceId).RunAsync(
                     "docker",
                     CreateRunArguments(definition, resource, image, replica),
                     cancellationToken);
@@ -286,7 +284,7 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
                 await RemoveReplicaAsync(definition, replica.Ordinal, cancellationToken);
             }
 
-            ObserveStatus(ContainerApplicationRuntimeStatus.Running);
+            ObserveStatus(resource.EffectiveResourceId, ContainerApplicationRuntimeStatus.Running);
             return [];
         }
         catch (Exception exception)
@@ -295,16 +293,11 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
         }
     }
 
-    private void ObserveStatus(ContainerApplicationRuntimeStatus status)
+    private void ObserveStatus(string resourceId, ContainerApplicationRuntimeStatus status)
     {
         lock (_statusGate)
         {
-            _cachedStatus = status;
-            _cachedStatusTimestamp = DateTimeOffset.UtcNow;
-            if (status != ContainerApplicationRuntimeStatus.Unknown)
-            {
-                _lastStableStatus = status;
-            }
+            _observedStatuses[resourceId] = new(status, DateTimeOffset.UtcNow, status);
         }
     }
 
@@ -333,7 +326,7 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
                     RuntimeContainerStatus.Missing;
                 if (!IsMaterialized(status))
                 {
-                    await commandRunner.RunAsync(
+                    await commandRunner.ForResource(definition.ResourceId).RunAsync(
                         "docker",
                         CreateRunArguments(definition, resource, image, replica),
                         cancellationToken);
@@ -353,7 +346,7 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
                 await RemoveReplicaAsync(definition, replica.Ordinal, cancellationToken);
             }
 
-            ObserveStatus(ContainerApplicationRuntimeStatus.Running);
+            ObserveStatus(resource.EffectiveResourceId, ContainerApplicationRuntimeStatus.Running);
             return [];
         }
         catch (Exception exception)
@@ -407,7 +400,7 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
                 createWhenMissing: ResolveReplicas(resource) > 1,
                 replicaGroup: replicaGroup,
                 routingBindings: routingBindings);
-            ObserveStatus(ContainerApplicationRuntimeStatus.Running);
+            ObserveStatus(resource.EffectiveResourceId, ContainerApplicationRuntimeStatus.Running);
             return [];
         }
         catch (Exception exception)
@@ -427,7 +420,7 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
         try
         {
             await RemoveIngressAsync(definition, cancellationToken);
-            ObserveStatus(ContainerApplicationRuntimeStatus.Running);
+            ObserveStatus(resource.EffectiveResourceId, ContainerApplicationRuntimeStatus.Running);
             return [];
         }
         catch (Exception exception)
@@ -470,7 +463,7 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
                         $"The local Docker container application runtime does not map graph action '{action.Id}' to an orchestrator service instance operation.");
             }
 
-            ObserveStatus(ContainerApplicationRuntimeStatus.Running);
+            ObserveStatus(resource.EffectiveResourceId, ContainerApplicationRuntimeStatus.Running);
             return [];
         }
         catch (Exception exception)
@@ -539,7 +532,7 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
             await RemoveReplicaAsync(definition, replica, cancellationToken);
         }
 
-        await commandRunner.RunAsync(
+        await commandRunner.ForResource(definition.ResourceId).RunAsync(
             "docker",
             CreateRunArguments(definition, resource, image, replica, replicaGroup),
             cancellationToken);
@@ -618,7 +611,7 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
         CancellationToken cancellationToken,
         string? workingDirectory = null)
     {
-        var result = await commandRunner.RunAsync(
+        var result = await commandRunner.ForResource(definition.ResourceId).RunAsync(
             fileName,
             arguments,
             cancellationToken,
@@ -676,7 +669,7 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
             return;
         }
 
-        await commandRunner.RunAsync(
+        await commandRunner.ForResource(resource.EffectiveResourceId).RunAsync(
             startInfo.FileName,
             startInfo.ArgumentList.ToArray(),
             cancellationToken,
@@ -700,7 +693,7 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
     private Task EnsureContainerNetworkAsync(
         LocalDockerContainerApplicationRuntimeDefinition definition,
         CancellationToken cancellationToken) =>
-        commandRunner.RunAsync(
+        commandRunner.ForResource(definition.ResourceId).RunAsync(
             "docker",
             ["network", "create", definition.ContainerNetworkName],
             cancellationToken,
@@ -709,7 +702,7 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
     private Task RemoveIngressAsync(
         LocalDockerContainerApplicationRuntimeDefinition definition,
         CancellationToken cancellationToken) =>
-        commandRunner.RunAsync(
+        commandRunner.ForResource(definition.ResourceId).RunAsync(
             "docker",
             [
                 "rm",
@@ -734,7 +727,7 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
         LocalDockerContainerApplicationRuntimeDefinition definition,
         int replica,
         CancellationToken cancellationToken) =>
-        commandRunner.RunAsync(
+        commandRunner.ForResource(definition.ResourceId).RunAsync(
             "docker",
             [
                 "rm",
@@ -820,7 +813,7 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
                     endpoint.Port!.Value);
             arguments.Add("-p");
             arguments.Add(
-                $"127.0.0.1:{hostPort.ToString(CultureInfo.InvariantCulture)}:{(endpoint.TargetPort ?? endpoint.Port.Value).ToString(CultureInfo.InvariantCulture)}");
+                GetConnectivity(resource).FormatPort(hostPort, endpoint.TargetPort ?? endpoint.Port.Value));
         }
 
         arguments.Add("-e");
@@ -863,7 +856,7 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
         string labelName,
         CancellationToken cancellationToken)
     {
-        var result = await commandRunner.RunAsync(
+        var result = await commandRunner.ForResource(definition.ResourceId).RunAsync(
             "docker",
             [
                 "container",
@@ -921,7 +914,7 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
 
             if (IsMaterialized(ingressStatus))
             {
-                await commandRunner.RunAsync(
+                await commandRunner.ForResource(definition.ResourceId).RunAsync(
                     "docker",
                     ["start", LocalDockerContainerApplicationRuntimeConventions.CreateIngressContainerName(definition)],
                     cancellationToken);
@@ -950,7 +943,7 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
             "--network",
             definition.ContainerNetworkName,
             "-p",
-            $"127.0.0.1:{hostPort.ToString(CultureInfo.InvariantCulture)}:{hostPort.ToString(CultureInfo.InvariantCulture)}/tcp",
+            $"{GetConnectivity(resource).FormatPort(hostPort, hostPort)}/tcp",
             "-v",
             $"{Path.GetFullPath(definition.ResolveIngressConfigurationDirectory(hostEnvironment))}:/etc/traefik/dynamic:ro",
             FirstNonEmpty(configuration["ReplicatedContainerHealth:RuntimeIngressImage"], definition.IngressImage)!,
@@ -959,7 +952,7 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
             $"--entrypoints.http.address=:{hostPort.ToString(CultureInfo.InvariantCulture)}"
         };
 
-        await commandRunner.RunAsync(
+        await commandRunner.ForResource(definition.ResourceId).RunAsync(
             "docker",
             arguments,
             cancellationToken);
@@ -989,7 +982,7 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
         string containerName,
         CancellationToken cancellationToken)
     {
-        var result = await commandRunner.RunAsync(
+        var result = await commandRunner.ForResource(definition.ResourceId).RunAsync(
             "docker",
             [
                 "container",
@@ -1244,6 +1237,9 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
         ResolveReplicas(resource) > 1 &&
         TryResolveHttpEndpoint(resource, [], out _);
 
+    private ContainerHostConnectivity GetConnectivity(GraphResource resource) =>
+        commandPlatform?.CreatePlan(resource.EffectiveResourceId).Connectivity ?? ContainerHostConnectivity.Local;
+
     private LocalDockerContainerApplicationRuntimeDefinition ResolveDefinition(GraphResource resource) =>
         TryResolveDefinition(resource, out var definition)
             ? definition
@@ -1430,6 +1426,11 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
             "localDockerContainerApplication.runtimeFailed",
             $"Local Docker container app runtime failed while {operationDescription} for '{resource.EffectiveResourceId}': {exception.Message}",
             resource.EffectiveResourceId);
+
+    private sealed record ObservedStatus(
+        ContainerApplicationRuntimeStatus Status,
+        DateTimeOffset Timestamp,
+        ContainerApplicationRuntimeStatus? LastStable);
 
     private sealed record RuntimeStatusProbeResult(
         ContainerApplicationRuntimeStatus Status,

@@ -17,6 +17,12 @@ public sealed class ContainerHostResourceDefinitionBuilder(string name) :
     public ContainerHostResourceDefinitionBuilder WithEndpoint(string endpoint) =>
         SetScalarAttribute(ContainerHostResourceTypeProvider.Attributes.Endpoint, endpoint);
 
+    public ContainerHostResourceDefinitionBuilder WithServiceHost(string hostname) =>
+        SetScalarAttribute(ContainerHostResourceTypeProvider.Attributes.ServiceHost, hostname);
+
+    public ContainerHostResourceDefinitionBuilder WithPortBindAddress(string address) =>
+        SetScalarAttribute(ContainerHostResourceTypeProvider.Attributes.PortBindAddress, address);
+
     public ContainerHostResourceDefinitionBuilder WithRegistry(string registry) =>
         SetScalarAttribute(ContainerHostResourceTypeProvider.Attributes.Registry, registry);
 

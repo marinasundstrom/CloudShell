@@ -2,7 +2,8 @@
 
 ## Status
 
-Partially implemented.
+Partially implemented. See [Docker service connectivity](../../resources/container-hosts.md#docker-service-connectivity)
+for the implemented command runtime, address resolution, and port binding contract.
 
 The host model, remote endpoint concepts, and provider-owned configuration path
 are in place, but the remaining work is concentrated in the registration UI,

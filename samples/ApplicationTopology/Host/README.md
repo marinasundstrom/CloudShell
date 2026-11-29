@@ -17,6 +17,31 @@ Open Resource Manager at:
 http://localhost:5104/resources
 ```
 
+## SQL Server on a remote Docker host
+
+When the sample runs in a VM and Docker uses an SSH context on the host
+machine, set the client hostname and Docker bind address in the sample host
+environment. For example:
+
+```bash
+CloudShell__Docker__ServiceHost=sql-host.example.com \
+CloudShell__Docker__PortBindAddress=192.0.2.10 \
+dotnet run --project samples/ApplicationTopology/Host -- --urls http://localhost:5104
+```
+
+Use the hostname or address reachable from the VM and the corresponding
+interface IP on the Docker host. The Docker CLI uses its active context unless
+`CloudShell__Docker__Endpoint` selects another engine. SQL data still uses a
+bind mount. If needed, set `ApplicationTopology__SqlServer__DataPath` to an
+absolute path that the Docker host can mount and the SQL Server container can
+write to. Stop and start the SQL Server resource to recreate any container
+that was published with the previous binding.
+
+To exercise a dedicated graph host, set
+`ApplicationTopology__SqlServer__ContainerHost__Endpoint` (for example
+`ssh://docker-host.example.com`) and set `ServiceHost` and
+`PortBindAddress` in that same section. See [Container Hosts](../../../docs/resources/container-hosts.md#docker-service-connectivity).
+
 ## Declared Resources
 
 The host declares these Resource Definitions-backed resources:

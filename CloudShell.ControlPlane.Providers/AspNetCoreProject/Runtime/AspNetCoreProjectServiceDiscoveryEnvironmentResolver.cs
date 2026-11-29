@@ -1,7 +1,8 @@
 namespace CloudShell.ControlPlane.Providers;
 
 public sealed class AspNetCoreProjectServiceDiscoveryEnvironmentResolver(
-    ResourceGraphModel? graphModel = null) : IAspNetCoreProjectRuntimeEnvironmentProvider
+    ResourceGraphModel? graphModel = null,
+    IContainerHostCommandPlatform? commandPlatform = null) : IAspNetCoreProjectRuntimeEnvironmentProvider
 {
     private readonly ResourceGraphModel? _graphModel = graphModel;
 
@@ -38,15 +39,16 @@ public sealed class AspNetCoreProjectServiceDiscoveryEnvironmentResolver(
         return variables;
     }
 
-    private static void AddServiceDiscoveryVariables(
+    private void AddServiceDiscoveryVariables(
         ResourceState resource,
         Dictionary<string, string> variables)
     {
         var endpointRequests = GetEndpointRequests(resource);
 
+        var connectivity = ContainerHostConnectivity.ForServiceDiscovery(resource, commandPlatform);
         foreach (var endpoint in endpointRequests)
         {
-            var address = CreateEndpointAddress(endpoint);
+            var address = CreateEndpointAddress(endpoint, connectivity);
             if (address is null)
             {
                 continue;
@@ -264,7 +266,9 @@ public sealed class AspNetCoreProjectServiceDiscoveryEnvironmentResolver(
         return keys.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
-    private static string? CreateEndpointAddress(NetworkingEndpointRequestValue endpoint)
+    private static string? CreateEndpointAddress(
+        NetworkingEndpointRequestValue endpoint,
+        ContainerHostConnectivity connectivity)
     {
         if (string.IsNullOrWhiteSpace(endpoint.Protocol) ||
             endpoint.Port is not > 0)
@@ -272,12 +276,13 @@ public sealed class AspNetCoreProjectServiceDiscoveryEnvironmentResolver(
             return null;
         }
 
-        var host = FirstNonEmpty(endpoint.Host, endpoint.IpAddress);
+        var host = connectivity.ResolveServiceHost(FirstNonEmpty(endpoint.Host, endpoint.IpAddress));
         if (host is null)
         {
             return null;
         }
 
+        host = ContainerHostConnectivity.FormatHost(host);
         var protocol = endpoint.Protocol.Trim().ToLowerInvariant();
         return protocol is "http" or "https"
             ? $"{protocol}://{host}:{endpoint.Port.Value}"

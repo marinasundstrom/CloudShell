@@ -6,7 +6,8 @@ using Microsoft.Extensions.Configuration;
 namespace CloudShell.ControlPlane.Providers;
 
 public sealed class ResourceModelSqlDatabaseCreationHandler(
-    IConfiguration configuration) : ISqlDatabaseCreationHandler
+    IConfiguration configuration,
+    IContainerHostCommandPlatform? commandPlatform = null) : ISqlDatabaseCreationHandler
 {
     private readonly IConfiguration _configuration =
         configuration ?? throw new ArgumentNullException(nameof(configuration));
@@ -47,7 +48,8 @@ public sealed class ResourceModelSqlDatabaseCreationHandler(
                     context.Server,
                     _configuration,
                     "master",
-                    out var connectionString))
+                    out var connectionString,
+                    commandPlatform))
             {
                 return
                 [

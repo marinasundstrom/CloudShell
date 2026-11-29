@@ -80,6 +80,7 @@ var frontendProjectPath = Path.Combine(
 var sqlPassword = builder.Configuration["ApplicationTopology:SqlServer:Password"]
     ?? SqlServerResourceDefaults.AdministratorPassword;
 var sqlPort = builder.Configuration.GetValue("ApplicationTopology:SqlServer:Port", 14334);
+var sqlDockerHost = builder.Configuration.GetSection("ApplicationTopology:SqlServer:ContainerHost");
 const string sqlServerResourceId = "application.sql-server:application-topology-sql-server";
 const string sqlServerContainerName = "cloudshell-application-topology-sql-server";
 const string identityProviderId = "identity:development";
@@ -121,14 +122,27 @@ var cloudShell = builder.AddCloudShellControlPlaneApplication(
             var sqlVolumeResource = resources
                 .AddVolume(
                     "application-topology-sql-data",
-                    path: "./Data/storage/sql-server")
+                    path: builder.Configuration["ApplicationTopology:SqlServer:DataPath"] ??
+                        "./Data/storage/sql-server")
                 .WithDisplayName("SQL Data")
                 .WithResourceGroup(resourceGroup)
                 .WithAutoStart(false);
-            var containerHostResource = resources
-                .GetContainerHost()
-                .WithResourceGroup(resourceGroup)
-                .WithAutoStart(false);
+            var containerHostResource = string.IsNullOrWhiteSpace(sqlDockerHost["Endpoint"])
+                ? resources.GetContainerHost()
+                : resources.AddContainerHost("application-topology-docker")
+                    .UseDocker(sqlDockerHost["Endpoint"]!)
+                    .AsDefault(false);
+            containerHostResource.WithResourceGroup(resourceGroup).WithAutoStart(false);
+            if (sqlDockerHost["ServiceHost"] is { Length: > 0 } serviceHost)
+            {
+                containerHostResource.WithServiceHost(serviceHost);
+            }
+
+            if (sqlDockerHost["PortBindAddress"] is { Length: > 0 } bindAddress)
+            {
+                containerHostResource.WithPortBindAddress(bindAddress);
+            }
+
             var sqlServerResource = resources
                 .AddSqlServer("application-topology-sql-server")
                 .WithDisplayName("SQL Server")

@@ -9,6 +9,16 @@ Decision IDs are stable enough to reference from changelog entries and related
 docs. When an implementation change follows a decision, the changelog should
 link to the decision so the dependency is visible.
 
+## 2026-11-29
+
+### ADR-20261129-001: Separate Docker service addresses from port bindings
+
+The selected host controls Docker command transport. Its service hostname and
+publish address are independent settings so that direct connections and tunnels
+can use the same resource templates. Network endpoints may supply a hostname
+default. Publication stays on loopback until an administrator or host author
+chooses another interface. See [Container Hosts](docs/resources/container-hosts.md#docker-service-connectivity).
+
 ## 2026-11-26
 
 ### ADR-20261126-004: Provider-composed registration wizards and transient drafts
