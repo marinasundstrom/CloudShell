@@ -49,9 +49,12 @@ else if (ShowHeading)
                     @L["Clear trace filter"]
                 </FluentButton>
             }
-            <FluentButton Appearance="Appearance.Neutral" OnClick="ShowAllResources">
-                @L["All trace resources"]
-            </FluentButton>
+            @if (!allSourcesSelected)
+            {
+                <FluentButton Appearance="Appearance.Neutral" OnClick="ShowAllResources">
+                    @L["All trace resources"]
+                </FluentButton>
+            }
             <FluentButton Appearance="Appearance.Neutral" Class="mobile-icon-only"
                           IconStart="@(new Icons.Regular.Size20.ArrowSync())"
                           Title="@L["Refresh"]" aria-label="@L["Refresh"]"
@@ -111,7 +114,7 @@ else if (ShowHeading)
                             <ResourceSourceSelect Id="trace-source-filter"
                                                   Label="@L["Trace source"]"
                                                   Resources="resources"
-                                                  SelectedResourceId="selected?.Id"
+                                                  SelectedResourceId="@selected?.Id"
                                                   SelectedResourceIdChanged="SelectResource"
                                                   AllOptionLabel="@(Inline ? null : L["All sources"].Value)"
                                                   ResourceLabel="GetResourceLabel" />
@@ -187,7 +190,9 @@ else if (ShowHeading)
             @if (spans.Count == 0)
             {
                 <EmptyState Title="@L["No spans received"].Value"
-                            Message="@L["Start this resource and send traffic through it. Spans are retained only while CloudShell is running."].Value"
+                            Message="@(selected is null
+                                ? L["Send traffic to a resource configured to export traces. Select a source to inspect its telemetry configuration."].Value
+                                : L["Start this resource and send traffic through it to receive spans."].Value)"
                             Compact="true" />
             }
             else
@@ -598,9 +603,6 @@ else if (ShowHeading)
             IsRefreshingSpans = false;
         }
     }
-
-    private void SelectResource(ChangeEventArgs args) =>
-        SelectResource(args.Value?.ToString());
 
     private void SelectResource(string? resourceId)
     {

@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Corrected log, trace, and metric resource selector bindings, included runtime producers in log resource filters, and clarified log loading/empty states and trace empty-state guidance. Replica filters now include parent-owned console sources.
+
 - Resource Templates now uses the reusable Monaco code editor for editable imports and read-only exports, with YAML/JSON highlighting and automatic light/dark themes. Format changes preserve import text; export previews retain their actual serialized format.
 
 - Added provider-owned Configuration Store and Secrets Vault creation wizards with required service endpoints, deferred optional groups, review, and tab-local draft restoration; creation uses existing resource template contracts and leaves resources stopped.

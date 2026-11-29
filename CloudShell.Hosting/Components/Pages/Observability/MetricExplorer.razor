@@ -87,7 +87,7 @@ else if (ShowHeading)
                             <ResourceSourceSelect Id="metric-source-filter"
                                                   Label="@L["Metric source"]"
                                                   Resources="resources"
-                                                  SelectedResourceId="selected.Id"
+                                                  SelectedResourceId="@selected.Id"
                                                   SelectedResourceIdChanged="SelectResource"
                                                   ResourceLabel="GetResourceLabel" />
                         }
@@ -452,9 +452,6 @@ else if (ShowHeading)
             IsRefreshingPoints = false;
         }
     }
-
-    private void SelectResource(ChangeEventArgs args) =>
-        SelectResource(args.Value?.ToString());
 
     private void SelectResource(string? resourceId)
     {

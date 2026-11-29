@@ -1,7 +1,7 @@
 {
   "name": "@cloudshell/local-development",
-  "version": "0.0.0-poc",
-  "description": "Experimental TypeScript launcher integration proof of concept for CloudShell.",
+  "version": "0.0.0-preview",
+  "description": "Experimental TypeScript launcher integration for CloudShell.",
   "type": "module",
   "private": true,
   "main": "./dist/index.js",

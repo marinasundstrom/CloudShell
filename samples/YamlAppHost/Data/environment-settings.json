@@ -1,0 +1,14 @@
+{
+  "users": {
+    "local": {
+      "shell.navigation.collapsed": {
+        "value": "true",
+        "updatedAt": "2026-08-13T21:32:11.096774+00:00"
+      },
+      "shell.theme": {
+        "value": "System",
+        "updatedAt": "2026-08-13T21:32:18.169414+00:00"
+      }
+    }
+  }
+}

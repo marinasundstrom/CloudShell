@@ -1,0 +1,17 @@
+﻿http:
+  routers:
+    cloudshell-loadbalancer-public-route-secure-cloudshell-local-application-container-app-web-80:
+      entryPoints: ["https"]
+      rule: "Host(`secure.cloudshell.local`)"
+      service: "cloudshell-loadbalancer-public-route-secure-cloudshell-local-application-container-app-web-80"
+      tls: {}
+  services:
+    cloudshell-loadbalancer-public-route-secure-cloudshell-local-application-container-app-web-80:
+      loadBalancer:
+        servers:
+          - url: "http://cloudshell-application-container-app-web:80"
+
+tls:
+  certificates:
+    - certFile: "/Users/robert/Projects/CloudShell/samples/CertificateLoadBalancer/Data/traefik/certificates/cloudshell-loadbalancer-public-https.crt"
+      keyFile: "/Users/robert/Projects/CloudShell/samples/CertificateLoadBalancer/Data/traefik/certificates/cloudshell-loadbalancer-public-https.key"

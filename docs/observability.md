@@ -239,3 +239,11 @@ and [Resource identity and permissions](resource-identity-and-permissions.md).
   proven.
 
 Lifecycle cancellation emits `event.lifecycle.start.cancelled`, `stop.cancelled`, `pause.cancelled`, or `restart.cancelled` under the same `event.lifecycle` prefix. These informational outcomes replace the matching in-progress operation notification using the existing correlation key; they are neither successful completion nor failure. Providers signal cancellation with `OperationCanceledException`. This reports the outcome of a supported cancellation, and does not imply every provider can abort startup.
+
+### Explorer resource selection
+
+The log explorer resource filter includes both a log source owner and its runtime
+producer. Selecting a replica therefore includes its console logs even when the
+parent application owns the source. Selecting the parent continues to include
+its owned replica sources. Resource selectors reflect the current route, including
+direct links and browser history navigation.

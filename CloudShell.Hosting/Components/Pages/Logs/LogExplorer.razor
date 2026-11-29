@@ -61,7 +61,12 @@ else if (ShowHeading)
 
 <section class="trace-workspace">
     <div class="log-viewer @(UsePanel ? "panel" : null)">
-        @if (selectionIssue is not null)
+        @if (!HasLoadedSources)
+        {
+            <EmptyState Title="@L["Loading log sources"].Value"
+                        Message="@L["Finding available logs for this view."].Value" />
+        }
+        else if (selectionIssue is not null)
         {
             <EmptyState Title="@selectionIssue.Title" Message="@selectionIssue.Message">
                 <FluentAnchor Appearance="Appearance.Neutral" Href="@selectionIssue.RecoveryHref">
@@ -71,8 +76,8 @@ else if (ShowHeading)
         }
         else if (selected is null)
         {
-            <EmptyState Title="@L["No log selected"].Value"
-                        Message="@L["Select a log source to inspect recent entries."].Value" />
+            <EmptyState Title="@L["No log sources available"].Value"
+                        Message="@L["No logs are registered for this view. Refresh after starting a resource that provides logs."].Value" />
         }
         else
         {
@@ -102,7 +107,7 @@ else if (ShowHeading)
                             <ResourceSourceSelect Id="log-resource-filter"
                                                   Label="@L["Resource"]"
                                                   Options="LogResourceFilters"
-                                                  SelectedResourceId="selectedResourceFilterId"
+                                                  SelectedResourceId="@selectedResourceFilterId"
                                                   SelectedResourceIdChanged="SelectResourceFilter"
                                                   AllOptionLabel="@L["All resources"].Value" />
                         }
@@ -200,7 +205,7 @@ else if (ShowHeading)
                             <ResourceSourceSelect Id="log-resource-filter"
                                                   Label="@L["Resource"]"
                                                   Options="LogResourceFilters"
-                                                  SelectedResourceId="selectedResourceFilterId"
+                                                  SelectedResourceId="@selectedResourceFilterId"
                                                   SelectedResourceIdChanged="SelectResourceFilter"
                                                   AllOptionLabel="@L["All resources"].Value" />
                         }
@@ -393,10 +398,13 @@ else if (ShowHeading)
     private const int MaxWindowEntries = 500;
     private const int MaxScrollToLatestAttempts = 8;
 
+    private bool HasLoadedSources;
+
     protected override async Task OnParametersSetAsync()
     {
         DisplaySelection = await DisplaySettings.GetAsync();
         await LoadVisibleLogsAsync();
+        HasLoadedSources = true;
         if (Inline && !IsDisposed)
         {
             await InvokeAsync(StateHasChanged);
@@ -672,12 +680,8 @@ else if (ShowHeading)
         }
 
         var allLogSources = await LogManager.ListLogSourcesAsync();
-        var resourceIds = allLogSources
-            .Select(log => log.ResourceId)
-            .Where(resourceId => !string.IsNullOrWhiteSpace(resourceId))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-        IReadOnlyList<Resource> resources = resourceIds.Length == 0 &&
+        var resourceIds = LogSourceResourceFilter.GetResourceIds(allLogSources);
+        IReadOnlyList<Resource> resources = resourceIds.Count == 0 &&
             string.IsNullOrWhiteSpace(ResourceId)
             ? []
             : await ResourceManager.ListResourcesAsync();
@@ -689,7 +693,7 @@ else if (ShowHeading)
                 resourceId!,
                 resourcesById.TryGetValue(resourceId!, out var resource)
                     ? GetResourceLabel(resource)
-                    : allLogSources.First(log => string.Equals(log.ResourceId, resourceId, StringComparison.OrdinalIgnoreCase)).SourceName))
+                    : allLogSources.First(log => LogSourceResourceFilter.Matches(log, resourceId!)).SourceName))
             .OrderBy(option => option.Name, StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
@@ -701,7 +705,7 @@ else if (ShowHeading)
         VisibleLogSources = selectedResourceFilterId is null
             ? allLogSources
             : allLogSources
-                .Where(log => string.Equals(log.ResourceId, selectedResourceFilterId, StringComparison.OrdinalIgnoreCase))
+                .Where(log => LogSourceResourceFilter.Matches(log, selectedResourceFilterId))
                 .ToArray();
     }
 
@@ -830,7 +834,14 @@ else if (ShowHeading)
             return $"{log.Name} / {log.Provider} / {log.SourceKind}";
         }
 
-        return $"{log.Name} / {log.Provider} / {FormatLogSourceKind(log.Kind)} / {FormatLogFormat(log.Format)} / {FormatAvailability(log.Availability)}";
+        return string.Join(" · ", new[]
+        {
+            log.Name,
+            log.Provider,
+            FormatLogSourceKind(log.Kind),
+            FormatLogFormat(log.Format),
+            FormatAvailability(log.Availability)
+        }.Where(value => !string.IsNullOrWhiteSpace(value)).Distinct(StringComparer.OrdinalIgnoreCase));
     }
 
     private string GetLogSourceLabel(LogSource log) =>
