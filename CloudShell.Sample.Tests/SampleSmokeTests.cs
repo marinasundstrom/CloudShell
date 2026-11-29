@@ -380,6 +380,13 @@ public sealed class SampleSmokeTests
 
         try
         {
+            if (projectPath.Contains("/RabbitMQMessaging/", StringComparison.Ordinal))
+            {
+                using var discovery = JsonDocument.Parse(
+                    await host.GetStringAsync("/.well-known/openid-configuration"));
+                Assert.Equal($"http://127.0.0.1:{port}", discovery.RootElement.GetProperty("issuer").GetString());
+            }
+
             var isSplitControlPlane = projectPath.Contains(
                 "/SplitHosting/ControlPlane/",
                 StringComparison.OrdinalIgnoreCase);

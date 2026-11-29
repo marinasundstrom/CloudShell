@@ -346,6 +346,16 @@ durability, auto-delete/internal flags, queue state, message counts, consumer
 counts, and binding source/destination relationships without creating
 CloudShell child resources for those broker objects.
 
+The dashboard and topology readers resolve the broker's private resource graph
+configuration inside the Control Plane. Both `.WithUser(username, password)`
+and `.WithCloudShellManagedUser()` supply management credentials through the
+same provider boundary. Public resource attributes and API responses omit the
+password; UI extensions must never recover credentials from those projections.
+Host management-access settings remain the fallback for brokers without a
+declared user. Authentication failures return an unavailable view result.
+The readers do not require CloudShell workload grants merely to authenticate
+to a broker with a conventional management user.
+
 The Broker and Topology tabs are intentionally not a RabbitMQ-native
 administration console. They do not create, update, or delete queues,
 exchanges, bindings, users, virtual hosts, policies, or cluster state.

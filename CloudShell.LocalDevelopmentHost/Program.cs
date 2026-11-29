@@ -294,7 +294,6 @@ static string ResolveLocalDevelopmentControlPlaneEndpoint(
     IConfiguration configuration)
 {
     var configuredEndpoint =
-        configuration["CloudShell:Launcher:ControlPlaneUrl"] ??
         configuration["CloudShell:ControlPlane:BaseAddress"] ??
         configuration["CloudShell:PublicEndpoint"];
     if (!string.IsNullOrWhiteSpace(configuredEndpoint))
@@ -315,7 +314,8 @@ static string ResolveLocalDevelopmentControlPlaneEndpoint(
         return aspNetCoreUrlsEndpoint;
     }
 
-    return "http://127.0.0.1:5112";
+    return configuration["CloudShell:Launcher:ControlPlaneUrl"]?.Trim().TrimEnd('/')
+        ?? "http://127.0.0.1:5112";
 }
 
 static string CreateDevelopmentSigningKeyPem()

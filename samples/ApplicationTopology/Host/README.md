@@ -5,7 +5,16 @@ model topology for an ASP.NET Core frontend, ASP.NET Core API, Configuration
 Store, Secrets Vault, SQL Server, SQL database, storage, volume, host
 configuration source, and local DNS name mapping.
 
-Run the sample:
+## Prerequisites and startup
+
+Use the .NET SDK selected by the repository `global.json`, a running Docker
+engine (`docker info`), and available ports 5104 (CloudShell), 5218 (frontend),
+21422 (API), 14334 (SQL Server), 5139 (settings), and 6139 (secrets).
+SQL Server requires an engine capable of running its Linux amd64 image; on
+Apple Silicon enable amd64 emulation in Docker Desktop.
+
+Run from the repository root. `dotnet run` restores/builds the host; starting
+resources builds the child projects. No credential edits are needed:
 
 ```bash
 dotnet run --project samples/ApplicationTopology/Host -- --urls http://localhost:5104
@@ -16,6 +25,33 @@ Open Resource Manager at:
 ```text
 http://localhost:5104/resources
 ```
+
+The workload resources initially remain stopped. In Resource Manager, start
+**Frontend** with automatic dependency startup enabled. This starts SQL Server,
+the database, settings, secrets, and API before the frontend. The first SQL
+Server start may take several minutes while Docker downloads the image.
+
+Verify the running workload:
+
+```bash
+curl --fail http://localhost:21422/settings
+curl --fail http://localhost:21422/message
+curl --fail http://localhost:21422/database
+curl --fail http://localhost:5218/upstream
+```
+
+The database response proves SQL access; `/upstream` proves frontend-to-API
+service discovery. Inspect Logs, Traces, and Metrics on the application
+resources. Stop Frontend and API before their backing services, or use Ctrl+C
+for graceful host shutdown. Data under `Host/Data/` survives shutdown.
+
+Local DNS reconciliation is optional. To inspect its output without changing
+the system hosts file, set `CLOUDSHELL_LOCAL_HOSTS_FILE` to an absolute writable
+scratch file before launching. A scratch file does not make the DNS name
+resolvable; use the localhost URL above.
+
+This remains a custom host sample because it configures seeded settings and
+secrets services, the development identity authority, and SQL runtime options.
 
 ## SQL Server on a remote Docker host
 
@@ -46,7 +82,7 @@ To exercise a dedicated graph host, set
 
 The host declares these Resource Definitions-backed resources:
 
-- `cloudshell.storage:application-topology-local`
+- The implicit default storage and container host resources
 - `cloudshell.volume:application-topology-sql-data`
 - `application.sql-server:application-topology-sql-server`
 - `application.sql-database:application-topology-db`
@@ -56,10 +92,6 @@ The host declares these Resource Definitions-backed resources:
 - `application.dotnet-app:application-topology-api`
 - `application.dotnet-app:application-topology-frontend`
 - `cloudshell.dnsZone:application-topology-local`
-
-The old application, configuration, secrets, storage, volume, and SQL resource
-records are no longer declared by this sample. The old side-by-side comparison
-setting has been removed.
 
 The frontend references the API through `project.references` and service
 discovery. The API references the Configuration Store, Secrets Vault, and SQL

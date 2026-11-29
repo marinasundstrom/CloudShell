@@ -79,7 +79,17 @@ Do not copy those settings into a shared or production environment.
   container build includes both.
 - `curl` for the walkthrough.
 
-### Install the Raven SDK
+The normal container walkthrough needs no host Raven, Java, or Maven install.
+The following toolchain setup is only for direct builds and editor tooling.
+The helper restores/builds the .NET launcher and host and builds both
+workload images automatically. No credential or configuration edits are needed.
+
+The current sample uses `host.docker.internal` to reach RabbitMQ's published
+port. Use Docker Desktop or a Docker engine configured to resolve that name
+to the host gateway. A remote Docker engine requires corresponding reachable
+addresses and bind-mount paths; the defaults assume local Docker.
+
+### Optional: install the Raven SDK
 
 The Raven container project pins `Raven.Sdk.Web/0.1.6`, so Docker and
 `dotnet build` restore the compiler SDK from NuGet. Install the matching Raven
@@ -144,6 +154,22 @@ then builds the Raven and Java application images. Open these endpoints:
 RabbitMQ's local-only sample login is `myservicebus` /
 `local-development-only`.
 
+CloudShell's RabbitMQ Dashboard, Broker, Broker status, and Topology views use
+the declared username/password automatically. MyServiceBus uses ordinary RabbitMQ AMQP
+username/password authentication here; it does not require a separate broker
+authentication scheme. CloudShell-managed bootstrap users and identity-granted
+workload credentials are demonstrated by [RabbitMQMessaging](../RabbitMQMessaging/README.md).
+
+If management access is rejected after changing `.WithUser(...)`, remember
+that RabbitMQ initializes its default user only when its data directory is
+empty. Update the existing broker user or, for disposable sample data, stop
+the topology and reset the sample before starting again.
+
+Both messaging samples default to CloudShell port 5112. Run them separately,
+or export `CLOUDSHELL_CONTROL_PLANE_URL=http://127.0.0.1:5113` in both terminals
+for this sample. The remaining fixed ports are 5679, 15679, 55433, 5310, 5311,
+5401, and 5420; keep them available.
+
 ## Exercise the use case
 
 Place an order through the load-balanced Raven endpoint:
@@ -170,15 +196,9 @@ curl http://localhost:5420/received
 `/received` is intentionally replica-local so the sample makes competing
 consumers visible. A request through the public endpoint can therefore land on
 a replica that did not consume the event. For deterministic local inspection,
-query the CloudShell-assigned replica probe ports:
-
-```bash
-curl http://localhost:5501/received
-curl http://localhost:5502/received
-curl http://localhost:5520/received
-curl http://localhost:5521/received
-curl http://localhost:5522/received
-```
+open the runtime replica resources in CloudShell and use their resolved HTTP
+probe addresses with `/received`. Probe ports are assigned by the runtime;
+do not assume fixed ports across runs.
 
 After the two publish commands, one Java replica will show Raven's
 `OrderPlaced` event and one Raven replica will show Java's `OrderFulfilled`

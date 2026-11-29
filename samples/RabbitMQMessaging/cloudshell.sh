@@ -49,7 +49,9 @@ USAGE
 }
 
 run_launcher() {
-  dotnet run --project "$app_host_project" -- "$@"
+  CLOUDSHELL_STATE_DIR="$state_dir" \
+    CLOUDSHELL_DATA_DIR="$state_dir/data" \
+    dotnet run --project "$app_host_project" -- "$@"
 }
 
 run_cli() {

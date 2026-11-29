@@ -10,6 +10,15 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Fixed RabbitMQ dashboard/topology management authentication for brokers with
+  ordinary declared credentials while preserving managed bootstrap users and
+  secret-free resource projections. RabbitMQMessaging now follows the launcher
+  Control Plane URL for workload credentials and isolates helper state/data.
+  Local-development identity discovery now follows the actual host URL before
+  falling back to a launcher default.
+  Updated ApplicationTopology and both RabbitMQ sample walkthroughs with
+  prerequisites, startup, checks, authentication, and cleanup guidance.
+
 - Added independent Docker service hostname and port bind address settings for implicit and explicit hosts. The container application, SQL Server, and RabbitMQ runtimes use the selected host for Docker commands and published endpoints. ApplicationTopology can use a remote SQL Server container through its Docker host settings. See [ADR-20261129-001](ADR.md#adr-20261129-001-separate-docker-service-addresses-from-port-bindings).
 
 - Corrected log, trace, and metric resource selector bindings, included runtime producers in log resource filters, and clarified log loading/empty states and trace empty-state guidance. Replica filters now include parent-owned console sources.
