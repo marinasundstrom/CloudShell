@@ -61,12 +61,15 @@ Graph identity setup now bridges to host-registered identity setup handlers and
 requires a matching provider-to-resource attachment. Local container-app bind
 mounts and SQL Server/RabbitMQ local-volume attachments are implemented. Remote
 storage placement, enforcing/read-only process mount adapters, quotas, cleanup, and production
-host containment/durable recovery remain separate runtime work. The generic executable
+host containment and attachment recovery remain separate runtime work. The generic executable
 runtime now supports Stop/Restart, observed exits, host-shutdown cleanup and bounded
 opt-in crash recovery. Language and process-backed platform service adapters now
 share equivalent lifecycle supervision. The local-container replica/proxy bridge
 now supervises the whole service unit with bounded recovery and shutdown cleanup;
-see [process supervision](resources/process-supervision.md). Durable host recovery,
+see [process supervision](resources/process-supervision.md). Opt-in same-machine
+ownership journals now fence competing controllers and adopt verified surviving
+processes/replicas without launching duplicates. Automatic boot inventory replay,
+operator repair tooling, attachment recovery, native Windows adoption verification,
 stronger OS containment and generic executable log collection remain unfinished. Inline
 creation of supporting resources (for example networks and mounts) during another
 resource's wizard is deferred to a later authoring pass. A blade-style side panel

@@ -26,6 +26,8 @@ public sealed record ExecutableProcessSnapshot(ExecutableProcessStatus Status, i
 public sealed class ExecutableProcessRuntimeOptions
 {
     public int MaxAutomaticRestarts { get; set; }
+    /// <summary>Opt-in absolute persistent directory for same-machine process ownership.</summary>
+    public string? OwnershipDirectory { get; set; }
     public TimeSpan RestartDelay { get; set; } = TimeSpan.FromSeconds(2);
     public TimeSpan ShutdownGracePeriod { get; set; } = TimeSpan.FromSeconds(5);
 }
@@ -45,6 +47,7 @@ public sealed class ExecutableApplicationProcessRuntimeController :
     private readonly int _maxRestarts;
     private readonly TimeSpan _restartDelay;
     private readonly TimeSpan _shutdownGrace;
+    private readonly string? _ownershipDirectory;
     private readonly CancellationTokenSource _shutdown = new();
     private readonly Task _supervision;
     private int _disposed;
@@ -59,6 +62,7 @@ public sealed class ExecutableApplicationProcessRuntimeController :
             settings.RestartDelay > TimeSpan.FromHours(1) || settings.ShutdownGracePeriod < TimeSpan.Zero ||
             settings.ShutdownGracePeriod > TimeSpan.FromMinutes(5))
             throw new ArgumentOutOfRangeException(nameof(options), "Invalid executable supervision limits.");
+        _ownershipDirectory = settings.OwnershipDirectory;
         _volumeAttachments = volumeAttachments;
         _maxRestarts = settings.MaxAutomaticRestarts;
         _restartDelay = settings.RestartDelay;
@@ -87,6 +91,30 @@ public sealed class ExecutableApplicationProcessRuntimeController :
         {
             ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
             ct.ThrowIfCancellationRequested();
+            if (_ownershipDirectory is not null && entry.Ownership is null)
+            {
+                var lease = new DurableProcessOwnership(_ownershipDirectory, resource.EffectiveResourceId, "executable");
+                try
+                {
+                    var existing = lease.Reconcile();
+                    if (existing.Count > 1 || (existing.Count > 0 && FileSystemVolumeMountResolver.GetMounts(resource).Count > 0))
+                    {
+                        foreach (var item in existing) item.Dispose();
+                        throw new InvalidDataException("The persisted workload cannot be adopted by this runtime.");
+                    }
+                    if (existing.Count == 1)
+                    {
+                        entry.Process = existing[0];
+                        entry.Resource = resource;
+                        entry.Adopted = true;
+                        entry.DesiredRunning = true;
+                    }
+                    entry.Ownership = lease;
+                    entry.RestartCount = lease.RestartCount;
+                    if (entry.Process is not null) Publish(entry, ExecutableProcessStatus.Running);
+                }
+                catch { lease.Dispose(); throw; }
+            }
             if (operation == "start" && entry.Process is { HasExited: false }) return [];
             if (operation != "start")
             {
@@ -97,6 +125,7 @@ public sealed class ExecutableApplicationProcessRuntimeController :
             ct.ThrowIfCancellationRequested();
             CleanupExited(entry);
             entry.RestartCount = 0;
+            entry.Ownership?.SetRestartCount(0);
             entry.Resource = resource;
             entry.DesiredRunning = true;
             entry.RestartAt = null;
@@ -107,7 +136,7 @@ public sealed class ExecutableApplicationProcessRuntimeController :
         {
             entry.DesiredRunning = false;
             Publish(entry, ExecutableProcessStatus.Failed);
-            return [Error(resource, "lifecycleFailed", "The executable lifecycle operation failed. Check execution-host permissions and process state.")];
+            return [Error(resource, "lifecycleFailed", "The executable lifecycle operation failed. Check execution-host permissions, persistent ownership records, and competing hosts.")];
         }
         finally { entry.Gate.Release(); }
     }
@@ -123,6 +152,13 @@ public sealed class ExecutableApplicationProcessRuntimeController :
             Publish(entry, ExecutableProcessStatus.Failed);
             return [ResourceDefinitionDiagnostic.Error("application.executable.pathRequired", "Executable path is required.", ExecutableApplicationResourceTypeProvider.Attributes.ExecutablePath)];
         }
+        if (entry.Ownership is not null && FileSystemVolumeMountResolver.GetMounts(resource).Count > 0)
+        {
+            entry.DesiredRunning = false;
+            Publish(entry, ExecutableProcessStatus.Failed);
+            return [Error(resource, "durableMountRecoveryUnsupported",
+                "Durable process recovery does not yet support local-process volume attachments.")];
+        }
         Publish(entry, ExecutableProcessStatus.Starting);
         var phase = "volumeAttachmentFailed";
         Process? process = null;
@@ -135,12 +171,16 @@ public sealed class ExecutableApplicationProcessRuntimeController :
             }
             ct.ThrowIfCancellationRequested();
             phase = "processStartFailed";
+            entry.Ownership?.Prepare();
+            entry.Adopted = false;
             process = new Process { StartInfo = CreateStartInfo(resource, executable, config) };
             // Drain both streams to avoid blocking a chatty workload. Log collection is a separate adapter.
             process.OutputDataReceived += (_, _) => { };
             process.ErrorDataReceived += (_, _) => { };
             if (!process.Start()) throw new InvalidOperationException();
             entry.Process = process;
+            entry.Ownership?.Track(process);
+            entry.Ownership?.Commit();
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
             Publish(entry, ExecutableProcessStatus.Running);
@@ -156,6 +196,7 @@ public sealed class ExecutableApplicationProcessRuntimeController :
                 process.Dispose();
             }
             entry.Process = null;
+            entry.Ownership?.Clear();
             entry.Attachment?.Dispose();
             entry.Attachment = null;
             Publish(entry, ct.IsCancellationRequested ? ExecutableProcessStatus.Stopped : ExecutableProcessStatus.Failed);
@@ -196,6 +237,7 @@ public sealed class ExecutableApplicationProcessRuntimeController :
                         {
                             entry.RestartAt = null;
                             entry.RestartCount++;
+                            entry.Ownership?.SetRestartCount(entry.RestartCount);
                             await LaunchAsync(entry, _shutdown.Token).ConfigureAwait(false);
                         }
                     }
@@ -241,9 +283,10 @@ public sealed class ExecutableApplicationProcessRuntimeController :
         if (entry.Process is { } process)
         {
             if (!process.HasExited) throw new InvalidOperationException("Cannot release a live process.");
-            entry.LastExitCode = process.ExitCode;
+            entry.LastExitCode = entry.Adopted ? null : process.ExitCode;
             process.Dispose();
             entry.Process = null;
+            entry.Ownership?.Clear();
         }
         entry.Attachment?.Dispose();
         entry.Attachment = null;
@@ -291,7 +334,7 @@ public sealed class ExecutableApplicationProcessRuntimeController :
             {
                 await entry.Gate.WaitAsync().ConfigureAwait(false);
                 try { await StopCoreAsync(entry).ConfigureAwait(false); }
-                finally { entry.Gate.Release(); }
+                finally { entry.Ownership?.Dispose(); entry.Gate.Release(); }
             })).ConfigureAwait(false);
         }
         finally { _shutdown.Dispose(); }
@@ -306,6 +349,8 @@ public sealed class ExecutableApplicationProcessRuntimeController :
     {
         public SemaphoreSlim Gate { get; } = new(1, 1);
         public Process? Process;
+        public DurableProcessOwnership? Ownership;
+        public bool Adopted;
         public IDisposable? Attachment;
         public Resource? Resource;
         public bool DesiredRunning;

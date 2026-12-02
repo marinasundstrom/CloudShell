@@ -11,6 +11,20 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-02
 
+### ADR-20261202-008: Fence durable process adoption with local ownership journals
+
+Built-in process runtimes may opt into one private, persistent local ownership
+directory. Per-resource exclusive locks fence competing controllers; flushed,
+atomically replaced journals record launch phase and PID/start-time identities
+before recovery can adopt survivors. Ambiguous launches and unverifiable identities
+block replacement rather than guessing that no workload exists. Retry budgets
+survive adoption. Replica units rebuild only their in-host proxy after verifying
+survivors and readiness. Commands and secrets are never persisted in the journal.
+This is operation-driven same-machine reconciliation, not boot inventory replay,
+distributed leasing, OS containment, attachment recovery or detached shutdown.
+
+See [Durable reconciliation](docs/resources/process-supervision.md#durable-same-machine-reconciliation).
+
 ### ADR-20261202-007: Supervise local-process replicas and proxy as one unit
 
 The local-container process adapter owns a replica set plus ingress proxy per

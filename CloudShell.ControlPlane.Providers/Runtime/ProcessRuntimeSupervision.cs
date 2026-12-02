@@ -8,6 +8,8 @@ namespace CloudShell.ControlPlane.Providers;
 public sealed class ProcessRuntimeSupervisionOptions
 {
     public int MaxAutomaticRestarts { get; set; }
+    /// <summary>Opt-in absolute persistent directory for same-machine process ownership.</summary>
+    public string? OwnershipDirectory { get; set; }
     public TimeSpan RestartDelay { get; set; } = TimeSpan.FromSeconds(2);
     public TimeSpan ShutdownGracePeriod { get; set; } = TimeSpan.FromSeconds(5);
 }
@@ -21,6 +23,8 @@ internal sealed class ProcessRuntimeSupervision : IAsyncDisposable
         public Func<CancellationToken, ValueTask<IReadOnlyList<ResourceDefinitionDiagnostic>>>? Start;
         public DateTimeOffset? RetryAt;
         public int Retries;
+        public DurableProcessOwnership? Ownership;
+        public bool Adopted;
         public Task Observation = Task.CompletedTask;
     }
 
@@ -30,6 +34,7 @@ internal sealed class ProcessRuntimeSupervision : IAsyncDisposable
     private readonly int _maximum;
     private readonly TimeSpan _delay;
     private readonly TimeSpan _grace;
+    private readonly string? _ownershipDirectory;
     private readonly Task _observer;
     private readonly object _disposeLock = new();
     private Task? _disposeTask;
@@ -41,6 +46,7 @@ internal sealed class ProcessRuntimeSupervision : IAsyncDisposable
             options.RestartDelay < TimeSpan.Zero || options.RestartDelay > TimeSpan.FromHours(1) ||
             options.ShutdownGracePeriod < TimeSpan.Zero || options.ShutdownGracePeriod > TimeSpan.FromMinutes(5))
             throw new ArgumentOutOfRangeException(nameof(options));
+        _ownershipDirectory = options.OwnershipDirectory;
         _processes = processes;
         _maximum = options.MaxAutomaticRestarts;
         _delay = options.RestartDelay;
@@ -65,11 +71,33 @@ internal sealed class ProcessRuntimeSupervision : IAsyncDisposable
             linked.Token.ThrowIfCancellationRequested();
             if (operation != "start" && operation != "stop" && operation != "restart")
                 return await start(linked.Token).ConfigureAwait(false);
+            if (_ownershipDirectory is not null && entry.Ownership is null)
+            {
+                var lease = new DurableProcessOwnership(_ownershipDirectory, id, "service-process");
+                try
+                {
+                    var existing = lease.Reconcile();
+                    if (existing.Count > 1) { foreach (var item in existing) item.Dispose(); throw new InvalidDataException(); }
+                    if (existing.Count == 1)
+                    {
+                        _processes[id] = existing[0];
+                        entry.Adopted = true;
+                        entry.Start = start;
+                        entry.Status = ResourceWebAppRuntimeStatus.Running;
+                    }
+                    entry.Ownership = lease;
+                    entry.Retries = lease.RestartCount;
+                }
+                catch { lease.Dispose(); throw; }
+            }
+            if (entry.Ownership is { IsPending: true } && !_processes.ContainsKey(id))
+                throw new InvalidOperationException("An interrupted launch requires operator reconciliation.");
             if (operation == "start" && _processes.TryGetValue(id, out var running) && !running.HasExited)
                 return [];
             entry.Start = null;
             entry.RetryAt = null;
             entry.Retries = 0;
+            entry.Ownership?.SetRestartCount(0);
             if (operation == "stop" || operation == "restart")
             {
                 entry.Status = ResourceWebAppRuntimeStatus.Stopping;
@@ -77,6 +105,8 @@ internal sealed class ProcessRuntimeSupervision : IAsyncDisposable
                 entry.Status = ResourceWebAppRuntimeStatus.Stopped;
                 if (operation == "stop") return [];
             }
+            // Start may race the observer after an exit; retire the known handle first.
+            if (_processes.ContainsKey(id)) await StopAsync(id).ConfigureAwait(false);
             entry.Start = start;
             return await LaunchAsync(id, entry, linked.Token).ConfigureAwait(false);
         }
@@ -85,7 +115,7 @@ internal sealed class ProcessRuntimeSupervision : IAsyncDisposable
             entry.Start = null;
             entry.RetryAt = null;
             entry.Status = ResourceWebAppRuntimeStatus.Failed;
-            return [ResourceDefinitionDiagnostic.Error("runtime.processOperationFailed", "The owned process operation did not complete.", id)];
+            return [ResourceDefinitionDiagnostic.Error("runtime.processOperationFailed", "The owned process operation did not complete. Verify persistent ownership, competing hosts, and interrupted launch records before retrying.", id)];
         }
         finally { entry.Gate.Release(); }
     }
@@ -96,6 +126,8 @@ internal sealed class ProcessRuntimeSupervision : IAsyncDisposable
         try
         {
             token.ThrowIfCancellationRequested();
+            entry.Ownership?.Prepare();
+            entry.Adopted = false;
             var diagnostics = await entry.Start!(token).ConfigureAwait(false);
             if (diagnostics.Any(d => d.Severity == ResourceDefinitionDiagnosticSeverity.Error))
             {
@@ -103,7 +135,15 @@ internal sealed class ProcessRuntimeSupervision : IAsyncDisposable
                 entry.Start = null;
                 entry.Status = ResourceWebAppRuntimeStatus.Failed;
             }
-            else entry.Status = ResourceWebAppRuntimeStatus.Running;
+            else
+            {
+                if (entry.Ownership is { } ownership)
+                {
+                    ownership.Track(_processes[id]);
+                    ownership.Commit();
+                }
+                entry.Status = ResourceWebAppRuntimeStatus.Running;
+            }
             return diagnostics;
         }
         catch (OperationCanceledException)
@@ -146,9 +186,10 @@ internal sealed class ProcessRuntimeSupervision : IAsyncDisposable
         {
             if (_processes.TryGetValue(id, out var process) && process.HasExited)
             {
-                var failed = process.ExitCode != 0;
+                var failed = entry.Adopted || process.ExitCode != 0;
                 _processes.TryRemove(id, out _);
                 process.Dispose();
+                entry.Ownership?.Clear();
                 entry.Status = failed ? ResourceWebAppRuntimeStatus.Failed : ResourceWebAppRuntimeStatus.Stopped;
                 if (failed && entry.Start is not null && entry.Retries < _maximum)
                 {
@@ -160,6 +201,7 @@ internal sealed class ProcessRuntimeSupervision : IAsyncDisposable
             {
                 entry.RetryAt = null;
                 entry.Retries++;
+                entry.Ownership?.SetRestartCount(entry.Retries);
                 await LaunchAsync(id, entry, _shutdown.Token).ConfigureAwait(false);
             }
         }
@@ -176,10 +218,15 @@ internal sealed class ProcessRuntimeSupervision : IAsyncDisposable
 
     private async ValueTask StopAsync(string id)
     {
-        if (!_processes.TryGetValue(id, out var process)) return;
+        if (!_processes.TryGetValue(id, out var process))
+        {
+            if (_entries.TryGetValue(id, out var empty) && empty.Ownership is { IsPending: false } ownership) ownership.Clear();
+            return;
+        }
         await StopProcessAsync(process, _grace).ConfigureAwait(false);
         _processes.TryRemove(id, out _);
         process.Dispose();
+        if (_entries.TryGetValue(id, out var entry)) entry.Ownership?.Clear();
     }
 
     internal static async Task StopProcessAsync(Process process, TimeSpan grace)
@@ -222,7 +269,7 @@ internal sealed class ProcessRuntimeSupervision : IAsyncDisposable
                 await StopAsync(pair.Key).ConfigureAwait(false);
                 pair.Value.Status = ResourceWebAppRuntimeStatus.Stopped;
             }
-            finally { pair.Value.Gate.Release(); }
+            finally { pair.Value.Ownership?.Dispose(); pair.Value.Gate.Release(); }
         })).ConfigureAwait(false);
     }
 }

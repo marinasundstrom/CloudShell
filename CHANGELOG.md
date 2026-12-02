@@ -10,6 +10,15 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Added opt-in durable process ownership for executable, language/backing-service
+  and local replica/proxy runtimes. Replacement controllers verify surviving
+  process identities before adoption; competing hosts and ambiguous journals
+  block duplicate launches. Retry budgets persist, and replica adoption rebuilds
+  the proxy after readiness checks. Live POSIX crash/replacement tests cover
+  Development and Production settings. Automatic boot replay, mount-lease recovery
+  and Windows live verification remain separate work. See
+  [ADR-20261202-008](ADR.md#adr-20261202-008-fence-durable-process-adoption-with-local-ownership-journals).
+
 - Added local-container replica/proxy supervision parity: per-resource lifecycle
   serialization, bounded whole-unit recovery, readiness/bind gating, independent
   proxy lifetime and host shutdown cleanup. Verified with live process fixtures

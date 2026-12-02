@@ -16,6 +16,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Remove="Fixtures/RecoveryHost/**/*.cs" />
+    <ProjectReference Include="Fixtures/RecoveryHost/RecoveryHost.csproj" />
     <Using Include="Xunit" />
   </ItemGroup>
 

@@ -19,7 +19,8 @@ The optional local-process adapter (`AddLocalContainerApplicationProcessRuntime`
 supervises its mapped project replicas and ingress proxy as one owned unit in both
 development and production host environments. It supports bounded opt-in recovery,
 serialized lifecycle commands and shutdown cleanup, but provides no container
-isolation or detached host-restart adoption. See [process supervision](process-supervision.md#local-container-replica-and-proxy-runtime)
+isolation. Opt-in durable ownership supports verified replica adoption and proxy
+reconstruction after a controller crash. See [process supervision](process-supervision.md#local-container-replica-and-proxy-runtime)
 for policy, failure behavior and operational limits.
 
 Replicas are app-owned runtime resources materialized by the container app when

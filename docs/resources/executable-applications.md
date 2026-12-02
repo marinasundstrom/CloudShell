@@ -69,9 +69,11 @@ Restart cancellation after stopping leaves the workload stopped.
 A hosted shutdown hook stops owned workloads concurrently before service disposal,
 awaits supervision shutdown and prevents later starts. Disposal is idempotent.
 The runtime does not adopt arbitrary PIDs or persist process handles. All process
-ownership is Control Plane-scoped: detached lifetime and rediscovery after a host
-restart are **not implemented** by this adapter. Earlier descriptions of detached
-executable lifetime and persistent log files did not reflect the graph runtime.
+ownership is Control Plane-scoped by default. An absolute `OwnershipDirectory`
+in `ExecutableProcessRuntimeOptions` enables verified same-machine adoption after
+a controller crash; see [durable reconciliation](process-supervision.md#durable-same-machine-reconciliation).
+Normal shutdown still stops workloads. Durable mode currently rejects resources
+with local-process volume attachments, pending attachment lease recovery.
 
 ## Storage, diagnostics and production boundaries
 
@@ -88,8 +90,8 @@ Production hosts must choose execution identities, OS permissions, resource
 limits, host service supervision and backups. Graceful shutdown assumes a
 foreground workload that manages its children. Daemonized or reparented children
 can escape parent-tree termination; OS service managers, job objects or container
-isolation are needed for strict containment. Host crashes are not handled by the
-in-memory supervisor. Windows console programs may require force termination if
+isolation are needed for strict containment. Host crashes require the opt-in ownership journal for safe
+survivor adoption. Windows console programs may require force termination if
 they have no window-close handler. These constraints also matter in shared
 multi-user development environments.
 
@@ -109,9 +111,9 @@ or transport endpoint is introduced. Runtime observations/retry counters are not
 serialized into templates or persisted desired state.
 
 Other language-specific process runtimes retain their own lifecycle implementations;
-this supervisor does not silently replace them. Parity work includes explicit
-policy support, durable recovery, log collection and containment across those
-runtimes. Real-process tests cover concurrent starts, restart replacement, graceful
+this supervisor does not silently replace them. Remaining parity work includes
+durable output and stronger containment across those runtimes. Real-process tests
+cover concurrent starts, restart replacement, graceful
 and forced shutdown, exits, bounded retries, cancellation and host shutdown.
 
 Other language and backing-service adapters use the shared

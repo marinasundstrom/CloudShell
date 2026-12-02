@@ -193,7 +193,7 @@ public sealed class LocalContainerApplicationProcessRuntimeBridge(
             value.ShutdownGracePeriod > TimeSpan.FromMinutes(5))
             throw new ArgumentOutOfRangeException(nameof(value));
         return new() { MaxAutomaticRestarts = value.MaxAutomaticRestarts,
-            RestartDelay = value.RestartDelay, ShutdownGracePeriod = value.ShutdownGracePeriod };
+            RestartDelay = value.RestartDelay, ShutdownGracePeriod = value.ShutdownGracePeriod, OwnershipDirectory = value.OwnershipDirectory };
     }
 
     public IReadOnlyList<LogSource> GetLogSources()
@@ -358,10 +358,46 @@ public sealed class LocalContainerApplicationProcessRuntimeBridge(
         try
         {
             linked.Token.ThrowIfCancellationRequested();
+            if (policy.OwnershipDirectory is not null && state.Ownership is null)
+            {
+                if (operation == "start" && (definition!.ReplicaStartTimeout <= TimeSpan.Zero || definition.ReplicaStartTimeout > TimeSpan.FromHours(1)))
+                    throw new ArgumentOutOfRangeException(nameof(definition.ReplicaStartTimeout));
+                var lease = new DurableProcessOwnership(policy.OwnershipDirectory, resource.EffectiveResourceId, "replica-unit");
+                IReadOnlyList<Process> existing;
+                try { existing = lease.Reconcile(operation == "start" ? Describe(resource, definition!) : null,
+                    operation == "start" ? GetReplicaCount(resource) : null); }
+                catch { lease.Dispose(); throw; }
+                state.Ownership = lease;
+                state.Restarts = lease.RestartCount;
+                state.Resource = resource;
+                state.Definition = definition is null ? null : CopyDefinition(definition);
+                state.ResourceId = resource.EffectiveResourceId;
+                state.ResourceName = resource.Name;
+                state.ParentResource = ResourceModelResourceManagerMapper.ToResourceManagerResource(resource);
+                state.LogFormat = ResolveRuntimeLogFormat(resource);
+                var firstPort = definition is null ? 0 : definition.ReplicaPortStart ?? GetIngressPort(resource, definition) + 1;
+                lock (states) state.Replicas = existing.Select((process, i) => new ReplicaProcess(i + 1, firstPort + i,
+                    process, $"{resource.EffectiveResourceId}:replica-{i + 1}", state.LogFormat, new ConcurrentQueue<LogEntry>())).ToArray();
+                if (operation == "start" && existing.Count == GetReplicaCount(resource))
+                {
+                    state.Status = ContainerApplicationRuntimeStatus.Starting;
+                    state.DesiredRunning = true;
+                    using var ready = CancellationTokenSource.CreateLinkedTokenSource(linked.Token);
+                    ready.CancelAfter(definition!.ReplicaStartTimeout);
+                    await WaitForReplicasReadyAsync(state, definition, ready.Token).ConfigureAwait(false);
+                    state.Proxy = CreateProxy(resource, state, GetIngressPort(resource, definition));
+                    await state.Proxy.StartAsync(ready.Token).ConfigureAwait(false);
+                    state.ProxyTask = state.Proxy.WaitForShutdownAsync();
+                    ready.Token.ThrowIfCancellationRequested();
+                    state.Status = ContainerApplicationRuntimeStatus.Running;
+                    return [];
+                }
+            }
             if (operation == "start" && state.Status == ContainerApplicationRuntimeStatus.Running && IsUnitAlive(state)) return [];
             state.DesiredRunning = false;
             state.RetryAt = null;
             state.Restarts = 0;
+            state.Ownership?.SetRestartCount(0);
             state.Status = ContainerApplicationRuntimeStatus.Stopping;
             await StopCoreAsync(state, CancellationToken.None).ConfigureAwait(false);
             state.Status = ContainerApplicationRuntimeStatus.Stopped;
@@ -386,7 +422,7 @@ public sealed class LocalContainerApplicationProcessRuntimeBridge(
             try { await StopCoreAsync(state, CancellationToken.None).ConfigureAwait(false); }
             catch (Exception) { /* Retain ownership so explicit stop can retry cleanup. */ }
             return [ResourceDefinitionDiagnostic.Error(RuntimeFailureDiagnosticCode,
-                "The local process application operation failed. Check runtime output and host configuration.", resource.EffectiveResourceId)];
+                "The local process application operation failed. Check runtime output, persistent ownership records, and competing hosts.", resource.EffectiveResourceId)];
         }
         finally { state.Gate.Release(); }
     }
@@ -408,11 +444,13 @@ public sealed class LocalContainerApplicationProcessRuntimeBridge(
         state.ResourceName = resource.Name;
         state.ParentResource = ResourceModelResourceManagerMapper.ToResourceManagerResource(resource);
         state.LogFormat = ResolveRuntimeLogFormat(resource);
+        state.Ownership?.Prepare(Describe(resource, definition));
         for (var ordinal = 1; ordinal <= count; ordinal++)
         {
             startup.Token.ThrowIfCancellationRequested();
             var replica = StartReplica(definition, ordinal, firstPort + ordinal - 1, resource, state.LogFormat);
             lock (states) state.Replicas = [.. state.Replicas, replica];
+            state.Ownership?.Track(replica.Process);
         }
         await WaitForReplicasReadyAsync(state, definition, startup.Token).ConfigureAwait(false);
         state.Proxy = CreateProxy(resource, state, ingressPort);
@@ -420,8 +458,12 @@ public sealed class LocalContainerApplicationProcessRuntimeBridge(
         // Observe host lifetime independently of the completed start request.
         state.ProxyTask = state.Proxy.WaitForShutdownAsync();
         startup.Token.ThrowIfCancellationRequested();
+        state.Ownership?.Commit();
         state.Status = ContainerApplicationRuntimeStatus.Running;
     }
+
+    private static string Describe(Resource resource, LocalContainerApplicationProcessDefinition definition) =>
+        $"{GetReplicaCount(resource)}:{GetIngressPort(resource, definition)}:{definition.ReplicaPortStart ?? GetIngressPort(resource, definition) + 1}";
 
     private static bool IsUnitAlive(LocalContainerApplicationProcessRuntimeState state) =>
         state.Replicas.Count > 0 && state.Replicas.All(replica => !HasExited(replica.Process)) &&
@@ -453,6 +495,7 @@ public sealed class LocalContainerApplicationProcessRuntimeBridge(
                     {
                         state.RetryAt = null;
                         state.Restarts++;
+                        state.Ownership?.SetRestartCount(state.Restarts);
                         await StartCoreAsync(state, shutdown.Token).ConfigureAwait(false);
                     }
                 }
@@ -491,7 +534,7 @@ public sealed class LocalContainerApplicationProcessRuntimeBridge(
                 await StopCoreAsync(state, CancellationToken.None).ConfigureAwait(false);
                 state.Status = ContainerApplicationRuntimeStatus.Stopped;
             }
-            finally { state.Gate.Release(); }
+            finally { state.Ownership?.Dispose(); state.Gate.Release(); }
         })).ConfigureAwait(false);
         httpClient.Dispose();
     }
@@ -954,6 +997,7 @@ public sealed class LocalContainerApplicationProcessRuntimeBridge(
         state.SignalRConnections.Clear();
         state.NextReplicaIndex = 0;
         if (failure is not null) throw new InvalidOperationException("Owned runtime cleanup did not complete.", failure);
+        state.Ownership?.Clear();
     }
 
     private static LogSource CreateLogSource(
@@ -1362,6 +1406,7 @@ public sealed class LocalContainerApplicationProcessRuntimeBridge(
         public Resource? Resource;
         public LocalContainerApplicationProcessDefinition? Definition;
         public Task? Observer;
+        public DurableProcessOwnership? Ownership;
 
         public ConcurrentDictionary<string, ReplicaProcess> SignalRConnections { get; } =
             new(StringComparer.Ordinal);

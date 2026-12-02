@@ -164,6 +164,56 @@ public sealed class LocalContainerProcessSupervisionTests
         }
     }
 
+    [Theory]
+    [InlineData("Development")]
+    [InlineData("Production")]
+    [Trait("Category", "Integration")]
+    public async Task VerifiedReplicaSetIsAdoptedAndProxyIsRecreated(string environment)
+    {
+        if (OperatingSystem.IsWindows()) return;
+        await using var fixture = new Fixture(environment: environment, durable: true);
+        var survivors = new List<Process>();
+        try
+        {
+            using (var journal = new DurableProcessOwnership(fixture.JournalDirectory, fixture.Resource.EffectiveResourceId, "replica-unit"))
+            {
+                journal.Prepare($"2:{fixture.Definition.IngressPort}:{fixture.Definition.ReplicaPortStart}");
+                for (var ordinal = 1; ordinal <= 2; ordinal++)
+                {
+                    var info = new ProcessStartInfo(fixture.Definition.DotNetExecutable) { UseShellExecute = false };
+                    info.Environment["ASPNETCORE_URLS"] = $"http://localhost:{fixture.Definition.ReplicaPortStart + ordinal - 1}";
+                    info.Environment["CLOUDSHELL_REPLICA_ORDINAL"] = ordinal.ToString();
+                    info.Environment["FIXTURE_ROOT"] = fixture.Definition.WorkingDirectory;
+                    var process = Process.Start(info)!;
+                    survivors.Add(process);
+                    journal.Track(process);
+                }
+                journal.Commit();
+            }
+            var timeout = fixture.Definition.ReplicaStartTimeout;
+            fixture.Definition.ReplicaStartTimeout = TimeSpan.Zero;
+            Assert.NotEmpty(await fixture.Bridge.StartAsync(fixture.Resource, fixture.Definition));
+            Assert.All(survivors, process => Assert.False(process.HasExited));
+            fixture.Definition.ReplicaStartTimeout = timeout;
+            Assert.Empty(await fixture.Bridge.StartAsync(fixture.Resource, fixture.Definition));
+            Assert.Equal(survivors.Select(p => p.Id).Order(), fixture.Pids().Order());
+            var response = int.Parse(await fixture.Client.GetStringAsync(fixture.Url));
+            Assert.Contains(response, survivors.Select(p => p.Id));
+            Assert.Empty(await fixture.Bridge.StartAsync(fixture.Resource, fixture.Definition));
+            Assert.Equal(survivors.Select(p => p.Id).Order(), fixture.Pids().Order());
+            Assert.Empty(await fixture.Bridge.StopAsync(fixture.Resource));
+            Assert.All(survivors, process => Assert.True(process.HasExited));
+        }
+        finally
+        {
+            foreach (var process in survivors)
+            {
+                if (!process.HasExited) { process.Kill(true); await process.WaitForExitAsync(); }
+                process.Dispose();
+            }
+        }
+    }
+
     private static bool IsRunning(int pid)
     {
         try { using var process = Process.GetProcessById(pid); return !process.HasExited; }
@@ -186,7 +236,9 @@ public sealed class LocalContainerProcessSupervisionTests
         public string Url => "http://127.0.0.1:" + Definition.IngressPort;
         public ContainerApplicationRuntimeStatus Status => Bridge.GetStatus(Resource.EffectiveResourceId);
 
-        public Fixture(int retries = 0, TimeSpan? delay = null, string environment = "Development")
+        public string JournalDirectory => Path.Combine(root, "ownership");
+
+        public Fixture(int retries = 0, TimeSpan? delay = null, string environment = "Development", bool durable = false)
         {
             Directory.CreateDirectory(root);
             var script = Path.Combine(root, "replica.py");
@@ -216,7 +268,7 @@ http.server.ThreadingHTTPServer(('127.0.0.1', port), Handler).serve_forever()
                 .Resolve(new ResourceState("replica-test-" + Guid.NewGuid().ToString("N"), type.TypeId, Attributes: new Dictionary<ResourceAttributeId, ResourceAttributeValue>
                 { [ContainerApplicationResourceTypeProvider.Attributes.ContainerReplicas] = "2" }));
             Bridge = new(new Environment(root) { EnvironmentName = environment }, new ConfigurationManager(), NullLogger<LocalContainerApplicationProcessRuntimeBridge>.Instance,
-                Options.Create(new ProcessRuntimeSupervisionOptions { MaxAutomaticRestarts = retries,
+                Options.Create(new ProcessRuntimeSupervisionOptions { MaxAutomaticRestarts = retries, OwnershipDirectory = durable ? JournalDirectory : null,
                     RestartDelay = delay ?? TimeSpan.FromMilliseconds(100), ShutdownGracePeriod = TimeSpan.FromMilliseconds(100) }));
         }
         public int[] Pids() => Directory.GetFiles(root, "*.pid").Order().Select(File.ReadAllText)
