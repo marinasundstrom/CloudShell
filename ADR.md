@@ -11,6 +11,14 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-02
 
+### ADR-20261202-009: Recover persisted lifecycle intent only through safe runtimes
+
+Startup recovery is opt-in. Accepted lifecycle intent is persisted independently
+of observed runtime state. Explicit Stop wins over automatic dependency startup.
+Providers must opt into ownership-safe replay; unsupported runtimes are reported
+rather than launched. Startup is bounded and reuses the ordinary lifecycle path.
+See [Automatic startup recovery](docs/resources/process-supervision.md#automatic-startup-recovery).
+
 ### ADR-20261202-008: Fence durable process adoption with local ownership journals
 
 Built-in process runtimes may opt into one private, persistent local ownership

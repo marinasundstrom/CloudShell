@@ -15,7 +15,7 @@ namespace CloudShell.Persistence.Migrations.CloudShell
         // If you encounter a merge conflict in the line below, it means you need to
         // discard one of the migration branches and recreate its migrations on top of
         // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-        public override string LatestMigrationId => "20260702164000_AddUsagePersistence";
+        public override string LatestMigrationId => "20261202120000_AddResourceRuntimeIntent";
 
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
@@ -159,6 +159,9 @@ namespace CloudShell.Persistence.Migrations.CloudShell
                     b.Property<string>("ResourceId")
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
+
+                    b.Property<bool?>("DesiredRunning")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("DependsOnJson")
                         .IsRequired()

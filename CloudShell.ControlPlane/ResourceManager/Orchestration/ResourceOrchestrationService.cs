@@ -29,7 +29,8 @@ public sealed class ResourceOrchestrationService(
     IResourceOrchestratorDeploymentStore? deploymentStore = null,
     ILoggerFactory? loggerFactory = null,
     ResourceDeploymentService? deployments = null,
-    ResourceOrchestratorDeploymentCleanupCoordinator? deploymentCleanup = null)
+    ResourceOrchestratorDeploymentCleanupCoordinator? deploymentCleanup = null,
+    ResourceStartupRecovery? startupRecovery = null)
 {
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web);
     private readonly IReadOnlyList<IResourceOrchestrator> orchestrators = orchestrators.ToArray();
@@ -256,6 +257,16 @@ public sealed class ResourceOrchestrationService(
         ResourceOrchestratorService Service,
         ResourceOrchestratorReplicaGroup ReplicaGroup);
 
+    private readonly AsyncLocal<bool> recoveringAtStartup = new();
+
+    internal async Task<ResourceProcedureResult> RecoverAtStartupAsync(Resource resource, ResourceAction action,
+        bool startDependencies, ICloudShellAuthorizationService authorization, CancellationToken cancellationToken)
+    {
+        recoveringAtStartup.Value = true;
+        try { return await ExecuteActionAsync(resource, action, startDependencies, authorization, cancellationToken, triggeredBy: "startup-recovery"); }
+        finally { recoveringAtStartup.Value = false; }
+    }
+
     public async Task<ResourceProcedureResult> ExecuteActionAsync(
         Resource resource,
         ResourceAction action,
@@ -268,6 +279,7 @@ public sealed class ResourceOrchestrationService(
         DependencyStartFailureBehavior dependencyStartFailureBehavior = DependencyStartFailureBehavior.FailAction)
     {
         AuthorizeVolumeAttachments(resource, action, authorization);
+        if (recoveringAtStartup.Value) startupRecovery?.ValidateRecovery(resource, action);
         var dependencyWarnings = new List<string>();
         if (startDependencies && ShouldStartDependencies(action))
         {
@@ -385,7 +397,16 @@ public sealed class ResourceOrchestrationService(
         };
     }
 
-    private async Task<ResourceProcedureResult> ExecuteActionCoreAsync(
+    private Task<ResourceProcedureResult> ExecuteActionCoreAsync(
+        Resource resource, ResourceAction action, CancellationToken cancellationToken,
+        string? triggeredBy = null, string? cause = null, Action<ResourceChangeNotification>? notifyResourceChange = null) =>
+        // Stop must reach the runtime while startup is pending so abort remains available.
+        startupRecovery is null || action.Kind is not (ResourceActionKind.Start or ResourceActionKind.Restart)
+            ? ExecuteActionCoreOwnedAsync(resource, action, cancellationToken, triggeredBy, cause, notifyResourceChange)
+            : startupRecovery.SerializeAsync(resource.Id,
+                () => ExecuteActionCoreOwnedAsync(resource, action, cancellationToken, triggeredBy, cause, notifyResourceChange), cancellationToken);
+
+    private async Task<ResourceProcedureResult> ExecuteActionCoreOwnedAsync(
         Resource resource,
         ResourceAction action,
         CancellationToken cancellationToken,
@@ -394,13 +415,15 @@ public sealed class ResourceOrchestrationService(
         Action<ResourceChangeNotification>? notifyResourceChange = null)
     {
         var context = CreateContext(resource, triggeredBy, cause);
-        var unavailableReason = await GetActionUnavailableReasonAsync(context, action, cancellationToken);
+        var unavailableReason = recoveringAtStartup.Value ? null : await GetActionUnavailableReasonAsync(context, action, cancellationToken);
         if (unavailableReason is not null)
         {
             throw new ControlPlaneException(ControlPlaneError.ResourceActionUnavailable(unavailableReason));
         }
 
         var orchestrator = SelectActionOrchestrator(context, action);
+        if (startupRecovery is not null)
+            await startupRecovery.RecordAsync(resource, action, recoveringAtStartup.Value, cancellationToken);
         AppendResourceActionEvent(
             resource,
             GetActionEventType(action),

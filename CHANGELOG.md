@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Added opt-in automatic startup recovery for persisted lifecycle intent, honoring
+  stopped dependencies and requiring provider ownership-safe replay. See
+  [ADR-20261202-009](ADR.md#adr-20261202-009-recover-persisted-lifecycle-intent-only-through-safe-runtimes).
+
 - Added opt-in durable process ownership for executable, language/backing-service
   and local replica/proxy runtimes. Replacement controllers verify surviving
   process identities before adoption; competing hosts and ambiguous journals

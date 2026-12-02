@@ -47,6 +47,7 @@ public static class PersistenceServiceCollectionExtensions
                 identityPersistenceOptions.Provider,
                 identityPersistenceOptions.ConnectionString));
         services.AddSingleton<EfCoreResourceStore>();
+        services.AddSingleton<IResourceRuntimeIntentStore>(sp => sp.GetRequiredService<EfCoreResourceStore>());
         services.AddSingleton<EfCoreExtensionActivationStore>();
         services.AddSingleton<EfCoreResourceHealthStore>();
         services.AddSingleton<EfCoreTelemetryTraceStore>();

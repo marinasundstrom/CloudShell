@@ -12,5 +12,7 @@ internal sealed class ResourceRegistrationEntity
 
     public string DependsOnJson { get; set; } = "[]";
 
+    public bool? DesiredRunning { get; set; }
+
     public string? IdentityJson { get; set; }
 }

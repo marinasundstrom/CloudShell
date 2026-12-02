@@ -202,3 +202,31 @@ operator repair tooling, durable output, attachment recovery, bounded build
 execution independent of caller cancellation, and health-triggered recovery are
 separate remaining work. Automatic recovery here responds to process exit, not
 application health or readiness degradation after successful startup.
+
+## Automatic startup recovery
+
+Hosts may opt into `ResourceStartupRecoveryOptions.Enabled`. Accepted Start and
+Restart operations persist running intent; Stop persists stopped intent, before
+runtime execution. Only persisted registrations receive intent. Existing rows
+have no inferred intent, and normal host shutdown does not erase it.
+
+After migrations, persisted declarations and host-scoped cleanup, startup replays
+captured intent with a bounded per-operation timeout (two minutes by default).
+Stopped intent takes precedence over declaration auto-start. Dependencies with
+explicit stopped intent block dependent startup, while independent resources can
+continue. Missing providers, unsafe runtimes and timeouts produce sanitized
+startup diagnostics. This is one startup pass, not an ongoing reconciliation loop.
+
+`IResourceStartupRecoveryPolicy` is a provider opt-in promise of ownership-fenced,
+idempotent lifecycle replay. Built-in policies require the concrete durable
+process runtime and an absolute ownership directory; mapped local-process
+replica/proxy units participate. Container-host runtimes and custom controllers
+are not implicitly safe. The startup path reuses ordinary lifecycle dispatch;
+only its internal recovery context bypasses stale observed-state availability
+checks. Per-resource serialization guards intent recording and execution.
+
+Development and Production use the same policy. Choose a persistent private
+ownership directory and persistent Control Plane database for standing hosts.
+The underlying journal's same-machine, foreground-process and mount limitations
+still apply. Boot recovery does not introduce distributed leases or automatic
+container adoption.

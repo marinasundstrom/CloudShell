@@ -6,9 +6,27 @@ namespace CloudShell.Persistence;
 
 public sealed class EfCoreResourceStore(
     IDbContextFactory<CloudShellDbContext> contextFactory) :
+    IResourceRuntimeIntentStore,
     IResourceRegistrationStore,
     IResourceGroupStore
 {
+    public IReadOnlyList<ResourceRuntimeIntent> GetIntents()
+    {
+        using var context = contextFactory.CreateDbContext();
+        return context.ResourceRegistrations.AsNoTracking()
+            .Where(item => item.DesiredRunning != null)
+            .Select(item => new ResourceRuntimeIntent(item.ResourceId, item.DesiredRunning!.Value)).ToArray();
+    }
+
+    public async Task SetIntentAsync(string resourceId, bool shouldRun, CancellationToken cancellationToken = default)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        var registration = await context.ResourceRegistrations.SingleOrDefaultAsync(item => item.ResourceId == resourceId, cancellationToken);
+        if (registration is null) return;
+        registration.DesiredRunning = shouldRun;
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
     public IReadOnlyList<ResourceRegistration> GetRegistrations()
     {
         using var context = contextFactory.CreateDbContext();

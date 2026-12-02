@@ -164,6 +164,8 @@ public static class CloudShellControlPlaneApplicationBuilderExtensions
         builder.Services.AddScoped<IResourceOrchestratorDeploymentCoordinator>(
             serviceProvider => serviceProvider.GetRequiredService<ResourceDeploymentService>());
         builder.Services.AddScoped<ResourceDeclarationStartupService>();
+        builder.Services.AddOptions<ResourceStartupRecoveryOptions>();
+        builder.Services.AddSingleton<ResourceStartupRecovery>();
         builder.Services.AddScoped<ResourceIdentityProvisioningService>();
         builder.Services.AddScoped<ResourceIdentityProviderSetupService>();
         builder.Services.TryAddScoped<IResourceIdentityProviderSetupCoordinator>(provider =>
