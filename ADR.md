@@ -11,6 +11,16 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-02
 
+### ADR-20261202-004: Make process filesystem attachments explicit and writable-only
+
+Trusted local executable workloads may opt into filesystem-link volume
+attachments. Targets remain inside an explicit working directory and never
+replace existing content. Leases own only created links, not backing data.
+Read-only intent must be enforced by an adapter and is rejected by this one;
+filesystem links are not an isolation boundary. Production hosts choose OS
+identities, permissions and supervision explicitly. See the
+[process attachment contract](docs/resources/storage-and-volumes.md#local-process-attachments).
+
 ### ADR-20261202-003: Bind infrastructure runtime operations to host-owned configuration
 
 Identity setup declarations select a host-attached identity provider; they do not

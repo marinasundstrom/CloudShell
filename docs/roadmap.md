@@ -54,10 +54,13 @@ and volume allocation; registration does not install those adapters or establish
 runtime readiness. Local-volume directory provisioning and named host-configuration
 inspection now have opt-in adapters, enabled by the standard development host;
 see [provider runtime adapters](resource-model-providers.md#host-infrastructure-runtime-adapters).
+Writable local-process executable mounts now have an opt-in filesystem-link adapter,
+with retained data and strict target checks. Shared identity setup is live-tested
+against Keycloak.
 Graph identity setup now bridges to host-registered identity setup handlers and
 requires a matching provider-to-resource attachment. Local container-app bind
 mounts and SQL Server/RabbitMQ local-volume attachments are implemented. Remote
-storage placement, local-process mount adapters, quotas, cleanup, and production
+storage placement, enforcing/read-only process mount adapters, quotas, cleanup, and production
 host supervision remain separate runtime work. Inline
 creation of supporting resources (for example networks and mounts) during another
 resource's wizard is deferred to a later authoring pass. A blade-style side panel

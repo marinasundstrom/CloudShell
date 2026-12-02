@@ -35,3 +35,14 @@ gate.
 - Control Plane log read/stream integration.
 - Stop/restart lifecycle operations and state-sensitive action availability.
 - Endpoints, templates, and UI registration/update flow.
+
+
+## Local volume attachments
+
+Opt into `AddLocalProcessVolumeAttachments()` on the execution host. Executable
+resources can mount writable local filesystem volumes at relative paths under
+an explicitly configured absolute working directory. Existing targets are never
+replaced, and cleanup retains backing data. Read-only mounts are refused because
+filesystem links cannot enforce them. See the [storage runtime contract](../../../docs/resources/storage-and-volumes.md#local-process-attachments)
+for host permissions, lifecycle ownership, platform requirements and production
+limitations.

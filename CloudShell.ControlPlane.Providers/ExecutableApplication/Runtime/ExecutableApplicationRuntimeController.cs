@@ -19,25 +19,37 @@ public interface IExecutableApplicationRuntimeMonitor
         CancellationToken cancellationToken = default);
 }
 
-public sealed class ExecutableApplicationProcessRuntimeController :
+public sealed class ExecutableApplicationProcessRuntimeController(ILocalProcessVolumeAttachments? volumeAttachments = null) :
     IExecutableApplicationRuntimeController,
     IExecutableApplicationRuntimeMonitor,
     IDisposable,
     IAsyncDisposable
 {
+    private readonly ConcurrentDictionary<string, IDisposable> _attachments = new(StringComparer.OrdinalIgnoreCase);
+
     private readonly ConcurrentDictionary<string, Process> _processes = new(
         StringComparer.OrdinalIgnoreCase);
 
-    public ValueTask<IReadOnlyList<ResourceDefinitionDiagnostic>> StartAsync(
-        Resource resource,
-        CancellationToken cancellationToken = default)
+    private readonly SemaphoreSlim _startGate = new(1, 1);
+
+    public async ValueTask<IReadOnlyList<ResourceDefinitionDiagnostic>> StartAsync(
+        Resource resource, CancellationToken cancellationToken = default)
+    {
+        await _startGate.WaitAsync(cancellationToken);
+        try { return await StartCoreAsync(resource, cancellationToken); }
+        finally { _startGate.Release(); }
+    }
+
+    private async ValueTask<IReadOnlyList<ResourceDefinitionDiagnostic>> StartCoreAsync(
+        Resource resource, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(resource);
+        cancellationToken.ThrowIfCancellationRequested();
 
         if (_processes.TryGetValue(resource.EffectiveResourceId, out var current) &&
             !current.HasExited)
         {
-            return ValueTask.FromResult<IReadOnlyList<ResourceDefinitionDiagnostic>>([]);
+            return [];
         }
 
         var configuration = resource.Attributes.GetObject<ExecutableApplicationConfiguration>(
@@ -47,13 +59,29 @@ public sealed class ExecutableApplicationProcessRuntimeController :
             configuration?.Path);
         if (string.IsNullOrWhiteSpace(executablePath))
         {
-            return ValueTask.FromResult<IReadOnlyList<ResourceDefinitionDiagnostic>>(
+            return
             [
                 ResourceDefinitionDiagnostic.Error(
                     "application.executable.pathRequired",
                     "Executable path is required.",
                     ExecutableApplicationResourceTypeProvider.Attributes.ExecutablePath)
-            ]);
+            ];
+        }
+
+        if (_attachments.TryRemove(resource.EffectiveResourceId, out var previousAttachment)) previousAttachment.Dispose();
+        IDisposable? attachment = null;
+        try
+        {
+            if (FileSystemVolumeMountResolver.GetMounts(resource).Count > 0)
+            {
+                if (volumeAttachments is null) throw new InvalidOperationException("The host has not enabled local-process volume attachments.");
+                attachment = await volumeAttachments.AttachAsync(resource, configuration?.WorkingDirectory ?? string.Empty, cancellationToken);
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return [ResourceDefinitionDiagnostic.Error("application.executable.volumeAttachmentFailed",
+                "Volume attachment failed. Check host attachment support, mount permissions, working directory, and target paths.", resource.EffectiveResourceId)];
         }
 
         var process = new Process
@@ -66,18 +94,21 @@ public sealed class ExecutableApplicationProcessRuntimeController :
 
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (!process.Start())
             {
+                attachment?.Dispose();
                 DisposeProcess(process);
-                return ValueTask.FromResult<IReadOnlyList<ResourceDefinitionDiagnostic>>(
+                return
                 [
                     ResourceDefinitionDiagnostic.Error(
                         "application.executable.processStartFailed",
                         $"Executable application process for '{resource.EffectiveResourceId}' did not start.",
                         resource.EffectiveResourceId)
-                ]);
+                ];
             }
 
+            if (attachment is not null) _attachments[resource.EffectiveResourceId] = attachment;
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
             _processes.AddOrUpdate(
@@ -89,18 +120,26 @@ public sealed class ExecutableApplicationProcessRuntimeController :
                     return process;
                 });
 
-            return ValueTask.FromResult<IReadOnlyList<ResourceDefinitionDiagnostic>>([]);
+            return [];
+        }
+        catch (OperationCanceledException)
+        {
+            attachment?.Dispose();
+            DisposeProcess(process);
+            throw;
         }
         catch (Exception exception) when (exception is Win32Exception or InvalidOperationException)
         {
+            _attachments.TryRemove(resource.EffectiveResourceId, out _);
+            attachment?.Dispose();
             DisposeProcess(process);
-            return ValueTask.FromResult<IReadOnlyList<ResourceDefinitionDiagnostic>>(
+            return
             [
                 ResourceDefinitionDiagnostic.Error(
                     "application.executable.processStartFailed",
                     $"Executable application process for '{resource.EffectiveResourceId}' could not start: {exception.Message}",
                     resource.EffectiveResourceId)
-            ]);
+            ];
         }
     }
 
@@ -188,6 +227,7 @@ public sealed class ExecutableApplicationProcessRuntimeController :
             if (_processes.TryRemove(resourceId, out var process))
             {
                 await StopProcessAsync(process, CancellationToken.None);
+                if (_attachments.TryRemove(resourceId, out var attachment)) attachment.Dispose();
             }
         }
     }
@@ -199,6 +239,7 @@ public sealed class ExecutableApplicationProcessRuntimeController :
             if (_processes.TryRemove(resourceId, out var process))
             {
                 StopProcess(process);
+                if (_attachments.TryRemove(resourceId, out var attachment)) attachment.Dispose();
             }
         }
     }

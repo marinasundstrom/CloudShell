@@ -72,6 +72,27 @@ Resource Manager workflows, provider integrations, and API-driven automation.
   details remain available when inspecting or diagnosing a specific provider
   resource, but they are not the primary CloudShell model.
 
+## Hosting Scenarios
+
+CloudShell targets three current product scenarios with the same resource model:
+
+- A developer initiates a host environment through a launcher or host builder.
+- A team operates a shared development environment with CloudShell.
+- An organization hosts its actual production workloads with CloudShell.
+
+Production hosting is part of the product direction now, not a separate future
+product. This does not imply that every runtime has business-grade isolation,
+availability, recovery or multi-tenant controls today. Each provider must state
+its supported operations and operational limits so organizations can choose an
+appropriate deployment. Business-grade cloud infrastructure remains a longer-term
+goal.
+
+Access control and resource usage monitoring should support organizations that
+allocate costs or bill for resources. Usage attribution and measurement belong
+to the platform's domain contracts; pricing, chargeback policy and invoicing can
+build on those contracts. Reporting usage alone does not claim complete billing
+or financial-accounting functionality.
+
 ## Platform Direction
 
 CloudShell should provide cloud-like management primitives without requiring a

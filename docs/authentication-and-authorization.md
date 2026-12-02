@@ -627,3 +627,13 @@ cancellation. Setup is explicit, not performed during resource registration.
 The API and remote UI invoke the same resource operation; no UI-host runtime
 assumptions or transport changes are introduced. Runtime readiness is not persisted
 as a successful setup merely because the declaration exists.
+
+
+The shared setup coordinator is live-tested against an isolated Keycloak 26.2
+container using the ThirdPartyIdentity sample handler. The test creates a test
+realm/client, invokes setup twice and verifies exactly one realm-role mapper.
+This verifies backend reconciliation, not a complete interactive sign-in flow.
+The sample handler suppresses response bodies and exception details in setup and
+status diagnostics. Its development bootstrap conventions are not a production
+identity-server deployment policy; production hosts supply their own securely
+configured handler and credentials.

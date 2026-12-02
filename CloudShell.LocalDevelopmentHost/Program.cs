@@ -57,6 +57,7 @@ var cloudShell = builder.AddCloudShellControlPlaneApplication(
     });
 AddLocalDevelopmentIdentityProvider(builder, cloudShell);
 builder.Services.AddDirectoryLocalVolumeProvisioner(Path.Combine(cloudShellDataDirectory, "local-volumes"));
+builder.Services.AddLocalProcessVolumeAttachments();
 builder.Services.AddHostConfigurationInspectionSource("host", builder.Configuration);
 
 cloudShell

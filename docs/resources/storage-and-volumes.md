@@ -154,8 +154,8 @@ At runtime, workload descriptors project volume mounts as
 
 Providers own how a volume becomes a runtime mount:
 
-- local-process volume materialization is runtime-adapter-specific; the generic
-  executable adapter does not currently attach volumes
+- local-process executable applications can opt into filesystem-link attachments
+  using `AddLocalProcessVolumeAttachments`; these are for trusted writable workloads
 - Docker/container-backed resources materialize `FileSystem` volumes as bind
   mounts or provider-owned volume mounts
 - Docker Compose records mount observations after successful Start/Restart and
@@ -333,11 +333,52 @@ permission (or resource-management permission) on each referenced volume before
 startup. Dependency auto-start applies the same checks. Provider-level calls are
 trusted host runtime APIs; user-facing calls must go through Control Plane action
 authorization. Deployment automation runs under its existing deployment authority.
-Mount observations/usage, automatic cleanup, quota enforcement and local-process
-attachment are not completed by this change. Inline creation of a network or mount
+Mount observations/usage, automatic volume cleanup and quota enforcement are not
+completed by this change. Inline creation of a network or mount
 from another wizard remains a separate future authoring feature.
 
 Verification covers real filesystem resolution, read-only and writable container
 commands, missing adapters, traversal/remote-host rejection and permission denial.
 Isolated Docker tests run the container-app runtime with a unique network and
 container names, verify reading/writing a bind mount, then stop and verify retention.
+
+
+### Local-process attachments
+
+Hosts opt into `AddLocalProcessVolumeAttachments()` to enable the built-in
+`ILocalProcessVolumeAttachments` implementation for `application.executable`.
+The local development host enables it. Standalone production Control Planes must
+register it explicitly alongside the graph services, host environment and (for
+`storage.volume`) a directory volume provisioner. UI hosts do not mount anything.
+Other language-specific process runtimes must integrate this contract explicitly;
+this does not automatically add mounts to every application runtime.
+
+Use the existing `MountVolume(volume, "data")` declaration and an explicit,
+absolute, existing working directory. Targets are relative to that directory;
+parents must already exist, cannot traverse symbolic links, and may not escape
+through `..`. Existing files, directories and links are never overwritten.
+Volume sources use the same local filesystem resolution as container mounts.
+Managed volumes must already be provisioned. The adapter validates all targets
+before creating links and rolls back links created by a failed attachment.
+
+A successful attachment returns a lease. The executable runtime keeps it while
+it owns the process and removes its links on failed launch, replacement after
+process exit, or controller shutdown. It never deletes volume contents or a
+replacement installed by the workload. A host crash may leave links behind;
+operators must inspect and remove stale links explicitly before restarting.
+Startup calls are serialized to prevent duplicate launches/attachment ownership.
+
+Filesystem links do not provide isolation or enforce read-only access. Both
+`readOnly` mounts and `ReadOnlyMany` volumes are refused. Use a container or a
+host-specific enforcing adapter for read-only access and untrusted workloads.
+Production hosts must run trusted processes with appropriate OS identities,
+protect the working directory against concurrent modification, and provide
+filesystem permissions, backups and supervision. CloudShell does not elevate
+privileges or modify ACLs. Platforms requiring symlink privileges must grant
+those to the execution identity. This is not a production sandbox.
+
+Declarations and previews retain the existing volume-consumer schema; no API,
+client or UI-specific mount model is introduced. Resource actions retain the
+Control Plane mount-permission checks. Attachment links are runtime state, not
+persisted graph state. Tests cover a real POSIX process writing through a link,
+retention, failed-launch cleanup, replacement preservation and rejected targets.

@@ -10,6 +10,12 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Verified shared identity setup against live Keycloak, including idempotent
+  role-mapper setup, and removed provider response bodies from sample diagnostics.
+- Added opt-in local-process executable volume attachments with safe link cleanup,
+  retained backing data and rejection of read-only or unsafe targets. Enabled the
+  adapter in the local development host. See [ADR-20261202-004](ADR.md#adr-20261202-004-make-process-filesystem-attachments-explicit-and-writable-only).
+
 - Connected graph identity-setup operations to the host's provider-neutral setup
   pipeline, with explicit provider/resource attachment checks and identity setup
   permission projection. Missing handlers and failed setup now report errors.
