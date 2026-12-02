@@ -27,6 +27,9 @@ public sealed class AspNetCoreProjectResourceManagerStateProvider(
         {
             AspNetCoreProjectRuntimeStatus.Running => ResourceManagerState.Running,
             AspNetCoreProjectRuntimeStatus.Stopped => ResourceManagerState.Stopped,
+            AspNetCoreProjectRuntimeStatus.Starting => ResourceManagerState.Starting,
+            AspNetCoreProjectRuntimeStatus.Stopping => ResourceManagerState.Stopping,
+            AspNetCoreProjectRuntimeStatus.Failed => ResourceManagerState.Degraded,
             _ => null
         };
     }

@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
-using System.Runtime.InteropServices;
+using Microsoft.Extensions.Options;
 
 namespace CloudShell.ControlPlane.Providers;
 
@@ -46,11 +46,15 @@ public enum JavaScriptAppRuntimeStatus
 {
     Unknown,
     Stopped,
-    Running
+    Running,
+    Starting,
+    Stopping,
+    Failed
 }
 
 public sealed class JavaScriptAppProcessRuntimeController(
-    IEnumerable<IJavaScriptAppRuntimeEnvironmentProvider>? environmentProviders = null) :
+    IEnumerable<IJavaScriptAppRuntimeEnvironmentProvider>? environmentProviders = null,
+    IOptions<ProcessRuntimeSupervisionOptions>? supervisionOptions = null) :
     IJavaScriptAppRuntimeController,
     IJavaScriptAppRuntimeOutputReader,
     IJavaScriptAppRuntimeMonitor,
@@ -65,14 +69,18 @@ public sealed class JavaScriptAppProcessRuntimeController(
     private readonly IReadOnlyList<IJavaScriptAppRuntimeEnvironmentProvider> _environmentProviders =
         (environmentProviders ?? []).ToArray();
 
+    private ProcessRuntimeSupervision? _supervision;
+    private readonly object _supervisionLock = new();
+    private ProcessRuntimeSupervision Supervision
+    {
+        get { lock (_supervisionLock) return _supervision ??= new(_processes, supervisionOptions?.Value); }
+    }
+
     public JavaScriptAppRuntimeStatus GetStatus(Resource resource)
     {
         ArgumentNullException.ThrowIfNull(resource);
 
-        return _processes.TryGetValue(resource.EffectiveResourceId, out var process) &&
-            !process.HasExited
-                ? JavaScriptAppRuntimeStatus.Running
-                : JavaScriptAppRuntimeStatus.Stopped;
+        return (JavaScriptAppRuntimeStatus)Supervision.GetStatus(resource.EffectiveResourceId);
     }
 
     public async ValueTask<ResourceProcessMonitoringSnapshot?> GetMonitoringSnapshotAsync(
@@ -81,14 +89,9 @@ public sealed class JavaScriptAppProcessRuntimeController(
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(resourceId);
 
-        if (!_processes.TryGetValue(resourceId, out var process) ||
-            process.HasExited)
-        {
-            return null;
-        }
-
         try
         {
+            if (!_processes.TryGetValue(resourceId, out var process) || process.HasExited) return null;
             var firstTimestamp = DateTimeOffset.UtcNow;
             var firstProcessorTime = process.TotalProcessorTime;
             await Task.Delay(TimeSpan.FromMilliseconds(250), cancellationToken);
@@ -123,36 +126,14 @@ public sealed class JavaScriptAppProcessRuntimeController(
         }
     }
 
-    public async ValueTask<IReadOnlyList<ResourceDefinitionDiagnostic>> ExecuteAsync(
-        Resource resource,
-        ResourceOperationId operationId,
-        CancellationToken cancellationToken = default)
-    {
-        if (operationId == JavaScriptAppResourceTypeProvider.Operations.Start)
-        {
-            return await StartAsync(resource, cancellationToken);
-        }
-
-        if (operationId == JavaScriptAppResourceTypeProvider.Operations.Stop)
-        {
-            await StopAsync(resource, cancellationToken);
-            return [];
-        }
-
-        if (operationId == JavaScriptAppResourceTypeProvider.Operations.Restart)
-        {
-            await StopAsync(resource, cancellationToken);
-            return await StartAsync(resource, cancellationToken);
-        }
-
-        return
-        [
-            ResourceDefinitionDiagnostic.Error(
-                "application.javascriptApp.operationUnsupported",
-                $"JavaScript app runtime does not support operation '{operationId}'.",
-                resource.EffectiveResourceId)
-        ];
-    }
+    public ValueTask<IReadOnlyList<ResourceDefinitionDiagnostic>> ExecuteAsync(
+        Resource resource, ResourceOperationId operationId, CancellationToken cancellationToken = default) =>
+        Supervision.ExecuteAsync(resource.EffectiveResourceId, operationId,
+            token => operationId == "start" || operationId == "restart" || operationId == "stop"
+                ? StartAsync(resource, token)
+                : ValueTask.FromResult<IReadOnlyList<ResourceDefinitionDiagnostic>>(
+                    [ResourceDefinitionDiagnostic.Error("runtime.operationUnsupported", "Unsupported process operation.", resource.EffectiveResourceId)]),
+            cancellationToken);
 
     private async ValueTask<IReadOnlyList<ResourceDefinitionDiagnostic>> StartAsync(
         Resource resource,
@@ -229,7 +210,7 @@ public sealed class JavaScriptAppProcessRuntimeController(
             [
                 ResourceDefinitionDiagnostic.Error(
                     "application.javascriptApp.processStartFailed",
-                    $"JavaScript app process for '{resource.EffectiveResourceId}' did not start. {exception.Message}",
+                    $"JavaScript app process for '{resource.EffectiveResourceId}' did not start.",
                     resource.EffectiveResourceId)
             ];
         }
@@ -260,18 +241,6 @@ public sealed class JavaScriptAppProcessRuntimeController(
             : [];
     }
 
-    private async ValueTask StopAsync(
-        Resource resource,
-        CancellationToken cancellationToken)
-    {
-        if (!_processes.TryRemove(resource.EffectiveResourceId, out var process))
-        {
-            return;
-        }
-
-        await StopProcessAsync(process, cancellationToken);
-    }
-
     private async ValueTask<IReadOnlyDictionary<string, string>> ResolveRuntimeEnvironmentVariablesAsync(
         Resource resource,
         CancellationToken cancellationToken)
@@ -297,79 +266,9 @@ public sealed class JavaScriptAppProcessRuntimeController(
         return variables;
     }
 
-    public async ValueTask DisposeAsync()
-    {
-        foreach (var resourceId in _processes.Keys.ToArray())
-        {
-            if (_processes.TryRemove(resourceId, out var process))
-            {
-                await StopProcessAsync(process, CancellationToken.None);
-            }
-        }
-    }
+    public ValueTask DisposeAsync() => Supervision.DisposeAsync();
 
-    public void Dispose()
-    {
-        foreach (var resourceId in _processes.Keys.ToArray())
-        {
-            if (_processes.TryRemove(resourceId, out var process))
-            {
-                StopProcess(process);
-            }
-        }
-    }
-
-    private static async ValueTask StopProcessAsync(
-        Process process,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            if (process.HasExited)
-            {
-                return;
-            }
-
-            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-            {
-                process.Kill(entireProcessTree: true);
-            }
-            else
-            {
-                process.CloseMainWindow();
-                await Task.WhenAny(
-                    process.WaitForExitAsync(cancellationToken),
-                    Task.Delay(TimeSpan.FromSeconds(5), cancellationToken));
-
-                if (!process.HasExited)
-                {
-                    process.Kill(entireProcessTree: true);
-                }
-            }
-        }
-        finally
-        {
-            DisposeProcess(process);
-        }
-    }
-
-    private static void StopProcess(Process process)
-    {
-        try
-        {
-            if (process.HasExited)
-            {
-                return;
-            }
-
-            process.Kill(entireProcessTree: true);
-            process.WaitForExit(TimeSpan.FromSeconds(5));
-        }
-        finally
-        {
-            DisposeProcess(process);
-        }
-    }
+    public void Dispose() => DisposeAsync().AsTask().GetAwaiter().GetResult();
 
     private static void DisposeProcess(Process process) =>
         process.Dispose();

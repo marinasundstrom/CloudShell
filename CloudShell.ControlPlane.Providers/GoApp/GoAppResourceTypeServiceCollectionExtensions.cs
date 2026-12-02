@@ -91,6 +91,8 @@ public static class GoAppResourceTypeServiceCollectionExtensions
                 IGoAppRuntimeEnvironmentProvider,
                 GoAppServiceDiscoveryEnvironmentResolver>());
         services.TryAddSingleton<GoAppProcessRuntimeController>();
+        services.AddOptions<ProcessRuntimeSupervisionOptions>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<Microsoft.Extensions.Hosting.IHostedService, ProcessRuntimeHostLifetime<GoAppProcessRuntimeController>>());
         services.TryAddSingleton<IGoAppRuntimeController>(
             serviceProvider => serviceProvider.GetRequiredService<GoAppProcessRuntimeController>());
         services.TryAddSingleton<IGoAppRuntimeOutputReader>(

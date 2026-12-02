@@ -23,6 +23,9 @@ public sealed class ConfigurationStoreResourceManagerStateProvider(
         {
             ResourceWebAppRuntimeStatus.Running => ResourceManagerState.Running,
             ResourceWebAppRuntimeStatus.Stopped => ResourceManagerState.Stopped,
+            ResourceWebAppRuntimeStatus.Starting => ResourceManagerState.Starting,
+            ResourceWebAppRuntimeStatus.Stopping => ResourceManagerState.Stopping,
+            ResourceWebAppRuntimeStatus.Failed => ResourceManagerState.Degraded,
             _ => ResourceManagerState.Unknown
         };
     }
@@ -91,6 +94,9 @@ public sealed class SecretsVaultResourceManagerStateProvider(
         {
             ResourceWebAppRuntimeStatus.Running => ResourceManagerState.Running,
             ResourceWebAppRuntimeStatus.Stopped => ResourceManagerState.Stopped,
+            ResourceWebAppRuntimeStatus.Starting => ResourceManagerState.Starting,
+            ResourceWebAppRuntimeStatus.Stopping => ResourceManagerState.Stopping,
+            ResourceWebAppRuntimeStatus.Failed => ResourceManagerState.Degraded,
             _ => ResourceManagerState.Unknown
         };
     }

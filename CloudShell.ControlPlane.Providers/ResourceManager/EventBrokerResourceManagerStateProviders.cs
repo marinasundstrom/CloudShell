@@ -23,6 +23,9 @@ public sealed class EventBrokerResourceManagerStateProvider(
         {
             ResourceWebAppRuntimeStatus.Running => ResourceManagerState.Running,
             ResourceWebAppRuntimeStatus.Stopped => ResourceManagerState.Stopped,
+            ResourceWebAppRuntimeStatus.Starting => ResourceManagerState.Starting,
+            ResourceWebAppRuntimeStatus.Stopping => ResourceManagerState.Stopping,
+            ResourceWebAppRuntimeStatus.Failed => ResourceManagerState.Degraded,
             _ => ResourceManagerState.Unknown
         };
     }

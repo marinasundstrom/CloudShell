@@ -63,7 +63,8 @@ public interface ISecretsVaultRuntimeMonitor
 }
 
 public sealed class SecretsVaultProcessRuntimeController(
-    SecretsVaultRuntimeOptions? options = null) :
+    SecretsVaultRuntimeOptions? options = null,
+    Microsoft.Extensions.Options.IOptions<ProcessRuntimeSupervisionOptions>? supervisionOptions = null) :
     ISecretsVaultRuntimeController,
     ISecretsVaultRuntimeMonitor,
     IDisposable,
@@ -71,7 +72,7 @@ public sealed class SecretsVaultProcessRuntimeController(
 {
     private readonly SecretsVaultRuntimeOptions _options =
         options ?? new SecretsVaultRuntimeOptions();
-    private readonly ResourceWebAppProcessRuntime _runtime = new();
+    private readonly ResourceWebAppProcessRuntime _runtime = new(supervisionOptions?.Value);
 
     public ResourceWebAppRuntimeStatus GetStatus(Resource resource) =>
         _runtime.GetStatus(resource);

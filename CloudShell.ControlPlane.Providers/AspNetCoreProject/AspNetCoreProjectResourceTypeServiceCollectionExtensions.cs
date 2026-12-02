@@ -91,6 +91,8 @@ public static class AspNetCoreProjectResourceTypeServiceCollectionExtensions
                 IAspNetCoreProjectRuntimeEnvironmentProvider,
                 ProjectResourceIdentityEnvironmentResolver>());
         services.TryAddSingleton<AspNetCoreProjectProcessRuntimeController>();
+        services.AddOptions<ProcessRuntimeSupervisionOptions>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<Microsoft.Extensions.Hosting.IHostedService, ProcessRuntimeHostLifetime<AspNetCoreProjectProcessRuntimeController>>());
         services.TryAddSingleton<IAspNetCoreProjectRuntimeController>(
             serviceProvider => serviceProvider.GetRequiredService<AspNetCoreProjectProcessRuntimeController>());
         services.TryAddSingleton<IAspNetCoreProjectRuntimeOutputReader>(

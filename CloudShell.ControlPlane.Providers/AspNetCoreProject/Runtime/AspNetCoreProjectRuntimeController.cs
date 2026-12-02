@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
-using System.Runtime.InteropServices;
+using Microsoft.Extensions.Options;
 using CloudShell.Abstractions.ResourceManager;
 
 namespace CloudShell.ControlPlane.Providers;
@@ -47,7 +47,10 @@ public enum AspNetCoreProjectRuntimeStatus
 {
     Unknown,
     Stopped,
-    Running
+    Running,
+    Starting,
+    Stopping,
+    Failed
 }
 
 public sealed class AspNetCoreProjectProcessRuntimeController :
@@ -57,6 +60,7 @@ public sealed class AspNetCoreProjectProcessRuntimeController :
     IDisposable,
     IAsyncDisposable
 {
+    private readonly IOptions<ProcessRuntimeSupervisionOptions>? _supervisionOptions;
     private static readonly SemaphoreSlim BuildLock = new(1, 1);
 
     private readonly ConcurrentDictionary<string, Process> _processes = new(
@@ -72,8 +76,10 @@ public sealed class AspNetCoreProjectProcessRuntimeController :
         ResourceGraphModel? graphModel = null,
         IEnumerable<IAspNetCoreProjectRuntimeEnvironmentProvider>? environmentProviders = null,
         IApplicationArtifactMaterializer? artifactMaterializer = null,
-        IApplicationArtifactFolderResolver? artifactFolderResolver = null)
+        IApplicationArtifactFolderResolver? artifactFolderResolver = null,
+        IOptions<ProcessRuntimeSupervisionOptions>? supervisionOptions = null)
     {
+        _supervisionOptions = supervisionOptions;
         var providers = (environmentProviders ?? []).ToList();
         if (graphModel is not null &&
             !providers.OfType<AspNetCoreProjectServiceDiscoveryEnvironmentResolver>().Any())
@@ -88,14 +94,18 @@ public sealed class AspNetCoreProjectProcessRuntimeController :
         _artifactFolderResolver = artifactFolderResolver ?? new ApplicationArtifactFolderResolver();
     }
 
+    private ProcessRuntimeSupervision? _supervision;
+    private readonly object _supervisionLock = new();
+    private ProcessRuntimeSupervision Supervision
+    {
+        get { lock (_supervisionLock) return _supervision ??= new(_processes, _supervisionOptions?.Value); }
+    }
+
     public AspNetCoreProjectRuntimeStatus GetStatus(Resource resource)
     {
         ArgumentNullException.ThrowIfNull(resource);
 
-        return _processes.TryGetValue(resource.EffectiveResourceId, out var process) &&
-            !process.HasExited
-                ? AspNetCoreProjectRuntimeStatus.Running
-                : AspNetCoreProjectRuntimeStatus.Stopped;
+        return (AspNetCoreProjectRuntimeStatus)Supervision.GetStatus(resource.EffectiveResourceId);
     }
 
     public async ValueTask<ResourceProcessMonitoringSnapshot?> GetMonitoringSnapshotAsync(
@@ -104,14 +114,9 @@ public sealed class AspNetCoreProjectProcessRuntimeController :
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(resourceId);
 
-        if (!_processes.TryGetValue(resourceId, out var process) ||
-            process.HasExited)
-        {
-            return null;
-        }
-
         try
         {
+            if (!_processes.TryGetValue(resourceId, out var process) || process.HasExited) return null;
             var firstTimestamp = DateTimeOffset.UtcNow;
             var firstProcessorTime = process.TotalProcessorTime;
             await Task.Delay(TimeSpan.FromMilliseconds(250), cancellationToken);
@@ -146,36 +151,14 @@ public sealed class AspNetCoreProjectProcessRuntimeController :
         }
     }
 
-    public async ValueTask<IReadOnlyList<ResourceDefinitionDiagnostic>> ExecuteAsync(
-        Resource resource,
-        ResourceOperationId operationId,
-        CancellationToken cancellationToken = default)
-    {
-        if (operationId == AspNetCoreProjectResourceTypeProvider.Operations.Start)
-        {
-            return await StartAsync(resource, cancellationToken);
-        }
-
-        if (operationId == AspNetCoreProjectResourceTypeProvider.Operations.Stop)
-        {
-            await StopAsync(resource, cancellationToken);
-            return [];
-        }
-
-        if (operationId == AspNetCoreProjectResourceTypeProvider.Operations.Restart)
-        {
-            await StopAsync(resource, cancellationToken);
-            return await StartAsync(resource, cancellationToken);
-        }
-
-        return
-        [
-            ResourceDefinitionDiagnostic.Error(
-                "application.aspNetCoreProject.operationUnsupported",
-                $".NET app runtime does not support operation '{operationId}'.",
-                resource.EffectiveResourceId)
-        ];
-    }
+    public ValueTask<IReadOnlyList<ResourceDefinitionDiagnostic>> ExecuteAsync(
+        Resource resource, ResourceOperationId operationId, CancellationToken cancellationToken = default) =>
+        Supervision.ExecuteAsync(resource.EffectiveResourceId, operationId,
+            token => operationId == "start" || operationId == "restart" || operationId == "stop"
+                ? StartAsync(resource, token)
+                : ValueTask.FromResult<IReadOnlyList<ResourceDefinitionDiagnostic>>(
+                    [ResourceDefinitionDiagnostic.Error("runtime.operationUnsupported", "Unsupported process operation.", resource.EffectiveResourceId)]),
+            cancellationToken);
 
     private async ValueTask<IReadOnlyList<ResourceDefinitionDiagnostic>> StartAsync(
         Resource resource,
@@ -499,7 +482,12 @@ public sealed class AspNetCoreProjectProcessRuntimeController :
 
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
-            await process.WaitForExitAsync(cancellationToken);
+            try { await process.WaitForExitAsync(cancellationToken); }
+            catch (OperationCanceledException)
+            {
+                await ProcessRuntimeSupervision.StopProcessAsync(process, TimeSpan.Zero);
+                throw;
+            }
 
             if (process.ExitCode != 0)
             {
@@ -530,18 +518,6 @@ public sealed class AspNetCoreProjectProcessRuntimeController :
         return _output.TryGetValue(resourceId, out var output)
             ? output.Read(maxEntries, before)
             : [];
-    }
-
-    private async ValueTask StopAsync(
-        Resource resource,
-        CancellationToken cancellationToken)
-    {
-        if (!_processes.TryRemove(resource.EffectiveResourceId, out var process))
-        {
-            return;
-        }
-
-        await StopProcessAsync(process, cancellationToken);
     }
 
     private async ValueTask<IReadOnlyDictionary<string, string>> ResolveRuntimeEnvironmentVariablesAsync(
@@ -579,79 +555,9 @@ public sealed class AspNetCoreProjectProcessRuntimeController :
             ? value
             : defaultValue;
 
-    public async ValueTask DisposeAsync()
-    {
-        foreach (var resourceId in _processes.Keys.ToArray())
-        {
-            if (_processes.TryRemove(resourceId, out var process))
-            {
-                await StopProcessAsync(process, CancellationToken.None);
-            }
-        }
-    }
+    public ValueTask DisposeAsync() => Supervision.DisposeAsync();
 
-    public void Dispose()
-    {
-        foreach (var resourceId in _processes.Keys.ToArray())
-        {
-            if (_processes.TryRemove(resourceId, out var process))
-            {
-                StopProcess(process);
-            }
-        }
-    }
-
-    private static async ValueTask StopProcessAsync(
-        Process process,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            if (process.HasExited)
-            {
-                return;
-            }
-
-            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-            {
-                process.Kill(entireProcessTree: true);
-            }
-            else
-            {
-                process.CloseMainWindow();
-                await Task.WhenAny(
-                    process.WaitForExitAsync(cancellationToken),
-                    Task.Delay(TimeSpan.FromSeconds(5), cancellationToken));
-
-                if (!process.HasExited)
-                {
-                    process.Kill(entireProcessTree: true);
-                }
-            }
-        }
-        finally
-        {
-            DisposeProcess(process);
-        }
-    }
-
-    private static void StopProcess(Process process)
-    {
-        try
-        {
-            if (process.HasExited)
-            {
-                return;
-            }
-
-            process.Kill(entireProcessTree: true);
-            process.WaitForExit(TimeSpan.FromSeconds(5));
-        }
-        finally
-        {
-            DisposeProcess(process);
-        }
-    }
+    public void Dispose() => DisposeAsync().AsTask().GetAwaiter().GetResult();
 
     private static void DisposeProcess(Process process)
     {

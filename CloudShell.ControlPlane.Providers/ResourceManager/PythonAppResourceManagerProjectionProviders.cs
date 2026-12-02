@@ -27,6 +27,9 @@ public sealed class PythonAppResourceManagerStateProvider(
         {
             PythonAppRuntimeStatus.Running => ResourceManagerState.Running,
             PythonAppRuntimeStatus.Stopped => ResourceManagerState.Stopped,
+            PythonAppRuntimeStatus.Starting => ResourceManagerState.Starting,
+            PythonAppRuntimeStatus.Stopping => ResourceManagerState.Stopping,
+            PythonAppRuntimeStatus.Failed => ResourceManagerState.Degraded,
             _ => null
         };
     }

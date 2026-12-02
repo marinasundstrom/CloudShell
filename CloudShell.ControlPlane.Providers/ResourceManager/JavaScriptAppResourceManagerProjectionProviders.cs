@@ -27,6 +27,9 @@ public sealed class JavaScriptAppResourceManagerStateProvider(
         {
             JavaScriptAppRuntimeStatus.Running => ResourceManagerState.Running,
             JavaScriptAppRuntimeStatus.Stopped => ResourceManagerState.Stopped,
+            JavaScriptAppRuntimeStatus.Starting => ResourceManagerState.Starting,
+            JavaScriptAppRuntimeStatus.Stopping => ResourceManagerState.Stopping,
+            JavaScriptAppRuntimeStatus.Failed => ResourceManagerState.Degraded,
             _ => null
         };
     }

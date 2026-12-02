@@ -91,6 +91,8 @@ public static class JavaAppResourceTypeServiceCollectionExtensions
                 IJavaAppRuntimeEnvironmentProvider,
                 JavaAppServiceDiscoveryEnvironmentResolver>());
         services.TryAddSingleton<JavaAppProcessRuntimeController>();
+        services.AddOptions<ProcessRuntimeSupervisionOptions>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<Microsoft.Extensions.Hosting.IHostedService, ProcessRuntimeHostLifetime<JavaAppProcessRuntimeController>>());
         services.TryAddSingleton<IJavaAppRuntimeController>(
             serviceProvider => serviceProvider.GetRequiredService<JavaAppProcessRuntimeController>());
         services.TryAddSingleton<IJavaAppRuntimeOutputReader>(

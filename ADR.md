@@ -11,6 +11,17 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-02
 
+### ADR-20261202-006: Share supervision across owned process adapters
+
+Language and process-backed platform service adapters share serialized lifecycle
+ownership, opt-in bounded exit recovery and host shutdown cleanup. Provider
+command construction, output and readiness remain provider-owned. Recovery policy
+is host configuration and does not create another resource lifecycle API. Generic
+executable policy retains its existing public options. Replica/proxy runtimes and
+container-host supervision remain separate adapters requiring explicit parity.
+
+See [Process supervision](docs/resources/process-supervision.md).
+
 ### ADR-20261202-005: Bound executable recovery and keep runtime ownership explicit
 
 Generic executable lifecycle operations serialize per resource and retain ownership

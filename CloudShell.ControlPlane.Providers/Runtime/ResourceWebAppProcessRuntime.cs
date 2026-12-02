@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
-using System.Runtime.InteropServices;
 using System.Text.Json;
 
 namespace CloudShell.ControlPlane.Providers;
@@ -9,7 +8,10 @@ public enum ResourceWebAppRuntimeStatus
 {
     Unknown,
     Stopped,
-    Running
+    Running,
+    Starting,
+    Stopping,
+    Failed
 }
 
 internal sealed record ResourceWebAppProcessOptions(
@@ -30,7 +32,7 @@ internal sealed record ResourceWebAppProcessOptions(
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 }
 
-internal sealed class ResourceWebAppProcessRuntime :
+internal sealed class ResourceWebAppProcessRuntime(ProcessRuntimeSupervisionOptions? supervisionOptions = null) :
     IDisposable,
     IAsyncDisposable
 {
@@ -39,14 +41,18 @@ internal sealed class ResourceWebAppProcessRuntime :
     private readonly ConcurrentDictionary<string, Process> _processes = new(
         StringComparer.OrdinalIgnoreCase);
 
+    private ProcessRuntimeSupervision? _supervision;
+    private readonly object _supervisionLock = new();
+    private ProcessRuntimeSupervision Supervision
+    {
+        get { lock (_supervisionLock) return _supervision ??= new(_processes, supervisionOptions); }
+    }
+
     public ResourceWebAppRuntimeStatus GetStatus(Resource resource)
     {
         ArgumentNullException.ThrowIfNull(resource);
 
-        return _processes.TryGetValue(resource.EffectiveResourceId, out var process) &&
-            !process.HasExited
-                ? ResourceWebAppRuntimeStatus.Running
-                : ResourceWebAppRuntimeStatus.Stopped;
+        return Supervision.GetStatus(resource.EffectiveResourceId);
     }
 
     public async ValueTask<ResourceProcessMonitoringSnapshot?> GetMonitoringSnapshotAsync(
@@ -67,14 +73,9 @@ internal sealed class ResourceWebAppProcessRuntime :
             return null;
         }
 
-        if (!_processes.TryGetValue(resourceId, out var process) ||
-            process.HasExited)
-        {
-            return null;
-        }
-
         try
         {
+            if (!_processes.TryGetValue(resourceId, out var process) || process.HasExited) return null;
             var firstTimestamp = DateTimeOffset.UtcNow;
             var firstProcessorTime = process.TotalProcessorTime;
             await Task.Delay(TimeSpan.FromMilliseconds(250), cancellationToken);
@@ -119,44 +120,11 @@ internal sealed class ResourceWebAppProcessRuntime :
         string displayName,
         CancellationToken cancellationToken = default)
     {
-        if (operationId == "start")
-        {
-            return await StartAsync(
-                resource,
-                endpointAttributeId,
-                options,
-                createDefinition,
-                diagnosticPrefix,
-                displayName,
-                cancellationToken);
-        }
-
-        if (operationId == "stop")
-        {
-            await StopAsync(resource, cancellationToken);
-            return [];
-        }
-
-        if (operationId == "restart")
-        {
-            await StopAsync(resource, cancellationToken);
-            return await StartAsync(
-                resource,
-                endpointAttributeId,
-                options,
-                createDefinition,
-                diagnosticPrefix,
-                displayName,
-                cancellationToken);
-        }
-
-        return
-        [
-            ResourceDefinitionDiagnostic.Error(
-                $"{diagnosticPrefix}.operationUnsupported",
-                $"{displayName} runtime does not support operation '{operationId}'.",
-                resource.EffectiveResourceId)
-        ];
+        if (operationId != "start" && operationId != "stop" && operationId != "restart")
+            return [ResourceDefinitionDiagnostic.Error($"{diagnosticPrefix}.operationUnsupported", "Unsupported process operation.", resource.EffectiveResourceId)];
+        return await Supervision.ExecuteAsync(resource.EffectiveResourceId, operationId,
+            token => StartAsync(resource, endpointAttributeId, options, createDefinition, diagnosticPrefix, displayName, token),
+            cancellationToken);
     }
 
     private async ValueTask<IReadOnlyList<ResourceDefinitionDiagnostic>> StartAsync(
@@ -261,6 +229,7 @@ internal sealed class ResourceWebAppProcessRuntime :
             });
 
         return await WaitForReadyAsync(
+            process,
             resource,
             endpoint,
             options.StartupTimeout,
@@ -284,6 +253,7 @@ internal sealed class ResourceWebAppProcessRuntime :
     }
 
     private static async ValueTask<IReadOnlyList<ResourceDefinitionDiagnostic>> WaitForReadyAsync(
+        Process process,
         Resource resource,
         string endpoint,
         TimeSpan startupTimeout,
@@ -297,11 +267,11 @@ internal sealed class ResourceWebAppProcessRuntime :
         };
         var healthUrl = $"{endpoint.TrimEnd('/')}/healthz";
         var deadline = DateTimeOffset.UtcNow.Add(startupTimeout);
-        Exception? lastException = null;
 
         while (DateTimeOffset.UtcNow < deadline)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (process.HasExited) break;
 
             try
             {
@@ -313,7 +283,6 @@ internal sealed class ResourceWebAppProcessRuntime :
             }
             catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
             {
-                lastException = exception;
             }
 
             await Task.Delay(250, cancellationToken);
@@ -323,94 +292,13 @@ internal sealed class ResourceWebAppProcessRuntime :
         [
             ResourceDefinitionDiagnostic.Error(
                 $"{diagnosticPrefix}.serviceNotReady",
-                $"{displayName} endpoint '{healthUrl}' did not become ready. {lastException?.Message}".Trim(),
+                $"{displayName} endpoint '{healthUrl}' did not become ready.".Trim(),
                 resource.EffectiveResourceId)
         ];
     }
 
-    private async ValueTask StopAsync(
-        Resource resource,
-        CancellationToken cancellationToken)
-    {
-        if (!_processes.TryRemove(resource.EffectiveResourceId, out var process))
-        {
-            return;
-        }
-
-        await StopProcessAsync(process, cancellationToken);
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        foreach (var resourceId in _processes.Keys.ToArray())
-        {
-            if (_processes.TryRemove(resourceId, out var process))
-            {
-                await StopProcessAsync(process, CancellationToken.None);
-            }
-        }
-    }
-
-    public void Dispose()
-    {
-        foreach (var resourceId in _processes.Keys.ToArray())
-        {
-            if (_processes.TryRemove(resourceId, out var process))
-            {
-                StopProcess(process);
-            }
-        }
-    }
-
-    private static async ValueTask StopProcessAsync(
-        Process process,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            if (process.HasExited)
-            {
-                return;
-            }
-
-            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-            {
-                process.Kill(entireProcessTree: true);
-            }
-            else
-            {
-                process.CloseMainWindow();
-                await Task.WhenAny(
-                    process.WaitForExitAsync(cancellationToken),
-                    Task.Delay(TimeSpan.FromSeconds(5), cancellationToken));
-
-                if (!process.HasExited)
-                {
-                    process.Kill(entireProcessTree: true);
-                }
-            }
-        }
-        finally
-        {
-            DisposeProcess(process);
-        }
-    }
-
-    private static void StopProcess(Process process)
-    {
-        try
-        {
-            if (!process.HasExited)
-            {
-                process.Kill(entireProcessTree: true);
-                process.WaitForExit(TimeSpan.FromSeconds(5));
-            }
-        }
-        finally
-        {
-            DisposeProcess(process);
-        }
-    }
+    public ValueTask DisposeAsync() => Supervision.DisposeAsync();
+    public void Dispose() => DisposeAsync().AsTask().GetAwaiter().GetResult();
 
     private static void DisposeProcess(Process process)
     {

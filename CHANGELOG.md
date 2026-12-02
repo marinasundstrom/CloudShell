@@ -10,6 +10,13 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Added shared process supervision for .NET, JavaScript, Python, Go, Java and
+  the four process-backed platform services: serialized lifecycle commands,
+  bounded opt-in crash recovery, graceful stop, startup cleanup, host shutdown
+  ownership and failure/transition state projection. See
+  [Process supervision](docs/resources/process-supervision.md) and
+  [ADR-20261202-006](ADR.md#adr-20261202-006-share-supervision-across-owned-process-adapters).
+
 - Added generic executable Stop/Restart dispatch, observed exit states, bounded
   opt-in crash recovery, graceful shutdown with forced termination fallback and
   hosted shutdown cleanup. Volume attachments are released on exit without

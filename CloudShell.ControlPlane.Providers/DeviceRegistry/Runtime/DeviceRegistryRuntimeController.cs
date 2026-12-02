@@ -55,7 +55,8 @@ public interface IDeviceRegistryRuntimeMonitor
 }
 
 public sealed class DeviceRegistryProcessRuntimeController(
-    DeviceRegistryRuntimeOptions? options = null) :
+    DeviceRegistryRuntimeOptions? options = null,
+    Microsoft.Extensions.Options.IOptions<ProcessRuntimeSupervisionOptions>? supervisionOptions = null) :
     IDeviceRegistryRuntimeController,
     IDeviceRegistryRuntimeMonitor,
     IDisposable,
@@ -63,7 +64,7 @@ public sealed class DeviceRegistryProcessRuntimeController(
 {
     private readonly DeviceRegistryRuntimeOptions _options =
         options ?? new DeviceRegistryRuntimeOptions();
-    private readonly ResourceWebAppProcessRuntime _runtime = new();
+    private readonly ResourceWebAppProcessRuntime _runtime = new(supervisionOptions?.Value);
 
     public ResourceWebAppRuntimeStatus GetStatus(Resource resource) =>
         _runtime.GetStatus(resource);

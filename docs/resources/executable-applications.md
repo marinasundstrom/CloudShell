@@ -113,3 +113,6 @@ this supervisor does not silently replace them. Parity work includes explicit
 policy support, durable recovery, log collection and containment across those
 runtimes. Real-process tests cover concurrent starts, restart replacement, graceful
 and forced shutdown, exits, bounded retries, cancellation and host shutdown.
+
+Other language and backing-service adapters use the shared
+[process supervision contract](process-supervision.md).

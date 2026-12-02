@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
-using System.Runtime.InteropServices;
+using Microsoft.Extensions.Options;
 
 namespace CloudShell.ControlPlane.Providers;
 
@@ -46,11 +46,15 @@ public enum JavaAppRuntimeStatus
 {
     Unknown,
     Stopped,
-    Running
+    Running,
+    Starting,
+    Stopping,
+    Failed
 }
 
 public sealed class JavaAppProcessRuntimeController(
-    IEnumerable<IJavaAppRuntimeEnvironmentProvider>? environmentProviders = null) :
+    IEnumerable<IJavaAppRuntimeEnvironmentProvider>? environmentProviders = null,
+    IOptions<ProcessRuntimeSupervisionOptions>? supervisionOptions = null) :
     IJavaAppRuntimeController,
     IJavaAppRuntimeOutputReader,
     IJavaAppRuntimeMonitor,
@@ -65,14 +69,18 @@ public sealed class JavaAppProcessRuntimeController(
     private readonly IReadOnlyList<IJavaAppRuntimeEnvironmentProvider> _environmentProviders =
         (environmentProviders ?? []).ToArray();
 
+    private ProcessRuntimeSupervision? _supervision;
+    private readonly object _supervisionLock = new();
+    private ProcessRuntimeSupervision Supervision
+    {
+        get { lock (_supervisionLock) return _supervision ??= new(_processes, supervisionOptions?.Value); }
+    }
+
     public JavaAppRuntimeStatus GetStatus(Resource resource)
     {
         ArgumentNullException.ThrowIfNull(resource);
 
-        return _processes.TryGetValue(resource.EffectiveResourceId, out var process) &&
-            !process.HasExited
-                ? JavaAppRuntimeStatus.Running
-                : JavaAppRuntimeStatus.Stopped;
+        return (JavaAppRuntimeStatus)Supervision.GetStatus(resource.EffectiveResourceId);
     }
 
     public async ValueTask<ResourceProcessMonitoringSnapshot?> GetMonitoringSnapshotAsync(
@@ -81,14 +89,9 @@ public sealed class JavaAppProcessRuntimeController(
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(resourceId);
 
-        if (!_processes.TryGetValue(resourceId, out var process) ||
-            process.HasExited)
-        {
-            return null;
-        }
-
         try
         {
+            if (!_processes.TryGetValue(resourceId, out var process) || process.HasExited) return null;
             var firstTimestamp = DateTimeOffset.UtcNow;
             var firstProcessorTime = process.TotalProcessorTime;
             await Task.Delay(TimeSpan.FromMilliseconds(250), cancellationToken);
@@ -123,36 +126,14 @@ public sealed class JavaAppProcessRuntimeController(
         }
     }
 
-    public async ValueTask<IReadOnlyList<ResourceDefinitionDiagnostic>> ExecuteAsync(
-        Resource resource,
-        ResourceOperationId operationId,
-        CancellationToken cancellationToken = default)
-    {
-        if (operationId == JavaAppResourceTypeProvider.Operations.Start)
-        {
-            return await StartAsync(resource, cancellationToken);
-        }
-
-        if (operationId == JavaAppResourceTypeProvider.Operations.Stop)
-        {
-            await StopAsync(resource, cancellationToken);
-            return [];
-        }
-
-        if (operationId == JavaAppResourceTypeProvider.Operations.Restart)
-        {
-            await StopAsync(resource, cancellationToken);
-            return await StartAsync(resource, cancellationToken);
-        }
-
-        return
-        [
-            ResourceDefinitionDiagnostic.Error(
-                "application.javaApp.operationUnsupported",
-                $"Java app runtime does not support operation '{operationId}'.",
-                resource.EffectiveResourceId)
-        ];
-    }
+    public ValueTask<IReadOnlyList<ResourceDefinitionDiagnostic>> ExecuteAsync(
+        Resource resource, ResourceOperationId operationId, CancellationToken cancellationToken = default) =>
+        Supervision.ExecuteAsync(resource.EffectiveResourceId, operationId,
+            token => operationId == "start" || operationId == "restart" || operationId == "stop"
+                ? StartAsync(resource, token)
+                : ValueTask.FromResult<IReadOnlyList<ResourceDefinitionDiagnostic>>(
+                    [ResourceDefinitionDiagnostic.Error("runtime.operationUnsupported", "Unsupported process operation.", resource.EffectiveResourceId)]),
+            cancellationToken);
 
     private async ValueTask<IReadOnlyList<ResourceDefinitionDiagnostic>> StartAsync(
         Resource resource,
@@ -255,7 +236,7 @@ public sealed class JavaAppProcessRuntimeController(
             [
                 ResourceDefinitionDiagnostic.Error(
                     "application.javaApp.processStartFailed",
-                    $"Java app process for '{resource.EffectiveResourceId}' did not start. {exception.Message}",
+                    $"Java app process for '{resource.EffectiveResourceId}' did not start.",
                     resource.EffectiveResourceId)
             ];
         }
@@ -315,14 +296,19 @@ public sealed class JavaAppProcessRuntimeController(
             [
                 ResourceDefinitionDiagnostic.Error(
                     "application.javaApp.buildStartFailed",
-                    $"Java app build for '{resource.EffectiveResourceId}' did not start. {exception.Message}",
+                    $"Java app build for '{resource.EffectiveResourceId}' did not start.",
                     resource.EffectiveResourceId)
             ];
         }
 
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
-        await process.WaitForExitAsync(cancellationToken);
+        try { await process.WaitForExitAsync(cancellationToken); }
+        catch (OperationCanceledException)
+        {
+            await ProcessRuntimeSupervision.StopProcessAsync(process, TimeSpan.Zero);
+            throw;
+        }
 
         if (process.ExitCode != 0)
         {
@@ -350,18 +336,6 @@ public sealed class JavaAppProcessRuntimeController(
             : [];
     }
 
-    private async ValueTask StopAsync(
-        Resource resource,
-        CancellationToken cancellationToken)
-    {
-        if (!_processes.TryRemove(resource.EffectiveResourceId, out var process))
-        {
-            return;
-        }
-
-        await StopProcessAsync(process, cancellationToken);
-    }
-
     private async ValueTask<IReadOnlyDictionary<string, string>> ResolveRuntimeEnvironmentVariablesAsync(
         Resource resource,
         CancellationToken cancellationToken)
@@ -387,79 +361,9 @@ public sealed class JavaAppProcessRuntimeController(
         return variables;
     }
 
-    public async ValueTask DisposeAsync()
-    {
-        foreach (var resourceId in _processes.Keys.ToArray())
-        {
-            if (_processes.TryRemove(resourceId, out var process))
-            {
-                await StopProcessAsync(process, CancellationToken.None);
-            }
-        }
-    }
+    public ValueTask DisposeAsync() => Supervision.DisposeAsync();
 
-    public void Dispose()
-    {
-        foreach (var resourceId in _processes.Keys.ToArray())
-        {
-            if (_processes.TryRemove(resourceId, out var process))
-            {
-                StopProcess(process);
-            }
-        }
-    }
-
-    private static async ValueTask StopProcessAsync(
-        Process process,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            if (process.HasExited)
-            {
-                return;
-            }
-
-            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-            {
-                process.Kill(entireProcessTree: true);
-            }
-            else
-            {
-                process.CloseMainWindow();
-                await Task.WhenAny(
-                    process.WaitForExitAsync(cancellationToken),
-                    Task.Delay(TimeSpan.FromSeconds(5), cancellationToken));
-
-                if (!process.HasExited)
-                {
-                    process.Kill(entireProcessTree: true);
-                }
-            }
-        }
-        finally
-        {
-            DisposeProcess(process);
-        }
-    }
-
-    private static void StopProcess(Process process)
-    {
-        try
-        {
-            if (process.HasExited)
-            {
-                return;
-            }
-
-            process.Kill(entireProcessTree: true);
-            process.WaitForExit(TimeSpan.FromSeconds(5));
-        }
-        finally
-        {
-            DisposeProcess(process);
-        }
-    }
+    public void Dispose() => DisposeAsync().AsTask().GetAwaiter().GetResult();
 
     private static void DisposeProcess(Process process) =>
         process.Dispose();

@@ -72,6 +72,8 @@ public static class DeviceRegistryResourceTypeServiceCollectionExtensions
         services.TryAddSingleton<DeviceRegistryRuntimeOptions>();
         services.TryAddSingleton<IDeviceRegistryRuntimeDeviceManager, DeviceRegistryRuntimeDeviceManager>();
         services.TryAddSingleton<DeviceRegistryProcessRuntimeController>();
+        services.AddOptions<ProcessRuntimeSupervisionOptions>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<Microsoft.Extensions.Hosting.IHostedService, ProcessRuntimeHostLifetime<DeviceRegistryProcessRuntimeController>>());
         services.TryAddSingleton<DeviceRegistryContainerRuntimeController>();
         services.TryAddSingleton<IDeviceRegistryRuntimeController>(
             serviceProvider => SelectRuntimeController(serviceProvider));
