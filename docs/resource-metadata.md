@@ -143,3 +143,7 @@ exports carry tag data but not environment color overrides; imports use the
 destination's shared override or deterministic default. Back up the shared color
 settings with other environment settings. Multi-process writers to one data
 directory are not supported.
+
+Saving resource tags, creating a resource, or going back from wizard review
+validates and commits pending tag input. Invalid or duplicate tags keep the editor
+open with an error so input is not silently discarded.

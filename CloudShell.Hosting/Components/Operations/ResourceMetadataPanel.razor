@@ -6,7 +6,7 @@
     <header><h2>Tags and system labels</h2></header>
     @if (Editing)
     {
-        <ResourceTagEditor @bind-Value="Draft" Disabled="@Saving" />
+        <ResourceTagEditor @ref="TagEditor" @bind-Value="Draft" Disabled="@Saving" />
         <FluentButton OnClick="Save" Disabled="@Saving" Appearance="Appearance.Accent">Save tags</FluentButton>
         <FluentButton OnClick="() => Editing = false" Disabled="@Saving">Cancel</FluentButton>
     }
@@ -36,6 +36,7 @@
 @code {
     [Parameter, EditorRequired] public Resource Resource { get; set; } = default!;
     [Parameter] public EventCallback OnSaved { get; set; }
+    private ResourceTagEditor? TagEditor;
     private Dictionary<string, string> Draft = new();
     private bool Editing, Saving, CanEdit;
     private string? Message, ResourceId;
@@ -50,6 +51,7 @@
     private void Edit() { Draft = new(Resource.ResourceTags, StringComparer.OrdinalIgnoreCase); Editing = true; Message = null; }
     private async Task Save()
     {
+        if (TagEditor is not null && !await TagEditor.CommitPendingAsync()) return;
         Saving = true;
         try { await Manager.SetResourceTagsAsync(new(Resource.Id, Draft)); Resource = Resource with { Tags = new Dictionary<string, string>(Draft) }; Editing = false; Message = "Tags saved."; await OnSaved.InvokeAsync(); }
         catch (Exception exception) when (exception is not OperationCanceledException) { Message = "Tags could not be saved. Check your permissions and try again."; }

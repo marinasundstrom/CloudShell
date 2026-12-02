@@ -47,10 +47,14 @@
     private string Text = "";
     private string? Error, EditingKey;
     private void Edit(string key) { EditingKey = key; Text = ResourceTags.Format(key, Value[key]); Error = null; ColorMessage = null; Color = Colors?.Override(key, Value[key]) ?? ""; }
-    private void Reset() { Text = ""; EditingKey = Error = null; }
+    private void Reset() { Text = ""; EditingKey = Error = ColorMessage = null; }
     private Task HandleKey(KeyboardEventArgs args) => args.Key == "Enter" && !Disabled && !string.IsNullOrWhiteSpace(Text) ? Add() : Task.CompletedTask;
-    private async Task Add()
+    private async Task Add() => await CommitPendingAsync();
+
+    /// <summary>Validate and include the current input before saving or leaving a wizard step.</summary>
+    public async Task<bool> CommitPendingAsync()
     {
+        if (string.IsNullOrWhiteSpace(Text) && EditingKey is null) return true;
         try
         {
             var tag = ResourceTags.Parse(Text);
@@ -62,8 +66,14 @@
             ResourceTags.Validate(next);
             await ValueChanged.InvokeAsync(next);
             Reset();
+            return true;
         }
-        catch (ArgumentException exception) { Error = exception.Message; }
+        catch (ArgumentException exception)
+        {
+            Error = exception.Message;
+            await InvokeAsync(StateHasChanged);
+            return false;
+        }
     }
     private async Task Remove(string key)
     {

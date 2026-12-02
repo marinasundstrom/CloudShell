@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Tag saving and resource creation now include pending tag input after validation;
+  going back from wizard review preserves it instead of silently dropping it.
+
 - Added separate editable resource tags and read-only system labels, with fluent
   builders, creation drafts, resource-header editing, template round trips, persistence
   and API/client projection. Tags support standalone values and an optional

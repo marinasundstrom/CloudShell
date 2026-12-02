@@ -34,7 +34,7 @@
                 @if (CurrentStep == Steps.Count - 1 && Draft is IResourceTagDraft tagged)
                 {
                     <h3>Tags</h3>
-                    <ResourceTagEditor @bind-Value="tagged.Tags" Disabled="@Busy" />
+                    <ResourceTagEditor @ref="TagEditor" @bind-Value="tagged.Tags" Disabled="@Busy" />
                 }
                 <div class="wizard-actions">
                     <span class="step-count">Step @(CurrentStep + 1) of @Steps.Count</span>
@@ -75,6 +75,7 @@
     private bool StepValidationFailed;
     private string? CurrentValidationError => StepValidationFailed && CurrentStep < Steps.Count
         ? Steps[CurrentStep].Validate?.Invoke() : ValidationError;
+    private ResourceTagEditor? TagEditor;
     private TDraft InitialDraft = default!;
     private string DraftKey = "";
 
@@ -138,12 +139,17 @@
         StepValidationFailed = ValidationError is not null;
         args.IsCancelled |= ValidationError is not null;
     }
-    private Task PreviousAsync() => Wizard.GoToStepAsync(CurrentStep - 1);
+    private async Task PreviousAsync()
+    {
+        if (CurrentStep == Steps.Count - 1 && TagEditor is not null && !await TagEditor.CommitPendingAsync()) return;
+        await Wizard.GoToStepAsync(CurrentStep - 1);
+    }
     private Task NextAsync() => Wizard.GoToStepAsync(CurrentStep + 1, validateEditContexts: true);
     private Task FinishAsync() => Wizard.FinishAsync(validateEditContexts: true);
     private async Task CreateAsync()
     {
         if (Busy) return;
+        if (TagEditor is not null && !await TagEditor.CommitPendingAsync()) return;
         ShowCreationError = false;
         StepValidationFailed = false;
         ValidationError = Steps.Select(step => step.Validate?.Invoke()).FirstOrDefault(error => error is not null);
