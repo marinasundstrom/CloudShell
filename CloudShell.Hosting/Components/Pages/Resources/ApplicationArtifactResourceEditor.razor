@@ -10,7 +10,9 @@
 @if (IsCreateMode)
 {
     <ResourceRegistrationWizard TDraft="CreationDraft" @ref="CreationWizard" Steps="CreationSteps"
-                                Draft="Draft" DraftChanged="RestoreDraft" Error="@ErrorMessage" OnCreate="CreateResourceAsync" />
+                                Draft="Draft" DraftChanged="RestoreDraft" Error="@ErrorMessage" OnCreate="CreateResourceAsync"
+                                TemplatePreview="PreviewCreationTemplate"
+                                TemplatePreviewNotice="The uploaded package revision is added after validation on submission. A new group’s generated ID is also added at that point." />
     @if (StatusMessage is not null)
     {
         <ProcedureMessage Compact="true">@StatusMessage</ProcedureMessage>
@@ -417,6 +419,17 @@ else
         ErrorMessage = null;
         StatusMessage = null;
         ValidationSignals = [];
+    }
+
+    private string PreviewCreationTemplate(string format)
+    {
+        var resourceId = ResourceNameNormalizer.Normalize(ResourceIdInput, "app");
+        var resourceName = string.IsNullOrWhiteSpace(NameInput)
+            ? ResourceDisplayNameDefaults.Resolve(ResourceIdInput) : NameInput.Trim();
+        var template = CreateTemplate(resourceId, resourceName, null);
+        if (Draft.Group.CreateNew) template = template with { Metadata = null };
+        return ResourceTemplateSerializer.SerializeTemplate(template,
+            format == "json" ? ResourceTemplateFormat.Json : ResourceTemplateFormat.Yaml);
     }
 
     private async Task CreateResourceAsync()

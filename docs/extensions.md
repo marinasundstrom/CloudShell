@@ -337,6 +337,41 @@ same component; no provider-specific wizard registry is required.
 }
 ```
 
+Built-in runtime creation flows are owned by `CloudShell.ControlPlane.Providers.UI`.
+`RegisterProviderResource` composes Basics, Runtime, and Review steps for container
+apps, Docker containers, SQL Server, SQL databases, RabbitMQ, Docker hosts, and container
+hosts. Its typed `ProviderCreationDraft` creates existing `ResourceDefinition`
+attributes and typed dependency references, then applies them through
+`IResourceTemplateManager` with `CreateOnly`. Runtime selection is revalidated
+against the current inventory at submission. SQL databases depend on a selected
+SQL Server; their provider-managed server attribute is never authored directly,
+and physical database creation remains a separate operation. New hosts do not
+silently replace the default host. RabbitMQ uses provider-generated credentials.
+SQL Server requires an explicit edition; its administrator credentials remain
+host configuration. No workload is started by these forms.
+
+Event Broker and Device Registry reuse the provider-owned service-endpoint flow
+alongside Configuration Store and Secrets Vault. Endpoints must be explicit HTTP
+or HTTPS addresses without credentials, query strings, or fragments. The common
+shell does not infer a creation flow for arbitrary resource types: custom
+providers still own their steps, validation, and definition projection.
+
+CloudShell targets both development and production hosting, including on-premise
+environments. These forms serve both uses. Registration is
+not a production-readiness guarantee: storage, network exposure, authentication,
+and provider/runtime readiness still need appropriate environment configuration.
+Advanced deployment configuration remains available through resource definitions
+and templates. Drafts are client-tab conveniences, not persisted deployments.
+
+Template-backed wizards supply `TemplatePreview` to the shared wizard: a
+side-effect-free callback receiving `yaml` or `json` and serializing the same
+template builder used by submission. Review displays this in a collapsed Fluent
+accordion above the navigation buttons, with a read-only Monaco viewer. Providers
+must keep secrets out of previews. `TemplatePreviewNotice` explains any values
+only available at submission, such as a deferred group's generated ID or an
+uploaded package revision. Previewing never creates groups or uploads packages.
+Command-backed platform forms do not claim to generate a resource template.
+
 Draft caching is explicitly opt-in through the supplied typed model. **Never put
 passwords, credentials, secret values, or entire resource/runtime objects in
 that model.** Keep sensitive inputs in separate component fields. Drafts are

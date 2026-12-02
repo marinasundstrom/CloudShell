@@ -1,0 +1,40 @@
+<FluentAccordion>
+    <FluentAccordionItem Heading="Generated resource template" @bind-Expanded="Expanded">
+        @if (Expanded)
+        {
+            <div class="template-review">
+                <FluentSelect TOption="string" Label="Template format" @bind-Value="Format">
+                    <FluentOption Value="yaml">YAML</FluentOption>
+                    <FluentOption Value="json">JSON</FluentOption>
+                </FluentSelect>
+                @if (!string.IsNullOrWhiteSpace(Notice))
+                {
+                    <p class="muted">@Notice</p>
+                }
+                @if (Document is { } document)
+                {
+                    <CodeEditor @key="document" Label="Generated resource template" Language="@Format" ReadOnly="true" InitialValue="@document" />
+                }
+                else
+                {
+                    <p role="status">Complete the required fields to preview the template.</p>
+                }
+            </div>
+        }
+    </FluentAccordionItem>
+</FluentAccordion>
+
+@code {
+    [Parameter, EditorRequired] public Func<string, string> DocumentFactory { get; set; } = default!;
+    [Parameter] public string? Notice { get; set; }
+    private bool Expanded;
+    private string Format = "yaml";
+    private string? Document
+    {
+        get
+        {
+            try { return DocumentFactory(Format); }
+            catch (InvalidOperationException) { return null; }
+        }
+    }
+}

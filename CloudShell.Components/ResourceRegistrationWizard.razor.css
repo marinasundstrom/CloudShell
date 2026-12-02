@@ -1,4 +1,6 @@
 .registration-wizard { min-width: 0; }
+.wizard-footer { display: flex; flex-direction: column; width: 100%; min-width: 0; }
+.wizard-footer ::deep fluent-accordion { width: 100%; }
 .registration-step { padding: .75rem .25rem 1rem; min-width: 0; }
 .registration-step h3 { margin: .25rem 0 1rem; font-size: 1.1rem; }
 .wizard-actions { display: flex; align-items: center; gap: .5rem; width: 100%; padding-top: 1rem; }

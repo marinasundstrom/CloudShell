@@ -7,7 +7,8 @@
 @inject ICloudShellAuthorizationService Authorization
 
 <ResourceRegistrationWizard TDraft="ConfigurationServiceCreationDraft" @ref="Wizard" Steps="Steps"
-                            @bind-Draft="Draft" Error="@ErrorMessage" OnCreate="CreateAsync" />
+                            @bind-Draft="Draft" Error="@ErrorMessage" OnCreate="CreateAsync"
+                            TemplatePreview="PreviewTemplate" TemplatePreviewNotice="@PreviewNotice" />
 
 @code {
     [CascadingParameter] public ResourceTypeContribution? ResourceType { get; set; }
@@ -16,6 +17,14 @@
     private ResourceRegistrationWizard<ConfigurationServiceCreationDraft> Wizard = default!;
     private IReadOnlyList<ResourceGroup> Groups = [];
     private string? ErrorMessage;
+    private string? ProviderId => ResourceType?.Id switch
+    {
+        "configuration.store" => ConfigurationStoreResourceTypeProvider.ProviderId,
+        "secrets.vault" => SecretsVaultResourceTypeProvider.ProviderId,
+        "iot.device-registry" => DeviceRegistryResourceTypeProvider.ProviderId,
+        "event.broker" => EventBrokerResourceTypeProvider.ProviderId,
+        _ => null
+    };
     private bool IsVault => ResourceType?.Id == SecretsVaultResourceTypeProvider.ResourceTypeId.ToString();
     private IReadOnlyList<ResourceRegistrationWizardStep> Steps =>
     [
@@ -36,7 +45,7 @@
         <label for="configuration-service-endpoint">Service endpoint (required)</label>
         <FluentTextField Id="configuration-service-endpoint" @bind-Value="Draft.Endpoint" Required="true" Placeholder="https://service.example.test" />
         <p class="muted">Enter the service's absolute HTTP or HTTPS endpoint. Choose the address and port for your environment.</p>
-        <p class="muted">@(IsVault ? "Add secrets and certificates from the resource's operations panes after creation." : "Manage configuration values from the resource's Values pane after creation.")</p>
+        <p class="muted">@(IsVault ? "Add secrets and certificates from the resource's operations panes after creation." : "Manage service data from the resource’s operations panes after creation.")</p>
     </FormPanel>;
 
     private RenderFragment Review => @<FormPanel>
@@ -49,27 +58,39 @@
         <p class="muted">The resource will be registered without starting it. Use its Start action when ready.</p>
     </FormPanel>;
 
+    private string? PreviewNotice => Draft.Group.CreateNew
+        ? "The new resource group will be created on submission. Its generated ID will then be added to this template."
+        : null;
+    private string PreviewTemplate(string format) => ResourceTemplateSerializer.SerializeTemplate(BuildTemplate(),
+        format == "json" ? ResourceTemplateFormat.Json : ResourceTemplateFormat.Yaml);
+    private ResourceTemplate BuildTemplate()
+    {
+        if ((Draft.ValidateBasics() ?? Draft.ValidateEndpoint()) is { } error) throw new InvalidOperationException(error);
+        var id = ResourceNameNormalizer.Normalize(Draft.Name, ResourceType!.Id);
+        var name = ResourceDisplayNameDefaults.Resolve(Draft.Name);
+        return new ResourceTemplate($"create:{id}",
+            [new ResourceDefinition(name, ResourceType!.Id, id,
+                ProviderId,
+                name, Attributes: new ResourceAttributeValueMap(new Dictionary<ResourceAttributeId, ResourceAttributeValue>
+                {
+                    ["endpoint"] = ResourceAttributeValue.String(Draft.Endpoint.Trim())
+                }))],
+            Metadata: Draft.Group.CreateNew || string.IsNullOrWhiteSpace(Draft.GroupId) ? null : new Dictionary<string, string> { ["resourceGroup.id"] = Draft.GroupId });
+    }
+
     private async Task CreateAsync()
     {
         ErrorMessage = Draft.ValidateBasics() ?? Draft.ValidateEndpoint();
         if (ErrorMessage is not null) return;
-        if (ResourceType?.Id != ConfigurationStoreResourceTypeProvider.ResourceTypeId.ToString() && !IsVault)
+        if (ProviderId is null)
         {
             ErrorMessage = "This resource type does not support this creation flow.";
             return;
         }
         Draft.GroupId = await Draft.Group.ResolveAsync(Draft.GroupId,
             command => ResourceManager.CreateResourceGroupAsync(command)) ?? "";
-        var id = ResourceNameNormalizer.Normalize(Draft.Name, IsVault ? "vault" : "configuration");
-        var name = ResourceDisplayNameDefaults.Resolve(Draft.Name);
-        var template = new ResourceTemplate($"create:{id}",
-            [new ResourceDefinition(name, ResourceType!.Id, id,
-                IsVault ? SecretsVaultResourceTypeProvider.ProviderId : ConfigurationStoreResourceTypeProvider.ProviderId,
-                name, Attributes: new ResourceAttributeValueMap(new Dictionary<ResourceAttributeId, ResourceAttributeValue>
-                {
-                    ["endpoint"] = ResourceAttributeValue.String(Draft.Endpoint.Trim())
-                }))],
-            Metadata: string.IsNullOrWhiteSpace(Draft.GroupId) ? null : new Dictionary<string, string> { ["resourceGroup.id"] = Draft.GroupId });
+        var template = BuildTemplate();
+        var id = ResourceNameNormalizer.Normalize(Draft.Name, ResourceType!.Id);
         var result = await Templates.ApplyResourceTemplateAsync(new ResourceTemplateApplyRequest(template, ResourceDefinitionApplyMode.CreateOnly));
         if (result.HasErrors || !result.IsCommitted)
         {

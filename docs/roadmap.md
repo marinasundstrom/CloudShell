@@ -42,10 +42,14 @@ Useful references:
 
 Add Resource now uses a searchable resource-class gallery and provider-composed
 Fluent wizards. The seven platform forms, five packaged application types,
-Configuration Store, and Secrets Vault share typed browser-tab draft restoration.
-Remaining template/launcher-only providers still need provider-owned creation flows
-(starting with database, broker, and container types); their entry pages link to
-templates and explain availability. Reload-persistent and cross-device drafts are intentionally outside
+Configuration Store, Secrets Vault, Event Broker, Device Registry, container apps,
+Docker containers, SQL Server, SQL databases, RabbitMQ, Docker hosts, and container hosts
+share typed browser-tab draft restoration. Runtime-backed flows require explicit
+host/server selection and SQL edition selection. Remaining template/launcher-only
+flows are executable applications, Identity Provisioning, Host Configuration Source,
+Virtual Network, Local/macOS Host Networking, and Local Volume. These still need
+provider-owned initialization and runtime-readiness checks; their entry pages link
+to templates and explain availability. Reload-persistent and cross-device drafts are intentionally outside
 this UI slice. See [extension authoring](extensions.md#resource-registration-gallery-and-wizards).
 
 The shared UI design language now covers common panels, summary cards,

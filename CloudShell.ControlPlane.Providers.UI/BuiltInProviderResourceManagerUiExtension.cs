@@ -201,18 +201,18 @@ public sealed class BuiltInProviderResourceManagerUiExtension(
         }
 
         resourceTypes
-            .AddResourceType<ContainerAppPages.RegisterContainerApplicationResource>(
+            .AddResourceType<SharedPages.RegisterProviderResource>(
                 ContainerApplicationResourceTypeProvider.ResourceTypeId.ToString(),
                 "Container app",
-                "Inspect container applications managed through Resource Manager.",
+                "Create a container application on a selected runtime host.",
                 "container",
                 26,
                 probeOptions: new ResourceTypeProbeOptions(SupportsHealth: true),
                 resourceClass: ResourceManagerResourceClass.Container)
-            .AddResourceType<SharedPages.RegisterApplicationResource>(
+            .AddResourceType<SharedPages.RegisterProviderResource>(
                 SqlServerResourceTypeProvider.ResourceTypeId.ToString(),
                 "SQL Server",
-                "Inspect SQL Server resources managed through Resource Manager.",
+                "Create SQL Server on a selected runtime host.",
                 "database-server",
                 27,
                 probeOptions: new ResourceTypeProbeOptions(
@@ -223,24 +223,24 @@ public sealed class BuiltInProviderResourceManagerUiExtension(
                             "liveness")
                 ]),
                 resourceClass: ResourceManagerResourceClass.Service)
-            .AddResourceType<SharedPages.RegisterApplicationResource>(
+            .AddResourceType<SharedPages.RegisterProviderResource>(
                 RabbitMQResourceTypeProvider.ResourceTypeId.ToString(),
                 "RabbitMQ",
-                "Inspect RabbitMQ broker resources managed through Resource Manager.",
+                "Create a RabbitMQ broker on a selected runtime host.",
                 "queue",
                 28,
                 resourceClass: ResourceManagerResourceClass.Service)
-            .AddResourceType<SharedPages.RegisterResource>(
+            .AddResourceType<ConfigurationPages.RegisterConfigurationService>(
                 EventBrokerResourceTypeProvider.ResourceTypeId.ToString(),
                 "Event Broker",
-                "Inspect event broker resources managed through Resource Manager.",
+                "Create an Event Broker with a service endpoint.",
                 "queue",
                 29,
                 resourceClass: ResourceManagerResourceClass.Service)
-            .AddResourceType<SharedPages.RegisterResource>(
+            .AddResourceType<SharedPages.RegisterProviderResource>(
                 SqlDatabaseResourceTypeProvider.ResourceTypeId.ToString(),
                 "SQL Database",
-                "Inspect SQL database child resources managed through Resource Manager.",
+                "Register a database under an existing SQL Server.",
                 "database-item",
                 30,
                 resourceClass: ResourceManagerResourceClass.Service)
@@ -258,10 +258,10 @@ public sealed class BuiltInProviderResourceManagerUiExtension(
                 "key",
                 32,
                 resourceClass: ResourceManagerResourceClass.SecretsVault)
-            .AddResourceType<SharedPages.RegisterResource>(
+            .AddResourceType<ConfigurationPages.RegisterConfigurationService>(
                 DeviceRegistryResourceTypeProvider.ResourceTypeId.ToString(),
                 "Device Registry",
-                "Inspect device registry resources managed through Resource Manager.",
+                "Create a Device Registry with a service endpoint.",
                 "devices",
                 33,
                 resourceClass: ResourceManagerResourceClass.Service)
@@ -314,24 +314,24 @@ public sealed class BuiltInProviderResourceManagerUiExtension(
                 "identity",
                 34,
                 resourceClass: ResourceManagerResourceClass.Infrastructure)
-            .AddResourceType<SharedPages.RegisterResource>(
+            .AddResourceType<SharedPages.RegisterProviderResource>(
                 ContainerHostResourceTypeProvider.ResourceTypeId.ToString(),
                 "Container Host",
-                "Inspect container host resources managed through Resource Manager.",
+                "Register a container host and its published service address.",
                 "container-host",
                 35,
                 resourceClass: ResourceManagerResourceClass.Infrastructure)
-            .AddResourceType<SharedPages.RegisterResource>(
+            .AddResourceType<SharedPages.RegisterProviderResource>(
                 DockerHostResourceTypeProvider.ResourceTypeId.ToString(),
                 "Docker Host",
-                "Inspect Docker host resources managed through Resource Manager.",
+                "Register a Docker host and its published service address.",
                 "container-host",
                 35,
                 resourceClass: ResourceManagerResourceClass.Infrastructure)
-            .AddResourceType<SharedPages.RegisterResource>(
+            .AddResourceType<SharedPages.RegisterProviderResource>(
                 DockerContainerResourceTypeProvider.ResourceTypeId.ToString(),
                 "Docker Container",
-                "Inspect Docker container resources managed through Resource Manager.",
+                "Create a container on a selected Docker host.",
                 "container",
                 36,
                 resourceClass: ResourceManagerResourceClass.Container)

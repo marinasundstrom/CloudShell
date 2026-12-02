@@ -10,6 +10,17 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Template-backed creation wizards now offer a collapsed YAML/JSON preview in
+  Review, above the navigation buttons, using the read-only Monaco viewer and
+  the submission template builder. Deferred group IDs and uploaded package
+  revisions are explicitly identified as submission-time values.
+
+- Added provider-owned creation wizards for container apps, Docker containers,
+  SQL Server, SQL databases, RabbitMQ, Docker hosts, and container hosts, with explicit
+  runtime/edition choices, deferred groups, non-secret draft restoration, and
+  create-only definition projection. Event Broker and Device Registry now use
+  the service-endpoint wizard instead of template-only placeholders.
+
 - Trace inventory and span loading now show safe, retryable failures, recover on refresh, and discard results from previous source selections. Trace polling starts only after interactive rendering and ignores late responses after disposal.
 
 - Log stream startup failures now remain in the explorer as recoverable messages instead of escaping source-selection handlers and terminating the view. Added regression coverage for unavailable providers. Short log lists keep compact rows rather than stretching entries to fill the viewer.

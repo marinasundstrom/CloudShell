@@ -26,17 +26,23 @@
             }
         </Steps>
         <ButtonTemplate>
-            <div class="wizard-actions">
-                <span class="step-count">Step @(CurrentStep + 1) of @Steps.Count</span>
-                <FluentButton Disabled="@(Busy || CurrentStep == 0)" IconStart="@(new Icons.Regular.Size20.ArrowLeft())" OnClick="PreviousAsync">Back</FluentButton>
-                @if (CurrentStep < Steps.Count - 1)
+            <div class="wizard-footer">
+                @if (CurrentStep == Steps.Count - 1 && TemplatePreview is not null)
                 {
-                    <FluentButton Appearance="Appearance.Accent" Disabled="@Busy" IconEnd="@(new Icons.Regular.Size20.ArrowRight().WithColor("currentColor"))" OnClick="NextAsync">Next</FluentButton>
+                    <ResourceTemplateReview DocumentFactory="TemplatePreview" Notice="@TemplatePreviewNotice" />
                 }
-                else
-                {
-                    <FluentButton Appearance="Appearance.Accent" Disabled="@Busy" IconStart="@(new Icons.Regular.Size20.AddCircle().WithColor("currentColor"))" OnClick="FinishAsync">@(Busy ? "Creating…" : "Create resource")</FluentButton>
-                }
+                <div class="wizard-actions">
+                    <span class="step-count">Step @(CurrentStep + 1) of @Steps.Count</span>
+                    <FluentButton Disabled="@(Busy || CurrentStep == 0)" IconStart="@(new Icons.Regular.Size20.ArrowLeft())" OnClick="PreviousAsync">Back</FluentButton>
+                    @if (CurrentStep < Steps.Count - 1)
+                    {
+                        <FluentButton Appearance="Appearance.Accent" Disabled="@Busy" IconEnd="@(new Icons.Regular.Size20.ArrowRight().WithColor("currentColor"))" OnClick="NextAsync">Next</FluentButton>
+                    }
+                    else
+                    {
+                        <FluentButton Appearance="Appearance.Accent" Disabled="@Busy" IconStart="@(new Icons.Regular.Size20.AddCircle().WithColor("currentColor"))" OnClick="FinishAsync">@(Busy ? "Creating…" : "Create resource")</FluentButton>
+                    }
+                </div>
             </div>
         </ButtonTemplate>
     </FluentWizard>
@@ -53,6 +59,9 @@
     [Parameter] public EventCallback<TDraft> DraftChanged { get; set; }
     [Parameter] public EventCallback OnCreate { get; set; }
     [Parameter] public string? Error { get; set; }
+    /// <summary>Optional provider-owned, non-secret template serialization. Receives yaml or json.</summary>
+    [Parameter] public Func<string, string>? TemplatePreview { get; set; }
+    [Parameter] public string? TemplatePreviewNotice { get; set; }
     private FluentWizard Wizard = default!;
     private IJSObjectReference? Module;
     private int CurrentStep;
