@@ -21,6 +21,9 @@ public sealed class ContainerApplicationResourceManagerStateProvider(
         {
             ContainerApplicationRuntimeStatus.Running => ResourceManagerState.Running,
             ContainerApplicationRuntimeStatus.Stopped => ResourceManagerState.Stopped,
+            ContainerApplicationRuntimeStatus.Starting => ResourceManagerState.Starting,
+            ContainerApplicationRuntimeStatus.Stopping => ResourceManagerState.Stopping,
+            ContainerApplicationRuntimeStatus.Failed => ResourceManagerState.Degraded,
             _ => ResourceManagerState.Unknown
         };
     }

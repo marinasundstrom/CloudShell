@@ -11,6 +11,18 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-02
 
+### ADR-20261202-007: Supervise local-process replicas and proxy as one unit
+
+The local-container process adapter owns a replica set plus ingress proxy per
+application. Lifecycle operations serialize per application; unexpected exit of
+any member triggers bounded, opt-in recovery of the whole unit. Proxy binding and
+replica readiness gate Running. Startup request cancellation is separate from
+proxy lifetime. Cleanup must finish before replacement, and failed cleanup retains
+ownership. This is in-memory supervision, not rolling availability or durable host
+reconciliation. The shared process supervision options remain host policy.
+
+See [Process supervision](docs/resources/process-supervision.md#local-container-replica-and-proxy-runtime).
+
 ### ADR-20261202-006: Share supervision across owned process adapters
 
 Language and process-backed platform service adapters share serialized lifecycle

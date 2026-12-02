@@ -64,8 +64,10 @@ storage placement, enforcing/read-only process mount adapters, quotas, cleanup, 
 host containment/durable recovery remain separate runtime work. The generic executable
 runtime now supports Stop/Restart, observed exits, host-shutdown cleanup and bounded
 opt-in crash recovery. Language and process-backed platform service adapters now
-share equivalent lifecycle supervision; the local-container replica/proxy bridge
-remains a separate parity gap. Generic executable log collection remains unfinished. Inline
+share equivalent lifecycle supervision. The local-container replica/proxy bridge
+now supervises the whole service unit with bounded recovery and shutdown cleanup;
+see [process supervision](resources/process-supervision.md). Durable host recovery,
+stronger OS containment and generic executable log collection remain unfinished. Inline
 creation of supporting resources (for example networks and mounts) during another
 resource's wizard is deferred to a later authoring pass. A blade-style side panel
 is a candidate for preserving the parent draft while creating a dependency;

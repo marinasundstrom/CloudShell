@@ -47,6 +47,55 @@ output remains in its existing bounded runtime buffer; restarting retains the
 existing behavior of clearing that buffer. Recovery does not provide durable log
 storage.
 
+## Local-container replica and proxy runtime
+
+`AddLocalContainerApplicationProcessRuntime` uses the same
+`ProcessRuntimeSupervisionOptions` policy, captured when its bridge is constructed.
+It supports both Development and Production host environments. This adapter runs
+mapped local projects as OS processes; the container-app resource shape does not
+turn those processes into isolated containers.
+
+Each application owns one recovery unit: its replica set and ingress proxy.
+Commands serialize per application, so a slow start does not lock unrelated
+applications. Start is idempotent while the unit is running; Restart holds the
+same lock through cleanup and replacement. All replicas must pass readiness and
+the proxy must bind successfully before Running is reported. The configured
+`ReplicaStartTimeout` (positive, at most one hour) bounds the entire startup,
+including slow health responses and proxy binding. Cancellation, readiness failure
+or proxy-bind failure cleans up partial startup. The completed start request's
+cancellation token is not retained as the proxy lifetime token.
+
+Any unexpected replica exit (including exit code zero) or proxy shutdown fails
+the service unit. The supervisor stops its remaining members before a delayed
+whole-unit retry. This deliberately interrupts existing HTTP/WebSocket sessions;
+it is not a rolling repair or zero-downtime replacement. Retry counts do not reset
+when a replacement briefly runs. Explicit Start/Restart resets the budget; Stop
+cancels a pending retry. Failed startup/readiness or failed cleanup ends automatic
+recovery rather than looping. Failed cleanup retains ownership for explicit retry.
+
+Shutdown stops the proxy with a ten-second cancellation budget and bounded wait,
+then terminates replicas in parallel with the shared graceful/forced-stop policy.
+One replica cleanup failure does not skip the others. Host shutdown cancels ongoing
+startup and recovery, awaits observers, then cleans every unit. Disposal is
+idempotent and subsequent starts are rejected. Published replica lists use stable
+snapshots; a proxy with no ready unit responds with 503. Existing state projections
+now report Starting, Stopping and Failed (Resource Manager Degraded) instead of
+collapsing failures into Unknown.
+
+The existing handler, provider operations, authoring mappings, API/client dispatch,
+resource identity, replica endpoints, log and monitoring contracts remain in place.
+Custom runtime handlers continue to own their own supervision. No template or
+transport-specific recovery policy is introduced. Process ownership and retry
+budgets remain in memory; these changes do not add detached adoption or durable
+host-restart reconciliation.
+
+Live integration checks use real local HTTP replica processes and cover both host
+environments, concurrent starts, restart replacement, request-token independence,
+crash budget exhaustion/reset, proxy shutdown, delayed recovery cancellation,
+readiness timeout/cancellation, bind failure and shutdown cleanup. These fixtures
+currently run on POSIX with Python 3; Windows process-tree behavior still needs a
+native integration fixture.
+
 ## Integration parity
 
 Provider runtime controller contracts remain the ownership boundary. Existing
@@ -71,9 +120,7 @@ process-tree termination, especially if their parent exits during graceful
 shutdown. Deploy workloads under an appropriate OS service/container boundary
 when stronger containment is required.
 
-The local-container application replica/proxy bridge is a separate runtime and
-still needs recovery and shutdown parity. Docker runtime policy remains owned by
-the container host. Persistent reconciliation, durable output, bounded build
+Docker runtime policy remains owned by the container host. Persistent reconciliation, durable output, bounded build
 execution independent of caller cancellation, and health-triggered recovery are
 separate remaining work. Automatic recovery here responds to process exit, not
 application health or readiness degradation after successful startup.

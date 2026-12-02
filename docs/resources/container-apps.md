@@ -15,6 +15,13 @@ support that model. Hosted CloudShell profiles can disable built-in host-run
 application resource types while leaving `application.container-app` available
 as the default application creation path.
 
+The optional local-process adapter (`AddLocalContainerApplicationProcessRuntime`)
+supervises its mapped project replicas and ingress proxy as one owned unit in both
+development and production host environments. It supports bounded opt-in recovery,
+serialized lifecycle commands and shutdown cleanup, but provides no container
+isolation or detached host-restart adoption. See [process supervision](process-supervision.md#local-container-replica-and-proxy-runtime)
+for policy, failure behavior and operational limits.
+
 Replicas are app-owned runtime resources materialized by the container app when
 replica mode is enabled. Docker or another container host provider may also
 project observed runtime containers as separate container resources for

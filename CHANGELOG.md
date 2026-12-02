@@ -10,6 +10,12 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Added local-container replica/proxy supervision parity: per-resource lifecycle
+  serialization, bounded whole-unit recovery, readiness/bind gating, independent
+  proxy lifetime and host shutdown cleanup. Verified with live process fixtures
+  in Development and Production environments. See
+  [ADR-20261202-007](ADR.md#adr-20261202-007-supervise-local-process-replicas-and-proxy-as-one-unit).
+
 - Added shared process supervision for .NET, JavaScript, Python, Go, Java and
   the four process-backed platform services: serialized lifecycle commands,
   bounded opt-in crash recovery, graceful stop, startup cleanup, host shutdown

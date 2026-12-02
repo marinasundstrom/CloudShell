@@ -4,7 +4,10 @@ public enum ContainerApplicationRuntimeStatus
 {
     Unknown,
     Stopped,
-    Running
+    Running,
+    Starting,
+    Stopping,
+    Failed
 }
 
 public interface IContainerApplicationRuntimeHandler
