@@ -40,7 +40,8 @@ public sealed class ContainerHostCommandPlatform(
     IHostToolResolver hostToolResolver,
     IEnumerable<IContainerHostCommandAdapter>? commandAdapters = null,
     IConfiguration? configuration = null,
-    ResourceGraphModel? graph = null) : IContainerHostCommandPlatform
+    ResourceGraphModel? graph = null,
+    IDefaultContainerHostSettingsProvider? defaultHostSettings = null) : IContainerHostCommandPlatform
 {
     public const string ExecutableMetadataKey = "cloudshell.executable";
 
@@ -64,6 +65,13 @@ public sealed class ContainerHostCommandPlatform(
     {
         var host = ResolveExplicitHost(resourceId) ??
             containerHostProviders.FirstOrDefault()?.GetDefaultHost();
+        if (host is null && defaultHostSettings is not null)
+        {
+            var settings = defaultHostSettings.Get();
+            host = new("cloudshell.container-host:default", "Default container host", settings.Kind,
+                settings.Endpoint ?? string.Empty, IsDefault: true,
+                ServiceHost: settings.ServiceHost, PortBindAddress: settings.PortBindAddress);
+        }
         var docker = host is null ? configuration?.GetSection("CloudShell:Docker") : null;
         if (host is null && !string.IsNullOrWhiteSpace(docker?["Endpoint"]))
         {
@@ -87,7 +95,7 @@ public sealed class ContainerHostCommandPlatform(
             {
                 Connectivity = adapter is DockerCompatibleContainerHostCommandAdapter
                     ? ContainerHostConnectivity.Resolve(
-                        host?.Endpoint ?? DiscoverDockerEndpoint(executable),
+                        string.IsNullOrWhiteSpace(host?.Endpoint) ? DiscoverDockerEndpoint(executable) : host.Endpoint,
                         host?.ServiceHost ?? docker?["ServiceHost"],
                         host?.PortBindAddress ?? docker?["PortBindAddress"])
                     : ContainerHostConnectivity.Resolve(null, host?.ServiceHost, host?.PortBindAddress)

@@ -247,6 +247,10 @@ public static class CloudShellControlPlaneApplicationBuilderExtensions
             serviceProvider => serviceProvider.GetRequiredService<IControlPlane>());
         builder.Services.AddScoped<IDeploymentArtifactManager>(
             serviceProvider => serviceProvider.GetRequiredService<IControlPlane>());
+        builder.Services.TryAddSingleton<DefaultContainerHostSettingsStore>();
+        builder.Services.TryAddSingleton<IDefaultContainerHostSettingsProvider>(
+            services => services.GetRequiredService<DefaultContainerHostSettingsStore>());
+        builder.Services.TryAddScoped<IDefaultContainerHostSettingsManager, DefaultContainerHostSettingsManager>();
         builder.Services.AddScoped<ControlPlaneUserSettingsProvider>();
         builder.Services.AddScoped<ICloudShellControlPlaneUserSettingsProvider>(
             serviceProvider => serviceProvider.GetRequiredService<ControlPlaneUserSettingsProvider>());

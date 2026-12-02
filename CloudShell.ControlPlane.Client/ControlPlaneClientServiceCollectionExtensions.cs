@@ -1,3 +1,4 @@
+using IDefaultContainerHostSettingsManager = CloudShell.Abstractions.ResourceManager.IDefaultContainerHostSettingsManager;
 using CloudShell.Client.Authentication;
 using CloudShell.Abstractions.ControlPlane;
 using CloudShell.Abstractions.Notifications;
@@ -121,6 +122,10 @@ public static class ControlPlaneClientServiceCollectionExtensions
                 {
                     configureClient(serviceProvider, client);
                 })
+            .AddHttpMessageHandler<ControlPlaneAuthenticationHandler>();
+
+        services.AddHttpClient<IDefaultContainerHostSettingsManager, RemoteDefaultContainerHostSettingsManager>(
+                (serviceProvider, client) => configureClient(serviceProvider, client))
             .AddHttpMessageHandler<ControlPlaneAuthenticationHandler>();
 
         services.AddScoped<IResourceManager>(

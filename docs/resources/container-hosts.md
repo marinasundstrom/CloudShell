@@ -273,10 +273,22 @@ SSH name is an alias, when the engine sits behind a proxy, or when clients
 reach services through a different route. For a local port forward, set it to
 `localhost`.
 
-Published ports default to `127.0.0.1` on the Docker host. Set
-`PortBindAddress` to the specific host interface reachable from the Control
-Plane for direct remote access. A tunnel can keep the default loopback
-binding. CloudShell leaves firewall rules and routing to the administrator.
+Published ports default to `127.0.0.1` for local sockets, loopback endpoints,
+and unknown transports. A non-loopback SSH, TCP, HTTP, or HTTPS Docker endpoint
+instead defaults to `0.0.0.0` (all IPv4 interfaces), or `::` when the endpoint
+contains an IPv6 address. This applies to explicit hosts and endpoints discovered
+from the Docker CLI environment or active context. Service hostname overrides
+do not change this transport-based decision. Resolution is per workload's selected
+host: implicit/default local and multiple explicit remote hosts can coexist in
+one graph without sharing service hostnames or publication defaults. The implicit
+host follows Docker CLI selection unless configured otherwise; an explicitly
+local host can still be selected when the CLI's default context is remote.
+
+An explicit `PortBindAddress` always wins. Set it to a specific remote interface
+to restrict publication, or to `127.0.0.1` when using a tunnel (with `ServiceHost`
+set to `localhost`). Remote defaults expose published ports on the host's network
+interfaces; CloudShell leaves firewall rules and routing to the administrator.
+No DNS lookup is used to guess an interface address on the remote machine.
 
 An explicit graph host carries its own settings:
 
@@ -304,6 +316,45 @@ dependency and keeps the authored values in the graph. Endpoint mappings on
 the existing resource API carry client addresses, which allows remote clients
 and UI extensions to use the same addresses. Use non-secret values in host
 attributes and keep credentials in Docker's transport configuration.
+
+## Default host settings
+
+Settings → Resource Management → Default container host edits shared Control Plane
+settings through `IDefaultContainerHostSettingsManager`. It is not a per-user
+preference. Choose a runtime kind and optional endpoint, service hostname, and
+port bind address. Automatic defaults mean Docker with no endpoint override, so
+its CLI environment/context remains authoritative. Other runtime kinds require
+an endpoint and an installed command adapter; choosing a kind does not install
+or enable a runtime.
+
+The Control Plane persists saved values in `Data/container-host-settings.json`
+under its configured data directory. `CloudShell:ContainerHost` configuration
+wins per field over saved values; Docker also honors the existing
+`CloudShell:Docker` endpoint/connectivity keys. The UI shows effective values and
+locks fields supplied by configuration. Reset clears saved overrides and retains
+configuration overrides. Explicit graph hosts and programmatically registered
+host providers keep their precedence over implicit-host settings.
+
+`IDefaultContainerHostSettingsProvider` supplies the effective defaults to runtime
+command plans and implicit-host orchestration descriptors. Saving changes later
+operations, not existing containers: stop workloads using the implicit host first.
+The manager rejects changes while known dependent workloads are active. It does
+not migrate workloads or reconfigure remote firewall rules. Untracked external
+containers are outside that guard.
+
+The API exposes GET/PUT `/api/control-plane/v1/container-host-settings`, with the
+same domain settings, effective/saved snapshot, configuration field names, and
+validation result. Reads require `shell.read`; writes require `shell.configure`.
+The remote client adapter uses this API, so split UI hosting edits the Control
+Plane's settings. UI read-only mode disables writes. Endpoint passwords, HTTP
+userinfo, query parameters, and fragments are rejected; SSH usernames are allowed.
+Keep runtime credentials in provider transport configuration. Validation messages
+do not echo endpoint input.
+
+Launchers, SDKs, and alternative UI extensions should use this manager/API for
+shared defaults and host resource definitions for explicit placement. Settings
+apply to the built-in command runtime and descriptor paths; they do not retrofit
+unrelated provider-native Docker clients with connection settings.
 
 ## Runtime Boundaries
 

@@ -344,6 +344,20 @@ public static class CloudShellControlPlaneApiExtensions
         api.MapGet("/resources/{resourceId}/monitoring", GetResourceMonitoring)
             .WithName("CloudShellControlPlane_GetResourceMonitoring");
 
+        api.MapGet("/container-host-settings", async (IDefaultContainerHostSettingsManager settings, CancellationToken token) =>
+        {
+            try { return Results.Ok(await settings.GetAsync(token)) as IResult; }
+            catch (Exception exception) when (exception is UnauthorizedAccessException or InvalidOperationException) { return ToProblem(exception); }
+        }).WithName("CloudShellControlPlane_GetDefaultContainerHostSettings")
+            .Produces<DefaultContainerHostSettingsSnapshot>();
+        api.MapPut("/container-host-settings", async (DefaultContainerHostSettings request,
+            IDefaultContainerHostSettingsManager settings, CancellationToken token) =>
+        {
+            try { return Results.Ok(await settings.SaveAsync(request, token)) as IResult; }
+            catch (Exception exception) when (exception is UnauthorizedAccessException or InvalidOperationException) { return ToProblem(exception); }
+        }).WithName("CloudShellControlPlane_SaveDefaultContainerHostSettings")
+            .Produces<DefaultContainerHostSettingsResult>();
+
         api.MapGet("/environment-settings", ListUserSettings)
             .WithName("CloudShellControlPlane_ListEnvironmentSettings");
 

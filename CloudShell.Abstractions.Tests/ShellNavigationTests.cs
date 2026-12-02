@@ -123,6 +123,9 @@ public sealed class ShellNavigationTests
             CoreShellTarget.ForSection(ResourceManagerShellIds.SettingsGeneralSection));
         var orchestration = await routes.ResolveTargetAsync(
             CoreShellTarget.ForSection(ResourceManagerShellIds.SettingsOrchestrationSection));
+        var containerHost = await routes.ResolveTargetAsync(
+            CoreShellTarget.ForSection(ResourceManagerShellIds.SettingsContainerHostSection));
+        Assert.Equal("/settings/resource-manager-container-host", containerHost.Href);
         var settingsSections = await sections.GetSectionsAsync(ShellIds.SettingsMainOutlet);
 
         Assert.Equal("/settings", settings.Href);

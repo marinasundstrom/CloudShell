@@ -1,0 +1,131 @@
+@using Microsoft.Extensions.DependencyInjection
+@inject IServiceProvider Services
+@inject ICloudShellAuthorizationService Authorization
+@inject IOptions<ResourceManagerUiOptions> UiOptions
+@inject IStringLocalizer<SharedResource> L
+
+<FormPanel>
+    <p>@L["Configure the implicit container host for this Control Plane. Explicit host resources keep their own settings."]</p>
+    @if (Snapshot is null)
+    {
+        <p role="status">@Message</p>
+    }
+    else
+    {
+        <fieldset class="form-fieldset" disabled="@(!CanEdit || Busy)">
+            <FluentStack Orientation="Orientation.Vertical" Style="width: 100%;">
+            <label for="default-container-kind">@L["Container runtime"]</label>
+            <FluentSelect TOption="string" Style="width: 100%;" Id="default-container-kind" @bind-Value="Kind"
+                          Disabled="@Locked(nameof(DefaultContainerHostSettings.Kind))">
+                @foreach (var kind in Enum.GetValues<ContainerHostKind>())
+                {
+                    <FluentOption TOption="string" Value="@kind.ToString()">@kind</FluentOption>
+                }
+            </FluentSelect>
+            <label for="default-container-endpoint">@L["Host endpoint"]</label>
+            <FluentTextField Style="width: 100%;" Id="default-container-endpoint" @bind-Value="Endpoint"
+                             Placeholder="ssh://docker-host.example.com"
+                             Disabled="@Locked(nameof(DefaultContainerHostSettings.Endpoint))" />
+            <small>@L["Leave blank for Docker to use its CLI environment and active context. Other runtimes require an endpoint."]</small>
+
+            <label for="default-container-service-host">@L["Service hostname override"]</label>
+            <FluentTextField Style="width: 100%;" Id="default-container-service-host" @bind-Value="ServiceHost"
+                             Disabled="@Locked(nameof(DefaultContainerHostSettings.ServiceHost))" />
+            <small>@L["Leave blank to infer the hostname from the Docker endpoint. Use an override for an SSH alias, proxy, or tunnel."]</small>
+
+            <label for="default-container-bind">@L["Port bind address override"]</label>
+            <FluentTextField Style="width: 100%;" Id="default-container-bind" @bind-Value="PortBindAddress"
+                             Disabled="@Locked(nameof(DefaultContainerHostSettings.PortBindAddress))" />
+            <small>@L["Leave blank for local loopback or remote Docker all-interface publication. Set a specific IP address to restrict publication."]</small>
+            </FluentStack>
+        </fieldset>
+        @if (Snapshot.ConfiguredFields.Count > 0)
+        {
+            <p>@L["Host configuration controls these fields: {0}.", string.Join(", ", Snapshot.ConfiguredFields)]</p>
+        }
+        <p>@L["Stop workloads using the implicit host before changing these settings. Existing containers are not moved or recreated."]</p>
+        @if (!CanEdit)
+        {
+            <p>@L["These settings are read-only. Changing them requires shell configuration permission."]</p>
+        }
+        <FluentStack Orientation="Orientation.Horizontal">
+            <FluentButton Appearance="Appearance.Accent" OnClick="SaveAsync" Disabled="@(!CanEdit || Busy)">@L["Save"]</FluentButton>
+            <FluentButton OnClick="ResetAsync" Disabled="@(!CanEdit || Busy)">@L["Use automatic defaults"]</FluentButton>
+        </FluentStack>
+        @if (!string.IsNullOrEmpty(Message))
+        {
+            <p role="status">@Message</p>
+        }
+    }
+</FormPanel>
+
+@code {
+    private IDefaultContainerHostSettingsManager? Manager;
+    private DefaultContainerHostSettingsSnapshot? Snapshot;
+    private string? Kind = ContainerHostKind.Docker.ToString();
+    private string? Endpoint;
+    private string? ServiceHost;
+    private string? PortBindAddress;
+    private string? Message;
+    private bool Busy;
+    private bool CanEdit => !UiOptions.Value.ReadOnly && Authorization.HasPermission(CloudShellPermissions.Shell.Configure);
+    private bool Locked(string field) => !CanEdit || Busy || Snapshot?.ConfiguredFields.Contains(field) == true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Manager = Services.GetService<IDefaultContainerHostSettingsManager>();
+        if (Manager is null)
+        {
+            Message = L["Connect to a Control Plane that supports default container host settings."];
+            return;
+        }
+        try { Apply(await Manager.GetAsync()); }
+        catch (Exception exception) when (exception is HttpRequestException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            Message = L["Default container host settings could not be loaded. Check your connection and permissions."];
+        }
+    }
+
+    private void Apply(DefaultContainerHostSettingsSnapshot snapshot)
+    {
+        Snapshot = snapshot;
+        Kind = snapshot.Effective.Kind.ToString();
+        Endpoint = snapshot.Effective.Endpoint;
+        ServiceHost = snapshot.Effective.ServiceHost;
+        PortBindAddress = snapshot.Effective.PortBindAddress;
+    }
+
+    private Task ResetAsync() => PersistAsync(new());
+
+    private Task SaveAsync()
+    {
+        if (Snapshot is null) return Task.CompletedTask;
+        var saved = Snapshot.Saved;
+        return PersistAsync(new(
+            Locked(nameof(saved.Kind)) ? saved.Kind : Enum.Parse<ContainerHostKind>(Kind!),
+            Locked(nameof(saved.Endpoint)) ? saved.Endpoint : Endpoint,
+            Locked(nameof(saved.ServiceHost)) ? saved.ServiceHost : ServiceHost,
+            Locked(nameof(saved.PortBindAddress)) ? saved.PortBindAddress : PortBindAddress));
+    }
+
+    private async Task PersistAsync(DefaultContainerHostSettings settings)
+    {
+        if (!CanEdit || Busy || Manager is null) return;
+        Busy = true;
+        try
+        {
+            var result = await Manager.SaveAsync(settings);
+            if (result.Succeeded)
+            {
+                Apply(result.Settings!);
+                Message = L["Default container host settings saved."];
+            }
+            else Message = string.Join(" ", result.Errors);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or UnauthorizedAccessException or IOException or InvalidOperationException)
+        {
+            Message = L["Default container host settings could not be saved. Check your connection, permissions, and Control Plane storage."];
+        }
+        finally { Busy = false; }
+    }
+}

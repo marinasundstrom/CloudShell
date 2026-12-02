@@ -28,13 +28,13 @@ public sealed record ContainerHostConnectivity(string? ServiceHost, string? Port
             bind = address.ToString();
         }
 
-        if (host is null &&
-            Uri.TryCreate(dockerEndpoint, UriKind.Absolute, out var endpoint) &&
+        if (Uri.TryCreate(dockerEndpoint, UriKind.Absolute, out var endpoint) &&
             endpoint.Scheme is "ssh" or "tcp" or "http" or "https" &&
             !endpoint.IsLoopback &&
             endpoint.HostNameType is UriHostNameType.Dns or UriHostNameType.IPv4 or UriHostNameType.IPv6)
         {
-            host = endpoint.Host.Trim('[', ']');
+            host ??= endpoint.Host.Trim('[', ']');
+            bind ??= endpoint.HostNameType == UriHostNameType.IPv6 ? "::" : "0.0.0.0";
         }
 
         return new(host, bind);

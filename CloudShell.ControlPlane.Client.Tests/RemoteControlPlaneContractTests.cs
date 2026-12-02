@@ -1410,6 +1410,23 @@ public sealed class RemoteControlPlaneContractTests
     }
 
     [Fact]
+    public async Task DefaultContainerHostSettings_RoundTripAndRejectInvalidEndpoints()
+    {
+        await using var app = await CreateAppAsync();
+        var manager = new RemoteDefaultContainerHostSettingsManager(app.GetTestClient());
+        var initial = await manager.GetAsync();
+        Assert.Equal(ContainerHostKind.Docker, initial.Effective.Kind);
+        var result = await manager.SaveAsync(new(Endpoint: "ssh://docker.example.test"));
+        Assert.True(result.Succeeded);
+        Assert.Equal("ssh://docker.example.test", (await manager.GetAsync()).Effective.Endpoint);
+        var rejected = await manager.SaveAsync(new(Endpoint: "ssh://user:password@docker.example.test"));
+        Assert.False(rejected.Succeeded);
+        Assert.Equal("ssh://docker.example.test", (await manager.GetAsync()).Effective.Endpoint);
+        Assert.True((await manager.SaveAsync(new())).Succeeded);
+        Assert.Null((await manager.GetAsync()).Effective.Endpoint);
+    }
+
+    [Fact]
     public async Task RemoteSettingsProvider_ManagesEnvironmentSettingsWhenAuthenticationIsDisabled()
     {
         await using var app = await CreateAppAsync();

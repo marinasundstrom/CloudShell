@@ -205,6 +205,18 @@ Keep breaking changes behind a new route and document, such as
 control-plane adapters should pin the generated client to the major API version
 they support.
 
+## Default container host settings
+
+GET and PUT `/api/control-plane/v1/container-host-settings` expose
+`IDefaultContainerHostSettingsManager`. GET returns saved and effective defaults
+plus fields controlled by host configuration. PUT accepts
+`DefaultContainerHostSettings` and returns a validation result and updated snapshot.
+Reads require `shell.read`; writes require `shell.configure`. Values are shared
+Control Plane settings, not per-user preferences. Explicit host resources retain
+their own placement and connectivity. See
+[Default host settings](resources/container-hosts.md#default-host-settings) for
+precedence, persistence, runtime boundaries, and lifecycle requirements.
+
 ## Shell integrations
 
 Shell integrations should depend on the `IControlPlane` facade, or

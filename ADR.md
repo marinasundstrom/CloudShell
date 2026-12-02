@@ -9,6 +9,31 @@ Decision IDs are stable enough to reference from changelog entries and related
 docs. When an implementation change follows a decision, the changelog should
 link to the decision so the dependency is visible.
 
+## 2026-12-02
+
+### ADR-20261202-002: Keep implicit container host settings in the Control Plane
+
+Default host settings are shared Control Plane configuration, not personal shell
+preferences. A domain manager exposes persisted overrides and effective values,
+with host configuration taking precedence. Runtime adapters consume the same
+settings while explicit host resources remain independent. The settings UI uses
+the manager locally or through its remote API adapter. Permissions, validation,
+and active-dependent checks apply at the manager boundary. See
+[Container Hosts](docs/resources/container-hosts.md#default-host-settings).
+
+
+### ADR-20261202-001: Infer remote Docker port publication defaults
+
+Non-loopback SSH/TCP/HTTP(S) Docker endpoints default published ports to all
+IPv4 interfaces (`0.0.0.0`), or all IPv6 interfaces (`::`) for IPv6 literals.
+Local sockets, loopback endpoints, and unknown transports retain local bindings.
+Explicit port bind addresses always win, independently of service hostname
+overrides. This supersedes the loopback-only publication default in
+ADR-20261129-001. The shared provider connectivity resolver applies the rule to
+configured hosts and Docker CLI endpoint discovery; firewall and routing remain
+administrator-owned. Existing containers require recreation to change bindings.
+See [Container Hosts](docs/resources/container-hosts.md#docker-service-connectivity).
+
 ## 2026-11-29
 
 ### ADR-20261129-001: Separate Docker service addresses from port bindings

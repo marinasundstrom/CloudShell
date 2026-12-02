@@ -10,6 +10,15 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Added shared default container host settings under Resource Management settings,
+  including runtime kind, endpoint/connectivity overrides, persisted Control Plane
+  state, configuration precedence, and split-host API/client support. Explicit
+  hosts remain independent. See [ADR-20261202-002](ADR.md#adr-20261202-002-keep-implicit-container-host-settings-in-the-control-plane).
+
+- Remote Docker endpoints now infer an all-interface published-port binding while
+  local Docker retains loopback bindings. Explicit bind addresses remain authoritative.
+  See [ADR-20261202-001](ADR.md#adr-20261202-001-infer-remote-docker-port-publication-defaults).
+
 - Fixed RabbitMQ dashboard/topology management authentication for brokers with
   ordinary declared credentials while preserving managed bootstrap users and
   secret-free resource projections. RabbitMQMessaging now follows the launcher

@@ -56,8 +56,9 @@ secrets services, the development identity authority, and SQL runtime options.
 ## SQL Server on a remote Docker host
 
 When the sample runs in a VM and Docker uses an SSH context on the host
-machine, set the client hostname and Docker bind address in the sample host
-environment. For example:
+machine, CloudShell infers the service hostname and publishes ports on all
+interfaces of the remote Docker host. Local Docker keeps loopback publication.
+To override the hostname or restrict publication to one interface, for example:
 
 ```bash
 CloudShell__Docker__ServiceHost=sql-host.example.com \
@@ -75,8 +76,8 @@ that was published with the previous binding.
 
 To exercise a dedicated graph host, set
 `ApplicationTopology__SqlServer__ContainerHost__Endpoint` (for example
-`ssh://docker-host.example.com`) and set `ServiceHost` and
-`PortBindAddress` in that same section. See [Container Hosts](../../../docs/resources/container-hosts.md#docker-service-connectivity).
+`ssh://docker-host.example.com`). Optional `ServiceHost` and
+`PortBindAddress` overrides belong in that same section. See [Container Hosts](../../../docs/resources/container-hosts.md#docker-service-connectivity).
 
 ## Declared Resources
 
