@@ -28,14 +28,18 @@ The sample proves:
 Start Keycloak:
 
 ```bash
-docker compose -f samples/ThirdPartyIdentity/docker-compose.yml up -d
+docker compose -f samples/ThirdPartyIdentity/docker-compose.yml up -d --wait --wait-timeout 180
 ```
 
 To avoid a local port conflict, set `KEYCLOAK_PORT`:
 
 ```bash
-KEYCLOAK_PORT=18080 docker compose -f samples/ThirdPartyIdentity/docker-compose.yml up -d
+KEYCLOAK_PORT=18080 docker compose -f samples/ThirdPartyIdentity/docker-compose.yml up -d --wait --wait-timeout 180
 ```
+
+The Compose health check waits for realm import and local HTTP configuration of
+both realms to finish. Allow up to three minutes on a cold Docker host; a running
+container alone does not mean identity provisioning is ready.
 
 Run CloudShell:
 

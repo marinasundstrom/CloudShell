@@ -25,8 +25,11 @@
     private bool IsDisposed { get; set; }
     private bool AutoRefresh { get; set; } = true;
 
-    protected override void OnInitialized()
+    protected override void OnAfterRender(bool firstRender)
     {
+        if (!firstRender) return;
+
+        // Start polling only after the interactive render, never during prerendering.
         RefreshTimer = new System.Threading.Timer(
             _ =>
             {

@@ -10,6 +10,12 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Deferred operations inventory and resource-monitoring polling until the first
+  interactive render so Docker-backed pages can finish server rendering reliably.
+  Added a static-render regression test and made ThirdPartyIdentity Compose
+  readiness wait for realm import and local HTTP setup before provisioning.
+  Updated the configuration-store smoke assertion for its existing creation wizard.
+
 - Added shared default container host settings under Resource Management settings,
   including runtime kind, endpoint/connectivity overrides, persisted Control Plane
   state, configuration precedence, and split-host API/client support. Explicit

@@ -7,6 +7,12 @@ services:
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/cloudshell-keycloak-ready"]
+      interval: 2s
+      timeout: 1s
+      start_period: 180s
+      retries: 3
     ports:
       - "127.0.0.1:${KEYCLOAK_PORT:-8080}:8080"
     volumes:

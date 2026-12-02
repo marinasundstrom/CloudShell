@@ -409,7 +409,12 @@
         try { Comfortable = (await Settings.GetSettingAsync("operations.density"))?.Value == "comfortable"; }
         catch (Exception ex) { Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(Logger, ex, "Could not load operations density"); }
         await RefreshAsync();
-        Polling = PollAsync();
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        // Prerendering must reach quiescence before periodic inventory refreshes begin.
+        if (firstRender) Polling = PollAsync();
     }
 
     private void ReadLocation()

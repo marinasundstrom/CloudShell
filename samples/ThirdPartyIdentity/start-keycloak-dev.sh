@@ -2,6 +2,7 @@
 # Local HTTP sample only. Configure through loopback inside the container because
 # Docker Desktop's published-port traffic may be classified as external.
 set -euo pipefail
+rm -f /tmp/cloudshell-keycloak-ready
 /opt/keycloak/bin/kc.sh start-dev --import-realm &
 keycloak_pid=$!
 trap 'kill -TERM "$keycloak_pid" 2>/dev/null || true; wait "$keycloak_pid" || true' TERM INT EXIT
@@ -24,4 +25,5 @@ if [[ "$ready" != true ]]; then
 fi
 /opt/keycloak/bin/kcadm.sh update realms/master -s sslRequired=none
 /opt/keycloak/bin/kcadm.sh update realms/cloudshell -s sslRequired=none
+touch /tmp/cloudshell-keycloak-ready
 wait "$keycloak_pid"

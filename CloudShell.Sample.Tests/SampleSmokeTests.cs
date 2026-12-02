@@ -2321,7 +2321,8 @@ public sealed class SampleSmokeTests
         var configurationStoreAddHtml = await host.GetStringAsync(
             "/resources/add?type=configuration.store");
         Assert.Contains("Configuration Store", configurationStoreAddHtml);
-        Assert.Contains("managed through Resource Manager", configurationStoreAddHtml);
+        Assert.Contains("configuration-service-name", configurationStoreAddHtml);
+        Assert.Contains("Service endpoint", configurationStoreAddHtml);
         Assert.DoesNotContain("Resource type not found", configurationStoreAddHtml);
     }
 
@@ -5836,9 +5837,9 @@ public sealed class SampleSmokeTests
             {
                 await RunDockerAsync(
                     root,
-                    ["compose", "-f", composeFile, "-p", projectName, "up", "-d"],
+                    ["compose", "-f", composeFile, "-p", projectName, "up", "-d", "--wait", "--wait-timeout", "180"],
                     environment,
-                    TimeSpan.FromMinutes(3),
+                    TimeSpan.FromMinutes(4),
                     throwOnError: true);
             }
             catch

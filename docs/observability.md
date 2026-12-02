@@ -22,6 +22,12 @@ resource monitoring belongs under Management > Monitoring. Platform activity
 belongs under Activity. This taxonomy keeps user-facing views aligned with
 ownership boundaries.
 
+The operations workspace and resource monitoring views load their initial
+snapshot during server rendering, then start periodic refreshes after the first
+interactive render. Provider UI extensions should follow the same lifecycle so
+slow runtime queries cannot keep a static page response waiting on recurring
+refresh work. Disposing the interactive component stops its polling.
+
 ## Logs
 
 Logs are discovered through source metadata and read by source ID. A log source
