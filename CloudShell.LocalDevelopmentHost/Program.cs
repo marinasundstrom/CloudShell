@@ -56,6 +56,8 @@ var cloudShell = builder.AddCloudShellControlPlaneApplication(
             hostRunApplicationResourceTypesEnabled;
     });
 AddLocalDevelopmentIdentityProvider(builder, cloudShell);
+builder.Services.AddDirectoryLocalVolumeProvisioner(Path.Combine(cloudShellDataDirectory, "local-volumes"));
+builder.Services.AddHostConfigurationInspectionSource("host", builder.Configuration);
 
 cloudShell
     .UseConfigurationStoreResourceProvider(runtime =>

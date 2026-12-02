@@ -10,6 +10,12 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Added opt-in host runtime adapters for local-volume directory provisioning and
+  count-only inspection of named host configuration sources. The standard local
+  development host enables both. Provisioning is idempotent and preserves data;
+  inspection never returns configuration keys or values. Custom development and
+  production hosts choose their storage root and approved configuration sources.
+
 - Completed provider-owned declaration wizards for executable applications,
   Identity Provisioning, Host Configuration Source, Virtual Network, Local/macOS
   Host Networking, and Local Volume. They preserve typed drafts across steps,

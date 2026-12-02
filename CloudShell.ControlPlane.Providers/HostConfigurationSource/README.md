@@ -21,14 +21,16 @@
   `configuration.entries.count`, and the `configuration.host.inspect` action
   shape without exposing host configuration values in graph state.
 
-## Switch-over status
+## Runtime
 
-Ready as a supporting Resource model provider in ApplicationTopology. The switch gate is
-limited to safe metadata projection and inspect action shape; runtime lookup of
-host configuration values, entry-name payloads, authorization, and UI flows are
-deferred because the graph must not become a host-configuration value store.
+Hosts can register approved sources with
+`AddHostConfigurationInspectionSource(name, configurationOrSection)`. Inspect
+counts current entries without returning keys or values and projects the last
+successful count into Resource Manager metadata. The standard development host
+registers `host`. See [runtime adapter contract](../../docs/resource-model-providers.md#host-infrastructure-runtime-adapters).
 
 ## Remaining
 
-- Runtime host configuration lookup.
-- Entry-name payloads, authorization, templates, and UI registration/update flow.
+Value retrieval and editing are deliberately outside this provider: the graph
+must not become a host-configuration value store. Use Configuration Store for
+resource-owned editable configuration.

@@ -196,3 +196,56 @@ provider stubs are future implementation aids, not the current contract and
 not the source of truth. The durable contract is the ResourceDefinition model,
 registered class/type definitions, provider services, and Resource Manager
 projection behavior.
+
+## Host infrastructure runtime adapters
+
+The provider package exposes two opt-in runtime registrations usable by combined
+or Control Plane-only development and production hosts:
+
+```csharp
+services.AddDirectoryLocalVolumeProvisioner("/var/lib/cloudshell/local-volumes");
+services.AddHostConfigurationInspectionSource("host", configuration);
+// A narrower, named source can be an IConfigurationSection:
+services.AddHostConfigurationInspectionSource("application", configuration.GetSection("Application"));
+```
+
+The standard `CloudShell.LocalDevelopmentHost` registers its `host` configuration
+source and provisions volumes under `local-volumes` in its configured data
+folder. Other hosts explicitly register these adapters; creating a resource from
+the UI, template API, launcher, or code does not install a runtime adapter.
+Both operate on the executing Control Plane host, never on a remote UI machine.
+Existing operation authorization and provider execution dispatch remain in effect.
+
+`DirectoryLocalVolumeProvisioner` implements `ILocalVolumeProvisioner` for
+`storage.volume.provision`. It creates one directory per stable resource ID,
+using a case-insensitive ID hash rather than interpreting resource names as paths.
+Repeated provisioning and host restarts retain the same directory and its data.
+`GetVolumeDirectory` is a host-side resolver for consuming runtime integrations;
+it does not mount, attach, or create a directory. Provisioning refuses a symbolic
+link or junction at the volume path. The root and its ancestors must be owned and
+controlled by the administrator, with untrusted writers unable to replace volume
+directories. Filesystem failures produce safe diagnostics without host paths.
+There is no automatic deletion, quota enforcement, backup, usage tracking, or
+attachment integration for this simple volume type. Use the existing
+`cloudshell.volume` storage-backed workflow for managed attachments. Production
+hosts must place this root on durable storage and manage ownership and backups.
+
+`RegisteredHostConfigurationSourceInspector` implements
+`IHostConfigurationSourceInspector`. The resource's `configuration.source` selects
+an explicitly registered, case-insensitive name; unknown names fail inspection.
+It counts current non-null configuration values (including empty strings), and
+returns only the count through operation diagnostics. The last successful count
+is also projected as `configuration.entries.count` through the Resource Manager
+attribute-provider contract, reaching UI and API clients. This observation is
+in-memory, refreshed by Inspect, and cleared on an inspection failure; it is not
+persisted into the desired resource definition. Configuration keys, values,
+provider exception details and paths are never returned. Even counts can reveal
+metadata, so hosts should register only approved sources or sections. The API
+is not a host configuration value editor or a replacement for Configuration Store.
+
+Custom adapters can still implement the existing interfaces. Without an adapter,
+the existing unavailable-operation behavior remains. Registration validates an
+absolute storage root and rejects duplicate configuration-source names. Tests
+exercise actual filesystem provisioning, data retention across adapter recreation,
+path containment, link refusal, safe failures, cancellation, count refresh and
+operation dispatch through dependency injection.

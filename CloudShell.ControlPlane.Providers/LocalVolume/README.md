@@ -15,14 +15,17 @@
 - Manual `ResourceGraphBuilder.AddLocalVolume(...)` builder for
   code-first local volume definition authoring.
 
-## Switch-over status
+## Runtime
 
-Ready only as a simple graph/storage modeling support type. It is not a current
-sample switch root; the main storage-backed sample paths use
-`cloudshell.volume` with runtime handler materialization. Provider-backed local
-volume materialization, usage, health, and monitoring remain deferred.
+Hosts can opt into `AddDirectoryLocalVolumeProvisioner(absoluteRoot)` for real,
+idempotent directory provisioning. The standard local development host enables
+this under its data directory. See [runtime adapter contract](../../docs/resource-model-providers.md#host-infrastructure-runtime-adapters)
+for path safety, persistence and host registration.
 
 ## Remaining
 
-- Provider-backed storage materialization.
-- Usage tracking, health, and monitoring.
+- Attachment integration, usage tracking, quotas, health and monitoring.
+- Automated cleanup and backup policy. Provision never deletes existing data.
+
+The main storage-backed sample paths still use `cloudshell.volume` with runtime
+handler materialization; this simple local-volume type does not replace it.

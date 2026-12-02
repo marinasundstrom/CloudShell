@@ -51,8 +51,16 @@ Networking, and Local Volume also have provider-owned declaration wizards with
 shared draft restoration and YAML/JSON previews. Runtime adapters remain required
 for executable startup, identity setup, host inspection, networking reconciliation,
 and volume allocation; registration does not install those adapters or establish
-runtime readiness. Reload-persistent and cross-device drafts are intentionally outside
-this UI slice. See [extension authoring](extensions.md#resource-registration-gallery-and-wizards).
+runtime readiness. Local-volume directory provisioning and named host-configuration
+inspection now have opt-in adapters, enabled by the standard development host;
+see [provider runtime adapters](resource-model-providers.md#host-infrastructure-runtime-adapters).
+Identity setup still needs a host-specific handler. Volume attachment, quotas,
+cleanup, and production host supervision remain separate runtime work. Inline
+creation of supporting resources (for example networks and mounts) during another
+resource's wizard is deferred to a later authoring pass. A blade-style side panel
+is a candidate for preserving the parent draft while creating a dependency;
+immediate versus deferred creation and failure/retry behavior remain open.
+Reload-persistent and cross-device drafts are intentionally outside this UI slice. See [extension authoring](extensions.md#resource-registration-gallery-and-wizards).
 
 The shared UI design language now covers common panels, summary cards,
 Settings tiles/navigation, metrics, usage, trace details, and empty states,
