@@ -1,6 +1,8 @@
 @implements IDisposable
 @using System.Globalization
+@using Microsoft.Extensions.Logging
 @inject ITraceManager TraceManager
+@inject Microsoft.Extensions.Logging.ILogger<TraceExplorer> Logger
 @inject IResourceManager ResourceManager
 @inject ResourceManagerDisplaySettings DisplaySettings
 @inject NavigationManager Navigation
@@ -67,7 +69,13 @@ else if (ShowHeading)
 
 <section class="trace-workspace">
     <div class="log-viewer @(UsePanel ? "panel" : null)">
-        @if (selectionIssue is not null)
+        @if (LoadError is not null)
+        {
+            <EmptyState Title="@L["Traces unavailable"].Value" Message="@L[LoadError].Value">
+                <FluentButton Appearance="Appearance.Neutral" OnClick="RefreshSpansAsync">@L["Retry"]</FluentButton>
+            </EmptyState>
+        }
+        else if (selectionIssue is not null)
         {
             <EmptyState Title="@selectionIssue.Title" Message="@selectionIssue.Message">
                 <FluentAnchor Appearance="Appearance.Neutral" Href="@selectionIssue.RecoveryHref">
@@ -478,8 +486,13 @@ else if (ShowHeading)
     private bool IsDisposed { get; set; }
     private bool IsRefreshingSpans { get; set; }
 
-    protected override void OnInitialized()
+    private string? LoadError { get; set; }
+    private bool ResourcesLoaded { get; set; }
+    private int SelectionVersion;
+
+    protected override void OnAfterRender(bool firstRender)
     {
+        if (!firstRender) return;
         refreshTimer = new System.Threading.Timer(
             _ =>
             {
@@ -495,6 +508,15 @@ else if (ShowHeading)
 
     protected override async Task OnParametersSetAsync()
     {
+        SelectionVersion++;
+        RecentSpans = [];
+        SelectedSpanId = null;
+        ResourcesLoaded = false;
+        await RefreshSpansAsync();
+    }
+
+    private async Task LoadResourcesAsync()
+    {
         DisplaySelection = await DisplaySettings.GetAsync();
         var resources = ResourceCollectionProjection.DistinctById(await ResourceManager.ListResourcesAsync());
         ResourcesById = ResourceCollectionProjection.ToDictionaryById(resources);
@@ -502,8 +524,7 @@ else if (ShowHeading)
             .Where(resource => resource.EffectiveObservability.Traces)
             .OrderBy(DisplaySelection.GetResourceSortLabel, StringComparer.OrdinalIgnoreCase)
             .ToArray();
-
-        await RefreshSpansAsync();
+        ResourcesLoaded = true;
     }
 
     public void Dispose()
@@ -568,39 +589,61 @@ else if (ShowHeading)
 
     private async Task RefreshSpansAsync()
     {
-        if (IsRefreshingSpans || IsDisposed)
-        {
-            return;
-        }
-
+        if (IsRefreshingSpans || IsDisposed) return;
         IsRefreshingSpans = true;
-        var selectionIssue = GetSelectionIssue(TraceResources);
-        var allSourcesSelected = selectionIssue is null && IsAllSourcesSelected();
-        var selected = selectionIssue is null && !allSourcesSelected ? GetSelectedResource(TraceResources) : null;
         try
         {
-            RecentSpans = selectionIssue is not null || (selected is null && !allSourcesSelected)
+            await LoadSpansAsync();
+        }
+        finally
+        {
+            IsRefreshingSpans = false;
+            if (!IsDisposed) await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task LoadSpansAsync()
+    {
+        var version = SelectionVersion;
+        try
+        {
+            if (!ResourcesLoaded) await LoadResourcesAsync();
+            // A navigation during inventory loading must use the new selection.
+            if (version != SelectionVersion || IsDisposed) return;
+            var selectionIssue = GetSelectionIssue(TraceResources);
+            var allSourcesSelected = selectionIssue is null && IsAllSourcesSelected();
+            var selected = selectionIssue is null && !allSourcesSelected ? GetSelectedResource(TraceResources) : null;
+            var spans = selectionIssue is not null || (selected is null && !allSourcesSelected)
                 ? []
                 : await TraceManager.ListTraceSpansAsync(new TraceQuery(
                     ResourceId: selected is not null && string.IsNullOrWhiteSpace(TraceId) ? selected.Id : null,
                     TraceId: NormalizeFilter(TraceId),
                     MaxSpans: 200,
                     Scope: selected is null ? null : GetSelectedScope(selected)?.ToQueryScope()));
-
+            if (version != SelectionVersion || IsDisposed) return;
+            RecentSpans = spans;
+            LoadError = null;
             if (!RecentSpans.Any(span => string.Equals(span.SpanId, SelectedSpanId, StringComparison.OrdinalIgnoreCase)))
             {
-                SelectedSpanId = RecentSpans
-                    .OrderBy(span => span.StartTime)
-                    .FirstOrDefault(span => string.IsNullOrWhiteSpace(span.ParentSpanId))
-                    ?.SpanId
+                SelectedSpanId = RecentSpans.OrderBy(span => span.StartTime)
+                    .FirstOrDefault(span => string.IsNullOrWhiteSpace(span.ParentSpanId))?.SpanId
                     ?? RecentSpans.OrderBy(span => span.StartTime).FirstOrDefault()?.SpanId;
             }
-
-            await InvokeAsync(StateHasChanged);
+        }
+        catch (Exception exception)
+        {
+            if (version != SelectionVersion || IsDisposed) return;
+            RecentSpans = [];
+            SelectedSpanId = null;
+            LoadError = exception is UnauthorizedAccessException
+                ? "Unable to load traces. Check your permissions and retry."
+                : "Unable to load traces. Check that the Control Plane and trace source are available, then retry.";
+            Logger.LogWarning(exception, "Unable to load traces.");
         }
         finally
         {
-            IsRefreshingSpans = false;
+            // Finish a source change immediately instead of waiting for the polling interval.
+            if (version != SelectionVersion && !IsDisposed) await LoadSpansAsync();
         }
     }
 

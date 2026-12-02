@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Trace inventory and span loading now show safe, retryable failures, recover on refresh, and discard results from previous source selections. Trace polling starts only after interactive rendering and ignores late responses after disposal.
+
 - Log stream startup failures now remain in the explorer as recoverable messages instead of escaping source-selection handlers and terminating the view. Added regression coverage for unavailable providers. Short log lists keep compact rows rather than stretching entries to fill the viewer.
 
 - Deferred operations inventory and resource-monitoring polling until the first
