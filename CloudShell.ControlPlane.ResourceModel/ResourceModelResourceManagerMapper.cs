@@ -274,6 +274,11 @@ public static class ResourceModelResourceManagerMapper
             ResourceActionIds.Stop => ResourceAction.Stop,
             ResourceActionIds.Pause => ResourceAction.Pause,
             ResourceActionIds.Restart => ResourceAction.Restart,
+            "identity.provisioning.setup" => new ResourceAction(
+                "identity.provisioning.setup",
+                "Set up identity provider",
+                Description: "Reconcile the identity provider attached to this resource.",
+                RequiredPermission: ResourceIdentityProvisioningOperationPermissions.ProvisionIdentities),
             "application.sql-server.reconcile-access" => new ResourceAction(
                 "application.sql-server.reconcile-access",
                 ToDisplayName("application.sql-server.reconcile-access"),

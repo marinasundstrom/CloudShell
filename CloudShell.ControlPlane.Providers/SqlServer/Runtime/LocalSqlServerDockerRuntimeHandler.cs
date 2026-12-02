@@ -58,7 +58,8 @@ public sealed class LocalSqlServerDockerRuntimeHandler(
     IConfiguration configuration,
     ILocalSqlServerReadinessProbe readinessProbe,
     IOptions<LocalSqlServerDockerRuntimeOptions> options,
-    IContainerHostCommandPlatform? commandPlatform = null) : ISqlServerRuntimeHandler
+    IContainerHostCommandPlatform? commandPlatform = null,
+    DirectoryLocalVolumeProvisioner? localVolumes = null) : ISqlServerRuntimeHandler
 {
     private const string RuntimeLifecycleFailedDiagnosticCode =
         "application.sqlServer.localDockerRuntimeLifecycleFailed";
@@ -237,6 +238,13 @@ public sealed class LocalSqlServerDockerRuntimeHandler(
                 $"The SQL Server resource must mount a volume at '{SqlServerDataPath}'.");
 
         var volume = FindResolvedResource(graphResolution.Resources, mount.Volume);
+        if (volume.Type.TypeId == LocalVolumeResourceTypeProvider.ResourceTypeId)
+        {
+            FileSystemVolumeMountResolver.EnsureLocalContainerHost(resource, commandPlatform);
+            var localPath = await FileSystemVolumeMountResolver.ResolveSourceAsync(
+                volume, graphResolution.Resources, hostEnvironment.ContentRootPath, localVolumes, cancellationToken);
+            return new(localPath, mount.TargetPath, mount.ReadOnly);
+        }
         if (volume.Type.TypeId != CloudShellVolumeResourceTypeProvider.ResourceTypeId)
         {
             throw new InvalidOperationException(

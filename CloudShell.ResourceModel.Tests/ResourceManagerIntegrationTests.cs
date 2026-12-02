@@ -5658,7 +5658,7 @@ resources:
             capability.Id == IdentityProvisioningResourceTypeProvider.Capabilities.IdentityProvisioning.ToString());
         var setup = Assert.Single(projectedIdentity.ResourceActions, action =>
             action.Id == IdentityProvisioningResourceTypeProvider.Operations.Setup.ToString());
-        Assert.Equal("Identity Provisioning Setup", setup.DisplayName);
+        Assert.Equal("Set up identity provider", setup.DisplayName);
 
         var resolution = await serviceProvider
             .GetRequiredService<ResourceModelGraphResourceResolver>()
@@ -5684,7 +5684,7 @@ resources:
 
         var procedureResult = await provider.ExecuteActionAsync(procedure, setup);
 
-        Assert.Equal("Executed Identity Provisioning Setup for built-in.", procedureResult.Message);
+        Assert.Equal("Executed Set up identity provider for built-in.", procedureResult.Message);
         Assert.Equal([identity.EffectiveResourceId], setupHandler.SetupResourceIds);
     }
 

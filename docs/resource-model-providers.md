@@ -225,8 +225,9 @@ it does not mount, attach, or create a directory. Provisioning refuses a symboli
 link or junction at the volume path. The root and its ancestors must be owned and
 controlled by the administrator, with untrusted writers unable to replace volume
 directories. Filesystem failures produce safe diagnostics without host paths.
-There is no automatic deletion, quota enforcement, backup, usage tracking, or
-attachment integration for this simple volume type. Use the existing
+Container-app, SQL Server and RabbitMQ runtimes can attach these directories;
+see [volume attachments](resources/storage-and-volumes.md#local-container-application-attachments).
+There is no automatic deletion, quota enforcement, backup or usage tracking. Use the existing
 `cloudshell.volume` storage-backed workflow for managed attachments. Production
 hosts must place this root on durable storage and manage ownership and backups.
 

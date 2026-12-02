@@ -11,6 +11,22 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-02
 
+### ADR-20261202-003: Bind infrastructure runtime operations to host-owned configuration
+
+Identity setup declarations select a host-attached identity provider; they do not
+create backend credentials or redirect setup to arbitrary providers. The shared
+runtime adapter uses a scoped provider-neutral coordinator and preserves the
+identity-provisioning permission at the resource action boundary. Provider-native
+setup remains extensible and must be safe to retry.
+
+Local filesystem volume attachments execute where the storage exists. Container
+runtimes preserve read-only intent and reject remote host-local attachment instead
+of assuming that identical paths imply shared storage. Mount permissions apply to
+the volume as well as workload action permissions. Production remote storage and
+local-process mounting require explicit adapters; registration never implies
+those capabilities. See [identity runtime](docs/authentication-and-authorization.md#graph-identity-setup-runtime)
+and [volume attachment](docs/resources/storage-and-volumes.md#local-container-application-attachments).
+
 ### ADR-20261202-002: Keep implicit container host settings in the Control Plane
 
 Default host settings are shared Control Plane configuration, not personal shell

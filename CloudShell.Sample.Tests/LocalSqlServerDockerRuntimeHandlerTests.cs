@@ -14,6 +14,20 @@ namespace CloudShell.Sample.Tests;
 public sealed class LocalSqlServerDockerRuntimeHandlerTests
 {
     [Fact]
+    public async Task ExecuteStart_AttachesHostProvisionedLocalVolume()
+    {
+        using var fixture = new SqlServerRuntimeFixture("application.sql-server:sql", "sql", 1433, useLocalVolume: true);
+        var runner = new RecordingSqlServerDockerCommandRunner();
+        runner.Enqueue(new(1, string.Empty, "No such container"));
+        var handler = fixture.CreateHandler(runner, "local-volume-test");
+        var diagnostics = await handler.ExecuteLifecycleAsync(await fixture.ResolveSqlServerAsync(),
+            SqlServerResourceTypeProvider.Operations.Start);
+        Assert.Empty(diagnostics);
+        Assert.Contains(runner.Commands, command => command.JoinedArguments.Contains(Path.Combine(fixture.ContentRootPath, "local-volumes")));
+        Assert.Single(Directory.GetDirectories(Path.Combine(fixture.ContentRootPath, "local-volumes")));
+    }
+
+    [Fact]
     public async Task ExecuteStart_CreatesSqlServerContainerWithStorageBackedBindMount()
     {
         using var fixture = new SqlServerRuntimeFixture(
@@ -201,7 +215,8 @@ public sealed class LocalSqlServerDockerRuntimeHandlerTests
         public SqlServerRuntimeFixture(
             string resourceId,
             string name,
-            int port)
+            int port,
+            bool useLocalVolume = false)
         {
             this.resourceId = resourceId;
             ContentRootPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
@@ -224,9 +239,9 @@ public sealed class LocalSqlServerDockerRuntimeHandlerTests
                         }),
                     new ResourceState(
                         "sql-data",
-                        CloudShellVolumeResourceTypeProvider.ResourceTypeId,
+                        useLocalVolume ? LocalVolumeResourceTypeProvider.ResourceTypeId : CloudShellVolumeResourceTypeProvider.ResourceTypeId,
                         ResourceId: VolumeResourceId,
-                        ProviderId: CloudShellVolumeResourceTypeProvider.ProviderId,
+                        ProviderId: useLocalVolume ? LocalVolumeResourceTypeProvider.ProviderId : CloudShellVolumeResourceTypeProvider.ProviderId,
                         DependsOn:
                         [
                             ResourceReference.DependsOnResourceId(
@@ -273,6 +288,7 @@ public sealed class LocalSqlServerDockerRuntimeHandlerTests
                 .AddCloudShellVolumeResourceType()
                 .AddSqlServerResourceType()
                 .AddResourceModelGraphServices();
+            services.AddDirectoryLocalVolumeProvisioner(Path.Combine(ContentRootPath, "local-volumes"));
             serviceProvider = services.BuildServiceProvider();
         }
 
@@ -304,7 +320,7 @@ public sealed class LocalSqlServerDockerRuntimeHandlerTests
                     .AddInMemoryCollection(configuration ?? new Dictionary<string, string?>())
                     .Build(),
                 readinessProbe ?? new NoopLocalSqlServerReadinessProbe(),
-                Options.Create(options));
+                Options.Create(options), localVolumes: serviceProvider.GetRequiredService<DirectoryLocalVolumeProvisioner>());
         }
 
         public async ValueTask<ResourceModelResource> ResolveSqlServerAsync()

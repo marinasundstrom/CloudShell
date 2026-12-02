@@ -67,7 +67,8 @@ public sealed class LocalRabbitMQDockerRuntimeHandler(
     IConfiguration configuration,
     IOptions<LocalRabbitMQDockerRuntimeOptions> options,
     IRabbitMQBootstrapCredentialProvider bootstrapCredentials,
-    IContainerHostCommandPlatform? commandPlatform = null) : IRabbitMQRuntimeHandler
+    IContainerHostCommandPlatform? commandPlatform = null,
+    DirectoryLocalVolumeProvisioner? localVolumes = null) : IRabbitMQRuntimeHandler
 {
     private const string RuntimeLifecycleFailedDiagnosticCode =
         "application.rabbitmq.localDockerRuntimeLifecycleFailed";
@@ -282,6 +283,13 @@ public sealed class LocalRabbitMQDockerRuntimeHandler(
         }
 
         var volume = FindResolvedResource(graphResolution.Resources, mount.Volume);
+        if (volume.Type.TypeId == LocalVolumeResourceTypeProvider.ResourceTypeId)
+        {
+            FileSystemVolumeMountResolver.EnsureLocalContainerHost(resource, commandPlatform);
+            var localPath = await FileSystemVolumeMountResolver.ResolveSourceAsync(
+                volume, graphResolution.Resources, hostEnvironment.ContentRootPath, localVolumes, cancellationToken);
+            return new(localPath, mount.TargetPath, mount.ReadOnly);
+        }
         if (volume.Type.TypeId != CloudShellVolumeResourceTypeProvider.ResourceTypeId)
         {
             throw new InvalidOperationException(

@@ -166,6 +166,8 @@ public static class CloudShellControlPlaneApplicationBuilderExtensions
         builder.Services.AddScoped<ResourceDeclarationStartupService>();
         builder.Services.AddScoped<ResourceIdentityProvisioningService>();
         builder.Services.AddScoped<ResourceIdentityProviderSetupService>();
+        builder.Services.TryAddScoped<IResourceIdentityProviderSetupCoordinator>(provider =>
+            provider.GetRequiredService<ResourceIdentityProviderSetupService>());
         builder.Services.TryAddSingleton<BuiltInResourceIdentityRegistry>();
         builder.Services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IResourceIdentityProvisioner, BuiltInResourceIdentityProvisioner>());

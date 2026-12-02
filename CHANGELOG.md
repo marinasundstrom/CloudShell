@@ -10,6 +10,16 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Connected graph identity-setup operations to the host's provider-neutral setup
+  pipeline, with explicit provider/resource attachment checks and identity setup
+  permission projection. Missing handlers and failed setup now report errors.
+- Local container apps now materialize declared filesystem volume mounts instead
+  of ignoring them, preserve read-only intent, and reject invalid paths or remote
+  host-local attachments. SQL Server and RabbitMQ can attach host-provisioned
+  `storage.volume` directories. Lifecycle actions check mount permissions before
+  startup; stopping a workload retains volume data. See
+  [ADR-20261202-003](ADR.md#adr-20261202-003-bind-infrastructure-runtime-operations-to-host-owned-configuration).
+
 - Added opt-in host runtime adapters for local-volume directory provisioning and
   count-only inspection of named host configuration sources. The standard local
   development host enables both. Provisioning is idempotent and preserves data;

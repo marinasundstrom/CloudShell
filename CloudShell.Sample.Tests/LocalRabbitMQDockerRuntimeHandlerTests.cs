@@ -21,6 +21,20 @@ namespace CloudShell.Sample.Tests;
 public sealed class LocalRabbitMQDockerRuntimeHandlerTests
 {
     [Fact]
+    public async Task ExecuteStart_AttachesHostProvisionedLocalVolume()
+    {
+        using var fixture = new RabbitMQRuntimeFixture("application.rabbitmq:rabbit", "rabbit", 5672, 15672, useLocalVolume: true);
+        var runner = new RecordingRabbitMQDockerCommandRunner();
+        runner.Enqueue(new(1, string.Empty, "No such container"));
+        var handler = fixture.CreateHandler(runner, "local-volume-test");
+        var diagnostics = await handler.ExecuteLifecycleAsync(await fixture.ResolveRabbitMQAsync(),
+            RabbitMQResourceTypeProvider.Operations.Start);
+        Assert.Empty(diagnostics);
+        Assert.Contains(runner.Commands, command => command.JoinedArguments.Contains(Path.Combine(fixture.ContentRootPath, "local-volumes")));
+        Assert.Single(Directory.GetDirectories(Path.Combine(fixture.ContentRootPath, "local-volumes")));
+    }
+
+    [Fact]
     public async Task ExecuteStart_CreatesRabbitMQContainerWithManagementUiAndStorageBackedBindMount()
     {
         using var fixture = new RabbitMQRuntimeFixture(
@@ -289,7 +303,8 @@ public sealed class LocalRabbitMQDockerRuntimeHandlerTests
             int amqpPort,
             int managementPort,
             JsonElement? volumeConsumerPayload = null,
-            IReadOnlyDictionary<ResourceAttributeId, ResourceAttributeValue>? rabbitMqAttributes = null)
+            IReadOnlyDictionary<ResourceAttributeId, ResourceAttributeValue>? rabbitMqAttributes = null,
+            bool useLocalVolume = false)
         {
             this.resourceId = resourceId;
             ContentRootPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
@@ -312,9 +327,9 @@ public sealed class LocalRabbitMQDockerRuntimeHandlerTests
                         }),
                     new ResourceState(
                         "rabbitmq-data",
-                        CloudShellVolumeResourceTypeProvider.ResourceTypeId,
+                        useLocalVolume ? LocalVolumeResourceTypeProvider.ResourceTypeId : CloudShellVolumeResourceTypeProvider.ResourceTypeId,
                         ResourceId: VolumeResourceId,
-                        ProviderId: CloudShellVolumeResourceTypeProvider.ProviderId,
+                        ProviderId: useLocalVolume ? LocalVolumeResourceTypeProvider.ProviderId : CloudShellVolumeResourceTypeProvider.ProviderId,
                         DependsOn:
                         [
                             ResourceReference.DependsOnResourceId(
@@ -352,6 +367,7 @@ public sealed class LocalRabbitMQDockerRuntimeHandlerTests
                 .AddCloudShellVolumeResourceType()
                 .AddRabbitMQResourceType()
                 .AddResourceModelGraphServices();
+            services.AddDirectoryLocalVolumeProvisioner(Path.Combine(ContentRootPath, "local-volumes"));
             serviceProvider = services.BuildServiceProvider();
         }
 
@@ -423,7 +439,8 @@ public sealed class LocalRabbitMQDockerRuntimeHandlerTests
                     .AddInMemoryCollection(configuration ?? new Dictionary<string, string?>())
                 .Build(),
                 Options.Create(options),
-                new InMemoryRabbitMQBootstrapCredentialProvider());
+                new InMemoryRabbitMQBootstrapCredentialProvider(),
+                localVolumes: serviceProvider.GetRequiredService<DirectoryLocalVolumeProvisioner>());
         }
 
         public LocalRabbitMQDockerRuntimeHandler CreateHandlerWithoutMapping(

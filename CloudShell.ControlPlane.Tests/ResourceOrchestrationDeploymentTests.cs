@@ -14,6 +14,40 @@ namespace CloudShell.ControlPlane.Tests;
 
 public sealed class ResourceOrchestrationDeploymentTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExecuteAction_RequiresPermissionOnMountedVolumeBeforeStarting(bool readOnly)
+    {
+        var resource = CreateResource() with
+        {
+            Attributes = new Dictionary<string, string>
+            {
+                ["storage.volumeConsumer"] = System.Text.Json.JsonSerializer.Serialize(new
+                { mounts = new[] { new { volume = "storage.volume:data", targetPath = "/data", readOnly } } })
+            }
+        };
+        var provider = new RecordingServiceProcedureProvider(resource);
+        var orchestration = CreateOrchestration(resource, provider);
+        var authorization = new DenyVolumeAuthorization();
+        await Assert.ThrowsAsync<ControlPlaneAccessDeniedException>(() => orchestration.ExecuteActionAsync(
+            resource, ResourceAction.Start, false, authorization));
+        Assert.Contains(readOnly
+            ? CloudShell.Abstractions.Authorization.StorageVolumeResourceOperationPermissions.MountRead
+            : CloudShell.Abstractions.Authorization.StorageVolumeResourceOperationPermissions.MountWrite,
+            authorization.RequestedPermissions);
+    }
+
+    private sealed class DenyVolumeAuthorization : CloudShell.Abstractions.Authorization.ICloudShellAuthorizationService
+    {
+        public List<string> RequestedPermissions { get; } = [];
+        public bool IsAuthenticated => true;
+        public bool HasPermission(string permission) => false;
+        public bool CanAccessResourceGroup(string? group, string permission) => false;
+        public bool CanAccessResource(string id, string? group, string permission)
+        { RequestedPermissions.Add(permission); return false; }
+    }
+
     [Fact]
     public async Task ApplyDeploymentAsync_AppliesDeploymentServiceSpec()
     {

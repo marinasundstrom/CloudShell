@@ -154,8 +154,8 @@ At runtime, workload descriptors project volume mounts as
 
 Providers own how a volume becomes a runtime mount:
 
-- local process-backed applications materialize `FileSystem` volumes as
-  filesystem links before launch
+- local-process volume materialization is runtime-adapter-specific; the generic
+  executable adapter does not currently attach volumes
 - Docker/container-backed resources materialize `FileSystem` volumes as bind
   mounts or provider-owned volume mounts
 - Docker Compose records mount observations after successful Start/Restart and
@@ -299,3 +299,45 @@ Launchers and language SDKs should:
 - Object buckets, file shares, backup/snapshot policy, quotas, encryption, and
   storage accounts should be modeled separately when their contracts are
   proven.
+
+### Local container application attachments
+
+`AddLocalDockerContainerApplicationRuntime` now registers an
+`IFileSystemVolumeMountResolver`. The built-in resolver reads volume dependencies
+from the Control Plane graph and supplies `--mount type=bind` arguments for each
+container replica. `readOnly` becomes Docker's `readonly` option; a `ReadOnlyMany`
+volume cannot be requested writable. Hosts may replace the resolver for other
+storage backends, but must preserve attachment validation and locality rules.
+
+The directory provisioner registered by `AddDirectoryLocalVolumeProvisioner`
+provides backing directories for `storage.volume`; attachment provisions these
+idempotently and retains all data. SQL Server and RabbitMQ accept this type for
+their existing data mounts as well. Managed `cloudshell.volume` attachments in
+the container-app resolver require an existing filesystem directory, either a
+direct location or a subpath of exactly one declared storage root. Relative paths
+are resolved against the execution host content root. Missing directories are
+reported rather than silently creating arbitrary paths. Host local-path definition
+policy still applies to authored filesystem locations.
+
+Container targets must be distinct absolute paths other than root, without parent
+traversal. Commas, quotes, and control characters are rejected in bind-mount fields.
+Storage-owned subpaths must remain under their root and cannot traverse symlinks.
+The root is administrator-controlled. Local mounts are rejected for a remotely
+addressed container host; this implementation does not copy data, translate host
+paths, implement shared storage, or provide cross-host scheduling. Production
+hosts must colocate workload execution and backing storage, provision appropriate
+ownership, and arrange backups. Stop/restart does not delete volume contents.
+
+Start/restart and container image/replica update actions check read or write mount
+permission (or resource-management permission) on each referenced volume before
+startup. Dependency auto-start applies the same checks. Provider-level calls are
+trusted host runtime APIs; user-facing calls must go through Control Plane action
+authorization. Deployment automation runs under its existing deployment authority.
+Mount observations/usage, automatic cleanup, quota enforcement and local-process
+attachment are not completed by this change. Inline creation of a network or mount
+from another wizard remains a separate future authoring feature.
+
+Verification covers real filesystem resolution, read-only and writable container
+commands, missing adapters, traversal/remote-host rejection and permission denial.
+Isolated Docker tests run the container-app runtime with a unique network and
+container names, verify reading/writing a bind mount, then stop and verify retention.

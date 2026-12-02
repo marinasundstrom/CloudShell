@@ -24,7 +24,9 @@ for path safety, persistence and host registration.
 
 ## Remaining
 
-- Attachment integration, usage tracking, quotas, health and monitoring.
+- Usage tracking, quotas, health and monitoring.
+- Local-process and remote-host attachments; local container apps, SQL Server and
+  RabbitMQ can now attach these provisioned directories.
 - Automated cleanup and backup policy. Provision never deletes existing data.
 
 The main storage-backed sample paths still use `cloudshell.volume` with runtime

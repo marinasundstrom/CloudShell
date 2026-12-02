@@ -599,3 +599,31 @@ provider is registered, that provider is the implicit default.
   }
 }
 ```
+
+### Graph identity setup runtime
+
+`cloudshell.identity-provisioning` uses the shared host runtime adapter registered
+by `AddBuiltInResourceModelRuntimeAdapters`. Its `identity.provisioning.setup`
+action requires `ResourceIdentityProvisioningOperationPermissions.ProvisionIdentities`.
+The adapter calls the public-preview `IResourceIdentityProviderSetupCoordinator`
+host contract in a scope; Control Plane's `ResourceIdentityProviderSetupService`
+implements that contract and delegates to `IResourceIdentityProviderSetupHandler`.
+Custom graph adapters remain supported and are not overwritten by registration.
+
+The host must register an identity provider definition whose
+`ProvisioningResourceId` matches the setup resource. If the resource supplies
+`identity.providerId`, it must match that attached provider. Omitting the ID uses
+the uniquely attached provider. A wizard declaration does not create an OIDC
+server, invent provider credentials, or authorize reassignment to another
+provider. Credentials and setup-specific settings stay in host/provider
+configuration. Development and production use the same contract; deployment-specific
+handlers decide how native clients, roles and audiences are reconciled.
+
+Unknown/mismatched attachments, absent coordinators or setup handlers, and failed
+setup return errors rather than success. Unexpected setup exceptions are converted
+to safe diagnostics without their messages; cancellation propagates. Provider
+handlers must return only non-secret diagnostics, be safe to retry, and honor
+cancellation. Setup is explicit, not performed during resource registration.
+The API and remote UI invoke the same resource operation; no UI-host runtime
+assumptions or transport changes are introduced. Runtime readiness is not persisted
+as a successful setup merely because the declaration exists.

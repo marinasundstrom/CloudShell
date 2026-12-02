@@ -267,6 +267,7 @@ public sealed class ResourceOrchestrationService(
         Action<ResourceChangeNotification>? notifyResourceChange = null,
         DependencyStartFailureBehavior dependencyStartFailureBehavior = DependencyStartFailureBehavior.FailAction)
     {
+        AuthorizeVolumeAttachments(resource, action, authorization);
         var dependencyWarnings = new List<string>();
         if (startDependencies && ShouldStartDependencies(action))
         {
@@ -620,6 +621,33 @@ public sealed class ResourceOrchestrationService(
         return await GetActionUnavailableReasonAsync(context, action, cancellationToken);
     }
 
+    private void AuthorizeVolumeAttachments(Resource resource, ResourceAction action,
+        ICloudShellAuthorizationService authorization)
+    {
+        if (action.Kind is not (ResourceActionKind.Start or ResourceActionKind.Restart) &&
+            action.Id is not ("container.image.update" or "container.replicas.update")) return;
+        if (!resource.ResourceAttributes.TryGetValue("storage.volumeConsumer", out var payload)) return;
+        try
+        {
+            using var document = JsonDocument.Parse(payload);
+            foreach (var mount in document.RootElement.GetProperty("mounts").EnumerateArray())
+            {
+                var volumeId = mount.GetProperty("volume").GetString();
+                if (string.IsNullOrWhiteSpace(volumeId)) throw new JsonException();
+                var readOnly = mount.TryGetProperty("readOnly", out var flag) && flag.GetBoolean();
+                var permission = readOnly ? StorageVolumeResourceOperationPermissions.MountRead : StorageVolumeResourceOperationPermissions.MountWrite;
+                var group = resourceManager.GetGroupForResource(volumeId);
+                if (!authorization.CanAccessResource(volumeId, group?.Id, permission) &&
+                    !authorization.CanAccessResource(volumeId, group?.Id, CloudShellPermissions.Resources.Manage))
+                    throw ControlPlaneAccessDeniedException.ForResource(volumeId, permission);
+            }
+        }
+        catch (Exception exception) when (exception is JsonException or KeyNotFoundException or InvalidOperationException)
+        {
+            throw new ControlPlaneException(ControlPlaneError.InvalidRequest("The resource's volume attachment declaration is invalid."));
+        }
+    }
+
     private async Task StartResourceDependenciesAsync(
         Resource resource,
         Resource rootResource,
@@ -727,6 +755,7 @@ public sealed class ResourceOrchestrationService(
 
                     try
                     {
+                        AuthorizeVolumeAttachments(dependency, runAction, authorization);
                         await ExecuteActionCoreAsync(
                             dependency,
                             runAction,
