@@ -92,15 +92,15 @@ public sealed class ResourceDefinitionModelPocTests
                 [new(ExecutableApplicationResourceTypeProvider.ClassId)],
                 [new ExecutableApplicationResourceTypeProvider()],
                 capabilityProviders: [new VolumeConsumerCapabilityProvider()],
-                operationProviders: [new ExecutableStartOperationProvider()],
+                operationProviders: [new ExecutableStartOperationProvider(), new CloudShell.ControlPlane.Providers.ExecutableStopOperationProvider(), new CloudShell.ControlPlane.Providers.ExecutableRestartOperationProvider()],
                 capabilityProjectors: [new VolumeConsumerCapabilityProvider()],
-                operationProjectors: [new ExecutableStartOperationProvider()]));
+                operationProjectors: [new ExecutableStartOperationProvider(), new CloudShell.ControlPlane.Providers.ExecutableStopOperationProvider(), new CloudShell.ControlPlane.Providers.ExecutableRestartOperationProvider()]));
 
     private static ResourceDefinitionGraphProjectionResolver CreateGraphProjectionResolver() =>
         new(new ResourceProjectionResolver(
             [new ExecutableApplicationResourceProjectionProvider()],
             new ResourceCapabilityResolver([new VolumeConsumerCapabilityProvider()]),
-            new ResourceOperationResolver([new ExecutableStartOperationProvider()])));
+            new ResourceOperationResolver([new ExecutableStartOperationProvider(), new CloudShell.ControlPlane.Providers.ExecutableStopOperationProvider(), new CloudShell.ControlPlane.Providers.ExecutableRestartOperationProvider()])));
 
     private static ResourceDefinitionGraphApplyPlanner CreateApplyPlanner() =>
         new([new ExecutableApplicationResourceTypeProvider()]);

@@ -3048,7 +3048,7 @@ public sealed class ResourceProviderDispatcherTests
         var dispatcher = CreateDispatcher(
             typeProviders: [new ExecutableApplicationResourceTypeProvider()],
             capabilityProviders: [],
-            operationProviders: [new ExecutableStartOperationProvider()]);
+            operationProviders: [new ExecutableStartOperationProvider(), new CloudShell.ControlPlane.Providers.ExecutableStopOperationProvider(), new CloudShell.ControlPlane.Providers.ExecutableRestartOperationProvider()]);
         var resolved = ResolveExecutable();
 
         var result = await dispatcher.ValidateOperationsAsync(

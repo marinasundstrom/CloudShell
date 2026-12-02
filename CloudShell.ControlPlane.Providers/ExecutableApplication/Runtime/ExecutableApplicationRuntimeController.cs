@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 
@@ -19,181 +18,302 @@ public interface IExecutableApplicationRuntimeMonitor
         CancellationToken cancellationToken = default);
 }
 
-public sealed class ExecutableApplicationProcessRuntimeController(ILocalProcessVolumeAttachments? volumeAttachments = null) :
-    IExecutableApplicationRuntimeController,
-    IExecutableApplicationRuntimeMonitor,
-    IDisposable,
-    IAsyncDisposable
+public enum ExecutableProcessStatus { Stopped, Starting, Running, Stopping, Failed }
+
+public sealed record ExecutableProcessSnapshot(ExecutableProcessStatus Status, int? ProcessId,
+    int? LastExitCode, int RestartCount, DateTimeOffset UpdatedAt);
+
+public sealed class ExecutableProcessRuntimeOptions
 {
-    private readonly ConcurrentDictionary<string, IDisposable> _attachments = new(StringComparer.OrdinalIgnoreCase);
+    public int MaxAutomaticRestarts { get; set; }
+    public TimeSpan RestartDelay { get; set; } = TimeSpan.FromSeconds(2);
+    public TimeSpan ShutdownGracePeriod { get; set; } = TimeSpan.FromSeconds(5);
+}
 
-    private readonly ConcurrentDictionary<string, Process> _processes = new(
-        StringComparer.OrdinalIgnoreCase);
+public interface IExecutableApplicationLifecycleController : IExecutableApplicationRuntimeController
+{
+    ValueTask<IReadOnlyList<ResourceDefinitionDiagnostic>> StopAsync(Resource resource, CancellationToken cancellationToken = default);
+    ValueTask<IReadOnlyList<ResourceDefinitionDiagnostic>> RestartAsync(Resource resource, CancellationToken cancellationToken = default);
+    ExecutableProcessSnapshot GetSnapshot(string resourceId);
+}
 
-    private readonly SemaphoreSlim _startGate = new(1, 1);
+public sealed class ExecutableApplicationProcessRuntimeController :
+    IExecutableApplicationLifecycleController, IExecutableApplicationRuntimeMonitor, IDisposable, IAsyncDisposable
+{
+    private readonly ConcurrentDictionary<string, Entry> _entries = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ILocalProcessVolumeAttachments? _volumeAttachments;
+    private readonly int _maxRestarts;
+    private readonly TimeSpan _restartDelay;
+    private readonly TimeSpan _shutdownGrace;
+    private readonly CancellationTokenSource _shutdown = new();
+    private readonly Task _supervision;
+    private int _disposed;
+    private readonly object _disposeLock = new();
+    private Task? _disposeTask;
 
-    public async ValueTask<IReadOnlyList<ResourceDefinitionDiagnostic>> StartAsync(
-        Resource resource, CancellationToken cancellationToken = default)
+    public ExecutableApplicationProcessRuntimeController(ILocalProcessVolumeAttachments? volumeAttachments = null,
+        Microsoft.Extensions.Options.IOptions<ExecutableProcessRuntimeOptions>? options = null)
     {
-        await _startGate.WaitAsync(cancellationToken);
-        try { return await StartCoreAsync(resource, cancellationToken); }
-        finally { _startGate.Release(); }
+        var settings = options?.Value ?? new();
+        if (settings.MaxAutomaticRestarts is < 0 or > 100 || settings.RestartDelay < TimeSpan.Zero ||
+            settings.RestartDelay > TimeSpan.FromHours(1) || settings.ShutdownGracePeriod < TimeSpan.Zero ||
+            settings.ShutdownGracePeriod > TimeSpan.FromMinutes(5))
+            throw new ArgumentOutOfRangeException(nameof(options), "Invalid executable supervision limits.");
+        _volumeAttachments = volumeAttachments;
+        _maxRestarts = settings.MaxAutomaticRestarts;
+        _restartDelay = settings.RestartDelay;
+        _shutdownGrace = settings.ShutdownGracePeriod;
+        _supervision = Task.Run(SuperviseAsync);
     }
 
-    private async ValueTask<IReadOnlyList<ResourceDefinitionDiagnostic>> StartCoreAsync(
-        Resource resource, CancellationToken cancellationToken)
+    public ExecutableProcessSnapshot GetSnapshot(string resourceId) =>
+        _entries.TryGetValue(resourceId, out var entry) ? Volatile.Read(ref entry.Snapshot) :
+            new(ExecutableProcessStatus.Stopped, null, null, 0, DateTimeOffset.UtcNow);
+
+    public ValueTask<IReadOnlyList<ResourceDefinitionDiagnostic>> StartAsync(Resource resource, CancellationToken cancellationToken = default) =>
+        ExecuteAsync(resource, "start", cancellationToken);
+    public ValueTask<IReadOnlyList<ResourceDefinitionDiagnostic>> StopAsync(Resource resource, CancellationToken cancellationToken = default) =>
+        ExecuteAsync(resource, "stop", cancellationToken);
+    public ValueTask<IReadOnlyList<ResourceDefinitionDiagnostic>> RestartAsync(Resource resource, CancellationToken cancellationToken = default) =>
+        ExecuteAsync(resource, "restart", cancellationToken);
+
+    private async ValueTask<IReadOnlyList<ResourceDefinitionDiagnostic>> ExecuteAsync(Resource resource, string operation, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(resource);
-        cancellationToken.ThrowIfCancellationRequested();
-
-        if (_processes.TryGetValue(resource.EffectiveResourceId, out var current) &&
-            !current.HasExited)
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        var entry = _entries.GetOrAdd(resource.EffectiveResourceId, _ => new());
+        await entry.Gate.WaitAsync(ct).ConfigureAwait(false);
+        try
         {
-            return [];
+            ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+            ct.ThrowIfCancellationRequested();
+            if (operation == "start" && entry.Process is { HasExited: false }) return [];
+            if (operation != "start")
+            {
+                // Once accepted, stop owns cleanup even if its caller disconnects.
+                await StopCoreAsync(entry).ConfigureAwait(false);
+                if (operation == "stop") return [];
+            }
+            ct.ThrowIfCancellationRequested();
+            CleanupExited(entry);
+            entry.RestartCount = 0;
+            entry.Resource = resource;
+            entry.DesiredRunning = true;
+            entry.RestartAt = null;
+            return await LaunchAsync(entry, ct).ConfigureAwait(false);
         }
-
-        var configuration = resource.Attributes.GetObject<ExecutableApplicationConfiguration>(
-            ExecutableApplicationResourceTypeProvider.Attributes.Command);
-        var executablePath = FirstNonEmpty(
-            resource.Attributes.GetString(ExecutableApplicationResourceTypeProvider.Attributes.ExecutablePath),
-            configuration?.Path);
-        if (string.IsNullOrWhiteSpace(executablePath))
+        catch (OperationCanceledException) { throw; }
+        catch (Exception)
         {
-            return
-            [
-                ResourceDefinitionDiagnostic.Error(
-                    "application.executable.pathRequired",
-                    "Executable path is required.",
-                    ExecutableApplicationResourceTypeProvider.Attributes.ExecutablePath)
-            ];
+            entry.DesiredRunning = false;
+            Publish(entry, ExecutableProcessStatus.Failed);
+            return [Error(resource, "lifecycleFailed", "The executable lifecycle operation failed. Check execution-host permissions and process state.")];
         }
+        finally { entry.Gate.Release(); }
+    }
 
-        if (_attachments.TryRemove(resource.EffectiveResourceId, out var previousAttachment)) previousAttachment.Dispose();
-        IDisposable? attachment = null;
+    private async ValueTask<IReadOnlyList<ResourceDefinitionDiagnostic>> LaunchAsync(Entry entry, CancellationToken ct)
+    {
+        var resource = entry.Resource!;
+        var config = resource.Attributes.GetObject<ExecutableApplicationConfiguration>(ExecutableApplicationResourceTypeProvider.Attributes.Command);
+        var executable = FirstNonEmpty(resource.Attributes.GetString(ExecutableApplicationResourceTypeProvider.Attributes.ExecutablePath), config?.Path);
+        if (string.IsNullOrWhiteSpace(executable))
+        {
+            entry.DesiredRunning = false;
+            Publish(entry, ExecutableProcessStatus.Failed);
+            return [ResourceDefinitionDiagnostic.Error("application.executable.pathRequired", "Executable path is required.", ExecutableApplicationResourceTypeProvider.Attributes.ExecutablePath)];
+        }
+        Publish(entry, ExecutableProcessStatus.Starting);
+        var phase = "volumeAttachmentFailed";
+        Process? process = null;
         try
         {
             if (FileSystemVolumeMountResolver.GetMounts(resource).Count > 0)
             {
-                if (volumeAttachments is null) throw new InvalidOperationException("The host has not enabled local-process volume attachments.");
-                attachment = await volumeAttachments.AttachAsync(resource, configuration?.WorkingDirectory ?? string.Empty, cancellationToken);
+                if (_volumeAttachments is null) throw new InvalidOperationException();
+                entry.Attachment = await _volumeAttachments.AttachAsync(resource, config?.WorkingDirectory ?? string.Empty, ct).ConfigureAwait(false);
             }
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            return [ResourceDefinitionDiagnostic.Error("application.executable.volumeAttachmentFailed",
-                "Volume attachment failed. Check host attachment support, mount permissions, working directory, and target paths.", resource.EffectiveResourceId)];
-        }
-
-        var process = new Process
-        {
-            StartInfo = CreateStartInfo(resource, executablePath, configuration),
-            EnableRaisingEvents = true
-        };
-        process.OutputDataReceived += (_, _) => { };
-        process.ErrorDataReceived += (_, _) => { };
-
-        try
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (!process.Start())
-            {
-                attachment?.Dispose();
-                DisposeProcess(process);
-                return
-                [
-                    ResourceDefinitionDiagnostic.Error(
-                        "application.executable.processStartFailed",
-                        $"Executable application process for '{resource.EffectiveResourceId}' did not start.",
-                        resource.EffectiveResourceId)
-                ];
-            }
-
-            if (attachment is not null) _attachments[resource.EffectiveResourceId] = attachment;
+            ct.ThrowIfCancellationRequested();
+            phase = "processStartFailed";
+            process = new Process { StartInfo = CreateStartInfo(resource, executable, config) };
+            // Drain both streams to avoid blocking a chatty workload. Log collection is a separate adapter.
+            process.OutputDataReceived += (_, _) => { };
+            process.ErrorDataReceived += (_, _) => { };
+            if (!process.Start()) throw new InvalidOperationException();
+            entry.Process = process;
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
-            _processes.AddOrUpdate(
-                resource.EffectiveResourceId,
-                process,
-                (_, previous) =>
-                {
-                    DisposeProcess(previous);
-                    return process;
-                });
-
+            Publish(entry, ExecutableProcessStatus.Running);
             return [];
         }
-        catch (OperationCanceledException)
+        catch
         {
-            attachment?.Dispose();
-            DisposeProcess(process);
-            throw;
-        }
-        catch (Exception exception) when (exception is Win32Exception or InvalidOperationException)
-        {
-            _attachments.TryRemove(resource.EffectiveResourceId, out _);
-            attachment?.Dispose();
-            DisposeProcess(process);
-            return
-            [
-                ResourceDefinitionDiagnostic.Error(
-                    "application.executable.processStartFailed",
-                    $"Executable application process for '{resource.EffectiveResourceId}' could not start: {exception.Message}",
-                    resource.EffectiveResourceId)
-            ];
+            entry.DesiredRunning = false;
+            if (process is not null)
+            {
+                try { if (!process.HasExited) { process.Kill(true); await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(false); } }
+                catch (InvalidOperationException) { }
+                process.Dispose();
+            }
+            entry.Process = null;
+            entry.Attachment?.Dispose();
+            entry.Attachment = null;
+            Publish(entry, ct.IsCancellationRequested ? ExecutableProcessStatus.Stopped : ExecutableProcessStatus.Failed);
+            ct.ThrowIfCancellationRequested();
+            return [Error(resource, phase, phase == "volumeAttachmentFailed"
+                ? "Volume attachment failed. Check host attachment support, mount permissions, working directory, and target paths."
+                : "The executable process could not start. Check its command and execution-host permissions.")];
         }
     }
 
-    public async ValueTask<ResourceProcessMonitoringSnapshot?> GetMonitoringSnapshotAsync(
-        string resourceId,
-        CancellationToken cancellationToken = default)
+    private async Task SuperviseAsync()
     {
-        if (string.IsNullOrWhiteSpace(resourceId))
-        {
-            return null;
-        }
-
-        if (!_processes.TryGetValue(resourceId, out var process) ||
-            process.HasExited)
-        {
-            return null;
-        }
-
         try
         {
-            var firstTimestamp = DateTimeOffset.UtcNow;
-            var firstProcessorTime = process.TotalProcessorTime;
-            await Task.Delay(TimeSpan.FromMilliseconds(250), cancellationToken);
-
-            process.Refresh();
-            if (process.HasExited)
+            using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(100));
+            while (await timer.WaitForNextTickAsync(_shutdown.Token).ConfigureAwait(false))
             {
-                return null;
+                foreach (var entry in _entries.Values)
+                {
+                    await entry.Gate.WaitAsync(_shutdown.Token).ConfigureAwait(false);
+                    try
+                    {
+                        if (entry.Process is { HasExited: true })
+                        {
+                            CleanupExited(entry);
+                            if (entry.DesiredRunning && entry.LastExitCode != 0 && entry.RestartCount < _maxRestarts)
+                            {
+                                entry.RestartAt = DateTimeOffset.UtcNow + _restartDelay;
+                                Publish(entry, ExecutableProcessStatus.Starting);
+                            }
+                            else
+                            {
+                                entry.DesiredRunning = false;
+                                Publish(entry, entry.LastExitCode == 0 ? ExecutableProcessStatus.Stopped : ExecutableProcessStatus.Failed);
+                            }
+                        }
+                        if (entry.DesiredRunning && entry.RestartAt is { } due && due <= DateTimeOffset.UtcNow)
+                        {
+                            entry.RestartAt = null;
+                            entry.RestartCount++;
+                            await LaunchAsync(entry, _shutdown.Token).ConfigureAwait(false);
+                        }
+                    }
+                    catch (OperationCanceledException) when (_shutdown.IsCancellationRequested) { throw; }
+                    catch
+                    {
+                        entry.DesiredRunning = false;
+                        entry.RestartAt = null;
+                        Publish(entry, ExecutableProcessStatus.Failed);
+                    }
+                    finally { entry.Gate.Release(); }
+                }
             }
-
-            var timestamp = DateTimeOffset.UtcNow;
-            var processorTime = process.TotalProcessorTime;
-            var elapsed = timestamp - firstTimestamp;
-            var cpuPercent = elapsed.TotalMilliseconds > 0
-                ? (processorTime - firstProcessorTime).TotalMilliseconds /
-                    (elapsed.TotalMilliseconds * Environment.ProcessorCount) * 100
-                : 0;
-
-            return new ResourceProcessMonitoringSnapshot(
-                process.Id,
-                TryGetStartTime(process),
-                timestamp,
-                Math.Max(0, cpuPercent),
-                processorTime,
-                process.WorkingSet64,
-                process.PrivateMemorySize64,
-                process.Threads.Count);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            return null;
-        }
+        catch (OperationCanceledException) when (_shutdown.IsCancellationRequested) { }
     }
 
+    private async Task StopCoreAsync(Entry entry)
+    {
+        entry.DesiredRunning = false;
+        entry.RestartAt = null;
+        Publish(entry, ExecutableProcessStatus.Stopping);
+        if (entry.Process is { } process && !process.HasExited)
+        {
+            if (_shutdownGrace > TimeSpan.Zero)
+            {
+                if (OperatingSystem.IsWindows()) process.CloseMainWindow();
+                else SendSignal(process.Id, 15); // SIGTERM: permit the workload to flush and release resources.
+                await Task.WhenAny(process.WaitForExitAsync(), Task.Delay(_shutdownGrace)).ConfigureAwait(false);
+            }
+            if (!process.HasExited) process.Kill(entireProcessTree: true);
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+        }
+        CleanupExited(entry);
+        Publish(entry, ExecutableProcessStatus.Stopped);
+    }
+
+    [DllImport("libc", EntryPoint = "kill", SetLastError = true)]
+    private static extern int SendSignal(int pid, int signal);
+
+    private static void CleanupExited(Entry entry)
+    {
+        if (entry.Process is { } process)
+        {
+            if (!process.HasExited) throw new InvalidOperationException("Cannot release a live process.");
+            entry.LastExitCode = process.ExitCode;
+            process.Dispose();
+            entry.Process = null;
+        }
+        entry.Attachment?.Dispose();
+        entry.Attachment = null;
+    }
+
+    private static void Publish(Entry entry, ExecutableProcessStatus status) =>
+        Volatile.Write(ref entry.Snapshot, new(status, entry.Process is { HasExited: false } p ? p.Id : null,
+            entry.LastExitCode, entry.RestartCount, DateTimeOffset.UtcNow));
+
+    public async ValueTask<ResourceProcessMonitoringSnapshot?> GetMonitoringSnapshotAsync(string resourceId, CancellationToken cancellationToken = default)
+    {
+        if (!_entries.TryGetValue(resourceId, out var entry)) return null;
+        await entry.Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (entry.Process is not { HasExited: false } process) return null;
+            var start = DateTimeOffset.UtcNow;
+            var cpu = process.TotalProcessorTime;
+            await Task.Delay(250, cancellationToken).ConfigureAwait(false);
+            process.Refresh();
+            if (process.HasExited) return null;
+            var now = DateTimeOffset.UtcNow;
+            return new(process.Id, process.StartTime, now,
+                Math.Max(0, (process.TotalProcessorTime - cpu).TotalMilliseconds / ((now - start).TotalMilliseconds * Environment.ProcessorCount) * 100),
+                process.TotalProcessorTime, process.WorkingSet64, process.PrivateMemorySize64, process.Threads.Count);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException) { return null; }
+        finally { entry.Gate.Release(); }
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        lock (_disposeLock) return new ValueTask(_disposeTask ??= ShutdownAsync());
+    }
+
+    private async Task ShutdownAsync()
+    {
+        Interlocked.Exchange(ref _disposed, 1);
+        _shutdown.Cancel();
+        await _supervision.ConfigureAwait(false);
+        try
+        {
+            // Independent resources stop concurrently; one failure does not prevent other cleanup.
+            await Task.WhenAll(_entries.Values.Select(async entry =>
+            {
+                await entry.Gate.WaitAsync().ConfigureAwait(false);
+                try { await StopCoreAsync(entry).ConfigureAwait(false); }
+                finally { entry.Gate.Release(); }
+            })).ConfigureAwait(false);
+        }
+        finally { _shutdown.Dispose(); }
+    }
+    public void Dispose() => DisposeAsync().AsTask().GetAwaiter().GetResult();
+
+    private static ResourceDefinitionDiagnostic Error(Resource resource, string code, string message) =>
+        ResourceDefinitionDiagnostic.Error("application.executable." + code, message, resource.EffectiveResourceId);
+    private static string? FirstNonEmpty(params string?[] values) => values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
+
+    private sealed class Entry
+    {
+        public SemaphoreSlim Gate { get; } = new(1, 1);
+        public Process? Process;
+        public IDisposable? Attachment;
+        public Resource? Resource;
+        public bool DesiredRunning;
+        public DateTimeOffset? RestartAt;
+        public int RestartCount;
+        public int? LastExitCode;
+        public ExecutableProcessSnapshot Snapshot = new(ExecutableProcessStatus.Stopped, null, null, 0, DateTimeOffset.UtcNow);
+    }
     internal static ProcessStartInfo CreateStartInfo(
         Resource resource,
         string executablePath,
@@ -220,111 +340,6 @@ public sealed class ExecutableApplicationProcessRuntimeController(ILocalProcessV
         return startInfo;
     }
 
-    public async ValueTask DisposeAsync()
-    {
-        foreach (var resourceId in _processes.Keys.ToArray())
-        {
-            if (_processes.TryRemove(resourceId, out var process))
-            {
-                await StopProcessAsync(process, CancellationToken.None);
-                if (_attachments.TryRemove(resourceId, out var attachment)) attachment.Dispose();
-            }
-        }
-    }
-
-    public void Dispose()
-    {
-        foreach (var resourceId in _processes.Keys.ToArray())
-        {
-            if (_processes.TryRemove(resourceId, out var process))
-            {
-                StopProcess(process);
-                if (_attachments.TryRemove(resourceId, out var attachment)) attachment.Dispose();
-            }
-        }
-    }
-
-    private static async ValueTask StopProcessAsync(
-        Process process,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            if (process.HasExited)
-            {
-                return;
-            }
-
-            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-            {
-                process.Kill(entireProcessTree: true);
-            }
-            else
-            {
-                process.CloseMainWindow();
-                await Task.WhenAny(
-                    process.WaitForExitAsync(cancellationToken),
-                    Task.Delay(TimeSpan.FromSeconds(5), cancellationToken));
-
-                if (!process.HasExited)
-                {
-                    process.Kill(entireProcessTree: true);
-                }
-            }
-        }
-        finally
-        {
-            DisposeProcess(process);
-        }
-    }
-
-    private static void StopProcess(Process process)
-    {
-        try
-        {
-            if (process.HasExited)
-            {
-                return;
-            }
-
-            process.Kill(entireProcessTree: true);
-            process.WaitForExit(TimeSpan.FromSeconds(5));
-        }
-        finally
-        {
-            DisposeProcess(process);
-        }
-    }
-
-    private static void DisposeProcess(Process process)
-    {
-        process.Dispose();
-    }
-
-    private static DateTimeOffset? TryGetStartTime(Process process)
-    {
-        try
-        {
-            return process.StartTime;
-        }
-        catch (Exception exception) when (exception is InvalidOperationException or NotSupportedException)
-        {
-            return null;
-        }
-    }
-
-    private static string? FirstNonEmpty(params string?[] values)
-    {
-        foreach (var value in values)
-        {
-            if (!string.IsNullOrWhiteSpace(value))
-            {
-                return value;
-            }
-        }
-
-        return null;
-    }
 }
 
 public sealed class NoopExecutableApplicationRuntimeController :

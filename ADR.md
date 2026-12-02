@@ -11,6 +11,15 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-02
 
+### ADR-20261202-005: Bound executable recovery and keep runtime ownership explicit
+
+Generic executable lifecycle operations serialize per resource and retain ownership
+until observed exit. Automatic crash recovery is opt-in host policy with a finite
+retry budget; Stop cancels recovery. Host shutdown stops owned workloads before
+service disposal. Runtime handles, exit observations and retry counts are not
+persisted desired state. This adapter does not claim detached rediscovery or OS
+process containment. See [executable applications](docs/resources/executable-applications.md).
+
 ### ADR-20261202-004: Make process filesystem attachments explicit and writable-only
 
 Trusted local executable workloads may opt into filesystem-link volume

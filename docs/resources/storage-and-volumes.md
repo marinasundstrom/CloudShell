@@ -362,8 +362,8 @@ Managed volumes must already be provisioned. The adapter validates all targets
 before creating links and rolls back links created by a failed attachment.
 
 A successful attachment returns a lease. The executable runtime keeps it while
-it owns the process and removes its links on failed launch, replacement after
-process exit, or controller shutdown. It never deletes volume contents or a
+it owns the process and removes its links on failed launch, observed process exit,
+Stop/Restart or controller shutdown. Automatic crash recovery reacquires links. It never deletes volume contents or a
 replacement installed by the workload. A host crash may leave links behind;
 operators must inspect and remove stale links explicitly before restarting.
 Startup calls are serialized to prevent duplicate launches/attachment ownership.

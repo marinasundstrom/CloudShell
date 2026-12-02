@@ -97,6 +97,33 @@ public sealed class LocalProcessVolumeAttachmentTests
         Assert.Null(new DirectoryInfo(Path.Combine(valid.Root, "data")).LinkTarget);
     }
 
+    [Fact]
+    public async Task CancelDuringAttachment_LeavesStoppedStateWithoutLaunching()
+    {
+        using var fixture = new Fixture();
+        var attachments = new BlockingAttachments();
+        await using var runtime = new ExecutableApplicationProcessRuntimeController(attachments);
+        using var cancellation = new CancellationTokenSource();
+        var start = runtime.StartAsync(fixture.Resource, cancellation.Token).AsTask();
+        await attachments.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(ExecutableProcessStatus.Starting, runtime.GetSnapshot(fixture.Resource.EffectiveResourceId).Status);
+        cancellation.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => start);
+        Assert.Equal(ExecutableProcessStatus.Stopped, runtime.GetSnapshot(fixture.Resource.EffectiveResourceId).Status);
+        Assert.Null(runtime.GetSnapshot(fixture.Resource.EffectiveResourceId).ProcessId);
+    }
+
+    private sealed class BlockingAttachments : ILocalProcessVolumeAttachments
+    {
+        public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public async ValueTask<IDisposable> AttachAsync(Resource resource, string workingDirectory, CancellationToken cancellationToken = default)
+        {
+            Entered.SetResult();
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            throw new InvalidOperationException("Unreachable");
+        }
+    }
+
     private sealed class Fixture : IDisposable
     {
         public string Root { get; } = Path.Combine(OperatingSystem.IsMacOS() ? "/private/tmp" : Path.GetTempPath(), "cloudshell-process-" + Guid.NewGuid().ToString("N"));

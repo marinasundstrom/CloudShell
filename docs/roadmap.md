@@ -61,7 +61,10 @@ Graph identity setup now bridges to host-registered identity setup handlers and
 requires a matching provider-to-resource attachment. Local container-app bind
 mounts and SQL Server/RabbitMQ local-volume attachments are implemented. Remote
 storage placement, enforcing/read-only process mount adapters, quotas, cleanup, and production
-host supervision remain separate runtime work. Inline
+host containment/durable recovery remain separate runtime work. The generic executable
+runtime now supports Stop/Restart, observed exits, host-shutdown cleanup and bounded
+opt-in crash recovery. Other process runtimes still need equivalent supervision
+policy, and generic executable log collection remains unfinished. Inline
 creation of supporting resources (for example networks and mounts) during another
 resource's wizard is deferred to a later authoring pass. A blade-style side panel
 is a candidate for preserving the parent draft while creating a dependency;

@@ -706,6 +706,8 @@ public static class ProviderExecutionInstructionTypes
     public const string DeviceRegistryStop = "deviceRegistry.stop";
     public const string DeviceRegistryRestart = "deviceRegistry.restart";
     public const string ExecutableApplicationStart = "executableApplication.start";
+    public const string ExecutableApplicationStop = "executableApplication.stop";
+    public const string ExecutableApplicationRestart = "executableApplication.restart";
     public const string ProcessStart = "process.start";
     public const string ProcessStop = "process.stop";
     public const string ProcessRestart = "process.restart";

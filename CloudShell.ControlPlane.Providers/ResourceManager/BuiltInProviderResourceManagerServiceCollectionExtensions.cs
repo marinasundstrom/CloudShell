@@ -145,6 +145,7 @@ public static class BuiltInProviderResourceManagerServiceCollectionExtensions
             ServiceDescriptor.Singleton<
                 IResourceModelResourceManagerEndpointProjectionProvider,
                 VirtualNetworkResourceManagerEndpointProjectionProvider>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IResourceModelResourceManagerStateProvider, ExecutableApplicationResourceManagerStateProvider>());
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<
                 IResourceModelResourceManagerStateProvider,

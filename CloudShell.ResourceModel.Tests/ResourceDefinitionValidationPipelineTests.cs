@@ -10,7 +10,7 @@ public sealed class ResourceDefinitionValidationPipelineTests
     {
         var pipeline = CreatePipeline(
             capabilityProviders: [new VolumeConsumerCapabilityProvider()],
-            operationProviders: [new ExecutableStartOperationProvider()]);
+            operationProviders: [new ExecutableStartOperationProvider(), new CloudShell.ControlPlane.Providers.ExecutableStopOperationProvider(), new CloudShell.ControlPlane.Providers.ExecutableRestartOperationProvider()]);
         var definition = CreateExecutableDefinition(
             path: "dotnet",
             volumeConsumer: new VolumeConsumerDefinition(
@@ -73,7 +73,7 @@ public sealed class ResourceDefinitionValidationPipelineTests
     {
         var pipeline = CreatePipeline(
             capabilityProviders: [new VolumeConsumerCapabilityProvider()],
-            operationProviders: [new ExecutableStartOperationProvider()]);
+            operationProviders: [new ExecutableStartOperationProvider(), new CloudShell.ControlPlane.Providers.ExecutableStopOperationProvider(), new CloudShell.ControlPlane.Providers.ExecutableRestartOperationProvider()]);
         var definition = CreateExecutableDefinition(
             path: "dotnet",
             volumeConsumer: new VolumeConsumerDefinition(
@@ -203,7 +203,7 @@ public sealed class ResourceDefinitionValidationPipelineTests
                 ExecutableApplicationResourceTypeProvider.ClassDefinition
             ],
             [new ExecutableApplicationResourceTypeProvider()],
-            operationProviders: [startProvider],
+            operationProviders: [startProvider, new ExecutableStopOperationProvider(), new ExecutableRestartOperationProvider()],
             operationProjectors: [startProvider]);
 
         var result = await pipeline.ValidateAsync(

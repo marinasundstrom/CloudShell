@@ -32,13 +32,15 @@ public sealed class ExecutableApplicationResourceManagerMonitoringProvider(
             cancellationToken);
         if (snapshot is null)
         {
+            var lifecycle = (_runtimeMonitor as IExecutableApplicationLifecycleController)?.GetSnapshot(resource.Id);
             return new ResourceMonitoringSnapshot(
                 resource.Id,
                 ProviderDisplayName,
                 timestamp,
                 [],
-                "Unavailable",
-                "The executable application process could not be observed.");
+                lifecycle?.Status.ToString() ?? "Unavailable",
+                lifecycle is null ? "The executable application process could not be observed." :
+                    $"Process state: {lifecycle.Status}. Last exit code: {lifecycle.LastExitCode?.ToString() ?? "none"}. Automatic restarts: {lifecycle.RestartCount}.");
         }
 
         return new ResourceMonitoringSnapshot(
@@ -50,5 +52,23 @@ public sealed class ExecutableApplicationResourceManagerMonitoringProvider(
                 "Executable application process"),
             "Available",
             "Executable application process metrics.");
+    }
+}
+
+public sealed class ExecutableApplicationResourceManagerStateProvider(IExecutableApplicationRuntimeController? controller = null)
+    : CloudShell.ControlPlane.ResourceModel.IResourceModelResourceManagerStateProvider
+{
+    public CloudShell.Abstractions.ResourceManager.ResourceState? GetState(Resource resource)
+    {
+        if (resource.Type.TypeId != ExecutableApplicationResourceTypeProvider.ResourceTypeId) return null;
+        if (controller is not IExecutableApplicationLifecycleController lifecycle) return CloudShell.Abstractions.ResourceManager.ResourceState.Unknown;
+        return lifecycle.GetSnapshot(resource.EffectiveResourceId).Status switch
+        {
+            ExecutableProcessStatus.Running => CloudShell.Abstractions.ResourceManager.ResourceState.Running,
+            ExecutableProcessStatus.Starting => CloudShell.Abstractions.ResourceManager.ResourceState.Starting,
+            ExecutableProcessStatus.Stopping => CloudShell.Abstractions.ResourceManager.ResourceState.Stopping,
+            ExecutableProcessStatus.Failed => CloudShell.Abstractions.ResourceManager.ResourceState.Degraded,
+            _ => CloudShell.Abstractions.ResourceManager.ResourceState.Stopped
+        };
     }
 }

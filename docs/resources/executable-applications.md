@@ -1,97 +1,115 @@
 # Executable Applications
 
-Use the executable application resource type for commands that run on the
-CloudShell host as `application.executable` resources. Executable applications
-can configure endpoints, environment variables, process lifetime, references,
-and service discovery, then can be started, stopped, restarted, and inspected
-from Resource Manager.
+`application.executable` runs a host-readable command through the provider-owned
+`ExecutableApplicationProcessRuntimeController`. The built-in type supports
+Start, Stop and Restart, process metrics, observed lifecycle state and optional
+local filesystem volume attachments. It serves launcher-created development
+hosts, shared development hosts and production hosts running trusted processes.
+The WebUI invokes Control Plane operations; it never owns the process.
 
-For shared application-provider behavior, see
-[Application resources](application-resources.md). For related resource types,
-see [ASP.NET Core applications](aspnet-core-applications.md) and
-[Container apps](container-apps.md).
+## Authoring and runtime registration
 
-## Lifetime
+`ResourceGraphBuilder.AddExecutableApplication` supports command, arguments,
+working directory and volume declarations, for example:
 
-Executable applications support two lifetimes:
-
-- `Detached`: the default. CloudShell starts the process, records the last known
-  process ID and start time, and does not stop it when the CloudShell control
-  plane or UI exits. On restart, CloudShell checks the persisted PID and process
-  start time to rediscover the running process without trusting a potentially
-  reused PID by itself. Rediscovery applies when the resource definition is
-  still available through persisted Resource Manager configuration or the same
-  programmatic declaration is loaded again.
-- `ControlPlaneScoped`: CloudShell owns the process lifetime. The provider stops
-  the process tree when the CloudShell process is disposed and waits briefly
-  for it to exit. On the next Control Plane startup, CloudShell also reconciles
-  any persisted PID for a host-scoped process and stops it before auto-starting
-  the current declaration graph. Use this for temporary helpers that should not
-  outlive the local CloudShell session.
-
-The Resource Manager UI defaults executable applications to `Detached` because
-UI-created resources usually represent longer-lived services that should keep
-running if the shell restarts. Programmatic executable and .NET app
-declarations default to `ControlPlaneScoped` for Aspire-like local development
-flows. Use `.WithLifetime(ResourceLifetime.Detached)` when a code-first
-declaration should intentionally survive the CloudShell host.
-
-This host restart recovery is different from workload crash recovery. If an
-executable process exits unexpectedly, CloudShell should project the observed
-state and leave restart/no-restart/backoff policy to the orchestrator layer or
-an explicit future resource policy.
-
-## Logs
-
-Detached applications write stdout and stderr to a per-resource log file so
-output continues to have a stable sink after CloudShell exits. The Logs view
-reads and tails that file when CloudShell is running.
-
-Control-plane-scoped applications keep stdout and stderr redirected through the
-provider process while CloudShell is running, and provider lifecycle entries are
-also written to the per-resource log file.
-
-## Start Readiness
-
-Before Start or Restart dispatches, Resource Manager verifies deterministic
-local process prerequisites. A configured working directory must exist. When
-the executable is an explicit file path such as `./bin/api` or `/opt/app/api`,
-that file must exist as well. Plain command names such as `dotnet`, `node`, or
-`python` remain PATH-resolved by the host process environment and are not
-treated as missing files during preflight.
-
-Start actions require an executable application runtime controller. The
-built-in provider registration supplies the local process runtime controller
-for normal hosts. If a custom or direct operation path is constructed without
-that controller, Resource Manager projects Start as unavailable with a
-missing-controller reason, and direct provider-execution calls return the same
-readiness failure as a diagnostic instead of succeeding as a no-op.
-
-## Sample
-
-Add the sample web API through `/resources/add` as an executable application
-that runs:
-
-```bash
-dotnet run --project samples/CloudShell.ExampleWebApi/CloudShell.ExampleWebApi.csproj --no-launch-profile
+```csharp
+graph.AddExecutableApplication("worker")
+    .WithCommand("/opt/worker/worker", "--port 5127", "/srv/worker");
 ```
 
-It sets:
+`AddExecutableApplicationResourceType()` registers the process controller,
+execution handlers and a host shutdown service. Graph integration projects
+observed state and metrics into Resource Manager. Explicit executable paths and
+working directories must be accessible to the execution identity. Plain command
+names are resolved through the host's PATH. No shell is inserted implicitly.
 
-```text
-ASPNETCORE_URLS=http://localhost:5127
-CLOUDSHELL_APPLICATION=Example Web API
+The runtime exports `CLOUDSHELL_RESOURCE_ID` and `CLOUDSHELL_RESOURCE_NAME` to the
+child. Resource-specific endpoint/environment-variable injection and service
+discovery are not implemented by this generic runtime. Do not infer those
+capabilities from other application providers.
+
+## Lifecycle and supervision
+
+Lifecycle operations are serialized per resource. Repeated Start while running
+is idempotent. Restart stops the old process before starting the supplied resource
+snapshot; a failed replacement is reported as failed, without claiming rollback
+to the old process. Different resources can be operated independently.
+
+The supervisor observes exits without requiring UI or metric polling. Zero exit
+codes become Stopped; nonzero exit codes become Failed, projected as Degraded in
+Resource Manager. Its snapshot records the last exit code, current PID, automatic
+restart count and update time. Monitoring summaries retain exit/restart information
+when the process no longer supplies live metrics. Running means the process was
+launched and is alive, not that application-level readiness has been established.
+
+Automatic crash recovery is a host policy and is disabled by default:
+
+```csharp
+services.Configure<ExecutableProcessRuntimeOptions>(options =>
+{
+    options.MaxAutomaticRestarts = 3;
+    options.RestartDelay = TimeSpan.FromSeconds(2);
+    options.ShutdownGracePeriod = TimeSpan.FromSeconds(5);
+});
 ```
 
-The sample can depend on the programmatically declared `Example Configuration`
-store. CloudShell injects service-specific endpoint and token environment
-variables, and the sample uses the `CloudShell.Configuration.Client`
-configuration-provider integration to load settings during startup. If the
-configuration service is unavailable, the provider records unavailable status
-and the app continues running. The `/configuration` endpoint reports the
-provider status and currently loaded keys.
+Only nonzero exits trigger automatic recovery. The retry budget is consumed across
+the entire run, not reset by brief successful launches. Exhaustion leaves a failed
+resource for operator intervention. A failure to launch a retry ends recovery.
+Manual Start or Restart begins a fresh budget. Retries reuse the accepted runtime
+resource snapshot; applying new command settings requires a manual restart.
 
-After adding the resource through `/resources/add`, use the Start action to start
-it and open the `http://localhost:5127` endpoint from the resource details blade.
+Stop cancels pending recovery. It sends SIGTERM on Unix or requests window closure
+on Windows, waits up to the configured grace period, then forces termination of
+the process tree if the parent is still alive. It waits for parent exit before
+releasing attachment links. Cancellation before accepting the action changes
+nothing; once Stop owns cleanup, caller cancellation does not abandon the process.
+Restart cancellation after stopping leaves the workload stopped.
 
-See [Configuration services](../configuration-services.md).
+A hosted shutdown hook stops owned workloads concurrently before service disposal,
+awaits supervision shutdown and prevents later starts. Disposal is idempotent.
+The runtime does not adopt arbitrary PIDs or persist process handles. All process
+ownership is Control Plane-scoped: detached lifetime and rediscovery after a host
+restart are **not implemented** by this adapter. Earlier descriptions of detached
+executable lifetime and persistent log files did not reflect the graph runtime.
+
+## Storage, diagnostics and production boundaries
+
+[Local-process attachments](storage-and-volumes.md#local-process-attachments) are
+opt-in writable filesystem links. Links are released on observed process exit,
+failed launch, Stop, Restart and host shutdown; backing data is retained. Automatic
+recovery reacquires attachments. Read-only mounts require an enforcing adapter.
+
+Expected startup/lifecycle failures return non-secret diagnostics. Stdout/stderr
+are drained so output cannot block the process, but this adapter does not yet
+publish them to the Logs API. Persistent log capture remains work to do.
+
+Production hosts must choose execution identities, OS permissions, resource
+limits, host service supervision and backups. Graceful shutdown assumes a
+foreground workload that manages its children. Daemonized or reparented children
+can escape parent-tree termination; OS service managers, job objects or container
+isolation are needed for strict containment. Host crashes are not handled by the
+in-memory supervisor. Windows console programs may require force termination if
+they have no window-close handler. These constraints also matter in shared
+multi-user development environments.
+
+## Provider and API parity
+
+Start-only custom controllers continue to implement
+`IExecutableApplicationRuntimeController`. Implement
+`IExecutableApplicationLifecycleController` to expose Stop/Restart and snapshots;
+otherwise those operations report unavailable. Custom controllers own their host
+shutdown integration. `IExecutableApplicationRuntimeMonitor` supplies metrics.
+
+The provider dispatches `executableApplication.start`, `.stop` and `.restart`
+instructions with the process capability and existing resource snapshots. UI and
+remote API clients use ordinary resource lifecycle actions and existing
+permissions, including referenced-volume mount permissions. No parallel UI model
+or transport endpoint is introduced. Runtime observations/retry counters are not
+serialized into templates or persisted desired state.
+
+Other language-specific process runtimes retain their own lifecycle implementations;
+this supervisor does not silently replace them. Parity work includes explicit
+policy support, durable recovery, log collection and containment across those
+runtimes. Real-process tests cover concurrent starts, restart replacement, graceful
+and forced shutdown, exits, bounded retries, cancellation and host shutdown.

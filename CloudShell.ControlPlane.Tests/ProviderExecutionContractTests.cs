@@ -1457,6 +1457,43 @@ public sealed class ProviderExecutionContractTests
         Assert.Equal([executable], request.ResourceSnapshot);
     }
 
+    [Theory]
+    [InlineData("stop", ProviderExecutionInstructionTypes.ExecutableApplicationStop)]
+    [InlineData("restart", ProviderExecutionInstructionTypes.ExecutableApplicationRestart)]
+    public async Task ExecutableLifecycleOperation_DispatchesLifecycleInstruction(string operationId, string instruction)
+    {
+        var executable = CreateGraphResource("executable:worker", "worker", revision: 14);
+        var dispatcher = new RecordingExecutionDispatcher();
+        var operation = new ExecutableLifecycleOperation(
+            new ResourceProjectionExecutionContext(executable, [executable]),
+            new ResourceOperationResolution(operationId, ResourceDefinitionJson.EmptyObject,
+                ResourceDefinitionValueSource.TypeDefinition, IsEnabled: true, AllowOverride: false),
+            dispatcher, null);
+        await operation.ExecuteAsync();
+        var request = Assert.Single(dispatcher.Requests);
+        Assert.Equal(instruction, request.InstructionType);
+        Assert.Equal(executable.EffectiveResourceId, request.TargetResourceId);
+        Assert.Equal($"{executable.EffectiveResourceId}:{operationId}:14", request.IdempotencyKey);
+        Assert.Contains(ProviderExecutionCapabilities.Processes, request.RequiredCapabilities);
+        Assert.Same(executable, request.TargetResourceSnapshot);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExecutableLifecycleHandler_FailsWhenLifecycleRuntimeIsMissing(bool restart)
+    {
+        var executable = CreateGraphResource("executable:worker", "worker");
+        IProviderExecutionHandler handler = restart ? new ExecutableRestartExecutionHandler() : new ExecutableStopExecutionHandler();
+        var result = await handler.ExecuteAsync(new ProviderExecutionRequest
+        {
+            AssignmentId = "assignment-1", InstructionType = handler.InstructionType,
+            TargetResourceId = executable.EffectiveResourceId, DesiredGeneration = 1,
+            IdempotencyKey = "test", TargetResourceSnapshot = executable, ResourceSnapshot = [executable]
+        });
+        Assert.Contains(result.Diagnostics, d => d.Code == "application.executable.lifecycleMissing");
+    }
+
     [Fact]
     public async Task ExecutableApplicationStartHandler_ReturnsRuntimeDiagnostics()
     {

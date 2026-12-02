@@ -10,6 +10,12 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Added generic executable Stop/Restart dispatch, observed exit states, bounded
+  opt-in crash recovery, graceful shutdown with forced termination fallback and
+  hosted shutdown cleanup. Volume attachments are released on exit without
+  deleting data. Corrected stale detached-lifetime/logging documentation. See
+  [ADR-20261202-005](ADR.md#adr-20261202-005-bound-executable-recovery-and-keep-runtime-ownership-explicit).
+
 - Verified shared identity setup against live Keycloak, including idempotent
   role-mapper setup, and removed provider response bodies from sample diagnostics.
 - Added opt-in local-process executable volume attachments with safe link cleanup,
