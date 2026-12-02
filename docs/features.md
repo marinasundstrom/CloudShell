@@ -71,6 +71,7 @@ Use these terms when summarizing feature and proposal state:
 
 | Area | Canonical docs | Current scope |
 | --- | --- | --- |
+| Resource metadata | [Tags and system labels](resource-metadata.md) | User tags, system label ownership, authoring, API/client projection, filtering, persistence and container discovery scope. |
 | Resource model concepts | [Resource model](resource-model.md), [ResourceDefinition structure](resource-definition-structure.md), [Resource model providers](resource-model-providers.md), [Built-in resource types](resources/resource-types.md), [Capabilities](capabilities.md), [Provider-created and runtime-managed resources](runtime-managed-resources.md) | Resource classes, types, definitions, attributes, capabilities, operations, provider contracts, graph resolution, runtime-managed projections, visibility, ownership, and diagnostics. |
 | Resource templates and apply | [Resource templates](resource-templates.md), [Programmatic resources](programmatic-resources.md), [Integration story](integration-story.md) | YAML/JSON templates, apply modes, `ResourceGraphBuilder`, `DefineResources(...)`, `DefineInitialTemplate(...)`, launcher apply, builder-owned authoring, and language-builder parity. |
 | Resource identity and permissions | [Resource identity and permissions](resource-identity-and-permissions.md), [Authentication and authorization](authentication-and-authorization.md) | Built-in and external identity, principals, grants, auth boundaries, and resource access behavior. |

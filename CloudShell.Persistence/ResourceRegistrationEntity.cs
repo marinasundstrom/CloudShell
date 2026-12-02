@@ -14,5 +14,7 @@ internal sealed class ResourceRegistrationEntity
 
     public bool? DesiredRunning { get; set; }
 
+    public string? TagsJson { get; set; }
+
     public string? IdentityJson { get; set; }
 }

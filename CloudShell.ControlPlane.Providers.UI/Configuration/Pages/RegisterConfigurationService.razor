@@ -74,7 +74,7 @@
                 name, Attributes: new ResourceAttributeValueMap(new Dictionary<ResourceAttributeId, ResourceAttributeValue>
                 {
                     ["endpoint"] = ResourceAttributeValue.String(Draft.Endpoint.Trim())
-                }))],
+                }), Tags: Draft.Tags)],
             Metadata: Draft.Group.CreateNew || string.IsNullOrWhiteSpace(Draft.GroupId) ? null : new Dictionary<string, string> { ["resourceGroup.id"] = Draft.GroupId });
     }
 

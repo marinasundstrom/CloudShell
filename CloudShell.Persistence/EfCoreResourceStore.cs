@@ -40,7 +40,7 @@ public sealed class EfCoreResourceStore(
                 registration.ResourceGroupId,
                 registration.RegisteredAt,
                 DeserializeDependencies(registration.DependsOnJson),
-                DeserializeIdentity(registration.IdentityJson)))
+                DeserializeIdentity(registration.IdentityJson), DeserializeTags(registration.TagsJson)))
             .ToArray();
     }
 
@@ -59,7 +59,7 @@ public sealed class EfCoreResourceStore(
                 registration.ResourceGroupId,
                 registration.RegisteredAt,
                 DeserializeDependencies(registration.DependsOnJson),
-                DeserializeIdentity(registration.IdentityJson));
+                DeserializeIdentity(registration.IdentityJson), DeserializeTags(registration.TagsJson));
     }
 
     public async Task RegisterAsync(
@@ -144,6 +144,18 @@ public sealed class EfCoreResourceStore(
             ?? throw new InvalidOperationException($"Resource '{resourceId}' is not registered.");
 
         registration.DependsOnJson = SerializeDependencies(dependsOn);
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
+    private static IReadOnlyDictionary<string, string>? DeserializeTags(string? json) =>
+        json is null ? null : JsonSerializer.Deserialize<Dictionary<string, string>>(json);
+
+    public async Task SetTagsAsync(string resourceId, IReadOnlyDictionary<string, string> tags, CancellationToken cancellationToken = default)
+    {
+        var validated = ResourceTags.Validate(tags);
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        var registration = await context.ResourceRegistrations.SingleAsync(item => item.ResourceId == resourceId, cancellationToken);
+        registration.TagsJson = JsonSerializer.Serialize(validated);
         await context.SaveChangesAsync(cancellationToken);
     }
 

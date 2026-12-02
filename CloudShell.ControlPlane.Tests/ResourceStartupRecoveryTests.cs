@@ -16,6 +16,25 @@ namespace CloudShell.ControlPlane.Tests;
 public sealed class ResourceStartupRecoveryTests
 {
     [Fact]
+    public async Task SharedTagColorsPersistAndConcurrentUpdatesKeepBothTags()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "cloudshell-tag-colors-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            var configuration = new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build();
+            ResourceTagColorManager Create() => new(configuration, new Environment(root, "Development"), new Authorization());
+            await Task.WhenAll(Create().SetAsync(new("production", "green")), Create().SetAsync(new("team: payments", "purple")));
+            var restored = await Create().GetAsync();
+            Assert.Equal("green", restored["production"]);
+            Assert.Equal("purple", restored["team: payments"]);
+            await Create().SetAsync(new("production", null));
+            Assert.False((await Create().GetAsync()).ContainsKey("production"));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
     public async Task StopCanAbortAnInFlightStartAndPersistsStoppedIntent()
     {
         using var fixture = new Fixture("Development");
@@ -43,6 +62,27 @@ public sealed class ResourceStartupRecoveryTests
         await orchestration.ExecuteActionAsync(provider.Resource, ResourceAction.Stop, false, new Authorization()).WaitAsync(TimeSpan.FromSeconds(5));
         await start;
         Assert.False(Assert.Single(store.GetIntents()).ShouldRun);
+    }
+
+    [Fact]
+    public async Task TagsPersistAcrossHostsAndClearingDoesNotRemoveIntent()
+    {
+        using var fixture = new Fixture("Development");
+        using (var host = fixture.Host())
+        {
+            var store = host.GetRequiredService<EfCoreResourceStore>();
+            await store.RegisterAsync("test", "worker");
+            await store.SetTagsAsync("worker", new Dictionary<string,string> { ["team"] = "payments" });
+            await store.SetIntentAsync("worker", true);
+        }
+        using (var host = fixture.Host())
+        {
+            var store = host.GetRequiredService<EfCoreResourceStore>();
+            Assert.Equal("payments", store.GetRegistration("worker")!.Tags!["team"]);
+            await store.SetTagsAsync("worker", new Dictionary<string,string>());
+            Assert.Empty(store.GetRegistration("worker")!.Tags!);
+            Assert.True(Assert.Single(store.GetIntents()).ShouldRun);
+        }
     }
 
     [Theory]

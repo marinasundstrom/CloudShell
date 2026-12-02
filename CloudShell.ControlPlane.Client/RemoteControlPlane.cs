@@ -96,7 +96,8 @@ public sealed class RemoteControlPlane : IControlPlane
             ("parentResourceId", query?.ParentResourceId),
             ("resourceType", query?.ResourceType),
             ("isRegistered", query?.IsRegistered?.ToString()),
-            ("resourceClass", query?.ResourceClass?.ToString())))
+            ("resourceClass", query?.ResourceClass?.ToString()),
+            ("state", query?.State?.ToString()), ("provider", query?.Provider), ("filter", query?.Filter)))
         .Select(response => response.ToResource())
         .ToArray();
 
@@ -152,7 +153,7 @@ public sealed class RemoteControlPlane : IControlPlane
                 command.ResourceGroupId,
                 command.ResourceClass,
                 command.Attributes,
-                command.StartAfterCreate),
+                command.StartAfterCreate, command.Tags),
             SerializerOptions,
             cancellationToken);
         await EnsureSuccessAsync(response, cancellationToken);
@@ -386,6 +387,15 @@ public sealed class RemoteControlPlane : IControlPlane
             ResourceChangeKind.ResourceDependenciesChanged,
             command.ResourceId,
             AffectedResourceIds: [command.ResourceId]));
+    }
+
+    public async Task SetResourceTagsAsync(SetResourceTagsCommand command, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PutAsJsonAsync(BuildUri($"registrations/{Escape(command.ResourceId)}/tags"),
+            new { Tags = ResourceTags.Validate(command.Tags) }, SerializerOptions, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        NotifyResourcesChanged(new ResourceChangeNotification(ResourceChangeKind.ResourceTagsChanged,
+            command.ResourceId, AffectedResourceIds: [command.ResourceId]));
     }
 
     public async Task SetResourceIdentityAsync(
@@ -1351,7 +1361,9 @@ file sealed record ResourceResponse(
     ResourceVisibility Visibility = ResourceVisibility.Normal,
     string? OwnerResourceId = null,
     ResourceCleanupBehavior CleanupBehavior = ResourceCleanupBehavior.None,
-    ResourceObservabilityResponse? Observability = null);
+    ResourceObservabilityResponse? Observability = null,
+    IReadOnlyDictionary<string, string>? Tags = null,
+    IReadOnlyDictionary<string, string>? SystemLabels = null);
 
 file sealed record ResourceObservabilityResponse(
     bool Logs,
@@ -1578,7 +1590,8 @@ file sealed record ResourceRegistrationResponse(
     string? ResourceGroupId,
     DateTimeOffset RegisteredAt,
     IReadOnlyList<string> DependsOn,
-    ResourceIdentityBindingResponse? Identity);
+    ResourceIdentityBindingResponse? Identity,
+    IReadOnlyDictionary<string, string>? Tags = null);
 
 file sealed record CreateResourceGroupRequest(
     string Name,
@@ -1593,7 +1606,8 @@ file sealed record CreateResourceRequest(
     string? ResourceGroupId,
     ResourceClass? ResourceClass = null,
     IReadOnlyDictionary<string, string>? Attributes = null,
-    bool StartAfterCreate = false);
+    bool StartAfterCreate = false,
+    IReadOnlyDictionary<string, string>? Tags = null);
 
 file sealed record RegisterResourceRequest(
     string ProviderId,
@@ -1896,6 +1910,8 @@ file static class RemoteControlPlaneMapper
             CleanupBehavior: response.CleanupBehavior,
             DisplayName: response.DisplayName,
             Observability: response.Observability?.ToResourceObservability(),
+            Tags: response.Tags,
+            SystemLabels: response.SystemLabels,
             LogSources: response.GetLogSourceResponses()
                 .Select(source => source.ToResourceLogSource())
                 .ToArray());
@@ -2209,7 +2225,7 @@ file static class RemoteControlPlaneMapper
             response.ResourceGroupId,
             response.RegisteredAt,
             response.DependsOn,
-            response.Identity?.ToResourceIdentityBinding());
+            response.Identity?.ToResourceIdentityBinding(), response.Tags);
 
     public static ResourceOperationCapabilities ToCapabilities(
         this ResourceOperationCapabilitiesResponse response) =>

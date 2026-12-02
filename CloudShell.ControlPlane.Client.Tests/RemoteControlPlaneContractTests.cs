@@ -54,6 +54,58 @@ public sealed class RemoteControlPlaneContractTests
     private const string ProviderDiagnosticsMessage = "Provider diagnostics are available.";
 
     [Fact]
+    public async Task SharedTagColorsRoundTripAcrossClientsAndCanReturnToAutomatic()
+    {
+        await using var app = await CreateAppAsync();
+        var first = new RemoteResourceTagColorManager(app.GetTestClient());
+        var second = new RemoteResourceTagColorManager(app.GetTestClient());
+        await first.SetAsync(new("Team: payments", "purple"));
+        Assert.Equal("purple", (await second.GetAsync())["team: payments"]);
+        await second.SetAsync(new("team:payments", null));
+        Assert.False((await first.GetAsync()).ContainsKey("team: payments"));
+    }
+
+    [Fact]
+    public async Task SharedTagColorChangesRequireShellConfigurationPermission()
+    {
+        await using var app = await CreateAppAsync(authorization: new PermissionAndResourceAuthorizationService([]));
+        var colors = new RemoteResourceTagColorManager(app.GetTestClient());
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => colors.SetAsync(new("production", "blue")));
+        Assert.Empty(await colors.GetAsync());
+    }
+
+    [Fact]
+    public async Task RemoteControlPlane_RoundTripsTagsAndFiltersWithoutChangingSystemLabels()
+    {
+        await using var app = await CreateAppAsync(includeLifecycleResource: true);
+        var client = CreateClient(app);
+        var id = ContractLifecycleResourceProvider.ResourceId;
+        await client.SetResourceTagsAsync(new(id, new Dictionary<string, string> { ["team"] = "payments" }));
+        var resource = await client.GetResourceAsync(id);
+        Assert.Equal("payments", resource!.ResourceTags["team"]);
+        Assert.Equal(id, resource.ResourceSystemLabels["cloudshell.resource.id"]);
+        Assert.Equal("payments", (await client.GetResourceRegistrationAsync(id))!.Tags!["team"]);
+        Assert.Contains(await client.ListResourcesAsync(new(Filter: "tag:team=payments")), r => r.Id == id);
+        Assert.Empty(await client.ListResourcesAsync(new(Filter: "tag:team=missing")));
+        await client.SetResourceTagsAsync(new(id, new Dictionary<string, string>()));
+        Assert.Empty((await client.GetResourceAsync(id))!.ResourceTags);
+    }
+
+    [Fact]
+    public async Task RemoteControlPlane_RequiresManagePermissionToEditTags()
+    {
+        var id = ContractLifecycleResourceProvider.ResourceId;
+        await using var app = await CreateAppAsync(
+            includeLifecycleResource: true,
+            authorization: new PermissionAndResourceAuthorizationService(
+                [CloudShellPermissions.Resources.Read], (id, CloudShellPermissions.Resources.Read), (id, CloudShellPermissions.Resources.Create)));
+        var client = CreateClient(app);
+        await Assert.ThrowsAsync<ControlPlaneAccessDeniedException>(() => client.SetResourceTagsAsync(
+            new(id, new Dictionary<string, string> { ["team"] = "payments" })));
+        Assert.Empty((await client.GetResourceAsync(id))!.ResourceTags);
+    }
+
+    [Fact]
     public async Task RemoteControlPlane_ListsSeededResourcesAndGroups()
     {
         await using var app = await CreateAppAsync();

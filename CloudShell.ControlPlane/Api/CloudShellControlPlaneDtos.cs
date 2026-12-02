@@ -41,7 +41,9 @@ public sealed record ResourceResponse(
     ResourceVisibility Visibility = ResourceVisibility.Normal,
     string? OwnerResourceId = null,
     ResourceCleanupBehavior CleanupBehavior = ResourceCleanupBehavior.None,
-    ResourceObservabilityResponse? Observability = null);
+    ResourceObservabilityResponse? Observability = null,
+    IReadOnlyDictionary<string, string>? Tags = null,
+    IReadOnlyDictionary<string, string>? SystemLabels = null);
 
 public sealed record ResourceObservabilityResponse(
     bool Logs,
@@ -268,7 +270,8 @@ public sealed record ResourceRegistrationResponse(
     string? ResourceGroupId,
     DateTimeOffset RegisteredAt,
     IReadOnlyList<string> DependsOn,
-    ResourceIdentityBindingResponse? Identity);
+    ResourceIdentityBindingResponse? Identity,
+    IReadOnlyDictionary<string, string>? Tags = null);
 
 public sealed record CreateResourceGroupRequest(
     string Name,
@@ -283,7 +286,8 @@ public sealed record CreateResourceRequest(
     string? ResourceGroupId,
     ResourceClass? ResourceClass = null,
     IReadOnlyDictionary<string, string>? Attributes = null,
-    bool StartAfterCreate = false);
+    bool StartAfterCreate = false,
+    IReadOnlyDictionary<string, string>? Tags = null);
 
 public sealed record RegisterResourceRequest(
     string ProviderId,
@@ -296,6 +300,8 @@ public sealed record AssignResourceGroupRequest(
     IReadOnlyList<string>? DependsOn = null);
 
 public sealed record SetResourceDependenciesRequest(IReadOnlyList<string> DependsOn);
+
+public sealed record SetResourceTagsRequest(IReadOnlyDictionary<string, string> Tags);
 
 public sealed record SetResourceIdentityRequest(ResourceIdentityBindingResponse? Identity);
 
@@ -579,7 +585,7 @@ internal static class CloudShellControlPlaneDtoMapper
             resource.Visibility,
             resource.OwnerResourceId,
             resource.CleanupBehavior,
-            resource.Observability?.ToResponse());
+            resource.Observability?.ToResponse(), resource.ResourceTags, resource.ResourceSystemLabels);
 
     public static ResourceObservabilityResponse ToResponse(
         this ResourceObservability observability) =>
@@ -871,7 +877,7 @@ internal static class CloudShellControlPlaneDtoMapper
             registration.ResourceGroupId,
             registration.RegisteredAt,
             registration.DependsOn,
-            registration.IdentityBinding?.ToResponse());
+            registration.IdentityBinding?.ToResponse(), registration.Tags);
 
     public static ResourceOperationCapabilitiesResponse ToResponse(
         this ResourceOperationCapabilities capabilities) =>

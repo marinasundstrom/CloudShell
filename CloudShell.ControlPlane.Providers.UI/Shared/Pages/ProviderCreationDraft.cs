@@ -6,8 +6,9 @@ using Resource = CloudShell.Abstractions.ResourceManager.Resource;
 namespace CloudShell.ControlPlane.Providers.UI.Shared.Pages;
 
 /// <summary>Non-secret browser-tab draft for the provider's runtime creation flows.</summary>
-public sealed class ProviderCreationDraft
+public sealed class ProviderCreationDraft : CloudShell.Components.IResourceTagDraft
 {
+    public Dictionary<string, string> Tags { get; set; } = new();
     public string Name { get; set; } = "";
     public string GroupId { get; set; } = "";
     public ResourceRegistrationGroupDraft Group { get; set; } = new();
@@ -108,6 +109,6 @@ public sealed class ProviderCreationDraft
         return new ResourceDefinition(Name.Trim(), type,
             ResourceNameNormalizer.Normalize(Name, type), provider, Name.Trim(),
             DependsOn: IsHost(type) ? null : [ResourceReference.DependsOnResourceId(runtime!.Id, runtime.EffectiveTypeId)],
-            Attributes: new ResourceAttributeValueMap(attributes));
+            Attributes: new ResourceAttributeValueMap(attributes), Tags: Tags);
     }
 }

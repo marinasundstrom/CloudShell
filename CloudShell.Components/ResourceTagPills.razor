@@ -1,0 +1,39 @@
+@using Microsoft.Extensions.DependencyInjection
+@inject IServiceProvider Services
+@implements IDisposable
+<div class="tag-pills" aria-label="Resource tags">
+    @foreach (var tag in VisibleTags)
+    {
+        <span class="tag-pill @(Colors?.Resolve(tag.Key, tag.Value) ?? ResourceTagColors.Default(tag.Key, tag.Value))" title="@ResourceTags.Format(tag.Key, tag.Value)">
+            @if (OnEdit.HasDelegate)
+            {
+                <FluentButton Appearance="Appearance.Stealth" Disabled="@Disabled" OnClick="() => OnEdit.InvokeAsync(tag.Key)" aria-label="@($"Edit tag {tag.Key}: {tag.Value}")">@if (tag.Value.Length == 0) { <strong>@tag.Key</strong> } else { <span class="tag-key">@tag.Key:</span> <strong>@tag.Value</strong> }</FluentButton>
+            }
+            else
+            {
+                <span class="tag-text">@if (tag.Value.Length == 0) { <strong>@tag.Key</strong> } else { <span class="tag-key">@tag.Key:</span> <strong>@tag.Value</strong> }</span>
+            }
+            @if (OnRemove.HasDelegate)
+            {
+                <FluentButton Appearance="Appearance.Stealth" Disabled="@Disabled" OnClick="() => OnRemove.InvokeAsync(tag.Key)" aria-label="@($"Remove tag {tag.Key}")" IconStart="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size12.Dismiss().WithColor("currentColor"))" />
+            }
+        </span>
+    }
+    @if (MaxTags > 0 && Tags.Count > MaxTags)
+    {
+        <span class="tag-pill tag-more" title="@string.Join(", ", Tags.OrderBy(t => t.Key).Skip(MaxTags).Select(t => ResourceTags.Format(t.Key, t.Value)))">+@(Tags.Count - MaxTags)</span>
+    }
+</div>
+@code {
+    private ResourceTagColorState? Colors;
+    protected override void OnInitialized() { Colors = Services.GetService<ResourceTagColorState>(); if (Colors is not null) Colors.Changed += Changed; }
+    protected override async Task OnParametersSetAsync() { if (Colors is not null) await Colors.LoadAsync(); }
+    private void Changed() => _ = InvokeAsync(StateHasChanged);
+    public void Dispose() { if (Colors is not null) Colors.Changed -= Changed; }
+    [Parameter] public IReadOnlyDictionary<string, string> Tags { get; set; } = ResourceTags.Empty;
+    [Parameter] public int MaxTags { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback<string> OnEdit { get; set; }
+    [Parameter] public EventCallback<string> OnRemove { get; set; }
+    private IEnumerable<KeyValuePair<string,string>> VisibleTags => MaxTags > 0 ? Tags.OrderBy(t => t.Key).Take(MaxTags) : Tags.OrderBy(t => t.Key);
+}

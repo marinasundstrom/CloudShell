@@ -14,7 +14,8 @@ public sealed record ResourceDefinition(
     ResourceAttributeValueMap? Attributes = null,
     IReadOnlyDictionary<ResourceCapabilityId, JsonElement>? Capabilities = null,
     IReadOnlyDictionary<ResourceOperationId, JsonElement>? Operations = null,
-    IReadOnlyDictionary<string, string>? Metadata = null)
+    IReadOnlyDictionary<string, string>? Metadata = null,
+    IReadOnlyDictionary<string, string>? Tags = null)
 {
     private static readonly IReadOnlyList<ResourceReference> EmptyReferences = [];
     private static readonly ResourceAttributeValueMap EmptyAttributeValues =

@@ -80,6 +80,9 @@ public static class CloudShellControlPlaneApplicationBuilderExtensions
 
         builder.Services.AddScoped<IResourceGroupStore, AuthorizedResourceGroupStore>();
         builder.Services.AddScoped<IResourceRegistrationStore, AuthorizedResourceRegistrationStore>();
+        builder.Services.TryAddSingleton(ResourceEnvironmentScope.Create(builder.Environment.ContentRootPath,
+            builder.Environment.EnvironmentName, builder.Configuration["CloudShell:InstanceId"], builder.Configuration["CloudShell:EnvironmentId"]));
+        builder.Services.AddScoped<IResourceTagColorManager, ResourceTagColorManager>();
         builder.Services.AddScoped<IResourceManagerStore, ResourceManagerStore>();
         builder.Services.AddScoped<ILogStore, LogStore>();
         builder.Services.TryAddSingleton<InMemoryResourceEventStore>();

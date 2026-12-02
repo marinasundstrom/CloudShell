@@ -31,6 +31,11 @@
                 {
                     <ResourceTemplateReview DocumentFactory="TemplatePreview" Notice="@TemplatePreviewNotice" />
                 }
+                @if (CurrentStep == Steps.Count - 1 && Draft is IResourceTagDraft tagged)
+                {
+                    <h3>Tags</h3>
+                    <ResourceTagEditor @bind-Value="tagged.Tags" Disabled="@Busy" />
+                }
                 <div class="wizard-actions">
                     <span class="step-count">Step @(CurrentStep + 1) of @Steps.Count</span>
                     <FluentButton Disabled="@(Busy || CurrentStep == 0)" IconStart="@(new Icons.Regular.Size20.ArrowLeft())" OnClick="PreviousAsync">Back</FluentButton>

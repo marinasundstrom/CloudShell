@@ -15,7 +15,8 @@ public sealed record ResourceRecord(
     IReadOnlyDictionary<string, JsonElement>? Operations = null,
     IReadOnlyDictionary<string, string>? Metadata = null,
     DateTimeOffset? CreatedAt = null,
-    DateTimeOffset? LastModifiedAt = null)
+    DateTimeOffset? LastModifiedAt = null,
+    IReadOnlyDictionary<string, string>? Tags = null)
 {
     public static ResourceRecord FromState(ResourceState state)
     {
@@ -40,7 +41,7 @@ public sealed record ResourceRecord(
                 item => item.Value,
                 StringComparer.OrdinalIgnoreCase),
             state.CreatedAt,
-            state.LastModifiedAt);
+            state.LastModifiedAt, state.Tags);
     }
 
     public static ResourceRecord FromDefinition(ResourceDefinition definition) =>
@@ -68,7 +69,7 @@ public sealed record ResourceRecord(
                 payload => ResourceDefinitionJson.Clone(payload.Value)),
             Metadata,
             CreatedAt,
-            LastModifiedAt);
+            LastModifiedAt, Tags);
 
     public ResourceDefinition ToDefinition() => ToState().ToDefinition();
 

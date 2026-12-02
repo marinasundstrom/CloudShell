@@ -171,6 +171,10 @@ public static class CloudShellControlPlaneApiExtensions
         api.MapPut("/registrations/{resourceId}/dependencies", SetResourceDependencies)
             .WithName("CloudShellControlPlane_SetResourceDependencies");
 
+        api.MapPut("/registrations/{resourceId}/tags", SetResourceTags)
+            .WithName("CloudShellControlPlane_SetResourceTags")
+            .Accepts<SetResourceTagsRequest>("application/json");
+
         api.MapPut("/registrations/{resourceId}/identity", SetResourceIdentity)
             .WithName("CloudShellControlPlane_SetResourceIdentity")
             .Accepts<SetResourceIdentityRequest>("application/json")
@@ -358,6 +362,19 @@ public static class CloudShellControlPlaneApiExtensions
         }).WithName("CloudShellControlPlane_SaveDefaultContainerHostSettings")
             .Produces<DefaultContainerHostSettingsResult>();
 
+        api.MapGet("/tag-colors", async (IResourceTagColorManager colors, CancellationToken token) =>
+        {
+            try { return Results.Ok(await colors.GetAsync(token)) as IResult; }
+            catch (UnauthorizedAccessException) { return Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: "Tag color access denied"); }
+            catch (ArgumentException exception) { return ToProblem(exception); }
+        });
+        api.MapPut("/tag-colors", async (ResourceTagColorUpdate update, IResourceTagColorManager colors, CancellationToken token) =>
+        {
+            try { await colors.SetAsync(update, token); return Results.NoContent() as IResult; }
+            catch (UnauthorizedAccessException) { return Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: "Tag color access denied"); }
+            catch (ArgumentException exception) { return ToProblem(exception); }
+        });
+
         api.MapGet("/environment-settings", ListUserSettings)
             .WithName("CloudShellControlPlane_ListEnvironmentSettings");
 
@@ -404,11 +421,14 @@ public static class CloudShellControlPlaneApiExtensions
         string? resourceType,
         bool? isRegistered,
         ResourceClass? resourceClass,
+        ResourceState? state,
+        string? provider,
+        string? filter,
         IResourceManager resourceManager,
         CancellationToken cancellationToken)
     {
         var resources = await resourceManager.ListResourcesAsync(
-            new ResourceQuery(resourceGroupId, parentResourceId, resourceType, isRegistered, resourceClass),
+            new ResourceQuery(resourceGroupId, parentResourceId, resourceType, isRegistered, resourceClass, state, provider, filter),
             cancellationToken);
 
         return Results.Ok(await CreateResourceResponses(resourceManager, resources, cancellationToken));
@@ -721,7 +741,7 @@ public static class CloudShellControlPlaneApiExtensions
                     NormalizeOptional(request.ResourceGroupId),
                     request.ResourceClass,
                     request.Attributes,
-                    request.StartAfterCreate),
+                    request.StartAfterCreate, request.Tags),
                 cancellationToken);
 
             var resource = await resourceManager.GetResourceAsync(resourceId, cancellationToken);
@@ -1081,6 +1101,20 @@ public static class CloudShellControlPlaneApiExtensions
             return registration is null
                 ? Results.NoContent()
                 : Results.Ok(registration.ToResponse());
+        }
+        catch (Exception exception) when (exception is ControlPlaneException or ArgumentException or InvalidOperationException or UnauthorizedAccessException)
+        {
+            return ToProblem(exception);
+        }
+    }
+
+    private static async Task<IResult> SetResourceTags(string resourceId, SetResourceTagsRequest request,
+        IResourceManager resourceManager, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await resourceManager.SetResourceTagsAsync(new(resourceId, request.Tags), cancellationToken);
+            return Results.NoContent();
         }
         catch (Exception exception) when (exception is ControlPlaneException or ArgumentException or InvalidOperationException or UnauthorizedAccessException)
         {

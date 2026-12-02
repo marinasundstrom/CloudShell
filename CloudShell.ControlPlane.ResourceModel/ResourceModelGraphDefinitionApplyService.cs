@@ -113,6 +113,7 @@ public sealed class ResourceModelGraphDefinitionApplyService(
             var declarationAttributes = definition.GetDeclarationAttributes();
             if (_declarations.GetDeclaration(resourceId) is not null)
             {
+                if (definition.Tags is not null) _declarations.SetTags(resourceId, definition.Tags);
                 if (declarationAttributes.Identity is { } identity)
                 {
                     _declarations.SetIdentity(

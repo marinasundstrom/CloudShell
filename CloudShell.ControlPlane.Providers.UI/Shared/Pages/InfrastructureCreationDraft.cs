@@ -5,8 +5,9 @@ using Resource = CloudShell.Abstractions.ResourceManager.Resource;
 namespace CloudShell.ControlPlane.Providers.UI.Shared.Pages;
 
 /// <summary>Non-secret declaration inputs; runtime adapters remain owned by the Control Plane host.</summary>
-public sealed class InfrastructureCreationDraft
+public sealed class InfrastructureCreationDraft : CloudShell.Components.IResourceTagDraft
 {
+    public Dictionary<string, string> Tags { get; set; } = new();
     public string Name { get; set; } = "";
     public string GroupId { get; set; } = "";
     public ResourceRegistrationGroupDraft Group { get; set; } = new();
@@ -97,7 +98,7 @@ public sealed class InfrastructureCreationDraft
         }
         var id = ResourceNameNormalizer.Normalize(Name, type);
         var definition = new ResourceDefinition(Name.Trim(), type, id, provider, Name.Trim(),
-            DependsOn: dependencies, Attributes: new ResourceAttributeValueMap(attributes));
+            DependsOn: dependencies, Attributes: new ResourceAttributeValueMap(attributes), Tags: Tags);
         return new ResourceTemplate($"create:{id}", [definition],
             Metadata: Group.CreateNew || string.IsNullOrWhiteSpace(GroupId) ? null :
                 new Dictionary<string, string> { ["resourceGroup.id"] = GroupId });

@@ -79,8 +79,9 @@
         <p class="muted">Review your choices before creating the resource. Use Back to make changes.</p>
     </FormPanel>;
 
-    public sealed class RegistrationDraft
+    public sealed class RegistrationDraft : CloudShell.Components.IResourceTagDraft
     {
+        public Dictionary<string, string> Tags { get; set; } = new();
         public ResourceRegistrationGroupDraft Group { get; set; } = new();
         public string ResourceId { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
@@ -174,7 +175,7 @@
                 displayName,
                 JsonSerializer.SerializeToElement(definition),
                 string.IsNullOrWhiteSpace(SelectedGroupId) ? null : SelectedGroupId,
-                ResourceClass.Storage));
+                ResourceClass.Storage, Tags: Draft.Tags));
 
         var explicitReturnUrl = GetExplicitReturnUrl();
         await Wizard.CompleteAsync();

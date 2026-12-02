@@ -11,6 +11,16 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-02
 
+### ADR-20261202-010: Separate user tags from system-owned discovery labels
+
+User tags are resource-specific organizational metadata. System labels project
+authoritative ownership and placement and have no generic write operation.
+Registration owns persistent tag overrides; declarations own transient tags.
+Templates, builders, APIs and UI carry the same tag map. Instance/environment
+labels provide portable container discovery without inventing Compose projects
+or pods. Existing container names remain stable until safe legacy discovery is
+available. See [Resource metadata](docs/resource-metadata.md).
+
 ### ADR-20261202-009: Recover persisted lifecycle intent only through safe runtimes
 
 Startup recovery is opt-in. Accepted lifecycle intent is persisted independently

@@ -27,7 +27,8 @@ public static class ResourceTemplateSerializer
             "attributes",
             "capabilities",
             "operations",
-            "metadata"
+            "metadata",
+            "tags"
         ],
         StringComparer.OrdinalIgnoreCase);
 
@@ -42,6 +43,7 @@ public static class ResourceTemplateSerializer
         .Build();
 
     private static readonly ISerializer YamlSerializer = new SerializerBuilder()
+        .WithQuotingNecessaryStrings(true)
         .ConfigureDefaultValuesHandling(DefaultValuesHandling.OmitNull)
         .Build();
 

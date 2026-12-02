@@ -3,8 +3,9 @@ using CloudShell.Components;
 namespace CloudShell.ControlPlane.Providers.UI.Configuration.Pages;
 
 /// <summary>Non-secret, tab-local creation state for Configuration Store and Secrets Vault.</summary>
-public sealed class ConfigurationServiceCreationDraft
+public sealed class ConfigurationServiceCreationDraft : CloudShell.Components.IResourceTagDraft
 {
+    public Dictionary<string, string> Tags { get; set; } = new();
     public string Name { get; set; } = "";
     public string Endpoint { get; set; } = "";
     public string GroupId { get; set; } = "";

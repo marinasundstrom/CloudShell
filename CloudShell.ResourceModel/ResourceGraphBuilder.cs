@@ -46,6 +46,15 @@ public abstract class ResourceDefinitionBuilder<TBuilder>(
     private readonly List<ResourceReference> _dependencies = [];
     private readonly Dictionary<ResourceCapabilityId, JsonElement> _capabilities = [];
     private readonly Dictionary<ResourceOperationId, JsonElement> _operations = [];
+    private IReadOnlyDictionary<string, string>? _tags;
+    public TBuilder WithTags(params string[] tags) => WithTags(ResourceTagValues.FromTags(tags));
+
+    public TBuilder WithTags(IReadOnlyDictionary<string, string> tags)
+    {
+        _tags = ResourceTagValues.Validate(tags);
+        return Self;
+    }
+
     private string? _resourceId;
     private string? _displayName;
     private ResourceGraphBuilder? _resourceGraph;
@@ -161,7 +170,8 @@ public abstract class ResourceDefinitionBuilder<TBuilder>(
                 : new Dictionary<ResourceCapabilityId, JsonElement>(_capabilities),
             Operations: _operations.Count == 0
                 ? null
-                : new Dictionary<ResourceOperationId, JsonElement>(_operations));
+                : new Dictionary<ResourceOperationId, JsonElement>(_operations),
+            Tags: _tags);
     }
 
     void IResourceIdConventionAwareBuilder.UseResourceIdConvention(

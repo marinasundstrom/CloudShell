@@ -10,6 +10,15 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Added separate editable resource tags and read-only system labels, with fluent
+  builders, creation drafts, resource-header editing, template round trips, persistence
+  and API/client projection. Tags support standalone values and an optional
+  key/value convention, with environment-wide palette overrides. Metadata editing
+  lives in the resource header; compact rows keep tags in hover hints.
+  Resource lists display pills, support common filters
+  behind a content-sized responsive filter panel, and group by resource type name. Container creation
+  commands carry instance/environment discovery labels. See
+  [ADR-20261202-010](ADR.md#adr-20261202-010-separate-user-tags-from-system-owned-discovery-labels).
 - Added opt-in automatic startup recovery for persisted lifecycle intent, honoring
   stopped dependencies and requiring provider ownership-safe replay. See
   [ADR-20261202-009](ADR.md#adr-20261202-009-recover-persisted-lifecycle-intent-only-through-safe-runtimes).

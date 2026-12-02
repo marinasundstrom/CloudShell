@@ -108,8 +108,9 @@
         <p class="muted">Review your choices before creating the resource. Use Back to make changes.</p>
     </FormPanel>;
 
-    public sealed class RegistrationDraft
+    public sealed class RegistrationDraft : CloudShell.Components.IResourceTagDraft
     {
+        public Dictionary<string, string> Tags { get; set; } = new();
         public string SelectedZoneResourceId { get; set; } = string.Empty;
         public string ResourceId { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
@@ -344,7 +345,7 @@
                 resourceId,
                 name,
                 JsonSerializer.SerializeToElement(definition),
-                zoneGroup?.Id));
+                zoneGroup?.Id, Tags: Draft.Tags));
 
         await Wizard.CompleteAsync();
         Navigation.NavigateTo(GetReturnUrl());

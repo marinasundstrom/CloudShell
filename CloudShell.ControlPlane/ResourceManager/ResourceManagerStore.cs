@@ -11,7 +11,8 @@ public sealed class ResourceManagerStore(
     ResourceDeclarationStore declarations,
     ResourceIdentityProviderCatalog identityProviders,
     CloudShellExtensionRegistry extensionRegistry,
-    ICloudShellExtensionActivationStore activationStore) : IResourceManagerStore
+    ICloudShellExtensionActivationStore activationStore,
+    ResourceEnvironmentScope? environmentScope = null) : IResourceManagerStore
 {
     private readonly IReadOnlyList<IResourceProvider> providers = providers.ToArray();
 
@@ -28,6 +29,8 @@ public sealed class ResourceManagerStore(
             .SelectMany(provider => provider.GetResources())
             .Select(resource => ApplyResourceClass(resource, resourceTypeClasses, "provider projection", diagnostics))
             .Select(ApplyCapabilityMetadata)
+            .Select(resource => resource with { SystemLabels = ResourceSystemLabels.Create(resource) })
+            .Select(ApplyEnvironmentLabels)
             .OrderBy(resource => resource.Name, StringComparer.OrdinalIgnoreCase)
             .ToArray();
     }
@@ -51,6 +54,7 @@ public sealed class ResourceManagerStore(
             .Select(resource => ApplyGraphMembershipMetadata(resource, declarationsById, registrationsById))
             .Select(resource => AddIdentityProviderDiagnostic(resource, diagnostics))
             .Select(ApplyCapabilityMetadata)
+            .Select(ApplyEnvironmentLabels)
             .ToArray();
         var registeredIds = registrationsById.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
 
@@ -90,6 +94,17 @@ public sealed class ResourceManagerStore(
                     .ToArray()
             })
             .ToArray();
+    }
+
+    private Resource ApplyEnvironmentLabels(Resource resource)
+    {
+        if (environmentScope is null) return resource;
+        var labels = new Dictionary<string, string>(resource.ResourceSystemLabels, StringComparer.OrdinalIgnoreCase)
+        {
+            ["cloudshell.instance.id"] = environmentScope.InstanceId,
+            ["cloudshell.environment.id"] = environmentScope.EnvironmentId
+        };
+        return resource with { SystemLabels = labels };
     }
 
     public Resource? GetResource(string id) =>
@@ -228,7 +243,9 @@ public sealed class ResourceManagerStore(
                     .Where(dependency => !string.Equals(dependency, resource.Id, StringComparison.OrdinalIgnoreCase))
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .ToArray(),
-            Identity = resource.IdentityBinding ?? registration.IdentityBinding
+            Identity = resource.IdentityBinding ?? registration.IdentityBinding,
+            Tags = registration.Tags ?? resource.Tags,
+            SystemLabels = ResourceSystemLabels.Create(resource, registration.ResourceGroupId)
         };
     }
 
@@ -344,7 +361,9 @@ public sealed class ResourceManagerStore(
             Attributes = MergeAttributes(
                 resource.ResourceAttributes,
                 AddDeclarationPersistenceAttributes(declaration.ResourceAttributes, declaration)),
-            Identity = declaration.IdentityBinding ?? resource.IdentityBinding
+            Identity = declaration.IdentityBinding ?? resource.IdentityBinding,
+            Tags = declaration.Tags ?? resource.Tags,
+            SystemLabels = ResourceSystemLabels.Create(resource, declaration.ResourceGroupId)
         };
     }
 

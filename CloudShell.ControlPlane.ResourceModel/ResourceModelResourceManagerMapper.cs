@@ -111,7 +111,7 @@ public static class ResourceModelResourceManagerMapper
             EndpointNetworkMappings: endpointProjection.ResourceEndpointNetworkMappings,
             LoadBalancerEntrypoints: endpointProjection.ResourceLoadBalancerEntrypoints,
             LoadBalancerRoutes: endpointProjection.ResourceLoadBalancerRoutes,
-            LogSources: logSources);
+            LogSources: logSources, Tags: resource.State.Tags);
     }
 
     public static IReadOnlyList<ResourceModelDiagnostic> ToResourceModelDiagnostics(

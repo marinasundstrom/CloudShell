@@ -134,8 +134,9 @@
         <p class="muted">Review your choices before creating the resource. Use Back to make changes.</p>
     </FormPanel>;
 
-    public sealed class RegistrationDraft
+    public sealed class RegistrationDraft : CloudShell.Components.IResourceTagDraft
     {
+        public Dictionary<string, string> Tags { get; set; } = new();
         public ResourceRegistrationGroupDraft Group { get; set; } = new();
         public string ResourceId { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
@@ -274,7 +275,7 @@
                 normalizedResourceId,
                 displayName,
                 JsonSerializer.SerializeToElement(definition),
-                string.IsNullOrWhiteSpace(SelectedGroupId) ? null : SelectedGroupId));
+                string.IsNullOrWhiteSpace(SelectedGroupId) ? null : SelectedGroupId, Tags: Draft.Tags));
 
         await Wizard.CompleteAsync();
         Navigation.NavigateTo(GetReturnUrl());

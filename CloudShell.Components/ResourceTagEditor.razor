@@ -1,0 +1,74 @@
+@using Microsoft.Extensions.DependencyInjection
+@using CloudShell.Abstractions.Authorization
+@inject IServiceProvider Services
+<div class="resource-tag-editor">
+    <ResourceTagPills Tags="Value" OnEdit="Edit" OnRemove="Remove" Disabled="@Disabled" />
+    <p class="tag-help">Use a tag such as production, or a key and value such as team: payments. Select a pill to edit it.</p>
+    <div class="tag-fields" @onkeydown="HandleKey">
+        <FluentTextField Label="Tag" @bind-Value="Text" Immediate="true" Disabled="@Disabled" Placeholder="team: payments or production" />
+        <FluentButton OnClick="Add" Disabled="@(Disabled || string.IsNullOrWhiteSpace(Text))" IconStart="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Add().WithColor("currentColor"))">@(EditingKey is null ? "Add tag" : "Update tag")</FluentButton>
+        @if (EditingKey is not null) { <FluentButton Appearance="Appearance.Stealth" OnClick="Reset">Cancel edit</FluentButton> }
+    </div>
+    @if (EditingKey is not null && CanSetColor && Colors is not null)
+    {
+        <div class="tag-fields shared-color-editor">
+            <FluentSelect TOption="string" Label="Shared color" @bind-Value="Color" Disabled="@SavingColor">
+                <FluentOption Value="">Automatic</FluentOption>
+                @foreach (var color in ResourceTagColors.Palette) { <FluentOption Value="@color">@color</FluentOption> }
+            </FluentSelect>
+            <FluentButton OnClick="SaveColor" Disabled="@SavingColor">Save shared color</FluentButton>
+        </div>
+        <p class="tag-help">Applies to @ResourceTags.Format(EditingKey, Value[EditingKey]) everywhere in this environment. Saved independently of resource changes.</p>
+    }
+    @if (ColorMessage is not null) { <p role="status">@ColorMessage</p> }
+    @if (Error is not null) { <p role="alert">@Error</p> }
+</div>
+@code {
+    [Parameter] public Dictionary<string, string> Value { get; set; } = new();
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback<Dictionary<string, string>> ValueChanged { get; set; }
+    private ResourceTagColorState? Colors;
+    private bool CanSetColor, SavingColor;
+    private string Color = "";
+    private string? ColorMessage;
+    protected override void OnInitialized()
+    {
+        Colors = Services.GetService<ResourceTagColorState>();
+        CanSetColor = Services.GetService<ICloudShellAuthorizationService>()?.HasPermission(CloudShellPermissions.Shell.Configure) == true;
+    }
+    private async Task SaveColor()
+    {
+        if (EditingKey is null || Colors is null) return;
+        SavingColor = true;
+        try { await Colors.SaveAsync(ResourceTags.Format(EditingKey, Value[EditingKey]), Color.Length == 0 ? null : Color); ColorMessage = "Shared tag color saved."; }
+        catch (Exception exception) when (exception is not OperationCanceledException) { ColorMessage = "The shared color could not be saved. Check your permissions and try again."; }
+        finally { SavingColor = false; }
+    }
+    private string Text = "";
+    private string? Error, EditingKey;
+    private void Edit(string key) { EditingKey = key; Text = ResourceTags.Format(key, Value[key]); Error = null; ColorMessage = null; Color = Colors?.Override(key, Value[key]) ?? ""; }
+    private void Reset() { Text = ""; EditingKey = Error = null; }
+    private Task HandleKey(KeyboardEventArgs args) => args.Key == "Enter" && !Disabled && !string.IsNullOrWhiteSpace(Text) ? Add() : Task.CompletedTask;
+    private async Task Add()
+    {
+        try
+        {
+            var tag = ResourceTags.Parse(Text);
+            var next = new Dictionary<string, string>(Value, StringComparer.OrdinalIgnoreCase);
+            if (EditingKey is not null) next.Remove(EditingKey);
+            if (next.ContainsKey(tag.Key) && !string.Equals(tag.Key, EditingKey, StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("That key already exists. Select its pill to edit it.");
+            next[tag.Key] = tag.Value;
+            ResourceTags.Validate(next);
+            await ValueChanged.InvokeAsync(next);
+            Reset();
+        }
+        catch (ArgumentException exception) { Error = exception.Message; }
+    }
+    private async Task Remove(string key)
+    {
+        var next = new Dictionary<string, string>(Value, StringComparer.OrdinalIgnoreCase);
+        next.Remove(key); await ValueChanged.InvokeAsync(next);
+        if (string.Equals(key, EditingKey, StringComparison.OrdinalIgnoreCase)) Reset();
+    }
+}

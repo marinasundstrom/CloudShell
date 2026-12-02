@@ -125,6 +125,14 @@ Use this decision filter for new work:
   user-authored, Control Plane operational data, provider-owned runtime state,
   or a future direction.
 
+Resource metadata now separates user tags from system labels across authoring,
+API and UI surfaces. Remaining container organization work is safe legacy
+container discovery and readable-name migration; native grouping must preserve
+runtime semantics. Startup intent replay is available for explicitly safe process
+runtimes; distributed recovery and container adoption remain separate work.
+See [Resource metadata](resource-metadata.md) and
+[Process supervision](resources/process-supervision.md).
+
 ## Current Focus Stack
 
 Use this focus stack when choosing the next implementation slice. The roadmap

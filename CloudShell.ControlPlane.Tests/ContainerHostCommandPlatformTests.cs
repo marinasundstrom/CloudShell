@@ -9,6 +9,28 @@ namespace CloudShell.ControlPlane.Tests;
 public sealed class ContainerHostCommandPlatformTests
 {
     [Theory]
+    [InlineData(ContainerHostKind.Docker)]
+    [InlineData(ContainerHostKind.Podman)]
+    [InlineData(ContainerHostKind.AppleContainer)]
+    public void CreationCarriesEnvironmentLabelsWithoutChangingLifecycleArguments(ContainerHostKind kind)
+    {
+        IContainerHostCommandAdapter adapter = kind switch
+        {
+            ContainerHostKind.Podman => new PodmanContainerHostCommandAdapter(),
+            ContainerHostKind.AppleContainer => new AppleContainerHostCommandAdapter(),
+            _ => new DockerCompatibleContainerHostCommandAdapter()
+        };
+        var host = new ContainerHostDescriptor("host", "Host", kind, "");
+        var plan = ContainerHostCommandPlan.Available(host, adapter.ResolveExecutable(host), adapter) with
+        { SystemLabels = new Dictionary<string, string> { ["cloudshell.environment.id"] = "production", ["cloudshell.resource.id"] = "worker" } };
+        var run = plan.CreateStartInfo(["run", "--name", "existing-name", "image"]);
+        Assert.Contains("cloudshell.environment.id=production", run.ArgumentList);
+        Assert.Contains("cloudshell.resource.id=worker", run.ArgumentList);
+        Assert.Contains("existing-name", run.ArgumentList);
+        Assert.Equal(new[] { "start", "existing-name" }, plan.CreateStartInfo(["start", "existing-name"]).ArgumentList);
+    }
+
+    [Theory]
     [InlineData("unix:///var/run/docker.sock", null, null, "localhost", "127.0.0.1:14334:1433")]
     [InlineData("ssh://docker.example.test", null, null, "docker.example.test", "0.0.0.0:14334:1433")]
     [InlineData("tcp://docker.example.test:2376", "sql.example.test", "192.0.2.10", "sql.example.test", "192.0.2.10:14334:1433")]

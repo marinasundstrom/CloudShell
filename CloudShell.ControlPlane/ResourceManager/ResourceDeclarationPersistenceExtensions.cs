@@ -29,9 +29,12 @@ public static class ResourceDeclarationPersistenceExtensions
                 ?? throw new InvalidOperationException(
                     $"No provider can apply persisted resource declaration '{declaration.ResourceId}'.");
 
+            var existing = registrations.GetRegistration(declaration.ResourceId);
             provider.ApplyDeclarationAsync(declaration, registrations)
                 .GetAwaiter()
                 .GetResult();
+            if (declaration.Tags is not null && (existing is null || declaration.OverwritePersistedState))
+                registrations.SetTagsAsync(declaration.ResourceId, declaration.Tags).GetAwaiter().GetResult();
         }
     }
 

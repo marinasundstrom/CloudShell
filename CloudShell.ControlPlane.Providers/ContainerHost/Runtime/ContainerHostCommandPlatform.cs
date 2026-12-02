@@ -41,7 +41,8 @@ public sealed class ContainerHostCommandPlatform(
     IEnumerable<IContainerHostCommandAdapter>? commandAdapters = null,
     IConfiguration? configuration = null,
     ResourceGraphModel? graph = null,
-    IDefaultContainerHostSettingsProvider? defaultHostSettings = null) : IContainerHostCommandPlatform
+    IDefaultContainerHostSettingsProvider? defaultHostSettings = null,
+    ResourceEnvironmentScope? environmentScope = null) : IContainerHostCommandPlatform
 {
     public const string ExecutableMetadataKey = "cloudshell.executable";
 
@@ -93,6 +94,7 @@ public sealed class ContainerHostCommandPlatform(
         {
             return ContainerHostCommandPlan.Available(host, executable, adapter) with
             {
+                SystemLabels = CreateSystemLabels(resourceId),
                 Connectivity = adapter is DockerCompatibleContainerHostCommandAdapter
                     ? ContainerHostConnectivity.Resolve(
                         string.IsNullOrWhiteSpace(host?.Endpoint) ? DiscoverDockerEndpoint(executable) : host.Endpoint,
@@ -106,6 +108,26 @@ public sealed class ContainerHostCommandPlatform(
             host,
             executable,
             CreateUnavailableReason(host, executable, adapter.RuntimeName));
+    }
+
+    private IReadOnlyDictionary<string, string> CreateSystemLabels(string? resourceId)
+    {
+        if (resourceId is null || environmentScope is null) return new Dictionary<string, string>();
+        var labels = new Dictionary<string, string>
+        {
+            ["cloudshell.instance.id"] = environmentScope.InstanceId,
+            ["cloudshell.environment.id"] = environmentScope.EnvironmentId,
+            ["cloudshell.resource.id"] = resourceId
+        };
+        var resource = graph?.GetSnapshotIfAvailable()?.Resources.FirstOrDefault(r => r.EffectiveResourceId == resourceId);
+        if (resource is not null)
+        {
+            labels["cloudshell.resource.name"] = resource.DisplayName ?? resource.Name;
+            labels["cloudshell.resource.type"] = resource.TypeId.ToString();
+            if (resource.Metadata?.GetValueOrDefault("resourceGroup.id") is { } group)
+                labels["cloudshell.resource.group"] = group;
+        }
+        return labels;
     }
 
     private ContainerHostDescriptor? ResolveExplicitHost(string? resourceId)
@@ -239,6 +261,8 @@ public sealed record ContainerHostCommandPlan(
     string? UnavailableReason,
     IContainerHostCommandAdapter? Adapter = null)
 {
+    public IReadOnlyDictionary<string, string> SystemLabels { get; init; } = new Dictionary<string, string>();
+
     public bool IsAvailable => UnavailableReason is null;
 
     public ContainerHostConnectivity Connectivity { get; init; } = ContainerHostConnectivity.Local;
@@ -269,7 +293,16 @@ public sealed record ContainerHostCommandPlan(
             UseShellExecute = false
         };
         Adapter!.ConfigureEnvironment(startInfo, Host);
-        foreach (var argument in Adapter.AdaptArguments(arguments))
+        // Labels are creation metadata; inspection, exec and lifecycle commands retain their arguments.
+        var labeledArguments = arguments;
+        if (arguments.Count > 0 && arguments[0] is "run" or "create" && SystemLabels.Count > 0)
+        {
+            var labeled = new List<string> { arguments[0] };
+            foreach (var label in SystemLabels) { labeled.Add("--label"); labeled.Add($"{label.Key}={label.Value}"); }
+            labeled.AddRange(arguments.Skip(1));
+            labeledArguments = labeled;
+        }
+        foreach (var argument in Adapter.AdaptArguments(labeledArguments))
         {
             startInfo.ArgumentList.Add(argument);
         }

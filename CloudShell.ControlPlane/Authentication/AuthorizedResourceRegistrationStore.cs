@@ -117,6 +117,22 @@ public sealed class AuthorizedResourceRegistrationStore(
         await inner.SetDependenciesAsync(resourceId, dependsOn, cancellationToken);
     }
 
+    public async Task SetTagsAsync(string resourceId, IReadOnlyDictionary<string, string> tags, CancellationToken cancellationToken = default)
+    {
+        var validated = ResourceTags.Validate(tags);
+        var registration = inner.GetRegistration(resourceId);
+        if (registration is null)
+        {
+            var declaration = declarations.GetDeclaration(resourceId)
+                ?? throw new InvalidOperationException("Resource is not registered.");
+            EnsureAccess(ToRegistration(declaration), CloudShellPermissions.Resources.Manage);
+            declarations.SetTags(resourceId, validated);
+            return;
+        }
+        EnsureAccess(registration, CloudShellPermissions.Resources.Manage);
+        await inner.SetTagsAsync(resourceId, validated, cancellationToken);
+    }
+
     public async Task SetIdentityAsync(
         string resourceId,
         ResourceIdentityBinding? identity,
@@ -168,5 +184,5 @@ public sealed class AuthorizedResourceRegistrationStore(
             declaration.ResourceGroupId,
             declaration.DeclaredAt,
             declaration.DependsOn,
-            declaration.IdentityBinding);
+            declaration.IdentityBinding, declaration.Tags);
 }

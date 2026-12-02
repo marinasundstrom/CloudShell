@@ -146,3 +146,16 @@
 }
 
 .resource-row ::deep .resource-kind-icon { box-sizing:border-box; flex-basis:var(--tree-icon-size); }
+
+.inventory-filter-panel { max-height:36vh;overflow-y:auto;flex:0 0 auto;align-content:start;align-items:end;display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:.5rem;padding:.75rem; background:var(--cloudshell-panel-background);box-shadow:var(--cloudshell-panel-shadow);border-radius:var(--cloudshell-panel-radius);margin:.4rem; }
+.inventory-filter-panel ::deep fluent-select { width:100%; min-width:0; }
+.resource-tags { display:block; font-size:.75rem; color:var(--neutral-foreground-hint); overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+@media(max-width:600px) { .inventory-filter-panel { max-height:24vh;grid-template-columns:minmax(0,1fr); } }
+
+.resource-metadata { padding:.5rem .8rem;max-height:45vh;overflow:auto;flex-shrink:0; }
+.operations-identity-text ::deep .tag-pills { margin-top:.3rem; }
+.resource-name-block ::deep .tag-pills { margin-top:.2rem;flex-wrap:nowrap; }
+.resource-row > ::deep fluent-anchor { height:auto; }
+.resource-row > ::deep fluent-anchor::part(control) { height:auto;min-height:32px; }
+
+.inventory-filter-field { display:flex;flex-direction:column;gap:.2rem;min-width:0; }

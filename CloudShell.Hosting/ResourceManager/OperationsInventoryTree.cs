@@ -33,7 +33,7 @@ public static class OperationsInventoryTree
             .ToDictionary(g => g.Key, g => g.OrderBy(getLabel, StringComparer.OrdinalIgnoreCase).ToArray(), StringComparer.OrdinalIgnoreCase);
         var query = filter.Trim();
         var included = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var resource in visibleResources.Where(r => query.Length == 0 || getLabel(r).Contains(query, StringComparison.OrdinalIgnoreCase) || r.Kind.Contains(query, StringComparison.OrdinalIgnoreCase)))
+        foreach (var resource in visibleResources.Where(r => ResourceSystemLabels.Matches(r, query) || (!query.Contains(':') && getLabel(r).Contains(query, StringComparison.OrdinalIgnoreCase))))
         {
             var current = resource;
             while (included.Add(current.Id) && current.ParentResourceId is not null && resources.TryGetValue(current.ParentResourceId, out var parent))

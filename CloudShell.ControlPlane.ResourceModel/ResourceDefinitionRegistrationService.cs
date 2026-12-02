@@ -32,6 +32,7 @@ public sealed class ResourceDefinitionRegistrationService(
         var graph = new ResourceGraphBuilder(convention);
         graph.Add(resource);
         var definition = graph.BuildGraph().Resources.Single();
+        if (definition.Tags is not null) ResourceTags.Validate(definition.Tags);
         var result = await definitionApply.ApplyTemplateAsync(
             graph.BuildTemplate(
                 $"add-resource:{definition.Name}",
@@ -83,6 +84,8 @@ public sealed class ResourceDefinitionRegistrationService(
                     dependencyIds),
                 cancellationToken);
         }
+
+        if (definition.Tags is not null) await registrations.SetTagsAsync(definition.EffectiveResourceId, definition.Tags, cancellationToken);
 
         if (definition.GetIdentityAttribute() is { } identityAttribute)
         {

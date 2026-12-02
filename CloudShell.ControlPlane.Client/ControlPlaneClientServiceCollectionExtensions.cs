@@ -124,6 +124,10 @@ public static class ControlPlaneClientServiceCollectionExtensions
                 })
             .AddHttpMessageHandler<ControlPlaneAuthenticationHandler>();
 
+        services.AddHttpClient<CloudShell.Abstractions.ResourceManager.IResourceTagColorManager, RemoteResourceTagColorManager>(
+                (serviceProvider, client) => configureClient(serviceProvider, client))
+            .AddHttpMessageHandler<ControlPlaneAuthenticationHandler>();
+
         services.AddHttpClient<IDefaultContainerHostSettingsManager, RemoteDefaultContainerHostSettingsManager>(
                 (serviceProvider, client) => configureClient(serviceProvider, client))
             .AddHttpMessageHandler<ControlPlaneAuthenticationHandler>();
