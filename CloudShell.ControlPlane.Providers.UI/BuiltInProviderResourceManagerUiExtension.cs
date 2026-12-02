@@ -86,10 +86,10 @@ public sealed class BuiltInProviderResourceManagerUiExtension(
         if (_options.EnableHostRunApplicationResourceTypes)
         {
             resourceTypes = resourceTypes
-                .AddResourceType<SharedPages.RegisterApplicationResource>(
+                .AddResourceType<SharedPages.RegisterInfrastructureResource>(
                 ExecutableApplicationResourceTypeProvider.ResourceTypeId.ToString(),
                 "Executable application",
-                "Inspect executable applications managed through Resource Manager.",
+                "Register an executable on the Control Plane host.",
                 "application",
                 20,
                 resourceClass: ResourceManagerResourceClass.Executable)
@@ -307,10 +307,10 @@ public sealed class BuiltInProviderResourceManagerUiExtension(
                 20,
                 groupTitle: ResourceTabGroupTitles.General,
                 icon: "queue")
-            .AddResourceType<SharedPages.RegisterResource>(
+            .AddResourceType<SharedPages.RegisterInfrastructureResource>(
                 IdentityProvisioningResourceTypeProvider.ResourceTypeId.ToString(),
                 "Identity Provisioning",
-                "Inspect identity provisioning resources managed through Resource Manager.",
+                "Register provisioning for a host-configured identity provider.",
                 "identity",
                 34,
                 resourceClass: ResourceManagerResourceClass.Infrastructure)
@@ -335,38 +335,38 @@ public sealed class BuiltInProviderResourceManagerUiExtension(
                 "container",
                 36,
                 resourceClass: ResourceManagerResourceClass.Container)
-            .AddResourceType<SharedPages.RegisterResource>(
+            .AddResourceType<SharedPages.RegisterInfrastructureResource>(
                 HostConfigurationSourceResourceTypeProvider.ResourceTypeId.ToString(),
                 "Host Configuration Source",
-                "Inspect host configuration source resources managed through Resource Manager.",
+                "Register a configuration source inspected by the Control Plane host.",
                 "settings",
                 37,
                 resourceClass: ResourceManagerResourceClass.Configuration)
-            .AddResourceType<SharedPages.RegisterResource>(
+            .AddResourceType<SharedPages.RegisterInfrastructureResource>(
                 VirtualNetworkResourceTypeProvider.ResourceTypeId.ToString(),
                 "Virtual Network",
-                "Inspect virtual network resources managed through Resource Manager.",
+                "Create a logical network with an optional host networking resource.",
                 "network",
                 38,
                 resourceClass: ResourceManagerResourceClass.Network)
-            .AddResourceType<SharedPages.RegisterResource>(
+            .AddResourceType<SharedPages.RegisterInfrastructureResource>(
                 LocalHostNetworkResourceTypeProvider.ResourceTypeId.ToString(),
                 "Local Host Networking",
-                "Inspect local host networking resources managed through Resource Manager.",
+                "Register local host networking for an installed mapping adapter.",
                 "network",
                 39,
                 resourceClass: ResourceManagerResourceClass.Infrastructure)
-            .AddResourceType<SharedPages.RegisterResource>(
+            .AddResourceType<SharedPages.RegisterInfrastructureResource>(
                 MacOSHostNetworkResourceTypeProvider.ResourceTypeId.ToString(),
                 "macOS Host Networking",
-                "Inspect macOS host networking resources managed through Resource Manager.",
+                "Register networking for a macOS host mapping adapter.",
                 "network",
                 40,
                 resourceClass: ResourceManagerResourceClass.Infrastructure)
-            .AddResourceType<SharedPages.RegisterResource>(
+            .AddResourceType<SharedPages.RegisterInfrastructureResource>(
                 LocalVolumeResourceTypeProvider.ResourceTypeId.ToString(),
                 "Local Volume",
-                "Inspect local volume resources managed through Resource Manager.",
+                "Register a local volume managed by a host provisioner.",
                 "storage",
                 41,
                 resourceClass: ResourceManagerResourceClass.Storage)

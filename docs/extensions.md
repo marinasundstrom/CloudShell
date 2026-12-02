@@ -350,6 +350,30 @@ silently replace the default host. RabbitMQ uses provider-generated credentials.
 SQL Server requires an explicit edition; its administrator credentials remain
 host configuration. No workload is started by these forms.
 
+`RegisterInfrastructureResource` provides declaration flows for executable
+applications, Identity Provisioning, Host Configuration Source, Virtual Network,
+Local/macOS Host Networking, and Local Volume. `InfrastructureCreationDraft`
+retains only non-secret path/reference choices, deferred groups, and selected
+network mapper IDs. Its single template builder is used for preview and apply.
+Executable command arguments and secret environment inputs are intentionally not
+cached by these forms; advanced configuration stays with templates and providers.
+Identity provider IDs refer to operator-configured providers rather than creating
+new credentials or identity-provider registrations. Virtual networks can remain
+logical-only, or depend on any resource advertising `networking.endpointMapper`, which is
+revalidated before submission. Host networking starts with unknown readiness;
+provider-managed host configuration counts are not authored. Local Volume uses
+the host provisioner's allocation contract; the separate Volume wizard handles
+volumes backed by an existing storage resource.
+
+These declaration flows use `IResourceManager` and `IResourceTemplateManager`,
+including remote Control Planes. They do not inspect WebUI-local files, assume the
+WebUI operating system is the host OS, invoke setup/provision/start operations, or
+claim that an optional host adapter is installed. Runtime availability remains
+owned by provider operation projections and diagnostics. The wizard explains the
+required executable controller, identity setup handler, configuration inspector,
+network reconciler, or volume provisioner before creation. Both YAML and JSON
+previews preserve the provider definition and typed dependencies.
+
 Event Broker and Device Registry reuse the provider-owned service-endpoint flow
 alongside Configuration Store and Secrets Vault. Endpoints must be explicit HTTP
 or HTTPS addresses without credentials, query strings, or fragments. The common

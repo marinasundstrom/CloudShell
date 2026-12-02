@@ -46,9 +46,9 @@
             </div>
         </ButtonTemplate>
     </FluentWizard>
-    @if (!string.IsNullOrEmpty(ValidationError ?? (ShowCreationError ? Error : null)))
+    @if (!string.IsNullOrEmpty(CurrentValidationError ?? (ShowCreationError ? Error : null)))
     {
-        <p class="wizard-error" role="alert">@(ValidationError ?? (ShowCreationError ? Error : null))</p>
+        <p class="wizard-error" role="alert">@(CurrentValidationError ?? (ShowCreationError ? Error : null))</p>
     }
 </div>
 
@@ -67,6 +67,9 @@
     private int CurrentStep;
     private bool Busy, Restored, Completed, ShowCreationError;
     private string? ValidationError, LastSnapshot;
+    private bool StepValidationFailed;
+    private string? CurrentValidationError => StepValidationFailed && CurrentStep < Steps.Count
+        ? Steps[CurrentStep].Validate?.Invoke() : ValidationError;
     private TDraft InitialDraft = default!;
     private string DraftKey = "";
 
@@ -127,6 +130,7 @@
         if (Busy) { args.IsCancelled = true; return; }
         ShowCreationError = false;
         ValidationError = args.TargetIndex > CurrentStep ? step.Validate?.Invoke() : null;
+        StepValidationFailed = ValidationError is not null;
         args.IsCancelled |= ValidationError is not null;
     }
     private Task PreviousAsync() => Wizard.GoToStepAsync(CurrentStep - 1);
@@ -136,6 +140,7 @@
     {
         if (Busy) return;
         ShowCreationError = false;
+        StepValidationFailed = false;
         ValidationError = Steps.Select(step => step.Validate?.Invoke()).FirstOrDefault(error => error is not null);
         if (ValidationError is not null) return;
         Busy = true;
@@ -167,6 +172,7 @@
         Restored = false;
         ShowCreationError = false;
         ValidationError = null;
+        StepValidationFailed = false;
     }
     public async ValueTask DisposeAsync()
     {

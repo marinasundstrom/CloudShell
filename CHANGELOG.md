@@ -10,6 +10,15 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Completed provider-owned declaration wizards for executable applications,
+  Identity Provisioning, Host Configuration Source, Virtual Network, Local/macOS
+  Host Networking, and Local Volume. They preserve typed drafts across steps,
+  validate critical inputs and mapper references, share YAML/JSON preview and
+  submission builders, and explain host adapter requirements without claiming
+  runtime readiness or automatically invoking operations.
+  Correcting a required field now clears its step validation message without
+  requiring another Next click, while creation failures remain visible.
+
 - Template-backed creation wizards now offer a collapsed YAML/JSON preview in
   Review, above the navigation buttons, using the read-only Monaco viewer and
   the submission template builder. Deferred group IDs and uploaded package

@@ -1,0 +1,165 @@
+@using CloudShell.Abstractions.Authorization
+@using CloudShell.Hosting.ResourceManager
+@using CloudShell.ResourceModel
+@inject IResourceManager ResourceManager
+@inject IResourceTemplateManager Templates
+@inject ICloudShellAuthorizationService Authorization
+@inject NavigationManager Navigation
+
+@if (LoadError is not null)
+{
+    <EmptyState Title="Creation options unavailable" Message="@LoadError">
+        <FluentButton OnClick="LoadAsync">Retry</FluentButton>
+    </EmptyState>
+}
+else if (!Loaded)
+{
+    <p role="status">Loading resource groups and networking resources…</p>
+}
+else
+{
+    <ResourceRegistrationWizard TDraft="InfrastructureCreationDraft" @ref="Wizard" Steps="Steps"
+        @bind-Draft="Draft" Error="@ErrorMessage" OnCreate="CreateAsync"
+        TemplatePreview="PreviewTemplate" TemplatePreviewNotice="@PreviewNotice" />
+}
+
+@code {
+    [CascadingParameter] public ResourceTypeContribution? ResourceType { get; set; }
+    [CascadingParameter] public ResourceRegistrationNavigationContext? RegistrationNavigation { get; set; }
+    private InfrastructureCreationDraft Draft { get; set; } = new();
+    private ResourceRegistrationWizard<InfrastructureCreationDraft> Wizard = default!;
+    private IReadOnlyList<ResourceGroup> Groups = [];
+    private IReadOnlyList<CloudShell.Abstractions.ResourceManager.Resource> Resources = [];
+    private string? ErrorMessage, LoadError;
+    private bool Loaded;
+    private string TypeId => ResourceType?.Id ?? "";
+    private IReadOnlyList<ResourceRegistrationWizardStep> Steps =>
+    [
+        new("Basics", Basics, Draft.ValidateBasics),
+        new("Configuration", Configuration, () => Draft.ValidateConfiguration(TypeId, Resources)),
+        new("Review", Review)
+    ];
+    protected override Task OnInitializedAsync() => LoadAsync();
+    private async Task LoadAsync()
+    {
+        try
+        {
+            LoadError = null;
+            Groups = await ResourceManager.ListResourceGroupsAsync();
+            Resources = await ResourceManager.ListResourcesAsync();
+            Loaded = true;
+        }
+        catch { LoadError = "Check that the Control Plane is available and that you have permission to list resources."; }
+    }
+    private RenderFragment Basics => @<FormPanel>
+        <ResourceIdentityFields ResourceIdInputId="infrastructure-resource-name" @bind-ResourceId="Draft.Name" />
+        <ResourceRegistrationGroupSelect Id="infrastructure-resource-group" Draft="Draft.Group" ResourceGroups="Groups"
+            AllowNewGroup="@(Authorization.CanAccessResourceGroup("__new_resource_group", CloudShellPermissions.ResourceGroups.Create))"
+            @bind-Value="Draft.GroupId" />
+    </FormPanel>;
+
+    private string RuntimeRequirement => TypeId switch
+    {
+        "application.executable" => "The executable runs on the Control Plane host when started. That host must allow local-path resource definitions and have the executable and a configured runtime adapter. Creation does not run the program.",
+        "cloudshell.identity-provisioning" => "A setup adapter and the matching identity provider must be configured on the Control Plane host. Registration does not create an identity provider, grant access, or run setup.",
+        "configuration.host" => "A configuration inspector must be installed on the Control Plane host. This registers a source reference; it does not upload configuration values or change host configuration.",
+        "cloudshell.virtualNetwork" => "This creates a logical network. Endpoint mappings require an available networking adapter and explicit reconciliation; no host ports or routes are changed by registration.",
+        "cloudshell.hostNetworking.macos" => "Requires a macOS Control Plane host and a macOS endpoint-mapping reconciler. Registration does not install a proxy or configure host routes. Readiness is checked by the runtime adapter.",
+        "cloudshell.hostNetworking.local" => "Requires a local endpoint-mapping reconciler on the Control Plane host. Registration does not install a proxy or configure host routes. Readiness is checked by the runtime adapter.",
+        _ => "Requires a local volume provisioner on the Control Plane host. The provisioner owns allocation and the storage location. Registration does not allocate disk space. For a volume on an existing storage resource, use the Volume resource type."
+    };
+    private RenderFragment Configuration => @<FormPanel>
+        @switch (TypeId)
+        {
+            case "application.executable":
+                <FluentTextField Label="Executable path (required)" Required="true" @bind-Value="Draft.ExecutablePath" Placeholder="/opt/apps/service" />
+                <FluentTextField Label="Working directory (optional)" @bind-Value="Draft.WorkingDirectory" Placeholder="/opt/apps" />
+                <p class="muted">Paths refer to the Control Plane host, which may be a different machine. Configure arguments and protected environment settings through the provider or a resource template.</p>
+                break;
+            case "cloudshell.identity-provisioning":
+                <FluentTextField Label="Identity provider name (required)" Required="true" @bind-Value="Draft.IdentityProviderName" />
+                <FluentTextField Label="Configured provider ID (required)" Required="true" @bind-Value="Draft.IdentityProviderId" Placeholder="identity:team" />
+                <FluentSelect TOption="string" Label="Provider kind" @bind-Value="Draft.IdentityProviderKind">
+                    <FluentOption Value="oidc">OpenID Connect</FluentOption>
+                    <FluentOption Value="managed">Managed</FluentOption>
+                    <FluentOption Value="custom">Custom</FluentOption>
+                </FluentSelect>
+                <p class="muted">Use the ID configured by your operator. Credentials and provider connection settings stay on the Control Plane host.</p>
+                break;
+            case "configuration.host":
+                <FluentTextField Label="Configuration source (required)" Required="true" @bind-Value="Draft.ConfigurationSource" />
+                <p class="muted">The source name is interpreted by the host's configuration inspector. Enter a reference, not configuration values or credentials.</p>
+                break;
+            case "cloudshell.virtualNetwork":
+                <FluentSelect TOption="string" Label="Host networking resource (optional)" @bind-Value="Draft.MappingProviderId">
+                    <FluentOption Value="">Logical network without a mapper</FluentOption>
+                    @foreach (var resource in Resources.Where(InfrastructureCreationDraft.IsMappingProvider))
+                    {
+                        <FluentOption Value="@resource.Id">@resource.Name</FluentOption>
+                    }
+                </FluentSelect>
+                <p class="muted">You can assign a mapping provider later. This network will not replace the default network.</p>
+                break;
+            case "storage.volume":
+                <dl class="registration-review"><dt>Storage medium</dt><dd>Local</dd><dt>Allocation</dt><dd>Managed by the host's volume provisioner</dd></dl>
+                break;
+            default:
+                <dl class="registration-review"><dt>Host</dt><dd>@(TypeId.EndsWith(".macos", StringComparison.Ordinal) ? "macOS" : "Cross-platform")</dd><dt>Networking mode</dt><dd>Local proxy</dd></dl>
+                break;
+        }
+        <p class="muted">@RuntimeRequirement</p>
+    </FormPanel>;
+    private RenderFragment Review => @<FormPanel>
+        <dl class="registration-review">
+            <dt>Name</dt><dd>@Draft.Name</dd>
+            <dt>Type</dt><dd>@ResourceType?.DisplayName</dd>
+            <dt>Resource group</dt><dd>@(Draft.Group.CreateNew ? $"New group: {Draft.Group.Name}" : Groups.FirstOrDefault(group => group.Id == Draft.GroupId)?.Name ?? Draft.Group.CreatedGroupName ?? "Default group")</dd>
+            @if (TypeId == "application.executable")
+            {
+                <dt>Executable path</dt><dd>@Draft.ExecutablePath</dd>
+                <dt>Working directory</dt><dd>@(string.IsNullOrWhiteSpace(Draft.WorkingDirectory) ? "Runtime default" : Draft.WorkingDirectory)</dd>
+            }
+            @if (TypeId == "cloudshell.identity-provisioning")
+            {
+                <dt>Identity provider</dt><dd>@Draft.IdentityProviderName</dd>
+                <dt>Provider ID</dt><dd>@Draft.IdentityProviderId</dd>
+                <dt>Provider kind</dt><dd>@(Draft.IdentityProviderKind switch { "oidc" => "OpenID Connect", "managed" => "Managed", _ => "Custom" })</dd>
+            }
+            @if (TypeId == "configuration.host") { <dt>Configuration source</dt><dd>@Draft.ConfigurationSource</dd> }
+            @if (TypeId == "cloudshell.virtualNetwork")
+            {
+                <dt>Mapping provider</dt><dd>@(Resources.FirstOrDefault(resource => resource.Id == Draft.MappingProviderId)?.Name ?? "None — logical network")</dd>
+            }
+            @if (TypeId == "storage.volume") { <dt>Storage medium</dt><dd>Local</dd> }
+            @if (TypeId.StartsWith("cloudshell.hostNetworking", StringComparison.Ordinal))
+            {
+                <dt>Host</dt><dd>@(TypeId.EndsWith(".macos", StringComparison.Ordinal) ? "macOS" : "Cross-platform")</dd>
+                <dt>Networking mode</dt><dd>Local proxy</dd>
+            }
+        </dl>
+        <p class="muted">@RuntimeRequirement</p>
+    </FormPanel>;
+    private string? PreviewNotice => Draft.Group.CreateNew
+        ? "The new resource group will be created on submission. Its generated ID will then be added to this template." : null;
+    private string PreviewTemplate(string format) => ResourceTemplateSerializer.SerializeTemplate(Draft.BuildTemplate(TypeId, Resources),
+        format == "json" ? ResourceTemplateFormat.Json : ResourceTemplateFormat.Yaml);
+    private async Task CreateAsync()
+    {
+        Resources = await ResourceManager.ListResourcesAsync();
+        ErrorMessage = Draft.ValidateBasics() ?? Draft.ValidateConfiguration(TypeId, Resources);
+        if (ErrorMessage is not null) return;
+        Draft.GroupId = await Draft.Group.ResolveAsync(Draft.GroupId,
+            command => ResourceManager.CreateResourceGroupAsync(command)) ?? "";
+        var template = Draft.BuildTemplate(TypeId, Resources);
+        var result = await Templates.ApplyResourceTemplateAsync(new ResourceTemplateApplyRequest(template, ResourceDefinitionApplyMode.CreateOnly));
+        if (result.HasErrors || !result.IsCommitted)
+        {
+            ErrorMessage = result.Diagnostics.Any(diagnostic => diagnostic.Code == ResourceDefinitionDiagnosticCodes.LocalPathResourceDefinitionNotAllowed)
+                ? "This Control Plane does not allow host-local executable paths. Use a packaged application, or ask your operator to enable local-path resource definitions for this host."
+                : "The resource could not be created. Check that the name is unique and the provider supports creation.";
+            return;
+        }
+        await Wizard.CompleteAsync();
+        Navigation.NavigateTo(RegistrationNavigation?.GetReturnUrlOrDefault() ?? $"/resources/{Uri.EscapeDataString(ResourceNameNormalizer.Normalize(Draft.Name, TypeId))}");
+    }
+}

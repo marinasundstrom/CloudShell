@@ -1,0 +1,127 @@
+using System.Text.Json;
+using CloudShell.ControlPlane.Providers;
+using CloudShell.ControlPlane.Providers.UI.Shared.Pages;
+using CloudShell.ResourceModel;
+using Resource = CloudShell.Abstractions.ResourceManager.Resource;
+
+namespace CloudShell.Sample.Tests;
+
+public sealed class InfrastructureCreationDraftTests
+{
+    private static readonly Resource Mapper = new("mapper", "Local networking", "Network", "network", "local", null, [], "1", DateTimeOffset.UtcNow, [],
+        TypeId: "cloudshell.hostNetworking.local", Capabilities: [new("networking.endpointMapper")]);
+    private static readonly Resource[] Resources = [Mapper];
+    public static IEnumerable<object[]> Types => new[]
+    {
+        "application.executable", "cloudshell.identity-provisioning", "configuration.host",
+        "cloudshell.virtualNetwork", "cloudshell.hostNetworking.local", "cloudshell.hostNetworking.macos", "storage.volume"
+    }.Select(type => new object[] { type });
+
+    [Theory]
+    [MemberData(nameof(Types))]
+    public async Task RestoredDraftAndPreviewPreserveProviderDefinition(string type)
+    {
+        var draft = ValidDraft();
+        var restored = JsonSerializer.Deserialize<InfrastructureCreationDraft>(JsonSerializer.Serialize(draft))!;
+        Assert.Null(restored.ValidateBasics());
+        Assert.Null(restored.ValidateConfiguration(type, Resources));
+        var template = restored.BuildTemplate(type, Resources);
+        var definition = Assert.Single(template.Resources);
+        Assert.Equal($"{type}:review", definition.EffectiveResourceId);
+        Assert.Equal("team", template.Metadata!["resourceGroup.id"]);
+        var provider = Provider(type);
+        var resolver = new ResourceResolver([new(provider.TypeDefinition.ClassId)], [provider.TypeDefinition]);
+        var resource = resolver.Resolve(definition);
+        Assert.DoesNotContain(resource.Diagnostics, diagnostic => diagnostic.Severity == ResourceDefinitionDiagnosticSeverity.Error);
+        Assert.False((await provider.ValidateAsync(resource, new ResourceProviderContext("test", "reviewer"))).HasErrors);
+        foreach (var format in new[] { ResourceTemplateFormat.Yaml, ResourceTemplateFormat.Json })
+        {
+            var document = ResourceTemplateSerializer.SerializeTemplate(template, format);
+            var parsed = ResourceTemplateSerializer.DeserializeTemplate(document, format,
+                new ResourceTemplateSerializerOptions([provider.TypeDefinition]));
+            var preview = Assert.Single(parsed.Resources);
+            Assert.Equal(definition.EffectiveResourceId, preview.EffectiveResourceId);
+            Assert.Equal(definition.TypeId, preview.TypeId);
+            Assert.Equal(definition.StartupDependencyIds, preview.StartupDependencyIds);
+            Assert.Equal(template.Metadata, parsed.Metadata);
+            foreach (var attribute in definition.ResourceAttributes)
+                Assert.True(preview.ResourceAttributes.ContainsKey(attribute.Key), $"Preview omitted {attribute.Key}");
+        }
+        if (type == "application.executable")
+        {
+            var command = resource.Attributes.GetObject<ExecutableApplicationConfiguration>("command")!;
+            Assert.Equal("/opt/apps/service", command.Path);
+            Assert.Equal("/opt/apps", command.WorkingDirectory);
+            Assert.Null(command.Arguments);
+        }
+        if (type == "cloudshell.virtualNetwork") Assert.Equal("mapper", Assert.Single(definition.StartupDependencyIds));
+        if (type.StartsWith("cloudshell.hostNetworking", StringComparison.Ordinal))
+            Assert.Equal("unknown", definition.ResourceAttributes["network.hostReadiness"]);
+        if (type == "configuration.host") Assert.False(definition.ResourceAttributes.ContainsKey("configuration.entries.count"));
+    }
+
+    [Fact]
+    public void PreviewDoesNotResolveDeferredGroupAndReflectsEdits()
+    {
+        var draft = ValidDraft();
+        draft.Group.CreateNew = true;
+        draft.Group.Name = "New team";
+        Assert.Null(draft.BuildTemplate("configuration.host", Resources).Metadata);
+        Assert.True(draft.Group.CreateNew);
+        Assert.Null(draft.Group.CreatedGroupId);
+        draft.ConfigurationSource = "changed-source";
+        Assert.Equal("changed-source", Assert.Single(draft.BuildTemplate("configuration.host", Resources).Resources).ResourceAttributes["configuration.source"]);
+    }
+
+    [Theory]
+    [InlineData("application.executable")]
+    [InlineData("cloudshell.identity-provisioning")]
+    [InlineData("configuration.host")]
+    public void CriticalValuesAreRequired(string type)
+    {
+        var draft = new InfrastructureCreationDraft { ConfigurationSource = "" };
+        Assert.NotNull(draft.ValidateBasics());
+        Assert.NotNull(draft.ValidateConfiguration(type, Resources));
+        Assert.Throws<InvalidOperationException>(() => draft.BuildTemplate(type, Resources));
+    }
+
+    [Fact]
+    public void MapperMustStillExistAndHaveTheRightType()
+    {
+        var draft = ValidDraft();
+        Assert.NotNull(draft.ValidateConfiguration("cloudshell.virtualNetwork", []));
+        Assert.NotNull(draft.ValidateConfiguration("cloudshell.virtualNetwork", [Mapper with { Capabilities = [] }]));
+        Assert.Null(draft.ValidateConfiguration("cloudshell.virtualNetwork", [Mapper with { TypeId = "custom.networking" }]));
+        draft.MappingProviderId = "";
+        Assert.Null(draft.ValidateConfiguration("cloudshell.virtualNetwork", []));
+        Assert.Empty(Assert.Single(draft.BuildTemplate("cloudshell.virtualNetwork", []).Resources).StartupDependencyIds);
+    }
+
+    [Fact]
+    public void InvalidKindAndControlCharactersAreRejected()
+    {
+        var draft = ValidDraft();
+        draft.IdentityProviderKind = "unknown";
+        Assert.NotNull(draft.ValidateConfiguration("cloudshell.identity-provisioning", Resources));
+        draft.ExecutablePath = "/opt/apps/service\nother";
+        Assert.NotNull(draft.ValidateConfiguration("application.executable", Resources));
+        Assert.NotNull(draft.ValidateConfiguration("unsupported", Resources));
+    }
+
+    private static InfrastructureCreationDraft ValidDraft() => new()
+    {
+        Name = "review", GroupId = "team", ExecutablePath = "/opt/apps/service", WorkingDirectory = "/opt/apps",
+        IdentityProviderName = "Team", IdentityProviderId = "identity:team", ConfigurationSource = "host",
+        MappingProviderId = Mapper.Id
+    };
+    private static IResourceTypeProvider Provider(string type) => type switch
+    {
+        "application.executable" => new ExecutableApplicationResourceTypeProvider(),
+        "cloudshell.identity-provisioning" => new IdentityProvisioningResourceTypeProvider(),
+        "configuration.host" => new HostConfigurationSourceResourceTypeProvider(),
+        "cloudshell.virtualNetwork" => new VirtualNetworkResourceTypeProvider(),
+        "cloudshell.hostNetworking.local" => new LocalHostNetworkResourceTypeProvider(),
+        "cloudshell.hostNetworking.macos" => new MacOSHostNetworkResourceTypeProvider(),
+        _ => new LocalVolumeResourceTypeProvider()
+    };
+}
