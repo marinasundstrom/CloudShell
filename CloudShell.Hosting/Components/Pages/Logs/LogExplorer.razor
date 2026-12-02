@@ -1149,7 +1149,17 @@ else if (ShowHeading)
         ActiveLogSession = null;
         await StopStreamingAsync();
 
-        ActiveLogSession = loadedSession ?? await OpenLogSessionAsync(log);
+        try
+        {
+            ActiveLogSession = loadedSession ?? await OpenLogSessionAsync(log);
+        }
+        catch (Exception exception)
+        {
+            ReadError = FormatLogReadFailure(exception, "start log streaming");
+            Logger.LogWarning(exception, "Failed to open log stream {LogSourceId}.", log.Id);
+            return;
+        }
+
         if (ActiveLogSession is null)
         {
             return;

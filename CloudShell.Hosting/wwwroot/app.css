@@ -3901,6 +3901,7 @@ input.application-package-file::file-selector-button:hover,
 
 .log-entry-list {
     display: grid;
+    align-content: start;
     flex: 1 1 auto;
     min-height: 0;
     border: 1px solid #202938;

@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Log stream startup failures now remain in the explorer as recoverable messages instead of escaping source-selection handlers and terminating the view. Added regression coverage for unavailable providers. Short log lists keep compact rows rather than stretching entries to fill the viewer.
+
 - Deferred operations inventory and resource-monitoring polling until the first
   interactive render so Docker-backed pages can finish server rendering reliably.
   Added a static-render regression test and made ThirdPartyIdentity Compose
