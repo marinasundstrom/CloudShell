@@ -17,17 +17,31 @@ public sealed class InfrastructureCreationDraft : CloudShell.Components.IResourc
     public string IdentityProviderId { get; set; } = "";
     public string IdentityProviderKind { get; set; } = "oidc";
     public string ConfigurationSource { get; set; } = "host";
+    public string TunnelUrlMode { get; set; } = "temporary";
+    public string TunnelReservationId { get; set; } = "";
+    public string TunnelAccess { get; set; } = "restricted";
+    public string TunnelTargetId { get; set; } = "";
+    public string TunnelEndpointName { get; set; } = "";
     public string MappingProviderId { get; set; } = "";
 
     public static bool IsSupported(string type) => type is "application.executable" or
         "cloudshell.identity-provisioning" or "configuration.host" or "cloudshell.virtualNetwork" or
-        "cloudshell.hostNetworking.local" or "cloudshell.hostNetworking.macos" or "storage.volume";
+        "cloudshell.hostNetworking.local" or "cloudshell.hostNetworking.macos" or "storage.volume" or "cloudshell.networking.devTunnel";
     public static bool IsMappingProvider(Resource resource) => resource.HasCapability(
         CloudShell.Abstractions.ResourceManager.ResourceCapabilityIds.NetworkingEndpointMapper);
     public string? ValidateBasics() => string.IsNullOrWhiteSpace(Name) ? "Name is required." : Group.Validate();
     public string? ValidateConfiguration(string type, IReadOnlyList<Resource> resources)
     {
         if (!IsSupported(type)) return "This resource type does not support this creation flow.";
+        if (type == "cloudshell.networking.devTunnel")
+        {
+            var configuration = new EndpointTunnelConfiguration(TunnelUrlMode,
+                TunnelUrlMode == "reserved" ? TunnelReservationId : null, TunnelAccess);
+            if (configuration.Validate() is { } error) return error;
+            if (!resources.Any(resource => resource.Id == TunnelTargetId && resource.Endpoints.Any(endpoint =>
+                endpoint.Name == TunnelEndpointName && endpoint.Protocol.ToLowerInvariant() is "http" or "https")))
+                return "Select an available HTTP or HTTPS resource endpoint.";
+        }
         if (type == "application.executable")
         {
             if (string.IsNullOrWhiteSpace(ExecutablePath)) return "Executable path is required.";
@@ -52,6 +66,7 @@ public sealed class InfrastructureCreationDraft : CloudShell.Components.IResourc
     {
         var error = ValidateBasics() ?? ValidateConfiguration(type, resources);
         if (error is not null) throw new InvalidOperationException(error);
+        if (type == "cloudshell.networking.devTunnel") return BuildTunnelTemplate();
         var attributes = new Dictionary<ResourceAttributeId, ResourceAttributeValue>();
         string provider;
         IReadOnlyList<ResourceReference>? dependencies = null;
@@ -103,4 +118,21 @@ public sealed class InfrastructureCreationDraft : CloudShell.Components.IResourc
             Metadata: Group.CreateNew || string.IsNullOrWhiteSpace(GroupId) ? null :
                 new Dictionary<string, string> { ["resourceGroup.id"] = GroupId });
     }
+    private ResourceTemplate BuildTunnelTemplate()
+    {
+        var graph = new ResourceGraphBuilder();
+        var provider = graph.AddDevTunnels(Name.Trim()).WithResourceId(ResourceNameNormalizer.Normalize(Name, "cloudshell.networking.devTunnel"));
+        if (TunnelUrlMode == "reserved") provider.WithReservedUrl(TunnelReservationId);
+        else provider.WithTemporaryUrl();
+        if (TunnelAccess == "public") provider.WithPublicAccess(); else provider.WithRestrictedAccess();
+        var network = graph.AddVirtualNetwork(Name.Trim() + " exposure");
+        network.AddEndpoint("public", "https", null, "Public");
+        network.MapEndpoint(NetworkingEndpointReferenceValue.ForResource(network, "public"),
+            NetworkingEndpointReferenceValue.ForResource(TunnelTargetId, TunnelEndpointName), provider,
+            $"{network.EffectiveResourceId}:exposure:public", "Public endpoint");
+        return graph.BuildTemplate("create:" + provider.EffectiveResourceId, metadata:
+            Group.CreateNew || string.IsNullOrWhiteSpace(GroupId) ? null :
+                new Dictionary<string, string> { ["resourceGroup.id"] = GroupId });
+    }
+
 }

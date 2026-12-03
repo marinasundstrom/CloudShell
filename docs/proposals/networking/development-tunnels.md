@@ -7,7 +7,7 @@
 - Canonical feature docs: [Development tunnels](../../resources/development-tunnels.md),
   [Networking](../../networking.md), [Service discovery](../../service-discovery.md),
   and [Launchers](../../launchers-and-app-hosts.md).
-- Remaining action: add explicit temporary/reserved URL configuration and the management workflow.
+- Remaining action: extend lifecycle management, reservation ownership, and live verification.
 - Out of scope: production ingress guarantees, arbitrary TCP/UDP forwarding, and
   automatic exposure of the CloudShell UI or Control Plane. Explicit remote
   management of the CloudShell WebUI is in scope.
@@ -19,36 +19,29 @@ contracts and limitations; ADR-20261203-002 records the architectural direction.
 
 ## Remaining slices
 
-1. Observe relay connectivity independently of process liveness. Prefer a structured
-   SDK connection-state and URL observation contract if the CLI cannot provide it.
-   Withdraw unavailable observations and report consumer restart/reconcile needs.
-2. Add explicit provider stop/restart actions and Resource Manager create/edit flows
-   for exposure and discovery selections. Keep execution behind domain managers.
-3. Add a shared URL choice to launcher and UI authoring: temporary provider-assigned
-   URL or reserved/persistent URL backed by a provider reservation/name. Keep URL
-   intent separate from activation (on demand or at CloudShell startup). Persist
-   desired configuration, not temporary observed URLs; keep reservations when a
-   session stops. Distinguish provider-owned reservations from attached identities.
-   Unsupported reservation capabilities must be diagnosed, never silently replaced
-   by a temporary URL.
-4. Support an explicit CloudShell WebUI target in launcher host configuration and
-   the UI, using the same providers, URL lifetime choice, and activation settings.
-   Resolve the actual bound WebUI endpoint after host readiness; do not model
-   the running shell as an application that the tunnel must start. In split
-   hosting, exposing the WebUI must not implicitly expose the Control Plane.
-   Preserve CloudShell authentication/authorization, validate remote sign-in
-   callbacks and Blazor connections, and stop the session with its execution host.
-5. Expose access policy separately from URL lifetime in both authoring surfaces:
-   restricted/authenticated by default, public/anonymous only by explicit opt-in.
-   A public internet address is not evidence of anonymous access. Show the effective
-   provider policy, including policy inherited from an attached reservation, and
-   diagnose unsupported restrictions instead of silently widening access. CloudShell
-   remote management must retain application authentication and permissions.
-6. Extend tests through full template apply, network action execution, API/client
-   observation, mapping edits, target port changes, deletion, and shutdown. Keep
-   external Dev Tunnels access opt-in; validate public access from another network.
-7. Add persistent/attached tunnel identities and provider-specific ACL/token support
-   only with explicit ownership, protected credentials, and cleanup semantics.
+Temporary/reserved selection and restricted/public access now have launcher
+helpers and a Resource Manager creation wizard. Reserved mode attaches to an
+existing reservation and checks its single port and access policy. The local
+combined host can register its authenticated WebUI as a target and activate an
+exposure at startup through host settings or the C# foreground launcher. See the
+[feature specification](../../resources/development-tunnels.md) for APIs, setup,
+configuration, lifecycle, and security limits.
+
+1. Observe relay connectivity independently of process liveness and withdraw
+   unavailable observations. Report consumer restart/reconcile needs.
+2. Add dedicated edit and stop/restart workflows. Creation currently saves the
+   provider/network template; the existing network action activates it.
+3. Add provider-owned reservation creation/deletion with explicit ownership,
+   protected credentials, and cleanup semantics. Attached reservations remain
+   externally managed. Add richer supported ACL/token policy evaluation.
+4. Extend opt-in live tests through reserved CLI JSON output, external browser
+   authentication, redirects, Blazor reconnect, and provider policy changes.
+   Current automated tests do not establish external reachability.
+5. Generalize startup activation beyond CloudShell's own target and extend
+   explicit self-tunneling helpers beyond the C# foreground launcher. Other
+   launchers currently use the shared host-settings file for this setting.
+6. Add lifecycle tests for host restart, target port changes, deletion, and
+   reservation reuse, including API/client observation and UI edit flows.
 
 ## Provider parity requirements
 

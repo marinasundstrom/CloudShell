@@ -393,3 +393,14 @@ See [Development tunnels](resources/development-tunnels.md) for a complete examp
 configuration, access behavior, and current limitations. TypeScript/JavaScript, Java, Python, and Go provide equivalent helpers with
 idiomatic naming. Their emitted exposure/discovery contracts are checked against
 the same fixture as C#. Generic ResourceDefinition/YAML can express the same graph.
+
+### Development tunnel configuration
+
+All launcher provider builders support temporary or reserved URLs and independent
+restricted or public access. Reserved mode identifies an existing provider
+reservation, not an assumed URL. The shared host-settings file also configures
+startup tunneling of CloudShell itself; C# foreground hosts support
+`WithCloudShellTunnel(new(...))`. These host settings do not travel with a template
+applied to an already-running remote Control Plane. See
+[Development tunnels](resources/development-tunnels.md) for all language method
+names, UI steps, provider setup, discovery behavior, and remote-shell examples.

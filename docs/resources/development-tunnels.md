@@ -2,7 +2,7 @@
 
 Development tunnels expose local HTTP(S) resource endpoints through a public
 provider URL. The first implementation uses Microsoft's `devtunnel` CLI and
-creates temporary sessions. The Control Plane owns runtime execution; launchers
+supports temporary sessions and attached reserved tunnels. The Control Plane owns runtime execution; launchers
 only author the graph. See [Networking](../networking.md) and
 [Service discovery](../service-discovery.md#explicit-observed-endpoint-selection).
 
@@ -26,7 +26,8 @@ consumer.WithEndpointReference(exposure, "remote-website");
 `website` and `consumer` are application builder handles. The provider resource is
 `cloudshell.networking.devTunnel`, provider `cloudshell.dev-tunnels`, class
 `infrastructure`. `WithAnonymousAccess()` explicitly sets
-`devTunnel.allowAnonymous`; authenticated access is the default. The virtual
+`devTunnel.allowAnonymous` and `tunnel.access`; authenticated access is the default.
+Use `WithRestrictedAccess()` or `WithPublicAccess()` for explicit access policy. The virtual
 network owns a public HTTPS endpoint contract and an ordinary
 `network.endpointMappings` definition targeting the website endpoint. No concrete
 public URL is authored. The exposure handle carries the target, network, and
@@ -51,8 +52,8 @@ Reconciliation reuses matching sessions. Changing a mapping or access mode repla
 the owned session. A background cleanup checks accepted graph state every second
 and stops sessions whose mapping, target, or provider has been removed, or whose
 access policy or mapping target has changed. Explicit reconciliation is required
-to start a replacement. Host shutdown stops owned sessions. The adapter does not
-attach to, modify, or delete an existing user-created tunnel.
+to start a replacement. Host shutdown stops owned sessions. Reserved sessions attach to an existing reservation; the adapter never modifies
+or deletes its ports or access policy. Temporary sessions are owned by the CLI.
 
 `IResourceEndpointMappingObservationSource` supplies current process-backed
 observations. The graph-to-Resource Manager projection adds them to the target and
@@ -103,15 +104,16 @@ extensions use domain managers and projected mappings rather than CLI processes.
 Provider-specific credential, protocol, and access capabilities must remain
 explicit.
 
-Known gaps: dedicated create/edit UI, provider stop/restart actions, persistent or
-attached tunnel identities, remote backend forwarding, authoritative relay connectivity, automatic consumer refresh/restart, and tenant
-ACL or machine-token management. The current workflow uses template/programmatic
-authoring and the network reconciliation action. Tests use fake sessions; live
+Known gaps: editing an exposure through a dedicated form, provider stop/restart
+actions, creating/deleting reservations, remote backend forwarding, authoritative
+relay connectivity, automatic consumer refresh/restart, and tenant ACL or
+machine-token management. Creation supports UI and programmatic authoring;
+activation uses the network reconciliation action. Tests use fake sessions; live
 public reachability requires an opt-in authenticated host and external browser.
 
 ## Cross-language authoring
 
-All launchers provide the same temporary exposure workflow:
+All launchers provide the same exposure workflow:
 
 | Language | Provider | Network | Exposure | Consumer reference |
 | --- | --- | --- | --- | --- |
@@ -130,3 +132,130 @@ ASCII letters/digits with single internal hyphens. Discovery references do not a
 startup dependencies. The shared fixture is
 `Launchers/testdata/development-tunnel-parity.json`; Java's test script uses Python 3
 for semantic JSON comparison. Export never starts a tunnel.
+
+## URL lifetime and access configuration
+
+URL lifetime and access are independent provider settings:
+
+| Attribute | Values | Default |
+| --- | --- | --- |
+| `tunnel.urlMode` | `temporary`, `reserved` | `temporary` |
+| `tunnel.reservationId` | Existing provider reservation ID/name, optionally cluster-qualified | Absent |
+| `tunnel.access` | `restricted`, `public` | `restricted` |
+
+A temporary URL is allocated when the mapping is reconciled, not when a template
+is exported or saved. It can change on restart. A reserved URL attaches to the
+configured reservation and preserves it when the session stops. The actual URL
+is always a runtime observation; the reservation ID is not a literal URL.
+
+```csharp
+var sharing = resources.AddDevTunnels("sharing")
+    .WithReservedUrl("my-website.euw")
+    .WithRestrictedAccess();
+// Or: .WithTemporaryUrl().WithPublicAccess()
+```
+
+TypeScript/Java use `withTemporaryUrl`, `withReservedUrl`, `withRestrictedAccess`,
+and `withPublicAccess`. Python uses `with_temporary_url`, `with_reserved_url`,
+`with_restricted_access`, and `with_public_access`. Go uses `WithTemporaryURL`,
+`WithReservedURL`, `WithRestrictedAccess`, and `WithPublicAccess`. The compatibility
+anonymous-access helper also updates the explicit access setting; the explicit
+`tunnel.access` attribute takes precedence over legacy configuration.
+
+For Microsoft Dev Tunnels, create the reservation separately, for example:
+
+```sh
+devtunnel user login
+devtunnel create my-website
+devtunnel port create my-website -p 5000 --protocol http
+```
+
+Use the returned reservation ID in CloudShell. A reserved tunnel must contain
+exactly the one requested local port, with the matching protocol. Before hosting,
+CloudShell checks the reservation and port JSON returned by the CLI. Its existing
+access policy must match the requested restricted/public mode. Missing or unsupported
+ACL information, deny/inverse rules, extra ports, and mismatches fail closed. No
+fallback temporary tunnel is allocated. This is a startup check; out-of-band
+provider policy changes are not continuously monitored. Configure a separate
+provider resource per reserved tunnel. The verified CLI version is
+`1.0.2115+e16833f284`; live provider authentication and external reachability were
+not exercised by the automated tests.
+
+## Creating an exposure in the UI
+
+1. In Resource Manager, create a **Development Tunnel**.
+2. Select **Temporary URL** or **Reserved / persistent URL**. Reserved mode requires
+   an existing reservation ID or name.
+3. Select **Restricted — provider sign-in required** or explicitly opt into
+   **Public — anonymous access**.
+4. Select the local resource and its HTTP(S) endpoint, review the template, and create.
+5. Open the generated `<name> exposure` virtual network and run **Reconcile endpoint
+   mappings** after the target is listening. Its endpoint view shows the observed URL.
+
+The wizard creates provider and network definitions through `IResourceTemplateManager`.
+It does not execute CLI commands in the browser or start a tunnel during preview.
+The server validates configuration again. Public internet reachability
+(`ResourceExposureScope.Public`) is independent of anonymous authorization.
+
+## Tunneling CloudShell itself
+
+The local development distribution registers its authenticated WebUI endpoint after
+the web server starts. It appears as **CloudShell itself** in the tunnel target list.
+No tunnel is opened merely by registering this target. The target uses the actual
+bound loopback address, and a host-local readiness guard prevents a saved stale
+address from being tunneled when that host is not ready. A configured default
+authentication scheme is required; CloudShell's normal authentication middleware
+and permissions remain in effect.
+
+For startup activation, put this in the launcher's host settings file:
+
+```json
+{
+  "DevTunnels": {
+    "CloudShell": {
+      "Enabled": true,
+      "UrlMode": "temporary",
+      "Access": "restricted"
+    }
+  }
+}
+```
+
+Pass an absolute host-settings path using C# `HostSettingsPath`, TypeScript
+`hostSettingsPath`, Python `host_settings_path`, Java `withHostSettingsPath(Path)`,
+or Go `HostSettingsPath`. Python and Go also accept `--host-settings`; C# already
+supports that command-line option. These options are forwarded to the launched
+host as `CloudShell:HostSettingsPath`.
+
+For a reserved URL,
+set `UrlMode` to `reserved` and add `ReservationId`. With multiple bound loopback
+addresses, set `LocalAddress` to the exact address to expose. This setting must
+match an actual server binding; arbitrary target addresses are not accepted.
+The C# foreground launcher also supports:
+
+```csharp
+var app = CloudShellDistributedApplication.CreateBuilder("my-app", args);
+app.WithCloudShellTunnel(new("reserved", "my-shell.euw", "restricted"));
+await app.LaunchAsync(); // use --run to launch the configured host
+```
+
+The fluent setting applies to foreground `RunAsync`/`--run`; template export and
+applying to an existing host do not change that host's own exposure settings.
+The generated `CloudShell remote access` network owns the same provider-backed
+mapping as other resources. Shutdown stops the session and withdraws its observation;
+reserved identities survive. Disabling startup activation does not delete saved
+resource definitions.
+
+Custom combined hosts register `UseDevTunnels()` and
+`builder.AddCloudShellTunnelTarget()`, and call `app.UseForwardedHeaders()` before
+CloudShell authentication middleware. The extension enables forwarded scheme
+handling using ASP.NET Core's default trusted loopback proxies; do not broaden
+proxy trust for this workflow. The CLI preserves the original Host and Origin.
+External identity providers still need callback URLs configured for the chosen
+public origin; a reserved URL is usually preferable for those callbacks.
+
+A combined host exposes the routes sharing its WebUI listener, including its
+Control Plane APIs, under their existing authorization. A separately hosted
+Control Plane is not automatically tunneled. Remote browser sign-in, redirects,
+and Blazor reconnection need an authenticated external-browser smoke test for
+the selected identity provider before relying on remote management.

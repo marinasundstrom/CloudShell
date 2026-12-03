@@ -60,6 +60,7 @@ else
 
     private string RuntimeRequirement => TypeId switch
     {
+        "cloudshell.networking.devTunnel" => "Requires Dev Tunnels installed and signed in on the Control Plane host. Creation saves the exposure; use Reconcile endpoint mappings on its network to start it. Reserved URLs attach to an existing reservation with one matching port and access policy.",
         "application.executable" => "The executable runs on the Control Plane host when started. That host must allow local-path resource definitions and have the executable and a configured runtime adapter. Creation does not run the program.",
         "cloudshell.identity-provisioning" => "A setup adapter and the matching identity provider must be configured on the Control Plane host. Registration does not create an identity provider, grant access, or run setup.",
         "configuration.host" => "A configuration inspector must be installed on the Control Plane host. This registers a source reference; it does not upload configuration values or change host configuration.",
@@ -71,6 +72,43 @@ else
     private RenderFragment Configuration => @<FormPanel>
         @switch (TypeId)
         {
+            case "cloudshell.networking.devTunnel":
+                <FluentSelect TOption="string" Label="URL lifetime" @bind-Value="Draft.TunnelUrlMode">
+                    <FluentOption Value="temporary">Temporary URL</FluentOption>
+                    <FluentOption Value="reserved">Reserved / persistent URL</FluentOption>
+                </FluentSelect>
+                @if (Draft.TunnelUrlMode == "reserved")
+                {
+                    <FluentTextField Label="Existing reservation ID or name" Required="true" @bind-Value="Draft.TunnelReservationId" />
+                    <p class="muted">The reservation is retained when the tunnel stops.</p>
+                }
+                <FluentSelect TOption="string" Label="Access" @bind-Value="Draft.TunnelAccess">
+                    <FluentOption Value="restricted">Restricted — provider sign-in required</FluentOption>
+                    <FluentOption Value="public">Public — anonymous access</FluentOption>
+                </FluentSelect>
+                @if (Draft.TunnelAccess == "public")
+                {
+                    <p>Anyone with the URL can reach the service. Application authentication still applies.</p>
+                }
+                <FluentSelect TOption="string" Label="Target resource" @bind-Value="Draft.TunnelTargetId">
+                    <FluentOption Value="">Select a resource</FluentOption>
+                    @foreach (var resource in Resources.Where(resource => resource.Endpoints.Any(endpoint => endpoint.Protocol.ToLowerInvariant() is "http" or "https")))
+                    {
+                        <FluentOption Value="@resource.Id">@(resource.Id == "cloudshell:webui" ? "CloudShell itself" : resource.Name)</FluentOption>
+                    }
+                </FluentSelect>
+                <FluentSelect TOption="string" Label="Target endpoint" @bind-Value="Draft.TunnelEndpointName">
+                    <FluentOption Value="">Select an endpoint</FluentOption>
+                    @foreach (var endpoint in Resources.FirstOrDefault(resource => resource.Id == Draft.TunnelTargetId)?.Endpoints ?? [])
+                    {
+                        @if (endpoint.Protocol.ToLowerInvariant() is "http" or "https")
+                        {
+                            <FluentOption Value="@endpoint.Name">@endpoint.Name</FluentOption>
+                        }
+                    }
+                </FluentSelect>
+                <p class="muted">CloudShell itself appears when the host registers its authenticated WebUI endpoint. Its existing permissions remain in effect.</p>
+                break;
             case "application.executable":
                 <FluentTextField Label="Executable path (required)" Required="true" @bind-Value="Draft.ExecutablePath" Placeholder="/opt/apps/service" />
                 <FluentTextField Label="Working directory (optional)" @bind-Value="Draft.WorkingDirectory" Placeholder="/opt/apps" />
@@ -114,6 +152,14 @@ else
             <dt>Name</dt><dd>@Draft.Name</dd>
             <dt>Type</dt><dd>@ResourceType?.DisplayName</dd>
             <dt>Resource group</dt><dd>@(Draft.Group.CreateNew ? $"New group: {Draft.Group.Name}" : Groups.FirstOrDefault(group => group.Id == Draft.GroupId)?.Name ?? Draft.Group.CreatedGroupName ?? "Default group")</dd>
+            @if (TypeId == "cloudshell.networking.devTunnel")
+            {
+                <dt>URL lifetime</dt><dd>@Draft.TunnelUrlMode</dd>
+                @if (Draft.TunnelUrlMode == "reserved") { <dt>Reservation</dt><dd>@Draft.TunnelReservationId</dd> }
+                <dt>Access</dt><dd>@Draft.TunnelAccess</dd>
+                <dt>Target</dt><dd>@Draft.TunnelTargetId / @Draft.TunnelEndpointName</dd>
+                <dt>Activation</dt><dd>On demand through the exposure network</dd>
+            }
             @if (TypeId == "application.executable")
             {
                 <dt>Executable path</dt><dd>@Draft.ExecutablePath</dd>

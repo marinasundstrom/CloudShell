@@ -26,8 +26,9 @@ the same exposure/provider contracts. Resolve its bound endpoint after readiness
 retain application authentication and permissions, and stop its session with the
 execution host. Split hosting must not implicitly expose the Control Plane alongside
 the WebUI. Host authentication, callback handling, and Blazor connectivity must be
-verified before this target is made available. This workflow remains implementation
-work, tracked in the development tunnels proposal.
+verified for each host/identity-provider setup before relying on remote management.
+The local combined-host target and startup configuration are implemented; live
+external-browser verification remains tracked in the development tunnels proposal.
 
 ### ADR-20261203-003: Separate public URL intent from exposure activation
 
@@ -41,8 +42,10 @@ configuration can request a fresh temporary URL at each activation.
 Stopping an exposure preserves a reservation. Distinguish CloudShell-owned
 reservations from attached provider identities before implementing creation or
 deletion. Providers advertise supported modes; unsupported reserved URL intent
-must fail validation rather than silently fall back to a temporary URL. These
-choices remain implementation work in the development tunnels proposal.
+must fail validation rather than silently fall back to a temporary URL. URL/access
+choices are implemented in launcher helpers and UI creation; reserved mode currently
+attaches to an externally managed reservation. Owned reservation creation and general
+startup activation remain in the development tunnels proposal.
 
 ### ADR-20261203-002: Model development tunnels as shared endpoint exposure
 

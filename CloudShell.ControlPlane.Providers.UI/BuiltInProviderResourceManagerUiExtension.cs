@@ -343,6 +343,13 @@ public sealed class BuiltInProviderResourceManagerUiExtension(
                 37,
                 resourceClass: ResourceManagerResourceClass.Configuration)
             .AddResourceType<SharedPages.RegisterInfrastructureResource>(
+                DevTunnelResourceTypeProvider.ResourceTypeId.ToString(),
+                "Development Tunnel",
+                "Expose a local endpoint using a temporary or reserved URL and explicit access policy.",
+                "network",
+                38,
+                resourceClass: ResourceManagerResourceClass.Infrastructure)
+            .AddResourceType<SharedPages.RegisterInfrastructureResource>(
                 VirtualNetworkResourceTypeProvider.ResourceTypeId.ToString(),
                 "Virtual Network",
                 "Create a logical network with an optional host networking resource.",

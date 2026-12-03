@@ -170,14 +170,15 @@ for service discovery while retaining ordinary local discovery defaults.
 The shared selector, five language application resolvers, cross-language exposure/discovery
 helpers, temporary Dev Tunnels runtime, observed resource projection, and website
 sample are implemented. See [Development tunnels](resources/development-tunnels.md).
-Remaining slices strengthen relay health beyond CLI process liveness, add dedicated
-management UI and provider lifecycle actions, and add the same explicit temporary/reserved URL choice in launchers and UI.
-Include an opt-in CloudShell WebUI target for remote management. Keep restricted
-versus public access separate from temporary versus reserved URL lifetime, with
-restricted access as the default in launchers and UI. Preserve shell authentication
-and do not implicitly publish a separately hosted Control Plane.
-Startup environment consumers require restart after URL changes. Production ingress
-and additional tunnel providers remain deferred.
+Launcher helpers and UI creation now support explicit temporary/reserved URL and
+restricted/public access choices. Reserved mode attaches to an existing reservation
+without modifying or deleting it. Local combined hosts register their authenticated
+WebUI as an opt-in target; host settings and the C# foreground launcher can activate
+its tunnel at startup. See the feature specification for configuration and limits.
+Remaining slices strengthen relay health beyond CLI process liveness, add edit and
+stop/restart workflows, implement owned reservations, and verify remote sign-in and
+Blazor connectivity against a live provider. Startup environment consumers require
+restart after URL changes. Production ingress and additional providers remain deferred.
 
 ### Resource operations workspace
 
