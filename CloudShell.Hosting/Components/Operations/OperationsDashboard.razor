@@ -12,6 +12,7 @@
 @inject NavigationManager Navigation
 @inject IStringLocalizer<SharedResource> L
 
+<div class="operations-dashboard">
 <div class="dashboard-toolbar">
     <span>@L[Context.IsSystem ? "System dashboard" : "Resource dashboard"]</span>
     @if (Editing)
@@ -77,6 +78,8 @@ else
     </div>
     @if (Visible.Count == 0) { <p>@L["Your dashboard is empty. Choose Edit dashboard to add widgets."]</p> }
 }
+
+</div>
 
 @code {
     [CascadingParameter] public OperationsWorkspaceContext Context { get; set; } = default!;

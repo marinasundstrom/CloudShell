@@ -1,3 +1,4 @@
+.operations-dashboard { width:100%; max-width:var(--cloudshell-panel-content-width); min-width:0; }
 .dashboard-toolbar { display:flex; gap:.4rem; align-items:center; margin-bottom:.6rem; } .dashboard-toolbar > span { flex:1; font-weight:600; }
 .dashboard-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; }
 .dashboard-widget { border:1px solid var(--cloudshell-panel-border); border-radius:var(--cloudshell-panel-radius); padding:.8rem; min-width:0; overflow:auto; background:var(--cloudshell-panel-background); box-shadow:var(--cloudshell-panel-shadow); }

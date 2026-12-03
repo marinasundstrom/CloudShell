@@ -92,6 +92,7 @@ function drawThroughput(element, data, d3) {
     const svg = d3.select(element)
         .append('svg')
         .attr('viewBox', `0 0 ${width} ${height}`)
+        .style('height', `${height}px`)
         .attr('role', 'img')
         .attr('aria-label', 'RabbitMQ throughput');
 
@@ -146,15 +147,17 @@ function drawThroughput(element, data, d3) {
 function drawQueueDepth(element, data, d3) {
     element.replaceChildren();
 
-    const width = Math.max(element.clientWidth || 0, 360);
-    const rowHeight = 34;
-    const margin = { top: 36, right: 120, bottom: 32, left: 150 };
+    const width = Math.max(element.clientWidth || 0, 280);
+    const compact = width < 600;
+    const rowHeight = compact ? 76 : 44;
+    const margin = { top: 36, right: compact ? 12 : 160, bottom: 32, left: compact ? 12 : 150 };
     const height = Math.max(margin.top + margin.bottom + data.length * rowHeight, 260);
     const maxDepth = Math.max(1, d3.max(data, queue => queue.ready + queue.unacknowledged) || 0);
 
     const svg = d3.select(element)
         .append('svg')
         .attr('viewBox', `0 0 ${width} ${height}`)
+        .style('height', `${height}px`)
         .attr('role', 'img')
         .attr('aria-label', 'RabbitMQ queue depth');
 
@@ -179,44 +182,57 @@ function drawQueueDepth(element, data, d3) {
         .join('g')
         .attr('transform', queue => `translate(0,${y(queue.name) || 0})`);
 
+    rows.append('title')
+        .text(queue => `${queue.name}: ${formatNumber(queue.ready)} ready, ${formatNumber(queue.unacknowledged)} unacknowledged, ${formatNumber(queue.consumers)} consumers`);
+
+    const barTop = compact ? 20 : 0;
+    const barHeight = compact ? 14 : y.bandwidth();
+
     rows.append('text')
         .attr('class', 'queue-label')
-        .attr('x', margin.left - 12)
-        .attr('y', y.bandwidth() / 2)
-        .attr('text-anchor', 'end')
+        .attr('x', compact ? margin.left : margin.left - 12)
+        .attr('y', compact ? 8 : y.bandwidth() / 2)
+        .attr('text-anchor', compact ? 'start' : 'end')
         .attr('dominant-baseline', 'middle')
-        .text(queue => trim(queue.name, 24));
+        .text(queue => queue.name)
+        .each(function () { fitLabel(this, compact ? width - margin.left - margin.right : margin.left - 24); });
 
     rows.append('rect')
         .attr('class', 'queue-track')
         .attr('x', margin.left)
-        .attr('y', 0)
+        .attr('y', barTop)
         .attr('width', x(maxDepth) - margin.left)
-        .attr('height', y.bandwidth())
+        .attr('height', barHeight)
         .attr('rx', 3);
 
     rows.append('rect')
         .attr('class', 'queue-ready')
         .attr('x', margin.left)
-        .attr('y', 0)
+        .attr('y', barTop)
         .attr('width', queue => Math.max(x(queue.ready) - margin.left, 0))
-        .attr('height', y.bandwidth())
+        .attr('height', barHeight)
         .attr('rx', 3);
 
     rows.append('rect')
         .attr('class', 'queue-unacknowledged')
         .attr('x', queue => x(queue.ready))
-        .attr('y', 0)
+        .attr('y', barTop)
         .attr('width', queue => Math.max(x(queue.ready + queue.unacknowledged) - x(queue.ready), 0))
-        .attr('height', y.bandwidth())
+        .attr('height', barHeight)
         .attr('rx', queue => queue.ready === 0 ? 3 : 0);
 
-    rows.append('text')
+    const values = rows.append('text')
         .attr('class', 'queue-value')
-        .attr('x', width - margin.right + 14)
-        .attr('y', y.bandwidth() / 2)
-        .attr('dominant-baseline', 'middle')
-        .text(queue => `${formatNumber(queue.ready + queue.unacknowledged)} total, ${formatNumber(queue.consumers)} consumers`);
+        .attr('x', compact ? margin.left : width - 8)
+        .attr('y', compact ? 50 : y.bandwidth() / 2 - 5)
+        .attr('text-anchor', compact ? 'start' : 'end');
+
+    values.append('tspan')
+        .text(queue => `${formatNumber(queue.ready + queue.unacknowledged)} total`);
+    values.append('tspan')
+        .attr('x', compact ? null : width - 8)
+        .attr('dy', compact ? 0 : 14)
+        .text(queue => `${compact ? ' · ' : ''}${formatNumber(queue.consumers)} consumers`);
 
     const legend = svg.append('g')
         .attr('transform', `translate(${margin.left},16)`);
@@ -260,10 +276,12 @@ function appendLegendItem(legend, x, kind, label) {
         .text(label);
 }
 
-function trim(value, maxLength) {
-    return value.length > maxLength
-        ? `${value.slice(0, maxLength - 1)}...`
-        : value;
+function fitLabel(element, maxWidth) {
+    const fullName = element.textContent;
+    let length = fullName.length;
+    while (length > 0 && element.getComputedTextLength() > maxWidth) {
+        element.textContent = `${fullName.slice(0, --length)}…`;
+    }
 }
 
 function formatNumber(value) {

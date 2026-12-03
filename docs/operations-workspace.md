@@ -308,3 +308,14 @@ choose a semantic icon name through `OperationsWorkspaceIds.Icon` (`operations.i
 the shell uses a generic widget icon when omitted. Icons inherit the title color
 for light/dark contrast, do not imply a separate action, and are hidden from
 assistive technology because the adjacent title provides the accessible name.
+
+### Large-screen panel layout
+
+Dashboards and contributed provider panes are left-aligned and bounded by the
+shared `--cloudshell-panel-content-width` token (90rem). Providers using the
+content-only tabbed layout receive the same bound. Inventory, logs, and traces
+retain their available workspace width. Provider charts should size their height
+from their content rather than scaling vertically with screen width. RabbitMQ
+throughput uses a fixed plotting height; queue depth grows with queue rows and
+stacks labels and counters on narrow screens. Full queue names and counters are
+available in chart tooltips. These layout rules apply equally to both themes.

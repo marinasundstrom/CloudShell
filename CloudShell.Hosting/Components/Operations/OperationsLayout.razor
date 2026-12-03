@@ -271,7 +271,7 @@
             {
                 var custom = CustomPanes.FirstOrDefault(p => p.Section.Id.Value == CustomPaneId);
                 @if (custom is null) { <EmptyState Title="@L["Pane unavailable"].Value" Message="@L["This pane is not available in the current scope."].Value" /> }
-                else { <ErrorBoundary @key="(ResourceId, CustomPaneId)"><ChildContent><DynamicComponent Type="custom.ContentType" /></ChildContent><ErrorContent><p role="alert">@L["This pane could not be loaded."]</p></ErrorContent></ErrorBoundary> }
+                else { <div class="operations-provider-pane"><ErrorBoundary @key="(ResourceId, CustomPaneId)"><ChildContent><DynamicComponent Type="custom.ContentType" /></ChildContent><ErrorContent><p role="alert">@L["This pane could not be loaded."]</p></ErrorContent></ErrorBoundary></div> }
             }
             else
             {

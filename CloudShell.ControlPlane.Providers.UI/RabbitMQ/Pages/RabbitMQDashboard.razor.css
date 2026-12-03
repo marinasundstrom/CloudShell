@@ -7,7 +7,7 @@
 }
 
 .rabbitmq-dashboard-metrics {
-    grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 
 .rabbitmq-dashboard-metrics strong {
@@ -100,4 +100,8 @@
 
 .rabbitmq-dashboard-chart ::deep .throughput-line {
     fill: none;
+}
+
+@media (max-width: 1400px) {
+    .rabbitmq-dashboard-metrics { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); }
 }

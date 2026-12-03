@@ -10,6 +10,13 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Bounded dashboard and provider-panel content on large screens, with stable
+  RabbitMQ chart heights and a six-column broker summary on wide displays.
+- Improved populated provider views: RabbitMQ queue-depth charts keep message
+  totals and consumer counts inside the chart, stack labels and bars in narrow
+  panels, and expose full queue names and counters in tooltips. SQL database
+  tables now use the same Degraded state label as inventory and dashboard widgets.
+
 - Aligned dashboard status, relationship tooltips, and resource icon tooltips
   with registered resource type display names. Status summaries now identify
   lifecycle and health separately, wrap on narrow cards, and dashboard management
