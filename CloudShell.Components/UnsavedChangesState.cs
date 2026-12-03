@@ -11,6 +11,8 @@ public sealed class UnsavedChangesState
     public IReadOnlyList<string> EditorNames => editors.Where(editor => editor.IsDirty || editor.IsBusy)
         .Select(editor => editor.Name).Distinct().ToArray();
 
+    public IReadOnlyList<Editor> PendingEditors => editors.Where(editor => editor.IsDirty || editor.IsBusy).ToArray();
+
     public Editor Register(string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -44,10 +46,21 @@ public sealed class UnsavedChangesState
         public bool IsDirty { get; private set; }
         public bool IsBusy { get; private set; }
 
-        public void Update(bool isDirty, bool isBusy = false)
+        public IReadOnlyList<UnsavedFieldChange> Changes { get; private set; } = [];
+
+        public void Update(bool isDirty, bool isBusy = false) => SetState(isDirty, isBusy, []);
+
+        public void UpdateChanges(IEnumerable<UnsavedFieldChange> changes, bool isBusy = false)
         {
-            if (disposed || (IsDirty == isDirty && IsBusy == isBusy)) return;
+            var snapshot = changes.ToArray();
+            SetState(snapshot.Length > 0, isBusy, snapshot);
+        }
+
+        private void SetState(bool isDirty, bool isBusy, UnsavedFieldChange[] changes)
+        {
+            if (disposed || (IsDirty == isDirty && IsBusy == isBusy && Changes.SequenceEqual(changes))) return;
             IsDirty = isDirty; IsBusy = isBusy;
+            Changes = Array.AsReadOnly(changes);
             owner.NotifyChanged();
         }
 
@@ -59,4 +72,19 @@ public sealed class UnsavedChangesState
             if (IsDirty || IsBusy) owner.NotifyChanged();
         }
     }
+}
+
+/// <summary>A display-safe description. Values are omitted unless explicitly approved for display.</summary>
+public sealed record UnsavedFieldChange(string Field, string? SavedValue = null, string? ProposedValue = null)
+{
+    public static void Compare<T>(ICollection<UnsavedFieldChange> changes, string field, T saved, T proposed,
+        bool showValues = false)
+    {
+        if (EqualityComparer<T>.Default.Equals(saved, proposed)) return;
+        changes.Add(showValues
+            ? new(field, Format(saved), Format(proposed))
+            : new(field));
+    }
+
+    private static string Format<T>(T value) => string.IsNullOrEmpty(value?.ToString()) ? "(empty)" : value!.ToString()!;
 }

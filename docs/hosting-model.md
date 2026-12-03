@@ -762,8 +762,13 @@ it does not clear drafts before navigation actually succeeds. Reload/external
 navigation uses the browser's unload confirmation.
 
 Editors register a named disposable lease, report dirty/busy state, and dispose
-it when removed. Only editor names and flags enter this service; values, secrets,
-and credentials remain in their owning components. A failed save keeps the dirty
+it when removed. Editors can use `UpdateChanges` with display-safe field summaries.
+`UnsavedFieldChange.Compare` compares saved and proposed values, omitting equal
+fields; values are hidden unless the caller explicitly opts into displaying them.
+The confirmation offers Stay on this page and Leave without saving. A collapsed
+Review unsaved changes section lists changed fields and, for display-approved
+values, saved and proposed values. Never opt secret values, credentials, or credential-bearing URLs
+into display. Legacy editors can still report dirty/busy flags without details. A failed save keeps the dirty
 state; a successful save clears it. Busy saves cannot be discarded through the
 internal dialog. New pending work invalidates approval of an older state.
 Extensions that replace panels without route navigation must call
@@ -773,7 +778,12 @@ content, and only change selection after approval.
 Current coverage includes dashboard layout edits, resource tags (including text
 not yet added as a pill), resource configuration Apply forms, Configuration Store
 values, Secrets Vault secrets/certificates, and container application deployment,
-scaling, and routing, plus default container-host settings. Scaling refreshes retain each independently edited form;
+scaling, and routing, plus default container-host settings. Deployment, scaling,
+routing, and default host settings compare against their saved baseline: returning
+fields to their saved values clears the warning. Inactive cookie-only fields do not
+count as changes when session affinity is disabled. Other editors currently retain
+their existing dirty detection; field-level summaries require explicit adoption.
+Scaling refreshes retain each independently edited form;
 saving replicas does not discard a routing draft (or vice versa). Deployment
 refreshes preserve an intentionally empty image field. Collapsing the tag panel preserves
 its draft. Configuration editor parameters do not reload a draft on parent

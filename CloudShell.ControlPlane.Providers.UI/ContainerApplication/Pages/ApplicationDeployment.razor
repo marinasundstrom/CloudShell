@@ -168,8 +168,19 @@ else
     private bool Dirty;
     private CloudShell.Components.UnsavedChangesState.Editor? NavigationEditor;
     protected override void OnInitialized() => NavigationEditor = UnsavedChanges.Register("Application deployment");
-    private void UpdateNavigationState() => NavigationEditor?.Update(Dirty, IsDeploying);
-    private void MarkDirty() { Dirty = true; UpdateNavigationState(); }
+    private string? SavedImage;
+    private int SavedReplicas = 1;
+    private void CaptureDraftBaseline() { SavedImage = DeploymentImage; SavedReplicas = DeploymentRequestedReplicas; Dirty = false; UpdateNavigationState(); }
+    private List<UnsavedFieldChange> DraftChanges()
+    {
+        List<UnsavedFieldChange> changes = [];
+        // Image references can contain private registry details; identify the field only.
+        UnsavedFieldChange.Compare(changes, "Image", SavedImage ?? "", DeploymentImage ?? "");
+        UnsavedFieldChange.Compare(changes, "Requested replicas", SavedReplicas, DeploymentRequestedReplicas, showValues: true);
+        return changes;
+    }
+    private void UpdateNavigationState() => NavigationEditor?.UpdateChanges(Dirty ? DraftChanges() : [], IsDeploying);
+    private void MarkDirty() { Dirty = DraftChanges().Count > 0; UpdateNavigationState(); }
     public void Dispose() => NavigationEditor?.Dispose();
 
     private ResourceDeploymentRecord? LatestDeployment => DeploymentRecords.FirstOrDefault();
@@ -230,6 +241,7 @@ else
         CurrentDeploymentResourceId = Resource.Id;
         DeploymentImage = GetRequestedContainerImage(Resource);
         DeploymentRequestedReplicas = GetDeploymentRequestedReplicasValue(Resource);
+        CaptureDraftBaseline();
         ImageDeploymentMessage = null;
     }
 
@@ -263,7 +275,7 @@ else
                 restartIfRunning: false,
                 triggeredBy: "Resource Manager",
                 requestedReplicas: IsReplicaModeEnabled(Resource) ? DeploymentRequestedReplicas : null);
-            Dirty = false;
+            CaptureDraftBaseline();
             ImageDeploymentMessage = result.Message;
 
             var updatedResource = await ResourceManager.GetResourceAsync(Resource.Id);
@@ -276,6 +288,7 @@ else
                 DeploymentImage = GetRequestedContainerImage(Resource);
                 DeploymentRequestedReplicas = GetDeploymentRequestedReplicasValue(Resource);
                 CurrentDeploymentResourceId = Resource.Id;
+                CaptureDraftBaseline();
             }
         }
         catch (Exception exception) when (exception is not OperationCanceledException)

@@ -14,6 +14,7 @@ public sealed class ApplicationPanelDraftTests
         var state = Initialize(panel);
         Set(panel, "RequestedReplicaSlots", 2);
         Set(panel, "Replicas", 5);
+        Set(panel, "SessionAffinityMode", "Cookie");
         Set(panel, "SessionAffinityCookieName", "draft-cookie");
         Call(panel, "MarkReplicasDirty");
         Call(panel, "MarkRoutingDirty");
@@ -50,6 +51,48 @@ public sealed class ApplicationPanelDraftTests
         Call(panel, "InitializeDeploymentImage");
         Assert.False(state.HasChanges);
         Assert.Equal(1, Get(panel, "DeploymentRequestedReplicas"));
+        panel.Dispose();
+    }
+
+    [Fact]
+    public void RevertingScalingFieldsRemovesTheWarning()
+    {
+        var panel = new ContainerApplicationScaling();
+        var state = Initialize(panel);
+        Set(panel, "RequestedReplicaSlots", 2);
+        Call(panel, "RefreshDraftFields");
+        Set(panel, "Replicas", 4);
+        Call(panel, "MarkReplicasDirty");
+        Assert.Equal(new UnsavedFieldChange("Replicas", "2", "4"), state.PendingEditors.Single().Changes.Single());
+        Set(panel, "Replicas", 2);
+        Call(panel, "MarkReplicasDirty");
+        Assert.False(state.HasChanges);
+        Set(panel, "SessionAffinityMode", "Cookie");
+        Call(panel, "MarkRoutingDirty");
+        Assert.True(state.HasChanges);
+        Set(panel, "SessionAffinityMode", "None");
+        Call(panel, "MarkRoutingDirty");
+        Assert.False(state.HasChanges);
+        panel.Dispose();
+    }
+
+    [Fact]
+    public void HostSettingsCompareActualValuesAndDoNotExposeEndpointContents()
+    {
+        var panel = new CloudShell.Hosting.Components.Pages.Resources.DefaultContainerHostSettingsSection();
+        var state = Initialize(panel);
+        var settings = new DefaultContainerHostSettings();
+        panel.GetType().GetMethod("Apply", Flags)!.Invoke(panel,
+            [new DefaultContainerHostSettingsSnapshot(settings, settings, [])]);
+        Set(panel, "Endpoint", "");
+        Call(panel, "MarkDirty");
+        Assert.False(state.HasChanges);
+        Set(panel, "Endpoint", "ssh://private-host");
+        Call(panel, "MarkDirty");
+        Assert.Equal(new UnsavedFieldChange("Host endpoint"), state.PendingEditors.Single().Changes.Single());
+        Set(panel, "Endpoint", "");
+        Call(panel, "MarkDirty");
+        Assert.False(state.HasChanges);
         panel.Dispose();
     }
 

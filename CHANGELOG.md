@@ -10,6 +10,12 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Added display-safe field summaries to unsaved-change confirmation. Deployment,
+  scaling, routing, and default container-host settings now compare actual draft
+  values against their saved baseline, so reverting changes clears the warning.
+  The dialog shows saved/proposed values only for explicitly display-safe fields;
+  other changed fields are named without exposing their contents.
+
 - Extended unsaved-panel protection to container application deployment, scaling,
   routing, and default container-host settings editors. Refreshes preserve pending replica and session-affinity
   edits, saving one form retains the other draft, and an intentionally cleared

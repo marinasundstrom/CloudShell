@@ -72,7 +72,19 @@
     private bool Busy, Dirty;
     private UnsavedChangesState.Editor? NavigationEditor;
     protected override void OnInitialized() => NavigationEditor = UnsavedChanges.Register("Default container host settings");
-    private void MarkDirty() { Dirty = true; NavigationEditor?.Update(Dirty, Busy); }
+    private void MarkDirty()
+    {
+        List<UnsavedFieldChange> changes = [];
+        if (Snapshot is not null)
+        {
+            UnsavedFieldChange.Compare(changes, "Container runtime", Snapshot.Effective.Kind.ToString(), Kind, showValues: true);
+            UnsavedFieldChange.Compare(changes, "Host endpoint", Snapshot.Effective.Endpoint ?? "", Endpoint ?? "");
+            UnsavedFieldChange.Compare(changes, "Service hostname override", Snapshot.Effective.ServiceHost ?? "", ServiceHost ?? "");
+            UnsavedFieldChange.Compare(changes, "Port bind address override", Snapshot.Effective.PortBindAddress ?? "", PortBindAddress ?? "");
+        }
+        Dirty = changes.Count > 0;
+        NavigationEditor?.UpdateChanges(changes, Busy);
+    }
     public void Dispose() => NavigationEditor?.Dispose();
     private bool CanEdit => !UiOptions.Value.ReadOnly && Authorization.HasPermission(CloudShellPermissions.Shell.Configure);
     private bool Locked(string field) => !CanEdit || Busy || Snapshot?.ConfiguredFields.Contains(field) == true;
@@ -120,7 +132,7 @@
     {
         if (!CanEdit || Busy || Manager is null) return;
         Busy = true;
-        NavigationEditor?.Update(Dirty, Busy);
+        MarkDirty();
         try
         {
             var result = await Manager.SaveAsync(settings);
@@ -135,6 +147,6 @@
         {
             Message = L["Default container host settings could not be saved. Check your connection, permissions, and Control Plane storage."];
         }
-        finally { Busy = false; NavigationEditor?.Update(Dirty); }
+        finally { Busy = false; MarkDirty(); }
     }
 }

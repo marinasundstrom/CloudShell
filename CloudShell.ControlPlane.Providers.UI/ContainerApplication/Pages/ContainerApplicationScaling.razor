@@ -277,9 +277,30 @@ else
     private string? LoadedResourceId;
     private CloudShell.Components.UnsavedChangesState.Editor? NavigationEditor;
     protected override void OnInitialized() => NavigationEditor = UnsavedChanges.Register("Application scaling and routing");
-    private void UpdateNavigationState() => NavigationEditor?.Update(ReplicasDirty || RoutingDirty, IsUpdatingReplicas || IsUpdatingRouting);
-    private void MarkReplicasDirty() { ReplicasDirty = true; UpdateNavigationState(); }
-    private void MarkRoutingDirty() { RoutingDirty = true; UpdateNavigationState(); }
+    private int SavedReplicas = 1, SavedAffinityDuration = 3600;
+    private string SavedAffinityMode = "None";
+    private string? SavedAffinityCookie;
+    private List<UnsavedFieldChange> ReplicaChanges()
+    {
+        List<UnsavedFieldChange> changes = [];
+        UnsavedFieldChange.Compare(changes, "Replicas", SavedReplicas, Replicas, showValues: true);
+        return changes;
+    }
+    private List<UnsavedFieldChange> RoutingChanges()
+    {
+        List<UnsavedFieldChange> changes = [];
+        UnsavedFieldChange.Compare(changes, "Session affinity", SavedAffinityMode, SessionAffinityMode, showValues: true);
+        if (IsCookieSessionAffinity)
+        {
+            UnsavedFieldChange.Compare(changes, "Cookie name", SavedAffinityCookie, SessionAffinityCookieName, showValues: true);
+            UnsavedFieldChange.Compare(changes, "Duration (seconds)", SavedAffinityDuration, SessionAffinityDurationSeconds, showValues: true);
+        }
+        return changes;
+    }
+    private void UpdateNavigationState() => NavigationEditor?.UpdateChanges(
+        (ReplicasDirty ? ReplicaChanges() : []).Concat(RoutingDirty ? RoutingChanges() : []), IsUpdatingReplicas || IsUpdatingRouting);
+    private void MarkReplicasDirty() { ReplicasDirty = ReplicaChanges().Count > 0; UpdateNavigationState(); }
+    private void MarkRoutingDirty() { RoutingDirty = RoutingChanges().Count > 0; UpdateNavigationState(); }
     protected override Task OnParametersSetAsync()
     {
         if (!string.Equals(LoadedResourceId, ResourceId, StringComparison.OrdinalIgnoreCase))
@@ -293,8 +314,15 @@ else
 
     private void RefreshDraftFields()
     {
-        if (!ReplicasDirty) Replicas = RequestedReplicaSlots;
-        if (!RoutingDirty) InitializeRoutingFields();
+        if (!ReplicasDirty) SavedReplicas = Replicas = RequestedReplicaSlots;
+        if (!RoutingDirty)
+        {
+            InitializeRoutingFields();
+            SavedAffinityMode = SessionAffinityMode;
+            SavedAffinityCookie = SessionAffinityCookieName;
+            SavedAffinityDuration = SessionAffinityDurationSeconds;
+        }
+        UpdateNavigationState();
     }
 
     private async Task RefreshAsync()

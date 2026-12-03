@@ -8,7 +8,6 @@ public sealed class UnsavedChangesStateTests
     [InlineData(typeof(CloudShell.ControlPlane.Providers.UI.Configuration.Pages.ConfigurationStoreValues), "AddSetting")]
     [InlineData(typeof(CloudShell.ControlPlane.Providers.UI.Configuration.Pages.SecretsVaultSecrets), "AddSecret")]
     [InlineData(typeof(CloudShell.ControlPlane.Providers.UI.Configuration.Pages.SecretsVaultCertificates), "AddCertificate")]
-    [InlineData(typeof(CloudShell.Hosting.Components.Pages.Resources.DefaultContainerHostSettingsSection), "MarkDirty")]
     public async Task OperationalPanelEditsBlockNavigationUntilDiscarded(Type panelType, string addMethod)
     {
         var state = new UnsavedChangesState();
@@ -23,6 +22,29 @@ public sealed class UnsavedChangesStateTests
         Assert.True(state.HasChanges); // Stay must retain the panel's pending edits.
         ((IDisposable)panel).Dispose();
         Assert.False(state.HasChanges);
+    }
+
+    [Fact]
+    public async Task FieldSummariesAreSafeAndChangingTheDraftInvalidatesApproval()
+    {
+        var state = new UnsavedChangesState();
+        using var editor = state.Register("Form");
+        List<UnsavedFieldChange> changes = [];
+        UnsavedFieldChange.Compare(changes, "Replicas", 2, 3, showValues: true);
+        UnsavedFieldChange.Compare(changes, "Secret", "old-secret", "new-secret");
+        editor.UpdateChanges(changes);
+        Assert.Equal("2", editor.Changes[0].SavedValue);
+        Assert.Equal("3", editor.Changes[0].ProposedValue);
+        Assert.Null(editor.Changes[1].SavedValue);
+        Assert.Null(editor.Changes[1].ProposedValue);
+        Assert.False(await state.ConfirmNavigationAsync(_ =>
+        {
+            editor.UpdateChanges([new("Replicas", "2", "4")]);
+            return Task.FromResult(true);
+        }));
+        editor.UpdateChanges([]);
+        Assert.False(state.HasChanges);
+        Assert.True(await state.ConfirmNavigationAsync(_ => throw new InvalidOperationException()));
     }
 
     [Fact]

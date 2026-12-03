@@ -12,11 +12,36 @@
         <FluentDialogHeader Style="padding:1.25rem 1.5rem 0;"><h2 style="margin:0;font-size:1.2rem;">@L["Unsaved changes"]</h2></FluentDialogHeader>
         <FluentDialogBody Style="padding:.75rem 1.5rem;">
             <p>@L[Changes.IsBusy ? "A save is in progress. Wait for it to finish before leaving." : "Leaving this page will discard your unsaved changes."]</p>
-            <ul>@foreach (var name in Changes.EditorNames) { <li>@L[name]</li> }</ul>
+            <FluentAccordion>
+            <FluentAccordionItem Heading="@L["Review unsaved changes"]">
+            <div style="max-height:35vh;overflow:auto;overflow-wrap:anywhere;">
+                @foreach (var editor in Changes.PendingEditors)
+                {
+                    <p><strong>@L[editor.Name]</strong></p>
+                    @if (editor.Changes.Count > 0)
+                    {
+                        <ul>
+                            @foreach (var change in editor.Changes)
+                            {
+                                <li><strong>@L[change.Field]</strong>
+                                    @if (change.SavedValue is not null && change.ProposedValue is not null)
+                                    {
+                                        <div>@L["Saved"]: @change.SavedValue</div>
+                                        <div>@L["Not saved"]: @change.ProposedValue</div>
+                                    }
+                                    else { <span> — @L["Changed, not saved"]</span> }
+                                </li>
+                            }
+                        </ul>
+                    }
+                }
+            </div>
+            </FluentAccordionItem>
+            </FluentAccordion>
         </FluentDialogBody>
-        <FluentDialogFooter Style="display:flex;justify-content:flex-end;gap:.5rem;padding:0 1.5rem 1.25rem;">
-            <FluentButton OnClick="() => Resolve(false)" Appearance="Appearance.Accent" Autofocus="true">@L["Stay"]</FluentButton>
-            <FluentButton OnClick="() => Resolve(true)" Disabled="@Changes.IsBusy">@L["Discard and leave"]</FluentButton>
+        <FluentDialogFooter Style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.5rem;padding:0 1.5rem 1.25rem;">
+            <FluentButton OnClick="() => Resolve(false)" Appearance="Appearance.Accent" Autofocus="true">@L["Stay on this page"]</FluentButton>
+            <FluentButton OnClick="() => Resolve(true)" Disabled="@Changes.IsBusy">@L["Leave without saving"]</FluentButton>
         </FluentDialogFooter>
     </FluentDialog>
 }
