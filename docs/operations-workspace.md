@@ -329,7 +329,10 @@ Provider widgets with isolated CSS must include `ProviderStyles` so direct entry
 and navigation from another provider both load their scoped styles.
 
 Use the shared `ResourcePanel` for recurring tab sections instead of hand-styling
-headings, action rows, and surfaces. Container monitoring uses this component.
+headings, action rows, and surfaces. Container monitoring and RabbitMQ Broker
+status/Topology use this component. Broker counters use `SummaryMetricGrid` and
+`SummaryMetricCard`; observation timestamps are supporting text rather than
+metric tiles. Provider styling remains only for specialized chart and table needs.
 Dashboard counters can use `SummaryMetricGrid Inline="true"` with compact metric
 cards, as RabbitMQ and SQL Server do, to avoid nesting decorative surfaces.
 The [extension authoring patterns](extensions.md#building-consistent-resource-views-without-custom-styling)

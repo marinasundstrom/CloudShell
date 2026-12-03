@@ -52,72 +52,23 @@ else
     }
     else
     {
-        <section class="blade-section">
-            <div class="blade-section-header">
-                <div>
-                    <h3>Broker summary</h3>
-                    <p>Observed broker-native counters for @FormatVirtualHost(Dashboard?.VirtualHost).</p>
-                </div>
-            </div>
-            <div class="generated-list rabbitmq-dashboard-metrics">
-                <div>
-                    <strong>Ready messages</strong>
-                    <span>@FormatNumber(Dashboard?.Totals.MessagesReady)</span>
-                </div>
-                <div>
-                    <strong>Unacknowledged</strong>
-                    <span>@FormatNumber(Dashboard?.Totals.MessagesUnacknowledged)</span>
-                </div>
-                <div>
-                    <strong>Total messages</strong>
-                    <span>@FormatNumber(Dashboard?.Totals.Messages)</span>
-                </div>
-                <div>
-                    <strong>Consumers</strong>
-                    <span>@FormatNumber(Dashboard?.Totals.Consumers)</span>
-                </div>
-                <div>
-                    <strong>Queues</strong>
-                    <span>@FormatNumber(Dashboard?.Totals.Queues)</span>
-                </div>
-                <div>
-                    <strong>Exchanges</strong>
-                    <span>@FormatNumber(Dashboard?.Totals.Exchanges)</span>
-                </div>
-                <div>
-                    <strong>Connections</strong>
-                    <span>@FormatNumber(Dashboard?.Totals.Connections)</span>
-                </div>
-                <div>
-                    <strong>Channels</strong>
-                    <span>@FormatNumber(Dashboard?.Totals.Channels)</span>
-                </div>
-                <div>
-                    <strong>Publish rate</strong>
-                    <span>@FormatRate(Dashboard?.Totals.PublishRate)</span>
-                </div>
-                <div>
-                    <strong>Deliver/Get rate</strong>
-                    <span>@FormatRate(Dashboard?.Totals.DeliverGetRate)</span>
-                </div>
-                <div>
-                    <strong>Ack rate</strong>
-                    <span>@FormatRate(Dashboard?.Totals.AckRate)</span>
-                </div>
-                <div>
-                    <strong>Observed</strong>
-                    <span>@FormatTimestamp(Dashboard?.ObservedAt)</span>
-                </div>
-            </div>
-        </section>
+        <ResourcePanel Title="Broker summary" Description="@($"Observed broker-native counters for {FormatVirtualHost(Dashboard?.VirtualHost)} · {FormatTimestamp(Dashboard?.ObservedAt)}")">
+            <SummaryMetricGrid AriaLabel="Broker counters">
+                <SummaryMetricCard Compact="true" Title="Ready messages" Value="@FormatNumber(Dashboard?.Totals.MessagesReady)" />
+                <SummaryMetricCard Compact="true" Title="Unacknowledged" Value="@FormatNumber(Dashboard?.Totals.MessagesUnacknowledged)" />
+                <SummaryMetricCard Compact="true" Title="Total messages" Value="@FormatNumber(Dashboard?.Totals.Messages)" />
+                <SummaryMetricCard Compact="true" Title="Consumers" Value="@FormatNumber(Dashboard?.Totals.Consumers)" />
+                <SummaryMetricCard Compact="true" Title="Queues" Value="@FormatNumber(Dashboard?.Totals.Queues)" />
+                <SummaryMetricCard Compact="true" Title="Exchanges" Value="@FormatNumber(Dashboard?.Totals.Exchanges)" />
+                <SummaryMetricCard Compact="true" Title="Connections" Value="@FormatNumber(Dashboard?.Totals.Connections)" />
+                <SummaryMetricCard Compact="true" Title="Channels" Value="@FormatNumber(Dashboard?.Totals.Channels)" />
+                <SummaryMetricCard Compact="true" Title="Publish rate" Value="@FormatRate(Dashboard?.Totals.PublishRate)" />
+                <SummaryMetricCard Compact="true" Title="Deliver/Get rate" Value="@FormatRate(Dashboard?.Totals.DeliverGetRate)" />
+                <SummaryMetricCard Compact="true" Title="Ack rate" Value="@FormatRate(Dashboard?.Totals.AckRate)" />
+            </SummaryMetricGrid>
+        </ResourcePanel>
 
-        <section class="blade-section">
-            <div class="blade-section-header">
-                <div>
-                    <h3>Throughput</h3>
-                    <p>Recent broker message rates from RabbitMQ management samples.</p>
-                </div>
-            </div>
+        <ResourcePanel Title="Throughput" Description="Recent broker message rates from RabbitMQ management samples.">
             @if (Dashboard?.Throughput.Count > 0)
             {
                 <div class="rabbitmq-dashboard-chart-shell">
@@ -132,15 +83,9 @@ else
                 <EmptyState Title="No throughput samples"
                             Message="RabbitMQ did not report recent message-rate samples for this broker." />
             }
-        </section>
+        </ResourcePanel>
 
-        <section class="blade-section">
-            <div class="blade-section-header">
-                <div>
-                    <h3>Queue depth</h3>
-                    <p>@GetQueueDepthSummary()</p>
-                </div>
-            </div>
+        <ResourcePanel Title="Queue depth" Description="@GetQueueDepthSummary()">
             @if (Dashboard?.Queues.Count > 0)
             {
                 <div class="rabbitmq-dashboard-chart-shell">
@@ -155,15 +100,9 @@ else
                 <EmptyState Title="No queue load"
                             Message="RabbitMQ did not report queue depth for this virtual host." />
             }
-        </section>
+        </ResourcePanel>
 
-        <section class="blade-section">
-            <div class="blade-section-header">
-                <div>
-                    <h3>Queues</h3>
-                    <p>Per-queue depth, consumers, and broker-reported rates.</p>
-                </div>
-            </div>
+        <ResourcePanel Title="Queues" Description="Per-queue depth, consumers, and broker-reported rates.">
             @if (Dashboard?.Queues.Count > 0)
             {
                 <ResourceTable AriaLabel="RabbitMQ dashboard queues">
@@ -208,7 +147,7 @@ else
                 <EmptyState Title="No queues"
                             Message="RabbitMQ did not report queues for this virtual host." />
             }
-        </section>
+        </ResourcePanel>
     }
 }
 

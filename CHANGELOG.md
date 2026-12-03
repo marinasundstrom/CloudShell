@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Aligned RabbitMQ Broker status and Topology with shared resource panels and
+  metric cards, keeping observation times as secondary context and removing
+  duplicated provider-specific panel and counter styling.
+
 - Added a reusable resource panel and quiet inline metric summaries for provider
   authors. Container monitoring and RabbitMQ/SQL Server widgets use the shared
   patterns; extension guidance includes a CSS-free composition example.

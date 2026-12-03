@@ -16,6 +16,7 @@ else if (!BuiltInProviderResourceUiTypes.IsRabbitMQ(Broker.EffectiveTypeId))
 }
 else
 {
+    <div class="topology-content">
     <div class="blade-section-header">
         <div>
             <h3>Topology</h3>
@@ -41,40 +42,15 @@ else
     }
     else
     {
-        <section class="blade-section topology-section">
-            <div class="blade-section-header">
-                <div>
-                    <h3>Virtual host summary</h3>
-                    <p>Observed broker-native topology for @FormatVirtualHost(Topology?.VirtualHost).</p>
-                </div>
-            </div>
-            <div class="generated-list topology-summary">
-                <div>
-                    <strong>Queues</strong>
-                    <span>@FormatNumber(Topology?.Queues.Count)</span>
-                </div>
-                <div>
-                    <strong>Exchanges</strong>
-                    <span>@FormatNumber(Topology?.Exchanges.Count)</span>
-                </div>
-                <div>
-                    <strong>Bindings</strong>
-                    <span>@FormatNumber(Topology?.Bindings.Count)</span>
-                </div>
-                <div>
-                    <strong>Observed</strong>
-                    <span>@FormatTimestamp(Topology?.ObservedAt)</span>
-                </div>
-            </div>
-        </section>
+        <ResourcePanel Title="Virtual host summary" Description="@($"Observed broker-native topology for {FormatVirtualHost(Topology?.VirtualHost)} · {FormatTimestamp(Topology?.ObservedAt)}")">
+            <SummaryMetricGrid AriaLabel="Topology counters">
+                <SummaryMetricCard Compact="true" Title="Queues" Value="@FormatNumber(Topology?.Queues.Count)" />
+                <SummaryMetricCard Compact="true" Title="Exchanges" Value="@FormatNumber(Topology?.Exchanges.Count)" />
+                <SummaryMetricCard Compact="true" Title="Bindings" Value="@FormatNumber(Topology?.Bindings.Count)" />
+            </SummaryMetricGrid>
+        </ResourcePanel>
 
-        <section class="blade-section topology-section">
-            <div class="blade-section-header">
-                <div>
-                    <h3>Queues</h3>
-                    <p>@GetQueueSummary()</p>
-                </div>
-            </div>
+        <ResourcePanel Title="Queues" Description="@GetQueueSummary()">
             @if (Topology?.Queues.Count > 0)
             {
                 <ResourceTable AriaLabel="RabbitMQ queues">
@@ -117,15 +93,9 @@ else
                 <EmptyState Title="No queues"
                             Message="RabbitMQ did not report queues for this virtual host." />
             }
-        </section>
+        </ResourcePanel>
 
-        <section class="blade-section topology-section">
-            <div class="blade-section-header">
-                <div>
-                    <h3>Exchanges</h3>
-                    <p>@GetExchangeSummary()</p>
-                </div>
-            </div>
+        <ResourcePanel Title="Exchanges" Description="@GetExchangeSummary()">
             @if (Topology?.Exchanges.Count > 0)
             {
                 <ResourceTable AriaLabel="RabbitMQ exchanges">
@@ -164,15 +134,9 @@ else
                 <EmptyState Title="No exchanges"
                             Message="RabbitMQ did not report exchanges for this virtual host." />
             }
-        </section>
+        </ResourcePanel>
 
-        <section class="blade-section topology-section">
-            <div class="blade-section-header">
-                <div>
-                    <h3>Bindings</h3>
-                    <p>@GetBindingSummary()</p>
-                </div>
-            </div>
+        <ResourcePanel Title="Bindings" Description="@GetBindingSummary()">
             @if (Topology?.Bindings.Count > 0)
             {
                 <ResourceTable AriaLabel="RabbitMQ bindings">
@@ -210,8 +174,9 @@ else
                 <EmptyState Title="No bindings"
                             Message="RabbitMQ did not report bindings for this virtual host." />
             }
-        </section>
+        </ResourcePanel>
     }
+    </div>
 }
 
 @code {
