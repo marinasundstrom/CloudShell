@@ -171,4 +171,4 @@
 .inventory-empty p { margin:0;color:var(--cloudshell-text-muted);font-size:.8rem; }
 
 .operations-provider-pane,
-.operations-content ::deep .operations-content-only { width:100%; max-width:var(--cloudshell-panel-content-width); min-width:0; box-sizing:border-box; }
+.operations-content ::deep .operations-content-only { width:100%; max-width:var(--cloudshell-tab-content-width); min-width:0; box-sizing:border-box; }

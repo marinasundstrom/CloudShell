@@ -336,9 +336,12 @@ assistive technology because the adjacent title provides the accessible name.
 
 ### Large-screen panel layout
 
-Dashboards and contributed provider panes are left-aligned and bounded by the
-shared `--cloudshell-panel-content-width` token (90rem). Providers using the
-content-only tabbed layout receive the same bound. Inventory, logs, and traces
+Dashboards remain left-aligned and bounded by `--cloudshell-panel-content-width`
+(90rem). Resource tab panels use the separate `--cloudshell-tab-content-width`
+token (72rem), keeping summaries, charts, and controls closer together on large
+monitors without changing the dashboard grid. Contributed provider panes and
+providers using the content-only tabbed layout receive the same narrower bound.
+Tables scroll inside their panel when necessary. Inventory, logs, and traces
 retain their available workspace width. Provider charts should size their height
 from their content rather than scaling vertically with screen width. RabbitMQ
 throughput uses a fixed plotting height; queue depth grows with queue rows and

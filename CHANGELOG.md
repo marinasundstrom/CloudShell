@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Narrowed resource tab panels to a shared 72rem content width for readable
+  summaries and charts on large monitors, preserving the existing dashboard width.
+
 - Clarified container replica monitoring with readable traffic/status cells,
   accurate running counts, and explicit partial-telemetry summaries. Added opt-in
   populated and unavailable monitoring samples for UI review.

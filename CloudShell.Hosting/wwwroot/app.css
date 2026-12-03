@@ -12,6 +12,7 @@ body {
 
 :root {
     --cloudshell-panel-content-width: 90rem;
+    --cloudshell-tab-content-width: 72rem;
     color-scheme: light dark;
     --cloudshell-page: light-dark(#ffffff, var(--neutral-layer-1, #272727));
     --cloudshell-surface: var(--neutral-layer-1, #ffffff);
