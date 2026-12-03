@@ -330,6 +330,12 @@ during implementation whenever a different slice better serves the immediate
 MVP goal described in [CloudShell goal](goal.md).
 
 Current requested architecture slice: [tenant environments](proposals/core/tenant-environments.md).
+The first [environment customization](environment-customization.md) slice provides
+checked-in C# launcher/host configuration, theme tokens, logo and stylesheet
+assets, and non-secret extension settings. Follow up with tenant defaults and
+environment overrides, destination-bound presentation, accessible indicators,
+light/dark logo variants, persisted administration, and additional launcher
+helpers. See [branding design](proposals/core/tenant-environments.md#tenant-branding-and-environment-indicators).
 Use one Control Plane per environment, with one or more environments belonging
 to the installation's tenant. Local development retains one environment without
 a switcher. A validated opt-in connection catalog and destination-bound client

@@ -33,7 +33,9 @@ Active architecture increment: [Tenant environments](core/tenant-environments.md
 is partially implemented. Each environment has its own Control Plane; the
 validated catalog and destination-bound client bundles are available. Remaining
 work is membership/access policy, route/provider-view binding, and guarded UI switching
-for shared installations.
+for shared installations. Host-scoped [environment customization](../environment-customization.md)
+is available through C# builders and configuration; tenant theme inheritance and
+branding administration remain planned.
 
 This table is the authoritative active proposal catalog. Keep it current
 whenever proposal status, MVP relevance, fit, or remaining work changes.

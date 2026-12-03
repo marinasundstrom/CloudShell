@@ -1,3 +1,4 @@
+using CloudShell.Configuration;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
@@ -34,6 +35,8 @@ public sealed record CloudShellHostLauncherOptions
 
     public string? HostSettingsPath { get; init; }
 
+    public CloudShellEnvironmentOptions? Environment { get; init; }
+
     public CloudShellWebUiTunnelOptions? CloudShellTunnel { get; init; }
 
     public bool NoBuild { get; init; }
@@ -58,30 +61,30 @@ public sealed record CloudShellHostLauncherOptions
 
         var repositoryRoot = TryFindRepositoryRoot(applicationDirectory);
         var appHostSettingsPath = ReadArgumentValue(args, "--host-settings")
-            ?? Environment.GetEnvironmentVariable("CLOUDSHELL_HOST_SETTINGS")
+            ?? System.Environment.GetEnvironmentVariable("CLOUDSHELL_HOST_SETTINGS")
             ?? configuration?["CloudShell:Launcher:HostSettingsPath"]
             ?? TryResolveAppHostSettingsPath(applicationDirectory);
         var explicitDataDirectory = ReadArgumentValue(args, "--data-dir")
-            ?? Environment.GetEnvironmentVariable("CLOUDSHELL_DATA_DIR")
+            ?? System.Environment.GetEnvironmentVariable("CLOUDSHELL_DATA_DIR")
             ?? configuration?["CloudShell:Launcher:DataDirectory"];
         var stateDirectory = ResolvePath(
             ReadArgumentValue(args, "--state-dir")
-                ?? Environment.GetEnvironmentVariable("CLOUDSHELL_STATE_DIR")
+                ?? System.Environment.GetEnvironmentVariable("CLOUDSHELL_STATE_DIR")
                 ?? configuration?["CloudShell:Launcher:StateDirectory"]
                 ?? Path.Combine(
                     applicationDirectory is null
-                        ? Environment.CurrentDirectory
+                        ? System.Environment.CurrentDirectory
                         : Path.GetFullPath(Path.Combine(applicationDirectory, "..")),
                     ".cloudshell"),
             applicationDirectory);
         var controlPlaneUrl = new Uri(
             ReadArgumentValue(args, "--control-plane")
-                ?? Environment.GetEnvironmentVariable("CLOUDSHELL_CONTROL_PLANE_URL")
+                ?? System.Environment.GetEnvironmentVariable("CLOUDSHELL_CONTROL_PLANE_URL")
                 ?? configuration?["CloudShell:Launcher:ControlPlaneUrl"]
                 ?? "http://127.0.0.1:5104");
         var hostUrl = new Uri(
             ReadArgumentValue(args, "--url")
-                ?? Environment.GetEnvironmentVariable("CLOUDSHELL_HOST_URL")
+                ?? System.Environment.GetEnvironmentVariable("CLOUDSHELL_HOST_URL")
                 ?? configuration?["CloudShell:Launcher:HostUrl"]
                 ?? controlPlaneUrl.ToString());
 
@@ -94,7 +97,7 @@ public sealed record CloudShellHostLauncherOptions
         return new()
         {
             CliProjectPath = ReadArgumentValue(args, "--cli-project")
-                ?? Environment.GetEnvironmentVariable("CLOUDSHELL_CLI_PROJECT")
+                ?? System.Environment.GetEnvironmentVariable("CLOUDSHELL_CLI_PROJECT")
                 ?? configuration?["CloudShell:Launcher:CliProject"]
                 ?? TryResolveRepositoryPath(repositoryRoot, "CloudShell.Cli", "CloudShell.Cli.csproj"),
             TemplatePath = ResolveOptionalPath(ReadArgumentValue(args, "--template-path"), applicationDirectory),
@@ -104,7 +107,7 @@ public sealed record CloudShellHostLauncherOptions
             DataDirectory = dataDirectory,
             StartHost = HasArgument(args, "--start"),
             HostProjectPath = ReadArgumentValue(args, "--host-project")
-                ?? Environment.GetEnvironmentVariable("CLOUDSHELL_HOST_PROJECT")
+                ?? System.Environment.GetEnvironmentVariable("CLOUDSHELL_HOST_PROJECT")
                 ?? configuration?["CloudShell:Launcher:HostProject"]
                 ?? TryResolveRepositoryPath(
                     repositoryRoot,
@@ -113,10 +116,10 @@ public sealed record CloudShellHostLauncherOptions
             HostUrl = hostUrl,
             HostSettingsPath = ResolveOptionalPath(appHostSettingsPath, applicationDirectory),
             NoBuild = HasArgument(args, "--no-build"),
-            BearerToken = Environment.GetEnvironmentVariable("CLOUDSHELL_CONTROL_PLANE_TOKEN"),
+            BearerToken = System.Environment.GetEnvironmentVariable("CLOUDSHELL_CONTROL_PLANE_TOKEN"),
             WorkingDirectory = repositoryRoot
                 ?? applicationDirectory
-                ?? Environment.CurrentDirectory
+                ?? System.Environment.CurrentDirectory
         };
     }
 
@@ -161,7 +164,7 @@ public sealed record CloudShellHostLauncherOptions
             ? Path.GetFullPath(path)
             : Path.GetFullPath(
                 path,
-                applicationDirectory ?? Environment.CurrentDirectory);
+                applicationDirectory ?? System.Environment.CurrentDirectory);
 
     private static string? TryResolveAppHostSettingsPath(string? applicationDirectory)
     {
@@ -178,7 +181,7 @@ public sealed record CloudShellHostLauncherOptions
 
     private static string? TryFindRepositoryRoot(string? applicationDirectory)
     {
-        var directory = new DirectoryInfo(applicationDirectory ?? Environment.CurrentDirectory);
+        var directory = new DirectoryInfo(applicationDirectory ?? System.Environment.CurrentDirectory);
         while (directory is not null)
         {
             if (File.Exists(Path.Combine(directory.FullName, "CloudShell.slnx")))
@@ -311,6 +314,7 @@ public static class CloudShellHostLauncher
 
             var applyOptions = options with
             {
+                Environment = null,
                 ControlPlaneUrl = hostUrl,
                 HostUrl = null,
                 HostProjectPath = null,
@@ -367,6 +371,9 @@ public static class CloudShellHostLauncher
         ArgumentException.ThrowIfNullOrWhiteSpace(templatePath);
         ArgumentNullException.ThrowIfNull(options);
 
+        if (options.Environment is not null)
+            throw new InvalidOperationException("Launcher environment customization applies to foreground RunAsync/--run only. For apply/start, configure the destination host through hostsettings.json.");
+
         var arguments = new List<string>
         {
             "template",
@@ -422,6 +429,12 @@ public static class CloudShellHostLauncher
         arguments.Add(FormatUri(hostUrl)!);
         AddOption(arguments, "--CloudShell:DataDirectory", options.DataDirectory);
         AddOption(arguments, "--CloudShell:HostSettingsPath", options.HostSettingsPath);
+        if (options.Environment is { } environment)
+            foreach (var (key, value) in environment.ToConfiguration())
+            {
+                arguments.Add("--" + key);
+                arguments.Add(value ?? "");
+            }
         if (options.CloudShellTunnel is { } tunnel)
         {
             tunnel.Validate();
@@ -474,7 +487,7 @@ public static class CloudShellHostLauncher
         {
             FileName = command,
             WorkingDirectory = string.IsNullOrWhiteSpace(options.WorkingDirectory)
-                ? Environment.CurrentDirectory
+                ? System.Environment.CurrentDirectory
                 : options.WorkingDirectory,
             UseShellExecute = false,
             RedirectStandardInput = !options.InheritStandardInput

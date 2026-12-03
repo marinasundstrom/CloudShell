@@ -12,6 +12,33 @@ namespace CloudShell.AppHost.Launcher.Tests;
 public sealed class CloudShellDistributedApplicationTests
 {
     [Fact]
+    public void ForegroundHostReceivesEnvironmentConfigurationAsSeparateArguments()
+    {
+        var environment = new CloudShell.Configuration.CloudShellEnvironmentOptions { DisplayName = "Team local" };
+        environment.Theme.Light["topbar-background"] = "#164e63";
+        environment.Settings["team.documentation"] = "/docs/team guide";
+        var args = CloudShellHostLauncher.BuildHostRunArguments(new()
+        {
+            HostProjectPath = "/host/host.csproj", Environment = environment
+        }, new Uri("http://localhost:5000"));
+        var configuration = new ConfigurationBuilder().AddCommandLine(args.SkipWhile(value => value != "--").Skip(1).ToArray()).Build();
+        Assert.Equal("Team local", configuration["CloudShell:Environment:DisplayName"]);
+        Assert.Equal("#164e63", configuration["CloudShell:Environment:Theme:Light:topbar-background"]);
+        Assert.Equal("/docs/team guide", configuration["CloudShell:Environment:Settings:team.documentation"]);
+        Assert.Throws<InvalidOperationException>(() => CloudShellHostLauncher.BuildTemplateApplyArguments("resources.yaml", new() { Environment = environment }));
+    }
+
+    [Fact]
+    public void EnvironmentPresentationDoesNotLeakIntoResourceTemplates()
+    {
+        var builder = CloudShellDistributedApplication.CreateBuilder("example")
+            .ConfigureEnvironment(environment => environment.DisplayName = "Private team label");
+        var json = ResourceTemplateSerializer.SerializeTemplate(builder.BuildTemplate(), ResourceTemplateFormat.Json);
+        Assert.DoesNotContain("Private team label", json);
+        Assert.Throws<ArgumentException>(() => builder.ConfigureEnvironment(environment => environment.Theme.AccentColor = "invalid"));
+    }
+
+    [Fact]
     public void ForegroundHostReceivesExplicitTunnelChoices()
     {
         var args = CloudShellHostLauncher.BuildHostRunArguments(new()

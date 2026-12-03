@@ -39,8 +39,8 @@
     display: flex;
     flex-direction: column;
     border-right: 1px solid var(--cloudshell-stroke);
-    background: var(--cloudshell-surface);
-    color: var(--cloudshell-text);
+    background: var(--cloudshell-navigation-background, var(--cloudshell-surface));
+    color: var(--cloudshell-navigation-foreground, var(--cloudshell-text));
 }
 
 .shell.nav-collapsed .shell-sidebar,
@@ -64,6 +64,7 @@
 }
 
 .shell.nav-collapsed ::deep .brand-text,
+.shell.nav-collapsed ::deep .brand-logo,
 .shell.nav-collapsed ::deep .brand-mark,
 .shell.nav-collapsed ::deep .sidebar-footer-text,
 .shell.nav-collapsed ::deep .nav-group-title,
@@ -198,6 +199,7 @@
     }
 
     .shell.nav-collapsed ::deep .brand-text,
+    .shell.nav-collapsed ::deep .brand-logo,
     .shell.nav-collapsed ::deep .brand-mark {
         position: static;
         width: auto;
@@ -208,6 +210,11 @@
         clip: auto;
         white-space: normal;
         border: 0;
+    }
+
+    .shell.nav-collapsed ::deep .brand-logo {
+        width: 2.25rem;
+        height: 2.25rem;
     }
 
     .shell.nav-collapsed ::deep .nav-toggle.collapsed {

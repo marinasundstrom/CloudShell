@@ -1,37 +1,38 @@
 @rendermode InteractiveServer
+@inject IOptions<CloudShell.Configuration.CloudShellEnvironmentOptions> EnvironmentOptions
 @inject ICloudShellUserSettingsProvider Settings
 @inject IJSRuntime JSRuntime
 @inject IStringLocalizer<SharedResource> L
 
-<FluentDesignTheme @bind-Mode="Mode" StorageName="@StorageName" />
+<FluentDesignTheme CustomColor="@EnvironmentOptions.Value.Theme.AccentColor" @bind-Mode="Mode" StorageName="@StorageName" />
 
 @if (Expanded)
 {
     <FluentSelect TOption="string" Value="@Mode.ToString()" ValueChanged="ChangeSelectedMode"
-                  AriaLabel="@L["Color mode"]">
-        @foreach (var mode in ThemeModes)
+                  AriaLabel="@L["Color scheme"]">
+        @foreach (var mode in ColorSchemes)
         {
-            <FluentOption TOption="string" Value="@mode.ToString()">@GetThemeDisplayName(mode)</FluentOption>
+            <FluentOption TOption="string" Value="@mode.ToString()">@GetColorSchemeDisplayName(mode)</FluentOption>
         }
     </FluentSelect>
 }
 else
 {
-<div class="theme-selector">
-    <FluentMenuButton Class="theme-menu-button" UseMenuService="false" ButtonAppearance="Appearance.Stealth"
-                      ButtonStyle="padding: 0;" title="@GetThemeDisplayName(Mode)"
-                      aria-label="@L["Theme"]">
+<div class="color-scheme-selector">
+    <FluentMenuButton Class="color-scheme-menu-button" UseMenuService="false" ButtonAppearance="Appearance.Stealth"
+                      ButtonStyle="padding: 0;" title="@GetColorSchemeDisplayName(Mode)"
+                      aria-label="@L["Color scheme"]">
         <ButtonContent>
-            <FluentIcon Value="@GetThemeIcon(Mode)" Color="Color.Neutral" />
-            <span class="visually-hidden">@L["Theme"]</span>
+            <FluentIcon Value="@GetColorSchemeIcon(Mode)" Color="Color.Neutral" />
+            <span class="visually-hidden">@L["Color scheme"]</span>
         </ButtonContent>
         <ChildContent>
-            @foreach (var mode in ThemeModes)
+            @foreach (var mode in ColorSchemes)
             {
                 <FluentMenuItem @key="mode" OnClick="@(async () => await ChangeMode(mode))">
-                    <span class="theme-menu-item">
-                        <FluentIcon Value="@GetThemeIcon(mode)" Color="Color.Neutral" />
-                        <span>@GetThemeDisplayName(mode)</span>
+                    <span class="color-scheme-menu-item">
+                        <FluentIcon Value="@GetColorSchemeIcon(mode)" Color="Color.Neutral" />
+                        <span>@GetColorSchemeDisplayName(mode)</span>
                     </span>
                 </FluentMenuItem>
             }
@@ -47,7 +48,7 @@ else
 
     private const string StorageName = "cloudshell.theme";
 
-    private static readonly IReadOnlyList<DesignThemeModes> ThemeModes =
+    private static readonly IReadOnlyList<DesignThemeModes> ColorSchemes =
     [
         DesignThemeModes.System,
         DesignThemeModes.Light,
@@ -69,11 +70,11 @@ else
     {
         if (firstRender)
         {
-            await CacheThemeModeAsync();
+            await CacheColorSchemeAsync();
         }
     }
 
-    private string GetThemeDisplayName(DesignThemeModes mode) =>
+    private string GetColorSchemeDisplayName(DesignThemeModes mode) =>
         mode switch
         {
             DesignThemeModes.Light => L["Light"],
@@ -81,7 +82,7 @@ else
             _ => L["System"]
         };
 
-    private static Icon GetThemeIcon(DesignThemeModes mode) =>
+    private static Icon GetColorSchemeIcon(DesignThemeModes mode) =>
         mode switch
         {
             DesignThemeModes.Light => new Icons.Regular.Size20.WeatherSunny(),
@@ -93,12 +94,12 @@ else
     {
         Mode = mode;
         await Settings.SetSettingAsync(CloudShellUserSettingKeys.ThemeMode, mode.ToString());
-        await CacheThemeModeAsync();
+        await CacheColorSchemeAsync();
 
         StateHasChanged();
     }
 
-    private ValueTask CacheThemeModeAsync() =>
+    private ValueTask CacheColorSchemeAsync() =>
         JSRuntime.InvokeVoidAsync(
             "cloudShellTheme.setMode",
             StorageName,

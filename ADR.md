@@ -11,6 +11,19 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-03
 
+### ADR-20261203-006: Author development environment customization through host configuration
+
+Checked-in launchers may configure an environment display name, typed theme
+settings, trusted stylesheet/logo assets, and namespaced non-secret extension
+settings. The `CloudShell:Environment` configuration belongs to the UI host, not
+resource templates or personal preferences. Theme/branding is administrator-owned;
+users select only the Light, Dark, or System color scheme within that theme.
+The first implementation supports
+single-environment hosts without inventing tenant selection or identity.
+C# foreground launchers pass this configuration to the host they start; remote
+apply does not mutate branding. Future tenant inheritance must bind resolved
+presentation to the selected destination. See [Environment customization](docs/environment-customization.md).
+
 ### ADR-20261203-005: Keep application development shortcuts contextual and provider-owned
 
 Application endpoint views offer tunnel configuration only for endpoints without

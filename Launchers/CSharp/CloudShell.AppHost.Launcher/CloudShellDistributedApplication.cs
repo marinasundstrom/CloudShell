@@ -1,3 +1,4 @@
+using CloudShell.Configuration;
 using CloudShell.ResourceModel;
 using Microsoft.Extensions.Configuration;
 
@@ -13,6 +14,18 @@ public static class CloudShellDistributedApplication
 
 public sealed class CloudShellDistributedApplicationBuilder
 {
+    private CloudShellEnvironmentOptions? _environment;
+
+    public CloudShellDistributedApplicationBuilder ConfigureEnvironment(Action<CloudShellEnvironmentOptions> configure)
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+        var environment = _environment ?? new();
+        configure(environment);
+        environment.Validate();
+        _environment = environment;
+        return this;
+    }
+
     private readonly string[] _args;
     private CloudShellWebUiTunnelOptions? _cloudShellTunnel;
 
@@ -97,7 +110,7 @@ public sealed class CloudShellDistributedApplicationBuilder
         CancellationToken cancellationToken = default) =>
         CloudShellHostLauncher.ApplyAsync(
             BuildTemplate(options?.EnvironmentId, options?.Metadata),
-            options ?? new CloudShellHostLauncherOptions(),
+            (options ?? new CloudShellHostLauncherOptions()) with { Environment = options?.Environment ?? _environment },
             CreateSerializerOptions(),
             cancellationToken);
 
@@ -106,7 +119,7 @@ public sealed class CloudShellDistributedApplicationBuilder
         CancellationToken cancellationToken = default) =>
         CloudShellHostLauncher.RunAsync(
             BuildTemplate(options?.EnvironmentId, options?.Metadata),
-            (options ?? new CloudShellHostLauncherOptions()) with { CloudShellTunnel = options?.CloudShellTunnel ?? _cloudShellTunnel },
+            (options ?? new CloudShellHostLauncherOptions()) with { CloudShellTunnel = options?.CloudShellTunnel ?? _cloudShellTunnel, Environment = options?.Environment ?? _environment },
             CreateSerializerOptions(),
             cancellationToken);
 

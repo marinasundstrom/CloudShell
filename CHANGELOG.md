@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Added checked-in C# launcher and host environment configuration for administrator-owned branding, light/dark theme tokens, logos, trusted stylesheet overrides, and non-secret extension settings. Renamed user preference components to ColorSchemeSelector and AccountColorSchemeSelector, preserving saved Light/Dark/System choices, and added a customization guide covering supported tokens and CSS hooks.
+
 - Logs keeps a usable entry viewport on narrow screens, wraps its compact
   toggles, and stacks selected-entry details below the list instead of squeezing
   both into a fixed-height panel. Its heading now identifies the Telemetry area.

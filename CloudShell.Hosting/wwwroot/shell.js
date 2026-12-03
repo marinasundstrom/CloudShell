@@ -145,7 +145,7 @@
 
     function initializeAccountSelectors() {
         initializeAccountLanguageSelectors();
-        initializeAccountThemeSelectors();
+        initializeAccountColorSchemeSelectors();
     }
 
     function initializeAccountLanguageSelectors() {
@@ -171,8 +171,8 @@
         });
     }
 
-    function initializeAccountThemeSelectors() {
-        document.querySelectorAll("[data-cloudshell-theme-select]").forEach(function (select) {
+    function initializeAccountColorSchemeSelectors() {
+        document.querySelectorAll("[data-cloudshell-color-scheme-select]").forEach(function (select) {
             if (select.dataset.cloudshellInitialized === "true") {
                 return;
             }

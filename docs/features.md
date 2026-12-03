@@ -125,3 +125,5 @@ Use these terms when summarizing feature and proposal state:
   exposure, provider runtime, launcher authoring, and explicit discovery selection.
 
 - [Application development loop](resources/application-development-loop.md): contextual tunnel setup, Rebuild, and Rebuild and restart.
+
+Environment theme and branding configuration: [Environment customization](environment-customization.md).

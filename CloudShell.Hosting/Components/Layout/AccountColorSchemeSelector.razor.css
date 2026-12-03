@@ -1,4 +1,4 @@
-.theme-selector {
+.color-scheme-selector {
     display: inline-flex;
     align-items: center;
     gap: .45rem;
@@ -7,7 +7,7 @@
     font-weight: 650;
 }
 
-.theme-icon {
+.color-scheme-icon {
     width: 1.15rem;
     height: 1.15rem;
     display: inline-grid;
@@ -15,11 +15,11 @@
     flex: 0 0 1.15rem;
 }
 
-.theme-icon svg {
+.color-scheme-icon svg {
     width: 100%;
     height: 100%;
 }
 
-fluent-select.theme-select {
+fluent-select.color-scheme-select {
     min-width: 7.5rem;
 }

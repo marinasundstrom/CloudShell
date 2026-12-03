@@ -14,6 +14,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\CloudShell.Configuration\CloudShell.Configuration.csproj" />
     <ProjectReference Include="..\CloudShell.Abstractions\CloudShell.Abstractions.csproj" />
     <ProjectReference Include="..\CloudShell.Components\CloudShell.Components.csproj" />
     <ProjectReference Include="..\CoreShell\CoreShell.csproj" />

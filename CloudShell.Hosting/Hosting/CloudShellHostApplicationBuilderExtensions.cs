@@ -1,3 +1,4 @@
+using CloudShell.Configuration;
 using CloudShell.Abstractions.Authentication;
 using CloudShell.Abstractions.Authorization;
 using CloudShell.Abstractions.Hosting;
@@ -24,6 +25,17 @@ namespace CloudShell.Hosting;
 
 public static class CloudShellHostApplicationBuilderExtensions
 {
+    /// <summary>Adds checked-in, non-secret settings for this UI host's environment.</summary>
+    public static WebApplicationBuilder ConfigureCloudShellEnvironment(this WebApplicationBuilder builder,
+        Action<CloudShellEnvironmentOptions> configure)
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+        var options = new CloudShellEnvironmentOptions();
+        configure(options);
+        builder.Configuration.AddInMemoryCollection(options.ToConfiguration());
+        return builder;
+    }
+
     public static ICloudShellBuilder AddCloudShellUi(
         this WebApplicationBuilder builder,
         Action<ICloudShellBuilder> configure)
@@ -73,8 +85,18 @@ public static class CloudShellHostApplicationBuilderExtensions
 
         builder.Services.AddLocalization(options => options.ResourcesPath = "Resources");
         builder.Services.AddFluentUIComponents();
+        builder.Services.AddOptions<CloudShellEnvironmentOptions>()
+            .Bind(builder.Configuration.GetSection(CloudShellEnvironmentOptions.SectionName))
+            .Validate(options => { options.Validate(); return true; })
+            .ValidateOnStart();
         builder.Services.Configure<CloudShellDisplayOptions>(
             builder.Configuration.GetSection(CloudShellDisplayOptions.SectionName));
+        builder.Services.AddOptions<CloudShellDisplayOptions>()
+            .PostConfigure<Microsoft.Extensions.Options.IOptions<CloudShellEnvironmentOptions>>((display, environment) =>
+            {
+                display.ApplicationName = environment.Value.Theme.ApplicationName ?? display.ApplicationName;
+                display.EnvironmentName = environment.Value.DisplayName ?? display.EnvironmentName;
+            });
         builder.Services.Configure<ResourceManagerUiOptions>(
             builder.Configuration.GetSection(ResourceManagerUiOptions.SectionName));
         builder.Services.Configure<MetricVisualizationOptions>(

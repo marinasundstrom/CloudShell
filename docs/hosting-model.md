@@ -830,3 +830,10 @@ URL lifetime, and restricted/public tunnel access. The C# foreground launcher al
 provides `WithCloudShellTunnel(...)`. No public exposure is enabled by default.
 See [Development tunnels](resources/development-tunnels.md#tunneling-cloudshell-itself)
 for custom-host registration, proxy handling, callback configuration, and limitations.
+
+## Environment customization
+
+Checked-in launcher and UI-host settings can configure environment presentation
+and non-secret extension settings under `CloudShell:Environment`. See the
+[customization guide](environment-customization.md) for C# builder examples,
+color tokens, logos, custom CSS, compatibility, and current limits.

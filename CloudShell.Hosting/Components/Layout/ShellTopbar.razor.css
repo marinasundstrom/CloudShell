@@ -9,8 +9,13 @@
     min-height: 3.9rem;
     padding: .7rem 1.2rem;
     border-bottom: 1px solid var(--cloudshell-stroke);
-    background: color-mix(in srgb, var(--cloudshell-surface) 92%, transparent);
+    background: var(--cloudshell-topbar-background, color-mix(in srgb, var(--cloudshell-surface) 92%, transparent));
+    color: var(--cloudshell-topbar-foreground, var(--cloudshell-text));
     backdrop-filter: blur(10px);
+}
+
+.environment-picker .eyebrow {
+    color: var(--cloudshell-topbar-foreground, var(--cloudshell-text-muted));
 }
 
 .environment-picker strong {

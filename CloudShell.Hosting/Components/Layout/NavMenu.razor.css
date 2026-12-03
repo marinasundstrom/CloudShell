@@ -1,10 +1,14 @@
 .brand {
+    background: var(--cloudshell-topbar-background, transparent);
+    color: var(--cloudshell-topbar-foreground, inherit);
     display: flex;
     gap: .7rem;
     align-items: center;
     padding: 1rem;
     border-bottom: 1px solid var(--cloudshell-stroke);
 }
+
+.brand-logo { width: 2.25rem; height: 2.25rem; object-fit: contain; flex-shrink: 0; }
 
 .brand-mark {
     width: 2.25rem;
@@ -23,7 +27,7 @@
 }
 
 .brand-subtitle {
-    color: var(--cloudshell-text-subtle);
+    color: var(--cloudshell-topbar-foreground, var(--cloudshell-text-subtle));
     font-size: .76rem;
 }
 
