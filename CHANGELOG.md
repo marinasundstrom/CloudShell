@@ -24,6 +24,11 @@ link to ADR entries when a change depends on a recorded decision.
   public URLs and a traffic inspector link. Standard HTTPS forwarding is preferred;
   inspector and credential-bearing URLs are excluded.
 
+- SQL Server database views distinguish pending lookups from unavailable resources,
+  retain existing rows during refresh, and report recoverable inventory failures
+  without presenting them as empty results. Older responses cannot replace a
+  newer resource selection.
+
 - Event Broker stream tables keep headings intact on narrow screens while
   allowing long stream names to wrap within their column.
 

@@ -1,8 +1,20 @@
 @using System.Globalization
+@using Microsoft.Extensions.Logging
 @using CloudShell.Hosting.ResourceManager
 @inject IResourceManager ResourceManager
+@inject ILogger<SqlServerDatabases> Logger
 
-@if (Server is null)
+@if (IsLoading && Server is null)
+{
+    <div role="status">Loading databases…</div>
+}
+else if (Error is not null && Server is null)
+{
+    <EmptyState Title="Unable to load databases" Message="@Error">
+        <FluentButton OnClick="RefreshDatabasesAsync">Retry</FluentButton>
+    </EmptyState>
+}
+else if (Server is null)
 {
     <EmptyState Title="SQL Server is unavailable"
                 Message="The resource may have been removed or is no longer visible." />
@@ -24,17 +36,21 @@ else
         </FluentButton>
     </Actions>
     <ChildContent>
-    @if (IsLoading)
+    @if (Error is not null)
+    {
+        <p role="alert">@Error @(DatabaseRows.Count > 0 ? "Showing previously loaded databases." : null)</p>
+    }
+    @if (IsLoading && DatabaseRows.Count == 0)
     {
         <EmptyState Title="Loading databases"
                     Message="CloudShell is loading databases attached to this SQL Server resource." />
     }
-    else if (DatabaseRows.Count == 0)
+    else if (DatabaseRows.Count == 0 && Error is null)
     {
         <EmptyState Title="No databases"
                     Message="No databases are attached to this SQL Server resource." />
     }
-    else
+    else if (DatabaseRows.Count > 0)
     {
         <ResourceTable AriaLabel="SQL Server databases">
             <thead>
@@ -77,47 +93,68 @@ else
     private Resource? Server { get; set; }
     private IReadOnlyList<SqlDatabaseRow> DatabaseRows { get; set; } = [];
     private bool IsLoading { get; set; }
+    private string? Error { get; set; }
+    private string? LoadingResourceId;
+    private int LoadVersion;
 
     protected override Task OnParametersSetAsync() => RefreshDatabasesAsync();
 
     private async Task RefreshDatabasesAsync()
     {
-        if (IsLoading)
+        var version = ++LoadVersion;
+        var resourceId = ResourceId;
+        if (!string.Equals(LoadingResourceId, resourceId, StringComparison.Ordinal))
         {
-            return;
+            Server = null;
+            DatabaseRows = [];
+            LoadingResourceId = resourceId;
         }
 
         IsLoading = true;
+        Error = null;
         try
         {
-            Server = string.IsNullOrWhiteSpace(ResourceId)
+            var server = string.IsNullOrWhiteSpace(resourceId)
                 ? null
-                : await ResourceManager.GetResourceAsync(ResourceId);
-
-            if (Server is null ||
-                !BuiltInProviderResourceUiTypes.IsSqlServer(Server.EffectiveTypeId))
+                : await ResourceManager.GetResourceAsync(resourceId);
+            IReadOnlyList<SqlDatabaseRow> rows = [];
+            if (server is not null && BuiltInProviderResourceUiTypes.IsSqlServer(server.EffectiveTypeId))
             {
-                DatabaseRows = [];
-                return;
+                var childDatabases = await ResourceManager.ListResourceChildrenAsync(server.Id);
+                var visibleDatabases = await ResourceManager.ListResourcesAsync(
+                    new ResourceQuery(ResourceType: SqlDatabaseResourceTypeProvider.ResourceTypeId.ToString()));
+
+                rows = childDatabases
+                    .Concat(visibleDatabases)
+                    .Where(resource => BuiltInProviderResourceUiTypes.IsSqlDatabase(resource.EffectiveTypeId))
+                    .Where(resource => SqlServerDatabaseInventory.BelongsTo(resource, server.Id))
+                    .GroupBy(resource => resource.Id, StringComparer.OrdinalIgnoreCase)
+                    .Select(group => CreateRow(group.First()))
+                    .OrderBy(row => row.Label, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(row => row.QualifiedLabel, StringComparer.OrdinalIgnoreCase)
+                    .ToArray();
             }
 
-            var childDatabases = await ResourceManager.ListResourceChildrenAsync(Server.Id);
-            var visibleDatabases = await ResourceManager.ListResourcesAsync(
-                new ResourceQuery(ResourceType: SqlDatabaseResourceTypeProvider.ResourceTypeId.ToString()));
-
-            DatabaseRows = childDatabases
-                .Concat(visibleDatabases)
-            .Where(resource => BuiltInProviderResourceUiTypes.IsSqlDatabase(resource.EffectiveTypeId))
-            .Where(resource => SqlServerDatabaseInventory.BelongsTo(resource, Server.Id))
-            .GroupBy(resource => resource.Id, StringComparer.OrdinalIgnoreCase)
-            .Select(group => CreateRow(group.First()))
-            .OrderBy(row => row.Label, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(row => row.QualifiedLabel, StringComparer.OrdinalIgnoreCase)
-            .ToArray();
+            if (version == LoadVersion)
+            {
+                Server = server;
+                DatabaseRows = rows;
+            }
+        }
+        catch (Exception exception)
+        {
+            if (version == LoadVersion)
+            {
+                Error = "CloudShell could not load the database inventory. Try refreshing again.";
+                Logger.LogWarning(exception, "Unable to load SQL Server database inventory.");
+            }
         }
         finally
         {
-            IsLoading = false;
+            if (version == LoadVersion)
+            {
+                IsLoading = false;
+            }
         }
     }
 
