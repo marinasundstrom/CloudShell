@@ -1,10 +1,22 @@
 @using System.Text.Json
+@using Microsoft.Extensions.Logging
 @using CloudShell.ResourceModel
 @inject IResourceManager ResourceManager
+@inject ILogger<DeviceRegistryEnrollmentProfiles> Logger
 
 <ProviderStyles />
 
-@if (Resource is null)
+@if (Loading)
+{
+    <div role="status">Loading enrollment profiles…</div>
+}
+else if (LoadFailed)
+{
+    <EmptyState Title="Unable to load enrollment profiles" Message="Try loading this view again.">
+        <FluentButton OnClick="LoadAsync">Retry</FluentButton>
+    </EmptyState>
+}
+else if (Resource is null)
 {
     <EmptyState Title="Device Registry is unavailable"
                 Message="The resource may have been removed or is no longer visible." />
@@ -15,7 +27,24 @@ else
         <ResourcePanel Title="Enrollment policy" Description="@GetPolicySummary()" Embedded="true">
             <ResourceDetails>
                 <dt>Trusted certificates</dt>
-                <dd>@RenderValues(GetTrustedCertificates(TrustedCertificates))</dd>
+                <dd>
+                    @if (TrustedCertificates.Count == 0)
+                    {
+                        <span>None</span>
+                    }
+                    else
+                    {
+                        <ul class="enrollment-values">
+                            @foreach (var certificate in TrustedCertificates)
+                            {
+                                <li class="enrollment-reference">
+                                    <FluentAnchor Appearance="Appearance.Hypertext" Href="@ResourceUrl(certificate.VaultResourceId)">@GetResourceLabel(certificate.VaultResourceId)</FluentAnchor>
+                                    <span class="reference-detail">@certificate.Name@(string.IsNullOrWhiteSpace(certificate.Version) ? null : $" @{certificate.Version}")</span>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </dd>
                 <dt>Allowed subject prefixes</dt>
                 <dd>@RenderValues(AllowedSubjectPrefixes)</dd>
                 <dt>Required claims</dt>
@@ -45,7 +74,24 @@ else
                                 <dt>Required claims</dt>
                                 <dd>@RenderValues(GetRequiredClaims(profile.Policy.RequiredClaims))</dd>
                                 <dt>Grants</dt>
-                                <dd>@RenderValues(GetGrants(profile.PermissionGrants))</dd>
+                                <dd>
+                                    @if (profile.PermissionGrants.Count == 0)
+                                    {
+                                        <span>None</span>
+                                    }
+                                    else
+                                    {
+                                        <ul class="enrollment-values">
+                                            @foreach (var grant in profile.PermissionGrants)
+                                            {
+                                                <li class="enrollment-reference">
+                                                    <FluentAnchor Appearance="Appearance.Hypertext" Href="@ResourceUrl(grant.TargetResourceId)">@GetResourceLabel(grant.TargetResourceId)</FluentAnchor>
+                                                    <span class="reference-detail">@grant.Permission</span>
+                                                </li>
+                                            }
+                                        </ul>
+                                    }
+                                </dd>
                             </ResourceDetails>
                         </section>
                     }
@@ -82,22 +128,54 @@ else
         GetAttributeValues<DeviceEnrollmentRequiredClaim>(
             DeviceRegistryResourceTypeProvider.Attributes.RequiredClaims);
 
-    protected override async Task OnParametersSetAsync()
+    private bool Loading = true;
+    private bool LoadFailed;
+    private int LoadVersion;
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
     {
+        var version = ++LoadVersion;
+        Loading = true;
+        LoadFailed = false;
         Resource = null;
         ResourcesById = new Dictionary<string, CloudShell.Abstractions.ResourceManager.Resource>(StringComparer.OrdinalIgnoreCase);
-        if (string.IsNullOrWhiteSpace(ResourceId))
+        try
         {
-            return;
-        }
+            if (string.IsNullOrWhiteSpace(ResourceId))
+            {
+                return;
+            }
 
-        Resource = await ResourceManager.GetResourceAsync(ResourceId);
-        if (Resource is not null)
+            var resource = await ResourceManager.GetResourceAsync(ResourceId);
+            var resources = resource is null ? [] : await ResourceManager.ListResourcesAsync();
+            if (version != LoadVersion)
+            {
+                return;
+            }
+
+            Resource = resource;
+            ResourcesById = resources.ToDictionary(item => item.Id, StringComparer.OrdinalIgnoreCase);
+        }
+        catch (Exception exception)
         {
-            ResourcesById = (await ResourceManager.ListResourcesAsync())
-                .ToDictionary(resource => resource.Id, StringComparer.OrdinalIgnoreCase);
+            if (version == LoadVersion)
+            {
+                LoadFailed = true;
+                Logger.LogWarning(exception, "Unable to load device enrollment profiles.");
+            }
+        }
+        finally
+        {
+            if (version == LoadVersion)
+            {
+                Loading = false;
+            }
         }
     }
+
+    private static string ResourceUrl(string resourceId) => $"/resources/{Uri.EscapeDataString(resourceId)}";
 
     private string GetPolicySummary()
     {
@@ -134,20 +212,6 @@ else
 
     private static IEnumerable<string> GetRequiredClaims(IReadOnlyList<DeviceEnrollmentRequiredClaim> claims) =>
         claims.Select(claim => $"{claim.Name}={claim.Value}");
-
-    private IEnumerable<string> GetGrants(IReadOnlyList<DeviceEnrollmentPermissionGrant> grants) =>
-        grants.Select(grant => $"{GetResourceLabel(grant.TargetResourceId)}: {grant.Permission}");
-
-    private IEnumerable<string> GetTrustedCertificates(IReadOnlyList<ResourceCertificateReference> certificates) =>
-        certificates.Select(FormatTrustedCertificate);
-
-    private string FormatTrustedCertificate(ResourceCertificateReference certificate)
-    {
-        var label = $"{GetResourceLabel(certificate.VaultResourceId)}/{certificate.Name}";
-        return string.IsNullOrWhiteSpace(certificate.Version)
-            ? label
-            : $"{label}@{certificate.Version}";
-    }
 
     private string GetResourceLabel(string resourceId) =>
         ResourcesById.TryGetValue(resourceId, out var resource)

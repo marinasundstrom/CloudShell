@@ -41,3 +41,11 @@
     margin: 0;
     list-style: none;
 }
+
+.enrollment-reference { display: grid; gap: .15rem; min-width: 0; }
+.enrollment-reference ::deep a,
+.enrollment-reference ::deep fluent-anchor::part(control) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.reference-detail { color: var(--cloudshell-text-muted); overflow-wrap: anywhere; }

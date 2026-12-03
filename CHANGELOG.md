@@ -24,6 +24,10 @@ link to ADR entries when a change depends on a recorded decision.
   public URLs and a traffic inspector link. Standard HTTPS forwarding is preferred;
   inspector and credential-bearing URLs are excluded.
 
+- Device Registry enrollment profiles now link to certificate vaults and grant
+  target resources, with permission identifiers on separate wrapping lines.
+  Loading and retryable failures are distinguished from unavailable resources.
+
 - Moved density to Quick settings with explicit desktop/touch guidance.
   Compact tightens the main navigation while Comfortable retains its prior layout.
   Comfortable increases resource-list rows, panel and table spacing, and command/input
