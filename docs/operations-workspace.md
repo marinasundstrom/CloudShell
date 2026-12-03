@@ -31,7 +31,10 @@ use pane-local Save commands rather than the configuration Apply workflow.
 
 Compact density is the default; Comfortable is a persisted user preference.
 Inventory search filters the list without changing the selected resource or
-signal scope. Display preferences can hide a resource from the list without
+signal scope. Active search and filter criteria remain visible as individually
+removable summaries when the filter area is closed, in both the full inventory
+and compact side list. Empty search results offer a direct Clear filters action.
+Display preferences can hide a resource from the list without
 blocking its authorized detail links; a directly selected hidden resource stays
 in its dashboard relationship diagram and is labeled as outside the list filter. The list and content scroll independently. On narrow screens,
 Resources toggles the inventory drawer; the selected scope remains labeled.

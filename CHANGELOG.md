@@ -10,6 +10,11 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Kept active resource filters visible and individually removable in the full
+  inventory and compact side list, including when the filter area is closed.
+  Empty results now explain how to recover and provide a direct Clear filters
+  action; whitespace-only searches do not count as active filters.
+
 - Added default container naming for SQL Server runtime mappings that omit an
   explicit name. Start, stop, and restart discover and verify owned containers
   across handler recreation and resource renames. Explicit mappings and unmapped

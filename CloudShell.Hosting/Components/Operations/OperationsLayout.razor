@@ -87,7 +87,19 @@
                     @foreach (var group in Groups.Values.DistinctBy(g => g.Id).OrderBy(g => g.Name)) { <FluentOption Value="@group.Id">@group.Name</FluentOption> }
                 </FluentSelect>
                 </div>
-                <FluentButton OnClick="() => { Filter = StateFilter = TypeFilter = ProviderFilter = GroupFilter = string.Empty; }">Clear filters</FluentButton>
+                <FluentButton OnClick="ClearFilters" Disabled="@(ActiveFilterCount == 0)">Clear filters</FluentButton>
+            </div>
+        }
+        @if (ActiveFilterCount > 0)
+        {
+            <div class="inventory-active-filters" role="group" aria-label="@L["Active resource filters"]">
+                @foreach (var activeFilter in ActiveFilters)
+                {
+                    <FluentButton @key="activeFilter.Key" Appearance="Appearance.Stealth" Class="inventory-filter-chip"
+                                  IconEnd="@(new Icons.Regular.Size12.Dismiss().WithColor("currentColor"))"
+                                  Title="@L["Remove filter: {0}", activeFilter.Label]" aria-label="@L["Remove filter: {0}", activeFilter.Label]"
+                                  OnClick="() => activeFilter.Clear()"><span>@activeFilter.Label</span></FluentButton>
+                }
             </div>
         }
         <FluentAnchor Class="@(ResourceId is null ? "inventory-all active" : "inventory-all")" Href="@ScopeHref(null)" Appearance="Appearance.Stealth" aria-current="@(ResourceId is null ? "page" : null)" IconStart="@(new Icons.Regular.Size20.AppsList().WithColor("currentColor"))">@L["All resources"] <span class="resource-child-count">@Resources.Count</span></FluentAnchor>
@@ -158,7 +170,12 @@
             }
             else if (!Loading && InventorySections.All(section => section.Rows.Count == 0))
             {
-                <p>@L["No matching resources"]</p>
+                <div class="inventory-empty" role="status">
+                    <strong>@L["No matching resources"]</strong>
+                    <p>@L["Try a different search or clear the filters to see your resources."]</p>
+                    <FluentButton Appearance="Appearance.Stealth" OnClick="ClearFilters"
+                                  IconStart="@(new Icons.Regular.Size16.Dismiss().WithColor("currentColor"))">@L["Clear filters"]</FluentButton>
+                </div>
             }
         </div>
         <div class="inventory-footer">
@@ -390,8 +407,20 @@
     private string Grouping = "hierarchy";
     private IReadOnlyDictionary<string, ResourceGroup> Groups = ResourceManagerUiAccess.EmptyGroupLookup;
     private bool FiltersOpen, MetadataOpen, MetadataInitialized;
-    private int ActiveFilterCount => new[] { StateFilter, TypeFilter, ProviderFilter, GroupFilter }.Count(value => value.Length > 0) + (Filter.Length > 0 ? 1 : 0);
+    private int ActiveFilterCount => new[] { StateFilter, TypeFilter, ProviderFilter, GroupFilter }.Count(value => value.Length > 0) + (!string.IsNullOrWhiteSpace(Filter) ? 1 : 0);
     private string StateFilter = "", TypeFilter = "", ProviderFilter = "", GroupFilter = "";
+    private void ClearFilters() => Filter = StateFilter = TypeFilter = ProviderFilter = GroupFilter = string.Empty;
+    private IEnumerable<(string Key, string Label, Action Clear)> ActiveFilters
+    {
+        get
+        {
+            if (!string.IsNullOrWhiteSpace(Filter)) yield return ("search", L["Search: {0}", Filter.Trim()].Value, () => Filter = "");
+            if (StateFilter.Length > 0) yield return ("state", L["State: {0}", StateFilter].Value, () => StateFilter = "");
+            if (TypeFilter.Length > 0) yield return ("type", L["Type: {0}", Resources.FirstOrDefault(r => r.EffectiveTypeId == TypeFilter) is { } resource ? ResourceTypeLabel(resource) : TypeFilter].Value, () => TypeFilter = "");
+            if (ProviderFilter.Length > 0) yield return ("provider", L["Provider: {0}", ProviderFilter].Value, () => ProviderFilter = "");
+            if (GroupFilter.Length > 0) yield return ("group", L["Group: {0}", GroupFilter == "__ungrouped" ? L["Ungrouped"].Value : Groups.Values.FirstOrDefault(g => g.Id == GroupFilter)?.Name ?? GroupFilter].Value, () => GroupFilter = "");
+        }
+    }
     private IReadOnlyList<Resource> FilteredResources => Resources.Where(r =>
         (StateFilter.Length == 0 || (r.State ?? ResourceState.Unknown).ToString() == StateFilter) &&
         (TypeFilter.Length == 0 || r.EffectiveTypeId == TypeFilter) &&
