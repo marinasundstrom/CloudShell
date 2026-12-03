@@ -10,6 +10,11 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Resource workspace loading, failed refreshes, and empty inventories now have
+  distinct messages. Initial loading no longer suggests that a resource was
+  removed, and refresh failures direct users to retry rather than reporting
+  an empty resource list.
+
 - Resource detail navigation now shows a loading status until its initial resource
   and view lookup completes, avoiding a flash of Configuration controls and a
   false resource-not-found message when opening operational panels.

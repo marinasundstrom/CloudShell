@@ -172,7 +172,20 @@
                 </div>
             }
             }
-            @if (!Loading && Resources.Count == 0)
+            @if (Loading && Resources.Count == 0)
+            {
+                <p role="status">@L["Loading resources…"]</p>
+            }
+            else if (InventoryRefreshFailed && Resources.Count == 0)
+            {
+                <div class="inventory-empty" role="status">
+                    <strong>@L["Resources could not be loaded"]</strong>
+                    <p>@L["Retry with Refresh to load the resource list."]</p>
+                    <FluentButton Appearance="Appearance.Neutral" OnClick="RefreshAsync" Disabled="@Refreshing"
+                                  IconStart="@(new Icons.Regular.Size16.ArrowSync())">@L["Refresh"]</FluentButton>
+                </div>
+            }
+            else if (!Loading && Resources.Count == 0)
             {
                 <p>@L["No visible resources"]</p>
             }
@@ -245,7 +258,20 @@
             @if (InventoryOnly) { }
             else if (ResourceId is not null && Selected is null)
             {
-                <EmptyState Title="@L[Loading ? "Loading resource" : "Resource unavailable"].Value" Message="@L["The resource may have been removed or is not visible to your identity."].Value" />
+                @if (Loading)
+                {
+                    <div role="status">@L["Loading resource…"]</div>
+                }
+                else if (InventoryRefreshFailed)
+                {
+                    <EmptyState Title="@L["Resource could not be loaded"].Value"
+                                Message="@L["Retry with Refresh to load this resource."].Value" />
+                }
+                else
+                {
+                    <EmptyState Title="@L["Resource unavailable"].Value"
+                                Message="@L["The resource may have been removed or is not visible to your identity."].Value" />
+                }
             }
             else if (CustomPaneId is not null)
             {
@@ -375,6 +401,7 @@
         }
     }
     private bool Loading = true;
+    private bool InventoryRefreshFailed;
     private bool Comfortable;
     private bool ShowResources;
     private bool InventoryHidden;
@@ -563,12 +590,14 @@
                 : await ResourceManager.GetResourceOperationCapabilitiesAsync(Resources.Select(r => r.Id).ToArray(), Lifetime.Token);
             await RefreshFailuresAsync();
             UpdatedAt = DateTimeOffset.Now;
+            InventoryRefreshFailed = false;
             Error = null;
         }
         catch (OperationCanceledException) when (Lifetime.IsCancellationRequested) { }
         catch (Exception ex)
         {
             Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(Logger, ex, "Could not refresh operations inventory");
+            InventoryRefreshFailed = true;
             Error = "Resource refresh failed. Information may be stale; retry with Refresh.";
         }
         finally { Loading = false; Refreshing = false; }
