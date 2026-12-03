@@ -154,8 +154,9 @@ test("builds a resource template with JavaScript app and configuration store", (
         typeId: "secrets.vault",
         providerId: "secrets-vault"
       }
-    ],
-    environmentVariables: {
+    ]
+  });
+  assert.deepEqual(frontend.environmentVariables, {
       CLOUDSHELL_SETTINGS_ENDPOINT: {
         value: "http://localhost:5101/api/configuration/stores/configuration.store%3Atypescript-settings/settings"
       },
@@ -171,7 +172,6 @@ test("builds a resource template with JavaScript app and configuration store", (
           name: "Sample--ApiKey"
         }
       }
-    }
   });
   assert.deepEqual(frontend.endpoints, [
     {

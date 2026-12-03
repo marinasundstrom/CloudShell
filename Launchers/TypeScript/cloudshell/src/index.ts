@@ -977,7 +977,7 @@ export class JavaScriptAppResourceBuilder extends ResourceBuilder {
     this.environmentVariables[name.trim()] = typeof value === "string"
       ? { value }
       : pruneUndefined(value);
-    return this.withAttribute("project.environmentVariables", this.environmentVariables);
+    return this.withAttribute("environmentVariables", this.environmentVariables);
   }
 
   public withReference(
@@ -1143,7 +1143,7 @@ export class JavaAppResourceBuilder extends ResourceBuilder {
     this.environmentVariables[name.trim()] = typeof value === "string"
       ? { value }
       : pruneUndefined(value);
-    return this.withAttribute("project.environmentVariables", this.environmentVariables);
+    return this.withAttribute("environmentVariables", this.environmentVariables);
   }
 
   public withReference(

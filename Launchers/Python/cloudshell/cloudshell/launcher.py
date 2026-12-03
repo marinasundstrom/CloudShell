@@ -685,12 +685,13 @@ class ProjectApplicationResource(ResourceBuilder):
             {
                 "path": self.project_path,
                 "serviceDiscoveryName": self.service_discovery_name,
-                "environmentVariables": self.environment_variables,
                 "references": self.references,
             }
         )
         if project:
             document["project"] = project
+        if self.environment_variables:
+            document["environmentVariables"] = self.environment_variables
         if self.endpoints:
             document["endpoints"] = self.endpoints
         if self.container is not None:
@@ -767,12 +768,13 @@ class JavaScriptAppResource(ProjectApplicationResource):
             {
                 "path": self.project_path,
                 "serviceDiscoveryName": self.service_discovery_name,
-                "environmentVariables": self.environment_variables,
                 "references": self.references,
             }
         )
         if project:
             document["project"] = project
+        if self.environment_variables:
+            document["environmentVariables"] = self.environment_variables
         if self.endpoints:
             document["endpoints"] = self.endpoints
         if self.container is not None:

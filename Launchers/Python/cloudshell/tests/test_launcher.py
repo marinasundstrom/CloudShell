@@ -80,16 +80,16 @@ class CloudShellPythonLauncherTests(unittest.TestCase):
         self.assertEqual("api", api["project"]["serviceDiscoveryName"])
         self.assertEqual(
             {"value": "5188"},
-            api["project"]["environmentVariables"]["PORT"],
+            api["environmentVariables"]["PORT"],
         )
         self.assertEqual(
             "configuration.store:settings",
-            api["project"]["environmentVariables"]["Sample__Message"]
+            api["environmentVariables"]["Sample__Message"]
             ["configurationSettingRef"]["storeResourceId"],
         )
         self.assertEqual(
             "secrets.vault:vault",
-            api["project"]["environmentVariables"]["Sample__ApiKey"]
+            api["environmentVariables"]["Sample__ApiKey"]
             ["secretRef"]["vaultResourceId"],
         )
         self.assertEqual("required", api["attributes"]["identity.kind"])
