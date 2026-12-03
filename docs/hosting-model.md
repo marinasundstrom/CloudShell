@@ -820,3 +820,13 @@ that Control Plane.
 See [Programmatic resources](programmatic-resources.md) for the declaration API.
 
 UI status-page re-execution excludes `/api` paths. API errors preserve their original status and response body; they are not routed through a Razor error page.
+
+### Remote access to the local CloudShell host
+
+The local development distribution registers an authenticated, bound loopback WebUI
+endpoint as a tunnel target after startup. Resource Manager can expose it on demand.
+`DevTunnels:CloudShell` host settings select startup activation, temporary/reserved
+URL lifetime, and restricted/public tunnel access. The C# foreground launcher also
+provides `WithCloudShellTunnel(...)`. No public exposure is enabled by default.
+See [Development tunnels](resources/development-tunnels.md#tunneling-cloudshell-itself)
+for custom-host registration, proxy handling, callback configuration, and limitations.

@@ -12,6 +12,20 @@ namespace CloudShell.AppHost.Launcher.Tests;
 public sealed class CloudShellDistributedApplicationTests
 {
     [Fact]
+    public void ForegroundHostReceivesExplicitTunnelChoices()
+    {
+        var args = CloudShellHostLauncher.BuildHostRunArguments(new()
+        {
+            HostProjectPath = "/host/host.csproj",
+            CloudShellTunnel = new("reserved", "my-shell.euw", "restricted")
+        }, new Uri("http://localhost:5000"));
+        Assert.Contains("--DevTunnels:CloudShell:Enabled", args);
+        Assert.Contains("my-shell.euw", args);
+        Assert.Contains("restricted", args);
+        Assert.Throws<ArgumentException>(() => new CloudShellWebUiTunnelOptions("reserved").Validate());
+    }
+
+    [Fact]
     public void BuildTemplate_MatchesDevelopmentTunnelParityFixture()
     {
         var app = CloudShellDistributedApplication.CreateBuilder("tunnel-parity");

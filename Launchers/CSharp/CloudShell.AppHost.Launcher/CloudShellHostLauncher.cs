@@ -34,6 +34,8 @@ public sealed record CloudShellHostLauncherOptions
 
     public string? HostSettingsPath { get; init; }
 
+    public CloudShellWebUiTunnelOptions? CloudShellTunnel { get; init; }
+
     public bool NoBuild { get; init; }
 
     public int? TimeoutSeconds { get; init; }
@@ -420,6 +422,14 @@ public static class CloudShellHostLauncher
         arguments.Add(FormatUri(hostUrl)!);
         AddOption(arguments, "--CloudShell:DataDirectory", options.DataDirectory);
         AddOption(arguments, "--CloudShell:HostSettingsPath", options.HostSettingsPath);
+        if (options.CloudShellTunnel is { } tunnel)
+        {
+            tunnel.Validate();
+            AddOption(arguments, "--DevTunnels:CloudShell:Enabled", "true");
+            AddOption(arguments, "--DevTunnels:CloudShell:UrlMode", tunnel.UrlMode);
+            AddOption(arguments, "--DevTunnels:CloudShell:ReservationId", tunnel.ReservationId);
+            AddOption(arguments, "--DevTunnels:CloudShell:Access", tunnel.Access);
+        }
         return arguments;
     }
 
@@ -566,5 +576,18 @@ internal sealed class DefaultCloudShellHostLauncherCommandRunner :
         using var process = CloudShellHostLauncher.StartProcess(command, arguments, options);
         await process.WaitForExitAsync(cancellationToken);
         return process.ExitCode;
+    }
+}
+
+/// <summary>Foreground host configuration. These values contain no credentials.</summary>
+public sealed record CloudShellWebUiTunnelOptions(string UrlMode = "temporary", string? ReservationId = null, string Access = "restricted")
+{
+    public void Validate()
+    {
+        if (UrlMode is not ("temporary" or "reserved") || Access is not ("restricted" or "public") ||
+            (UrlMode == "reserved" && (string.IsNullOrEmpty(ReservationId) || ReservationId.Length > 200 ||
+                !char.IsAsciiLetterOrDigit(ReservationId[0]) || !ReservationId.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '.'))) ||
+            (UrlMode == "temporary" && !string.IsNullOrEmpty(ReservationId)))
+            throw new ArgumentException("Choose a temporary or reserved URL and restricted or public access; reserved URLs require a reservation ID.");
     }
 }

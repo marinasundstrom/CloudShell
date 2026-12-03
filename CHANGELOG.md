@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Added an opt-in authenticated CloudShell WebUI tunnel target, discovered from the actual bound loopback address. Host settings and the C# foreground launcher can start its tunnel; host shutdown withdraws readiness and stops sessions while retaining reserved identities.
+
 - Added temporary/reserved URL and restricted/public access configuration across launcher languages. Reserved Dev Tunnels attach without changing provider ports or ACLs; startup verifies the requested port and access policy and never falls back to a temporary URL.
 
 - Recorded independent tunnel URL lifetime, activation, and access choices,

@@ -58,6 +58,7 @@ var cloudShell = builder.AddCloudShellControlPlaneApplication(
 AddLocalDevelopmentIdentityProvider(builder, cloudShell);
 cloudShell.UseDevTunnels(options =>
     options.ExecutablePath = builder.Configuration["DevTunnels:ExecutablePath"] ?? "devtunnel");
+builder.AddCloudShellTunnelTarget();
 builder.Services.AddDirectoryLocalVolumeProvisioner(Path.Combine(cloudShellDataDirectory, "local-volumes"));
 builder.Services.AddLocalProcessVolumeAttachments();
 builder.Services.AddHostConfigurationInspectionSource("host", builder.Configuration);
@@ -162,6 +163,7 @@ builder.AddCloudShellUi(ui =>
 });
 
 var app = builder.Build();
+app.UseForwardedHeaders();
 
 await app.UseCloudShellControlPlaneAsync();
 await app.UseCloudShellUiAsync();
