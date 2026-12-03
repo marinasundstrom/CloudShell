@@ -9,7 +9,8 @@
   and [Launchers](../../launchers-and-app-hosts.md).
 - Remaining action: add explicit temporary/reserved URL configuration and the management workflow.
 - Out of scope: production ingress guarantees, arbitrary TCP/UDP forwarding, and
-  automatic exposure of the CloudShell UI or Control Plane.
+  automatic exposure of the CloudShell UI or Control Plane. Explicit remote
+  management of the CloudShell WebUI is in scope.
 
 The common mapping selector, five language application resolvers, five-language launcher
 helpers, temporary Dev Tunnels CLI runtime, observed API/UI projection, and a
@@ -30,10 +31,23 @@ contracts and limitations; ADR-20261203-002 records the architectural direction.
    session stops. Distinguish provider-owned reservations from attached identities.
    Unsupported reservation capabilities must be diagnosed, never silently replaced
    by a temporary URL.
-4. Extend tests through full template apply, network action execution, API/client
+4. Support an explicit CloudShell WebUI target in launcher host configuration and
+   the UI, using the same providers, URL lifetime choice, and activation settings.
+   Resolve the actual bound WebUI endpoint after host readiness; do not model
+   the running shell as an application that the tunnel must start. In split
+   hosting, exposing the WebUI must not implicitly expose the Control Plane.
+   Preserve CloudShell authentication/authorization, validate remote sign-in
+   callbacks and Blazor connections, and stop the session with its execution host.
+5. Expose access policy separately from URL lifetime in both authoring surfaces:
+   restricted/authenticated by default, public/anonymous only by explicit opt-in.
+   A public internet address is not evidence of anonymous access. Show the effective
+   provider policy, including policy inherited from an attached reservation, and
+   diagnose unsupported restrictions instead of silently widening access. CloudShell
+   remote management must retain application authentication and permissions.
+6. Extend tests through full template apply, network action execution, API/client
    observation, mapping edits, target port changes, deletion, and shutdown. Keep
    external Dev Tunnels access opt-in; validate public access from another network.
-5. Add persistent/attached tunnel identities and provider-specific ACL/token support
+7. Add persistent/attached tunnel identities and provider-specific ACL/token support
    only with explicit ownership, protected credentials, and cleanup semantics.
 
 ## Provider parity requirements

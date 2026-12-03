@@ -11,6 +11,24 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-03
 
+### ADR-20261203-004: Make remote shell exposure explicit and access independent of URL lifetime
+
+Development exposure configuration has independent URL lifetime, activation, and
+access choices. Launcher host builders and UI must expose the same choices:
+temporary or reserved/persistent URL, on-demand or startup activation, and
+restricted/authenticated or explicitly public/anonymous access. Internet reachability
+(`ResourceExposureScope.Public`) does not imply anonymous authorization. Restricted
+access is the default; attached reservations must report their effective access
+policy rather than assuming a new configuration overrides provider policy.
+
+The CloudShell WebUI is an opt-in tunnel target for local remote management using
+the same exposure/provider contracts. Resolve its bound endpoint after readiness,
+retain application authentication and permissions, and stop its session with the
+execution host. Split hosting must not implicitly expose the Control Plane alongside
+the WebUI. Host authentication, callback handling, and Blazor connectivity must be
+verified before this target is made available. This workflow remains implementation
+work, tracked in the development tunnels proposal.
+
 ### ADR-20261203-003: Separate public URL intent from exposure activation
 
 Launcher builders and Resource Manager UI must offer the same explicit choice:

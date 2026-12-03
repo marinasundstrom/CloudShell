@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Recorded independent tunnel URL lifetime, activation, and access choices,
+  plus opt-in remote management of the CloudShell WebUI. Implementation remains
+  tracked in the development tunnels proposal (ADR-20261203-004).
+
 - Fixed Dev Tunnels forwarding URL parsing for CLI output containing multiple
   public URLs and a traffic inspector link. Standard HTTPS forwarding is preferred;
   inspector and credential-bearing URLs are excluded.
