@@ -3,6 +3,63 @@
 An extension is a Razor class library or .NET class library that references
 `CloudShell.Abstractions`. UI extensions also reference Fluent UI Blazor.
 
+## Building consistent resource views without custom styling
+
+Reference `CloudShell.Components` and import its namespace for standard resource
+view patterns. Fluent UI Blazor remains the control toolkit: use `FluentButton`
+for actions, `FluentAnchor` for navigation, and Fluent inputs, dialogs, grids,
+and layout primitives for interaction. CloudShell components supply the recurring
+resource presentation patterns on top. Authors should not need CSS, theme
+branches, or knowledge of shell selectors for standard views.
+
+| Need | Starting point |
+| --- | --- |
+| Operational panel with heading and commands | `ResourcePanel` with `Title`, optional `Description`, `Actions`, and `ChildContent` |
+| Glanceable widget counters | `SummaryMetricGrid Inline="true"` with `SummaryMetricCard Compact="true"` |
+| More detailed metrics in a tab | Default `SummaryMetricGrid` with compact metric cards and optional descriptions |
+| Resource inventory inside a panel | `ResourceTable` and `ResourceTableIdentity`; keep links and commands as Fluent controls |
+| No data or unavailable data | `EmptyState` with a specific title and explanation; do not substitute zero for missing values |
+| Editing workflow | `FormPanel`, `FormActions`, Fluent inputs, and the shared unsaved-change guard |
+| Resource state and endpoint | `ResourceStateIndicator` and `EndpointLink` |
+
+For example, an operations pane can render a populated summary without defining
+classes or styles (values and refresh behavior are supplied by the provider):
+
+```razor
+@using CloudShell.Components
+@using Microsoft.FluentUI.AspNetCore.Components
+
+<ResourcePanel Title="Queue status" Description="Latest collected readings">
+    <Actions>
+        <FluentButton OnClick="RefreshAsync">Refresh</FluentButton>
+    </Actions>
+    <ChildContent>
+        <SummaryMetricGrid AriaLabel="Queue counters">
+            <SummaryMetricCard Compact="true" Title="Ready" Value="@Ready" />
+            <SummaryMetricCard Compact="true" Title="Consumers" Value="@Consumers" />
+        </SummaryMetricGrid>
+    </ChildContent>
+</ResourcePanel>
+```
+
+`ResourcePanel` owns light/dark surfaces, padding, heading spacing, wrapping action
+layout, and the standard tab width limit. Adjacent panels receive consistent
+spacing. Use it at the tab's top level; a dashboard widget is already framed by
+the shell and should contain the summary directly. Inline metric grids wrap and
+avoid extra surfaces inside widgets. RabbitMQ and SQL Server widgets and container
+application monitoring demonstrate these patterns.
+
+These are optional, composable UI contracts, not a second control framework or
+new resource/API model. Providers still own data retrieval, authorization-aware
+commands, cancellation, loading/error handling, and refresh behavior. UI-only
+composition adds no persistence or API/client fields and must not expose secrets.
+The CloudShell host loads the shared component stylesheet and theme tokens;
+extensions only need their own stylesheet for genuinely specialized visuals.
+Custom charts remain a supported escape hatch. Verify populated, empty, unavailable,
+long-label, keyboard, narrow-screen, and both-theme states. See
+[operations workspace](operations-workspace.md) for contribution registration,
+layout ownership, widget icons, and the distinction between dashboards and tabs.
+
 CloudShell has separate extension surfaces for the shell UI and for
 Control Plane or Resource Manager behavior. They are logically related for
 most user-facing resource providers, but they target different apps. The

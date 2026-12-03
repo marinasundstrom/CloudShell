@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Added a reusable resource panel and quiet inline metric summaries for provider
+  authors. Container monitoring and RabbitMQ/SQL Server widgets use the shared
+  patterns; extension guidance includes a CSS-free composition example.
+
 - Narrowed resource tab panels to a shared 72rem content width for readable
   summaries and charts on large monitors, preserving the existing dashboard width.
 

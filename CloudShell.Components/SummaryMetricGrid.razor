@@ -1,8 +1,12 @@
-<div class="metric-summary-grid" aria-label="@AriaLabel" @attributes="AdditionalAttributes">
+<div class="metric-summary-grid @(Inline ? "metric-summary-inline" : null)" role="group" aria-label="@AriaLabel" @attributes="AdditionalAttributes">
     @ChildContent
 </div>
 
 @code {
+    /// <summary>Shows compact metrics without nested surfaces, for summaries inside a widget or panel.</summary>
+    [Parameter]
+    public bool Inline { get; set; }
+
     [Parameter]
     public string? AriaLabel { get; set; }
 

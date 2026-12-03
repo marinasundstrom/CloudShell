@@ -15,11 +15,11 @@ else if (Snapshot is null)
 }
 else
 {
-    <div class="broker-summary">
-        <div><strong>@Format(Snapshot.Totals.MessagesReady)</strong><span>Ready</span></div>
-        <div><strong>@Format(Snapshot.Totals.MessagesUnacknowledged)</strong><span>Unacknowledged</span></div>
-        <div><strong>@Format(Snapshot.Totals.Consumers)</strong><span>Consumers</span></div>
-    </div>
+    <SummaryMetricGrid Inline="true" AriaLabel="Broker summary">
+        <SummaryMetricCard Compact="true" Title="Ready" Value="@Format(Snapshot.Totals.MessagesReady)" />
+        <SummaryMetricCard Compact="true" Title="Unacknowledged" Value="@Format(Snapshot.Totals.MessagesUnacknowledged)" />
+        <SummaryMetricCard Compact="true" Title="Consumers" Value="@Format(Snapshot.Totals.Consumers)" />
+    </SummaryMetricGrid>
     <div class="broker-charts">
         <section>
             <h3>Message rates</h3>

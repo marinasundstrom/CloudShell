@@ -16,44 +16,36 @@ else if (!BuiltInProviderResourceUiTypes.IsContainerApplication(Application.Effe
 }
 else
 {
-    <section class="blade-section">
-        <div class="resource-activity-header">
-            <div>
-                <h3>Monitoring</h3>
-                <span>@GetStatusText()</span>
-            </div>
-            <div class="resource-monitoring-actions">
-                <FluentCheckbox @bind-Value="AutoRefresh">
-                    Auto-refresh
-                </FluentCheckbox>
-                @if (!AutoRefresh)
-                {
-                    <FluentButton Appearance="Appearance.Neutral" IconStart="@(new Icons.Regular.Size20.ArrowSync())"
-                                  Disabled="@IsLoading" OnClick="RefreshAsync">
-                        @(IsLoading ? "Refreshing" : "Refresh")
-                    </FluentButton>
-                }
-            </div>
-        </div>
-
-        <dl class="detail-list">
-            <dt>Mode</dt>
-            <dd>@(IsReplicaModeEnabled(Application) ? "Replicated" : "Single instance")</dd>
-            <dt>Configured replicas</dt>
-            <dd>@GetConfiguredReplicas(Application)</dd>
-            <dt>Running replicas</dt>
-            <dd>@Replicas.Count(replica => replica.State == ResourceState.Running)</dd>
-            <dt>Observed replicas</dt>
-            <dd>@ObservedReplicaCount</dd>
-            <dt>Revision</dt>
-            <dd>@GetCurrentRevision(Application)</dd>
-        </dl>
-    </section>
+    <ResourcePanel Title="Monitoring" Description="@GetStatusText()">
+        <Actions>
+            <FluentCheckbox @bind-Value="AutoRefresh">Auto-refresh</FluentCheckbox>
+            @if (!AutoRefresh)
+            {
+                <FluentButton Appearance="Appearance.Neutral" IconStart="@(new Icons.Regular.Size20.ArrowSync())"
+                              Disabled="@IsLoading" OnClick="RefreshAsync">
+                    @(IsLoading ? "Refreshing" : "Refresh")
+                </FluentButton>
+            }
+        </Actions>
+        <ChildContent>
+            <dl class="detail-list">
+                <dt>Mode</dt>
+                <dd>@(IsReplicaModeEnabled(Application) ? "Replicated" : "Single instance")</dd>
+                <dt>Configured replicas</dt>
+                <dd>@GetConfiguredReplicas(Application)</dd>
+                <dt>Running replicas</dt>
+                <dd>@Replicas.Count(replica => replica.State == ResourceState.Running)</dd>
+                <dt>Observed replicas</dt>
+                <dd>@ObservedReplicaCount</dd>
+                <dt>Revision</dt>
+                <dd>@GetCurrentRevision(Application)</dd>
+            </dl>
+        </ChildContent>
+    </ResourcePanel>
 
     @if (!IsReplicaModeEnabled(Application))
     {
-        <section class="blade-section">
-            <h3>Resource metrics</h3>
+        <ResourcePanel Title="Resource metrics">
             @if (ApplicationSnapshot is null)
             {
                 <EmptyState Title="No monitoring snapshot"
@@ -78,13 +70,11 @@ else
                     }
                 </SummaryMetricGrid>
             }
-        </section>
+        </ResourcePanel>
     }
     else
     {
-        <section class="blade-section">
-            <h3>Replica summary</h3>
-            <p class="table-subtext">Totals include collected readings only. Missing readings are not zero.</p>
+        <ResourcePanel Title="Replica summary" Description="Totals include collected readings only. Missing readings are not zero.">
             @if (Rows.Count == 0)
             {
                 <EmptyState Title="No replica resources"
@@ -116,10 +106,9 @@ else
                                        Compact="true" />
                 </SummaryMetricGrid>
             }
-        </section>
+        </ResourcePanel>
 
-        <section class="blade-section">
-            <h3>Replicas</h3>
+        <ResourcePanel Title="Replicas">
             @if (Rows.Count == 0)
             {
                 <EmptyState Title="No replica resources"
@@ -177,7 +166,7 @@ else
                         </tbody>
                 </ResourceTable>
             }
-        </section>
+        </ResourcePanel>
     }
 }
 

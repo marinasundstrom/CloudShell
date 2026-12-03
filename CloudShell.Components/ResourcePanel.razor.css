@@ -1,0 +1,28 @@
+.resource-panel {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: var(--cloudshell-tab-content-width, 72rem);
+    min-width: 0;
+    padding: var(--cloudshell-panel-padding, .9rem);
+    border: 1px solid var(--cloudshell-panel-border, transparent);
+    border-radius: var(--cloudshell-panel-radius, 10px);
+    background: var(--cloudshell-panel-background, var(--neutral-layer-1));
+    box-shadow: var(--cloudshell-panel-shadow);
+    color: var(--cloudshell-text, var(--neutral-foreground-rest));
+}
+
+.resource-panel + .resource-panel { margin-top: var(--cloudshell-space-md, .75rem); }
+
+header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: .75rem 1rem;
+    margin-bottom: .75rem;
+}
+
+.resource-panel-heading { min-width: 0; flex: 1 1 15rem; }
+h3 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+p { margin: .35rem 0 0; color: var(--cloudshell-text-muted, var(--neutral-foreground-hint)); overflow-wrap: anywhere; }
+.resource-panel-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; max-width: 100%; }

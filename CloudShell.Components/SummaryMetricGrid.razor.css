@@ -1,6 +1,32 @@
 .metric-summary-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
     gap: .5rem;
     margin-bottom: .75rem;
+}
+
+.metric-summary-inline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem 1.5rem;
+}
+
+.metric-summary-inline ::deep .metric-summary-card {
+    padding: 0;
+    border-radius: 0;
+    align-content: start;
+    max-width: 100%;
+}
+
+.metric-summary-inline ::deep .metric-summary-card:not(.metric-card-warning) { background: transparent; }
+
+.metric-summary-inline ::deep .metric-summary-card span {
+    font-size: .75rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.metric-summary-inline ::deep .metric-summary-card strong {
+    font-size: 1.4rem;
+    font-variant-numeric: tabular-nums;
 }

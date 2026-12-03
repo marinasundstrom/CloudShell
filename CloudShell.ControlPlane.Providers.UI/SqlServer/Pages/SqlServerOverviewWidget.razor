@@ -12,13 +12,13 @@ else if (Context.IsLoading)
 }
 else
 {
-    <div class="database-summary">
-        <div><strong>@Databases.Count</strong><span>Registered</span></div>
+    <SummaryMetricGrid Inline="true" AriaLabel="Database summary">
+        <SummaryMetricCard Compact="true" Title="Registered" Value="@Databases.Count" />
         @foreach (var group in Databases.GroupBy(database => database.State).OrderBy(group => group.Key))
         {
-            <div><strong>@group.Count()</strong><span>@(group.Key?.ToString() ?? "Not reported")</span></div>
+            <SummaryMetricCard Compact="true" Title="@(group.Key?.ToString() ?? "Not reported")" Value="@group.Count()" />
         }
-    </div>
+    </SummaryMetricGrid>
     @if (Databases.Count == 0)
     {
         <p>No visible databases are attached to this server.</p>

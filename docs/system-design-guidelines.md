@@ -103,6 +103,16 @@ legible on an accent background.
 The shared language also applies to existing pages without replacing their
 workflows:
 
+Standard third-party resource views should require no styling code. Compose
+Fluent UI controls with CloudShell presentation components; put recurring
+spacing, surfaces, responsive behavior, and theme decisions in those components,
+not in each provider. Dashboard widgets answer immediate status questions and
+link to operational tabs for depth. See the [authoring patterns](extensions.md#building-consistent-resource-views-without-custom-styling).
+Extract recurring patterns into components for maintainability whether their
+current consumers are built-in or third-party. A clear, reusable component may
+be public from the outset; an internal-only phase is not required. Prefer proven
+compositions over a parallel replacement for Fluent UI controls.
+
 - Page canvases use `--cloudshell-page`; top-level summary, metric, and usage
   cards use the panel tokens. Nested tiles, extension cards, trace details,
   and empty states use `--cloudshell-inset-background` to separate levels.
