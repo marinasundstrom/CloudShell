@@ -132,7 +132,8 @@ owned legacy names and generate environment/resource-readable names; Configurati
 Store, Secrets Vault, and Device Registry now use the shared default convention
 with ownership-aware discovery; RabbitMQ defaults and log access now use the same
 convention with verified legacy adoption; Traefik now verifies ownership before
-using shared ingress names; SQL generated-name mappings remain). Native grouping
+using shared ingress names; SQL mappings can now opt into verified generated
+names while explicit mappings remain unchanged). Native grouping
 must preserve runtime semantics. Startup intent replay is available for explicitly safe process
 runtimes; distributed recovery and container adoption remain separate work.
 See [Resource metadata](resource-metadata.md) and

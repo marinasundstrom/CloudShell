@@ -231,7 +231,14 @@ matching a name alone never authorizes removal. The provider-owned
 `ITraefikContainerCommandRunner` preserves selection of the configured Docker host
 and allows command execution to be supplied by a host. It does not introduce
 native grouping or a configurable naming strategy.
-Explicitly named SQL/container runtime definitions retain their current names;
-SQL Server still needs an opt-in generated-name mapping path. No user-authored
+SQL Server runtime mappings can omit the container name through
+`LocalSqlServerDockerRuntimeOptions.AddServer(resourceId, configure)`. They use the
+shared convention with a `sql-server` role and a 63-character limit. Start, stop,
+and restart discover the stable identity suffix and verify managed-resource and
+scope labels before using an existing container, including after resource renames.
+Registered hosts use instance/environment identity; standalone hosts use their
+content-root scope. Explicitly named SQL/container runtime definitions retain
+their current names. Keep an existing explicit mapping while its container exists;
+this path does not automatically migrate arbitrary explicit names. No user-authored
 template field or API resource ID is introduced for these runtime names; launchers and other language SDKs should let
 the runtime generate them unless explicit host integration requires a name.

@@ -13,6 +13,63 @@ namespace CloudShell.Sample.Tests;
 
 public sealed class LocalSqlServerDockerRuntimeHandlerTests
 {
+    [Theory]
+    [InlineData("new", "start")]
+    [InlineData("renamed", "start")]
+    [InlineData("renamed", "stop")]
+    [InlineData("renamed", "restart")]
+    [InlineData("foreign", "start")]
+    [InlineData("foreign-scope", "stop")]
+    [InlineData("unlabeled", "restart")]
+    [InlineData("conflict", "restart")]
+    [InlineData("offline", "start")]
+    public async Task GeneratedNames_DiscoverAndVerifyContainers(string scenario, string operation)
+    {
+        const string id = "application.sql-server:sql";
+        using var fixture = new SqlServerRuntimeFixture(id, "Orders SQL", 15434);
+        var scope = new CloudShell.Abstractions.ResourceManager.ResourceEnvironmentScope("office", "Production");
+        var previous = CloudShell.Abstractions.ResourceManager.ResourceContainerNames.Create(id,
+            "Old SQL name", scope.EnvironmentId, "sql-server", instanceId: scope.InstanceId, maxLength: 63);
+        var current = CloudShell.Abstractions.ResourceManager.ResourceContainerNames.Create(id,
+            "Orders SQL", scope.EnvironmentId, "sql-server", instanceId: scope.InstanceId, maxLength: 63);
+        var runner = new RecordingSqlServerDockerCommandRunner
+        {
+            Discovery = scenario == "offline" ? new(1, "", "offline") : new(0,
+                scenario == "new" ? "" : scenario == "conflict" ? previous + "\n" + current : previous, "")
+        };
+        if (scenario != "new") runner.Enqueue(new(0, scenario == "unlabeled" ? "null" :
+            System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string>
+            {
+                ["cloudshell.managed"] = "true",
+                ["cloudshell.resource.id"] = scenario == "foreign" ? "another-resource" : id,
+                ["cloudshell.instance.id"] = scenario == "foreign-scope" ? "another-office" : scope.InstanceId,
+                ["cloudshell.environment.id"] = scope.EnvironmentId
+            }), ""));
+        if (operation is "stop" or "restart")
+        {
+            runner.Enqueue(new(0, "", ""));
+            runner.Enqueue(new(1, "", "No such container"));
+        }
+        runner.Enqueue(scenario == "new" || operation == "restart" ? new(1, "", "No such container") : new(0, "running", ""));
+        var handler = fixture.CreateHandler(runner, null, environmentScope: scope);
+        var diagnostics = await handler.ExecuteLifecycleAsync(await fixture.ResolveSqlServerAsync(), new ResourceOperationId(operation));
+        if (scenario is "new" or "renamed")
+        {
+            Assert.Empty(diagnostics);
+            var expected = scenario == "new" ? current : previous;
+            Assert.All(runner.Commands.Where(command => command.Arguments[0] is "container" or "rm"),
+                command => Assert.Equal(expected, command.Arguments[^1]));
+            if (scenario == "new" || operation == "restart")
+                Assert.Contains(runner.Commands, command => command.JoinedArguments.Contains("run -d --name " + expected));
+            else Assert.DoesNotContain(runner.Commands, command => command.Arguments[0] == "run");
+        }
+        else
+        {
+            Assert.Single(diagnostics);
+            Assert.DoesNotContain(runner.Commands, command => command.Arguments[0] is "run" or "rm" or "start");
+        }
+    }
+
     [Fact]
     public async Task ExecuteStart_AttachesHostProvisionedLocalVolume()
     {
@@ -297,21 +354,21 @@ public sealed class LocalSqlServerDockerRuntimeHandlerTests
 
         public LocalSqlServerDockerRuntimeHandler CreateHandler(
             RecordingSqlServerDockerCommandRunner runner,
-            string containerName,
+            string? containerName,
             string? passwordConfigurationKey = null,
             bool waitUntilReady = false,
             ILocalSqlServerReadinessProbe? readinessProbe = null,
-            IReadOnlyDictionary<string, string?>? configuration = null)
+            IReadOnlyDictionary<string, string?>? configuration = null,
+            CloudShell.Abstractions.ResourceManager.ResourceEnvironmentScope? environmentScope = null)
         {
             var options = new LocalSqlServerDockerRuntimeOptions();
-            options.AddServer(
-                resourceId,
-                containerName,
-                runtime =>
-                {
-                    runtime.PasswordConfigurationKey = passwordConfigurationKey;
-                    runtime.WaitUntilReady = waitUntilReady;
-                });
+            void Configure(LocalSqlServerDockerDefinition runtime)
+            {
+                runtime.PasswordConfigurationKey = passwordConfigurationKey;
+                runtime.WaitUntilReady = waitUntilReady;
+            }
+            if (containerName is null) options.AddServer(resourceId, Configure);
+            else options.AddServer(resourceId, containerName, Configure);
 
             return new(
                 runner,
@@ -321,7 +378,8 @@ public sealed class LocalSqlServerDockerRuntimeHandlerTests
                     .AddInMemoryCollection(configuration ?? new Dictionary<string, string?>())
                     .Build(),
                 readinessProbe ?? new NoopLocalSqlServerReadinessProbe(),
-                Options.Create(options), localVolumes: serviceProvider.GetRequiredService<DirectoryLocalVolumeProvisioner>());
+                Options.Create(options), localVolumes: serviceProvider.GetRequiredService<DirectoryLocalVolumeProvisioner>(),
+                environmentScope: environmentScope);
         }
 
         public async ValueTask<ResourceModelResource> ResolveSqlServerAsync()
@@ -361,6 +419,7 @@ public sealed class LocalSqlServerDockerRuntimeHandlerTests
         private readonly Queue<LocalSqlServerDockerCommandResult> results = [];
 
         public List<RecordedDockerCommand> Commands { get; } = [];
+        public LocalSqlServerDockerCommandResult Discovery { get; init; } = new(0, "", "");
 
         public void Enqueue(LocalSqlServerDockerCommandResult result) =>
             results.Enqueue(result);
@@ -383,6 +442,7 @@ public sealed class LocalSqlServerDockerRuntimeHandlerTests
             TimeSpan? commandTimeout = null)
         {
             Commands.Add(new(arguments.ToArray(), throwOnError, commandTimeout));
+            if (arguments[0] == "ps") return Discovery;
             var result = results.Count == 0
                 ? new LocalSqlServerDockerCommandResult(0, string.Empty, string.Empty)
                 : results.Dequeue();

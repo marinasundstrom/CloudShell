@@ -10,6 +10,11 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Added default container naming for SQL Server runtime mappings that omit an
+  explicit name. Start, stop, and restart discover and verify owned containers
+  across handler recreation and resource renames. Explicit mappings and unmapped
+  resource behavior remain unchanged; configured runtime definitions are not mutated.
+
 - Migrated managed Traefik containers to shared environment/resource/identity/ingress
   names and ownership labels. Start, stop, and delete now discover and verify
   current/legacy containers before runtime mutations. Unlabeled or conflicting

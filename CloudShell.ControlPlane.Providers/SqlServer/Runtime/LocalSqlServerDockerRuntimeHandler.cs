@@ -16,6 +16,17 @@ public sealed class LocalSqlServerDockerRuntimeOptions
 
     public IDictionary<string, LocalSqlServerDockerDefinition> Servers => servers;
 
+    /// <summary>Registers a server using CloudShell's default container naming convention.</summary>
+    public LocalSqlServerDockerRuntimeOptions AddServer(
+        string resourceId, Action<LocalSqlServerDockerDefinition>? configure = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(resourceId);
+        var definition = new LocalSqlServerDockerDefinition();
+        configure?.Invoke(definition);
+        servers[resourceId] = definition;
+        return this;
+    }
+
     public LocalSqlServerDockerRuntimeOptions AddServer(
         string resourceId,
         string containerName,
@@ -36,6 +47,8 @@ public sealed class LocalSqlServerDockerRuntimeOptions
 
 public sealed class LocalSqlServerDockerDefinition
 {
+    internal LocalSqlServerDockerDefinition Copy() => (LocalSqlServerDockerDefinition)MemberwiseClone();
+
     public string ContainerName { get; set; } = string.Empty;
 
     public string? PasswordConfigurationKey { get; set; }
@@ -59,7 +72,8 @@ public sealed class LocalSqlServerDockerRuntimeHandler(
     ILocalSqlServerReadinessProbe readinessProbe,
     IOptions<LocalSqlServerDockerRuntimeOptions> options,
     IContainerHostCommandPlatform? commandPlatform = null,
-    DirectoryLocalVolumeProvisioner? localVolumes = null) : ISqlServerRuntimeHandler
+    DirectoryLocalVolumeProvisioner? localVolumes = null,
+    ResourceEnvironmentScope? environmentScope = null) : ISqlServerRuntimeHandler
 {
     private const string RuntimeLifecycleFailedDiagnosticCode =
         "application.sqlServer.localDockerRuntimeLifecycleFailed";
@@ -88,6 +102,11 @@ public sealed class LocalSqlServerDockerRuntimeHandler(
         var resourceId = resource.EffectiveResourceId;
         try
         {
+            if (string.IsNullOrWhiteSpace(definition.ContainerName))
+            {
+                definition = definition.Copy();
+                definition.ContainerName = await ResolveContainerNameAsync(resource, cancellationToken);
+            }
             switch (operationId.Value)
             {
                 case ResourceActionIds.Start:
@@ -387,6 +406,40 @@ public sealed class LocalSqlServerDockerRuntimeHandler(
             ? endpoint.Port.Value
             : throw new InvalidOperationException(
                 "The SQL Server resource must declare a tds endpoint request with a host port before it can be started.");
+    }
+
+    private async Task<string> ResolveContainerNameAsync(Resource resource, CancellationToken cancellationToken)
+    {
+        var desired = ResourceContainerNames.Create(resource.EffectiveResourceId, resource.Name,
+            environmentScope?.EnvironmentId ?? hostEnvironment.EnvironmentName, "sql-server",
+            nameScope: configuration["CloudShell:RuntimeNameScope"] ?? (environmentScope is null ? hostEnvironment.ContentRootPath : null),
+            instanceId: environmentScope?.InstanceId, maxLength: 63);
+        var runner = docker.ForResource(resource.EffectiveResourceId);
+        var listing = await runner.RunAsync(["ps", "-a", "--format", "{{.Names}}"], cancellationToken, throwOnError: false);
+        if (listing.ExitCode != 0)
+            throw new InvalidOperationException("SQL Server container discovery failed. Check the container host connection.");
+        var roleIndex = desired.LastIndexOf("-sql-server", StringComparison.Ordinal);
+        var suffix = desired[desired.LastIndexOf('-', roleIndex - 1)..];
+        var matches = listing.Output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(name => name.StartsWith("cloudshell-", StringComparison.Ordinal) && name.EndsWith(suffix, StringComparison.Ordinal))
+            .Distinct(StringComparer.Ordinal).ToArray();
+        if (matches.Length > 1)
+            throw new InvalidOperationException("Multiple SQL Server containers match this resource. Reconcile them before continuing.");
+        if (matches.Length == 0) return desired;
+        var inspection = await runner.RunAsync(["container", "inspect", "--format", "{{json .Config.Labels}}", matches[0]], cancellationToken, throwOnError: false);
+        Dictionary<string, string>? labels = null;
+        if (inspection.ExitCode == 0)
+        {
+            try { labels = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(inspection.Output); }
+            catch (System.Text.Json.JsonException) { }
+        }
+        if (labels is null || !labels.TryGetValue("cloudshell.managed", out var managed) || managed != "true" ||
+            !labels.TryGetValue("cloudshell.resource.id", out var owner) || owner != resource.EffectiveResourceId ||
+            (environmentScope is not null &&
+             (!labels.TryGetValue("cloudshell.instance.id", out var instance) || instance != environmentScope.InstanceId ||
+              !labels.TryGetValue("cloudshell.environment.id", out var environment) || environment != environmentScope.EnvironmentId)))
+            throw new InvalidOperationException("SQL Server container ownership could not be verified. No container action was performed.");
+        return matches[0];
     }
 
     private bool TryGetDefinition(

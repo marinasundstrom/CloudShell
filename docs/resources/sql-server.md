@@ -207,6 +207,25 @@ that handler; hosts that only register the resource type still project
 missing-runtime-handler reason. Direct provider-execution calls return the
 same diagnostic instead of reporting a successful no-op.
 
+Hosts can register a mapped server with the default container naming convention:
+
+```csharp
+options.AddServer("application.sql-server:orders", server =>
+{
+    server.PasswordConfigurationKey = "SqlServer:AdministratorPassword";
+    server.WaitUntilReady = true;
+});
+```
+
+This produces `cloudshell-<environment>-<resource-name>-<identity>-sql-server`
+(at most 63 characters). Discovery and ownership checks cover start, stop, and
+restart, including a new runtime handler after host restart and resource renames.
+Failures, ambiguous matches, or conflicting ownership labels block mutations.
+The overload accepting an explicit container name remains unchanged; existing
+explicit mappings should be retained while their containers exist. Unmapped
+resources are not automatically opted into the Docker runtime. See
+[Naming conventions](../naming-conventions.md#backing-containers).
+
 Detached/persistent production-like SQL Server management should eventually be
 modeled through the same top-level resource shape, but with provider-backed
 storage, clearer recovery behavior, and explicit persistence policy.
