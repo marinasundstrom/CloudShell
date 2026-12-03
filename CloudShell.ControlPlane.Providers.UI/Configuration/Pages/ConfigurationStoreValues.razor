@@ -19,7 +19,7 @@ else if (Resource is null)
 }
 else
 {
-    <section class="blade-section">
+    <section class="blade-section configuration-values-panel">
         <div class="blade-section-header">
             <div>
                 <h3>Values</h3>
@@ -151,8 +151,8 @@ else
     {
         var count = Settings.Count(setting => !string.IsNullOrWhiteSpace(setting.Name));
         return count == 1
-            ? "1 value is stored here."
-            : $"{count} values are stored here.";
+            ? "1 value in this editor."
+            : $"{count} values in this editor.";
     }
 
     private void AddSetting()

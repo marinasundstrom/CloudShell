@@ -5925,3 +5925,45 @@ input.application-package-file::file-selector-button:hover,
     height: auto;
     min-height: 0;
 }
+
+/* Operational value editors follow their available pane width, including with a sidebar. */
+.configuration-values-panel {
+    max-width: 72rem;
+    box-sizing: border-box;
+    container: configuration-values / inline-size;
+}
+.configuration-values-panel .configuration-secret-row {
+    grid-template-columns: minmax(12rem, 1.5fr) minmax(10rem, 1fr) minmax(7rem, .7fr) minmax(12rem, 1.5fr) auto;
+}
+.configuration-values-panel .certificate-entry {
+    display: grid;
+    gap: .65rem;
+    min-width: 0;
+    padding: .8rem;
+    border-radius: var(--cloudshell-control-radius);
+    background: var(--cloudshell-inset-background);
+}
+.configuration-values-panel .certificate-entry .certificate-value {
+    margin-bottom: 0;
+}
+@container configuration-values (max-width: 60rem) {
+    .configuration-values-panel .configuration-secret-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        padding: .65rem;
+        border: 0;
+        border-radius: var(--cloudshell-control-radius);
+        background: var(--cloudshell-inset-background);
+    }
+    .configuration-values-panel .configuration-secret-row > fluent-button { justify-self: start; }
+}
+@container configuration-values (max-width: 36rem) {
+    .configuration-values-panel .configuration-setting-runtime-row,
+    .configuration-values-panel .configuration-secret-row {
+        grid-template-columns: minmax(0, 1fr);
+        padding: .65rem;
+        border: 0;
+        border-radius: var(--cloudshell-control-radius);
+        background: var(--cloudshell-inset-background);
+    }
+    .configuration-values-panel .configuration-setting-runtime-row > fluent-button { justify-self: start; }
+}

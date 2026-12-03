@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Improved Configuration Store and Secrets Vault editors with bounded form widths,
+  pane-aware secret row wrapping, and distinct certificate record surfaces in
+  both themes. Draft counts no longer imply that unsaved entries are stored.
 - Bounded dashboard and provider-panel content on large screens, with stable
   RabbitMQ chart heights and a six-column broker summary on wide displays.
 - Improved populated provider views: RabbitMQ queue-depth charts keep message

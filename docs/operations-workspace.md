@@ -319,3 +319,9 @@ from their content rather than scaling vertically with screen width. RabbitMQ
 throughput uses a fixed plotting height; queue depth grows with queue rows and
 stacks labels and counters on narrow screens. Full queue names and counters are
 available in chart tooltips. These layout rules apply equally to both themes.
+
+Configuration Store values and Secrets Vault secret/certificate editors use a
+72rem form limit. Secret fields reflow into two columns when the pane is narrow
+and one column on small screens; this follows the pane width, including space
+occupied by resource navigation. Certificate records have individual inset
+surfaces to keep fields and commands associated with the correct record.
