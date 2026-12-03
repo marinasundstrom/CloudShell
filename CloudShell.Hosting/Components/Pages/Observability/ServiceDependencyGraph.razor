@@ -1,5 +1,7 @@
 @using System.Globalization
 @implements IDisposable
+@implements IAsyncDisposable
+@inject IJSRuntime JS
 @inject IResourceManager ResourceManager
 @inject ITraceManager TraceManager
 @inject ResourceManagerDisplaySettings DisplaySettings
@@ -133,8 +135,7 @@ else
             <div class="dependency-map-layout">
                 <div class="dependency-map-canvas">
                     <div class="dependency-map-scroll" role="region" aria-label="@L["Service dependency map"]" tabindex="0">
-                    <svg class="dependency-map-visual"
-                         style="@($"width:{FormatNumber(MapZoom * 100)}%;height:{FormatNumber(MapZoom * 24)}rem")"
+                    <svg @ref="MapCanvas" class="dependency-map-visual"
                          viewBox="@GetViewBox(layout)"
                          preserveAspectRatio="xMidYMid meet">
                         <defs>
@@ -149,9 +150,10 @@ else
                             </marker>
                         </defs>
 
+                        <g class="service-map-stage">
                         @foreach (var edge in layout.Edges)
                         {
-                            <g class="dependency-map-svg-edge @(edge.Edge.HasTrace ? "has-trace" : null) @(edge.Edge.ErrorSpanCount > 0 ? "has-errors" : null)">
+                            <g data-source="@edge.Edge.Source.Id" data-target="@edge.Edge.Target.Id" class="dependency-map-svg-edge @(edge.Edge.HasTrace ? "has-trace" : null) @(edge.Edge.ErrorSpanCount > 0 ? "has-errors" : null)">
                                 <title>@FormatEdgeLabel(edge.Edge)</title>
                                 <line style="@GetEdgeFlowStyle(edge.Edge)" x1="@FormatNumber(edge.X1)"
                                       y1="@FormatNumber(edge.Y1)"
@@ -186,12 +188,11 @@ else
                                 @RenderMapNode(node)
                             }
                         }
+                        </g>
                     </svg>
                     </div>
 
-                    <GraphControls ZoomIn="@(_ => ZoomMap(1.35))"
-                                   ZoomOut="@(_ => ZoomMap(1 / 1.35))"
-                                   Reset="@(_ => MapZoom = 1)" />
+                    <GraphControls SelectorPrefix="service-map" />
                     <div class="dependency-map-legend" aria-label="@L["Graph legend"]">
                         <span><i class="success"></i>@L["Telemetry active"]</span>
                         <span><i class="error"></i>@L["Error spans"]</span>
@@ -255,8 +256,9 @@ else
     private bool LoadFailed { get; set; }
     private bool disposed;
     private bool AutoRefresh { get; set; } = true;
-    private double MapZoom { get; set; } = 1;
-    private void ZoomMap(double factor) => MapZoom = Math.Clamp(MapZoom * factor, 1, 4);
+    private ElementReference MapCanvas;
+    private IJSObjectReference? MapModule;
+    private IJSObjectReference? MapInteraction;
     private DateTimeOffset? ObservedAt { get; set; }
     private bool ReachedSpanLimit { get; set; }
     private System.Threading.Timer? refreshTimer;
@@ -264,7 +266,22 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender) return;
+        if (!firstRender)
+        {
+            if (ShowMap && HasLoaded && !disposed)
+            {
+                try
+                {
+                    MapModule ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/CloudShell.Hosting/service-map.js");
+                    if (MapInteraction is null)
+                        MapInteraction = await MapModule.InvokeAsync<IJSObjectReference>("createServiceMap", MapCanvas);
+                    else
+                        await MapInteraction.InvokeVoidAsync("update", MapCanvas);
+                }
+                catch (Exception exception) when (exception is JSException or JSDisconnectedException or ObjectDisposedException) { }
+            }
+            return;
+        }
         await RefreshAsync();
         if (disposed) return;
         StateHasChanged();
@@ -316,6 +333,21 @@ else
         refreshTimer?.Dispose();
     }
 
+    public async ValueTask DisposeAsync()
+    {
+        Dispose();
+        try
+        {
+            if (MapInteraction is not null)
+            {
+                await MapInteraction.InvokeVoidAsync("dispose");
+                await MapInteraction.DisposeAsync();
+            }
+            if (MapModule is not null) await MapModule.DisposeAsync();
+        }
+        catch (Exception exception) when (exception is JSException or JSDisconnectedException or ObjectDisposedException) { }
+    }
+
     private static IReadOnlyList<TraceSpan> SelectWindowSpans(IReadOnlyList<TraceSpan> spans, DateTimeOffset observedAt) =>
         spans.Where(span => span.StartTime >= observedAt - ObservationWindow && span.StartTime <= observedAt)
             .GroupBy(span => (span.TraceId, span.SpanId))
@@ -339,7 +371,7 @@ else
     }
 
     private RenderFragment RenderMapNode(DependencyGraphNodeLayout node) => @<GraphNodeCard
-        X="node.X" Y="node.Y" Label="@node.Node.Label" Subtitle="@node.Node.StatusLabel"
+        NodeId="@node.Node.Id" X="node.X" Y="node.Y" Label="@node.Node.Label" Subtitle="@node.Node.StatusLabel"
         StatusLabel="@node.Node.StatusLabel" StatusKind="@node.Node.StatusKind">
         <Icon>
             @if (node.Node.Resource is { } resource)

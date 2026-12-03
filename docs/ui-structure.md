@@ -286,6 +286,10 @@ are suppressed and results arriving after disposal are ignored.
 
 Resource, environment, and telemetry service graphs share `GraphControls` for
 zoom-in, zoom-out, and Reset view. The service map uses shell theme colors and
-starts with the graph fitted within the available width; zooming enlarges the
-scrollable canvas without widening the page. Resource and environment graphs
-retain their drag/pan behavior. The service map uses `GraphNodeCard` with the resource graph card surface, Fluent icons, and independent status dots. Migrating JavaScript graph rendering to a common node contract remains follow-up work.
+starts with the graph fitted within the available width. Its D3 interaction layer
+uses a force layout with collision spacing and supports node dragging and canvas
+pan/zoom without widening the page. Connected nodes settle during dragging, as
+in the resource graph. The request-path sidebar scrolls within a bounded height. Dragged
+positions and manual pan/zoom survive telemetry refreshes; Reset view restores
+the computed layout and fitting. Resource and environment graphs retain their
+existing drag/pan behavior. The service map uses `GraphNodeCard` with the resource graph card surface, Fluent icons, and independent status dots. Migrating JavaScript graph rendering to a common node contract remains follow-up work.

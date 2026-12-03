@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Service map adds draggable nodes and canvas pan/zoom, preserving manual layout
+  across telemetry refreshes and restoring automatic fitting with Reset view.
+
 - Service map uses reusable resource-style node cards with Fluent icons and status
   dots. Connection details show observed error percentage and p95 latency beside
   throughput and average latency.

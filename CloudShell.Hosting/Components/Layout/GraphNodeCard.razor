@@ -1,6 +1,6 @@
 @using System.Globalization
 
-<g class="resource-graph-node graph-node-card @StatusKind" transform="@Transform" aria-label="@AccessibleLabel">
+<g data-node-id="@NodeId" data-x="@X.ToString(CultureInfo.InvariantCulture)" data-y="@Y.ToString(CultureInfo.InvariantCulture)" class="resource-graph-node graph-node-card @StatusKind" transform="@Transform" aria-label="@AccessibleLabel">
     <title>@AccessibleLabel</title>
     <rect class="resource-graph-node-card" x="-100" y="-32" width="200" height="64" rx="6" />
     <foreignObject x="-90" y="-15" width="28" height="30">
@@ -15,6 +15,7 @@
 </g>
 
 @code {
+    [Parameter] public string? NodeId { get; set; }
     [Parameter] public double X { get; set; }
     [Parameter] public double Y { get; set; }
     [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;

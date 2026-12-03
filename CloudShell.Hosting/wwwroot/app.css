@@ -5942,3 +5942,14 @@ input.application-package-file::file-selector-button:hover,
 .graph-node-card.warning .graph-node-card-status { fill: var(--cloudshell-warning-text); }
 
 .dependency-map-visual a:focus-visible .resource-graph-node-card { stroke: var(--cloudshell-accent); stroke-width: 3; }
+
+.dependency-map-visual { height: 32rem; cursor: grab; touch-action: none; }
+.dependency-map-visual:active { cursor: grabbing; }
+.dependency-map-visual .graph-node-card { cursor: grab; }
+.dependency-map-visual .graph-node-card:active { cursor: grabbing; }
+
+.dependency-map-layout > .dependency-map-sidebar { max-height: 36rem; overflow-y: auto; scrollbar-gutter: stable; }
+@media (max-width: 700px) {
+    .dependency-map-visual { height: 24rem; }
+    .dependency-map-layout > .dependency-map-sidebar { max-height: 28rem; }
+}
