@@ -1,5 +1,7 @@
-<ShellNotifications @ref="Notifications" Opening="ClosePreferencesAsync" />
-<ShellPreferences @ref="Preferences" Opening="CloseNotificationsAsync" />
+<div class="shell-header-tools">
+    <ShellNotifications @ref="Notifications" Opening="ClosePreferencesAsync" />
+    <ShellPreferences @ref="Preferences" Opening="CloseNotificationsAsync" />
+</div>
 
 @code {
     private ShellNotifications? Notifications;
