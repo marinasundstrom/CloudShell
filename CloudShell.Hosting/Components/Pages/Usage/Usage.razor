@@ -205,10 +205,12 @@ else
                 {
                     <details class="usage-detail-section">
                         <summary>
-                            <span>@L["Detailed usage statistics"]</span>
-                            <small>@L["{0} metric(s)", Statistics.Count]</small>
+                            <span class="usage-detail-heading">
+                                <span>@L["Detailed usage statistics"]</span>
+                                <small>@L["{0} metric(s)", Statistics.Count]</small>
+                            </span>
                         </summary>
-                        <div class="usage-table-shell">
+                        <div class="usage-table-shell" role="region" aria-label="@L["Usage statistics"].Value" tabindex="0">
                             <table class="usage-table" aria-label="@L["Usage statistics"]">
                                 <thead>
                                     <tr>
@@ -250,10 +252,12 @@ else
                 {
                     <details class="usage-detail-section">
                         <summary>
-                            <span>@L["Recent usage samples"]</span>
-                            <small>@L["{0} sample(s)", RecentSamples.Count]</small>
+                            <span class="usage-detail-heading">
+                                <span>@L["Recent usage samples"]</span>
+                                <small>@L["{0} sample(s)", RecentSamples.Count]</small>
+                            </span>
                         </summary>
-                        <div class="usage-table-shell usage-sample-table">
+                        <div class="usage-table-shell usage-sample-table" role="region" aria-label="@L["Recent usage samples"].Value" tabindex="0">
                             <table class="usage-table usage-samples-table" aria-label="@L["Recent usage samples"]">
                                 <thead>
                                     <tr>
@@ -269,7 +273,7 @@ else
                                     {
                                         <tr>
                                             <td class="usage-table-time">
-                                                <time>@sample.Timestamp.ToLocalTime().ToString("HH:mm:ss", CultureInfo.CurrentCulture)</time>
+                                                <time datetime="@sample.Timestamp.ToString("O", CultureInfo.InvariantCulture)" title="@sample.Timestamp.ToLocalTime().ToString("F", CultureInfo.CurrentCulture)">@sample.Timestamp.ToLocalTime().ToString("HH:mm:ss", CultureInfo.CurrentCulture)</time>
                                             </td>
                                             <td>@GetResourceLabel(sample.ResourceId)</td>
                                             <td>

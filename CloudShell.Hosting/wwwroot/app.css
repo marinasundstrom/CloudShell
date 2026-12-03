@@ -4687,6 +4687,9 @@ input.application-package-file::file-selector-button:hover,
 }
 
 .usage-table-shell {
+    min-width: 0;
+    max-width: 100%;
+    max-height: 28rem;
     border: 1px solid var(--cloudshell-divider);
     border-radius: 4px;
     overflow: auto;
@@ -4694,24 +4697,31 @@ input.application-package-file::file-selector-button:hover,
 }
 
 .usage-detail-section {
+    min-width: 0;
     margin-top: .9rem;
     border-top: 1px solid var(--cloudshell-divider);
     padding-top: .65rem;
 }
 
 .usage-detail-section summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: .75rem;
+    display: list-item;
     cursor: pointer;
     color: var(--cloudshell-text);
     font-size: .85rem;
     font-weight: 600;
 }
 
+.usage-detail-heading {
+    display: inline-flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+    flex-wrap: wrap;
+    width: calc(100% - 1.5rem);
+}
+
 .usage-detail-section summary small {
-    color: var(--cloudshell-muted);
+    color: var(--cloudshell-text-muted);
     font-size: .74rem;
     font-weight: 500;
 }
@@ -5894,4 +5904,15 @@ input.application-package-file::file-selector-button:hover,
         background: var(--cloudshell-inset-background);
     }
     .configuration-values-panel .configuration-setting-runtime-row > fluent-button { justify-self: start; }
+}
+
+.usage-table-shell:focus-visible,
+.usage-detail-section summary:focus-visible {
+    outline: 2px solid var(--cloudshell-accent);
+    outline-offset: 3px;
+}
+
+.usage-table td {
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
 }

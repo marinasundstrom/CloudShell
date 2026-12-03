@@ -264,3 +264,8 @@ Resource group headings wrap on narrow screens. Trend grids retain available
 columns so a single chart does not stretch across a large workspace. Resource
 groups sit side by side when space allows and stack on narrow containers. The All usage action appears
 only in resource views or when a filter is active.
+
+Usage detail disclosures retain native expansion markers. Detail tables use
+named, keyboard-focusable scroll regions with visible focus rings, bounded
+height, and sticky headings. Long values wrap within columns, and sample time
+elements carry an ISO timestamp and full local date/time tooltip.

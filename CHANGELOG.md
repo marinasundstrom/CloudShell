@@ -10,6 +10,11 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Usage detail sections show disclosure markers, and their bounded scrolling
+  tables support keyboard focus with visible focus rings without widening the
+  page on phones. Sample timestamps
+  expose the full date and time.
+
 - Usage trend cards now use the shared panel and header components, with local
   render-error recovery and wrapping resource names. The unfiltered workspace
   no longer offers a redundant All usage action.
