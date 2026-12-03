@@ -68,7 +68,8 @@ public sealed class LocalRabbitMQDockerRuntimeHandler(
     IOptions<LocalRabbitMQDockerRuntimeOptions> options,
     IRabbitMQBootstrapCredentialProvider bootstrapCredentials,
     IContainerHostCommandPlatform? commandPlatform = null,
-    DirectoryLocalVolumeProvisioner? localVolumes = null) : IRabbitMQRuntimeHandler
+    DirectoryLocalVolumeProvisioner? localVolumes = null,
+    ResourceEnvironmentScope? environmentScope = null) : IRabbitMQRuntimeHandler
 {
     private const string RuntimeLifecycleFailedDiagnosticCode =
         "application.rabbitmq.localDockerRuntimeLifecycleFailed";
@@ -96,6 +97,10 @@ public sealed class LocalRabbitMQDockerRuntimeHandler(
         var resourceId = resource.EffectiveResourceId;
         try
         {
+            if (!options.Brokers.ContainsKey(resourceId))
+                definition.ContainerName = await LocalRabbitMQDockerRuntimeDefinitions.ResolveContainerNameAsync(
+                    resourceId, resource.Name, definition.ContainerName, docker, configuration, hostEnvironment, environmentScope, cancellationToken);
+
             switch (operationId.Value)
             {
                 case ResourceActionIds.Start:
@@ -412,7 +417,7 @@ public sealed class LocalRabbitMQDockerRuntimeHandler(
             options,
             configuration,
             hostEnvironment,
-            out definition);
+            out definition, environmentScope);
 
     private sealed record ResolvedRabbitMQVolumeMount(
         string SourcePath,
@@ -429,7 +434,8 @@ internal static class LocalRabbitMQDockerRuntimeDefinitions
         LocalRabbitMQDockerRuntimeOptions options,
         IConfiguration configuration,
         IHostEnvironment hostEnvironment,
-        out LocalRabbitMQDockerDefinition definition)
+        out LocalRabbitMQDockerDefinition definition,
+        ResourceEnvironmentScope? environmentScope = null)
     {
         if (options.Brokers.TryGetValue(resourceId, out definition!))
         {
@@ -446,9 +452,48 @@ internal static class LocalRabbitMQDockerRuntimeDefinitions
 
         definition = new()
         {
-            ContainerName = ResolveDefaultContainerName(resourceName, configuration, hostEnvironment)
+            ContainerName = ResourceContainerNames.Create(resourceId, resourceName,
+                environmentScope?.EnvironmentId ?? hostEnvironment.EnvironmentName, "rabbitmq",
+                nameScope: configuration["CloudShell:RuntimeNameScope"] ?? (environmentScope is null ? ResolveRuntimeNameScope(configuration, hostEnvironment) : null),
+                instanceId: environmentScope?.InstanceId, maxLength: 63)
         };
         return true;
+    }
+
+    internal static async Task<string> ResolveContainerNameAsync(
+        string resourceId, string resourceName, string desiredName,
+        ILocalRabbitMQDockerCommandRunner docker, IConfiguration configuration,
+        IHostEnvironment hostEnvironment, ResourceEnvironmentScope? environmentScope,
+        CancellationToken cancellationToken)
+    {
+        var runner = docker.ForResource(resourceId);
+        var names = await runner.RunAsync(["ps", "-a", "--format", "{{.Names}}"], cancellationToken, throwOnError: false);
+        if (names.ExitCode != 0)
+            throw new InvalidOperationException("RabbitMQ container discovery failed. Check the container host connection.");
+        var legacy = ResolveDefaultContainerName(resourceName, configuration, hostEnvironment);
+        var roleIndex = desiredName.LastIndexOf("-rabbitmq", StringComparison.Ordinal);
+        var identityIndex = desiredName.LastIndexOf('-', roleIndex - 1);
+        var suffix = desiredName[identityIndex..];
+        var matches = names.Output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(name => name == legacy || (name.StartsWith("cloudshell-", StringComparison.Ordinal) && name.EndsWith(suffix, StringComparison.Ordinal)))
+            .Distinct(StringComparer.Ordinal).ToArray();
+        if (matches.Length > 1)
+            throw new InvalidOperationException("Multiple RabbitMQ containers match this resource. Reconcile them before continuing.");
+        if (matches.Length == 0) return desiredName;
+        var inspection = await runner.RunAsync(["container", "inspect", "--format", "{{json .Config.Labels}}", matches[0]], cancellationToken, throwOnError: false);
+        Dictionary<string, string>? labels = null;
+        if (inspection.ExitCode == 0)
+        {
+            try { labels = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(inspection.Output); }
+            catch (System.Text.Json.JsonException) { }
+        }
+        if (labels is null || !labels.TryGetValue("cloudshell.resource.id", out var owner) || owner != resourceId ||
+            !labels.TryGetValue("cloudshell.managed", out var managed) || managed != "true" ||
+            (environmentScope is not null &&
+             (!labels.TryGetValue("cloudshell.instance.id", out var instance) || instance != environmentScope.InstanceId ||
+              !labels.TryGetValue("cloudshell.environment.id", out var environment) || environment != environmentScope.EnvironmentId)))
+            throw new InvalidOperationException("RabbitMQ container ownership could not be verified. No container action was performed.");
+        return matches[0];
     }
 
     private static string ResolveDefaultContainerName(

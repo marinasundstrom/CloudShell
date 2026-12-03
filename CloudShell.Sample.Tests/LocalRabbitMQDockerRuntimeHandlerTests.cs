@@ -101,7 +101,8 @@ public sealed class LocalRabbitMQDockerRuntimeHandlerTests
                 command.Arguments[1] == "inspect");
         var containerName = inspectCommand.Arguments[^1];
         Assert.StartsWith("cloudshell-", containerName, StringComparison.Ordinal);
-        Assert.Contains("-rabbitmq-rabbitmq", containerName, StringComparison.Ordinal);
+        Assert.StartsWith("cloudshell-development-rabbitmq-", containerName, StringComparison.Ordinal);
+        Assert.EndsWith("-rabbitmq", containerName, StringComparison.Ordinal);
         Assert.Contains(
             runner.Commands,
             command => command.JoinedArguments.Contains(
@@ -280,6 +281,74 @@ public sealed class LocalRabbitMQDockerRuntimeHandlerTests
             command.JoinedArguments);
     }
 
+    [Fact]
+    public async Task ConventionLogs_ReadFromVerifiedLegacyContainer()
+    {
+        using var fixture = new RabbitMQRuntimeFixture("application.rabbitmq:rabbitmq", "rabbitmq", 5672, 15672);
+        var resource = await fixture.ProjectRabbitMQAsync();
+        const string legacy = "cloudshell-test-rabbitmq-rabbitmq";
+        var runner = new RecordingRabbitMQDockerCommandRunner { Discovery = new(0, legacy, "") };
+        runner.Enqueue(new(0, JsonSerializer.Serialize(new Dictionary<string, string>
+        {
+            ["cloudshell.managed"] = "true",
+            ["cloudshell.resource.id"] = resource.Id
+        }), ""));
+        runner.Enqueue(new(0, "2026-07-03T20:30:00Z Broker ready", ""));
+        var provider = new LocalRabbitMQDockerRuntimeLogProvider(runner, new TestResourceManagerStore([resource]),
+            new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            { ["CloudShell:RuntimeNameScope"] = "test" }).Build(), fixture.HostEnvironment,
+            Options.Create(new LocalRabbitMQDockerRuntimeOptions()));
+        await using var session = await provider.OpenLogSourceAsync(Assert.Single(provider.GetLogSources()));
+        var entry = Assert.Single(await session!.ReadAsync(maxEntries: 10));
+        Assert.Equal(legacy, entry.Source);
+        Assert.Equal("Broker ready", entry.Message);
+        Assert.Equal($"logs --timestamps --tail 10 {legacy}", runner.Commands[^1].JoinedArguments);
+    }
+
+    [Theory]
+    [InlineData("legacy")]
+    [InlineData("renamed")]
+    [InlineData("conflict")]
+    [InlineData("foreign")]
+    [InlineData("foreign-scope")]
+    [InlineData("unavailable")]
+    public async Task ConventionLifecycle_VerifiesExistingContainersBeforeRemoval(string scenario)
+    {
+        const string resourceId = "application.rabbitmq:rabbitmq";
+        using var fixture = new RabbitMQRuntimeFixture(resourceId, "rabbitmq", 5672, 15672);
+        var scope = new CloudShell.Abstractions.ResourceManager.ResourceEnvironmentScope("office", "Production");
+        var legacy = "cloudshell-test-rabbitmq-rabbitmq";
+        var renamed = CloudShell.Abstractions.ResourceManager.ResourceContainerNames.Create(
+            resourceId, "old-broker-name", scope.EnvironmentId, "rabbitmq", "test", scope.InstanceId, 63);
+        var selected = scenario == "legacy" ? legacy : renamed;
+        var runner = new RecordingRabbitMQDockerCommandRunner
+        {
+            Discovery = scenario == "unavailable" ? new(1, "", "offline") :
+                new(0, scenario == "conflict" ? legacy + "\n" + renamed : selected, "")
+        };
+        runner.Enqueue(new(0, JsonSerializer.Serialize(new Dictionary<string, string>
+        {
+            ["cloudshell.resource.id"] = scenario == "foreign" ? "another-resource" : resourceId,
+            ["cloudshell.managed"] = "true",
+            ["cloudshell.instance.id"] = scenario == "foreign-scope" ? "another-office" : scope.InstanceId,
+            ["cloudshell.environment.id"] = scope.EnvironmentId
+        }), ""));
+        runner.Enqueue(new(0, "", ""));
+        var handler = fixture.CreateHandlerWithoutMapping(runner,
+            new Dictionary<string, string?> { ["CloudShell:RuntimeNameScope"] = "test" }, environmentScope: scope);
+        var diagnostics = await handler.ExecuteLifecycleAsync(await fixture.ResolveRabbitMQAsync(), RabbitMQResourceTypeProvider.Operations.Stop);
+        if (scenario is "legacy" or "renamed")
+        {
+            Assert.Empty(diagnostics);
+            Assert.Contains(runner.Commands, command => command.JoinedArguments == $"rm -f {selected}");
+        }
+        else
+        {
+            Assert.Single(diagnostics);
+            Assert.DoesNotContain(runner.Commands, command => command.Arguments[0] is "rm" or "run" or "start");
+        }
+    }
+
     private static string GetEnvironmentValue(
         RecordedDockerCommand command,
         string name)
@@ -447,7 +516,8 @@ public sealed class LocalRabbitMQDockerRuntimeHandlerTests
         public LocalRabbitMQDockerRuntimeHandler CreateHandlerWithoutMapping(
             RecordingRabbitMQDockerCommandRunner runner,
             IReadOnlyDictionary<string, string?>? configuration = null,
-            IRabbitMQBootstrapCredentialProvider? bootstrapCredentials = null) =>
+            IRabbitMQBootstrapCredentialProvider? bootstrapCredentials = null,
+            CloudShell.Abstractions.ResourceManager.ResourceEnvironmentScope? environmentScope = null) =>
             new(
                 runner,
                 serviceProvider.GetRequiredService<IServiceScopeFactory>(),
@@ -456,7 +526,7 @@ public sealed class LocalRabbitMQDockerRuntimeHandlerTests
                     .AddInMemoryCollection(configuration ?? new Dictionary<string, string?>())
                     .Build(),
                 Options.Create(new LocalRabbitMQDockerRuntimeOptions()),
-                bootstrapCredentials ?? new InMemoryRabbitMQBootstrapCredentialProvider());
+                bootstrapCredentials ?? new InMemoryRabbitMQBootstrapCredentialProvider(), environmentScope: environmentScope);
 
         public async ValueTask<ResourceModelResource> ResolveRabbitMQAsync()
         {
@@ -493,6 +563,8 @@ public sealed class LocalRabbitMQDockerRuntimeHandlerTests
 
         public List<RecordedDockerCommand> Commands { get; } = [];
 
+        public LocalRabbitMQDockerCommandResult Discovery { get; init; } = new(0, string.Empty, string.Empty);
+
         public void Enqueue(LocalRabbitMQDockerCommandResult result) =>
             results.Enqueue(result);
 
@@ -514,6 +586,7 @@ public sealed class LocalRabbitMQDockerRuntimeHandlerTests
             TimeSpan? commandTimeout = null)
         {
             Commands.Add(new(arguments.ToArray(), throwOnError, commandTimeout));
+            if (arguments[0] == "ps") return Discovery;
             var result = results.Count == 0
                 ? new LocalRabbitMQDockerCommandResult(0, string.Empty, string.Empty)
                 : results.Dequeue();

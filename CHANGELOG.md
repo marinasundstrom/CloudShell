@@ -10,6 +10,11 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Migrated automatic RabbitMQ container names to the shared default convention.
+  Lifecycle actions and logs resolve legacy/current containers consistently and
+  verify resource and environment ownership before use. Explicit broker mappings
+  retain their names; ambiguous or unavailable discovery blocks mutations.
+
 - Added the shared `ResourceContainerNames` provider helper with a built-in readable
   environment/resource/identity/role convention and host-length validation. Container
   apps reuse it without changing their generated names. Configuration Store, Secrets

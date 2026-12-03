@@ -151,8 +151,15 @@ the resource shape and actions, but lifecycle actions are unavailable with a
 missing-runtime-handler reason. Direct provider-execution calls return the same
 diagnostic instead of reporting a successful no-op.
 `CloudShell.LocalDevelopmentHost` registers the local Docker runtime and uses a
-host-scoped deterministic container name for launcher-authored RabbitMQ
-resources that do not have explicit runtime mappings.
+shared default container name for resources without explicit runtime mappings:
+`cloudshell-<environment>-<resource-name>-<identity>-rabbitmq` (at most 63 characters).
+The stable identity includes the resource ID and registered environment/instance;
+standalone hosts fall back to their content-root scope. Existing explicit mappings
+are unchanged. Lifecycle actions and container logs discover owned legacy names
+and current names after resource renames before using a container. Discovery
+errors, multiple matches, or missing/conflicting ownership labels block access
+instead of creating duplicates or operating on an unrelated container. See
+[Naming conventions](../naming-conventions.md#backing-containers).
 
 Credentials for the local Docker bootstrap user are provider-owned runtime
 configuration. The local runtime leaves the Docker image defaults in effect

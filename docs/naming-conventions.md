@@ -216,9 +216,13 @@ allowing duplicate creation. Provider adapters must implement both name discover
 and owner-verified inspection. The common command adapter maps discovery to each
 supported host's native listing operation.
 
-The convention is implemented in container apps and the three backing web-service
-runtimes above. Existing RabbitMQ defaults, Traefik defaults, and explicitly named
-SQL/container runtime definitions retain their current names pending separate
-ownership-aware migrations. No user-authored template field or API resource ID is
-introduced for these runtime names; launchers and other language SDKs should let
+The convention is implemented in container apps, the three backing web-service
+runtimes above, and automatically named RabbitMQ brokers. RabbitMQ lifecycle and
+log access discover legacy names and renamed current containers, requiring matching
+managed-resource labels and, when registered, instance/environment labels. Brokers
+without verifiable labels require explicit reconciliation. Unscoped hosts use a
+content-root identity fallback; registered hosts use their stable instance identity.
+Traefik defaults and explicitly named SQL/container runtime definitions retain
+their current names pending separate ownership-aware migrations. No user-authored
+template field or API resource ID is introduced for these runtime names; launchers and other language SDKs should let
 the runtime generate them unless explicit host integration requires a name.
