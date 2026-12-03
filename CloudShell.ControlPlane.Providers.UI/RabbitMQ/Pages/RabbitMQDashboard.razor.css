@@ -1,11 +1,3 @@
-.rabbitmq-dashboard-actions {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    flex-wrap: wrap;
-    gap: .65rem;
-}
-
 .rabbitmq-dashboard-chart-shell {
     min-width: 0;
     padding: 0;

@@ -21,12 +21,8 @@ else
 {
 
 
-    <div class="blade-section-header">
-        <div>
-            <h3>Broker status</h3>
-            <p>@GetDashboardSummary()</p>
-        </div>
-        <div class="rabbitmq-dashboard-actions">
+    <ResourcePanel Embedded="true" Title="Broker status" Description="@GetDashboardSummary()">
+        <Actions>
             <FluentCheckbox Value="@AutoRefreshEnabled"
                             ValueChanged="OnAutoRefreshChanged">
                 Auto refresh
@@ -37,8 +33,8 @@ else
                           OnClick="RefreshDashboardAsync">
                 @(IsLoading ? "Refreshing" : "Refresh")
             </FluentButton>
-        </div>
-    </div>
+        </Actions>
+    </ResourcePanel>
 
     @if (IsLoading)
     {

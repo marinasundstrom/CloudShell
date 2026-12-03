@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- RabbitMQ Broker status and Topology now use shared panel headers, keeping
+  refresh controls aligned with bounded content and wrapping actions on phones.
+
 - Aligned TypeScript and Python launcher environment-variable serialization with
   the shared top-level ResourceDefinition shape and parity fixture.
 

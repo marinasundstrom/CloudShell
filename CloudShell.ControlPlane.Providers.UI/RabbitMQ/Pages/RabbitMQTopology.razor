@@ -17,18 +17,16 @@ else if (!BuiltInProviderResourceUiTypes.IsRabbitMQ(Broker.EffectiveTypeId))
 else
 {
     <div class="topology-content">
-    <div class="blade-section-header">
-        <div>
-            <h3>Topology</h3>
-            <p>@GetTopologySummary()</p>
-        </div>
-        <FluentButton Appearance="Appearance.Neutral"
-                      IconStart="@(new Icons.Regular.Size20.ArrowSync())"
-                      Disabled="@IsLoading"
-                      OnClick="RefreshTopologyAsync">
-            @(IsLoading ? "Refreshing" : "Refresh")
-        </FluentButton>
-    </div>
+    <ResourcePanel Embedded="true" Title="Topology" Description="@GetTopologySummary()">
+        <Actions>
+            <FluentButton Appearance="Appearance.Neutral"
+                          IconStart="@(new Icons.Regular.Size20.ArrowSync())"
+                          Disabled="@IsLoading"
+                          OnClick="RefreshTopologyAsync">
+                @(IsLoading ? "Refreshing" : "Refresh")
+            </FluentButton>
+        </Actions>
+    </ResourcePanel>
 
     @if (IsLoading)
     {
