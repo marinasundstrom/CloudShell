@@ -338,22 +338,20 @@ else
         };
     }
 
-    private RenderFragment RenderMapNode(DependencyGraphNodeLayout node) => @<g class="dependency-map-svg-node @node.Node.StatusKind @(node.Node.IsMissing ? "missing" : null)">
-        <circle cx="@FormatNumber(node.X)"
-                cy="@FormatNumber(node.Y)"
-                r="@FormatNumber(node.Radius)">
-            <title>@node.Node.Label / @node.Node.StatusLabel</title>
-        </circle>
-        <rect x="@FormatNumber(node.LabelX)"
-              y="@FormatNumber(node.LabelY)"
-              width="@FormatNumber(node.LabelWidth)"
-              height="24"
-              rx="2"></rect>
-        <text x="@FormatNumber(node.LabelX + 8)"
-              y="@FormatNumber(node.LabelY + 16)">
-            @node.DisplayLabel
-        </text>
-    </g>;
+    private RenderFragment RenderMapNode(DependencyGraphNodeLayout node) => @<GraphNodeCard
+        X="node.X" Y="node.Y" Label="@node.Node.Label" Subtitle="@node.Node.StatusLabel"
+        StatusLabel="@node.Node.StatusLabel" StatusKind="@node.Node.StatusKind">
+        <Icon>
+            @if (node.Node.Resource is { } resource)
+            {
+                <ResourceKindIcon Resource="resource" />
+            }
+            else
+            {
+                <ShellNavigationIcon Icon="service" />
+            }
+        </Icon>
+    </GraphNodeCard>;
 
     private RenderFragment RenderEdgeList(DependencyGraphViewModel graph, bool compact = false) => @<section class="dependency-map-edge-list" aria-label="@L["Request edges"]">
         @if (compact)
@@ -470,9 +468,11 @@ else
             ? L["avg {0}", FormatDuration(average)].Value
             : L["no latency"].Value;
 
-        return edge.ErrorSpanCount == 0
-            ? $"{FormatObservedRate(edge)} · {latency}"
-            : $"{FormatObservedRate(edge)} · {L["{0} error(s)", edge.ErrorSpanCount]} · {latency}";
+        var tailLatency = edge.P95Duration is { } p95
+            ? L["p95 {0}", FormatDuration(p95)].Value
+            : string.Empty;
+        var errorRate = L["{0}% errors", (100d * edge.ErrorSpanCount / edge.TraceSpanCount).ToString("0.#", CultureInfo.CurrentCulture)].Value;
+        return $"{FormatObservedRate(edge)} · {errorRate} · {latency} · {tailLatency}";
     }
 
     private string FormatEdgeLabel(DependencyEdge edge) =>
@@ -525,9 +525,9 @@ else
 
     private static DependencyGraphLayout BuildGraphLayout(DependencyGraphViewModel graph)
     {
-        const double minWidth = 900;
+        const double minWidth = 600;
         const double minHeight = 360;
-        const double leftPadding = 80;
+        const double leftPadding = 120;
         const double rightPadding = 120;
         const double topPadding = 55;
         const double bottomPadding = 70;
@@ -543,7 +543,7 @@ else
             .OrderBy(group => group.Key)
             .ToArray();
         var maxRows = Math.Max(1, levels.Max(group => group.Count()));
-        var width = Math.Max(minWidth, levels.Length * 230);
+        var width = Math.Max(minWidth, levels.Length * 330);
         var height = Math.Max(minHeight, maxRows * 96 + topPadding + bottomPadding);
         var columnStep = levels.Length <= 1
             ? 0
@@ -568,24 +568,7 @@ else
                 var y = nodes.Length == 1
                     ? height / 2
                     : topPadding + row * rowStep;
-                var radius = GetNodeRadius(node, graph);
-                var displayLabel = AbbreviateLabel(node.Label, 22);
-                var labelWidth = Math.Clamp(displayLabel.Length * 7.2 + 16, 58, 160);
-                var labelX = x + radius + 8;
-                if (labelX + labelWidth > width - 10)
-                {
-                    labelX = x - radius - labelWidth - 8;
-                }
-
-                positionedNodes[node.Id] = new DependencyGraphNodeLayout(
-                    node,
-                    x,
-                    y,
-                    radius,
-                    labelX,
-                    y - 12,
-                    labelWidth,
-                    displayLabel);
+                positionedNodes[node.Id] = new DependencyGraphNodeLayout(node, x, y);
             }
         }
 
@@ -648,10 +631,12 @@ else
         var length = Math.Max(Math.Sqrt(dx * dx + dy * dy), 1);
         var unitX = dx / length;
         var unitY = dy / length;
-        var x1 = source.X + unitX * (source.Radius + 3);
-        var y1 = source.Y + unitY * (source.Radius + 3);
-        var x2 = target.X - unitX * (target.Radius + 5);
-        var y2 = target.Y - unitY * (target.Radius + 5);
+        // Intersect the direction with the shared 200 x 64 card boundary.
+        var boundary = Math.Min(104 / Math.Max(Math.Abs(unitX), .0001), 36 / Math.Max(Math.Abs(unitY), .0001));
+        var x1 = source.X + unitX * boundary;
+        var y1 = source.Y + unitY * boundary;
+        var x2 = target.X - unitX * boundary;
+        var y2 = target.Y - unitY * boundary;
         var markerCount = edge.HasTrace
             ? Math.Clamp(edge.TraceSpanCount, 1, 28)
             : 0;
@@ -669,27 +654,6 @@ else
             .ToArray();
 
         return new DependencyGraphEdgeLayout(edge, x1, y1, x2, y2, markers);
-    }
-
-    private static double GetNodeRadius(DependencyNode node, DependencyGraphViewModel graph)
-    {
-        var requestCount = graph.Edges
-            .Where(edge => string.Equals(edge.Source.Id, node.Id, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(edge.Target.Id, node.Id, StringComparison.OrdinalIgnoreCase))
-            .Sum(edge => edge.TraceSpanCount);
-
-        return Math.Clamp(11 + Math.Sqrt(Math.Max(requestCount, 1)) * 1.6, 11, 23);
-    }
-
-    private static string AbbreviateLabel(string label, int maxLength)
-    {
-        if (label.Length <= maxLength)
-        {
-            return label;
-        }
-
-        var keep = Math.Max(3, maxLength - 3);
-        return $"{label[..keep]}...";
     }
 
     private static DependencyGraphViewModel BuildGraph(
@@ -961,12 +925,7 @@ else
     private sealed record DependencyGraphNodeLayout(
         DependencyNode Node,
         double X,
-        double Y,
-        double Radius,
-        double LabelX,
-        double LabelY,
-        double LabelWidth,
-        string DisplayLabel);
+        double Y);
 
     private sealed record DependencyGraphEdgeLayout(
         DependencyEdge Edge,
@@ -1001,6 +960,7 @@ else
         int TraceSpanCount,
         int ErrorSpanCount,
         TimeSpan? AverageDuration,
+        TimeSpan? P95Duration,
         IReadOnlyList<string> TraceIds);
 
     private sealed record NodeStatus(string Label, string Kind);
@@ -1032,6 +992,7 @@ else
                 traceSpans.Count,
                 traceSpans.Count(IsErrorSpan),
                 averageDuration,
+                traceSpans.Count == 0 ? null : traceSpans.Select(span => span.Duration).Order().ElementAt((int)Math.Ceiling(traceSpans.Count * .95) - 1),
                 traceSpans
                     .Select(span => span.TraceId)
                     .Where(traceId => !string.IsNullOrWhiteSpace(traceId))

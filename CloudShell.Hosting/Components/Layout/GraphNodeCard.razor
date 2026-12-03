@@ -1,0 +1,30 @@
+@using System.Globalization
+
+<g class="resource-graph-node graph-node-card @StatusKind" transform="@Transform" aria-label="@AccessibleLabel">
+    <title>@AccessibleLabel</title>
+    <rect class="resource-graph-node-card" x="-100" y="-32" width="200" height="64" rx="6" />
+    <foreignObject x="-90" y="-15" width="28" height="30">
+        <div xmlns="http://www.w3.org/1999/xhtml" class="graph-node-card-icon">@Icon</div>
+    </foreignObject>
+    <text class="graph-node-card-label" x="-54" y="-5">@ShortLabel</text>
+    <text class="graph-node-card-subtitle" x="-54" y="15">@ShortSubtitle</text>
+    @if (!string.IsNullOrWhiteSpace(StatusLabel))
+    {
+        <circle class="graph-node-card-status" cx="87" cy="-20" r="4"><title>@StatusLabel</title></circle>
+    }
+</g>
+
+@code {
+    [Parameter] public double X { get; set; }
+    [Parameter] public double Y { get; set; }
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter] public string? Subtitle { get; set; }
+    [Parameter] public string? StatusLabel { get; set; }
+    [Parameter] public string StatusKind { get; set; } = "neutral";
+    [Parameter] public RenderFragment? Icon { get; set; }
+    private string Transform => FormattableString.Invariant($"translate({X},{Y})");
+    private string AccessibleLabel => string.Join(" / ", new[] { Label, Subtitle, StatusLabel }.Where(value => !string.IsNullOrWhiteSpace(value)));
+    private string ShortLabel => Shorten(Label, 19);
+    private string ShortSubtitle => Shorten(Subtitle, 22);
+    private static string Shorten(string? value, int length) => string.IsNullOrWhiteSpace(value) ? string.Empty : value.Length <= length ? value : value[..(length - 1)] + "…";
+}

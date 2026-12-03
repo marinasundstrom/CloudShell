@@ -288,4 +288,4 @@ Resource, environment, and telemetry service graphs share `GraphControls` for
 zoom-in, zoom-out, and Reset view. The service map uses shell theme colors and
 starts with the graph fitted within the available width; zooming enlarges the
 scrollable canvas without widening the page. Resource and environment graphs
-retain their drag/pan behavior. A shared node renderer remains follow-up work.
+retain their drag/pan behavior. The service map uses `GraphNodeCard` with the resource graph card surface, Fluent icons, and independent status dots. Migrating JavaScript graph rendering to a common node contract remains follow-up work.

@@ -3265,50 +3265,6 @@ input.application-package-file::file-selector-button:hover,
     stroke-width: .8;
 }
 
-.dependency-map-svg-node circle {
-    fill: var(--cloudshell-surface);
-    stroke: var(--cloudshell-accent);
-    stroke-width: 2;
-}
-
-.dependency-map-svg-node rect {
-    fill: var(--cloudshell-surface);
-    stroke: var(--cloudshell-stroke);
-}
-
-.dependency-map-svg-node text {
-    fill: var(--cloudshell-text);
-    font-size: .78rem;
-    font-weight: 700;
-    pointer-events: none;
-}
-
-.dependency-map-svg-node.success circle {
-    fill: var(--cloudshell-surface);
-    stroke: var(--cloudshell-accent);
-}
-
-.dependency-map-svg-node.info circle {
-    fill: var(--cloudshell-surface);
-    stroke: var(--cloudshell-accent);
-}
-
-.dependency-map-svg-node.warning circle {
-    fill: var(--cloudshell-surface);
-    stroke: var(--cloudshell-warning-text);
-}
-
-.dependency-map-svg-node.error circle {
-    fill: var(--cloudshell-surface);
-    stroke: var(--cloudshell-danger-text);
-}
-
-.dependency-map-svg-node.missing circle {
-    fill: transparent;
-    stroke: var(--cloudshell-text-muted);
-    stroke-dasharray: 4 3;
-}
-
 .dependency-map-legend {
     padding-right: 8rem;
     display: flex;
@@ -3395,6 +3351,11 @@ input.application-package-file::file-selector-button:hover,
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.dependency-map-edge-row small {
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 .dependency-map-edge-row span,
@@ -5964,3 +5925,20 @@ input.application-package-file::file-selector-button:hover,
 @media (prefers-reduced-motion: reduce) {
     .dependency-map-svg-edge.has-trace line { animation: none; }
 }
+
+.graph-node-card-label {
+    fill: var(--cloudshell-text);
+    font-size: 12px;
+    font-weight: 600;
+}
+.graph-node-card-subtitle {
+    fill: var(--cloudshell-text-muted);
+    font-size: 10px;
+}
+.graph-node-card-icon { display: flex; align-items: center; height: 100%; }
+.graph-node-card-status { fill: var(--cloudshell-text-muted); }
+.graph-node-card.success .graph-node-card-status { fill: var(--cloudshell-success-text); }
+.graph-node-card.error .graph-node-card-status { fill: var(--cloudshell-danger-text); }
+.graph-node-card.warning .graph-node-card-status { fill: var(--cloudshell-warning-text); }
+
+.dependency-map-visual a:focus-visible .resource-graph-node-card { stroke: var(--cloudshell-accent); stroke-width: 3; }

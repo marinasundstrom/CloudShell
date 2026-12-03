@@ -70,6 +70,25 @@ public sealed class ServiceMapObservationTests
         Assert.DoesNotContain(future, result);
     }
 
+    [Fact]
+    public void ConnectionLatencyIncludesTailAndErrorCounts()
+    {
+        var spans = new List<TraceSpan>();
+        for (var index = 1; index <= 20; index++)
+        {
+            spans.Add(Span($"parent-{index}", null, "api", "API"));
+            spans.Add(Span($"child-{index}", $"parent-{index}", "worker", "Worker") with
+            {
+                Duration = TimeSpan.FromMilliseconds(index * 10),
+                Status = index == 20 ? "Error" : "Ok"
+            });
+        }
+        var edge = Assert.Single(Items(Build(spans.ToArray()), "Edges"));
+        Assert.Equal(TimeSpan.FromMilliseconds(105), Value(edge, "AverageDuration"));
+        Assert.Equal(TimeSpan.FromMilliseconds(190), Value(edge, "P95Duration"));
+        Assert.Equal(1, Value(edge, "ErrorSpanCount"));
+    }
+
     private static TraceSpan Span(string id, string? parent, string resource, string service) =>
         new("trace", id, parent, "Operation", resource, service, "Server", "Ok", DateTimeOffset.UtcNow, TimeSpan.FromMilliseconds(20));
 

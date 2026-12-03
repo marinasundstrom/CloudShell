@@ -247,8 +247,9 @@ span IDs within a trace count only once toward a connection.
 
 The map uses a five-minute observation window and refreshes every five seconds,
 with an Auto refresh toggle for inspection. Each edge shows received cross-service
-calls per second over that fixed window, with average duration and error counts
-in its details. Line weight emphasizes busier connections; directional animation
+calls per second over that fixed window, with average duration, nearest-rank p95 duration, and observed error percentage
+in its details. Tail latency is calculated from received child spans in the
+window and is not an unsampled service-wide percentile. Line weight emphasizes busier connections; directional animation
 respects reduced-motion preferences. These are observed trace rates, not measured
 unsampled request totals. The shell reads at most 1,000 recent spans and displays
 a warning when that limit is reached. Sampling, missing parent spans, and the

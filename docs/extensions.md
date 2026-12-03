@@ -569,3 +569,12 @@ Existing JavaScript graph renderers can use `SelectorPrefix` to bind the
 Use a distinct prefix for each JavaScript-owned graph. The component owns the
 control presentation, while the graph owner defines fitting, zoom limits, and
 panning behavior. It does not impose a graph layout or data model.
+
+`GraphNodeCard` renders an SVG node using the same card surface as the resource
+graph. Supply center coordinates `X`/`Y`, `Label`, optional `Subtitle`,
+`StatusLabel`/`StatusKind`, and an `Icon` fragment (for example `ResourceKindIcon`).
+The card is 200 by 64 SVG units; layout owners must reserve that space and end
+connections at its boundary. Long labels are shortened visually while the full
+label and status remain available in the SVG title and accessible label. The
+component renders presentation only; wrap it in a navigation link or provide
+interaction in the owning graph.
