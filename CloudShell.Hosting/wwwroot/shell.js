@@ -11,7 +11,26 @@
         compactViewportQuery.addEventListener("change", syncDrawerAccessibility);
     }
 
+    var viewportObserver;
+    function notifyViewportChanged() {
+        if (viewportObserver) {
+            viewportObserver.invokeMethodAsync("ViewportChanged", isCompactViewport()).catch(function () {});
+        }
+    }
+
     window.cloudShellNav = {
+        observeViewport: function (observer) {
+            viewportObserver = observer;
+            if (compactViewportQuery) {
+                compactViewportQuery.removeEventListener("change", notifyViewportChanged);
+                compactViewportQuery.addEventListener("change", notifyViewportChanged);
+            }
+            return isCompactViewport();
+        },
+        stopObservingViewport: function () {
+            viewportObserver = null;
+            if (compactViewportQuery) compactViewportQuery.removeEventListener("change", notifyViewportChanged);
+        },
         setCollapsed: function (collapsed, persist) {
             setNavCollapsed(collapsed);
 

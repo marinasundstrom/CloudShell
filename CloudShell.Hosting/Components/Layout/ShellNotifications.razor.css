@@ -35,20 +35,12 @@
     z-index: 40;
     width: min(28rem, calc(100vw - 2rem));
     overflow: hidden;
-    border: 1px solid var(--cloudshell-stroke);
-    border-radius: 8px;
+    border: 1px solid var(--cloudshell-flyout-border);
+    border-radius: var(--cloudshell-flyout-radius);
     background: var(--cloudshell-surface);
-    box-shadow: 0 1rem 2.4rem rgb(0 0 0 / 18%);
+    box-shadow: var(--cloudshell-flyout-shadow);
 }
 
-.shell-notifications-panel-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: .75rem;
-    padding: .75rem .9rem;
-    border-bottom: 1px solid var(--cloudshell-divider);
-}
 
 .shell-notifications-empty {
     padding: 1.35rem .9rem;
@@ -206,8 +198,12 @@
     }
 
     .shell-notifications-panel {
-        right: auto;
-        left: 0;
+        position: fixed;
+        top: 4.5rem;
+        right: 1rem;
+        left: auto;
+        max-height: calc(100dvh - 5.5rem);
+        overflow-y: auto;
     }
 
     .shell-notifications-toast-stack {

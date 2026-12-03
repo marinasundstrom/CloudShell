@@ -1,6 +1,5 @@
 @inject Microsoft.Extensions.Options.IOptionsMonitor<CloudShellDisplayOptions> DisplayOptions
 @inject Microsoft.Extensions.Hosting.IHostEnvironment HostEnvironment
-@inject NavigationManager Navigation
 @inject IStringLocalizer<SharedResource> L
 
 <header class="shell-topbar">
@@ -9,29 +8,8 @@
         <strong>@GetEnvironmentName()</strong>
     </div>
     <div class="command-surface">
-        <LanguageSelector />
-        <ThemeSelector />
         <ShellNotifications />
-        <CloudShellCoreShellAnchor Appearance="Appearance.Stealth"
-                                   Page="@ShellIds.SettingsPage"
-                                   Class="shell-settings-link"
-                                   RenderUnresolved="false"
-                                   aria-label="@L["Settings"]"
-                                   title="@L["Settings"]">
-            <FluentIcon Value="@(new Icons.Regular.Size20.Settings())"
-                        Color="Color.Neutral" />
-        </CloudShellCoreShellAnchor>
-        <AuthorizeView>
-            <Authorized Context="authentication">
-                <span class="signed-in-user">
-                    @(authentication.User.Identity?.Name ?? L["Authenticated user"])
-                </span>
-                <a href="/account/logout"
-                   data-enhance-nav="false"
-                   @onclick="NavigateToSignOut"
-                   @onclick:preventDefault="true">@L["Sign out"]</a>
-            </Authorized>
-        </AuthorizeView>
+        <ShellPreferences />
     </div>
 </header>
 
@@ -41,6 +19,4 @@
             ? HostEnvironment.EnvironmentName
             : DisplayOptions.CurrentValue.EnvironmentName.Trim();
 
-    private void NavigateToSignOut() =>
-        Navigation.NavigateTo("/account/logout", forceLoad: true);
 }

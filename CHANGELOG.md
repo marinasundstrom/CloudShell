@@ -10,6 +10,12 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Consolidated language and color-mode choices into a quick-settings flyout with
+  an All settings link. On compact screens the gear and notifications sit on the
+  right, with the navigation toggle on the left. The environment moves into the main menu and
+  remains visible as the mobile header subtitle. Resource header
+  commands become labeled icon controls and density is hidden on phones.
+
 - Added shared responsive resource-view navigation: phones use a current-view
   menu with view icons and a Dashboard shortcut instead of several rows of tabs,
   while desktop links and navigation guards

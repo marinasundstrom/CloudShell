@@ -36,7 +36,7 @@
     height: 2rem;
     display: grid;
     place-items: center;
-    margin-left: auto;
+    margin-left: 0;
     flex: 0 0 2rem;
     border: 1px solid var(--cloudshell-stroke);
     border-radius: 4px;
@@ -112,3 +112,15 @@
         flex-basis: 3rem;
     }
 }
+
+.mobile-header-tools { display: flex; align-items: center; gap: .15rem; margin-inline-start: auto; }
+@media (max-width: 56.25rem) {
+    .brand { gap: .5rem; padding: .75rem; }
+    .brand-mark { flex-shrink: 0; }
+    .brand-text { flex: 1; }
+    .nav-toggle, .nav-toggle.collapsed { margin-left: 0; }
+}
+
+@media (max-width: 380px) { .brand-mark { display: none; } }
+
+.menu-environment { display: grid; gap: .15rem; padding: .5rem .75rem 1rem; }

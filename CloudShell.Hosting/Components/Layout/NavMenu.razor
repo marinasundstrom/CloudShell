@@ -1,19 +1,28 @@
 ﻿@inject Microsoft.Extensions.Options.IOptionsMonitor<CloudShellDisplayOptions> DisplayOptions
 @inject IStringLocalizer<SharedResource> L
+@inject Microsoft.Extensions.Hosting.IHostEnvironment HostEnvironment
 
 <div class="brand">
-    <div class="brand-mark">CS</div>
-    <div class="brand-text">
-        <div class="brand-name">@GetApplicationName()</div>
-        <div class="brand-subtitle">@L["Platform control plane"]</div>
-    </div>
     <button type="button" id="navmenu-toggle" class="nav-toggle @CollapsedClass" title="@L["Toggle navigation"]"
             aria-label="@L["Toggle navigation"]" aria-expanded="@AriaExpanded" @onclick="ToggleNavigation">
         <span class="nav-toggle-icon" aria-hidden="true"></span>
     </button>
+    <div class="brand-mark">CS</div>
+    <div class="brand-text">
+        <div class="brand-name">@GetApplicationName()</div>
+        <div class="brand-subtitle">@(IsCompact ? GetEnvironmentName() : L["Platform control plane"].Value)</div>
+    </div>
+    @if (IsCompact)
+    {
+        <div class="mobile-header-tools"><ShellNotifications /><ShellPreferences /></div>
+    }
 </div>
 
 <nav class="nav-shell" aria-label="@L["Primary"]">
+    @if (IsCompact)
+    {
+        <div class="menu-environment"><span class="eyebrow">@L["Environment"]</span><strong>@GetEnvironmentName()</strong></div>
+    }
     <ShellCoreShellNavMenu Id="@ShellIds.MainMenu"
                            Expanded="@(!IsCollapsed)"
                            ExpandedChanged="OnMenuExpandedChanged"
@@ -26,6 +35,7 @@
 </div>
 
 @code {
+    [Parameter] public bool IsCompact { get; set; }
     [Parameter]
     public bool IsCollapsed { get; set; }
 
@@ -37,6 +47,11 @@
 
     private string AriaExpanded => IsCollapsed ? "false" : "true";
     private string? CollapsedClass => IsCollapsed ? "collapsed" : null;
+
+    private string GetEnvironmentName() =>
+        string.IsNullOrWhiteSpace(DisplayOptions.CurrentValue.EnvironmentName)
+            ? HostEnvironment.EnvironmentName
+            : DisplayOptions.CurrentValue.EnvironmentName.Trim();
 
     private string GetApplicationName() =>
         string.IsNullOrWhiteSpace(DisplayOptions.CurrentValue.ApplicationName)

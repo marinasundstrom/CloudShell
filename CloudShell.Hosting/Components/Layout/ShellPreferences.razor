@@ -1,0 +1,74 @@
+@implements IDisposable
+@inject NavigationManager Navigation
+@inject IStringLocalizer<SharedResource> L
+@inject IJSRuntime JSRuntime
+
+<div class="quick-settings" @onkeydown="HandleKeyDown" @onkeydown:stopPropagation="true">
+    <FluentButton Id="shell-quick-settings-trigger" Appearance="Appearance.Stealth"
+                  IconStart="@(new Icons.Regular.Size20.Settings().WithColor("currentColor"))"
+                  Title="@L["Quick settings"]" aria-label="@L["Quick settings"]"
+                  aria-expanded="@Open" aria-controls="shell-quick-settings-panel" OnClick="Toggle" />
+    @if (Open)
+    {
+        <button class="settings-backdrop" aria-label="@L["Close quick settings"]" @onclick="Close" tabindex="-1"></button>
+    }
+    <section id="shell-quick-settings-panel" class="settings-panel" hidden="@(!Open)"
+             role="dialog" aria-label="@L["Quick settings"]">
+        <ShellFlyoutHeader Title="@L["Quick settings"]" CloseId="shell-quick-settings-close"
+                           CloseLabel="@L["Close quick settings"]" OnClose="Close" />
+        <div class="settings-content">
+        <div class="preference-row"><span>@L["Language"]</span><LanguageSelector /></div>
+        <div class="preference-row"><span>@L["Color mode"]</span><ThemeSelector Expanded="true" /></div>
+        <CloudShellCoreShellAnchor Appearance="Appearance.Stealth"
+                                   Page="@ShellIds.SettingsPage"
+                                   Class="all-settings-link"
+                                   RenderUnresolved="false"
+                                   aria-label="@L["All settings"]"
+                                   title="@L["All settings"]">
+            @L["All settings"]
+        </CloudShellCoreShellAnchor>
+        <AuthorizeView>
+            <Authorized Context="authentication">
+                <span class="signed-in-user">
+                    @(authentication.User.Identity?.Name ?? L["Authenticated user"])
+                </span>
+                <a href="/account/logout"
+                   data-enhance-nav="false"
+                   @onclick="NavigateToSignOut"
+                   @onclick:preventDefault="true">@L["Sign out"]</a>
+            </Authorized>
+        </AuthorizeView>
+        </div>
+    </section>
+</div>
+
+@code {
+    protected override void OnInitialized() => Navigation.LocationChanged += LocationChanged;
+    private void LocationChanged(object? sender, LocationChangedEventArgs args)
+    {
+        Open = false;
+        _ = InvokeAsync(StateHasChanged);
+    }
+    public void Dispose() => Navigation.LocationChanged -= LocationChanged;
+    private bool Open;
+    private bool FocusClose;
+    private void Toggle() { Open = !Open; FocusClose = Open; }
+    private async Task Close()
+    {
+        Open = false;
+        await JSRuntime.InvokeVoidAsync("cloudShellFocus.focusById", "shell-quick-settings-trigger");
+    }
+    private async Task HandleKeyDown(KeyboardEventArgs args)
+    {
+        if (Open && args.Key == "Escape") await Close();
+    }
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (FocusClose)
+        {
+            FocusClose = false;
+            await JSRuntime.InvokeVoidAsync("cloudShellFocus.focusById", "shell-quick-settings-close");
+        }
+    }
+    private void NavigateToSignOut() => Navigation.NavigateTo("/account/logout", forceLoad: true);
+}

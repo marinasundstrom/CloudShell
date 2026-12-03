@@ -29,16 +29,9 @@
                  role="dialog"
                  aria-labelledby="shell-notifications-title"
                  @onkeydown="HandlePanelKeyDownAsync">
-            <div class="shell-notifications-panel-header">
-                <strong id="shell-notifications-title">@L["Notifications"]</strong>
-                <FluentButton Id="shell-notifications-close"
-                              Appearance="Appearance.Stealth"
-                              IconStart="@(new Icons.Regular.Size16.Dismiss())"
-                              OnClick="ClosePanelAsync"
-                              aria-label="@L["Close notifications"]">
-                    @L["Close"]
-                </FluentButton>
-            </div>
+            <ShellFlyoutHeader Title="@L["Notifications"]" TitleId="shell-notifications-title"
+                               CloseId="shell-notifications-close" CloseLabel="@L["Close notifications"]"
+                               OnClose="ClosePanelAsync" />
 
             @if (Items.Count == 0)
             {

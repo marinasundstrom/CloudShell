@@ -211,11 +211,11 @@
             <div class="operations-tools">
                 @if (Selected is not null)
                 {
-                    <FluentButton Appearance="Appearance.Stealth" OnClick="() => { MetadataInitialized = true; MetadataOpen = !MetadataOpen; }" aria-expanded="@MetadataOpen" aria-controls="resource-metadata" IconStart="@(new Icons.Regular.Size16.Tag().WithColor("currentColor"))">Tags and labels</FluentButton>
+                    <FluentButton Class="compact-icon-action" Title="@L["Tags and labels"]" aria-label="@L["Tags and labels"]" Appearance="Appearance.Stealth" OnClick="() => { MetadataInitialized = true; MetadataOpen = !MetadataOpen; }" aria-expanded="@MetadataOpen" aria-controls="resource-metadata" IconStart="@(new Icons.Regular.Size16.Tag().WithColor("currentColor"))"><span class="action-label">@L["Tags and labels"]</span></FluentButton>
                 }
-                <FluentButton Class="resource-toggle" OnClick="() => { InventoryHidden = false; ShowResources = !ShowResources; }" IconStart="@(new Icons.Regular.Size16.PanelLeftExpand().WithColor("currentColor"))" aria-controls="resource-inventory">@L["Show resources"]</FluentButton>
-                <FluentButton OnClick="ToggleDensityAsync" Title="@L["Change density"]">@L[Comfortable ? "Density: Comfortable" : "Density: Compact"]</FluentButton>
-                <FluentButton OnClick="RefreshAsync" Disabled="@Loading" IconStart="@(new Icons.Regular.Size16.ArrowSync())">@L["Refresh"]</FluentButton>
+                <FluentButton Class="resource-toggle compact-icon-action" Title="@L["Show resources"]" aria-label="@L["Show resources"]" OnClick="() => { InventoryHidden = false; ShowResources = !ShowResources; }" IconStart="@(new Icons.Regular.Size16.PanelLeftExpand().WithColor("currentColor"))" aria-controls="resource-inventory"><span class="action-label">@L["Show resources"]</span></FluentButton>
+                <FluentButton Class="density-toggle" OnClick="ToggleDensityAsync" Title="@L["Change density"]">@L[Comfortable ? "Density: Comfortable" : "Density: Compact"]</FluentButton>
+                <FluentButton Class="compact-icon-action" Title="@L["Refresh"]" aria-label="@L["Refresh"]" OnClick="RefreshAsync" Disabled="@Loading" IconStart="@(new Icons.Regular.Size16.ArrowSync())"><span class="action-label">@L["Refresh"]</span></FluentButton>
             </div>
         </header>
         @if ((MetadataOpen || MetadataInitialized) && Selected is not null)

@@ -1,0 +1,2 @@
+.flyout-header { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .75rem .9rem; border-bottom: 1px solid var(--cloudshell-divider); }
+h2 { margin: 0; font-size: 1rem; font-weight: 600; }

@@ -344,6 +344,22 @@ the shell uses a generic widget icon when omitted. Icons inherit the title color
 for light/dark contrast, do not imply a separate action, and are hidden from
 assistive technology because the adjacent title provides the accessible name.
 
+### Compact shell controls
+
+On compact shell widths (up to 56.25rem), notifications and quick settings move
+on the right of the header, with the navigation toggle on the left. The active
+environment replaces the mobile brand subtitle and is labeled in the main menu;
+the separate environment row is omitted. Quick settings
+contains labeled language and color-mode selectors and a link to the complete
+Settings page. Settings and Notifications share `ShellFlyoutHeader` and the
+`--cloudshell-flyout-*` border, radius, and shadow tokens. The same controls are reused in the desktop topbar; only one
+notification center and one theme controller are mounted at a time.
+
+At phone widths (up to 760px), the resource identity uses its own row. Tags,
+resource-list visibility, and refresh use icon controls with accessible names and
+hints. Density is omitted from this compact command row pending a clearer density
+experience. This does not change dashboard or tab content density preferences.
+
 ### Large-screen panel layout
 
 On screens up to 760px wide, resource-view links become a Fluent menu showing

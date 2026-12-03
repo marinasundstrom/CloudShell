@@ -193,8 +193,8 @@
 
     .shell.nav-collapsed ::deep .brand {
         justify-content: flex-start;
-        padding: 1rem;
-        gap: .7rem;
+        padding: .75rem;
+        gap: .5rem;
     }
 
     .shell.nav-collapsed ::deep .brand-text,
@@ -211,7 +211,7 @@
     }
 
     .shell.nav-collapsed ::deep .nav-toggle.collapsed {
-        margin-left: auto;
+        margin-left: 0;
     }
 
     .shell.nav-collapsed ::deep .nav-shell,

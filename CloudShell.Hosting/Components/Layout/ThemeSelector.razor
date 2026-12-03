@@ -5,6 +5,18 @@
 
 <FluentDesignTheme @bind-Mode="Mode" StorageName="@StorageName" />
 
+@if (Expanded)
+{
+    <FluentSelect TOption="string" Value="@Mode.ToString()" ValueChanged="ChangeSelectedMode"
+                  AriaLabel="@L["Color mode"]">
+        @foreach (var mode in ThemeModes)
+        {
+            <FluentOption TOption="string" Value="@mode.ToString()">@GetThemeDisplayName(mode)</FluentOption>
+        }
+    </FluentSelect>
+}
+else
+{
 <div class="theme-selector">
     <FluentMenuButton Class="theme-menu-button" UseMenuService="false" ButtonAppearance="Appearance.Stealth"
                       ButtonStyle="padding: 0;" title="@GetThemeDisplayName(Mode)"
@@ -26,8 +38,13 @@
         </ChildContent>
     </FluentMenuButton>
 </div>
+}
 
 @code {
+    [Parameter] public bool Expanded { get; set; }
+    private Task ChangeSelectedMode(string? value) =>
+        Enum.TryParse<DesignThemeModes>(value, out var mode) ? ChangeMode(mode) : Task.CompletedTask;
+
     private const string StorageName = "cloudshell.theme";
 
     private static readonly IReadOnlyList<DesignThemeModes> ThemeModes =

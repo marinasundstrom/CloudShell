@@ -50,6 +50,9 @@ body {
     --cloudshell-space-lg: 1rem;
     --cloudshell-control-radius: 6px;
     --cloudshell-panel-padding: .9rem;
+    --cloudshell-flyout-border: var(--cloudshell-stroke);
+    --cloudshell-flyout-radius: 8px;
+    --cloudshell-flyout-shadow: 0 1rem 2.4rem rgb(0 0 0 / 18%);
     --cloudshell-panel-radius: 10px;
     --cloudshell-panel-border: light-dark(#e4e7eb, transparent);
     --cloudshell-panel-shadow: 0 2px 6px light-dark(#172b4d1a, #00000012);

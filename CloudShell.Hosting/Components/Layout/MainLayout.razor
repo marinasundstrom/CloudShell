@@ -4,13 +4,13 @@
 @inject NavigationManager Navigation
 @inject IStringLocalizer<SharedResource> L
 @using CoreShell.Blazor
-@implements IDisposable
+@implements IAsyncDisposable
 
 <a class="skip-link" href="#main-content">@L["Skip to main content"]</a>
 
 <div class="shell @CollapsedClass" @onkeydown="HandleShellKeyDownAsync">
     <aside class="shell-sidebar" aria-label="@L["Primary navigation"]">
-        <NavMenu IsCollapsed="IsNavCollapsed"
+        <NavMenu IsCompact="IsCompact" IsCollapsed="IsNavCollapsed"
                  IsCollapsedChanged="SetCollapsedStateAsync"
                  NavigationRequested="CollapseNavigationForCompactViewportAsync" />
     </aside>
@@ -19,7 +19,10 @@
             @onclick="() => SetCollapsedStateAsync(true)"></button>
 
     <main id="main-content" class="shell-main" tabindex="-1">
-        <ShellTopbar />
+        @if (!IsCompact)
+        {
+            <ShellTopbar />
+        }
 
         <article class="shell-content">
             <CoreShellBlazorHost RequireRegisteredPage="false">
@@ -43,6 +46,8 @@
 </div>
 
 @code {
+    private bool IsCompact;
+    private DotNetObjectReference<MainLayout>? ViewportReference;
     private bool IsNavCollapsed { get; set; }
     private string? CurrentLocation { get; set; }
     private bool ShouldScrollToTop { get; set; }
@@ -60,7 +65,9 @@
         if (firstRender)
         {
             var storedCollapsed = await LoadCollapsedStateAsync();
-            var compactViewport = await JSRuntime.InvokeAsync<bool>("cloudShellNav.isCompactViewport");
+            ViewportReference = DotNetObjectReference.Create(this);
+            IsCompact = await JSRuntime.InvokeAsync<bool>("cloudShellNav.observeViewport", ViewportReference);
+            var compactViewport = IsCompact;
             IsNavCollapsed = compactViewport || storedCollapsed;
             if (compactViewport && !storedCollapsed)
             {
@@ -77,6 +84,7 @@
         if (ShouldScrollToTop)
         {
             ShouldScrollToTop = false;
+            if (IsCompact) await SetCollapsedStateAsync(true);
             await JSRuntime.InvokeVoidAsync("cloudShellLayout.scrollToTop");
         }
     }
@@ -163,8 +171,19 @@
             string.Equals(firstUri.GetLeftPart(UriPartial.Query), secondUri.GetLeftPart(UriPartial.Query), StringComparison.Ordinal);
     }
 
-    public void Dispose()
+    [JSInvokable]
+    public Task ViewportChanged(bool compact) => InvokeAsync(() =>
+    {
+        IsCompact = compact;
+        StateHasChanged();
+    });
+
+    public async ValueTask DisposeAsync()
     {
         Navigation.LocationChanged -= HandleLocationChanged;
+        if (ViewportReference is null) return;
+        try { await JSRuntime.InvokeVoidAsync("cloudShellNav.stopObservingViewport"); }
+        catch (JSDisconnectedException) { }
+        ViewportReference?.Dispose();
     }
 }

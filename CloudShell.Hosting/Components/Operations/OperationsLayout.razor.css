@@ -171,3 +171,11 @@
 
 .operations-provider-pane,
 .operations-content ::deep .operations-content-only { width:100%; max-width:var(--cloudshell-tab-content-width); min-width:0; box-sizing:border-box; }
+
+@media (max-width: 760px) {
+    .operations-heading { flex-direction: column; align-items: stretch; gap: .35rem; }
+    .operations-tools { justify-content: flex-end; flex-wrap: nowrap; }
+    .operations-tools ::deep .density-toggle { display: none; }
+    .operations-tools .action-label { display: none; }
+    .operations-tools ::deep .compact-icon-action { min-width: 2.5rem; height: 2.5rem; }
+}
