@@ -2244,77 +2244,6 @@ h3 {
     background: var(--cloudshell-danger-fill);
 }
 
-.container-app-deployment-summary {
-    display: grid;
-    container-type: inline-size;
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-    gap: .7rem;
-    align-items: stretch;
-}
-
-.container-app-deployment-primary,
-.container-app-deployment-metrics {
-    padding: .7rem;
-    border: 0;
-    border-radius: var(--cloudshell-control-radius);
-    background: var(--cloudshell-inset-background);
-}
-
-.container-app-deployment-primary {
-    display: grid;
-    gap: .18rem;
-    min-width: 0;
-}
-
-.container-app-deployment-primary small,
-.container-app-deployment-primary span {
-    color: var(--cloudshell-text-muted);
-}
-
-.container-app-deployment-primary strong {
-    min-width: 0;
-    overflow-wrap: anywhere;
-    font-size: 1rem;
-}
-
-.container-app-deployment-metrics {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: .55rem;
-    margin: 0;
-}
-
-.container-app-deployment-metrics div {
-    display: grid;
-    gap: .12rem;
-    min-width: 0;
-}
-
-.container-app-deployment-metrics dt {
-    color: var(--cloudshell-text-muted);
-    font-size: .76rem;
-}
-
-.container-app-deployment-metrics dd {
-    margin: 0;
-    min-width: 0;
-    overflow-wrap: anywhere;
-    font-weight: 650;
-}
-
-.container-app-deployment-primary,
-.container-app-deployment-metrics div {
-    align-content: start;
-}
-.container-app-revision-identifier {
-    grid-column: 1 / -1;
-}
-@container (max-width: 42rem) {
-    .container-app-deployment-primary,
-    .container-app-deployment-metrics {
-        grid-column: 1 / -1;
-    }
-}
 .container-app-replica-table th,
 .container-app-replica-table td {
     min-width: 10rem;
@@ -2376,13 +2305,6 @@ h3 {
 .generated-deploy-form fluent-number-field {
     width: 12rem;
     max-width: 100%;
-}
-
-@media (max-width: 760px) {
-    .container-app-deployment-summary,
-    .container-app-deployment-metrics {
-        grid-template-columns: minmax(0, 1fr);
-    }
 }
 
 .generated-access-form {

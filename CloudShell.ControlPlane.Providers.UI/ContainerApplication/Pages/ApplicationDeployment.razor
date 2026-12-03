@@ -14,53 +14,35 @@
 }
 else
 {
-    <section class="blade-section">
-        <div class="blade-section-header">
-            <div>
-                <h3>Current image</h3>
-                <p>@GetCurrentDeploymentSummary()</p>
-            </div>
+    <ResourcePanel Title="Current image" Description="@GetCurrentDeploymentSummary()">
+        <Actions>
             <span class="@GetDeploymentStatusCssClass()">
                 @GetDeploymentStatusLabel()
             </span>
-        </div>
+        </Actions>
+        <ChildContent>
+            <ResourceDetails>
+                <dt>Image</dt>
+                <dd>@GetCurrentContainerImage()</dd>
+                <dt>Deployment</dt>
+                <dd>@GetLatestDeploymentLine()</dd>
+                <dt>Capacity</dt>
+                <dd>@GetDeploymentCapacity()</dd>
+                <dt>Mode</dt>
+                <dd>@GetScalingMode()</dd>
+                <dt>Running</dt>
+                <dd>@GetMaterializedSummary()</dd>
+            </ResourceDetails>
 
-        <div class="container-app-deployment-summary">
-            <div class="container-app-deployment-primary">
-                <small>Running image</small>
-                <strong>@GetCurrentContainerImage()</strong>
-                <span>@GetLatestDeploymentLine()</span>
-            </div>
-            <dl class="container-app-deployment-metrics">
-                <div>
-                    <dt>Capacity</dt>
-                    <dd>@GetDeploymentCapacity()</dd>
-                </div>
-                <div>
-                    <dt>Mode</dt>
-                    <dd>@GetScalingMode()</dd>
-                </div>
-                <div>
-                    <dt>Running</dt>
-                    <dd>@GetMaterializedSummary()</dd>
-                </div>
-            </dl>
-        </div>
+            @if (GetDeploymentStatusDescription() is { Length: > 0 } statusDescription)
+            {
+                <ProcedureMessage Message="@statusDescription"
+                                  Compact="true" />
+            }
+        </ChildContent>
+    </ResourcePanel>
 
-        @if (GetDeploymentStatusDescription() is { Length: > 0 } statusDescription)
-        {
-            <ProcedureMessage Message="@statusDescription"
-                              Compact="true" />
-        }
-    </section>
-
-    <section class="blade-section">
-        <div class="blade-section-header">
-            <div>
-                <h3>Deploy image</h3>
-                <p>@GetDeploymentActionSummary(Resource)</p>
-            </div>
-        </div>
+    <ResourcePanel Title="Deploy image" Description="@GetDeploymentActionSummary(Resource)">
         <div class="generated-deploy-form">
             <label for="application-deploy-image">Image</label>
             <FluentTextField Id="application-deploy-image"
@@ -103,16 +85,10 @@ else
                                Disabled="@(!CanSubmitImageDeployment)"
                                OnClick="DeployImage" />
         </div>
-    </section>
+    </ResourcePanel>
 
-    <section class="blade-section">
-        <div class="blade-section-header">
-            <div>
-                <h3>Runtime details</h3>
-                <p>Replica and routing details for this app.</p>
-            </div>
-        </div>
-        <dl class="detail-list">
+    <ResourcePanel Title="Runtime details" Description="Replica and routing details for this app.">
+        <ResourceDetails>
             <dt>Requested replicas</dt>
             <dd>@GetDeploymentRequestedReplicas()</dd>
             <dt>Running replicas</dt>
@@ -121,18 +97,12 @@ else
             <dd>@GetDeploymentService()</dd>
             <dt>Replica group</dt>
             <dd>@GetReplicaGroup()</dd>
-        </dl>
-    </section>
+        </ResourceDetails>
+    </ResourcePanel>
 
     @if (DeploymentEvents.Count > 0)
     {
-        <section class="blade-section">
-            <div class="blade-section-header">
-                <div>
-                    <h3>Deployment events</h3>
-                    <p>Recent apply, readiness, routing, rollback, and cleanup activity.</p>
-                </div>
-            </div>
+        <ResourcePanel Title="Deployment events" Description="Recent apply, readiness, routing, rollback, and cleanup activity.">
             <div class="container-app-deployment-timeline">
                 @foreach (var resourceEvent in DeploymentEvents)
                 {
@@ -146,7 +116,7 @@ else
                     </div>
                 }
             </div>
-        </section>
+        </ResourcePanel>
     }
 }
 

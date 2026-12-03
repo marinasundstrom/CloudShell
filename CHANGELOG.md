@@ -10,6 +10,11 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Unified container app deployment and revision panes with shared resource
+  panels and flat responsive property rows, replacing nested summary boxes
+  and removing their one-off CSS. Section headings, status placement, spacing,
+  and bounded widths now follow the common pattern.
+
 - Aligned RabbitMQ Broker details, endpoint contracts, and management guidance
   with shared resource panels and responsive property rows; removed repeated
   state text from the summary.

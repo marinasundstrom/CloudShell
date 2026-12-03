@@ -14,59 +14,39 @@ else if (Revisions.Count == 0 && MaterializedReplicas.Count == 0)
 }
 else
 {
-    <section class="blade-section">
-        <div class="blade-section-header">
-            <div>
-                <h3>Current revision</h3>
-                <p>The active app state produced by the latest successful deployment.</p>
-            </div>
+    <ResourcePanel Title="Current revision" Description="The active app state produced by the latest successful deployment.">
+        <Actions>
             <span class="@GetCurrentRevisionStatusCssClass()">
                 @GetCurrentRevisionStatus()
             </span>
-        </div>
+        </Actions>
+        <ChildContent>
+            @if (CurrentRevision is null && MaterializedReplicas.Count == 0)
+            {
+                <ProcedureMessage Message="No active revision is currently recorded for this app."
+                                  Compact="true" />
+            }
+            else
+            {
+                <ResourceDetails>
+                    <dt>Image</dt>
+                    <dd>@GetCurrentRevisionImage()</dd>
+                    <dt>Recorded state</dt>
+                    <dd>@FormatCurrentRevisionCreated()</dd>
+                    <dt>Requested replicas</dt>
+                    <dd>@GetCurrentRequestedReplicas().ToString(CultureInfo.InvariantCulture)</dd>
+                    <dt>Change</dt>
+                    <dd>@FormatCurrentChangeKind()</dd>
+                    <dt>Provisioned by</dt>
+                    <dd>@FormatCurrentProvisionedBy()</dd>
+                    <dt>Revision</dt>
+                    <dd>@FormatCurrentRevisionNumber()</dd>
+                </ResourceDetails>
+            }
+        </ChildContent>
+    </ResourcePanel>
 
-        @if (CurrentRevision is null && MaterializedReplicas.Count == 0)
-        {
-            <ProcedureMessage Message="No active revision is currently recorded for this app."
-                              Compact="true" />
-        }
-        else
-        {
-            <div class="container-app-deployment-summary">
-                <div class="container-app-deployment-primary">
-                    <small>Image</small>
-                    <strong>@GetCurrentRevisionImage()</strong>
-                    <span>@FormatCurrentRevisionCreated()</span>
-                </div>
-                <dl class="container-app-deployment-metrics">
-                    <div>
-                        <dt>Requested replicas</dt>
-                        <dd>@GetCurrentRequestedReplicas().ToString(CultureInfo.InvariantCulture)</dd>
-                    </div>
-                    <div>
-                        <dt>Change</dt>
-                        <dd>@FormatCurrentChangeKind()</dd>
-                    </div>
-                    <div>
-                        <dt>Provisioned by</dt>
-                        <dd>@FormatCurrentProvisionedBy()</dd>
-                    </div>
-                    <div class="container-app-revision-identifier">
-                        <dt>Revision</dt>
-                        <dd>@FormatCurrentRevisionNumber()</dd>
-                    </div>
-                </dl>
-            </div>
-        }
-    </section>
-
-    <section class="blade-section">
-        <div class="blade-section-header">
-            <div>
-                <h3>Revision history</h3>
-                <p>Current and previous app states.</p>
-            </div>
-        </div>
+    <ResourcePanel Title="Revision history" Description="Current and previous app states.">
         <div class="generated-list">
             @if (Revisions.Count == 0)
             {
@@ -94,7 +74,7 @@ else
                 }
             }
         </div>
-    </section>
+    </ResourcePanel>
 }
 
 @code {
