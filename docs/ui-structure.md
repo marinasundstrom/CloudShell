@@ -183,6 +183,13 @@ Before extracting a component, ask:
 
 Start local. Promote only when reuse or a stable concept justifies it.
 
+Resource status views should reuse `ResourceStatusSummary`. Inside the operations
+workspace it consumes `OperationsWorkspaceContext.GetLifecycleProgressLabel`,
+which is the same localized progress resolver used by inventory rows. Pending
+start, stop, restart, and pause commands take precedence over the last observed
+lifecycle state until the command finishes. The explicit `LifecycleProgressLabel`
+parameter remains available for views that own their own operation flow.
+
 ### Provider stylesheet ownership
 
 Built-in provider pages with isolated CSS render `ProviderStyles` to load the

@@ -18,6 +18,8 @@ public sealed record OperationsWorkspaceContext(
     /// <summary>Requests a resource action through the shell's shared confirmation and preference flow.</summary>
     public Func<Resource, ResourceAction, Task>? RequestActionAsync { get; init; }
     public Func<string, string, bool> IsActionExecuting { get; init; } = (_, _) => false;
+    /// <summary>Localized lifecycle progress shared by inventory rows and resource status views.</summary>
+    public Func<Resource, string?> GetLifecycleProgressLabel { get; init; } = _ => null;
     public bool IsSystem => string.IsNullOrEmpty(ResourceId);
     public string DashboardHref(string? resourceId = null) => OperationsNavigation.Dashboard(resourceId);
 }

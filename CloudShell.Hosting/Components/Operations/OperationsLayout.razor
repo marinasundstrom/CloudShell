@@ -458,7 +458,7 @@
     private Resource? Selected => ReadableResources.FirstOrDefault(r => string.Equals(r.Id, ResourceId, StringComparison.OrdinalIgnoreCase));
     private IReadOnlyList<Resource> ContextResources => Selected is { } selected && !Resources.Any(r => r.Id == selected.Id)
         ? [.. Resources, selected] : Resources;
-    private OperationsWorkspaceContext Context => new(ContextResources, Selected, ResourceId, Loading, Error, UpdatedAt, Display.GetResourceLabel) { Health = Health, Pane = Pane, RequestActionAsync = (resource, action) => RequestAction((resource, action)), IsActionExecuting = (resourceId, actionId) => ExecutingActions.ContainsKey((resourceId, actionId)) };
+    private OperationsWorkspaceContext Context => new(ContextResources, Selected, ResourceId, Loading, Error, UpdatedAt, Display.GetResourceLabel) { Health = Health, Pane = Pane, GetLifecycleProgressLabel = GetProgressLabel, RequestActionAsync = (resource, action) => RequestAction((resource, action)), IsActionExecuting = (resourceId, actionId) => ExecutingActions.ContainsKey((resourceId, actionId)) };
     private (string Id, string Title)[] StandardPanes => [("dashboard", "Dashboard"), ("logs", "Logs"), ("traces", "Traces")];
     private IEnumerable<ResourceTabContribution> ProviderPanes => Selected is null ? [] : OperationalTabs(Selected);
     private IEnumerable<ResourceTabContribution> OperationalTabs(Resource resource) => ResourceTabResolver.Resolve(

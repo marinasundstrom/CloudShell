@@ -8,7 +8,7 @@
         {
             <div class="resource-status-row">
                 <span>@L["Lifecycle"]</span>
-                <ResourceStateIndicator State="Resource.State" ProgressLabel="@LifecycleProgressLabel" />
+                <ResourceStateIndicator State="Resource.State" ProgressLabel="@EffectiveProgressLabel" />
                 <strong>@GetLifecycleStatusLabel()</strong>
                 <span>@GetUpdatedLabel()</span>
             </div>
@@ -30,6 +30,12 @@
 }
 
 @code {
+    [CascadingParameter]
+    public OperationsWorkspaceContext? Workspace { get; set; }
+
+    private string? EffectiveProgressLabel => LifecycleProgressLabel ??
+        (Resource is null ? null : Workspace?.GetLifecycleProgressLabel(Resource));
+
     [Parameter]
     public Resource? Resource { get; set; }
 
@@ -58,7 +64,7 @@
         : $"resource-status-summary {Class}";
 
     private string GetLifecycleStatusLabel() =>
-        LifecycleProgressLabel ?? Resource?.State?.ToString() ?? ResourceState.Unknown.ToString();
+        EffectiveProgressLabel ?? Resource?.State?.ToString() ?? ResourceState.Unknown.ToString();
 
     private string GetUpdatedLabel() =>
         Resource is not null && ResourceTimestampDisplay.IsObserved(Resource.LastUpdated)
