@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Metrics charts no longer clip inside a fixed-height log viewer. Graph layouts
+  use the standard bounded panel width, summary cards include metric icons, and
+  the stream keeps a wide, keyboard-focusable scroll area.
+
 - Metrics now renders before loading inventory and data, handles failures with a
   local retry warning, and retains the last successful results on refresh errors.
   Source changes discard old results and ignore responses from earlier requests.

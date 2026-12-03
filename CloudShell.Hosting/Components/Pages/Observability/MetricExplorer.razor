@@ -61,8 +61,8 @@ else if (ShowHeading)
     </PageHeading>
 }
 
-<section class="trace-workspace">
-    <div class="log-viewer @(UsePanel ? "panel" : null)">
+<section class="trace-workspace metric-workspace @(selectedMetricView == MetricGraphsView ? "metric-workspace-graphs" : null)">
+    <div class="log-viewer metric-viewer @(UsePanel ? "panel" : null)">
         @if (LoadError is not null)
         {
             <ResourceCallout Severity="ResourceSignalSeverity.Warning" Title="@L["Metrics unavailable"].Value">
@@ -176,7 +176,7 @@ else if (ShowHeading)
                                 <SummaryMetricCard Title="@summary.DisplayName"
                                                    Value="@FormatMetricValue(summary.Value, summary.Unit)"
                                                    Summary="@L["{0} / {1} source(s) / latest {2}", summary.Name, summary.SourceCount, FormatTimestamp(summary.LatestTimestamp)].Value"
-                                                   Compact="true" />
+                                                   IconName="metrics" />
                             }
                         </SummaryMetricGrid>
                     </section>
@@ -190,7 +190,7 @@ else if (ShowHeading)
                             <SummaryMetricCard Title="@summary.Name"
                                                Value="@FormatMetricValue(summary.LatestValue, summary.Unit)"
                                                Summary="@L["{0} point(s) / latest {1}", summary.PointCount, summary.LatestTimestamp.ToLocalTime().ToString("HH:mm:ss")].Value"
-                                               Compact="true" />
+                                               IconName="metrics" />
                         }
                     </SummaryMetricGrid>
                 }
@@ -269,7 +269,7 @@ else if (ShowHeading)
                     }
                     else
                     {
-                        <div class="metric-point-table-shell">
+                        <div class="metric-point-table-shell" tabindex="0" role="region" aria-label="@L["Recent metric points"].Value">
                         <table class="metric-point-table" aria-label="@L["Recent metric points"]">
                             <thead>
                                 <tr>

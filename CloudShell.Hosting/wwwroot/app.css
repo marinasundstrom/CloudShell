@@ -4215,9 +4215,27 @@ input.application-package-file::file-selector-button:hover,
     line-height: 1.4;
 }
 
+.metric-workspace-graphs {
+    max-width: var(--cloudshell-panel-content-width, 90rem);
+}
+
+.metric-viewer {
+    height: auto;
+    min-height: 0;
+}
+
+.metric-viewer .metric-point-table-shell {
+    max-height: 36rem;
+}
+
+.metric-viewer .metric-point-table-shell:focus-visible {
+    outline: 2px solid var(--cloudshell-accent);
+    outline-offset: 2px;
+}
+
 .metric-panel-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
     gap: .65rem;
     margin-bottom: .75rem;
 }

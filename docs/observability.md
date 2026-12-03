@@ -178,6 +178,9 @@ metric providers. Query failures stay within the panel with a safe message and
 Retry action. Refresh failures retain the previous metrics and monitoring
 snapshot with an explicit stale-results warning; changing source clears the old
 results. Responses from an earlier selection or a disposed view are ignored.
+Metric charts flow vertically within the standard bounded panel width. The stream
+keeps the available workspace width and has a keyboard-focusable scrolling table.
+Summary values use the shared cards and metric icons.
 
 Traces and telemetry metrics are application/runtime signals retained for
 investigation. They are resource-scoped but not embedded in `Resource`.
