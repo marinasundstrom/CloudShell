@@ -11,6 +11,21 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-03
 
+### ADR-20261203-003: Separate public URL intent from exposure activation
+
+Launcher builders and Resource Manager UI must offer the same explicit choice:
+a temporary provider-assigned URL or a reserved/persistent URL identified by the
+provider's reservation or requested name. A reservation is not necessarily a
+literal URL; providers resolve the actual public address. URL choice is independent
+of when an exposure activates: on demand or when CloudShell launches. A saved
+configuration can request a fresh temporary URL at each activation.
+
+Stopping an exposure preserves a reservation. Distinguish CloudShell-owned
+reservations from attached provider identities before implementing creation or
+deletion. Providers advertise supported modes; unsupported reserved URL intent
+must fail validation rather than silently fall back to a temporary URL. These
+choices remain implementation work in the development tunnels proposal.
+
 ### ADR-20261203-002: Model development tunnels as shared endpoint exposure
 
 Development tunnels use network-owned endpoint mappings and a replaceable provider

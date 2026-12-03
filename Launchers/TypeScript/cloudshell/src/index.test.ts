@@ -478,3 +478,29 @@ function resourceId(value: unknown): string {
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
+
+
+test("matches shared development tunnel contract without adding discovery dependencies", () => {
+  const app = cloudshell("tunnel-parity");
+  const provider = app.addDevTunnels("sharing");
+  const network = app.addVirtualNetwork("remote-access");
+  const website = app.addJavaScriptApp("website", ".").withResourceId("app:website");
+  const exposure = network.exposeEndpoint("website-public", website, "http", provider);
+  const consumer = app.addJavaScriptApp("consumer", ".").withEndpointReference(exposure, "remote-website");
+  assert.deepEqual(normalizeValue({
+    allowAnonymous: false,
+    network: network.build().network,
+    networkDependencies: network.build().dependsOn,
+    discovery: consumer.build().discovery,
+    consumerDependencies: consumer.build().dependsOn ?? []
+  }), loadParityFixture("development-tunnel-parity.json"));
+  assert.equal(provider.build().devTunnel, undefined);
+  provider.withAnonymousAccess();
+  assert.deepEqual(provider.build().devTunnel, { allowAnonymous: true });
+  assert.throws(() => consumer.withEndpointReference(exposure, "REMOTE-WEBSITE"), /already configured/);
+  assert.throws(() => consumer.withEndpointReference(exposure, "bad__alias"), /aliases/);
+  assert.throws(() => consumer.withEndpointReference(exposure, "alias\n"), /aliases/);
+  assert.throws(() => network.exposeEndpoint(" ", website, "http", provider));
+  network.exposeEndpoint("website-public", website, "http", provider);
+  assert.equal((network.build().network as { endpointMappings: unknown[] }).endpointMappings.length, 1);
+});

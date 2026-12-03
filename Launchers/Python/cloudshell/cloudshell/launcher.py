@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -213,6 +214,7 @@ class ResourceBuilder(ResourceHandle):
         self.effective_resource_id = f"{self.resource_type}:{self.name}"
         self.display_name: str | None = None
         self.dependencies: list[dict[str, Any]] = []
+        self.endpoint_references: list[dict[str, Any]] = []
         self.metadata: dict[str, str] = {}
         self.declaration_attributes: dict[str, Any] = {}
         self.auto_start: bool | None = None
@@ -323,6 +325,15 @@ class ResourceBuilder(ResourceHandle):
         self.dependencies.append(_reference(resource, "dependsOn"))
         return self
 
+    def with_endpoint_reference(self, exposure: "EndpointExposureHandle", alias: str) -> "ResourceBuilder":
+        if not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?", alias) or "--" in alias:
+            raise ValueError("Discovery aliases use ASCII letters, digits, and single hyphens (maximum 63 characters)")
+        if any(reference["alias"].lower() == alias.lower() for reference in self.endpoint_references):
+            raise ValueError("Discovery alias is already configured")
+        self.endpoint_references.append({"alias": alias, "target": exposure.target,
+            "network": exposure.network, "mappingId": exposure.mapping_id})
+        return self
+
     def _common_document(self) -> dict[str, Any]:
         return _prune(
             {
@@ -334,11 +345,62 @@ class ResourceBuilder(ResourceHandle):
                 "dependsOn": self.dependencies,
                 "attributes": self.declaration_attributes,
                 "metadata": self.metadata,
+                "discovery": {"endpointReferences": self.endpoint_references} if self.endpoint_references else None,
             }
         )
 
     def build(self) -> dict[str, Any]:
         return self._common_document()
+
+
+@dataclass(frozen=True)
+class EndpointExposureHandle:
+    target: dict[str, Any]
+    network: dict[str, Any]
+    mapping_id: str
+
+
+class DevTunnelResource(ResourceBuilder):
+    def __init__(self, name: str) -> None:
+        super().__init__(name, "cloudshell.networking.devTunnel", "cloudshell.dev-tunnels")
+        self.allow_anonymous = False
+
+    def with_anonymous_access(self, enabled: bool = True) -> "DevTunnelResource":
+        self.allow_anonymous = bool(enabled)
+        return self
+
+    def build(self) -> dict[str, Any]:
+        return {**self._common_document(), "devTunnel": {"allowAnonymous": self.allow_anonymous}}
+
+
+class VirtualNetworkResource(ResourceBuilder):
+    def __init__(self, name: str) -> None:
+        super().__init__(name, "cloudshell.virtualNetwork", "cloudshell.network")
+        self.endpoints: list[dict[str, Any]] = []
+        self.mappings: list[dict[str, Any]] = []
+        self.mapping_dependencies: set[str] = set()
+
+    def expose_endpoint(self, name: str, target: ResourceHandle, endpoint_name: str,
+                        provider: ResourceHandle) -> EndpointExposureHandle:
+        name = _require(name, "exposure name")
+        endpoint_name = _require(endpoint_name, "target endpoint name")
+        network = _reference(self, "reference")
+        endpoint = {"resource": _reference(target, "reference"), "endpointName": endpoint_name}
+        mapping_id = f"{self.effective_resource_id}:exposure:{name}"
+        self.endpoints = [item for item in self.endpoints if item["name"] != name]
+        self.endpoints.append({"name": name, "protocol": "https", "exposure": "Public"})
+        self.mappings = [item for item in self.mappings if item["id"] != mapping_id]
+        self.mappings.append({"id": mapping_id, "name": name,
+            "source": {"resource": network, "endpointName": name}, "target": endpoint,
+            "network": network, "provider": _reference(provider, "reference")})
+        for resource in (target, provider):
+            if resource.effective_resource_id not in self.mapping_dependencies:
+                self.depends_on(resource)
+                self.mapping_dependencies.add(resource.effective_resource_id)
+        return EndpointExposureHandle(endpoint, network, mapping_id)
+
+    def build(self) -> dict[str, Any]:
+        return {**self._common_document(), "network": {"endpoints": self.endpoints, "endpointMappings": self.mappings}}
 
 
 class NetworkResource(ResourceBuilder):
@@ -882,6 +944,12 @@ class CloudShellDistributedApplication:
         resource._use_graph(self)
         self.resources.append(resource)
         return resource
+
+    def add_dev_tunnels(self, name: str) -> DevTunnelResource:
+        return self.add(DevTunnelResource(name))  # type: ignore[return-value]
+
+    def add_virtual_network(self, name: str) -> VirtualNetworkResource:
+        return self.add(VirtualNetworkResource(name))  # type: ignore[return-value]
 
     def add_network(self, name: str) -> NetworkResource:
         return self.add(NetworkResource(name))  # type: ignore[return-value]

@@ -8,6 +8,30 @@ from cloudshell.launcher import build_template_apply_command
 
 
 class CloudShellPythonLauncherTests(unittest.TestCase):
+    def test_development_tunnel_parity(self):
+        app = CloudShellDistributedApplication.create_builder("tunnel-parity")
+        provider = app.add_dev_tunnels("sharing")
+        network = app.add_virtual_network("remote-access")
+        website = app.add_python_app("website", ".").with_resource_id("app:website")
+        exposure = network.expose_endpoint("website-public", website, "http", provider)
+        consumer = app.add_python_app("consumer", ".").with_endpoint_reference(exposure, "remote-website")
+        actual = {"allowAnonymous": provider.build()["devTunnel"]["allowAnonymous"],
+                  "network": network.build()["network"],
+                  "networkDependencies": network.build()["dependsOn"],
+                  "discovery": consumer.build()["discovery"],
+                  "consumerDependencies": consumer.build().get("dependsOn", [])}
+        self.assertEqual(_load_parity_fixture("development-tunnel-parity.json"), _normalize_value(actual))
+        provider.with_anonymous_access()
+        self.assertTrue(provider.build()["devTunnel"]["allowAnonymous"])
+        with self.assertRaises(ValueError):
+            consumer.with_endpoint_reference(exposure, "REMOTE-WEBSITE")
+        with self.assertRaises(ValueError):
+            consumer.with_endpoint_reference(exposure, "bad__alias")
+        with self.assertRaises(ValueError):
+            network.expose_endpoint(" ", website, "http", provider)
+        network.expose_endpoint("website-public", website, "http", provider)
+        self.assertEqual(1, len(network.build()["network"]["endpointMappings"]))
+
     def test_builds_python_app_template(self):
         app = (
             CloudShellDistributedApplication.create_builder("python-app")

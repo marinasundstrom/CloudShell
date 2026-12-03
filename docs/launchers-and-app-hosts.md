@@ -390,5 +390,6 @@ C# launcher host builders support `AddDevTunnels`, virtual-network
 provider/network/mapping definitions and explicit discovery selectors. Runtime
 execution belongs to the selected Control Plane; export does not start a tunnel.
 See [Development tunnels](resources/development-tunnels.md) for a complete example,
-configuration, access behavior, and current limitations. Non-C# convenience builders
-remain pending; generic ResourceDefinition/YAML can express the same graph.
+configuration, access behavior, and current limitations. TypeScript/JavaScript, Java, Python, and Go provide equivalent helpers with
+idiomatic naming. Their emitted exposure/discovery contracts are checked against
+the same fixture as C#. Generic ResourceDefinition/YAML can express the same graph.

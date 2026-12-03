@@ -167,11 +167,11 @@ host builders must author the same network/provider/mapping definitions across
 languages. Consumers must be able to explicitly select tunnel-backed endpoints
 for service discovery while retaining ordinary local discovery defaults.
 
-The shared selector, five language application resolvers, C# exposure/discovery
+The shared selector, five language application resolvers, cross-language exposure/discovery
 helpers, temporary Dev Tunnels runtime, observed resource projection, and website
 sample are implemented. See [Development tunnels](resources/development-tunnels.md).
 Remaining slices strengthen relay health beyond CLI process liveness, add dedicated
-management UI and provider lifecycle actions, and complete non-C# launcher helpers.
+management UI and provider lifecycle actions, and add the same explicit temporary/reserved URL choice in launchers and UI.
 Startup environment consumers require restart after URL changes. Production ingress
 and additional tunnel providers remain deferred.
 

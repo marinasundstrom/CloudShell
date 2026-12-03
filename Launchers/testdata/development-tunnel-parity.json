@@ -1,0 +1,62 @@
+{
+  "allowAnonymous": false,
+  "network": {
+    "endpoints": [
+      {
+        "name": "website-public",
+        "protocol": "https",
+        "exposure": "Public"
+      }
+    ],
+    "endpointMappings": [
+      {
+        "id": "cloudshell.virtualNetwork:remote-access:exposure:website-public",
+        "name": "website-public",
+        "source": {
+          "resource": {
+            "resourceId": "cloudshell.virtualNetwork:remote-access"
+          },
+          "endpointName": "website-public"
+        },
+        "target": {
+          "resource": {
+            "resourceId": "app:website"
+          },
+          "endpointName": "http"
+        },
+        "network": {
+          "resourceId": "cloudshell.virtualNetwork:remote-access"
+        },
+        "provider": {
+          "resourceId": "cloudshell.networking.devTunnel:sharing"
+        }
+      }
+    ]
+  },
+  "networkDependencies": [
+    {
+      "resourceId": "app:website"
+    },
+    {
+      "resourceId": "cloudshell.networking.devTunnel:sharing"
+    }
+  ],
+  "discovery": {
+    "endpointReferences": [
+      {
+        "alias": "remote-website",
+        "target": {
+          "resource": {
+            "resourceId": "app:website"
+          },
+          "endpointName": "http"
+        },
+        "network": {
+          "resourceId": "cloudshell.virtualNetwork:remote-access"
+        },
+        "mappingId": "cloudshell.virtualNetwork:remote-access:exposure:website-public"
+      }
+    ]
+  },
+  "consumerDependencies": []
+}

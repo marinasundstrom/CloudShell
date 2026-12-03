@@ -34,6 +34,18 @@ public final class CloudShellApp {
         return this;
     }
 
+    public DevTunnelResource addDevTunnels(String name) {
+        var resource = new DevTunnelResource(name);
+        resources.add(resource);
+        return resource;
+    }
+
+    public VirtualNetworkResource addVirtualNetwork(String name) {
+        var resource = new VirtualNetworkResource(name);
+        resources.add(resource);
+        return resource;
+    }
+
     public NetworkResource addNetwork(String name) {
         NetworkResource resource = new NetworkResource(name);
         resources.add(resource);

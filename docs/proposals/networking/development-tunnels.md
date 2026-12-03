@@ -7,11 +7,11 @@
 - Canonical feature docs: [Development tunnels](../../resources/development-tunnels.md),
   [Networking](../../networking.md), [Service discovery](../../service-discovery.md),
   and [Launchers](../../launchers-and-app-hosts.md).
-- Remaining action: strengthen relay health and complete management/launcher parity.
+- Remaining action: add explicit temporary/reserved URL configuration and the management workflow.
 - Out of scope: production ingress guarantees, arbitrary TCP/UDP forwarding, and
   automatic exposure of the CloudShell UI or Control Plane.
 
-The common mapping selector, five language application resolvers, C# launcher
+The common mapping selector, five language application resolvers, five-language launcher
 helpers, temporary Dev Tunnels CLI runtime, observed API/UI projection, and a
 website/consumer sample are implemented. The feature specification owns their
 contracts and limitations; ADR-20261203-002 records the architectural direction.
@@ -23,9 +23,13 @@ contracts and limitations; ADR-20261203-002 records the architectural direction.
    Withdraw unavailable observations and report consumer restart/reconcile needs.
 2. Add explicit provider stop/restart actions and Resource Manager create/edit flows
    for exposure and discovery selections. Keep execution behind domain managers.
-3. Add idiomatic TypeScript/JavaScript, Java, Python, and Go convenience builders;
-   verify semantically equivalent definitions with shared fixtures. C# and generic
-   ResourceDefinition/YAML are the current authoring paths.
+3. Add a shared URL choice to launcher and UI authoring: temporary provider-assigned
+   URL or reserved/persistent URL backed by a provider reservation/name. Keep URL
+   intent separate from activation (on demand or at CloudShell startup). Persist
+   desired configuration, not temporary observed URLs; keep reservations when a
+   session stops. Distinguish provider-owned reservations from attached identities.
+   Unsupported reservation capabilities must be diagnosed, never silently replaced
+   by a temporary URL.
 4. Extend tests through full template apply, network action execution, API/client
    observation, mapping edits, target port changes, deletion, and shutdown. Keep
    external Dev Tunnels access opt-in; validate public access from another network.

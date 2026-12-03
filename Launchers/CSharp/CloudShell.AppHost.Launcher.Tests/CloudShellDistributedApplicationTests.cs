@@ -12,6 +12,36 @@ namespace CloudShell.AppHost.Launcher.Tests;
 public sealed class CloudShellDistributedApplicationTests
 {
     [Fact]
+    public void BuildTemplate_MatchesDevelopmentTunnelParityFixture()
+    {
+        var app = CloudShellDistributedApplication.CreateBuilder("tunnel-parity");
+        app.DefineResources(resources =>
+        {
+            var provider = resources.AddDevTunnels("sharing").WithAnonymousAccess(false);
+            var network = resources.AddVirtualNetwork("remote-access");
+            var website = resources.AddJavaScriptApp("website", ".").WithResourceId("app:website");
+            var exposure = network.ExposeEndpoint("website-public", website, "http", provider);
+            resources.AddJavaScriptApp("consumer", ".").WithEndpointReference(exposure, "remote-website");
+        });
+        var json = ResourceTemplateSerializer.SerializeTemplate(app.BuildTemplate(), ResourceTemplateFormat.Json,
+            new ResourceTemplateSerializerOptions(app.Resources.CreateSchemaCatalog()));
+        var resources = JsonNode.Parse(json)!["resources"]!.AsArray();
+        var provider = resources.Single(resource => resource!["type"]!.GetValue<string>() == "cloudshell.networking.devTunnel")!;
+        var network = resources.Single(resource => resource!["type"]!.GetValue<string>() == "cloudshell.virtualNetwork")!;
+        var consumer = resources.Single(resource => resource!["name"]!.GetValue<string>() == "consumer")!;
+        var contract = new JsonObject
+        {
+            ["allowAnonymous"] = provider["devTunnel"]!["allowAnonymous"]!.DeepClone(),
+            ["network"] = network["network"]!.DeepClone(),
+            ["networkDependencies"] = network["dependsOn"]!.DeepClone(),
+            ["discovery"] = consumer["discovery"]!.DeepClone(),
+            ["consumerDependencies"] = consumer["dependsOn"]?.DeepClone() ?? new JsonArray()
+        };
+        var expected = CanonicalizeTemplateJson(ReadLauncherParityFixture("development-tunnel-parity.json"));
+        Assert.True(JsonNode.DeepEquals(expected, CanonicalizeNode(contract)), FormatJson(contract));
+    }
+
+    [Fact]
     public void BuildTemplate_UsesResourceGraphBuilder()
     {
         var app = CloudShellDistributedApplication.CreateBuilder(

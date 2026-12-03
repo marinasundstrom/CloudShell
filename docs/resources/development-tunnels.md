@@ -33,8 +33,8 @@ public URL is authored. The exposure handle carries the target, network, and
 mapping ID used by `WithEndpointReference`.
 
 ResourceDefinition/YAML uses the same provider attributes and existing network
-mapping shape. C# helpers compile to those definitions. Non-C# launcher convenience
-helpers are not yet implemented. The [DevelopmentTunnels sample](../../samples/DevelopmentTunnels/README.md)
+mapping shape. C# helpers compile to those definitions. TypeScript/JavaScript, Java, Python, and Go launchers now provide equivalent
+Dev Tunnels, virtual-network exposure, and consumer reference helpers. The [DevelopmentTunnels sample](../../samples/DevelopmentTunnels/README.md)
 exports the complete template and includes the browser and consumer flow.
 
 ## Runtime and projection
@@ -102,8 +102,29 @@ Provider-specific credential, protocol, and access capabilities must remain
 explicit.
 
 Known gaps: dedicated create/edit UI, provider stop/restart actions, persistent or
-attached tunnel identities, remote backend forwarding, non-C# convenience builders,
-authoritative relay connectivity, automatic consumer refresh/restart, and tenant
+attached tunnel identities, remote backend forwarding, authoritative relay connectivity, automatic consumer refresh/restart, and tenant
 ACL or machine-token management. The current workflow uses template/programmatic
 authoring and the network reconciliation action. Tests use fake sessions; live
 public reachability requires an opt-in authenticated host and external browser.
+
+## Cross-language authoring
+
+All launchers provide the same temporary exposure workflow:
+
+| Language | Provider | Network | Exposure | Consumer reference |
+| --- | --- | --- | --- | --- |
+| C# | `AddDevTunnels` | `AddVirtualNetwork` | `ExposeEndpoint` | `WithEndpointReference` |
+| TypeScript/JavaScript | `addDevTunnels` | `addVirtualNetwork` | `exposeEndpoint` | `withEndpointReference` |
+| Java | `addDevTunnels` | `addVirtualNetwork` | `exposeEndpoint` | `withEndpointReference` |
+| Python | `add_dev_tunnels` | `add_virtual_network` | `expose_endpoint` | `with_endpoint_reference` |
+| Go | `AddDevTunnels` | `AddVirtualNetwork` | `ExposeEndpoint` | `WithEndpointReference` |
+
+Each exposure takes its name, target resource handle, target endpoint name, and
+provider handle, and returns a stable handle for consumer discovery. Each discovery
+reference takes that handle and an alias. Anonymous access is opt-in through
+`WithAnonymousAccess` or its language equivalent (Go requires an explicit bool).
+Discovery aliases are unique per consumer, case-insensitively, and use up to 63
+ASCII letters/digits with single internal hyphens. Discovery references do not add
+startup dependencies. The shared fixture is
+`Launchers/testdata/development-tunnel-parity.json`; Java's test script uses Python 3
+for semantic JSON comparison. Export never starts a tunnel.

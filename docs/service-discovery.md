@@ -184,5 +184,5 @@ disconnected mappings and must never return credential-bearing URLs.
 This is the foundation for [development tunnels](proposals/networking/development-tunnels.md).
 The [Dev Tunnels observation/runtime provider](resources/development-tunnels.md)
 implements this contract for temporary sessions. Dedicated Resource Manager
-authoring and convenience helpers in non-C# launchers remain pending. Generic resource
+authoring remains pending. All five launcher languages now provide convenience helpers. Generic resource
 serialization carries the new attribute; no new HTTP endpoint is introduced.

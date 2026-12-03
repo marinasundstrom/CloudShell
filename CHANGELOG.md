@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Added TypeScript/JavaScript, Java, Python, and Go helpers for Dev Tunnels,
+  virtual-network public endpoint mappings, and explicit consumer discovery.
+  All five launcher languages verify the same exposure contract fixture.
+
 - RabbitMQ Broker status and Topology now use shared panel headers, keeping
   refresh controls aligned with bounded content and wrapping actions on phones.
 
