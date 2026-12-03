@@ -24,6 +24,10 @@ link to ADR entries when a change depends on a recorded decision.
   public URLs and a traffic inspector link. Standard HTTPS forwarding is preferred;
   inspector and credential-bearing URLs are excluded.
 
+- Device inventory now uses a compact summary list in narrow panels and keeps
+  its comparison table on wider screens. Device names open details directly,
+  without scrolling to a separate actions column.
+
 - Device Registry enrollment profiles now link to certificate vaults and grant
   target resources, with permission identifiers on separate wrapping lines.
   Loading and retryable failures are distinguished from unavailable resources.

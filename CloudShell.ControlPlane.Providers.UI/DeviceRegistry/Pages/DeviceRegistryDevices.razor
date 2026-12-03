@@ -27,6 +27,7 @@ else
             }
             else
             {
+                <div class="device-table">
                 <ResourceTable AriaLabel="Enrolled devices">
                     <thead>
                         <tr>
@@ -36,7 +37,6 @@ else
                             <th>Presence</th>
                             <th>Status</th>
                             <th>Last seen</th>
-                            <th>Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -44,7 +44,7 @@ else
                         {
                             <tr>
                                 <td class="device-subject">
-                                    <strong>@device.Subject</strong>
+                                    <FluentButton Appearance="Appearance.Stealth" Class="device-open" OnClick="() => SelectDevice(device)">@device.Subject</FluentButton>
                                     <div class="table-subtext">@device.Id</div>
                                 </td>
                                 <td>@FormatEnrollmentProfile(device)</td>
@@ -64,17 +64,26 @@ else
                                     @FormatOptionalTimestamp(device.LastSeenAt)
                                     <div class="table-subtext">@FormatLastSeenTransport(device)</div>
                                 </td>
-                                <td>
-                                    <FluentButton Appearance="Appearance.Neutral"
-                                                  IconStart="@(new Icons.Regular.Size20.Info())"
-                                                  OnClick="() => SelectDevice(device)">
-                                        Details
-                                    </FluentButton>
-                                </td>
+
                             </tr>
                         }
                     </tbody>
                 </ResourceTable>
+                </div>
+                <ul class="device-summaries" aria-label="Enrolled devices">
+                    @foreach (var device in Devices)
+                    {
+                        <li>
+                            <FluentButton Appearance="Appearance.Stealth" Class="device-open" OnClick="() => SelectDevice(device)">@device.Subject</FluentButton>
+                            <div class="device-summary-status">
+                                <span class="resource-table-state"><span class="state-dot @GetPresenceClass(device)"></span>@FormatPresence(device)</span>
+                                <span>@FormatStatus(device)</span>
+                            </div>
+                            <div class="table-subtext">@GetProperty(device, "platform") · @GetOperatingSystem(device)</div>
+                            <div class="table-subtext">Last seen: @FormatOptionalTimestamp(device.LastSeenAt)</div>
+                        </li>
+                    }
+                </ul>
             }
         </ResourcePanel>
         </div>
