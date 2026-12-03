@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- RabbitMQ dashboard counters now show a local loading indicator and retry
+  action, retaining the last successful counters and charts when refresh fails.
+  Provider error details are not displayed in the widget.
+
 - Dashboard widget content activates after the dashboard structure renders, with
   a per-widget loading placeholder and retryable rendering boundary. Logs, traces,
   and activity widgets retain their entries during refresh and offer local retry

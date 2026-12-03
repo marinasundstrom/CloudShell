@@ -1,19 +1,22 @@
 <ProviderStyles />
 
 @using System.Globalization
+@using CloudShell.Hosting.Components.Layout
 @using CloudShell.Hosting.ResourceManager
 @implements IDisposable
 @inject IRabbitMQBrokerDashboardProvider DashboardProvider
 
+@if (IsLoading)
+{
+    <PanelLoadingIndicator Label="@(Snapshot is null ? "Loading broker counters…" : "Refreshing broker counters…")" />
+}
 @if (Error is not null)
 {
-    <p role="status">@Error</p>
+    <p role="alert">@Error</p>
+    @if (Snapshot is not null) { <p class="legend">Showing the last successful observation.</p> }
+    <FluentButton OnClick="LoadAsync" Disabled="IsLoading">Retry</FluentButton>
 }
-else if (Snapshot is null)
-{
-    <p role="status">Loading broker counters…</p>
-}
-else
+@if (Snapshot is not null)
 {
     <SummaryMetricGrid Inline="true" AriaLabel="Broker summary">
         <SummaryMetricCard Compact="true" Title="Ready" Value="@Format(Snapshot.Totals.MessagesReady)" />
@@ -76,7 +79,10 @@ else
     private string? Error;
     private string? SnapshotResourceId;
     private CancellationTokenSource? Request;
-    protected override async Task OnParametersSetAsync()
+    private bool IsLoading;
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
     {
         Request?.Cancel(); Request?.Dispose();
         var resourceId = Context.Resource?.Id;
@@ -87,16 +93,19 @@ else
             SnapshotResourceId = resourceId;
         }
         var request = Request = new CancellationTokenSource();
+        IsLoading = true;
+        Error = null;
         try
         {
             if (Context.Resource is not { } resource) return;
             var result = await DashboardProvider.GetDashboardAsync(resource, request.Token);
             if (request.IsCancellationRequested) return;
-            Snapshot = result;
-            Error = result.Succeeded ? null : result.ErrorMessage ?? "Broker counters are unavailable. Open Broker details for diagnostics.";
+            if (result.Succeeded) Snapshot = result;
+            else Error = "Broker counters are unavailable. Retry or open Broker details for diagnostics.";
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
-        catch (Exception) { if (!request.IsCancellationRequested) Error = "Broker counters are unavailable. Open Broker details for diagnostics."; }
+        catch (Exception) { if (!request.IsCancellationRequested) Error = "Broker counters are unavailable. Retry or open Broker details for diagnostics."; }
+        finally { if (ReferenceEquals(Request, request)) IsLoading = false; }
     }
     private static string Format(long? value) => value?.ToString("N0", CultureInfo.CurrentCulture) ?? "—";
     private static string Rate(double? value) => value?.ToString("0.#", CultureInfo.CurrentCulture) ?? "—";

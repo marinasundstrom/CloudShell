@@ -229,3 +229,8 @@ the widget. Logs, traces, and activity widgets implement this pattern, retaining
 the previous snapshot on refresh and clearing it when resource scope changes.
 Provider widgets must be reviewed individually for equivalent request states;
 the host boundary alone does not provide complete data-loading UX.
+
+The RabbitMQ overview widget owns its broker-counter request state and retry. A
+failed refresh retains the last successful counters and charts with a stale-data
+notice; changing resource scope clears that snapshot. SQL Server database summary
+uses the workspace inventory snapshot instead of issuing a duplicate lookup.
