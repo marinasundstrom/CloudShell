@@ -10,6 +10,11 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Migrated managed Traefik containers to shared environment/resource/identity/ingress
+  names and ownership labels. Start, stop, and delete now discover and verify
+  current/legacy containers before runtime mutations. Unlabeled or conflicting
+  containers block the action; Docker host selection remains provider-owned.
+
 - Migrated automatic RabbitMQ container names to the shared default convention.
   Lifecycle actions and logs resolve legacy/current containers consistently and
   verify resource and environment ownership before use. Explicit broker mappings

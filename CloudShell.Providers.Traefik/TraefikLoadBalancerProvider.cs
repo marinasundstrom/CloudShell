@@ -1,14 +1,16 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using CloudShell.Abstractions.ResourceManager;
 
 namespace CloudShell.Providers.Traefik;
 
-public sealed class TraefikLoadBalancerProvider(TraefikProviderOptions options) :
+public sealed class TraefikLoadBalancerProvider(TraefikProviderOptions options,
+    ResourceEnvironmentScope? environmentScope = null,
+    ITraefikContainerCommandRunner? commandRunner = null) :
     ILoadBalancerProvider,
     ILoadBalancerRuntimeProvider
 {
+    private readonly ITraefikContainerCommandRunner commands = commandRunner ?? new ProcessTraefikContainerCommandRunner();
     private const string RuntimeCertificateDirectory = "/etc/traefik/certificates";
 
     public string ProviderName => "traefik";
@@ -37,6 +39,7 @@ public sealed class TraefikLoadBalancerProvider(TraefikProviderOptions options) 
     {
         ArgumentNullException.ThrowIfNull(context);
 
+        var runtime = await ResolveRuntimeContainerAsync(context, cancellationToken);
         var path = await WriteDynamicConfigurationAsync(
             context,
             useRuntimeContainerPaths: true,
@@ -44,10 +47,11 @@ public sealed class TraefikLoadBalancerProvider(TraefikProviderOptions options) 
         await StartRuntimeContainerAsync(
             context,
             Path.GetFullPath(path),
+            runtime.Name, runtime.Exists,
             cancellationToken);
 
         return ResourceProcedureResult.Completed(
-            $"Started Traefik container '{CreateContainerName(context.Definition.Id)}' with configuration from {path}.");
+            $"Started Traefik container '{runtime.Name}' with configuration from {path}.");
     }
 
     public async Task<ResourceProcedureResult> StopAsync(
@@ -56,9 +60,9 @@ public sealed class TraefikLoadBalancerProvider(TraefikProviderOptions options) 
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        await StopRuntimeContainerAsync(context, cancellationToken);
+        var runtimeName = await StopRuntimeContainerAsync(context, cancellationToken);
         return ResourceProcedureResult.Completed(
-            $"Stopped Traefik container '{CreateContainerName(context.Definition.Id)}'.");
+            $"Stopped Traefik container '{runtimeName}'.");
     }
 
     public async Task<ResourceProcedureResult> DeleteAsync(
@@ -67,7 +71,7 @@ public sealed class TraefikLoadBalancerProvider(TraefikProviderOptions options) 
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        await StopRuntimeContainerAsync(context, cancellationToken);
+        var runtimeName = await StopRuntimeContainerAsync(context, cancellationToken);
         var path = CreateDynamicConfigurationPath(context.Definition.Id);
         if (File.Exists(path))
         {
@@ -77,7 +81,7 @@ public sealed class TraefikLoadBalancerProvider(TraefikProviderOptions options) 
         DeleteCertificateFiles(context.Definition.Id);
 
         return ResourceProcedureResult.Completed(
-            $"Deleted Traefik runtime container '{CreateContainerName(context.Definition.Id)}' and dynamic configuration.");
+            $"Deleted Traefik runtime container '{runtimeName}' and dynamic configuration.");
     }
 
     private async Task<string> WriteDynamicConfigurationAsync(
@@ -107,15 +111,15 @@ public sealed class TraefikLoadBalancerProvider(TraefikProviderOptions options) 
     private async Task StartRuntimeContainerAsync(
         LoadBalancerProviderContext context,
         string dynamicConfigurationPath,
+        string containerName, bool exists,
         CancellationToken cancellationToken)
     {
-        var containerName = CreateContainerName(context.Definition.Id);
         await RunDockerCommandAsync(
             context.HostResource,
             ["network", "create", options.RuntimeContainerNetwork],
             cancellationToken,
             ignoreErrorContaining: "already exists");
-        await RunDockerCommandAsync(
+        if (exists) await RunDockerCommandAsync(
             context.HostResource,
             ["rm", "-f", containerName],
             cancellationToken,
@@ -130,6 +134,23 @@ public sealed class TraefikLoadBalancerProvider(TraefikProviderOptions options) 
             "--network",
             options.RuntimeContainerNetwork
         };
+        var labels = new Dictionary<string, string>
+        {
+            ["cloudshell.managed"] = "true",
+            ["cloudshell.resource.id"] = context.Definition.Id,
+            ["cloudshell.resource.name"] = context.Definition.Name,
+            ["cloudshell.container.role"] = "ingress"
+        };
+        if (environmentScope is not null)
+        {
+            labels["cloudshell.instance.id"] = environmentScope.InstanceId;
+            labels["cloudshell.environment.id"] = environmentScope.EnvironmentId;
+        }
+        foreach (var (key, value) in labels)
+        {
+            arguments.Add("--label");
+            arguments.Add($"{key}={value}");
+        }
         foreach (var entrypoint in context.Definition.LoadBalancerEntrypoints)
         {
             arguments.Add("-p");
@@ -158,75 +179,63 @@ public sealed class TraefikLoadBalancerProvider(TraefikProviderOptions options) 
             cancellationToken);
     }
 
-    private Task StopRuntimeContainerAsync(
-        LoadBalancerProviderContext context,
-        CancellationToken cancellationToken) =>
-        RunDockerCommandAsync(
-            context.HostResource,
-            ["rm", "-f", CreateContainerName(context.Definition.Id)],
-            cancellationToken,
-            ignoreErrorContaining: "No such container");
-
-    private static async Task RunDockerCommandAsync(
-        Resource? hostResource,
-        IReadOnlyList<string> arguments,
-        CancellationToken cancellationToken,
-        string? ignoreErrorContaining = null)
+    private async Task<string> StopRuntimeContainerAsync(
+        LoadBalancerProviderContext context, CancellationToken cancellationToken)
     {
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = "docker",
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true
-        };
-
-        var endpoint = ResolveDockerHostEndpoint(hostResource);
-        if (!string.IsNullOrWhiteSpace(endpoint))
-        {
-            startInfo.Environment["DOCKER_HOST"] = endpoint;
-        }
-
-        foreach (var argument in arguments)
-        {
-            startInfo.ArgumentList.Add(argument);
-        }
-
-        using var process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException("Docker command could not be started.");
-        var outputTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
-        var errorTask = process.StandardError.ReadToEndAsync(cancellationToken);
-        await process.WaitForExitAsync(cancellationToken);
-        var output = await outputTask;
-        var error = await errorTask;
-        if (process.ExitCode == 0 ||
-            (!string.IsNullOrWhiteSpace(ignoreErrorContaining) &&
-                error.Contains(ignoreErrorContaining, StringComparison.OrdinalIgnoreCase)))
-        {
-            return;
-        }
-
-        var message = string.IsNullOrWhiteSpace(error) ? output : error;
-        throw new InvalidOperationException(
-            $"Docker command failed while applying Traefik load balancer runtime: {message.Trim()}");
+        var runtime = await ResolveRuntimeContainerAsync(context, cancellationToken);
+        if (runtime.Exists)
+            await RunDockerCommandAsync(context.HostResource, ["rm", "-f", runtime.Name],
+                cancellationToken, ignoreErrorContaining: "No such container");
+        return runtime.Name;
     }
 
-    private static string? ResolveDockerHostEndpoint(Resource? hostResource)
+    private async Task<(string Name, bool Exists)> ResolveRuntimeContainerAsync(
+        LoadBalancerProviderContext context, CancellationToken cancellationToken)
     {
-        if (hostResource?.ResourceAttributes.TryGetValue("docker.host.endpoint", out var endpoint) == true &&
-            !string.IsNullOrWhiteSpace(endpoint))
+        var desired = ResourceContainerNames.Create(context.Definition.Id, context.Definition.Name,
+            environmentScope?.EnvironmentId ?? "local", "ingress",
+            nameScope: environmentScope is null ? Path.GetFullPath(options.DynamicConfigurationDirectory) : null,
+            instanceId: environmentScope?.InstanceId);
+        var listing = await commands.RunAsync(context.HostResource, ["ps", "-a", "--format", "{{.Names}}"], cancellationToken);
+        if (listing.ExitCode != 0)
+            throw new InvalidOperationException("Traefik container discovery failed. Check the container host connection.");
+        var legacy = $"cloudshell-{CreateFileName(context.Definition.Id)}";
+        var suffix = desired[desired.LastIndexOf('-', desired.LastIndexOf("-ingress", StringComparison.Ordinal) - 1)..];
+        var matches = listing.Output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(name => name == legacy || (name.StartsWith("cloudshell-", StringComparison.Ordinal) && name.EndsWith(suffix, StringComparison.Ordinal)))
+            .Distinct(StringComparer.Ordinal).ToArray();
+        if (matches.Length > 1)
+            throw new InvalidOperationException("Multiple Traefik containers match this resource. Reconcile them before continuing.");
+        if (matches.Length == 0) return (desired, false);
+        var result = await commands.RunAsync(context.HostResource,
+            ["container", "inspect", "--format", "{{json .Config.Labels}}", matches[0]], cancellationToken);
+        Dictionary<string, string>? labels = null;
+        if (result.ExitCode == 0)
         {
-            return endpoint;
+            try { labels = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(result.Output); }
+            catch (System.Text.Json.JsonException) { }
         }
+        if (labels is null || !labels.TryGetValue("cloudshell.resource.id", out var owner) || owner != context.Definition.Id ||
+            !labels.TryGetValue("cloudshell.managed", out var managed) || managed != "true" ||
+            (environmentScope is not null &&
+             (!labels.TryGetValue("cloudshell.instance.id", out var instance) || instance != environmentScope.InstanceId ||
+              !labels.TryGetValue("cloudshell.environment.id", out var environment) || environment != environmentScope.EnvironmentId)))
+            throw new InvalidOperationException("Traefik container ownership could not be verified. Reconcile its labels before continuing.");
+        return (matches[0], true);
+    }
 
-        return null;
+    private async Task RunDockerCommandAsync(
+        Resource? hostResource, IReadOnlyList<string> arguments,
+        CancellationToken cancellationToken, string? ignoreErrorContaining = null)
+    {
+        var result = await commands.RunAsync(hostResource, arguments, cancellationToken);
+        if (result.ExitCode == 0 || (!string.IsNullOrWhiteSpace(ignoreErrorContaining) &&
+            result.Error.Contains(ignoreErrorContaining, StringComparison.OrdinalIgnoreCase))) return;
+        throw new InvalidOperationException("Container host command failed while managing the Traefik runtime.");
     }
 
     private static string GetDockerPublishProtocol(ResourceEndpointProtocol protocol) =>
         protocol == ResourceEndpointProtocol.Udp ? "udp" : "tcp";
-
-    private static string CreateContainerName(string resourceId) =>
-        $"cloudshell-{CreateFileName(resourceId)}";
 
     private string CreateDynamicConfigurationPath(string resourceId) =>
         Path.Combine(

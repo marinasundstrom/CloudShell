@@ -317,3 +317,15 @@ not yet provide:
   materialization in providers other than Traefik
 - weighted backend pools, traffic splitting, provider-observed replica health,
   or dynamic backend membership beyond the current requested replica count
+
+### Traefik runtime container identity
+
+Managed Traefik containers use
+`cloudshell-<environment>-<resource-name>-<identity>-ingress` and carry CloudShell
+resource, role, and environment/instance labels. Start, stop, and delete discover
+current or legacy containers and verify ownership before changing runtime files
+or removing a container. Discovery errors, duplicate matches, and missing or
+conflicting ownership labels stop the action. Older unlabeled containers must be
+explicitly reconciled before they can be managed; names are not ownership proof.
+Existing runtime network and host selection behavior is unchanged. See
+[Naming conventions](../naming-conventions.md#backing-containers).

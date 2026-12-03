@@ -131,8 +131,9 @@ container discovery and readable-name migration (implicit container apps now ado
 owned legacy names and generate environment/resource-readable names; Configuration
 Store, Secrets Vault, and Device Registry now use the shared default convention
 with ownership-aware discovery; RabbitMQ defaults and log access now use the same
-convention with verified legacy adoption; Traefik and explicit-name migrations
-remain); native grouping must preserve runtime semantics. Startup intent replay is available for explicitly safe process
+convention with verified legacy adoption; Traefik now verifies ownership before
+using shared ingress names; SQL generated-name mappings remain). Native grouping
+must preserve runtime semantics. Startup intent replay is available for explicitly safe process
 runtimes; distributed recovery and container adoption remain separate work.
 See [Resource metadata](resource-metadata.md) and
 [Process supervision](resources/process-supervision.md).

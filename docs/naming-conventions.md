@@ -222,7 +222,16 @@ log access discover legacy names and renamed current containers, requiring match
 managed-resource labels and, when registered, instance/environment labels. Brokers
 without verifiable labels require explicit reconciliation. Unscoped hosts use a
 content-root identity fallback; registered hosts use their stable instance identity.
-Traefik defaults and explicitly named SQL/container runtime definitions retain
-their current names pending separate ownership-aware migrations. No user-authored
+Traefik also uses the shared convention with the `ingress` role. It uses the
+registered environment/instance, or a full configuration-directory identity when
+standalone. Before start, stop, or delete, it discovers both the old ID-derived
+name and the current identity suffix and verifies managed-resource and scope
+labels. Existing unlabeled Traefik containers require manual reconciliation;
+matching a name alone never authorizes removal. The provider-owned
+`ITraefikContainerCommandRunner` preserves selection of the configured Docker host
+and allows command execution to be supplied by a host. It does not introduce
+native grouping or a configurable naming strategy.
+Explicitly named SQL/container runtime definitions retain their current names;
+SQL Server still needs an opt-in generated-name mapping path. No user-authored
 template field or API resource ID is introduced for these runtime names; launchers and other language SDKs should let
 the runtime generate them unless explicit host integration requires a name.
