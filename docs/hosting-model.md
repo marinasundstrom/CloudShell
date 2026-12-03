@@ -692,6 +692,37 @@ should record dependency-start warnings but still attempt to start the
 requested resource. The same setting can be changed from Resource Manager
 Settings unless appsettings provides an explicit value.
 
+## Environment connections
+
+Local development normally uses one environment and one Control Plane. It needs
+no environment catalog or switcher. Shared on-premise installations can offer
+Test, Staging, Production, or other named environments, each with its own Control
+Plane and data directory. Tenant membership and destination authorization remain
+separate from the connection metadata.
+
+`CloudShell.ControlPlane.Client` provides an opt-in
+`AddControlPlaneEnvironmentCatalog` registration. It validates and snapshots
+`ControlPlaneEnvironmentOptions`: `DefaultEnvironmentId` and `Environments`, whose
+entries contain `Id`, `DisplayName`, `BaseAddress`, and `ConnectionProfile`.
+The configuration section name is `CloudShell:EnvironmentConnections`; hosts may
+bind that section in the registration callback. Existing hosts do not bind it
+automatically.
+
+An empty catalog preserves existing local/single-connection behavior. A single
+entry becomes the default; multiple entries require an explicit registered default.
+IDs are case-insensitively unique ASCII identifiers. Base addresses must be absolute
+HTTP(S) URLs without embedded credentials, query, or fragment; reverse-proxy base
+paths receive a trailing slash. Connection profiles are server-side references,
+not tokens or passwords. Configuration is snapshotted so subsequent mutation cannot
+retarget a catalog entry.
+
+This catalog is an administrator allow-list, not a user-visible authorized list.
+`TryGet` does not grant access. It does not replace existing Control Plane managers,
+resolve credentials, or enable switching. Destination-bound clients, membership
+checks, provider-view routing, and unsaved-navigation protection remain tracked in
+the [tenant environments proposal](proposals/core/tenant-environments.md). Extensions
+must not use catalog presence as authorization or mutate shared client options.
+
 ## Persistence
 
 Programmatic declarations are startup configuration by default. Calling

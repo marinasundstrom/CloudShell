@@ -9,6 +9,19 @@ Decision IDs are stable enough to reference from changelog entries and related
 docs. When an implementation change follows a decision, the changelog should
 link to the decision so the dependency is visible.
 
+## 2026-12-03
+
+### ADR-20261203-001: Give each tenant environment its own Control Plane
+
+A tenant may own several named environments; each environment has its own Control
+Plane and independent data/runtime ownership. The simplest installation has one
+tenant and one environment. The UI environment selector chooses a destination
+Control Plane, not a partition inside a shared Control Plane. Stable user identity
+and explicit tenant membership remain separate from mutable email addresses;
+each destination enforces access. Multi-environment switching is not implemented
+yet. See the [tenant environments proposal](docs/proposals/core/tenant-environments.md)
+for connection isolation, navigation protection, and migration work.
+
 ## 2026-12-02
 
 ### ADR-20261202-010: Separate user tags from system-owned discovery labels

@@ -301,6 +301,14 @@ The projected focus order is a planning tool, not a constraint: re-evaluate it
 during implementation whenever a different slice better serves the immediate
 MVP goal described in [CloudShell goal](goal.md).
 
+Current requested architecture slice: [tenant environments](proposals/core/tenant-environments.md).
+Use one Control Plane per environment, with one or more environments belonging
+to the installation's tenant. Local development retains one environment without
+a switcher. A validated opt-in connection catalog is available; implement
+destination-bound connections and shared
+unsaved-navigation protection before exposing the environment switcher. Multiple
+environments inside one Control Plane are outside this work.
+
 ### Roadmap Item Classification
 
 Every roadmap issue should carry a primary category so backend capability work

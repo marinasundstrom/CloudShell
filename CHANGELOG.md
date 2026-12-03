@@ -10,6 +10,13 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Added an opt-in validated environment connection catalog for shared on-premise
+  UI hosts. Local development retains its existing single-environment behavior.
+  Catalog entries are immutable snapshots with explicit defaults and no embedded
+  credentials. Destination-bound switching and access checks remain future slices.
+  See [environment connections](docs/hosting-model.md#environment-connections) and
+  [ADR-20261203-001](ADR.md#adr-20261203-001-give-each-tenant-environment-its-own-control-plane).
+
 - Tag saving and resource creation now include pending tag input after validation;
   going back from wizard review preserves it instead of silently dropping it.
 

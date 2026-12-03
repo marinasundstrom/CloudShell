@@ -29,6 +29,11 @@ design work or deferred options.
 
 ## Proposal Status
 
+Active architecture increment: [Tenant environments](core/tenant-environments.md)
+is partially implemented. Each environment has its own Control Plane; the
+validated catalog is available. Remaining work is destination-bound connections,
+membership/access checks, and guarded UI switching for shared installations.
+
 This table is the authoritative active proposal catalog. Keep it current
 whenever proposal status, MVP relevance, fit, or remaining work changes.
 Execution order is owned by the active queue in [Roadmap](../roadmap.md);
