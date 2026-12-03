@@ -1,6 +1,6 @@
 @using Microsoft.FluentUI.AspNetCore.Components
 
-<section class="cloudshell-tabbed-layout registration-layout @(ShowNavigation ? null : "operations-content-only") @Class" @attributes="AdditionalAttributes">
+<section class="cloudshell-tabbed-layout registration-layout @(FullWidth ? "full-width-content" : null) @(ShowNavigation ? null : "operations-content-only") @Class" @attributes="AdditionalAttributes">
     @if (ShowNavigation)
     {
     <aside class="panel cloudshell-tabbed-summary registration-options">
@@ -94,6 +94,7 @@
 
 @code {
     [Parameter] public bool RenderAsPanel { get; set; } = true;
+    [Parameter] public bool FullWidth { get; set; }
     [Parameter] public bool ShowNavigation { get; set; } = true;
     [Parameter]
     public IReadOnlyList<CloudShellTabbedLayoutItem> Items { get; set; } = [];

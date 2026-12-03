@@ -18,76 +18,66 @@ else if (!BuiltInProviderResourceUiTypes.IsContainerApplication(Resource.Effecti
 }
 else
 {
-    <section class="blade-section">
-        <div class="blade-section-header">
-            <div>
-                <h3>Scale and replicas</h3>
+    <ResourcePanel Title="Scale and replicas">
+        <Actions>
+            <FluentButton Appearance="Appearance.Neutral"
+                          IconStart="@(new Icons.Regular.Size20.ArrowSync())"
+                          Disabled="@IsRefreshing"
+                          OnClick="RefreshAsync">
+                @(IsRefreshing ? "Refreshing" : "Refresh")
+            </FluentButton>
+        </Actions>
+        <ChildContent>
+            <ResourceDetails>
+                <dt>Mode</dt>
+                <dd>@GetModeLabel()</dd>
+                <dt>Requested replicas</dt>
+                <dd>@RequestedReplicaSlots.ToString(CultureInfo.InvariantCulture)</dd>
+                <dt>Replica entries</dt>
+                <dd>@ReplicaSlots.Count.ToString(CultureInfo.InvariantCulture)</dd>
+                <dt>Assigned replicas</dt>
+                <dd>@OccupiedReplicaSlots.ToString(CultureInfo.InvariantCulture)</dd>
+                <dt>Running replicas</dt>
+                <dd>@GetMaterializedSlotsLabel()</dd>
+                <dt>Reconciliation</dt>
+                <dd>@GetReplicaSlotStateSummary()</dd>
+                <dt>Session affinity</dt>
+                <dd>@GetSessionAffinityLabel(Resource)</dd>
+                <dt>Resource type</dt>
+                <dd>Container app</dd>
+            </ResourceDetails>
+
+            <div class="container-app-scale-form">
+                <div class="container-app-field">
+                    <label for="graph-container-app-replicas">Replicas</label>
+                    <FluentNumberField TValue="int"
+                                       Id="graph-container-app-replicas"
+                                       Min="1"
+                                       Disabled="@(IsReadOnly || IsUpdatingReplicas || IsUpdatingRouting)"
+                                       @bind-Value="Replicas" @bind-Value:after="MarkReplicasDirty" />
+                </div>
+                <GeneratedRowActions>
+                    <FluentButton Appearance="Appearance.Accent"
+                                  IconStart="@(new Icons.Regular.Size20.ArrowSyncCircle())"
+                                  Disabled="@(!CanUpdateReplicaCount)"
+                                  OnClick="UpdateReplicasAsync">
+                        @(IsUpdatingReplicas ? "Updating replicas" : "Update replicas")
+                    </FluentButton>
+                </GeneratedRowActions>
             </div>
-            <GeneratedRowActions>
-                <FluentButton Appearance="Appearance.Neutral"
-                              IconStart="@(new Icons.Regular.Size20.ArrowSync())"
-                              Disabled="@IsRefreshing"
-                              OnClick="RefreshAsync">
-                    @(IsRefreshing ? "Refreshing" : "Refresh")
-                </FluentButton>
-            </GeneratedRowActions>
-        </div>
 
-        <dl class="detail-list">
-            <dt>Mode</dt>
-            <dd>@GetModeLabel()</dd>
-            <dt>Requested replicas</dt>
-            <dd>@RequestedReplicaSlots.ToString(CultureInfo.InvariantCulture)</dd>
-            <dt>Replica entries</dt>
-            <dd>@ReplicaSlots.Count.ToString(CultureInfo.InvariantCulture)</dd>
-            <dt>Assigned replicas</dt>
-            <dd>@OccupiedReplicaSlots.ToString(CultureInfo.InvariantCulture)</dd>
-            <dt>Running replicas</dt>
-            <dd>@GetMaterializedSlotsLabel()</dd>
-            <dt>Reconciliation</dt>
-            <dd>@GetReplicaSlotStateSummary()</dd>
-            <dt>Session affinity</dt>
-            <dd>@GetSessionAffinityLabel(Resource)</dd>
-            <dt>Resource type</dt>
-            <dd>Container app</dd>
-        </dl>
+            @if (!string.IsNullOrWhiteSpace(ReplicaUpdateMessage))
+            {
+                <ProcedureMessage Compact="true"
+                                  Severity="@ReplicaUpdateSeverity"
+                                  Role="status">
+                    @ReplicaUpdateMessage
+                </ProcedureMessage>
+            }
+        </ChildContent>
+    </ResourcePanel>
 
-        <div class="container-app-scale-form">
-            <div class="container-app-field">
-                <label for="graph-container-app-replicas">Replicas</label>
-                <FluentNumberField TValue="int"
-                                   Id="graph-container-app-replicas"
-                                   Min="1"
-                                   Disabled="@(IsReadOnly || IsUpdatingReplicas || IsUpdatingRouting)"
-                                   @bind-Value="Replicas" @bind-Value:after="MarkReplicasDirty" />
-            </div>
-            <GeneratedRowActions>
-                <FluentButton Appearance="Appearance.Accent"
-                              IconStart="@(new Icons.Regular.Size20.ArrowSyncCircle())"
-                              Disabled="@(!CanUpdateReplicaCount)"
-                              OnClick="UpdateReplicasAsync">
-                    @(IsUpdatingReplicas ? "Updating replicas" : "Update replicas")
-                </FluentButton>
-            </GeneratedRowActions>
-        </div>
-
-        @if (!string.IsNullOrWhiteSpace(ReplicaUpdateMessage))
-        {
-            <ProcedureMessage Compact="true"
-                              Severity="@ReplicaUpdateSeverity"
-                              Role="status">
-                @ReplicaUpdateMessage
-            </ProcedureMessage>
-        }
-    </section>
-
-    <section class="blade-section">
-        <div class="blade-section-header">
-            <div>
-                <h3>Routing</h3>
-            </div>
-        </div>
-
+    <ResourcePanel Title="Routing">
         <div class="container-app-routing-form">
             <div class="container-app-field">
                 <label for="container-app-session-affinity">Session affinity</label>
@@ -142,12 +132,11 @@ else
                 @RoutingUpdateMessage
             </ProcedureMessage>
         }
-    </section>
+    </ResourcePanel>
 
     @if (Resource is not null && RequestedReplicaSlots > 1)
     {
-        <section class="blade-section">
-            <h3>Replica entries</h3>
+        <ResourcePanel Title="Replica entries">
             @if (ReplicaSlots.Count == 0)
             {
                 <EmptyState Title="No replica entries"
@@ -215,7 +204,7 @@ else
                     </tbody>
                 </ResourceTable>
             }
-        </section>
+        </ResourcePanel>
     }
 }
 

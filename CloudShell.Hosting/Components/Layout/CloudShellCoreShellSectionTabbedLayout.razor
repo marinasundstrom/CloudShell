@@ -7,7 +7,7 @@
 @using Microsoft.AspNetCore.Components.Routing
 @implements IDisposable
 
-<CloudShellTabbedLayout Items="@BuildItems()"
+<CloudShellTabbedLayout FullWidth="FullWidth" Items="@BuildItems()"
                         SelectedItemId="@SelectedSectionId"
                         SelectedItemChanged="SelectSection"
                         SelectFirstItemWhenSelectedMissing="@(SelectedSectionIssue is null)"
@@ -67,6 +67,7 @@
 </CloudShellTabbedLayout>
 
 @code {
+    [Parameter] public bool FullWidth { get; set; }
     [Parameter, EditorRequired]
     public CoreShellPageId Page { get; set; }
 

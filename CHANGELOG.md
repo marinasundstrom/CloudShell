@@ -10,6 +10,12 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Aligned container app scaling, routing, and replica panels with the shared
+  resource-panel pattern. Added `ResourceDetails` for responsive label/value
+  summaries, used by scaling and monitoring and available to UI extensions.
+  Settings and resource Configuration now share a bounded tab-content panel,
+  with an explicit full-width option for data workspaces.
+
 - Consolidated language and color-mode choices into a quick-settings flyout with
   an All settings link. On compact screens the gear and notifications sit on the
   right, with the navigation toggle on the left. The environment moves into the main menu and

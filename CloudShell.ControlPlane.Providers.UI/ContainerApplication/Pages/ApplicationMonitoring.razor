@@ -28,7 +28,7 @@ else
             }
         </Actions>
         <ChildContent>
-            <dl class="detail-list">
+            <ResourceDetails>
                 <dt>Mode</dt>
                 <dd>@(IsReplicaModeEnabled(Application) ? "Replicated" : "Single instance")</dd>
                 <dt>Configured replicas</dt>
@@ -39,7 +39,7 @@ else
                 <dd>@ObservedReplicaCount</dd>
                 <dt>Revision</dt>
                 <dd>@GetCurrentRevision(Application)</dd>
-            </dl>
+            </ResourceDetails>
         </ChildContent>
     </ResourcePanel>
 

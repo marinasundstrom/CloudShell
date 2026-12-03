@@ -1164,6 +1164,15 @@ h3 {
     min-height: 18rem;
 }
 
+.cloudshell-tabbed-host {
+    box-sizing: border-box;
+    min-width: 0;
+    width: 100%;
+    max-width: var(--cloudshell-tab-content-width, 72rem);
+}
+
+.full-width-content > .cloudshell-tabbed-host { max-width: none; }
+
 .cloudshell-tabbed-host>.provider-summary.compact,
 .registration-host>.provider-summary.compact {
     margin-bottom: .85rem;

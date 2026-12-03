@@ -18,6 +18,7 @@ branches, or knowledge of shell selectors for standard views.
 | Responsive resource-view navigation | `ResourceViewNavigation` with `ResourceViewLink` items; visible links on desktop and a Fluent menu on phones |
 | Glanceable widget counters | `SummaryMetricGrid Inline="true"` with `SummaryMetricCard Compact="true"` |
 | More detailed metrics in a tab | Default `SummaryMetricGrid` with compact metric cards and optional descriptions |
+| Read-only property labels and values | `ResourceDetails` with semantic `dt`/`dd` pairs; long values wrap within the panel |
 | Resource inventory inside a panel | `ResourceTable` and `ResourceTableIdentity`; keep links and commands as Fluent controls |
 | No data or unavailable data | `EmptyState` with a specific title and explanation; do not substitute zero for missing values |
 | Editing workflow | `FormPanel`, `FormActions`, Fluent inputs, and the shared unsaved-change guard |
@@ -60,6 +61,12 @@ Custom charts remain a supported escape hatch. Verify populated, empty, unavaila
 long-label, keyboard, narrow-screen, and both-theme states. See
 [operations workspace](operations-workspace.md) for contribution registration,
 layout ownership, widget icons, and the distinction between dashboards and tabs.
+
+Settings, resource Configuration, and other `CloudShellTabbedLayout` consumers
+share a bounded content panel beside their navigation. The default content cap is
+`--cloudshell-tab-content-width` (72rem). Use `FullWidth="true"` on the layout or
+its `CloudShellCoreShellSectionTabbedLayout` wrapper for a deliberate wide data
+workspace; standard forms and detail pages should retain the default.
 
 Resource views contributed to the operations workspace receive responsive navigation
 automatically. Do not add a separate mobile menu inside each provider view. When

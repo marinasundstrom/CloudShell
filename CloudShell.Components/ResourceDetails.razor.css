@@ -1,0 +1,14 @@
+.resource-details {
+    display: grid;
+    grid-template-columns: minmax(0, min(40%, 12rem)) minmax(0, 1fr);
+    gap: .55rem 1rem;
+    margin: 0;
+    min-width: 0;
+}
+.resource-details ::deep dt {
+    color: var(--cloudshell-text-muted, var(--neutral-foreground-hint));
+    font-weight: 600;
+}
+.resource-details ::deep dd { margin: 0; }
+.resource-details ::deep dt,
+.resource-details ::deep dd { min-width: 0; overflow-wrap: anywhere; }
