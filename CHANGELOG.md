@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Event Broker streams distinguish loading, failed lookups, and empty results.
+  The panel offers refresh/retry, preserves existing streams during refresh,
+  and ignores responses for a previous resource selection.
+
 - RabbitMQ dashboard widgets clear previous broker counters and errors when
   switching resources, retain counters during same-broker refreshes, and expose
   loading progress to assistive technology.

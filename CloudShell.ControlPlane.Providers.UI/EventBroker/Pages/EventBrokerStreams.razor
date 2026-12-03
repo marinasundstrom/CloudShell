@@ -13,7 +13,17 @@
 
 <ProviderStyles />
 
-@if (Resource is null)
+@if (IsLoading && Resource is null)
+{
+    <div role="status">Loading streams…</div>
+}
+else if (Error is not null && Resource is null)
+{
+    <EmptyState Title="Unable to load streams" Message="@Error">
+        <FluentButton OnClick="LoadAsync">Retry</FluentButton>
+    </EmptyState>
+}
+else if (Resource is null)
 {
     <EmptyState Title="Event Broker is unavailable"
                 Message="The resource may have been removed or is no longer visible." />
@@ -55,18 +65,27 @@ else
 
     <div class="event-broker-section event-broker-streams">
         <ResourcePanel Title="Streams" Description="@GetStreamSummary()">
-
+            <Actions>
+                <FluentButton IconStart="@(new Icons.Regular.Size20.ArrowSync())"
+                              Disabled="@IsLoading" OnClick="LoadAsync">
+                    @(IsLoading ? "Refreshing" : "Refresh")
+                </FluentButton>
+            </Actions>
+            <ChildContent>
             @if (!string.IsNullOrWhiteSpace(Error))
             {
-                <EmptyState Title="Streams unavailable"
-                            Message="@Error" />
+                <p role="alert">@Error @(Streams.Count > 0 ? "Showing previously loaded streams." : null)</p>
             }
-            else if (Streams.Count == 0)
+            @if (IsLoading && Streams.Count == 0)
+            {
+                <div role="status">Loading streams…</div>
+            }
+            else if (Streams.Count == 0 && Error is null)
             {
                 <EmptyState Title="No retained events"
                             Message="Streams appear after publishers append events to this broker." />
             }
-            else
+            else if (Streams.Count > 0)
             {
                 <ResourceTable AriaLabel="Event Broker streams">
                     <thead>
@@ -90,6 +109,7 @@ else
                     </tbody>
                 </ResourceTable>
             }
+            </ChildContent>
         </ResourcePanel>
     </div>
 }
@@ -103,39 +123,52 @@ else
     private List<EventBrokerStreamSummary> Streams { get; } = [];
     private string? Error { get; set; }
 
-    protected override async Task OnParametersSetAsync()
+    private bool IsLoading;
+    private long LoadVersion;
+    private string? LoadingResourceId;
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
     {
-        Resource = null;
-        ProtocolRows = [];
-        Streams.Clear();
+        var version = ++LoadVersion;
+        var resourceId = ResourceId;
+        if (!string.Equals(LoadingResourceId, resourceId, StringComparison.Ordinal))
+        {
+            Resource = null;
+            ProtocolRows = [];
+            Streams.Clear();
+            LoadingResourceId = resourceId;
+        }
         Error = null;
-
-        if (string.IsNullOrWhiteSpace(ResourceId))
-        {
-            return;
-        }
-
-        Resource = await ResourceManager.GetResourceAsync(ResourceId);
-        if (Resource is null)
-        {
-            return;
-        }
-
-        ProtocolRows = CreateProtocolRows(Resource);
-        var endpoint = GetHttpEndpoint();
-        if (string.IsNullOrWhiteSpace(endpoint))
-        {
-            Error = "This broker has no HTTP event endpoint configured.";
-            return;
-        }
-
+        IsLoading = true;
         try
         {
+            if (string.IsNullOrWhiteSpace(resourceId)) return;
+            var resource = await ResourceManager.GetResourceAsync(resourceId);
+            if (version != LoadVersion) return;
+            Resource = resource;
+            if (resource is null)
+            {
+                ProtocolRows = [];
+                Streams.Clear();
+                return;
+            }
+
+            ProtocolRows = CreateProtocolRows(resource);
+            var endpoint = GetHttpEndpoint();
+            if (string.IsNullOrWhiteSpace(endpoint))
+            {
+                Streams.Clear();
+                Error = "This broker has no HTTP event endpoint configured.";
+                return;
+            }
             if (!Authorization.CanAccessResource(
-                    Resource.Id,
+                    resource.Id,
                     resourceGroupId: null,
                     EventBrokerResourceOperationPermissions.ReadEvents))
             {
+                Streams.Clear();
                 Error = "You do not have Event Broker read access for this resource.";
                 return;
             }
@@ -146,19 +179,28 @@ else
             {
                 // Managed brokers require service credentials even when local UI sign-in is disabled.
                 httpClient.DefaultRequestHeaders.Authorization =
-                    new AuthenticationHeaderValue("Bearer", CreateReadAccessToken(tokenService, Resource.Id));
+                    new AuthenticationHeaderValue("Bearer", CreateReadAccessToken(tokenService, resource.Id));
             }
             else if (AuthenticationOptions.Value.Enabled)
             {
+                Streams.Clear();
                 Error = "Stream access is not available with this host authentication setup.";
                 return;
             }
             var client = new EventBrokerClient(new Uri(endpoint), httpClient);
-            Streams.AddRange(await client.ListStreamsAsync(Resource.Id));
+            var streams = await client.ListStreamsAsync(resource.Id);
+            if (version != LoadVersion) return;
+            Streams.Clear();
+            Streams.AddRange(streams);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException || exception is TaskCanceledException)
+        catch (Exception exception)
         {
-            Error = $"CloudShell could not read streams from this broker. {FormatStreamReadFailure(exception)}";
+            if (version == LoadVersion)
+                Error = $"CloudShell could not read streams from this broker. {FormatStreamReadFailure(exception)}";
+        }
+        finally
+        {
+            if (version == LoadVersion) IsLoading = false;
         }
     }
 
@@ -171,7 +213,7 @@ else
         };
 
     private string GetStreamSummary() =>
-        Error is not null ? "Retained streams could not be loaded." : Streams.Count == 1
+        IsLoading ? "Loading retained streams…" : Error is not null ? "Retained streams could not be loaded." : Streams.Count == 1
             ? "1 retained stream is available on this broker."
             : $"{Streams.Count} retained streams are available on this broker.";
 
