@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Telemetry overview now distinguishes loading and failure from empty results,
+  offers refresh and retry, and retains the last successful snapshot when a
+  refresh fails.
 - Bounded the Environment map height and added automatic graph fitting. Manual
   zoom and pan remain stable until Fit map is chosen, which frames the complete
   graph instead of resetting to an arbitrary 100% scale.

@@ -190,3 +190,8 @@ provider package stylesheet through `HeadContent`. Hosts need not hard-code
 the optional provider package into the shell. Dynamic SVG descendants use
 scoped `::deep` selectors. Provider charts use the shared theme-aware palette,
 including darker delivery/acknowledgement colors on light surfaces.
+
+The shared Telemetry overview exposes refresh and retry without clearing the last
+successful snapshot. Initial loading and request failures do not display zero
+counts or an empty-data message. Concurrent refresh requests are suppressed, and
+responses arriving after navigation away are ignored.

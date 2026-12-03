@@ -1,5 +1,6 @@
 @page "/telemetry"
 @page "/observability"
+@implements IDisposable
 @inject IResourceManager ResourceManager
 @inject ILogManager LogManager
 @inject ITraceManager TraceManager
@@ -21,8 +22,29 @@ else
     <div class="telemetry-workspace">
     <PageHeading Eyebrow="@L["Workspace"].Value"
                  Title="@L["Telemetry workspace"].Value"
-                 Description="@L["Review telemetry coverage, recent service signals, and the shared telemetry views for this CloudShell environment."].Value"
-                 ShowActions="false" />
+                 Description="@L["Review telemetry coverage, recent service signals, and the shared telemetry views for this CloudShell environment."].Value">
+        <Actions>
+            <FluentButton OnClick="LoadAsync" Disabled="IsLoading" Class="mobile-icon-only"
+                          IconStart="@(new Icons.Regular.Size20.ArrowSync())"
+                          Title="@L["Refresh"]" aria-label="@L["Refresh"]">
+                <span class="mobile-button-label">@L["Refresh"]</span>
+            </FluentButton>
+        </Actions>
+    </PageHeading>
+
+    @if (LoadFailed)
+    {
+        <ResourceCallout Severity="ResourceSignalSeverity.Warning" Title="@L["Telemetry could not be loaded"].Value">
+            <p>@L["Try again. Any previous results shown below may be out of date."]</p>
+            <FluentButton OnClick="LoadAsync" Disabled="IsLoading">@L["Retry"]</FluentButton>
+        </ResourceCallout>
+    }
+    @if (!HasLoaded && IsLoading)
+    {
+        <div role="status">@L["Loading telemetry…"]</div>
+    }
+    @if (HasLoaded)
+    {
 
     <SummaryMetricGrid AriaLabel="@L["Telemetry summary"].Value">
         <SummaryMetricCard Title="@L["Telemetry resources"].Value"
@@ -100,6 +122,7 @@ else
             }
         </ShellPanel>
     </section>
+    }
     </div>
 }
 
@@ -122,36 +145,57 @@ else
 
     private int RequestEdgeCount { get; set; }
 
-    protected override async Task OnInitializedAsync()
+    private bool IsLoading { get; set; }
+    private bool HasLoaded { get; set; }
+    private bool LoadFailed { get; set; }
+    private bool disposed;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
     {
-        if (!Authorization.CanReadAnyObservability())
+        if (disposed || IsLoading || !Authorization.CanReadAnyObservability()) return;
+        IsLoading = true;
+        LoadFailed = false;
+        try
         {
-            return;
+            var resourcesTask = ResourceManager.ListResourcesAsync();
+            var logsTask = Authorization.CanReadLogs()
+                ? LogManager.ListLogSourcesAsync()
+                : Task.FromResult<IReadOnlyList<LogSource>>([]);
+            var spansTask = Authorization.CanReadTraces()
+                ? TraceManager.ListTraceSpansAsync(new TraceQuery(MaxSpans: 1000))
+                : Task.FromResult<IReadOnlyList<TraceSpan>>([]);
+            var metricsTask = Authorization.CanReadMetrics()
+                ? MetricManager.ListMetricPointsAsync(new MetricQuery(MaxPoints: 1000))
+                : Task.FromResult<IReadOnlyList<MetricPoint>>([]);
+
+            await Task.WhenAll(resourcesTask, logsTask, spansTask, metricsTask);
+
+            if (disposed) return;
+
+            Resources = ResourceCollectionProjection.DistinctById(resourcesTask.Result);
+            Logs = logsTask.Result;
+            TraceSpans = spansTask.Result;
+            MetricPoints = metricsTask.Result;
+            ResourcesById = ResourceCollectionProjection.ToDictionaryById(Resources);
+            ObservedTelemetryResourceIds = BuildObservedTelemetryResourceIds();
+            RequestEdgeCount = CountRequestEdges(TraceSpans);
+            ObservedServices = BuildObservedServices();
+            WorkspaceViews = BuildWorkspaceViews();
+            HasLoaded = true;
         }
-
-        var resourcesTask = ResourceManager.ListResourcesAsync();
-        var logsTask = Authorization.CanReadLogs()
-            ? LogManager.ListLogSourcesAsync()
-            : Task.FromResult<IReadOnlyList<LogSource>>([]);
-        var spansTask = Authorization.CanReadTraces()
-            ? TraceManager.ListTraceSpansAsync(new TraceQuery(MaxSpans: 1000))
-            : Task.FromResult<IReadOnlyList<TraceSpan>>([]);
-        var metricsTask = Authorization.CanReadMetrics()
-            ? MetricManager.ListMetricPointsAsync(new MetricQuery(MaxPoints: 1000))
-            : Task.FromResult<IReadOnlyList<MetricPoint>>([]);
-
-        await Task.WhenAll(resourcesTask, logsTask, spansTask, metricsTask);
-
-        Resources = ResourceCollectionProjection.DistinctById(resourcesTask.Result);
-        Logs = logsTask.Result;
-        TraceSpans = spansTask.Result;
-        MetricPoints = metricsTask.Result;
-        ResourcesById = ResourceCollectionProjection.ToDictionaryById(Resources);
-        ObservedTelemetryResourceIds = BuildObservedTelemetryResourceIds();
-        RequestEdgeCount = CountRequestEdges(TraceSpans);
-        ObservedServices = BuildObservedServices();
-        WorkspaceViews = BuildWorkspaceViews();
+        catch
+        {
+            if (!disposed) LoadFailed = true;
+        }
+        finally
+        {
+            IsLoading = false;
+        }
     }
+
+    public void Dispose() => disposed = true;
 
     private IReadOnlyList<WorkspaceView> BuildWorkspaceViews()
     {
