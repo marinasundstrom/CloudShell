@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Added populated Event Broker pane rendering coverage through a local HTTP
+  endpoint, including long stream names, counts, timestamps, and protocol links.
+
 - Unified Event Broker protocol and stream sections with shared resource panels,
   retaining locally scrollable tables and consistent section spacing.
 

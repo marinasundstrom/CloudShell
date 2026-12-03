@@ -1,3 +1,8 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using CloudShell.EventBroker.Client;
 using System.Reflection;
 using CloudShell.Abstractions.Authorization;
 using CloudShell.Abstractions.ControlPlane;
@@ -38,8 +43,59 @@ public sealed class EventBrokerStreamsRenderingTests
         Assert.DoesNotContain("<th>Event format</th>", html);
     }
 
+    [Fact]
+    public async Task PopulatedStreamsRenderInSharedPanelsWithEndpointLinks()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        await using var endpoint = builder.Build();
+        const string longName = "production/orders/international-fulfillment-and-returns";
+        var timestamp = new DateTimeOffset(2026, 12, 3, 10, 30, 0, TimeSpan.Zero);
+        endpoint.MapGet("/api/events/brokers/broker/streams", () => new[]
+        {
+            new EventBrokerStreamSummary(longName, 12345, 12349, timestamp),
+            new EventBrokerStreamSummary("device-checkins", 4, 4, timestamp)
+        });
+        await endpoint.StartAsync();
+        try
+        {
+            var address = endpoint.Services.GetRequiredService<IServer>().Features
+                .Get<IServerAddressesFeature>()!.Addresses.Single();
+            var services = new ServiceCollection();
+            services.AddLogging();
+            services.AddSingleton(Options.Create(new CloudShellAuthenticationOptions { Enabled = false }));
+            services.AddSingleton<ICloudShellAuthorizationService>(new Authorization(true));
+            var manager = DispatchProxy.Create<IResourceManager, ResourceManagerProxy>();
+            ((ResourceManagerProxy)(object)manager).Endpoint = address;
+            services.AddSingleton(manager);
+            await using var provider = services.BuildServiceProvider();
+            await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
+            var html = await renderer.Dispatcher.InvokeAsync(async () =>
+            {
+                var rendered = await renderer.RenderComponentAsync<EventBrokerStreams>(ParameterView.FromDictionary(
+                    new Dictionary<string, object?> { [nameof(EventBrokerStreams.ResourceId)] = "broker" }));
+                return rendered.ToHtmlString();
+            });
+            Assert.Contains("aria-label=\"Protocols\"", html);
+            Assert.Contains("aria-label=\"Streams\"", html);
+            Assert.Contains($"href=\"{address}\"", html);
+            Assert.Contains(longName, html);
+            Assert.Contains("device-checkins", html);
+            Assert.Contains("2 retained streams", html);
+            Assert.Contains(12345.ToString("N0"), System.Net.WebUtility.HtmlDecode(html));
+            Assert.Contains(timestamp.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"), html);
+            Assert.DoesNotContain("Streams unavailable", html);
+            Assert.DoesNotContain("No retained events", html);
+        }
+        finally
+        {
+            await endpoint.StopAsync();
+        }
+    }
+
     public class ResourceManagerProxy : DispatchProxy
     {
+        public string Endpoint { get; set; } = "https://broker.example.test";
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
         {
             if (targetMethod?.Name != nameof(IResourceManager.GetResourceAsync))
@@ -47,7 +103,7 @@ public sealed class EventBrokerStreamsRenderingTests
             Resource resource = new("broker", "Broker", "Event Broker", "event.broker", "local", null,
                 [new ResourceEndpoint("http", "http")], "1", DateTimeOffset.UtcNow, [],
                 EndpointNetworkMappings: [new ResourceEndpointNetworkMapping("http", "http",
-                    new ResourceEndpointReference("broker", "http"), "https://broker.example.test")]);
+                    new ResourceEndpointReference("broker", "http"), Endpoint)]);
             return Task.FromResult<Resource?>(resource);
         }
     }
