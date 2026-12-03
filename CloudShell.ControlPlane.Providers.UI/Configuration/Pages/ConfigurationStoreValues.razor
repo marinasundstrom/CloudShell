@@ -19,69 +19,64 @@ else if (Resource is null)
 }
 else
 {
-    <section class="blade-section configuration-values-panel">
-        <div class="blade-section-header">
-            <div>
-                <h3>Values</h3>
-                <p>@GetSettingSummary()</p>
-            </div>
-            <div class="inline-actions">
-                <FluentButton Appearance="Appearance.Accent" IconStart="@(new Icons.Regular.Size20.Save().WithColor("currentColor"))"
-                              Disabled="@(!CanEdit || IsSaving)" OnClick="SaveAsync">
-                    @(IsSaving ? "Saving…" : "Save changes")
-                </FluentButton>
-            </div>
-        </div>
-
-        @if (!string.IsNullOrWhiteSpace(ErrorMessage))
-        {
-            <ProcedureMessage Message="@ErrorMessage" />
-        }
-        @if (Saved)
-        {
-            <ProcedureMessage Compact="true" Severity="ResourceSignalSeverity.Info" Role="status">
-                Values saved.
-            </ProcedureMessage>
-        }
-        @if (RemovedExistingSettings.Count > 0)
-        {
-            <ProcedureMessage Compact="true" Severity="ResourceSignalSeverity.Warning" Role="status">
-                @GetRemovedSettingSummary()
-            </ProcedureMessage>
-        }
-
-        <ResourceEditorSection Class="configuration-store-setting-editor">
+    <div class="configuration-values-panel">
+        <ResourcePanel Title="Values" Description="@GetSettingSummary()">
             <Actions>
                 <FluentButton Appearance="Appearance.Neutral"
                               IconStart="new Icons.Regular.Size20.Add()"
                               Disabled="@(!CanEdit || IsSaving)" OnClick="AddSetting">
                     Add value
                 </FluentButton>
+                <FluentButton Appearance="Appearance.Accent" IconStart="@(new Icons.Regular.Size20.Save().WithColor("currentColor"))"
+                              Disabled="@(!CanEdit || IsSaving)" OnClick="SaveAsync">
+                    @(IsSaving ? "Saving…" : "Save changes")
+                </FluentButton>
             </Actions>
             <ChildContent>
-                @foreach (var setting in Settings)
+                @if (!string.IsNullOrWhiteSpace(ErrorMessage))
                 {
-                    <div class="environment-row configuration-entry-row configuration-setting-runtime-row">
-                        <div class="configuration-field">
-                            <FluentTextField Disabled="@(!CanEdit || IsSaving)" Label="Name" AriaLabel="Configuration setting name"
-                                             Placeholder="Name"
-                                             @bind-Value="setting.Name" @bind-Value:after="ClearSaved" />
-                        </div>
-                        <div class="configuration-field">
-                            <FluentTextField Disabled="@(!CanEdit || IsSaving)" Label="Value" AriaLabel="Configuration setting value"
-                                             Placeholder="Value"
-                                             @bind-Value="setting.Value" @bind-Value:after="ClearSaved" />
-                        </div>
-                        <FluentButton Appearance="Appearance.Neutral"
-                                      IconStart="new Icons.Regular.Size20.Delete()"
-                                      Disabled="@(!CanEdit || IsSaving)" OnClick="() => RemoveSetting(setting)">
-                            Remove
-                        </FluentButton>
-                    </div>
+                    <ProcedureMessage Message="@ErrorMessage" />
                 }
+                @if (Saved)
+                {
+                    <ProcedureMessage Compact="true" Severity="ResourceSignalSeverity.Info" Role="status">
+                        Values saved.
+                    </ProcedureMessage>
+                }
+                @if (RemovedExistingSettings.Count > 0)
+                {
+                    <ProcedureMessage Compact="true" Severity="ResourceSignalSeverity.Warning" Role="status">
+                        @GetRemovedSettingSummary()
+                    </ProcedureMessage>
+                }
+
+                <ResourceEditorSection Class="configuration-store-setting-editor">
+                    <ChildContent>
+                        @foreach (var setting in Settings)
+                        {
+                            <div class="environment-row configuration-entry-row configuration-setting-runtime-row">
+                                <div class="configuration-field">
+                                    <FluentTextField Disabled="@(!CanEdit || IsSaving)" Label="Name" AriaLabel="Configuration setting name"
+                                                     Placeholder="Name"
+                                                     @bind-Value="setting.Name" @bind-Value:after="ClearSaved" />
+                                </div>
+                                <div class="configuration-field">
+                                    <FluentTextField Disabled="@(!CanEdit || IsSaving)" Label="Value" AriaLabel="Configuration setting value"
+                                                     Placeholder="Value"
+                                                     @bind-Value="setting.Value" @bind-Value:after="ClearSaved" />
+                                </div>
+                                <FluentButton Appearance="Appearance.Neutral"
+                                              IconStart="new Icons.Regular.Size20.Delete()"
+                                              Disabled="@(!CanEdit || IsSaving)" OnClick="() => RemoveSetting(setting)">
+                                    Remove
+                                </FluentButton>
+                            </div>
+                        }
+                    </ChildContent>
+                </ResourceEditorSection>
             </ChildContent>
-        </ResourceEditorSection>
-    </section>
+        </ResourcePanel>
+    </div>
 }
 
 @code {

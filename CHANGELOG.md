@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Unified Configuration Store values and Secrets Vault secret/certificate editors
+  with shared panels and a single header for Add and Save commands.
+
 - Made Event Broker stream tables adapt to narrow panels, keeping counts and
   timestamps visible alongside wrapping stream names.
 
