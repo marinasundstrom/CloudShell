@@ -143,7 +143,9 @@ service.
 When reading retained stream summaries, Resource Manager creates a short-lived
 built-in bearer token scoped to
 `EventBrokerResourceOperationPermissions.ReadEvents` for the selected broker
-after the current user passes CloudShell authorization.
+after the current user passes CloudShell authorization. This service credential
+is also supplied when UI sign-in is disabled for local development; disabling
+UI sign-in does not remove authentication from the managed broker service.
 
 There is no specialized subscription, topic-routing, telemetry, or
 access-management UI in this first slice.

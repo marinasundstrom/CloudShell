@@ -43,18 +43,26 @@ public sealed class EventBrokerStreamsRenderingTests
         Assert.DoesNotContain("<th>Event format</th>", html);
     }
 
-    [Fact]
-    public async Task PopulatedStreamsRenderInSharedPanelsWithEndpointLinks()
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task PopulatedStreamsRenderInSharedPanelsWithEndpointLinks(bool signInEnabled, bool hasIssuer)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         await using var endpoint = builder.Build();
         const string longName = "production/orders/international-fulfillment-and-returns";
         var timestamp = new DateTimeOffset(2026, 12, 3, 10, 30, 0, TimeSpan.Zero);
-        endpoint.MapGet("/api/events/brokers/broker/streams", () => new[]
+        var receivedBearer = false;
+        endpoint.MapGet("/api/events/brokers/broker/streams", (Microsoft.AspNetCore.Http.HttpRequest request) =>
         {
-            new EventBrokerStreamSummary(longName, 12345, 12349, timestamp),
-            new EventBrokerStreamSummary("device-checkins", 4, 4, timestamp)
+            receivedBearer = request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.Ordinal);
+            return new[]
+            {
+                new EventBrokerStreamSummary(longName, 12345, 12349, timestamp),
+                new EventBrokerStreamSummary("device-checkins", 4, 4, timestamp)
+            };
         });
         await endpoint.StartAsync();
         try
@@ -63,8 +71,10 @@ public sealed class EventBrokerStreamsRenderingTests
                 .Get<IServerAddressesFeature>()!.Addresses.Single();
             var services = new ServiceCollection();
             services.AddLogging();
-            services.AddSingleton(Options.Create(new CloudShellAuthenticationOptions { Enabled = false }));
+            services.AddSingleton(Options.Create(new CloudShellAuthenticationOptions { Enabled = signInEnabled }));
             services.AddSingleton<ICloudShellAuthorizationService>(new Authorization(true));
+            if (hasIssuer)
+                services.AddSingleton<BuiltInAuthorityTokenService>();
             var manager = DispatchProxy.Create<IResourceManager, ResourceManagerProxy>();
             ((ResourceManagerProxy)(object)manager).Endpoint = address;
             services.AddSingleton(manager);
@@ -76,6 +86,7 @@ public sealed class EventBrokerStreamsRenderingTests
                     new Dictionary<string, object?> { [nameof(EventBrokerStreams.ResourceId)] = "broker" }));
                 return rendered.ToHtmlString();
             });
+            Assert.Equal(hasIssuer, receivedBearer);
             Assert.Contains("aria-label=\"Protocols\"", html);
             Assert.Contains("aria-label=\"Streams\"", html);
             Assert.Contains($"href=\"{address}\"", html);

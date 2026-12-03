@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Fixed Event Broker stream reads in local development to use scoped service
+  credentials when an issuer is available, even when UI sign-in is disabled.
+
 - Recorded development tunnel design: shared endpoint exposure, Dev Tunnels as
   the first provider, launcher authoring parity, and explicit public mapping
   selection for service discovery (ADR-20261203-002).

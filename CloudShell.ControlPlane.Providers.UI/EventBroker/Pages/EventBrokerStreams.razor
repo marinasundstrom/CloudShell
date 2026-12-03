@@ -141,17 +141,17 @@ else
             }
 
             using var httpClient = new HttpClient();
-            if (AuthenticationOptions.Value.Enabled)
+            var tokenService = Services.GetService<BuiltInAuthorityTokenService>();
+            if (tokenService is not null)
             {
-                var tokenService = Services.GetService<BuiltInAuthorityTokenService>();
-                if (tokenService is null)
-                {
-                    Error = "Stream access is not available with this host authentication setup.";
-                    return;
-                }
-
+                // Managed brokers require service credentials even when local UI sign-in is disabled.
                 httpClient.DefaultRequestHeaders.Authorization =
                     new AuthenticationHeaderValue("Bearer", CreateReadAccessToken(tokenService, Resource.Id));
+            }
+            else if (AuthenticationOptions.Value.Enabled)
+            {
+                Error = "Stream access is not available with this host authentication setup.";
+                return;
             }
             var client = new EventBrokerClient(new Uri(endpoint), httpClient);
             Streams.AddRange(await client.ListStreamsAsync(Resource.Id));
