@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Improved container application revision summaries, bounded scale/routing forms,
+  and replica table readability; added an opt-in three-replica design preview.
+
 - Improved Device Registry enrollment-policy readability with separate value lists
   and pane-responsive profile sections instead of a cramped five-column table.
 - Fixed the Event Broker Streams pane crashing when the built-in token service

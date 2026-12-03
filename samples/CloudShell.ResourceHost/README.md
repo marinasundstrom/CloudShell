@@ -117,7 +117,7 @@ See [Operations workspace](../../docs/operations-workspace.md).
 ### Design preview inventory
 
 Set `DesignPreview__Enabled=true` when running this sample to include simulated
-SQL-server/database, broker/queue, and Device Registry resources alongside the three services.
+SQL-server/database, broker/queue, container-app/replica, and Device Registry resources alongside the three services.
 The fixture includes two Resource Groups, a three-level parent/child hierarchy,
 long labels, and running/stopped/degraded/unknown states. SQL Server and RabbitMQ
 use the real built-in UI contributions. SQL Server has seven database resources;
@@ -129,6 +129,13 @@ The Device Registry includes four in-memory devices with mixed presence, long na
 and populated desired/reported twins. Preview device changes reset when the host restarts;
 no real device identity or service is contacted. Open `/resources/sample%3Adevices`
 and choose Devices to inspect them.
+
+The container app at `/resources/sample%3Acontainer-app` includes three linked replicas,
+a long image reference, revision identifier, container names, and a shared host label.
+These are in-memory layout fixtures; they do not start containers or validate runtime
+reconciliation, deployment, or monitoring telemetry. Deployment, Revisions, and
+Scale and replicas were reviewed across 420px, 1280px, and 2560px layouts in light
+and dark themes.
 
 Open `/resources/sample%3Asql` and `/resources/sample%3Abroker` to review populated
 widgets, then follow View databases / Broker details to their operations panes.

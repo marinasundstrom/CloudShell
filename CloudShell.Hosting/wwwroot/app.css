@@ -900,11 +900,13 @@ h3 {
 
 .container-app-scale-form {
     align-items: end;
-    grid-template-columns: minmax(10rem, 14rem) auto;
+    grid-template-columns: minmax(10rem, 14rem) max-content;
+    max-width: 40rem;
 }
 
 .container-app-routing-form {
-    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    max-width: 48rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 20rem));
 }
 
 .container-app-field {
@@ -925,6 +927,7 @@ h3 {
 }
 
 .container-app-form-actions {
+    max-width: 20rem;
     margin-top: .75rem;
 }
 
@@ -2230,7 +2233,8 @@ h3 {
 
 .container-app-deployment-summary {
     display: grid;
-    grid-template-columns: minmax(0, 1.4fr) minmax(16rem, .9fr);
+    container-type: inline-size;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
     gap: .7rem;
     align-items: stretch;
 }
@@ -2283,6 +2287,30 @@ h3 {
     min-width: 0;
     overflow-wrap: anywhere;
     font-weight: 650;
+}
+
+.container-app-deployment-primary,
+.container-app-deployment-metrics div {
+    align-content: start;
+}
+.container-app-revision-identifier {
+    grid-column: 1 / -1;
+}
+@container (max-width: 42rem) {
+    .container-app-deployment-primary,
+    .container-app-deployment-metrics {
+        grid-column: 1 / -1;
+    }
+}
+.container-app-replica-table th,
+.container-app-replica-table td {
+    min-width: 10rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.container-app-replica-table th:first-child,
+.container-app-replica-table td:first-child {
+    min-width: 14rem;
 }
 
 .container-app-deployment-timeline {

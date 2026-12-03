@@ -279,6 +279,12 @@ to that pane, and configuration tabs retain queue settings. Destructive operatio
 require an explicit confirmation describing their effect. Pane
 icons inherit the selected link foreground in both themes.
 
+Container application summaries adapt to the available pane width. Long revision
+identifiers occupy a separate row; scale and routing forms stay bounded on wide
+screens. Replica tables combine identity and occupant information, and container
+names with their host, retaining readable columns with local horizontal scrolling
+on narrow screens. These layouts use the shared light/dark surface tokens.
+
 Event Broker Streams shows projected protocol names and mapped endpoint links;
 it does not infer event formats or capabilities from protocol names. Retained
 stream counters use culture-aware digit grouping. Tables wrap long names and

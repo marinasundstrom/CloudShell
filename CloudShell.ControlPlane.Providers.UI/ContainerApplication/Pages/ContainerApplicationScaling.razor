@@ -155,17 +155,14 @@ else
             }
             else
             {
-                <ResourceTable>
+                <ResourceTable AriaLabel="Replica entries" class="resource-table container-app-replica-table">
                     <thead>
                         <tr>
                             <th>Replica</th>
-                            <th>Occupant</th>
                             <th>State</th>
                             <th>Revision</th>
                             <th>Container</th>
-                            <th>Runtime status</th>
-                            <th>Reconciliation</th>
-                            <th>Host</th>
+                            <th class="text-cell">Reconciliation</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -175,26 +172,20 @@ else
                             var slotState = GetSlotState(slot);
                             <tr>
                                 <td>
-                                    <ResourceTableIdentity IconName="replica"
-                                                           IconTitle="Replica"
-                                                           Title="@slot.Label"
-                                                           Summary="@GetSlotSummary(slot)" />
-                                </td>
-                                <td>
-                                    @if (replica is null)
-                                    {
-                                        <strong>Vacant</strong>
-                                        <div class="table-subtext">No active replica</div>
-                                    }
-                                    else
-                                    {
-                                        <strong>
-                                            <FluentAnchor Appearance="Appearance.Hypertext" Href="@ResourceManagerRoutes.ResourceDetails(replica.Id)">
-                                                @ResourceDisplayLabels.GetQualifiedLabel(replica)
-                                            </FluentAnchor>
-                                        </strong>
-                                        <div class="table-subtext">@FormatReplicaOrdinal(replica)</div>
-                                    }
+                                    <ResourceTableIdentity IconName="replica" IconTitle="Replica" Summary="@slot.Label">
+                                        <TitleContent>
+                                            @if (replica is null)
+                                            {
+                                                <span>Vacant</span>
+                                            }
+                                            else
+                                            {
+                                                <FluentAnchor Appearance="Appearance.Hypertext" Href="@ResourceManagerRoutes.ResourceDetails(replica.Id)">
+                                                    @ResourceDisplayLabels.GetQualifiedLabel(replica)
+                                                </FluentAnchor>
+                                            }
+                                        </TitleContent>
+                                    </ResourceTableIdentity>
                                 </td>
                                 <td>
                                     @if (replica is null)
@@ -207,18 +198,18 @@ else
                                             <ResourceStateIndicator State="replica.State" />
                                             <span>@replica.State</span>
                                         </span>
+                                        <div class="table-subtext">Runtime: @GetMaterializationLabel(replica)</div>
                                     }
                                 </td>
                                 <td>@(replica is null ? "Not running" : GetAttribute(replica, ResourceAttributeNames.RuntimeRevision, replica.Version))</td>
                                 <td>
                                     <strong>@(replica is null ? "Not running" : GetAttribute(replica, ResourceAttributeNames.RuntimeContainerName, replica.Name))</strong>
+                                    <div class="table-subtext">Host: @(replica is null ? "Not assigned" : GetAttribute(replica, ResourceAttributeNames.ContainerHostId, "Default host"))</div>
                                 </td>
-                                <td>@(replica is null ? "Vacant" : GetMaterializationLabel(replica))</td>
-                                <td>
+                                <td class="text-cell">
                                     @GetReplicaSlotStatusLabel(slotState)
                                     <div class="table-subtext">@GetReplicaSlotStateDetail(slotState)</div>
                                 </td>
-                                <td>@(replica is null ? "Not assigned" : GetAttribute(replica, ResourceAttributeNames.ContainerHostId, "Default host"))</td>
                             </tr>
                         }
                     </tbody>

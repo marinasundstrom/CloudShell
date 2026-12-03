@@ -7,6 +7,24 @@ namespace CloudShell.Sample.Tests;
 public sealed class SampleLifecyclePreviewTests
 {
     [Fact]
+    public void ContainerPreviewIsOptInAndIncludesLinkedReplicas()
+    {
+        Assert.DoesNotContain(CreateProvider(0).GetResources(), resource => resource.EffectiveTypeId == "application.container-app");
+        var provider = new SampleResourceProvider(new ConfigurationBuilder().AddInMemoryCollection(
+            new Dictionary<string, string?> { ["DesignPreview:Enabled"] = "true" }).Build());
+        var resources = provider.GetResources();
+        var app = Assert.Single(resources.Where(resource => resource.EffectiveTypeId == "application.container-app"));
+        var replicas = resources.Where(resource => resource.ParentResourceId == app.Id).ToArray();
+        Assert.Equal(3, replicas.Length);
+        Assert.All(replicas, replica =>
+        {
+            Assert.Equal("runtime.container", replica.EffectiveTypeId);
+            Assert.Equal("containerReplica", replica.ResourceAttributes[ResourceAttributeNames.RuntimeKind]);
+            Assert.Equal(app.ResourceAttributes[ResourceAttributeNames.DeploymentRevision], replica.ResourceAttributes[ResourceAttributeNames.RuntimeRevision]);
+        });
+    }
+
+    [Fact]
     public async Task AbortStartupKeepsResourceStoppedAndAllowsRetry()
     {
         var provider = CreateProvider(120000);

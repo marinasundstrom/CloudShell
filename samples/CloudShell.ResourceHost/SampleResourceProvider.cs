@@ -53,7 +53,7 @@ public sealed class SampleResourceProvider : IResourceProvider, IResourceProcedu
 
         if (designPreview)
         {
-            resources = [..resources,
+            resources = [..resources, ..CreateContainerPreview(),
                 Create("sample:devices", "Device Registry (simulated)", ResourceState.Running, "https://devices.example.test", kind: "Device Registry", typeId: DeviceRegistryResourceTypeProvider.ResourceTypeId.ToString()),
                 Create("sample:sql", "SQL Server (simulated)", ResourceState.Running, "tcp://sql.example.test:1433", kind: "SQL server", typeId: SqlServerResourceTypeProvider.ResourceTypeId.ToString()),
                 Create("sample:orders-db", "Orders", ResourceState.Running, "sql://sql.example.test/orders", kind: "Database", typeId: SqlDatabaseResourceTypeProvider.ResourceTypeId.ToString(), parentId: "sample:sql"),
@@ -136,6 +136,43 @@ public sealed class SampleResourceProvider : IResourceProvider, IResourceProcedu
         }
 
         return ResourceProcedureResult.Completed($"{action.DisplayName} completed for {context.Resource.Name}.");
+    }
+
+    private IEnumerable<Resource> CreateContainerPreview()
+    {
+        const string appId = "sample:container-app";
+        const string image = "registry.example.test/manufacturing/europe/international-fulfillment-api:2026.12.03-release-candidate";
+        const string revision = "international-fulfillment-production-20261203-001";
+        yield return Create(appId, "Fulfillment API (simulated)", ResourceState.Running,
+            "https://fulfillment.example.test", kind: "Container app", typeId: "application.container-app") with
+        {
+            Attributes = new Dictionary<string, string>
+            {
+                [ResourceAttributeNames.ContainerImage] = image,
+                [ResourceAttributeNames.ContainerReplicasEnabled] = "true",
+                [ResourceAttributeNames.ContainerReplicas] = "3",
+                [ResourceAttributeNames.DeploymentRevision] = revision
+            }
+        };
+        for (var ordinal = 1; ordinal <= 3; ordinal++)
+        {
+            yield return Create($"sample:container-replica-{ordinal}", $"Fulfillment API / replica {ordinal}",
+                ResourceState.Running, $"http://replica-{ordinal}.example.test:8080", kind: "Container replica",
+                typeId: "runtime.container", parentId: appId) with
+            {
+                Attributes = new Dictionary<string, string>
+                {
+                    [ResourceAttributeNames.RuntimeKind] = "containerReplica",
+                    [ResourceAttributeNames.RuntimeMaterialization] = "orchestratorMaterialized",
+                    [ResourceAttributeNames.RuntimeReplicaOrdinal] = ordinal.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    [ResourceAttributeNames.RuntimeReplicaCount] = "3",
+                    [ResourceAttributeNames.RuntimeRevision] = revision,
+                    [ResourceAttributeNames.ContainerImage] = image,
+                    [ResourceAttributeNames.RuntimeContainerName] = $"cloudshell-development-fulfillment-api-replica-{ordinal}-preview",
+                    [ResourceAttributeNames.ContainerHostId] = "shared-development-container-host-europe"
+                }
+            };
+        }
     }
 
     private Resource Create(
