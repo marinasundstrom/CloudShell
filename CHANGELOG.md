@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Environment health now distinguishes initial loading and failures from an empty
+  inventory. Refreshes update inventory, results, and history together, preserve
+  the last complete results on failure, and prevent overlapping requests.
+
 - Hardened resource health loading against navigation races. Refresh failures
   retain the last results with a safe retry message, and automatic polling
   starts only after interactive rendering.

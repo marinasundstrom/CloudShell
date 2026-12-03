@@ -37,6 +37,8 @@
     </Actions>
 </PageHeading>
 
+@if (HasLoaded)
+{
 <SummaryMetricGrid AriaLabel="@L["Health summary"].Value">
     <SummaryMetricCard Title="@L["Resources with checks"].Value"
                        Value="@ResourcesWithHealthChecks.Count"
@@ -56,6 +58,15 @@
                        Summary="@L["Missing endpoint or inconclusive result"].Value"
                        IconName="unknown" />
 </SummaryMetricGrid>
+}
+
+@if (LoadFailed)
+{
+    <ResourceCallout Severity="ResourceSignalSeverity.Warning" Title="@L["Health checks could not be loaded"].Value">
+        <p>@L["Try again. Any previous results shown below may be out of date."]</p>
+        <FluentButton OnClick="RetryHealthAsync" Disabled="IsCheckingHealth">@L["Retry"]</FluentButton>
+    </ResourceCallout>
+}
 
 <div class="health-workspace">
     <div class="health-toolbar">
@@ -68,7 +79,15 @@
         </FluentSelect>
         <span class="toolbar-meta">@GetCheckedAtLabel()</span>
     </div>
-    @if (ResourcesWithHealthChecks.Count == 0)
+    @if (!HasLoaded && IsCheckingHealth)
+    {
+        <div role="status">@L["Loading health checks…"]</div>
+    }
+    else if (!HasLoaded && LoadFailed)
+    {
+        @* The retry callout explains the failure; do not imply an empty inventory. *@
+    }
+    else if (ResourcesWithHealthChecks.Count == 0)
     {
         <EmptyState Title="@L["No health checks configured"].Value"
                     Message="@L["Resources can opt into health checks through their resource configuration or provider probe options."].Value" />
@@ -126,6 +145,9 @@
         new Dictionary<string, IReadOnlyList<ResourceHealthSummary>>(StringComparer.OrdinalIgnoreCase);
 
     private bool IsCheckingHealth { get; set; }
+    private bool HasLoaded;
+    private bool LoadFailed;
+    private bool IsDisposed;
 
     private CancellationTokenSource? PollingCancellation { get; set; }
 
@@ -148,39 +170,46 @@
     private int UnknownResourceCount =>
         ResourcesWithHealthChecks.Count(resource => GetHealthSummary(resource)?.Status == ResourceHealthStatus.Unknown);
 
-    protected override async Task OnInitializedAsync()
+    protected override Task OnInitializedAsync() => LoadHealthAsync();
+
+    protected override Task OnAfterRenderAsync(bool firstRender)
     {
-        Resources = await ResourceManager.ListResourcesAsync();
-        await LoadHealthAsync();
-        StartHealthPolling();
+        if (firstRender) StartHealthPolling();
+        return Task.CompletedTask;
     }
 
-    private async Task RefreshHealthAsync()
-    {
-        await RefreshHealthAsync(CancellationToken.None);
-    }
+    private Task RefreshHealthAsync() => LoadHealthAsync(refresh: true);
 
-    private async Task RefreshHealthAsync(CancellationToken cancellationToken)
+    private Task RetryHealthAsync() => LoadHealthAsync();
+
+    private async Task LoadHealthAsync(CancellationToken cancellationToken = default, bool refresh = false)
     {
+        if (IsDisposed || IsCheckingHealth) return;
+
         IsCheckingHealth = true;
+        LoadFailed = false;
         try
         {
-            HealthResults = await HealthChecks.RefreshResourceHealthAsync(cancellationToken);
-            HealthSnapshotsByResourceId = await LoadHealthSnapshotsAsync(cancellationToken);
-        }
-        finally
-        {
-            IsCheckingHealth = false;
-        }
-    }
+            var resources = await ResourceManager.ListResourcesAsync(cancellationToken: cancellationToken);
+            var results = refresh
+                ? await HealthChecks.RefreshResourceHealthAsync(cancellationToken)
+                : await HealthChecks.ListResourceHealthAsync(cancellationToken);
+            var snapshots = await LoadHealthSnapshotsAsync(resources.Where(resource =>
+                resource.ResourceHealthChecks.Count > 0 || results.GetValueOrDefault(resource.Id)?.Checks.Count > 0), cancellationToken);
+            if (IsDisposed || cancellationToken.IsCancellationRequested) return;
 
-    private async Task LoadHealthAsync(CancellationToken cancellationToken = default)
-    {
-        IsCheckingHealth = true;
-        try
+            Resources = resources;
+            HealthResults = results;
+            HealthSnapshotsByResourceId = snapshots;
+            HasLoaded = true;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            HealthResults = await HealthChecks.ListResourceHealthAsync(cancellationToken);
-            HealthSnapshotsByResourceId = await LoadHealthSnapshotsAsync(cancellationToken);
+        }
+        catch (Exception)
+        {
+            // Preserve the last complete observation without exposing provider connection details.
+            if (!IsDisposed) LoadFailed = true;
         }
         finally
         {
@@ -207,9 +236,8 @@
 
                 await InvokeAsync(async () =>
                 {
-                    Resources = await ResourceManager.ListResourcesAsync(cancellationToken: cancellationToken);
                     await LoadHealthAsync(cancellationToken);
-                    StateHasChanged();
+                    if (!IsDisposed) StateHasChanged();
                 });
             }
         }
@@ -244,9 +272,8 @@
         HealthSnapshotsByResourceId.GetValueOrDefault(resource.Id) ?? [];
 
     private async Task<IReadOnlyDictionary<string, IReadOnlyList<ResourceHealthSummary>>> LoadHealthSnapshotsAsync(
-        CancellationToken cancellationToken)
+        IEnumerable<Resource> resources, CancellationToken cancellationToken)
     {
-        var resources = ResourcesWithHealthChecks;
         var snapshots = await Task.WhenAll(resources.Select(async resource =>
             new
             {
@@ -321,6 +348,7 @@
 
     public void Dispose()
     {
+        IsDisposed = true;
         PollingCancellation?.Cancel();
         PollingCancellation?.Dispose();
     }
