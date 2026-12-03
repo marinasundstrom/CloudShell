@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Local container apps preserve configured telemetry ingestion paths and query
+  strings when rewriting loopback endpoints for container access.
+
 - Service-map cards distinguish observed traces from health/activity and highlight
   neighboring services and connections on hover or keyboard focus.
 

@@ -1421,7 +1421,7 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
         {
             Host = "host.docker.internal"
         };
-        return builder.Uri.GetLeftPart(UriPartial.Authority);
+        return builder.Uri.AbsoluteUri;
     }
 
     private string? ResolveRuntimeEndpoint(
@@ -1441,7 +1441,7 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
             return null;
         }
 
-        return $"{ResolveDockerReachableEndpoint(controlPlaneEndpoint)}/{relativePath.TrimStart('/')}";
+        return $"{ResolveDockerReachableEndpoint(controlPlaneEndpoint)!.TrimEnd('/')}/{relativePath.TrimStart('/')}";
     }
 
     private string? ResolveCloudShellEndpoint() =>

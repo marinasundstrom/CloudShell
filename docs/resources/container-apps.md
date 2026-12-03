@@ -146,7 +146,9 @@ For project-backed container apps declared directly with
 source on the resource declaration. The local Docker runtime also derives
 container-reachable trace and metric ingest endpoints from the host's
 configured CloudShell endpoint when explicit observability endpoints are not
-set, so samples normally do not need per-app telemetry wiring.
+set, so samples normally do not need per-app telemetry wiring. Explicit local
+telemetry endpoints retain their path and query when the runtime substitutes
+`host.docker.internal` for the host loopback address.
 
 ## Lifetime
 

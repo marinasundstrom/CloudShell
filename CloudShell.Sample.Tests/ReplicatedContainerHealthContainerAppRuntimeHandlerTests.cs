@@ -317,6 +317,54 @@ public sealed class ReplicatedContainerHealthContainerAppRuntimeHandlerTests
             });
     }
 
+    [Theory]
+    [InlineData("localhost")]
+    [InlineData("127.0.0.1")]
+    public async Task RuntimeBridge_PreservesConfiguredTelemetryEndpointPaths(string host)
+    {
+        var runner = new RecordingCommandRunner();
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(
+            new Dictionary<string, string?>
+            {
+                ["Observability:TraceIngestEndpoint"] = $"http://{host}:5011/custom/traces?format=json",
+                ["Observability:MetricIngestEndpoint"] = $"http://{host}:5011/custom/metrics"
+            }).Build();
+        var bridge = CreateRuntimeBridge(runner, configuration,
+            options: new LocalDockerContainerApplicationRuntimeOptions());
+        var resource = await CreateGraphAppResourceAsync(
+            name: "worker", resourceId: "application.container-app:worker",
+            image: "redis:7.2-alpine", replicas: 1);
+
+        var diagnostics = await bridge.ExecuteLifecycleAsync(
+            resource, ContainerApplicationResourceTypeProvider.Operations.Start);
+
+        Assert.Empty(diagnostics);
+        var run = Assert.Single(runner.Commands, command => command.Arguments[0] == "run");
+        Assert.Contains("CLOUDSHELL_TRACE_INGEST_ENDPOINT=http://host.docker.internal:5011/custom/traces?format=json", run.Arguments);
+        Assert.Contains("CLOUDSHELL_METRIC_INGEST_ENDPOINT=http://host.docker.internal:5011/custom/metrics", run.Arguments);
+    }
+
+    [Fact]
+    public async Task RuntimeBridge_DerivesTelemetryEndpointsWithoutDuplicateSlashes()
+    {
+        var runner = new RecordingCommandRunner();
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(
+            new Dictionary<string, string?> { ["urls"] = "http://localhost:5011" }).Build();
+        var bridge = CreateRuntimeBridge(runner, configuration,
+            options: new LocalDockerContainerApplicationRuntimeOptions());
+        var resource = await CreateGraphAppResourceAsync(
+            name: "worker", resourceId: "application.container-app:worker",
+            image: "redis:7.2-alpine", replicas: 1);
+
+        var diagnostics = await bridge.ExecuteLifecycleAsync(
+            resource, ContainerApplicationResourceTypeProvider.Operations.Start);
+
+        Assert.Empty(diagnostics);
+        var run = Assert.Single(runner.Commands, command => command.Arguments[0] == "run");
+        Assert.Contains("CLOUDSHELL_TRACE_INGEST_ENDPOINT=http://host.docker.internal:5011/api/control-plane/v1/traces/ingest", run.Arguments);
+        Assert.Contains("CLOUDSHELL_METRIC_INGEST_ENDPOINT=http://host.docker.internal:5011/api/control-plane/v1/metrics/ingest", run.Arguments);
+    }
+
     [Fact]
     public async Task RuntimeBridge_StartSingleReplicaPublishesDeclaredEndpointAndServiceAlias()
     {
