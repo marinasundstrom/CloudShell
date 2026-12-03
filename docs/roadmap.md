@@ -304,9 +304,9 @@ MVP goal described in [CloudShell goal](goal.md).
 Current requested architecture slice: [tenant environments](proposals/core/tenant-environments.md).
 Use one Control Plane per environment, with one or more environments belonging
 to the installation's tenant. Local development retains one environment without
-a switcher. A validated opt-in connection catalog is available; implement
-destination-bound connections and shared
-unsaved-navigation protection before exposing the environment switcher. Multiple
+a switcher. A validated opt-in connection catalog and destination-bound client
+bundles are available; implement membership/access policy, route/provider-view
+binding, and shared unsaved-navigation protection before exposing the switcher. Multiple
 environments inside one Control Plane are outside this work.
 
 ### Roadmap Item Classification

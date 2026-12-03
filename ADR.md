@@ -22,6 +22,13 @@ each destination enforces access. Multi-environment switching is not implemented
 yet. See the [tenant environments proposal](docs/proposals/core/tenant-environments.md)
 for connection isolation, navigation protection, and migration work.
 
+Connections are owned, destination-bound client bundles. They never mutate the
+default Control Plane options or another caller's connection. Host-owned scoped
+access resolution precedes creation; the destination still authorizes operations.
+The shared HTTP transport has no cookie state and does not follow redirects.
+All domain-manager projections and environment settings travel through the same
+bundle. UI selection and tenant access policy remain separate implementation work.
+
 ## 2026-12-02
 
 ### ADR-20261202-010: Separate user tags from system-owned discovery labels

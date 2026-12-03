@@ -10,6 +10,13 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Added destination-bound Control Plane client bundles with explicit host-owned
+  authorization/credential resolution. Resources, operational data, settings, and
+  tag palettes share one immutable destination binding. Concurrent connections do
+  not retarget each other; the default transport disables redirects and cookies.
+  UI switching and tenant access policy remain separate work. See
+  [destination-bound clients](docs/hosting-model.md#destination-bound-clients).
+
 - Added an opt-in validated environment connection catalog for shared on-premise
   UI hosts. Local development retains its existing single-environment behavior.
   Catalog entries are immutable snapshots with explicit defaults and no embedded

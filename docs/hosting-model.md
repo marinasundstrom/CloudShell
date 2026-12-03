@@ -717,11 +717,40 @@ not tokens or passwords. Configuration is snapshotted so subsequent mutation can
 retarget a catalog entry.
 
 This catalog is an administrator allow-list, not a user-visible authorized list.
-`TryGet` does not grant access. It does not replace existing Control Plane managers,
-resolve credentials, or enable switching. Destination-bound clients, membership
-checks, provider-view routing, and unsaved-navigation protection remain tracked in
-the [tenant environments proposal](proposals/core/tenant-environments.md). Extensions
-must not use catalog presence as authorization or mutate shared client options.
+`TryGet` does not grant access. It does not replace existing Control Plane managers
+or enable switching. Extensions must not use catalog presence as authorization or
+mutate shared client options.
+
+### Destination-bound clients
+
+`AddControlPlaneEnvironmentConnections` registers the scoped
+`ControlPlaneEnvironmentConnectionFactory`. Hosts must also register the catalog
+and a scoped `IControlPlaneEnvironmentAccess`. There is no default access provider:
+the host must authorize the current caller and resolve a fresh credential and
+scopes for the selected destination/profile. Never share a credential's token cache
+across callers or destinations. Credential providers own secure token acquisition;
+the remote Control Plane still enforces every operation's permissions. Catalog
+configuration by itself does not implement tenant membership.
+
+`ConnectAsync(environmentId)` returns an owned `BoundControlPlaneEnvironment`.
+Its `ControlPlane` implements the existing domain managers for resources, templates,
+events, lifecycle, logs, traces, metrics, usage, health, and notifications. Its
+`Settings`, `TagColors`, and `ContainerHostSettings` projections use the same HTTP
+client and authentication binding. Scopes are snapshotted. Unknown destinations,
+authorization failures, and cancellation do not fall back to another environment.
+
+Each bundle retains its destination for its lifetime, including in-flight requests.
+Callers dispose it after operations complete or are cancelled. Bundles share pooled
+transport lifetime but not authentication handlers; disposing one does not dispose
+another's transport. The default operational transport disables redirects and
+cookies, and rejects requests outside the selected base URI before authentication.
+This prevents automatic credential forwarding and cookie reuse between connections.
+Host overrides of the transport must preserve these guarantees.
+
+This is an opt-in client factory, not a UI switcher. Existing default manager
+registrations remain unchanged. Membership checks, route and provider-view binding,
+and unsaved-navigation protection remain tracked in the
+[tenant environments proposal](proposals/core/tenant-environments.md).
 
 ## Persistence
 

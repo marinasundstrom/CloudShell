@@ -2,10 +2,10 @@
 
 ## Status
 
-- Status: Partially implemented; validated connection catalog available, switching not implemented.
+- Status: Partially implemented; validated catalog and destination-bound client bundles available, UI switching not implemented.
 - Strategy fit: High; a business can manage several environments with independent Control Planes.
 - Canonical current behavior: [Hosting](../../hosting-model.md), [authentication](../../authentication-and-authorization.md), [persistence](../../persistence.md), and [resource metadata](../../resource-metadata.md).
-- Remaining action: implement destination-bound connections and membership checks, then navigation protection and the switcher.
+- Remaining action: implement membership/access policy and route/provider-view binding, then navigation protection and the switcher.
 - Out of scope: multiple environments inside one Control Plane, multi-tenant Control Planes, automatic Control Plane provisioning, billing, and cross-environment resource sharing.
 
 ## Deployment model
@@ -57,7 +57,7 @@ the UI must not become the authority for access decisions.
 | --- | --- | --- |
 | Heading | `ShellTopbar` reads display options or the ASP.NET host environment | Display the selected catalog entry and provide a chevron trigger |
 | Remote connection | `RemoteControlPlaneOptions` has one `BaseAddress` and credential configuration | Resolve an immutable destination-specific connection |
-| Remote DI | `AddRemoteControlPlane` creates clients and credentials from shared configured options | Do not mutate those options when one user switches; bind clients and credentials to the selected destination |
+| Remote DI | Existing `AddRemoteControlPlane` remains unchanged; the opt-in environment factory creates separate bound bundles | Wire UI managers to a selected bundle after access checks; never mutate global options |
 | Persistence | Registrations/groups have environment-local IDs; operational tables have no environment column | Retain separate stores per environment, rather than adding shared multi-environment database partitioning |
 | Tag palette | One `resource-tag-colors.json` per Control Plane data directory | Keep it local to the environment and refresh palette state on switching |
 | Discovery | `ResourceEnvironmentScope` supplies instance/environment labels, not authorization | Align labels with stable environment identity; keep instance identity distinct |
@@ -119,6 +119,12 @@ to the old Control Plane while displaying the new environment name. Ongoing
 operations remain owned by their original Control Plane.
 
 ## Implementation slices and acceptance checks
+
+The catalog and client-bundle contract are implemented and documented in
+[Hosting](../../hosting-model.md#destination-bound-clients). Tests cover concurrent
+destinations/callers, in-flight operations, denied and cancelled connection creation,
+shared transport disposal, scopes, redirects, and cookies. No built-in tenant
+access policy or UI selection exists yet.
 
 1. Stable local tenant/environment identity and administrator-configured catalog;
    destination validation and explicit membership/access contracts. Preserve the
