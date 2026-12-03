@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Resource graph tooltips omit absent endpoint and state values instead of
+  displaying literal null values.
+
 - Resource graph renders before inventory loading, offers a local retry on
   failure, and retains its previous snapshot when refreshing fails.
 

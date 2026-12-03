@@ -394,7 +394,9 @@ class ResourceDependencyGraph {
         this.nodeElements.select(".resource-graph-node-endpoint")
             .text(node => trimText(node.endpointText, 28));
         this.nodeElements.select(".resource-graph-node-title")
-            .text(node => `${node.label}\n${node.type}\n${node.endpointText}\n${node.stateLabel}`);
+            .text(node => [node.label, node.type, node.endpointText, node.stateLabel]
+                .filter(value => typeof value === "string" && value.trim().length > 0)
+                .join("\n"));
 
         function trimText(value, maxLength) {
             const text = String(value || "");
