@@ -13,6 +13,14 @@ through consistent CloudShell concepts first, then let provider-specific
 implementation details remain inspectable where they help users diagnose or
 operate the environment.
 
+Built-in logical network resources, including the host network, do not report a
+lifecycle state. Their domain and API `State` is null, so resource lists and
+relationship diagrams omit the lifecycle indicator. A configured network is not
+proof of runtime availability or internet connectivity. Providers that observe a
+meaningful lifecycle state may report it; explicit Unknown remains distinct from
+an absent state. Endpoint reconciliation and health diagnostics remain available
+independently of lifecycle state.
+
 ## Terminology
 
 CloudShell uses these terms deliberately:

@@ -944,7 +944,7 @@ public sealed class PlatformResourceProvider(
             "Network",
             "CloudShell",
             "logical",
-            ResourceState.Running,
+            null,
             endpoints,
             definition.IsDefault ? "host default" : "host local",
             DateTimeOffset.UtcNow,

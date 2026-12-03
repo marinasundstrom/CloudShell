@@ -46,7 +46,10 @@
                     <div xmlns="http://www.w3.org/1999/xhtml" class="relationship-node-content">
                         <ResourceKindIcon Resource="resource" />
                         <FluentAnchor Href="@OperationsNavigation.Dashboard(resource.Id)" Appearance="Appearance.Stealth" Title="@GetLabel(resource)">@GetLabel(resource)</FluentAnchor>
-                        <span class="relationship-node-state"><ResourceStateIndicator State="resource.State" />@(resource.State?.ToString() ?? L["No lifecycle"].Value)</span>
+                        @if (resource.State is not null)
+                        {
+                            <span class="relationship-node-state"><ResourceStateIndicator State="resource.State" />@resource.State</span>
+                        }
                     </div>
                 </foreignObject>
             </g>

@@ -402,7 +402,7 @@
         }
     }
     private IReadOnlyList<Resource> FilteredResources => Resources.Where(r =>
-        (StateFilter.Length == 0 || (r.State ?? ResourceState.Unknown).ToString() == StateFilter) &&
+        (StateFilter.Length == 0 || r.State?.ToString() == StateFilter) &&
         (TypeFilter.Length == 0 || r.EffectiveTypeId == TypeFilter) &&
         (ProviderFilter.Length == 0 || r.Provider == ProviderFilter) &&
         (GroupFilter.Length == 0 || (Groups.GetValueOrDefault(r.Id)?.Id ?? "__ungrouped") == GroupFilter)).ToArray();

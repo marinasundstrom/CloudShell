@@ -10,6 +10,11 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Removed synthetic Running state from built-in logical networks, including the
+  host network, which do not report lifecycle observations.
+- Kept resources without lifecycle state out of the Unknown state filter and
+  removed their placeholder status text from relationship diagrams.
+
 - Reduced compact resource rows to status indicators with accessible labels and
   hover hints. Resources without a reported state no longer show an unknown dot
   or placeholder status; explicit Unknown and lifecycle progress remain visible.
