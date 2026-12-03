@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Metrics now renders before loading inventory and data, handles failures with a
+  local retry warning, and retains the last successful results on refresh errors.
+  Source changes discard old results and ignore responses from earlier requests.
+
 - Traces shows its loading surface before the initial query and preserves the
   inspected trace during refresh failures, with a local retry warning and an
   explicit indication that previous results may be stale. Resources with received

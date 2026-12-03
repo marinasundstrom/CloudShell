@@ -1,5 +1,7 @@
 @implements IDisposable
 @using System.Globalization
+@using Microsoft.Extensions.Logging
+@inject ILogger<MetricExplorer> Logger
 @inject IMetricManager MetricManager
 @inject IResourceMonitoringManager MonitoringManager
 @inject IResourceManager ResourceManager
@@ -32,6 +34,7 @@
             <FluentButton Appearance="Appearance.Neutral" Class="mobile-icon-only"
                           IconStart="@(new Icons.Regular.Size20.ArrowSync())"
                           Title="@L["Refresh"]" aria-label="@L["Refresh"]"
+                          Disabled="@(IsRefreshingPoints || (!HasLoadedPoints && LoadError is null))"
                           OnClick="RefreshPointsAsync">
                 <span class="mobile-button-label">@L["Refresh"]</span>
             </FluentButton>
@@ -50,6 +53,7 @@ else if (ShowHeading)
             <FluentButton Appearance="Appearance.Neutral" Class="mobile-icon-only"
                           IconStart="@(new Icons.Regular.Size20.ArrowSync())"
                           Title="@L["Refresh"]" aria-label="@L["Refresh"]"
+                          Disabled="@(IsRefreshingPoints || (!HasLoadedPoints && LoadError is null))"
                           OnClick="RefreshPointsAsync">
                 <span class="mobile-button-label">@L["Refresh"]</span>
             </FluentButton>
@@ -59,7 +63,25 @@ else if (ShowHeading)
 
 <section class="trace-workspace">
     <div class="log-viewer @(UsePanel ? "panel" : null)">
-        @if (selectionIssue is not null)
+        @if (LoadError is not null)
+        {
+            <ResourceCallout Severity="ResourceSignalSeverity.Warning" Title="@L["Metrics unavailable"].Value">
+                <p>@L[LoadError]</p>
+                @if (HasLoadedPoints)
+                {
+                    <p>@L["Showing the last successful results. They may be out of date."]</p>
+                }
+                <FluentButton Appearance="Appearance.Neutral" OnClick="RefreshPointsAsync" Disabled="IsRefreshingPoints">@L["Retry"]</FluentButton>
+            </ResourceCallout>
+        }
+        @if (!HasLoadedPoints)
+        {
+            @if (LoadError is null || IsRefreshingPoints)
+            {
+                <PanelLoadingIndicator Label="@L["Loading metrics…"].Value" />
+            }
+        }
+        else if (selectionIssue is not null)
         {
             <EmptyState Title="@selectionIssue.Title" Message="@selectionIssue.Message">
                 <FluentAnchor Appearance="Appearance.Neutral" Href="@selectionIssue.RecoveryHref">
@@ -345,8 +367,18 @@ else if (ShowHeading)
     private bool IsDisposed { get; set; }
     private bool IsRefreshingPoints { get; set; }
 
-    protected override void OnInitialized()
+    private bool HasLoadedPoints { get; set; }
+    private bool ResourcesLoaded { get; set; }
+    private string? LoadError { get; set; }
+    private bool HasRendered;
+    private int SelectionVersion;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (!firstRender) return;
+        HasRendered = true;
+        await RefreshPointsAsync();
+        if (IsDisposed) return;
         refreshTimer = new System.Threading.Timer(
             _ =>
             {
@@ -362,6 +394,17 @@ else if (ShowHeading)
 
     protected override async Task OnParametersSetAsync()
     {
+        SelectionVersion++;
+        RecentPoints = [];
+        MonitoringSnapshotPoints = [];
+        ResourcesLoaded = false;
+        HasLoadedPoints = false;
+        LoadError = null;
+        if (HasRendered) await RefreshPointsAsync();
+    }
+
+    private async Task LoadResourcesAsync()
+    {
         DisplaySelection = await DisplaySettings.GetAsync();
         var resources = ResourceCollectionProjection.DistinctById(await ResourceManager.ListResourcesAsync());
         ResourcesById = ResourceCollectionProjection.ToDictionaryById(resources);
@@ -370,7 +413,7 @@ else if (ShowHeading)
             .OrderBy(DisplaySelection.GetResourceSortLabel, StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
-        await RefreshPointsAsync();
+        ResourcesLoaded = true;
     }
 
     public void Dispose()
@@ -431,25 +474,52 @@ else if (ShowHeading)
         }
 
         IsRefreshingPoints = true;
-        var selectionIssue = GetSelectionIssue(MetricResources);
-        var selected = selectionIssue is null ? GetSelectedResource(MetricResources) : null;
         try
         {
-            RecentPoints = selected is null
+            await LoadPointsAsync();
+        }
+        finally
+        {
+            IsRefreshingPoints = false;
+            if (!IsDisposed) await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task LoadPointsAsync()
+    {
+        var version = SelectionVersion;
+        try
+        {
+            if (!ResourcesLoaded) await LoadResourcesAsync();
+            if (version != SelectionVersion || IsDisposed) return;
+            var selectionIssue = GetSelectionIssue(MetricResources);
+            var selected = selectionIssue is null ? GetSelectedResource(MetricResources) : null;
+            var points = selected is null
                 ? []
                 : await MetricManager.ListMetricPointsAsync(new MetricQuery(
                     ResourceId: selected.Id,
                     MaxPoints: GetMetricPointWindow(selected),
                     Scope: GetSelectedScope(selected)?.ToQueryScope()));
-            MonitoringSnapshotPoints = selected is null || RecentPoints.Count > 0
+            var snapshot = selected is null || points.Count > 0
                 ? []
                 : await LoadMonitoringSnapshotPointsAsync(selected);
-
-            await InvokeAsync(StateHasChanged);
+            if (version != SelectionVersion || IsDisposed) return;
+            RecentPoints = points;
+            MonitoringSnapshotPoints = snapshot;
+            HasLoadedPoints = true;
+            LoadError = null;
+        }
+        catch (Exception exception)
+        {
+            if (version != SelectionVersion || IsDisposed) return;
+            LoadError = exception is UnauthorizedAccessException
+                ? "Unable to load metrics. Check your permissions and retry."
+                : "Unable to load metrics. Check that the Control Plane and metric source are available, then retry.";
+            Logger.LogWarning(exception, "Unable to load metrics.");
         }
         finally
         {
-            IsRefreshingPoints = false;
+            if (version != SelectionVersion && !IsDisposed) await LoadPointsAsync();
         }
     }
 

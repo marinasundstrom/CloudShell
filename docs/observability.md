@@ -173,6 +173,12 @@ trace id, span id, time range, and maximum record count.
 
 ## Traces And Telemetry Metrics
 
+Metrics renders its loading indicator before querying resource inventory or
+metric providers. Query failures stay within the panel with a safe message and
+Retry action. Refresh failures retain the previous metrics and monitoring
+snapshot with an explicit stale-results warning; changing source clears the old
+results. Responses from an earlier selection or a disposed view are ignored.
+
 Traces and telemetry metrics are application/runtime signals retained for
 investigation. They are resource-scoped but not embedded in `Resource`.
 
