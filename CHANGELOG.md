@@ -10,6 +10,15 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Telemetry Service map combines Map and Dependencies tabs with shared data and
+  filters. Existing dependency URLs still select the full list directly.
+
+- Service-map sidebar highlights the ten busiest request paths with a link to
+  the complete dependency list. Flowing dashes replace crowded static markers.
+
+- Service-map flow density and speed now scale with observed throughput, with
+  bounded intensity and existing idle/reduced-motion handling preserved.
+
 - Service map distinguishes active, idle, paused, and stale connections, retaining
   quiet paths with last-request timing and stopping misleading flow animation.
 - Service map adds draggable nodes and canvas pan/zoom, preserving manual layout

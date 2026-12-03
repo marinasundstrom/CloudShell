@@ -23,10 +23,7 @@ export function createServiceMap(element) {
             const edge = d3.select(this);
             edge.select('line').attr('x1', x1).attr('y1', y1).attr('x2', x2).attr('y2', y2);
             edge.select('.dependency-map-rate').attr('x', (x1 + x2) / 2).attr('y', (y1 + y2) / 2 - 9);
-            const markers = edge.selectAll('circle');
-            const count = markers.size();
-            markers.attr('cx', (_, i) => x1 + (x2 - x1) * (i + 1) / (count + 1))
-                .attr('cy', (_, i) => y1 + (y2 - y1) * (i + 1) / (count + 1));
+
         });
     }
 
@@ -62,6 +59,7 @@ export function createServiceMap(element) {
     function update(next) {
         if (!next?.isConnected) return;
         if (canvas !== next) {
+            const previousTransform = canvas && manual ? d3.zoomTransform(canvas) : null;
             detach();
             canvas = next;
             svg = d3.select(canvas);
@@ -71,6 +69,7 @@ export function createServiceMap(element) {
                 stage.attr('transform', event.transform);
             });
             svg.call(zoom);
+            if (previousTransform) svg.call(zoom.transform, previousTransform);
             resizeObserver = new ResizeObserver(() => update(canvas));
             resizeObserver.observe(canvas);
             const container = canvas.closest('.dependency-map-canvas');

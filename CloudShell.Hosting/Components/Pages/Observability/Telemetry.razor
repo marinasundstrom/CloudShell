@@ -227,12 +227,6 @@ else
         if (Authorization.CanReadTraces())
         {
             views.Add(new(
-                L["Dependencies"].Value,
-                L["Inspect OpenTelemetry service request relationships as edge data."].Value,
-                "/telemetry/dependencies",
-                "dependencies",
-                L["{0} edge(s)", RequestEdgeCount].Value));
-            views.Add(new(
                 L["Service map"].Value,
                 L["Follow live request flow between mapped telemetry services."].Value,
                 "/telemetry/service-map",

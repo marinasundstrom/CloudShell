@@ -113,15 +113,42 @@ else
     <SummaryMetricCard Title="@L["Trace spans"].Value" Value="@Spans.Count" IconName="traces" />
 </SummaryMetricGrid>
 
-<section class="panel panel-wide" aria-busy="@IsLoading">
+@if (ShowWorkspaceTabs)
+{
+    <FluentTabs @bind-ActiveTabId="SelectedView">
+        <FluentTab Id="map" Label="@L["Map"].Value">
+            <Header><ShellNavigationIcon Icon="service-map" /> @L["Map"]</Header>
+            <Content>@if (SelectedView == "map") { @RenderGraphPanel(graph, layout, true) }</Content>
+        </FluentTab>
+        <FluentTab Id="dependencies" Label="@L["Dependencies"].Value">
+            <Header><ShellNavigationIcon Icon="dependencies" /> @L["Dependencies"]</Header>
+            <Content>@if (SelectedView == "dependencies") { @RenderGraphPanel(graph, layout, false) }</Content>
+        </FluentTab>
+    </FluentTabs>
+}
+else
+{
+    @RenderGraphPanel(graph, layout, ShowMap)
+}
+}
+
+</div>
+
+@code {
+    [Parameter] public bool ShowWorkspaceTabs { get; set; }
+    private string? selectedView;
+    private string SelectedView { get => selectedView ?? (ShowMap ? "map" : "dependencies"); set => selectedView = value; }
+    private bool IsMapVisible => ShowWorkspaceTabs ? SelectedView == "map" : ShowMap;
+
+    private RenderFragment RenderGraphPanel(DependencyGraphViewModel graph, DependencyGraphLayout layout, bool showMap) => @<section class="panel panel-wide" aria-busy="@IsLoading">
     @if (IsLoading)
     {
         <PanelLoadingIndicator Label="@L["Refreshing service graph…"].Value" />
     }
-    <ShellPanelHeader Title="@PanelTitle"
+    <ShellPanelHeader Title="@(ShowWorkspaceTabs ? L[showMap ? "Live request flow" : "Dependencies"].Value : PanelTitle)"
                       Description="@GetGraphSummary(graph)" />
 
-    @if (ShowMap ? graph.Nodes.Count == 0 : graph.Edges.Count == 0)
+    @if (showMap ? graph.Nodes.Count == 0 : graph.Edges.Count == 0)
     {
         <EmptyState Title="@L["No service edges"].Value"
                     Message="@(GraphMode == GraphModeDeclarations
@@ -130,7 +157,7 @@ else
     }
     else
     {
-        @if (ShowMap)
+        @if (showMap)
         {
             <div class="dependency-map-layout">
                 <div class="dependency-map-canvas">
@@ -162,15 +189,6 @@ else
                                 @if (edge.Edge.HasTrace)
                                 {
                                     <g><text class="dependency-map-rate" x="@FormatNumber((edge.X1 + edge.X2) / 2)" y="@FormatNumber((edge.Y1 + edge.Y2) / 2 - 9)" text-anchor="middle">@FormatEdgeActivity(edge.Edge)</text></g>
-                                }
-                                @foreach (var marker in edge.Markers)
-                                {
-                                    <circle class="@marker.ClassName"
-                                            cx="@FormatNumber(marker.X)"
-                                            cy="@FormatNumber(marker.Y)"
-                                            r="@FormatNumber(marker.Radius)">
-                                        <title>@FormatEdgeLabel(edge.Edge)</title>
-                                    </circle>
                                 }
                             </g>
                         }
@@ -216,12 +234,8 @@ else
             </div>
         }
     }
-</section>
-}
+</section>;
 
-</div>
-
-@code {
     private const string GraphModeAll = "all";
     private const string GraphModeTraces = "traces";
     private const string GraphModeDeclarations = "declarations";
@@ -268,7 +282,7 @@ else
     {
         if (!firstRender)
         {
-            if (ShowMap && HasLoaded && !disposed)
+            if (IsMapVisible && HasLoaded && !disposed)
             {
                 try
                 {
@@ -379,9 +393,18 @@ else
     private string FormatObservedRate(DependencyEdge edge) =>
         L["{0} observed calls/s", (edge.TraceSpanCount / ObservationWindow.TotalSeconds).ToString("0.###", CultureInfo.CurrentCulture)].Value;
 
-    private static string GetEdgeFlowStyle(DependencyEdge edge) => edge.HasTrace
-        ? $"stroke-width:{FormatNumber(Math.Clamp(1.5 + Math.Log10(1 + edge.TraceSpanCount), 1.5, 5))}"
-        : string.Empty;
+    private static double GetFlowIntensity(int spanCount) =>
+        Math.Clamp(Math.Log10(1 + Math.Max(0, spanCount) / ObservationWindow.TotalSeconds * 10) / 2, 0, 1);
+
+    private static string GetEdgeFlowStyle(DependencyEdge edge)
+    {
+        if (!edge.HasTrace) return string.Empty;
+        var intensity = GetFlowIntensity(edge.TraceSpanCount);
+        var gap = 24 - 16 * intensity;
+        var step = 5 + gap;
+        var duration = step / (12 + 8 * intensity);
+        return $"stroke-width:{FormatNumber(Math.Clamp(1.5 + Math.Log10(1 + edge.TraceSpanCount), 1.5, 5))};--flow-gap:{FormatNumber(gap)};--flow-step:{FormatNumber(-step)};--flow-duration:{FormatNumber(duration)}s";
+    }
 
     private void SelectGraphMode(ChangeEventArgs args)
     {
@@ -408,13 +431,33 @@ else
         </Icon>
     </GraphNodeCard>;
 
+    private static IReadOnlyList<DependencyEdge> SelectTopPaths(DependencyGraphViewModel graph) =>
+        graph.Edges.Where(edge => edge.HasTrace)
+            .OrderByDescending(edge => edge.TraceSpanCount)
+            .ThenBy(edge => edge.Source.Label, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(edge => edge.Target.Label, StringComparer.OrdinalIgnoreCase)
+            .Take(10).ToArray();
+
     private RenderFragment RenderEdgeList(DependencyGraphViewModel graph, bool compact = false) => @<section class="dependency-map-edge-list" aria-label="@L["Request edges"]">
         @if (compact)
         {
-            <h3>@L["Request paths"]</h3>
+            <h3>@L["Top request paths"]</h3>
+            <p class="muted">@L["Up to 10 paths ranked by observed calls in the last 5 minutes."]</p>
+            @if (ShowWorkspaceTabs)
+            {
+                <FluentButton Appearance="Appearance.Stealth" OnClick='() => SelectedView = "dependencies"'>@L["View all dependencies"]</FluentButton>
+            }
+            else
+            {
+                <FluentAnchor Href="/telemetry/dependencies">@L["View all dependencies"]</FluentAnchor>
+            }
+            @if (!graph.Edges.Any(edge => edge.HasTrace))
+            {
+                <p class="muted">@L["No observed request paths in this window."]</p>
+            }
         }
         <div role="list">
-            @foreach (var edge in graph.Edges)
+            @foreach (var edge in compact ? SelectTopPaths(graph) : graph.Edges)
             {
                 @if (compact)
                 {
@@ -693,23 +736,7 @@ else
         var y1 = source.Y + unitY * boundary;
         var x2 = target.X - unitX * boundary;
         var y2 = target.Y - unitY * boundary;
-        var markerCount = edge.HasTrace
-            ? Math.Clamp(edge.TraceSpanCount, 1, 28)
-            : 0;
-        var markers = Enumerable.Range(0, markerCount)
-            .Select(index =>
-            {
-                var percent = (index + 1d) / (markerCount + 1d);
-                var isError = edge.ErrorSpanCount > 0 && index < Math.Min(edge.ErrorSpanCount, markerCount);
-                return new DependencyGraphEdgeMarker(
-                    x1 + (x2 - x1) * percent,
-                    y1 + (y2 - y1) * percent,
-                    isError ? "error" : "request",
-                    isError ? 3.2 : 2.5);
-            })
-            .ToArray();
-
-        return new DependencyGraphEdgeLayout(edge, x1, y1, x2, y2, markers);
+        return new DependencyGraphEdgeLayout(edge, x1, y1, x2, y2);
     }
 
     private static DependencyGraphViewModel BuildGraph(
@@ -988,14 +1015,7 @@ else
         double X1,
         double Y1,
         double X2,
-        double Y2,
-        IReadOnlyList<DependencyGraphEdgeMarker> Markers);
-
-    private sealed record DependencyGraphEdgeMarker(
-        double X,
-        double Y,
-        string ClassName,
-        double Radius);
+        double Y2);
 
     private sealed record DependencyNode(
         string Id,

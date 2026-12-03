@@ -68,12 +68,6 @@ public sealed class TelemetryExtension : ICloudShellExtension
                     .RequiresPermissions(ObservabilityAuthorization.LogsReadPermissions)
                     .Target(TelemetryShellIds.LogsPage);
                 workspaceMenu
-                    .AddItem(TelemetryShellIds.DependenciesMenuItem, "Dependencies", 22)
-                    .WithAttribute(CoreShellAttributeNames.Icon, "dependencies")
-                    .WithParent(TelemetryShellIds.OverviewMenuItem)
-                    .RequiresPermissions(ObservabilityAuthorization.TracesReadPermissions)
-                    .Target(TelemetryShellIds.DependenciesPage);
-                workspaceMenu
                     .AddItem(TelemetryShellIds.ServiceMapMenuItem, "Service map", 23)
                     .WithAttribute(CoreShellAttributeNames.Icon, "service-map")
                     .WithParent(TelemetryShellIds.OverviewMenuItem)

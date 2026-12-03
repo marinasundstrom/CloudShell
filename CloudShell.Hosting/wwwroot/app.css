@@ -3244,8 +3244,8 @@ input.application-package-file::file-selector-button:hover,
 .dependency-map-svg-edge.has-trace line {
     stroke: var(--cloudshell-accent);
     stroke-width: 1.45;
-    stroke-dasharray: 5 10;
-    animation: dependency-map-flow 1.6s linear infinite;
+    stroke-dasharray: 5 var(--flow-gap, 10);
+    animation: dependency-map-flow var(--flow-duration, 1.6s) linear infinite;
     opacity: .95;
 }
 
@@ -3298,7 +3298,7 @@ input.application-package-file::file-selector-button:hover,
 
 @keyframes dependency-map-flow {
     to {
-        stroke-dashoffset: -15;
+        stroke-dashoffset: var(--flow-step, -15);
     }
 }
 

@@ -301,3 +301,24 @@ Connection details and SVG tooltips include the last-request age. Paused updates
 or a failed refresh stop flow animation and label data as paused or out of date,
 rather than inferring inactivity from unavailable telemetry. These are observed
 trace timings, not a guarantee of complete traffic capture.
+
+Active connection dash spacing encodes observed throughput: busier paths have
+more frequent markers and a modestly higher travel speed. Intensity uses a
+bounded logarithmic scale of calls per second over the observation window.
+Animation is illustrative, not one marker per request; latency remains a separate
+metric. Idle/stale states and reduced-motion preferences disable flow animation.
+
+The service map sidebar lists the ten busiest observed service-to-service paths,
+ranked by call count over the same observation window (equivalent to rate rank).
+Each includes activity, last-request age, rate, errors, average and p95 latency,
+and a trace link. View all dependencies selects the Dependencies tab with the complete connection list.
+These paths are service pairs, not individual HTTP routes or URL endpoints.
+
+The shared Service map workspace combines Map and Dependencies in Fluent tabs.
+Graph source, loaded inventory/spans, refresh preference, and manual map positions
+remain in the same component while switching tabs. Telemetry navigation and the
+workspace overview expose one Service map entry. Existing `/telemetry/dependencies`
+and `/observability/dependencies` links remain supported and select Dependencies
+initially; both retain trace-read authorization. Embedded graph views can opt into
+this navigation with `ShowWorkspaceTabs`, while existing single-view embeds remain
+unchanged.

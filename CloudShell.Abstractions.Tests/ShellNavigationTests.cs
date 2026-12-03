@@ -227,13 +227,6 @@ public sealed class ShellNavigationTests
                 Assert.Equal(TelemetryShellIds.LogsPage.Value, logs.Target.Value);
                 Assert.Equal(ObservabilityAuthorization.LogsReadPermissions, logs.Authorization.AnyPermissions);
             },
-            dependencies =>
-            {
-                Assert.Equal(TelemetryShellIds.DependenciesMenuItem, dependencies.Id);
-                Assert.Equal(TelemetryShellIds.OverviewMenuItem, dependencies.ParentId);
-                Assert.Equal(TelemetryShellIds.DependenciesPage.Value, dependencies.Target.Value);
-                Assert.Equal(ObservabilityAuthorization.TracesReadPermissions, dependencies.Authorization.AnyPermissions);
-            },
             serviceMap =>
             {
                 Assert.Equal(TelemetryShellIds.ServiceMapMenuItem, serviceMap.Id);

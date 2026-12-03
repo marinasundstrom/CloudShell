@@ -112,6 +112,34 @@ public sealed class ServiceMapObservationTests
         Assert.Equal(child.StartTime, Value(edge, "LastRequestAt"));
     }
 
+    [Fact]
+    public void TrafficAnimationIntensityGrowsWithObservedRateAndIsBounded()
+    {
+        var method = typeof(ServiceDependencyGraph).GetMethod("GetFlowIntensity", BindingFlags.NonPublic | BindingFlags.Static)!;
+        double Intensity(int count) => (double)method.Invoke(null, new object[] { count })!;
+        Assert.Equal(0d, Intensity(0));
+        Assert.Equal(0d, Intensity(-1));
+        Assert.True(Intensity(1) < Intensity(30));
+        Assert.True(Intensity(30) < Intensity(300));
+        Assert.True(Intensity(300) < Intensity(1000));
+        Assert.Equal(1d, Intensity(int.MaxValue));
+    }
+
+    [Fact]
+    public void TopRequestPathsPrioritizeTrafficAndLimitSidebarToTen()
+    {
+        var spans = new List<TraceSpan> { Span("parent", null, "gateway", "Gateway") };
+        for (var index = 0; index < 12; index++)
+            for (var request = 0; request <= index; request++)
+                spans.Add(Span($"child-{index}-{request}", "parent", $"service-{index}", $"Service {index:00}"));
+        var graph = Build(spans.ToArray());
+        var paths = ((IEnumerable)typeof(ServiceDependencyGraph).GetMethod("SelectTopPaths", BindingFlags.NonPublic | BindingFlags.Static)!
+            .Invoke(null, new[] { graph })!).Cast<object>().ToArray();
+        Assert.Equal(10, paths.Length);
+        Assert.Equal(12, Value(paths[0], "TraceSpanCount"));
+        Assert.Equal(3, Value(paths[^1], "TraceSpanCount"));
+    }
+
     private static TraceSpan Span(string id, string? parent, string resource, string service) =>
         new("trace", id, parent, "Operation", resource, service, "Server", "Ok", DateTimeOffset.UtcNow, TimeSpan.FromMilliseconds(20));
 
