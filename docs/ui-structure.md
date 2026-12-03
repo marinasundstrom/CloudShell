@@ -151,6 +151,11 @@ Metric cards adapt to their own available width: narrow cards omit decorative
 icons and give labels, values, and descriptions the full width. This keeps
 small-screen and side-panel summaries readable without hiding information.
 
+The Environment workspace keeps its summary and map visible, with revision,
+deployment, and replica tables in named expandable sections showing record
+counts. This avoids stacking empty diagnostic panels while retaining access to
+all detail tables. Table overflow remains local to the table container.
+
 ## Localization
 
 Shared layout and representation components should usually receive already

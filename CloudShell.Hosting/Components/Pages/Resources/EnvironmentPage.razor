@@ -14,6 +14,7 @@
 
 <PageTitle>@L["Environment"]</PageTitle>
 
+<div class="environment-page">
 <PageHeading Eyebrow="@L["Workspace"].Value"
              Title="@L["Current environment"].Value"
              Description="@L["Inspect environment revisions, deployment records, and running resource state for the current host."].Value">
@@ -138,317 +139,316 @@
         }
     </ShellPanel>
 
-    <ShellPanel Wide="true" Class="environment-panel-full">
-        <ShellPanelHeader Title="@L["Environment revisions"].Value"
-                          Description="@L["Revisions for deployment-produced environment state, plus the current declared resource graph baseline."].Value">
-            <Actions>
-                <span class="toolbar-meta">@GetLoadedAtLabel()</span>
-            </Actions>
+    <ShellPanel Class="environment-panel-full">
+        <ShellPanelHeader Title="@L["Deployment details"].Value" Description="@L["Expand a section to inspect revisions, deployments, and replica state."].Value">
+            <Actions><span class="toolbar-meta">@GetLoadedAtLabel()</span></Actions>
         </ShellPanelHeader>
+        <FluentAccordion>
+            <FluentAccordionItem Heading="@L["Environment revisions ({0})", EnvironmentRevisionRows.Count].Value">
+                <p class="environment-detail-description">@L["Revisions for deployment-produced environment state, plus the current declared resource graph baseline."]</p>
 
-        @if (EnvironmentRevisionRows.Count == 0)
-        {
-            <EmptyState Title="@L["No environment resources"].Value"
-                        Message="@L["Environment revisions will appear here when resources are declared or updated through Resource Manager deployment."].Value"
-                        Compact="true" />
-        }
-        else
-        {
-            <div class="environment-revision-table">
-                <ResourceTable>
-                <thead>
-                    <tr>
-                        <th>@L["Environment revision"]</th>
-                        <th>@L["Resources"]</th>
-                        <th>@L["Deployments"]</th>
-                        <th>@L["Services"]</th>
-                        <th>@L["Replica groups"]</th>
-                        <th>@L["Latest status"]</th>
-                        <th>@L["Based on"]</th>
-                        <th>@L["Provisioned by"]</th>
-                        <th>@L["Created"]</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var revision in EnvironmentRevisionRows)
-                    {
-                        <tr>
-                            <td>
-                                <strong>@GetEnvironmentRevisionLabel(revision)</strong>
-                                <div class="table-subtext">@revision.EnvironmentRevisionId</div>
-                            </td>
-                            <td>@revision.ResourceCount</td>
-                            <td>@revision.DeploymentCount</td>
-                            <td>@revision.ServiceCount</td>
-                            <td>@revision.ReplicaGroupCount</td>
-                            <td>
-                                @revision.LatestStatus
-                                <div class="table-subtext">@revision.Description</div>
-                            </td>
-                            <td><span class="environment-identifier">@GetOptional(revision.BasedOnEnvironmentRevisionId)</span></td>
-                            <td>@GetOptional(revision.ProvisionedBy)</td>
-                            <td>@GetOptionalTimestamp(revision.CreatedAt)</td>
-                        </tr>
-                    }
-                </tbody>
-                </ResourceTable>
-            </div>
-        }
+                @if (EnvironmentRevisionRows.Count == 0)
+                {
+                    <EmptyState Title="@L["No environment resources"].Value"
+                                Message="@L["Environment revisions will appear here when resources are declared or updated through Resource Manager deployment."].Value"
+                                Compact="true" />
+                }
+                else
+                {
+                    <div class="environment-revision-table">
+                        <ResourceTable>
+                        <thead>
+                            <tr>
+                                <th>@L["Environment revision"]</th>
+                                <th>@L["Resources"]</th>
+                                <th>@L["Deployments"]</th>
+                                <th>@L["Services"]</th>
+                                <th>@L["Replica groups"]</th>
+                                <th>@L["Latest status"]</th>
+                                <th>@L["Based on"]</th>
+                                <th>@L["Provisioned by"]</th>
+                                <th>@L["Created"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var revision in EnvironmentRevisionRows)
+                            {
+                                <tr>
+                                    <td>
+                                        <strong>@GetEnvironmentRevisionLabel(revision)</strong>
+                                        <div class="table-subtext">@revision.EnvironmentRevisionId</div>
+                                    </td>
+                                    <td>@revision.ResourceCount</td>
+                                    <td>@revision.DeploymentCount</td>
+                                    <td>@revision.ServiceCount</td>
+                                    <td>@revision.ReplicaGroupCount</td>
+                                    <td>
+                                        @revision.LatestStatus
+                                        <div class="table-subtext">@revision.Description</div>
+                                    </td>
+                                    <td><span class="environment-identifier">@GetOptional(revision.BasedOnEnvironmentRevisionId)</span></td>
+                                    <td>@GetOptional(revision.ProvisionedBy)</td>
+                                    <td>@GetOptionalTimestamp(revision.CreatedAt)</td>
+                                </tr>
+                            }
+                        </tbody>
+                        </ResourceTable>
+                    </div>
+                }
+            </FluentAccordionItem>
+
+            <FluentAccordionItem Heading="@L["Deployment history ({0})", DeploymentRecords.Count].Value">
+                <p class="environment-detail-description">@L["Deployment records produced by Resource Manager deployment apply, including image rollouts and scale reconciliation that changes desired runtime capacity."]</p>
+
+                @if (DeploymentRecords.Count == 0)
+                {
+                    <EmptyState Title="@L["No deployment records"].Value"
+                                Message="@L["Deployment records will appear here after Resource Manager applies deployment definitions."].Value"
+                                Compact="true" />
+                }
+                else
+                {
+                    <div class="environment-history-table">
+                        <ResourceTable>
+                        <thead>
+                            <tr>
+                                <th>@L["Deployment"]</th>
+                                <th>@L["Source resource"]</th>
+                                <th>@L["App revision"]</th>
+                                <th>@L["Replica group"]</th>
+                                <th>@L["Replicas"]</th>
+                                <th>@L["Status"]</th>
+                                <th>@L["Environment revision"]</th>
+                                <th>@L["Based on"]</th>
+                                <th>@L["Provisioned by"]</th>
+                                <th>@L["Completed"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var record in DeploymentRecords)
+                            {
+                                var sourceResource = GetResource(record.SourceResourceId);
+                                <tr>
+                                    <td>
+                                        <strong class="environment-identifier">@record.DeploymentId</strong>
+                                        <div class="table-subtext">@GetOptional(record.Cause)</div>
+                                    </td>
+                                    <td>
+                                        <ResourceTableIdentity IconName="@GetResourceIconName(sourceResource, record.SourceResourceId)"
+                                                               IconTitle="@GetResourceIconTitle(sourceResource)"
+                                                               Summary="@record.ServiceId">
+                                            <TitleContent>
+                                                <FluentAnchor Href="@ResourceManagerShellLinks.ResourceDetails(ShellRoutes, record.SourceResourceId)">
+                                                    @GetResourceDisplayLabel(sourceResource, record.SourceResourceId)
+                                                </FluentAnchor>
+                                            </TitleContent>
+                                        </ResourceTableIdentity>
+                                    </td>
+                                    <td><span class="environment-identifier">@GetRuntimeRevisionLabel(record)</span></td>
+                                    <td><span class="environment-identifier">@GetReplicaGroupLabel(record)</span></td>
+                                    <td>@GetDeploymentReplicaSummary(record)</td>
+                                    <td>
+                                        @record.Status
+                                        <div class="table-subtext">@GetDeploymentRecordMessage(record)</div>
+                                    </td>
+                                    <td>
+                                        <span class="environment-identifier">@GetEnvironmentRevisionLabel(record)</span>
+                                        <div class="table-subtext">@GetEnvironmentRevisionStatus(record)</div>
+                                    </td>
+                                    <td><span class="environment-identifier">@GetOptional(record.BasedOnEnvironmentRevisionId)</span></td>
+                                    <td>@GetOptional(record.ProvisionedBy ?? record.TriggeredBy)</td>
+                                    <td>@GetCompletionLabel(record)</td>
+                                </tr>
+                            }
+                        </tbody>
+                        </ResourceTable>
+                    </div>
+                }
+            </FluentAccordionItem>
+
+            <FluentAccordionItem Heading="@L["Active replica groups ({0})", ReplicaGroupRows.Count].Value">
+                <p class="environment-detail-description">@L["Replica group snapshots produced by active deployment records, correlated with current replica reconciliation state."]</p>
+
+                @if (ReplicaGroupRows.Count == 0)
+                {
+                    <EmptyState Title="@L["No active replica groups"].Value"
+                                Message="@L["Active replica groups will appear here after Resource Manager starts a deployment with requested replicas."].Value"
+                                Compact="true" />
+                }
+                else
+                {
+                    <div class="environment-replica-group-table">
+                        <ResourceTable>
+                        <thead>
+                            <tr>
+                                <th>@L["Source resource"]</th>
+                                <th>@L["Service"]</th>
+                                <th>@L["Replica group"]</th>
+                                <th>@L["App revision"]</th>
+                                <th>@L["Requested replicas"]</th>
+                                <th>@L["Running replicas"]</th>
+                                <th>@L["Reconciliation"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in ReplicaGroupRows)
+                            {
+                                var sourceResource = GetResource(row.SourceResourceId);
+                                <tr>
+                                    <td>
+                                        <ResourceTableIdentity IconName="@GetResourceIconName(sourceResource, row.SourceResourceId)"
+                                                               IconTitle="@GetResourceIconTitle(sourceResource)"
+                                                               Summary="@row.DeploymentId">
+                                            <TitleContent>
+                                                <FluentAnchor Href="@ResourceManagerShellLinks.ResourceDetails(ShellRoutes, row.SourceResourceId)">
+                                                    @GetResourceDisplayLabel(sourceResource, row.SourceResourceId)
+                                                </FluentAnchor>
+                                            </TitleContent>
+                                        </ResourceTableIdentity>
+                                    </td>
+                                    <td><span class="environment-identifier">@row.ServiceId</span></td>
+                                    <td>
+                                        <span class="environment-identifier">@row.ReplicaGroupId</span>
+                                        <div class="table-subtext">@GetEnvironmentRevisionLabel(row.Deployment)</div>
+                                    </td>
+                                    <td><span class="environment-identifier">@GetOptional(row.RuntimeRevisionId)</span></td>
+                                    <td>@row.RequestedSlots.ToString(CultureInfo.InvariantCulture)</td>
+                                    <td>
+                                        @row.OccupiedSlots.ToString(CultureInfo.InvariantCulture)
+                                        <div class="table-subtext">@L["{0} running", row.MaterializedReplicas]</div>
+                                    </td>
+                                    <td>
+                                        @GetReplicaGroupReconciliationSummary(row)
+                                        <div class="table-subtext">@GetLatestReplicaGroupReconciliationResult(row)</div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                        </ResourceTable>
+                    </div>
+                }
+            </FluentAccordionItem>
+
+            <FluentAccordionItem Heading="@L["Current deployment state ({0})", DeploymentRows.Count].Value">
+                <p class="environment-detail-description">@L["Deployment metadata currently reported by resources."]</p>
+
+                @if (DeploymentRows.Count == 0)
+                {
+                    <EmptyState Title="@L["No deployment state"].Value"
+                                Message="@L["Deployments will appear here when resources report runtime state through Resource Manager orchestration."].Value"
+                                Compact="true" />
+                }
+                else
+                {
+                    <div class="environment-deployment-table">
+                        <ResourceTable>
+                        <thead>
+                            <tr>
+                                <th>@L["Resource"]</th>
+                                <th>@L["Deployment"]</th>
+                                <th>@L["App revision"]</th>
+                                <th>@L["Environment revision"]</th>
+                                <th>@L["Service"]</th>
+                                <th>@L["Replica group"]</th>
+                                <th>@L["Replicas"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in DeploymentRows)
+                            {
+                                <tr>
+                                    <td>
+                                        <ResourceTableIdentity IconName="@GetResourceIconName(row.Resource, row.Resource.Id)"
+                                                               IconTitle="@GetResourceIconTitle(row.Resource)"
+                                                               Summary="@row.Resource.Id">
+                                            <TitleContent>
+                                                <FluentAnchor Href="@ResourceManagerShellLinks.ResourceDetails(ShellRoutes, row.Resource.Id)">
+                                                    @ResourceDisplayLabels.GetQualifiedLabel(row.Resource)
+                                                </FluentAnchor>
+                                            </TitleContent>
+                                        </ResourceTableIdentity>
+                                    </td>
+                                    <td>
+                                        <strong class="environment-identifier">@row.DeploymentId</strong>
+                                        <div class="table-subtext">@row.Status</div>
+                                    </td>
+                                    <td><span class="environment-identifier">@row.RuntimeRevision</span></td>
+                                    <td><span class="environment-identifier">@row.EnvironmentRevisionId</span></td>
+                                    <td><span class="environment-identifier">@row.ServiceId</span></td>
+                                    <td><span class="environment-identifier">@row.ReplicaGroupId</span></td>
+                                    <td>@row.ReplicaSummary</td>
+                                </tr>
+                            }
+                        </tbody>
+                        </ResourceTable>
+                    </div>
+                }
+            </FluentAccordionItem>
+
+            <FluentAccordionItem Heading="@L["Replica reconciliation ({0})", ReplicaSlotStates.Count].Value">
+                <p class="environment-detail-description">@L["Current Resource Manager replica state and repair outcomes for active replica groups."]</p>
+
+                @if (ReplicaSlotStates.Count == 0)
+                {
+                    <EmptyState Title="@L["No replica reconciliation state"].Value"
+                                Message="@L["Replica reconciliation state will appear here after Resource Manager starts a deployment with requested replicas."].Value"
+                                Compact="true" />
+                }
+                else
+                {
+                    <div class="environment-replica-slot-table">
+                        <ResourceTable>
+                        <thead>
+                            <tr>
+                                <th>@L["Resource"]</th>
+                                <th>@L["Replica"]</th>
+                                <th>@L["Status"]</th>
+                                <th>@L["Attempts"]</th>
+                                <th>@L["Observed"]</th>
+                                <th>@L["Last attempt"]</th>
+                                <th>@L["Result"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var state in ReplicaSlotStates)
+                            {
+                                var resource = GetResource(state.ResourceId);
+                                <tr>
+                                    <td>
+                                        <ResourceTableIdentity IconName="@GetResourceIconName(resource, state.ResourceId)"
+                                                               IconTitle="@GetResourceIconTitle(resource)"
+                                                               Summary="@state.ResourceId">
+                                            <TitleContent>
+                                                <FluentAnchor Href="@ResourceManagerShellLinks.ResourceDetails(ShellRoutes, state.ResourceId)">
+                                                    @GetResourceDisplayLabel(resource, state.ResourceId)
+                                                </FluentAnchor>
+                                            </TitleContent>
+                                        </ResourceTableIdentity>
+                                    </td>
+                                    <td>@state.SlotOrdinal.ToString(CultureInfo.InvariantCulture)</td>
+                                    <td>
+                                        @GetReplicaSlotStatusLabel(state.Status)
+                                        <div class="table-subtext">@GetOptional(state.Detail)</div>
+                                    </td>
+                                    <td>@state.AttemptCount.ToString(CultureInfo.InvariantCulture)</td>
+                                    <td>@state.ObservedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)</td>
+                                    <td>@GetOptionalTimestamp(state.LastAttemptedAt)</td>
+                                    <td>
+                                        @GetOptional(state.LastResult)
+                                        <div class="table-subtext">@GetOptional(state.TriggeredBy)</div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                        </ResourceTable>
+                    </div>
+                }
+            </FluentAccordionItem>
+
+        </FluentAccordion>
     </ShellPanel>
 
-    <ShellPanel Wide="true" Class="environment-panel-full">
-        <ShellPanelHeader Title="@L["Deployment history"].Value"
-                          Description="@L["Deployment records produced by Resource Manager deployment apply, including image rollouts and scale reconciliation that changes desired runtime capacity."].Value" />
-
-        @if (DeploymentRecords.Count == 0)
-        {
-            <EmptyState Title="@L["No deployment records"].Value"
-                        Message="@L["Deployment records will appear here after Resource Manager applies deployment definitions."].Value"
-                        Compact="true" />
-        }
-        else
-        {
-            <div class="environment-history-table">
-                <ResourceTable>
-                <thead>
-                    <tr>
-                        <th>@L["Deployment"]</th>
-                        <th>@L["Source resource"]</th>
-                        <th>@L["App revision"]</th>
-                        <th>@L["Replica group"]</th>
-                        <th>@L["Replicas"]</th>
-                        <th>@L["Status"]</th>
-                        <th>@L["Environment revision"]</th>
-                        <th>@L["Based on"]</th>
-                        <th>@L["Provisioned by"]</th>
-                        <th>@L["Completed"]</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var record in DeploymentRecords)
-                    {
-                        var sourceResource = GetResource(record.SourceResourceId);
-                        <tr>
-                            <td>
-                                <strong class="environment-identifier">@record.DeploymentId</strong>
-                                <div class="table-subtext">@GetOptional(record.Cause)</div>
-                            </td>
-                            <td>
-                                <ResourceTableIdentity IconName="@GetResourceIconName(sourceResource, record.SourceResourceId)"
-                                                       IconTitle="@GetResourceIconTitle(sourceResource)"
-                                                       Summary="@record.ServiceId">
-                                    <TitleContent>
-                                        <FluentAnchor Href="@ResourceManagerShellLinks.ResourceDetails(ShellRoutes, record.SourceResourceId)">
-                                            @GetResourceDisplayLabel(sourceResource, record.SourceResourceId)
-                                        </FluentAnchor>
-                                    </TitleContent>
-                                </ResourceTableIdentity>
-                            </td>
-                            <td><span class="environment-identifier">@GetRuntimeRevisionLabel(record)</span></td>
-                            <td><span class="environment-identifier">@GetReplicaGroupLabel(record)</span></td>
-                            <td>@GetDeploymentReplicaSummary(record)</td>
-                            <td>
-                                @record.Status
-                                <div class="table-subtext">@GetDeploymentRecordMessage(record)</div>
-                            </td>
-                            <td>
-                                <span class="environment-identifier">@GetEnvironmentRevisionLabel(record)</span>
-                                <div class="table-subtext">@GetEnvironmentRevisionStatus(record)</div>
-                            </td>
-                            <td><span class="environment-identifier">@GetOptional(record.BasedOnEnvironmentRevisionId)</span></td>
-                            <td>@GetOptional(record.ProvisionedBy ?? record.TriggeredBy)</td>
-                            <td>@GetCompletionLabel(record)</td>
-                        </tr>
-                    }
-                </tbody>
-                </ResourceTable>
-            </div>
-        }
-    </ShellPanel>
-
-    <ShellPanel Wide="true" Class="environment-panel-full">
-        <ShellPanelHeader Title="@L["Active replica groups"].Value"
-                          Description="@L["Replica group snapshots produced by active deployment records, correlated with current replica reconciliation state."].Value" />
-
-        @if (ReplicaGroupRows.Count == 0)
-        {
-            <EmptyState Title="@L["No active replica groups"].Value"
-                        Message="@L["Active replica groups will appear here after Resource Manager starts a deployment with requested replicas."].Value"
-                        Compact="true" />
-        }
-        else
-        {
-            <div class="environment-replica-group-table">
-                <ResourceTable>
-                <thead>
-                    <tr>
-                        <th>@L["Source resource"]</th>
-                        <th>@L["Service"]</th>
-                        <th>@L["Replica group"]</th>
-                        <th>@L["App revision"]</th>
-                        <th>@L["Requested replicas"]</th>
-                        <th>@L["Running replicas"]</th>
-                        <th>@L["Reconciliation"]</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var row in ReplicaGroupRows)
-                    {
-                        var sourceResource = GetResource(row.SourceResourceId);
-                        <tr>
-                            <td>
-                                <ResourceTableIdentity IconName="@GetResourceIconName(sourceResource, row.SourceResourceId)"
-                                                       IconTitle="@GetResourceIconTitle(sourceResource)"
-                                                       Summary="@row.DeploymentId">
-                                    <TitleContent>
-                                        <FluentAnchor Href="@ResourceManagerShellLinks.ResourceDetails(ShellRoutes, row.SourceResourceId)">
-                                            @GetResourceDisplayLabel(sourceResource, row.SourceResourceId)
-                                        </FluentAnchor>
-                                    </TitleContent>
-                                </ResourceTableIdentity>
-                            </td>
-                            <td><span class="environment-identifier">@row.ServiceId</span></td>
-                            <td>
-                                <span class="environment-identifier">@row.ReplicaGroupId</span>
-                                <div class="table-subtext">@GetEnvironmentRevisionLabel(row.Deployment)</div>
-                            </td>
-                            <td><span class="environment-identifier">@GetOptional(row.RuntimeRevisionId)</span></td>
-                            <td>@row.RequestedSlots.ToString(CultureInfo.InvariantCulture)</td>
-                            <td>
-                                @row.OccupiedSlots.ToString(CultureInfo.InvariantCulture)
-                                <div class="table-subtext">@L["{0} running", row.MaterializedReplicas]</div>
-                            </td>
-                            <td>
-                                @GetReplicaGroupReconciliationSummary(row)
-                                <div class="table-subtext">@GetLatestReplicaGroupReconciliationResult(row)</div>
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-                </ResourceTable>
-            </div>
-        }
-    </ShellPanel>
-
-    <ShellPanel Wide="true" Class="environment-panel-full">
-        <ShellPanelHeader Title="@L["Current deployment state"].Value"
-                          Description="@L["Deployment metadata currently reported by resources."].Value" />
-
-        @if (DeploymentRows.Count == 0)
-        {
-            <EmptyState Title="@L["No deployment state"].Value"
-                        Message="@L["Deployments will appear here when resources report runtime state through Resource Manager orchestration."].Value"
-                        Compact="true" />
-        }
-        else
-        {
-            <div class="environment-deployment-table">
-                <ResourceTable>
-                <thead>
-                    <tr>
-                        <th>@L["Resource"]</th>
-                        <th>@L["Deployment"]</th>
-                        <th>@L["App revision"]</th>
-                        <th>@L["Environment revision"]</th>
-                        <th>@L["Service"]</th>
-                        <th>@L["Replica group"]</th>
-                        <th>@L["Replicas"]</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var row in DeploymentRows)
-                    {
-                        <tr>
-                            <td>
-                                <ResourceTableIdentity IconName="@GetResourceIconName(row.Resource, row.Resource.Id)"
-                                                       IconTitle="@GetResourceIconTitle(row.Resource)"
-                                                       Summary="@row.Resource.Id">
-                                    <TitleContent>
-                                        <FluentAnchor Href="@ResourceManagerShellLinks.ResourceDetails(ShellRoutes, row.Resource.Id)">
-                                            @ResourceDisplayLabels.GetQualifiedLabel(row.Resource)
-                                        </FluentAnchor>
-                                    </TitleContent>
-                                </ResourceTableIdentity>
-                            </td>
-                            <td>
-                                <strong class="environment-identifier">@row.DeploymentId</strong>
-                                <div class="table-subtext">@row.Status</div>
-                            </td>
-                            <td><span class="environment-identifier">@row.RuntimeRevision</span></td>
-                            <td><span class="environment-identifier">@row.EnvironmentRevisionId</span></td>
-                            <td><span class="environment-identifier">@row.ServiceId</span></td>
-                            <td><span class="environment-identifier">@row.ReplicaGroupId</span></td>
-                            <td>@row.ReplicaSummary</td>
-                        </tr>
-                    }
-                </tbody>
-                </ResourceTable>
-            </div>
-        }
-    </ShellPanel>
-
-    <ShellPanel Wide="true" Class="environment-panel-full">
-        <ShellPanelHeader Title="@L["Replica reconciliation"].Value"
-                          Description="@L["Current Resource Manager replica state and repair outcomes for active replica groups."].Value" />
-
-        @if (ReplicaSlotStates.Count == 0)
-        {
-            <EmptyState Title="@L["No replica reconciliation state"].Value"
-                        Message="@L["Replica reconciliation state will appear here after Resource Manager starts a deployment with requested replicas."].Value"
-                        Compact="true" />
-        }
-        else
-        {
-            <div class="environment-replica-slot-table">
-                <ResourceTable>
-                <thead>
-                    <tr>
-                        <th>@L["Resource"]</th>
-                        <th>@L["Replica"]</th>
-                        <th>@L["Status"]</th>
-                        <th>@L["Attempts"]</th>
-                        <th>@L["Observed"]</th>
-                        <th>@L["Last attempt"]</th>
-                        <th>@L["Result"]</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var state in ReplicaSlotStates)
-                    {
-                        var resource = GetResource(state.ResourceId);
-                        <tr>
-                            <td>
-                                <ResourceTableIdentity IconName="@GetResourceIconName(resource, state.ResourceId)"
-                                                       IconTitle="@GetResourceIconTitle(resource)"
-                                                       Summary="@state.ResourceId">
-                                    <TitleContent>
-                                        <FluentAnchor Href="@ResourceManagerShellLinks.ResourceDetails(ShellRoutes, state.ResourceId)">
-                                            @GetResourceDisplayLabel(resource, state.ResourceId)
-                                        </FluentAnchor>
-                                    </TitleContent>
-                                </ResourceTableIdentity>
-                            </td>
-                            <td>@state.SlotOrdinal.ToString(CultureInfo.InvariantCulture)</td>
-                            <td>
-                                @GetReplicaSlotStatusLabel(state.Status)
-                                <div class="table-subtext">@GetOptional(state.Detail)</div>
-                            </td>
-                            <td>@state.AttemptCount.ToString(CultureInfo.InvariantCulture)</td>
-                            <td>@state.ObservedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)</td>
-                            <td>@GetOptionalTimestamp(state.LastAttemptedAt)</td>
-                            <td>
-                                @GetOptional(state.LastResult)
-                                <div class="table-subtext">@GetOptional(state.TriggeredBy)</div>
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-                </ResourceTable>
-            </div>
-        }
-    </ShellPanel>
-
-    <ShellPanel>
+    <ShellPanel Class="environment-panel-full">
         <ShellPanelHeader Title="@L["Recent environment activity"].Value"
                           Description="@L["Latest deployment and runtime-capacity events emitted by resources in this environment."].Value" />
 
@@ -473,6 +473,7 @@
     </ShellPanel>
 
 </section>
+</div>
 
 @code {
     private IReadOnlyList<Resource> Resources { get; set; } = [];

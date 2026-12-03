@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Environment keeps the map and summary visible while grouping revision,
+  deployment, and replica details into expandable sections with counts. The
+  workspace is bounded on large screens and relationship rows fit narrow panels.
+
 - Bounded the Telemetry overview to a readable content width, with responsive
   navigation and observed-service panels. Removed duplicate header destinations
   and fixed shared activity rows overflowing on long service names.

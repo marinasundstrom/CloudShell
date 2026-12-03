@@ -1,3 +1,6 @@
+.environment-page { max-width: 96rem; min-width: 0; }
+.environment-detail-description { color: var(--cloudshell-text-muted); margin: .5rem 0 1rem; }
+
 .environment-page-grid {
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(22rem, 1fr);
@@ -82,7 +85,7 @@
 
 .environment-relationship-list {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
     gap: .5rem;
 }
 
