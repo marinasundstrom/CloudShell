@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Resource graph renders before inventory loading, offers a local retry on
+  failure, and retains its previous snapshot when refreshing fails.
+
 - Trace source choices remain available after filtering or empty results, so users
   can switch between observed workloads without returning to All sources first.
 

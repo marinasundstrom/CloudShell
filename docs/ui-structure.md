@@ -278,3 +278,8 @@ height, and toolbar options wrap on narrow screens. Initial layout and Reset
 view fit the visible nodes. Manual zoom or pan is preserved during refresh and
 resize; Reset view restores automatic fitting. Zoom controls remain available
 for inspecting details on smaller screens.
+
+The graph renders its loading indicator before requesting resource inventory.
+Inventory failures show a local Retry action; refresh failures retain the previous
+graph with a warning that it may be out of date. Overlapping inventory requests
+are suppressed and results arriving after disposal are ignored.

@@ -21,19 +21,30 @@
         <FluentButton Appearance="Appearance.Neutral" Class="mobile-icon-only"
                       IconStart="@(new Icons.Regular.Size20.ArrowSync())"
                       Title="@L["Refresh"]" aria-label="@L["Refresh"]"
-                      OnClick="RefreshAsync">
+                      OnClick="RefreshAsync" Disabled="IsLoading">
             <span class="mobile-button-label">@L["Refresh"]</span>
         </FluentButton>
     </Actions>
 </PageHeading>
 
 <section class="resource-graph-page panel">
-    @if (Graph.Nodes.Count == 0)
+    @if (LoadFailed)
+    {
+        <ResourceCallout Severity="ResourceSignalSeverity.Warning" Title="@L["Resource graph could not be loaded"].Value">
+            <p>@L["Try again. Any previous results shown below may be out of date."]</p>
+            <FluentButton OnClick="RefreshAsync" Disabled="IsLoading">@L["Retry"]</FluentButton>
+        </ResourceCallout>
+    }
+    else if (!HasLoaded)
+    {
+        <PanelLoadingIndicator Label="@L["Loading resources…"].Value" />
+    }
+    @if (HasLoaded && Graph.Nodes.Count == 0)
     {
         <EmptyState Title="@L["No resources in this scope"].Value"
                     Message="@L["Resources that match Resource Manager display settings will appear here."].Value" />
     }
-    else
+    else if (HasLoaded)
     {
         <div class="resource-graph-summary">
             <div class="resource-graph-stat">
@@ -52,11 +63,11 @@
                 </div>
             }
             <div class="resource-graph-options">
-                <FluentCheckbox Value="@IncludeImplicitResources"
+                <FluentCheckbox Disabled="IsLoading" Value="@IncludeImplicitResources"
                                 ValueChanged="OnImplicitResourcesChanged">
                     @L["Implicit resources"]
                 </FluentCheckbox>
-                <FluentCheckbox Value="@IncludeNetworkTopologyOverlay"
+                <FluentCheckbox Disabled="IsLoading" Value="@IncludeNetworkTopologyOverlay"
                                 ValueChanged="OnNetworkTopologyOverlayChanged">
                     @L["Network topology"]
                 </FluentCheckbox>
@@ -99,10 +110,14 @@
 
     private bool IncludeImplicitResources { get; set; }
 
-    protected override async Task OnInitializedAsync()
+    private bool IsLoading { get; set; }
+    private bool HasLoaded { get; set; }
+    private bool LoadFailed { get; set; }
+    private bool IsDisposed { get; set; }
+
+    protected override void OnInitialized()
     {
         ResourceManager.ResourcesChanged += OnResourcesChanged;
-        await LoadGraphAsync();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -121,7 +136,8 @@
             "initializeResourceDependencyGraph",
             ".resource-dependency-graph-canvas",
             DotNetReference);
-        await UpdateGraphAsync();
+        await RefreshAsync();
+        if (!IsDisposed) StateHasChanged();
     }
 
     [JSInvokable]
@@ -143,32 +159,48 @@
 
     private async Task LoadGraphAsync()
     {
-        var displaySelection = await DisplaySettings.GetAsync();
-        var allResources = await ResourceManager.ListResourcesAsync();
-        var resources = allResources
-            .Where(displaySelection.ShowsResource)
-            .Where(resource => IncludeImplicitResources || !ResourceGraphVisibility.IsImplicitDefaultResource(resource))
-            .OrderBy(displaySelection.GetResourceSortLabel, StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-        Graph = ResourceDependencyGraphProjection.Create(
-            resources,
-            new ResourceDependencyGraphProjectionOptions
-            {
-                IncludeNetworkTopologyOverlay = IncludeNetworkTopologyOverlay,
-                IncludeImplicitResources = IncludeImplicitResources,
-                RelationshipResources = allResources,
-                GetResourceLabel = displaySelection.GetResourceLabel,
-                GetResourceName = displaySelection.GetResourceName,
-                GetResourceTypeLabel = GetResourceTypeDisplayName,
-                GetResourceIconName = GetResourceTypeIconName,
-                CreateResourceDetailUrl = resource => ResourceManagerShellLinks.ResourceDetails(ShellRoutes, resource.Id),
-                GetStateClass = ResourceStateDisplay.GetStateClass
-            });
+        if (IsLoading || IsDisposed) return;
+        IsLoading = true;
+        try
+        {
+            var displaySelection = await DisplaySettings.GetAsync();
+            var allResources = await ResourceManager.ListResourcesAsync();
+            if (IsDisposed) return;
+            var resources = allResources
+                .Where(displaySelection.ShowsResource)
+                .Where(resource => IncludeImplicitResources || !ResourceGraphVisibility.IsImplicitDefaultResource(resource))
+                .OrderBy(displaySelection.GetResourceSortLabel, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            Graph = ResourceDependencyGraphProjection.Create(
+                resources,
+                new ResourceDependencyGraphProjectionOptions
+                {
+                    IncludeNetworkTopologyOverlay = IncludeNetworkTopologyOverlay,
+                    IncludeImplicitResources = IncludeImplicitResources,
+                    RelationshipResources = allResources,
+                    GetResourceLabel = displaySelection.GetResourceLabel,
+                    GetResourceName = displaySelection.GetResourceName,
+                    GetResourceTypeLabel = GetResourceTypeDisplayName,
+                    GetResourceIconName = GetResourceTypeIconName,
+                    CreateResourceDetailUrl = resource => ResourceManagerShellLinks.ResourceDetails(ShellRoutes, resource.Id),
+                    GetStateClass = ResourceStateDisplay.GetStateClass
+                });
+            HasLoaded = true;
+            LoadFailed = false;
+        }
+        catch (Exception)
+        {
+            if (!IsDisposed) LoadFailed = true;
+        }
+        finally
+        {
+            IsLoading = false;
+        }
     }
 
     private async Task UpdateGraphAsync()
     {
-        if (Module is not null)
+        if (!IsDisposed && Module is not null)
         {
             await Module.InvokeVoidAsync("updateResourceDependencyGraph", Graph);
         }
@@ -190,11 +222,13 @@
 
     private async void OnResourcesChanged(object? sender, ResourceChangeNotification notification)
     {
+        if (IsDisposed) return;
         await InvokeAsync(async () =>
         {
+            if (IsDisposed) return;
             await LoadGraphAsync();
             await UpdateGraphAsync();
-            StateHasChanged();
+            if (!IsDisposed) StateHasChanged();
         });
     }
 
@@ -227,6 +261,7 @@
 
     public async ValueTask DisposeAsync()
     {
+        IsDisposed = true;
         ResourceManager.ResourcesChanged -= OnResourcesChanged;
 
         var module = Module;
