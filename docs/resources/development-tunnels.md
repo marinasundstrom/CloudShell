@@ -62,7 +62,9 @@ views can display the observed URL; no tunnel-specific API route is added.
 
 A process exit immediately removes its mapping from discovery/projection. CLI
 startup is bounded (30 seconds by default); failures give a sanitized setup
-message. CLI stdout/stderr are drained but never forwarded into resource logs or
+message. Forwarding output may contain both port-based and hostname-based URLs; the runtime
+prefers the standard HTTPS hostname URL and excludes the traffic inspector.
+CLI stdout/stderr are drained but never forwarded into resource logs or
 exceptions. Only the expected HTTPS `*.devtunnels.ms` forwarding URL for the
 requested port is accepted. Secrets and tokens are not resource attributes.
 

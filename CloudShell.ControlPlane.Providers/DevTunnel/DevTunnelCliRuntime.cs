@@ -64,14 +64,25 @@ public sealed class DevTunnelCliRuntime(DevTunnelRuntimeOptions options) : IEndp
 
     public static Uri? ParsePublicAddress(string line, int targetPort)
     {
-        var match = Regex.Match(line, @"^Hosting port (\d+) at (https://[^\s]+)\s*$",
+        var match = Regex.Match(line, @"^Hosting port (\d+) at (.+)$",
             RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
-        if (!match.Success || !int.TryParse(match.Groups[1].Value, out var port) || port != targetPort ||
-            !Uri.TryCreate(match.Groups[2].Value, UriKind.Absolute, out var uri) ||
-            uri.Scheme != "https" || !uri.Host.EndsWith(".devtunnels.ms", StringComparison.OrdinalIgnoreCase) ||
-            uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0)
+        if (!match.Success || !int.TryParse(match.Groups[1].Value, out var port) || port != targetPort)
             return null;
-        return uri;
+
+        // The CLI can print both port-based and hostname-based forwarding URLs,
+        // followed by an inspector URL. Only consider the forwarding section.
+        var forwarding = match.Groups[2].Value.Split(" and inspect it at ", StringSplitOptions.None)[0];
+        var addresses = new List<Uri>();
+        foreach (var candidate in forwarding.Split(',', StringSplitOptions.TrimEntries))
+        {
+            if (!Uri.TryCreate(candidate, UriKind.Absolute, out var uri) ||
+                uri.Scheme != "https" || !uri.Host.EndsWith(".devtunnels.ms", StringComparison.OrdinalIgnoreCase) ||
+                uri.Host.Split('.')[0].EndsWith("-inspect", StringComparison.OrdinalIgnoreCase) ||
+                uri.AbsolutePath != "/" || uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0)
+                return null;
+            addresses.Add(uri);
+        }
+        return addresses.FirstOrDefault(uri => uri.IsDefaultPort) ?? addresses.FirstOrDefault();
     }
 
     private sealed class Session : IEndpointTunnelSession

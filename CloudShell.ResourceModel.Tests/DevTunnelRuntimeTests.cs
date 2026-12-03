@@ -16,6 +16,20 @@ public sealed class DevTunnelRuntimeTests
         Assert.Null(DevTunnelCliRuntime.ParsePublicAddress("Log in at https://login.example/", 5000));
     }
 
+    [Fact]
+    public void PrefersHostnameForwardingAddressAndNeverReturnsInspector()
+    {
+        Assert.Equal("https://abc-5000.euw.devtunnels.ms/",
+            DevTunnelCliRuntime.ParsePublicAddress(
+                "Hosting port 5000 at https://abc.euw.devtunnels.ms:5000/, https://abc-5000.euw.devtunnels.ms/ and inspect it at https://abc-5000-inspect.euw.devtunnels.ms/", 5000)?.AbsoluteUri);
+        Assert.Null(DevTunnelCliRuntime.ParsePublicAddress(
+            "Hosting port 5000 at https://abc-5000-inspect.euw.devtunnels.ms/", 5000));
+        Assert.Null(DevTunnelCliRuntime.ParsePublicAddress(
+            "Hosting port 5000 at https://abc.euw.devtunnels.ms/private", 5000));
+        Assert.Null(DevTunnelCliRuntime.ParsePublicAddress(
+            "Hosting port 5000 at https://evil.example/, https://abc.euw.devtunnels.ms/", 5000));
+    }
+
     [Theory]
     [InlineData("http://example.com:5000/")]
     [InlineData("http://localhost:5000/private")]

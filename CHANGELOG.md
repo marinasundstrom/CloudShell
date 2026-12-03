@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Fixed Dev Tunnels forwarding URL parsing for CLI output containing multiple
+  public URLs and a traffic inspector link. Standard HTTPS forwarding is preferred;
+  inspector and credential-bearing URLs are excluded.
+
 - Added TypeScript/JavaScript, Java, Python, and Go helpers for Dev Tunnels,
   virtual-network public endpoint mappings, and explicit consumer discovery.
   All five launcher languages verify the same exposure contract fixture.
