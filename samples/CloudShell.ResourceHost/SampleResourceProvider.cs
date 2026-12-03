@@ -160,6 +160,7 @@ public sealed class SampleResourceProvider : IResourceProvider, IResourceProcedu
                 ResourceState.Running, $"http://replica-{ordinal}.example.test:8080", kind: "Container replica",
                 typeId: "runtime.container", parentId: appId) with
             {
+                Capabilities = [new(ResourceCapabilityIds.Monitoring)],
                 Attributes = new Dictionary<string, string>
                 {
                     [ResourceAttributeNames.RuntimeKind] = "containerReplica",

@@ -284,6 +284,10 @@ identifiers occupy a separate row; scale and routing forms stay bounded on wide
 screens. Replica tables combine identity and occupant information, and container
 names with their host, retaining readable columns with local horizontal scrolling
 on narrow screens. These layouts use the shared light/dark surface tokens.
+Replica monitoring keeps lifecycle and collection status separate, labels received
+and sent traffic, and explicitly describes aggregate values as collected readings
+only. Missing readings remain unavailable rather than being presented as zero; the
+running count includes only replicas whose lifecycle state is Running.
 
 Event Broker Streams shows projected protocol names and mapped endpoint links;
 it does not infer event formats or capabilities from protocol names. Retained

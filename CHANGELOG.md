@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Clarified container replica monitoring with readable traffic/status cells,
+  accurate running counts, and explicit partial-telemetry summaries. Added opt-in
+  populated and unavailable monitoring samples for UI review.
+
 - Improved container application revision summaries, bounded scale/routing forms,
   and replica table readability; added an opt-in three-replica design preview.
 

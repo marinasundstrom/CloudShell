@@ -132,6 +132,10 @@ and choose Devices to inspect them.
 
 The container app at `/resources/sample%3Acontainer-app` includes three linked replicas,
 a long image reference, revision identifier, container names, and a shared host label.
+Monitoring supplies two deterministic snapshots and one unavailable reading;
+its preview provider handles only these replicas, ahead of real runtime monitors.
+Monitoring was reviewed at 420px, 1280px, and 2560px across light/dark themes,
+including table scrolling on mobile and the running count after stopping a simulated replica.
 These are in-memory layout fixtures; they do not start containers or validate runtime
 reconciliation, deployment, or monitoring telemetry. Deployment, Revisions, and
 Scale and replicas were reviewed across 420px, 1280px, and 2560px layouts in light

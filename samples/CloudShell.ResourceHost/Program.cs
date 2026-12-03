@@ -66,6 +66,7 @@ builder.AddCloudShellControlPlane(controlPlane =>
 
 if (builder.Configuration.GetValue<bool>("DesignPreview:Enabled"))
 {
+    builder.Services.Insert(0, ServiceDescriptor.Singleton<CloudShell.Abstractions.Observability.IResourceMonitoringProvider, DesignPreviewMonitoringProvider>());
     builder.Services.AddSingleton<IDeviceRegistryRuntimeDeviceManager, DesignPreviewDeviceManager>();
     builder.Services.AddSingleton<IRabbitMQBrokerDashboardProvider, DesignPreviewBrokerDashboardProvider>();
     builder.Services.AddSingleton<IRabbitMQBrokerTopologyProvider, DesignPreviewBrokerDashboardProvider>();

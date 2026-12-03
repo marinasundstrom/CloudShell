@@ -25,6 +25,27 @@ public sealed class SampleLifecyclePreviewTests
     }
 
     [Fact]
+    public async Task ContainerPreviewMonitoringDistinguishesMissingReadingsFromZero()
+    {
+        var provider = new SampleResourceProvider(new ConfigurationBuilder().AddInMemoryCollection(
+            new Dictionary<string, string?> { ["DesignPreview:Enabled"] = "true" }).Build());
+        var monitoring = new DesignPreviewMonitoringProvider();
+        var resources = provider.GetResources();
+        var replicas = resources.Where(resource => resource.ParentResourceId == "sample:container-app").ToArray();
+        Assert.All(replicas, replica => Assert.True(replica.HasCapability(ResourceCapabilityIds.Monitoring)));
+        var snapshots = await Task.WhenAll(replicas.Select(replica => monitoring.GetMonitoringSnapshotAsync(replica)));
+        Assert.Equal(2, snapshots.Count(snapshot => snapshot?.Status == "Available"));
+        var missing = Assert.Single(snapshots.Where(snapshot => snapshot?.Status == "Unavailable"));
+        Assert.Empty(missing!.Metrics);
+        Assert.NotEmpty(missing.Message!);
+        Assert.All(snapshots.Where(snapshot => snapshot?.Status == "Available"), snapshot =>
+            Assert.All(snapshot!.Metrics, metric => Assert.True(metric.Value > 0)));
+        var unrelated = resources.Single(resource => resource.Id == "sample:api");
+        Assert.False(monitoring.CanMonitor(unrelated));
+        Assert.Null(await monitoring.GetMonitoringSnapshotAsync(unrelated));
+    }
+
+    [Fact]
     public async Task AbortStartupKeepsResourceStoppedAndAllowsRetry()
     {
         var provider = CreateProvider(120000);
