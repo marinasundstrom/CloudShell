@@ -10,6 +10,13 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Added shared unsaved-change confirmation for route and resource-panel navigation,
+  covering dashboard layouts, tags, configuration Apply forms, Configuration Store
+  values, and Secrets Vault editors. Stay preserves drafts and busy saves block
+  internal navigation. Fixed configuration fields resetting on parent rerenders
+  and retained tag drafts when their panel is collapsed. See
+  [unsaved navigation protection](docs/hosting-model.md#unsaved-navigation-protection).
+
 - Added destination-bound Control Plane client bundles with explicit host-owned
   authorization/credential resolution. Resources, operational data, settings, and
   tag palettes share one immutable destination binding. Concurrent connections do

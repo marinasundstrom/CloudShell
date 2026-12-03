@@ -5,7 +5,7 @@
 - Status: Partially implemented; validated catalog and destination-bound client bundles available, UI switching not implemented.
 - Strategy fit: High; a business can manage several environments with independent Control Planes.
 - Canonical current behavior: [Hosting](../../hosting-model.md), [authentication](../../authentication-and-authorization.md), [persistence](../../persistence.md), and [resource metadata](../../resource-metadata.md).
-- Remaining action: implement membership/access policy and route/provider-view binding, then navigation protection and the switcher.
+- Remaining action: implement membership/access policy and route/provider-view binding, then the switcher and remaining editor guard adoption.
 - Out of scope: multiple environments inside one Control Plane, multi-tenant Control Planes, automatic Control Plane provisioning, billing, and cross-environment resource sharing.
 
 ## Deployment model
@@ -95,6 +95,10 @@ metadata cannot override connection or tenant authority. Review shows the target
 before apply.
 
 ## Navigation and unsaved work
+
+The shared route/panel guard and initial editor coverage are implemented; see
+[unsaved navigation protection](../../hosting-model.md#unsaved-navigation-protection).
+Remaining work includes other custom editor adoption and environment switching.
 
 Turn the environment heading into a keyboard-accessible button with a chevron.
 List authorized environments and mark the active choice. The single-tenant UI

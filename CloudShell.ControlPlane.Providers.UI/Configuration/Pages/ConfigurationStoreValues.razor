@@ -1,3 +1,5 @@
+@implements IDisposable
+@inject CloudShell.Components.UnsavedChangesState UnsavedChanges
 @using CloudShell.Abstractions.Authorization
 @using CloudShell.Hosting.ResourceManager
 @inject ICloudShellAuthorizationService Authorization
@@ -97,13 +99,25 @@ else
         Authorization.CanAccessResource(Resource.Id, ResourceGroupId, CloudShellPermissions.Resources.Manage);
     private string? ErrorMessage { get; set; }
 
-    private void ClearSaved() => Saved = false;
+    private bool Dirty;
+    private CloudShell.Components.UnsavedChangesState.Editor? NavigationEditor;
+    protected override void OnInitialized() => NavigationEditor = UnsavedChanges.Register("Configuration values");
+    protected override void OnAfterRender(bool firstRender) => NavigationEditor?.Update(Dirty, IsSaving);
+    public void Dispose() => NavigationEditor?.Dispose();
+    private void ClearSaved()
+    {
+        Saved = false;
+        Dirty = true;
+        NavigationEditor?.Update(Dirty, IsSaving);
+    }
 
     private string? LoadedResourceId;
     protected override async Task OnParametersSetAsync()
     {
         if (LoadedResourceId == ResourceId) return;
         LoadedResourceId = ResourceId;
+        Dirty = false;
+        NavigationEditor?.Update(false);
         await LoadAsync();
     }
 
@@ -144,13 +158,13 @@ else
     private void AddSetting()
     {
         Settings.Add(new());
-        Saved = false;
+        ClearSaved();
         ErrorMessage = null;
     }
 
     private void RemoveSetting(SettingInput setting)
     {
-        Saved = false;
+        ClearSaved();
         Settings.Remove(setting);
         TrackRemovedSetting(setting);
         if (Settings.Count == 0)
@@ -170,6 +184,7 @@ else
         if (settings is null) return;
 
         IsSaving = true;
+        NavigationEditor?.Update(Dirty, true);
         try
         {
             await SettingManager.UpdateSettingsAsync(CreateRuntimeContext(Resource), settings);
@@ -177,6 +192,7 @@ else
             Settings.AddRange(settings.Select(SettingInput.FromSetting));
             if (Settings.Count == 0) Settings.Add(new());
             RemovedExistingSettings.Clear();
+            Dirty = false;
             Saved = true;
         }
         catch (Exception)
@@ -186,6 +202,7 @@ else
         finally
         {
             IsSaving = false;
+            NavigationEditor?.Update(Dirty);
         }
     }
 

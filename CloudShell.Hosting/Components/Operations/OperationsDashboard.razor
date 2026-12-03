@@ -8,14 +8,10 @@
 @inject IOrganizationDashboardSettings Organization
 @inject ICloudShellAuthorizationService Authorization
 @inject IOptions<OperationsDashboardOptions> DashboardOptions
+@inject UnsavedChangesState UnsavedChanges
 @inject NavigationManager Navigation
 @inject IStringLocalizer<SharedResource> L
 
-<NavigationLock ConfirmExternalNavigation="@Editing" OnBeforeInternalNavigation="GuardNavigation" />
-@if (PendingNavigation is not null)
-{
-    <div role="alert"><p>@L["Discard unsaved dashboard changes?"]</p><FluentButton OnClick="DiscardAndNavigate">@L["Discard and leave"]</FluentButton><FluentButton OnClick="() => PendingNavigation = null">@L["Keep editing"]</FluentButton></div>
-}
 <div class="dashboard-toolbar">
     <span>@L[Context.IsSystem ? "System dashboard" : "Resource dashboard"]</span>
     @if (Editing)
@@ -93,7 +89,8 @@ else
     private bool Saving;
     private bool Loading;
     private string? Message;
-    private string? PendingNavigation;
+    private UnsavedChangesState.Editor? NavigationEditor;
+    protected override void OnInitialized() => NavigationEditor = UnsavedChanges.Register("Dashboard layout");
     private int Version;
     private ElementReference Grid;
     private IJSObjectReference? DragModule;
@@ -105,6 +102,7 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        NavigationEditor?.Update(Editing && !Visible.SequenceEqual(Saved), Saving);
         if (Loading || Disposed || Attaching || DragUnavailable || DragController is not null) return;
         Attaching = true;
         var version = Version;
@@ -134,6 +132,7 @@ else
     public async ValueTask DisposeAsync()
     {
         Disposed = true;
+        NavigationEditor?.Dispose();
         try
         {
             if (DragController is not null) { await DragController.InvokeVoidAsync("dispose"); await DragController.DisposeAsync(); }
@@ -216,10 +215,4 @@ else
         catch (Exception) { Message = "Could not save the dashboard. Your draft is retained; try again."; }
         finally { Saving = false; }
     }
-    private void GuardNavigation(LocationChangingContext args)
-    {
-        if (!Editing) return;
-        args.PreventNavigation(); PendingNavigation = args.TargetLocation;
-    }
-    private void DiscardAndNavigate() { Editing = false; var target = PendingNavigation; PendingNavigation = null; Navigation.NavigateTo(target!); }
 }

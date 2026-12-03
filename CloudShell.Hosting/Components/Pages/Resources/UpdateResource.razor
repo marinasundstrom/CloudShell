@@ -9,6 +9,7 @@
 @inject ShellCatalog ShellCatalog
 @inject NavigationManager Navigation
 @inject ICloudShellAuthorizationService Authorization
+@inject UnsavedChangesState UnsavedChanges
 @inject IJSRuntime JS
 @inject IResourceHealthManager HealthChecks
 @inject IResourceEventManager ResourceEvents
@@ -23,7 +24,6 @@
 @using CloudShell.Abstractions.Authorization
 @using Microsoft.Extensions.Logging
 
-<NavigationLock ConfirmExternalNavigation="@ConfigurationDirty" OnBeforeInternalNavigation="ConfirmLeavingConfigurationAsync" />
 <PageTitle>@L["Resource details"]</PageTitle>
 
 @{
@@ -252,17 +252,13 @@
     private string? RequestedScopeResourceId { get; set; }
 
     private bool ConfigurationDirty;
-    private void MarkConfigurationDirty() { if (ConfigurationContext?.CanApply == true) ConfigurationDirty = true; }
-    private async Task ConfirmLeavingConfigurationAsync(LocationChangingContext args)
+    private UnsavedChangesState.Editor? NavigationEditor;
+    private void MarkConfigurationDirty()
     {
-        if (!ConfigurationDirty) return;
-        try
-        {
-            if (!await JS.InvokeAsync<bool>("confirm", L["Discard unsaved resource configuration changes?"].Value)) args.PreventNavigation();
-            else ConfigurationDirty = false;
-        }
-        catch (JSDisconnectedException) { args.PreventNavigation(); }
+        if (ConfigurationContext?.CanApply == true) ConfigurationDirty = true;
+        NavigationEditor?.Update(ConfigurationDirty, IsApplying);
     }
+    protected override void OnAfterRender(bool firstRender) => NavigationEditor?.Update(ConfigurationDirty, IsApplying);
     private ResourceConfigurationContext? ConfigurationContext { get; set; }
     private Resource? Resource { get; set; }
     private ResourceGroup? ResourceGroup { get; set; }
@@ -288,6 +284,7 @@
 
     protected override void OnInitialized()
     {
+        NavigationEditor = UnsavedChanges.Register("Resource configuration");
         ResourceManager.ResourcesChanged += OnResourcesChanged;
     }
 
@@ -299,6 +296,7 @@
 
     protected override async Task OnParametersSetAsync()
     {
+        var previousTabId = SelectedTabId;
         DisplaySelection = await DisplaySettings.GetAsync();
         Resource = await LoadRouteResourceAsync();
         if (Resource is null)
@@ -330,13 +328,18 @@
             RequestedRouteView,
             RequestedQueryTabId).RequestedViewId;
 
-        if (ConfigurationContext?.ResourceId != resource.Id)
+        if (ConfigurationContext?.ResourceId != resource.Id || previousTabId != SelectedTabId)
         {
             if (ConfigurationContext is not null)
             {
                 ConfigurationContext.StateChanged -= HandleConfigurationStateChanged;
             }
 
+            ConfigurationDirty = false;
+            NavigationEditor?.Update(false);
+            ProcedureMessage = null;
+            ProcedureSignals = [];
+            PendingRestart = null;
             ConfigurationContext = new ResourceConfigurationContext(resource.Id);
             ConfigurationContext.StateChanged += HandleConfigurationStateChanged;
         }
@@ -389,22 +392,11 @@
 
     private void SelectTab(ResourceViewId tabId)
     {
-        SelectedTabId = tabId;
-        ProcedureMessage = null;
-        ProcedureSignals = [];
-        PendingRestart = null;
         if (!string.IsNullOrWhiteSpace(ResourceId))
         {
             Navigation.NavigateTo(
                 ResourceManagerShellLinks.ResourceDetails(ShellRoutes, ResourceId, tabId),
                 replace: true);
-        }
-
-        if (ConfigurationContext is not null)
-        {
-            ConfigurationContext.StateChanged -= HandleConfigurationStateChanged;
-            ConfigurationContext = new ResourceConfigurationContext(ConfigurationContext.ResourceId);
-            ConfigurationContext.StateChanged += HandleConfigurationStateChanged;
         }
     }
 
@@ -441,6 +433,7 @@
         }
 
         IsApplying = true;
+        NavigationEditor?.Update(ConfigurationDirty, true);
         ProcedureSignals = [];
         try
         {
@@ -459,6 +452,7 @@
         finally
         {
             IsApplying = false;
+            NavigationEditor?.Update(ConfigurationDirty);
         }
     }
 
@@ -1019,6 +1013,7 @@
 
     public void Dispose()
     {
+        NavigationEditor?.Dispose();
         ResourceManager.ResourcesChanged -= OnResourcesChanged;
 
         if (ConfigurationContext is not null)

@@ -194,16 +194,16 @@
             <div class="operations-tools">
                 @if (Selected is not null)
                 {
-                    <FluentButton Appearance="Appearance.Stealth" OnClick="() => MetadataOpen = !MetadataOpen" aria-expanded="@MetadataOpen" aria-controls="resource-metadata" IconStart="@(new Icons.Regular.Size16.Tag().WithColor("currentColor"))">Tags and labels</FluentButton>
+                    <FluentButton Appearance="Appearance.Stealth" OnClick="() => { MetadataInitialized = true; MetadataOpen = !MetadataOpen; }" aria-expanded="@MetadataOpen" aria-controls="resource-metadata" IconStart="@(new Icons.Regular.Size16.Tag().WithColor("currentColor"))">Tags and labels</FluentButton>
                 }
                 <FluentButton Class="resource-toggle" OnClick="() => { InventoryHidden = false; ShowResources = !ShowResources; }" IconStart="@(new Icons.Regular.Size16.PanelLeftExpand().WithColor("currentColor"))" aria-controls="resource-inventory">@L["Show resources"]</FluentButton>
                 <FluentButton OnClick="ToggleDensityAsync" Title="@L["Change density"]">@L[Comfortable ? "Density: Comfortable" : "Density: Compact"]</FluentButton>
                 <FluentButton OnClick="RefreshAsync" Disabled="@Loading" IconStart="@(new Icons.Regular.Size16.ArrowSync())">@L["Refresh"]</FluentButton>
             </div>
         </header>
-        @if (MetadataOpen && Selected is not null)
+        @if ((MetadataOpen || MetadataInitialized) && Selected is not null)
         {
-            <div id="resource-metadata" class="resource-metadata" role="region" aria-label="Tags and labels">
+            <div id="resource-metadata" class="resource-metadata" hidden="@(!MetadataOpen)" role="region" aria-label="Tags and labels">
                 <ResourceMetadataPanel @key="Selected.Id" Resource="Selected" OnSaved="RefreshAsync" />
             </div>
         }
@@ -389,7 +389,7 @@
     private readonly HashSet<string> CollapsedResources = new(StringComparer.OrdinalIgnoreCase);
     private string Grouping = "hierarchy";
     private IReadOnlyDictionary<string, ResourceGroup> Groups = ResourceManagerUiAccess.EmptyGroupLookup;
-    private bool FiltersOpen, MetadataOpen;
+    private bool FiltersOpen, MetadataOpen, MetadataInitialized;
     private int ActiveFilterCount => new[] { StateFilter, TypeFilter, ProviderFilter, GroupFilter }.Count(value => value.Length > 0) + (Filter.Length > 0 ? 1 : 0);
     private string StateFilter = "", TypeFilter = "", ProviderFilter = "", GroupFilter = "";
     private IReadOnlyList<Resource> FilteredResources => Resources.Where(r =>
@@ -488,6 +488,9 @@
     private void LocationChanged(object? sender, LocationChangedEventArgs args) => _ = InvokeAsync(() =>
     {
         ReadLocation();
+        // Navigation has passed the shared guard. Dispose any discarded tag draft;
+        // merely collapsing the metadata panel above must keep that draft alive.
+        MetadataOpen = MetadataInitialized = false;
         PendingAction = null;
         ActionMessage = null;
         ShowResources = false;

@@ -134,6 +134,10 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
+        // A parent render (including dirty-state notifications) must not reload the draft.
+        if (RegisteredConfiguration is not null && ReferenceEquals(Configuration, RegisteredConfiguration) &&
+            string.Equals(NameMapping?.Id, ResourceId, StringComparison.OrdinalIgnoreCase)) return;
+
         Resources = await ResourceManager.ListResourcesAsync();
         NameMapping = string.IsNullOrWhiteSpace(ResourceId)
             ? null

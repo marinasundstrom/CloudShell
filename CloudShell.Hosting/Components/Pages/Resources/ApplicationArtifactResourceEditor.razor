@@ -225,6 +225,10 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
+        if (!IsCreateMode && RegisteredConfiguration is not null &&
+            ReferenceEquals(Configuration, RegisteredConfiguration) &&
+            string.Equals(ExistingResource?.Id, ResourceId, StringComparison.OrdinalIgnoreCase)) return;
+
         ResourceGroups = await ResourceManager.ListResourceGroupsAsync();
 
         if (!IsCreateMode && !string.IsNullOrWhiteSpace(ResourceId))

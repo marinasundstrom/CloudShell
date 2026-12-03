@@ -27,6 +27,17 @@
     [Parameter] public Dictionary<string, string> Value { get; set; } = new();
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public EventCallback<Dictionary<string, string>> ValueChanged { get; set; }
+    [Parameter] public EventCallback<bool> PendingChangesChanged { get; set; }
+    private bool ReportedPendingChanges;
+    private string SavedColor = "";
+    private bool HasPendingChanges => EditingKey is null ? !string.IsNullOrWhiteSpace(Text) :
+        !Value.TryGetValue(EditingKey, out var value) || Text != ResourceTags.Format(EditingKey, value) || Color != SavedColor;
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (ReportedPendingChanges == HasPendingChanges) return;
+        ReportedPendingChanges = HasPendingChanges;
+        await PendingChangesChanged.InvokeAsync(ReportedPendingChanges);
+    }
     private ResourceTagColorState? Colors;
     private bool CanSetColor, SavingColor;
     private string Color = "";
@@ -40,13 +51,13 @@
     {
         if (EditingKey is null || Colors is null) return;
         SavingColor = true;
-        try { await Colors.SaveAsync(ResourceTags.Format(EditingKey, Value[EditingKey]), Color.Length == 0 ? null : Color); ColorMessage = "Shared tag color saved."; }
+        try { await Colors.SaveAsync(ResourceTags.Format(EditingKey, Value[EditingKey]), Color.Length == 0 ? null : Color); SavedColor = Color; ColorMessage = "Shared tag color saved."; }
         catch (Exception exception) when (exception is not OperationCanceledException) { ColorMessage = "The shared color could not be saved. Check your permissions and try again."; }
         finally { SavingColor = false; }
     }
     private string Text = "";
     private string? Error, EditingKey;
-    private void Edit(string key) { EditingKey = key; Text = ResourceTags.Format(key, Value[key]); Error = null; ColorMessage = null; Color = Colors?.Override(key, Value[key]) ?? ""; }
+    private void Edit(string key) { EditingKey = key; Text = ResourceTags.Format(key, Value[key]); Error = null; ColorMessage = null; Color = SavedColor = Colors?.Override(key, Value[key]) ?? ""; }
     private void Reset() { Text = ""; EditingKey = Error = ColorMessage = null; }
     private Task HandleKey(KeyboardEventArgs args) => args.Key == "Enter" && !Disabled && !string.IsNullOrWhiteSpace(Text) ? Add() : Task.CompletedTask;
     private async Task Add() => await CommitPendingAsync();

@@ -1,0 +1,62 @@
+@implements IDisposable
+@inject UnsavedChangesState Changes
+@inject IStringLocalizer<SharedResource> L
+
+<NavigationLock ConfirmExternalNavigation="@Changes.HasChanges" OnBeforeInternalNavigation="CheckNavigationAsync" />
+@if (Pending is not null)
+{
+    <FluentDialog Hidden="false" Modal="true" TrapFocus="true" PreventScroll="true"
+                  AriaLabel="@L["Unsaved changes"]" Style="width:min(28rem, calc(100vw - 2rem));"
+                  HiddenChanged="@(hidden => { if (hidden) Resolve(false); })" OnDialogResult="() => Resolve(false)"
+                  @onkeydown="@(e => { if (e.Key == "Escape") Resolve(false); })">
+        <FluentDialogHeader Style="padding:1.25rem 1.5rem 0;"><h2 style="margin:0;font-size:1.2rem;">@L["Unsaved changes"]</h2></FluentDialogHeader>
+        <FluentDialogBody Style="padding:.75rem 1.5rem;">
+            <p>@L[Changes.IsBusy ? "A save is in progress. Wait for it to finish before leaving." : "Leaving this page will discard your unsaved changes."]</p>
+            <ul>@foreach (var name in Changes.EditorNames) { <li>@L[name]</li> }</ul>
+        </FluentDialogBody>
+        <FluentDialogFooter Style="display:flex;justify-content:flex-end;gap:.5rem;padding:0 1.5rem 1.25rem;">
+            <FluentButton OnClick="() => Resolve(false)" Appearance="Appearance.Accent" Autofocus="true">@L["Stay"]</FluentButton>
+            <FluentButton OnClick="() => Resolve(true)" Disabled="@Changes.IsBusy">@L["Discard and leave"]</FluentButton>
+        </FluentDialogFooter>
+    </FluentDialog>
+}
+
+@code {
+    private TaskCompletionSource<bool>? Pending;
+    private bool Disposed;
+    protected override void OnInitialized() => Changes.Changed += Refresh;
+    private void Refresh() { if (!Disposed) _ = InvokeAsync(StateHasChanged); }
+    private void Resolve(bool discard) => Pending?.TrySetResult(discard);
+
+    private async Task CheckNavigationAsync(LocationChangingContext context)
+    {
+        try
+        {
+            if (!await Changes.ConfirmNavigationAsync(ConfirmAsync, context.CancellationToken))
+                context.PreventNavigation();
+        }
+        catch (OperationCanceledException) { context.PreventNavigation(); }
+    }
+
+    private async Task<bool> ConfirmAsync(CancellationToken cancellationToken)
+    {
+        var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Pending?.TrySetResult(false);
+        Pending = completion;
+        using var registration = cancellationToken.Register(() => completion.TrySetCanceled(cancellationToken));
+        await InvokeAsync(StateHasChanged);
+        try { return await completion.Task; }
+        finally
+        {
+            if (ReferenceEquals(Pending, completion)) Pending = null;
+            if (!Disposed) await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    public void Dispose()
+    {
+        Disposed = true;
+        Changes.Changed -= Refresh;
+        Pending?.TrySetResult(false);
+    }
+}

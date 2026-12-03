@@ -306,7 +306,8 @@ Use one Control Plane per environment, with one or more environments belonging
 to the installation's tenant. Local development retains one environment without
 a switcher. A validated opt-in connection catalog and destination-bound client
 bundles are available; implement membership/access policy, route/provider-view
-binding, and shared unsaved-navigation protection before exposing the switcher. Multiple
+binding, and remaining editor adoption before exposing the switcher. The shared
+unsaved-navigation guard now protects initial configuration and operational panels. Multiple
 environments inside one Control Plane are outside this work.
 
 ### Roadmap Item Classification

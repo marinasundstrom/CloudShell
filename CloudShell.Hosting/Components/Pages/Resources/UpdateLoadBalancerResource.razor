@@ -228,6 +228,10 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
+        // A parent render (including dirty-state notifications) must not reload the draft.
+        if (RegisteredConfiguration is not null && ReferenceEquals(Configuration, RegisteredConfiguration) &&
+            string.Equals(LoadBalancer?.Id, ResourceId, StringComparison.OrdinalIgnoreCase)) return;
+
         ResourceGroups = await ResourceManager.ListResourceGroupsAsync();
         Resources = await ResourceManager.ListResourcesAsync();
         ResourceGroupsByResourceId = await ResourceManagerUiAccess.CreateGroupLookupAsync(

@@ -749,8 +749,35 @@ Host overrides of the transport must preserve these guarantees.
 
 This is an opt-in client factory, not a UI switcher. Existing default manager
 registrations remain unchanged. Membership checks, route and provider-view binding,
-and unsaved-navigation protection remain tracked in the
+and the environment switcher remain tracked in the
 [tenant environments proposal](proposals/core/tenant-environments.md).
+
+## Unsaved navigation protection
+
+The shell owns one `UnsavedNavigationGuard` and a circuit-scoped
+`CloudShell.Components.UnsavedChangesState`. Resource panel links, configuration
+subview links, ordinary routes, and browser history use the same confirmation.
+Stay (also Escape) retains the current view and draft. Discard allows navigation;
+it does not clear drafts before navigation actually succeeds. Reload/external
+navigation uses the browser's unload confirmation.
+
+Editors register a named disposable lease, report dirty/busy state, and dispose
+it when removed. Only editor names and flags enter this service; values, secrets,
+and credentials remain in their owning components. A failed save keeps the dirty
+state; a successful save clears it. Busy saves cannot be discarded through the
+internal dialog. New pending work invalidates approval of an older state.
+Extensions that replace panels without route navigation must call
+`ConfirmNavigationAsync` with their confirmation presenter before replacing the
+content, and only change selection after approval.
+
+Current coverage includes dashboard layout edits, resource tags (including text
+not yet added as a pill), resource configuration Apply forms, Configuration Store
+values, and Secrets Vault secrets/certificates. Collapsing the tag panel preserves
+its draft. Configuration editor parameters do not reload a draft on parent
+rerenders; changing the resource or editing context does reload it. Providers must
+register their own independently saved operational forms. This is not automatic
+form detection, and the remaining custom editors require adoption. Creation
+wizards retain their existing client draft cache and step-preservation behavior.
 
 ## Persistence
 

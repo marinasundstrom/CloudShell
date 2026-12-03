@@ -1,12 +1,14 @@
 @inject IResourceManager Manager
 @inject ICloudShellAuthorizationService Authorization
 @inject IJSRuntime JS
+@inject UnsavedChangesState UnsavedChanges
+@implements IDisposable
 @using Microsoft.JSInterop
 <section class="dashboard-widget">
     <header><h2>Tags and system labels</h2></header>
     @if (Editing)
     {
-        <ResourceTagEditor @ref="TagEditor" @bind-Value="Draft" Disabled="@Saving" />
+        <ResourceTagEditor @ref="TagEditor" @bind-Value="Draft" Disabled="@Saving" PendingChangesChanged="OnPendingChangesChanged" />
         <FluentButton OnClick="Save" Disabled="@Saving" Appearance="Appearance.Accent">Save tags</FluentButton>
         <FluentButton OnClick="() => Editing = false" Disabled="@Saving">Cancel</FluentButton>
     }
@@ -40,6 +42,15 @@
     private Dictionary<string, string> Draft = new();
     private bool Editing, Saving, CanEdit;
     private string? Message, ResourceId;
+    private bool PendingChanges;
+    private UnsavedChangesState.Editor? NavigationEditor;
+    protected override void OnInitialized() => NavigationEditor = UnsavedChanges.Register("Resource tags");
+    protected override void OnAfterRender(bool firstRender) => UpdateNavigationState();
+    private void OnPendingChangesChanged(bool pending) { PendingChanges = pending; UpdateNavigationState(); }
+    private void UpdateNavigationState() => NavigationEditor?.Update(Editing && (PendingChanges ||
+        Draft.Count != Resource.ResourceTags.Count || Draft.Any(tag =>
+            !Resource.ResourceTags.TryGetValue(tag.Key, out var value) || value != tag.Value)), Saving);
+    public void Dispose() => NavigationEditor?.Dispose();
     protected override async Task OnParametersSetAsync()
     {
         if (ResourceId == Resource.Id) return;
@@ -48,7 +59,7 @@
         CanEdit = await Manager.GetResourceRegistrationAsync(Resource.Id) is not null &&
             Authorization.CanAccessResource(Resource.Id, group?.Id, CloudShellPermissions.Resources.Manage);
     }
-    private void Edit() { Draft = new(Resource.ResourceTags, StringComparer.OrdinalIgnoreCase); Editing = true; Message = null; }
+    private void Edit() { Draft = new(Resource.ResourceTags, StringComparer.OrdinalIgnoreCase); PendingChanges = false; Editing = true; Message = null; }
     private async Task Save()
     {
         if (TagEditor is not null && !await TagEditor.CommitPendingAsync()) return;
