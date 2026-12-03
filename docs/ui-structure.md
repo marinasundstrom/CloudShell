@@ -269,3 +269,12 @@ Usage detail disclosures retain native expansion markers. Detail tables use
 named, keyboard-focusable scroll regions with visible focus rings, bounded
 height, and sticky headings. Long values wrap within columns, and sample time
 elements carry an ISO timestamp and full local date/time tooltip.
+
+### Resource graph workspace
+
+The resource graph uses the shared panel content width limit rather than
+stretching across large monitors. Its canvas has a bounded viewport-relative
+height, and toolbar options wrap on narrow screens. Initial layout and Reset
+view fit the visible nodes. Manual zoom or pan is preserved during refresh and
+resize; Reset view restores automatic fitting. Zoom controls remain available
+for inspecting details on smaller screens.

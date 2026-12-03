@@ -47,9 +47,11 @@ class ResourceDependencyGraph {
             .attr("d", "M0,-5L10,0L0,5")
             .attr("class", "resource-graph-arrow");
 
+        this.autoFit = true;
         this.zoom = d3.zoom()
-            .scaleExtent([0.25, 4])
+            .scaleExtent([0.05, 4])
             .on("zoom", event => {
+                if (event.sourceEvent) this.autoFit = false;
                 this.baseGroup.attr("transform", event.transform);
             });
         this.svg.call(this.zoom);
@@ -107,11 +109,27 @@ class ResourceDependencyGraph {
     }
 
     zoomBy(scale) {
+        this.autoFit = false;
         this.svg.transition().duration(160).call(this.zoom.scaleBy, scale);
     }
 
     resetZoom() {
-        this.svg.transition().duration(180).call(this.zoom.transform, d3.zoomIdentity);
+        this.autoFit = true;
+        this.fitNodes();
+    }
+
+    fitNodes() {
+        if (!this.nodes.length || !this.viewportWidth || !this.viewportHeight) return;
+        const minX = Math.min(...this.nodes.map(node => node.x)) - 100;
+        const maxX = Math.max(...this.nodes.map(node => node.x)) + 100;
+        const minY = Math.min(...this.nodes.map(node => node.y)) - 70;
+        const maxY = Math.max(...this.nodes.map(node => node.y)) + 70;
+        const scale = Math.max(0.05, Math.min(1,
+            (this.viewportWidth - 48) / (maxX - minX),
+            (this.viewportHeight - 80) / (maxY - minY)));
+        this.svg.call(this.zoom.transform, d3.zoomIdentity
+            .translate(-scale * (minX + maxX) / 2, -scale * (minY + maxY) / 2)
+            .scale(scale));
     }
 
     resize() {
@@ -123,7 +141,10 @@ class ResourceDependencyGraph {
 
         const width = Math.max(container.clientWidth, 320);
         const height = Math.max(container.clientHeight, 360);
+        this.viewportWidth = width;
+        this.viewportHeight = height;
         this.svg.attr("viewBox", `${-width / 2} ${-height / 2} ${width} ${height}`);
+        if (this.autoFit) this.fitNodes();
     }
 
     update(graph) {
@@ -181,6 +202,8 @@ class ResourceDependencyGraph {
             }
         }
 
+        this.onTick();
+        if (this.autoFit) this.fitNodes();
         this.simulation.alpha(0.55).restart();
         this.updateHighlights();
     }

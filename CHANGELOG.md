@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Resource graph uses a bounded canvas on large screens and wraps its toolbar
+  options on small screens. Initial layout and Reset view fit the visible nodes,
+  while manual zoom and pan survive routine refreshes and resizing.
+
 - Metrics charts no longer clip inside a fixed-height log viewer. Graph layouts
   use the standard bounded panel width, summary cards include metric icons, and
   the stream keeps a wide, keyboard-focusable scroll area.
