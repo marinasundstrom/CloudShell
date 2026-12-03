@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Logs keeps a usable entry viewport on narrow screens, wraps its compact
+  toggles, and stacks selected-entry details below the list instead of squeezing
+  both into a fixed-height panel. Its heading now identifies the Telemetry area.
+
 - Resource graph uses a bounded canvas on large screens and wraps its toolbar
   options on small screens. Initial layout and Reset view fit the visible nodes,
   while manual zoom and pan survive routine refreshes and resizing.

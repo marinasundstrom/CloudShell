@@ -34,6 +34,9 @@ The Logs workspace renders its loading surface before discovering sources.
 Source-discovery failures stay within the explorer with a Retry action instead
 of interrupting the shell. Refreshing the Sources inventory does not start a log
 stream. Its scrolling source table is keyboard-focusable with a visible focus ring.
+On narrow screens the log explorer grows around its controls, keeps a dedicated
+scrolling entry viewport, and stacks selected-entry details below the list.
+Desktop layouts retain the wide stream and adjacent details.
 
 Logs are discovered through source metadata and read by source ID. A log source
 can come from:

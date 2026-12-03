@@ -40,7 +40,7 @@
 }
 else if (ShowHeading)
 {
-    <PageHeading Eyebrow="@L["Logs"].Value"
+    <PageHeading Eyebrow="@L["Telemetry"].Value"
                  Title="@L["Logs"].Value"
                  Description="@L["Browse log sources registered by resources, providers, and extensions."].Value">
         <Actions>
@@ -62,7 +62,7 @@ else if (ShowHeading)
 }
 
 <section class="trace-workspace">
-    <div class="log-viewer @(UsePanel ? "panel" : null)">
+    <div class="log-viewer log-explorer @(UsePanel ? "panel" : null)">
         @if (!HasLoadedSources || IsLoadingSources)
         {
             <PanelLoadingIndicator Label="@L["Loading log sources…"].Value" />
