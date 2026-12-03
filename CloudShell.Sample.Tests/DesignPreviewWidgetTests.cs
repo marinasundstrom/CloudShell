@@ -33,6 +33,27 @@ public sealed class DesignPreviewWidgetTests
     }
 
     [Fact]
+    public async Task PreviewDevicesKeepMutationsInMemoryAndScopeThemToTheirRegistry()
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(
+            new Dictionary<string, string?> { ["DesignPreview:Enabled"] = "true" }).Build();
+        var resources = new SampleResourceProvider(configuration).GetResources();
+        var registry = Assert.Single(resources, resource => resource.EffectiveTypeId == DeviceRegistryResourceTypeProvider.ResourceTypeId.ToString());
+        var manager = new DesignPreviewDeviceManager();
+        var devices = await manager.ListDevicesAsync(registry);
+        Assert.Equal(4, devices.Count);
+        Assert.Equal(4, devices.Select(device => device.Presence).Distinct().Count());
+        Assert.All(devices, device => Assert.NotEmpty(device.Twin.Reported.State));
+        Assert.Empty(await manager.ListDevicesAsync(resources.First(resource => resource.Id != registry.Id)));
+
+        var disabled = await manager.DisableDeviceAsync(registry, devices[0].Id, "Preview check");
+        Assert.Equal("disabled", disabled.Status);
+        Assert.Equal("Preview check", disabled.DisabledReason);
+        Assert.Equal("active", (await manager.EnableDeviceAsync(registry, disabled.Id)).Status);
+        Assert.Equal("active", (await new DesignPreviewDeviceManager().ListDevicesAsync(registry))[0].Status);
+    }
+
+    [Fact]
     public void PreviewIsOptIn()
     {
         var configuration = new ConfigurationBuilder().Build();

@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Improved Device Registry inventory readability and bounded device detail panels.
+  Twin editors now stack based on pane width; the opt-in preview includes populated
+  devices and twins for repeatable responsive and theme checks.
 - Improved RabbitMQ topology with a responsive summary, readable numeric counters,
   and wrapped queue names and binding keys. The opt-in resource-host preview now
   includes populated topology for repeatable wide/narrow and theme checks.

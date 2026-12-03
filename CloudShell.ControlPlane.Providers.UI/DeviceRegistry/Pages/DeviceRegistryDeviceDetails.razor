@@ -5,7 +5,7 @@
 @inject IJSRuntime JS
 @inject IResourceManager ResourceManager
 
-<section class="blade-section">
+<section class="blade-section device-details-section">
     <div class="blade-section-header device-details-heading">
         <div>
             <h3>@Device.Subject</h3>
@@ -80,6 +80,10 @@
                 <td>@Device.IdentityName</td>
             </tr>
             <tr>
+                <th scope="row">Enrolled</th>
+                <td>@FormatTimestamp(Device.EnrolledAt)</td>
+            </tr>
+            <tr>
                 <th scope="row">Status</th>
                 <td>@FormatStatus(Device)</td>
             </tr>
@@ -128,7 +132,7 @@
     </ResourceTable>
 </section>
 
-<section class="blade-section">
+<section class="blade-section device-details-section">
     <div class="blade-section-header">
         <div>
             <h3>Twin</h3>
@@ -196,7 +200,7 @@
     </div>
 </section>
 
-<section class="blade-section">
+<section class="blade-section device-details-section">
     <div class="blade-section-header">
         <div>
             <h3>Properties</h3>
@@ -217,7 +221,7 @@
     </ResourceTable>
 </section>
 
-<section class="blade-section">
+<section class="blade-section device-details-section">
     <div class="blade-section-header">
         <div>
             <h3>Claims</h3>

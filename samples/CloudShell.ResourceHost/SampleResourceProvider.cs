@@ -54,6 +54,7 @@ public sealed class SampleResourceProvider : IResourceProvider, IResourceProcedu
         if (designPreview)
         {
             resources = [..resources,
+                Create("sample:devices", "Device Registry (simulated)", ResourceState.Running, "https://devices.example.test", kind: "Device Registry", typeId: DeviceRegistryResourceTypeProvider.ResourceTypeId.ToString()),
                 Create("sample:sql", "SQL Server (simulated)", ResourceState.Running, "tcp://sql.example.test:1433", kind: "SQL server", typeId: SqlServerResourceTypeProvider.ResourceTypeId.ToString()),
                 Create("sample:orders-db", "Orders", ResourceState.Running, "sql://sql.example.test/orders", kind: "Database", typeId: SqlDatabaseResourceTypeProvider.ResourceTypeId.ToString(), parentId: "sample:sql"),
                 Create("sample:reporting-db", "Reporting", ResourceState.Stopped, "sql://sql.example.test/reporting", kind: "Database", typeId: SqlDatabaseResourceTypeProvider.ResourceTypeId.ToString(), parentId: "sample:sql"),

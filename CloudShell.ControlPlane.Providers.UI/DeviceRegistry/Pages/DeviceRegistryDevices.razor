@@ -17,7 +17,7 @@ else
 {
     @if (SelectedDevice is null)
     {
-        <section class="blade-section">
+        <section class="blade-section device-inventory">
             <div class="blade-section-header">
                 <div>
                     <h3>Devices</h3>
@@ -35,33 +35,29 @@ else
                 <ResourceTable AriaLabel="Enrolled devices">
                     <thead>
                         <tr>
-                            <th>Subject</th>
+                            <th class="device-subject">Device</th>
                             <th>Enrollment profile</th>
                             <th>Platform</th>
-                            <th>Operating system</th>
-                            <th>Architecture</th>
                             <th>Presence</th>
                             <th>Status</th>
                             <th>Last seen</th>
-                            <th>Enrolled</th>
-                            <th></th>
+                            <th>Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var device in Devices)
                         {
                             <tr>
-                                <td>
+                                <td class="device-subject">
                                     <strong>@device.Subject</strong>
                                     <div class="table-subtext">@device.Id</div>
                                 </td>
                                 <td>@FormatEnrollmentProfile(device)</td>
-                                <td>@GetProperty(device, "platform")</td>
                                 <td>
-                                    @GetOperatingSystem(device)
-                                    <div class="table-subtext">@GetProperty(device, "osDescription")</div>
+                                    @GetProperty(device, "platform")
+                                    <div class="table-subtext">@GetOperatingSystem(device)</div>
+                                    <div class="table-subtext">@GetArchitecture(device)</div>
                                 </td>
-                                <td>@GetArchitecture(device)</td>
                                 <td>
                                     <span class="resource-table-state">
                                         <span class="state-dot @GetPresenceClass(device)"></span>
@@ -73,7 +69,6 @@ else
                                     @FormatOptionalTimestamp(device.LastSeenAt)
                                     <div class="table-subtext">@FormatLastSeenTransport(device)</div>
                                 </td>
-                                <td>@FormatTimestamp(device.EnrolledAt)</td>
                                 <td>
                                     <FluentButton Appearance="Appearance.Neutral"
                                                   IconStart="@(new Icons.Regular.Size20.Info())"

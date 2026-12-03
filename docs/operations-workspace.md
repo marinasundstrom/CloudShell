@@ -332,3 +332,8 @@ numeric counts use the current culture's digit grouping. Dense topology tables
 retain readable column widths and scroll inside their panel on small screens.
 The resource-host design preview supplies matching dashboard and topology data
 for UI verification without connecting to a broker.
+
+Device inventory groups operating system and architecture under Platform and keeps
+enrollment time in device details. Dense columns scroll within their card at narrow
+widths. Device details use the shared 72rem form limit; twin editors stack according
+to the card width, including space occupied by the shell and resource navigation.

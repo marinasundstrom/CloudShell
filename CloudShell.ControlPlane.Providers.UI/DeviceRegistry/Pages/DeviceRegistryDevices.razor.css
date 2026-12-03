@@ -1,0 +1,13 @@
+.device-inventory ::deep .resource-table {
+    min-width: 62rem;
+    table-layout: fixed;
+}
+
+.device-inventory ::deep th,
+.device-inventory ::deep td {
+    overflow-wrap: anywhere;
+}
+
+.device-inventory ::deep .device-subject {
+    width: 25%;
+}

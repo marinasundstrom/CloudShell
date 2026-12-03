@@ -48,6 +48,7 @@ builder.AddCloudShellControlPlane(controlPlane =>
 
         if (builder.Configuration.GetValue<bool>("DesignPreview:Enabled"))
         {
+            resources.Declare(SampleResourceProvider.ProviderId, "sample:devices").WithAutoStart(false);
             resources.AddResourceGroup("sample-data", "Data services", "Simulated resources for UI review.");
             resources.AddResourceGroup("sample-messaging", "Messaging", "Simulated resources for UI review.");
             foreach (var id in new[] { "sample:sql", "sample:orders-db", "sample:reporting-db", "sample:archive-db", "sample:analytics-db", "sample:audit-db", "sample:warehouse-db", "sample:unknown-db" })
@@ -63,6 +64,7 @@ builder.AddCloudShellControlPlane(controlPlane =>
 
 if (builder.Configuration.GetValue<bool>("DesignPreview:Enabled"))
 {
+    builder.Services.AddSingleton<IDeviceRegistryRuntimeDeviceManager, DesignPreviewDeviceManager>();
     builder.Services.AddSingleton<IRabbitMQBrokerDashboardProvider, DesignPreviewBrokerDashboardProvider>();
     builder.Services.AddSingleton<IRabbitMQBrokerTopologyProvider, DesignPreviewBrokerDashboardProvider>();
 }

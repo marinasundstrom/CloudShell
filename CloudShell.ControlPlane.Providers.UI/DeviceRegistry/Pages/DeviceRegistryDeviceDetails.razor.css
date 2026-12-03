@@ -1,9 +1,10 @@
+.device-details-section { container: device-details / inline-size; max-width: 72rem; width: 100%; box-sizing: border-box; }
 .device-details-heading { flex-wrap: wrap; }
 .device-details-heading > div { min-width: 0; overflow-wrap: anywhere; }
 .device-details-heading .heading-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
 .device-twin-state-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
 .device-twin-state { min-width: 0; }
-@media (max-width: 900px) { .device-twin-state-grid { grid-template-columns: minmax(0, 1fr); } }
+@container device-details (max-width: 56rem) { .device-twin-state-grid { grid-template-columns: minmax(0, 1fr); } }
 
 .reported-state-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .4rem; }
 .reported-state-heading h4 { margin: 0; font-size: .84rem; font-weight: 600; }
