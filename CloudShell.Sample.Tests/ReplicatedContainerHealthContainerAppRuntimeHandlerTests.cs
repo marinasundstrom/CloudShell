@@ -318,6 +318,74 @@ public sealed class ReplicatedContainerHealthContainerAppRuntimeHandlerTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RuntimeBridge_PassesResolvedConnectionsToReplica(bool orchestrated)
+    {
+        var runner = new RecordingCommandRunner();
+        var environment = new TestEnvironmentProvider();
+        var bridge = new LocalDockerContainerApplicationRuntimeBridge(
+            runner, Options.Create(new LocalDockerContainerApplicationRuntimeOptions()),
+            CreateConfiguration(replicaCleanupLimit: 1),
+            javaScriptEnvironmentProviders: [environment]);
+        var resource = await CreateGraphAppResourceAsync(
+            name: "worker", resourceId: "application.container-app:worker",
+            image: "redis:7.2-alpine", replicas: 1);
+        IReadOnlyList<ResourceDefinitionDiagnostic> diagnostics;
+        if (orchestrated)
+        {
+            var service = CreateOrchestratorService(resource, 1);
+            service = service with
+            {
+                Workload = service.Workload with
+                {
+                    EnvironmentVariables = TestEnvironmentProvider.Values
+                        .Select(pair => new EnvironmentVariableAssignment(pair.Key, pair.Value)).ToArray()
+                }
+            };
+            var group = ResourceOrchestratorReplicaGroups.CreateRevisionReplicaGroup(service, "rev-test");
+            diagnostics = await bridge.ExecuteOrchestratorServiceInstanceAsync(
+                resource, service, group.Instances[0], ResourceAction.Start, group);
+        }
+        else
+        {
+            diagnostics = await bridge.ExecuteLifecycleAsync(
+                resource, ContainerApplicationResourceTypeProvider.Operations.Start);
+        }
+
+        Assert.Empty(diagnostics);
+        Assert.Equal(orchestrated ? 0 : 1, environment.Calls);
+        var run = Assert.Single(runner.Commands, command => command.Arguments[0] == "run");
+        Assert.Contains("services__settings__http__0=http://host.docker.internal:5102/", run.Arguments);
+        Assert.Contains("CLOUDSHELL_CONFIGURATION_SETTINGS_ENDPOINT=http://host.docker.internal:5102/api/settings", run.Arguments);
+        Assert.Contains("CLOUDSHELL_SECRETS_VAULT_ENDPOINT=http://host.docker.internal:6102/api/secrets", run.Arguments);
+        Assert.Contains("CLOUDSHELL_IDENTITY_TOKEN_ENDPOINT=http://host.docker.internal:5098/api/auth/v1/token", run.Arguments);
+        Assert.Contains("CLOUDSHELL_IDENTITY_CLIENT_SECRET=test-credential", run.Arguments);
+        Assert.Contains("CUSTOM_URL=http://localhost:9000/private", run.Arguments);
+    }
+
+    private sealed class TestEnvironmentProvider : IJavaScriptAppRuntimeEnvironmentProvider
+    {
+        public int Calls { get; private set; }
+        public static IReadOnlyDictionary<string, string> Values { get; } = new Dictionary<string, string>
+        {
+            ["services__settings__http__0"] = "http://localhost:5102",
+            ["CLOUDSHELL_CONFIGURATION_SETTINGS_ENDPOINT"] = "http://localhost:5102/api/settings",
+            ["CLOUDSHELL_SECRETS_VAULT_ENDPOINT"] = "http://127.0.0.1:6102/api/secrets",
+            ["CLOUDSHELL_IDENTITY_TOKEN_ENDPOINT"] = "http://localhost:5098/api/auth/v1/token",
+            ["CLOUDSHELL_IDENTITY_CLIENT_SECRET"] = "test-credential",
+            ["CUSTOM_URL"] = "http://localhost:9000/private"
+        };
+
+        public ValueTask<IReadOnlyDictionary<string, string>> ResolveAsync(
+            GraphResource resource, CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            return ValueTask.FromResult(Values);
+        }
+    }
+
+    [Theory]
     [InlineData("localhost")]
     [InlineData("127.0.0.1")]
     public async Task RuntimeBridge_PreservesConfiguredTelemetryEndpointPaths(string host)

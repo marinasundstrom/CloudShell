@@ -150,6 +150,17 @@ set, so samples normally do not need per-app telemetry wiring. Explicit local
 telemetry endpoints retain their path and query when the runtime substitutes
 `host.docker.internal` for the host loopback address.
 
+Replica launches consume the orchestrator workload's resolved environment.
+Direct lifecycle starts, replacements, and recovery use the same project
+runtime environment providers as deployment description, including configuration,
+secret references, service discovery, and workload identity. Providers should
+return connections through those contracts rather than adding launch-only UI
+configuration. CloudShell-generated discovery, configuration, vault, and identity
+token endpoints use the container-reachable host address for local loopback URLs;
+arbitrary application values and identity claims remain unchanged. Runtime command
+diagnostics redact environment assignment values, including values echoed in
+command errors.
+
 ## Lifetime
 
 Programmatic container app declarations default to `ControlPlaneScoped` for

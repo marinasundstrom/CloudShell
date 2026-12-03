@@ -10,6 +10,11 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Local container replicas now receive resolved workload environment values,
+  including service discovery and workload identity, on orchestrated and direct
+  lifecycle paths. Local connection URLs are adapted for container access, and
+  command errors redact environment values.
+
 - Local container apps preserve configured telemetry ingestion paths and query
   strings when rewriting loopback endpoints for container access.
 

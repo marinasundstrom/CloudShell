@@ -101,11 +101,11 @@ public sealed class ProcessLocalContainerApplicationCommandRunner(
             var result = new LocalContainerApplicationCommandResult(
                 process.ExitCode,
                 commandPlan?.AdaptOutput(arguments, output) ?? output,
-                await errorTask.ConfigureAwait(false));
+                ContainerCommandDiagnostics.RedactEnvironmentValues(arguments, await errorTask.ConfigureAwait(false)));
             if (throwOnError && result.ExitCode != 0)
             {
                 throw new InvalidOperationException(
-                    $"Command '{startInfo.FileName} {string.Join(' ', arguments)}' failed with exit code {result.ExitCode.ToString(CultureInfo.InvariantCulture)}: {result.Error}");
+                    $"Command '{startInfo.FileName} {ContainerCommandDiagnostics.FormatArguments(arguments)}' failed with exit code {result.ExitCode.ToString(CultureInfo.InvariantCulture)}: {result.Error}");
             }
 
             return result;
@@ -122,7 +122,7 @@ public sealed class ProcessLocalContainerApplicationCommandRunner(
             return new LocalContainerApplicationCommandResult(
                 LocalContainerApplicationCommandResult.TimeoutExitCode,
                 string.Empty,
-                $"Command '{startInfo.FileName} {string.Join(' ', arguments)}' timed out.");
+                $"Command '{startInfo.FileName} {ContainerCommandDiagnostics.FormatArguments(arguments)}' timed out.");
         }
         catch (Exception exception) when (exception is InvalidOperationException or Win32Exception)
         {
@@ -206,6 +206,61 @@ public sealed class ProcessLocalContainerApplicationCommandRunner(
         }
         catch (Exception exception) when (exception is InvalidOperationException or Win32Exception)
         {
+        }
+    }
+}
+
+internal static class ContainerCommandDiagnostics
+{
+    public static string FormatArguments(IReadOnlyList<string> arguments)
+    {
+        var formatted = arguments.ToArray();
+        foreach (var (index, valueStart) in EnvironmentAssignments(arguments))
+        {
+            formatted[index] = arguments[index][..valueStart] + "[redacted]";
+        }
+
+        return string.Join(' ', formatted);
+    }
+
+    public static string RedactEnvironmentValues(IReadOnlyList<string> arguments, string text)
+    {
+        var values = EnvironmentAssignments(arguments)
+            .Select(assignment => arguments[assignment.Index][assignment.ValueStart..])
+            .Where(value => value.Length > 0)
+            .Distinct(StringComparer.Ordinal)
+            .OrderByDescending(value => value.Length);
+        foreach (var value in values)
+        {
+            text = text.Replace(value, "[redacted]", StringComparison.Ordinal);
+        }
+
+        return text;
+    }
+
+    private static IEnumerable<(int Index, int ValueStart)> EnvironmentAssignments(IReadOnlyList<string> arguments)
+    {
+        for (var index = 0; index < arguments.Count; index++)
+        {
+            var start = 0;
+            if (arguments[index] is "-e" or "--env" && index + 1 < arguments.Count)
+            {
+                index++;
+            }
+            else if (arguments[index].StartsWith("--env=", StringComparison.Ordinal))
+            {
+                start = 6;
+            }
+            else
+            {
+                continue;
+            }
+
+            var separator = arguments[index].IndexOf('=', start);
+            if (separator >= 0)
+            {
+                yield return (index, separator + 1);
+            }
         }
     }
 }

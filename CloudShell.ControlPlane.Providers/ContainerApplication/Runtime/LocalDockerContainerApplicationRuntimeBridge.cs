@@ -18,8 +18,18 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
     IHostEnvironment? hostEnvironment = null,
     IContainerHostCommandPlatform? commandPlatform = null,
     IFileSystemVolumeMountResolver? volumeMountResolver = null,
-    ResourceEnvironmentScope? environmentScope = null) : ILocalDockerContainerApplicationRuntimeBridge
+    ResourceEnvironmentScope? environmentScope = null,
+    IEnumerable<IAspNetCoreProjectRuntimeEnvironmentProvider>? aspNetCoreEnvironmentProviders = null,
+    IEnumerable<IJavaScriptAppRuntimeEnvironmentProvider>? javaScriptEnvironmentProviders = null,
+    IEnumerable<IJavaAppRuntimeEnvironmentProvider>? javaEnvironmentProviders = null,
+    IEnumerable<IGoAppRuntimeEnvironmentProvider>? goEnvironmentProviders = null,
+    IEnumerable<IPythonAppRuntimeEnvironmentProvider>? pythonEnvironmentProviders = null) : ILocalDockerContainerApplicationRuntimeBridge
 {
+    private readonly IReadOnlyList<IAspNetCoreProjectRuntimeEnvironmentProvider> aspNetCoreEnvironmentProviders = aspNetCoreEnvironmentProviders?.ToArray() ?? [];
+    private readonly IReadOnlyList<IJavaScriptAppRuntimeEnvironmentProvider> javaScriptEnvironmentProviders = javaScriptEnvironmentProviders?.ToArray() ?? [];
+    private readonly IReadOnlyList<IJavaAppRuntimeEnvironmentProvider> javaEnvironmentProviders = javaEnvironmentProviders?.ToArray() ?? [];
+    private readonly IReadOnlyList<IGoAppRuntimeEnvironmentProvider> goEnvironmentProviders = goEnvironmentProviders?.ToArray() ?? [];
+    private readonly IReadOnlyList<IPythonAppRuntimeEnvironmentProvider> pythonEnvironmentProviders = pythonEnvironmentProviders?.ToArray() ?? [];
     private const string ReplicaGroupLabel = "cloudshell.replica-group-id";
     private const string RuntimeRevisionLabel = "cloudshell.runtime-revision-id";
     private readonly LocalDockerContainerApplicationRuntimeOptions options = options.Value;
@@ -474,7 +484,8 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
                         ResolveImage(resource),
                         instance.ReplicaOrdinal,
                         cancellationToken,
-                        replicaGroup: replicaGroup);
+                        replicaGroup: replicaGroup,
+                        environmentVariables: service.Workload.WorkloadEnvironmentVariables);
                     break;
                 case ResourceActionKind.Stop:
                     await RemoveReplicaAsync(
@@ -550,7 +561,8 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
         int replica,
         CancellationToken cancellationToken,
         bool replaceExisting = true,
-        ResourceOrchestratorReplicaGroup? replicaGroup = null)
+        ResourceOrchestratorReplicaGroup? replicaGroup = null,
+        IReadOnlyList<EnvironmentVariableAssignment>? environmentVariables = null)
     {
         await ResolveVolumeMountsAsync(resource, cancellationToken);
         if (replaceExisting)
@@ -560,7 +572,7 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
 
         await commandRunner.ForResource(definition.ResourceId).RunAsync(
             "docker",
-            await CreateRunArgumentsAsync(definition, resource, image, replica, cancellationToken, replicaGroup),
+            await CreateRunArgumentsAsync(definition, resource, image, replica, cancellationToken, replicaGroup, environmentVariables),
             cancellationToken);
     }
 
@@ -791,7 +803,8 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
         string image,
         int replica,
         CancellationToken cancellationToken,
-        ResourceOrchestratorReplicaGroup? replicaGroup = null)
+        ResourceOrchestratorReplicaGroup? replicaGroup = null,
+        IReadOnlyList<EnvironmentVariableAssignment>? environmentVariables = null)
     {
         var replicaResourceId = LocalDockerContainerApplicationRuntimeConventions.CreateReplicaResourceId(definition, replica);
         var replicaContainerName = LocalDockerContainerApplicationRuntimeConventions.CreateReplicaContainerName(definition, replica);
@@ -871,9 +884,16 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
                 definition.MetricIngestEndpoint,
                 configuration["Observability:MetricIngestEndpoint"],
                 "api/control-plane/v1/metrics/ingest"));
-        foreach (var variable in ContainerizedProjectEnvironmentVariables.Read(resource))
+        var resolvedEnvironment = environmentVariables ?? await ContainerizedProjectEnvironmentVariables.ResolveAsync(
+            resource, cancellationToken,
+            aspNetCoreEnvironmentProviders, javaScriptEnvironmentProviders,
+            javaEnvironmentProviders, goEnvironmentProviders, pythonEnvironmentProviders);
+        foreach (var variable in resolvedEnvironment)
         {
-            AddEnvironment(arguments, variable.Name, variable.Value);
+            AddEnvironment(arguments, variable.Name,
+                IsRuntimeConnectionEndpoint(variable.Name)
+                    ? ResolveDockerReachableEndpoint(variable.Value)
+                    : variable.Value);
         }
 
         foreach (var mount in await ResolveVolumeMountsAsync(resource, cancellationToken))
@@ -1407,6 +1427,13 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
 
     private static string? FirstNonEmpty(params string?[] values) =>
         values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value))?.Trim();
+
+    private static bool IsRuntimeConnectionEndpoint(string name) =>
+        name.StartsWith("services__", StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("CLOUDSHELL_IDENTITY_TOKEN_ENDPOINT", StringComparison.OrdinalIgnoreCase) ||
+        (name.EndsWith("_ENDPOINT", StringComparison.OrdinalIgnoreCase) &&
+            (name.StartsWith("CLOUDSHELL_CONFIGURATION_", StringComparison.OrdinalIgnoreCase) ||
+             name.StartsWith("CLOUDSHELL_SECRETS_", StringComparison.OrdinalIgnoreCase)));
 
     private static string? ResolveDockerReachableEndpoint(string? endpoint)
     {
