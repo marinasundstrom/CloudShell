@@ -224,35 +224,7 @@
                 <ResourceMetadataPanel @key="Selected.Id" Resource="Selected" OnSaved="RefreshAsync" />
             </div>
         }
-        <nav class="operations-tabs" aria-label="@L["Operations"]">
-            @foreach (var pane in StandardPanes.Take(1))
-            {
-                <FluentAnchor Href="@OperationsNavigation.Pane(ResourceId, pane.Id)" IconStart="@ResourceViewIcons.FromName(pane.Id)?.WithColor("currentColor")" Appearance="@(CustomPaneId is null && Pane == pane.Id ? Appearance.Accent : Appearance.Stealth)" aria-current="@(CustomPaneId is null && Pane == pane.Id ? "page" : null)">@L[pane.Title]</FluentAnchor>
-            }
-            @if (Selected is not null)
-            {
-                @foreach (var tab in ProviderPanes.Where(tab => !OperationsNavigation.IsOperational(tab.Id)))
-                {
-                    <FluentAnchor Href="@ResourceManagerRoutes.ResourceDetails(Selected.Id, tab.Id)" IconStart="@ResourceViewIcons.FromName(tab.Icon)?.WithColor("currentColor")" aria-current="@(Pane == tab.Id.Identifier ? "page" : null)" Appearance="@(Pane == tab.Id.Identifier ? Appearance.Accent : Appearance.Stealth)">@L[tab.Title]</FluentAnchor>
-                }
-            }
-            @foreach (var pane in CustomPanes)
-            {
-                <FluentAnchor Href="@CustomHref(pane.Section.Id.Value)" Appearance="@(CustomPaneId == pane.Section.Id.Value ? Appearance.Accent : Appearance.Stealth)">@L[pane.Section.Title]</FluentAnchor>
-            }
-            @foreach (var pane in StandardPanes.Skip(1))
-            {
-                <FluentAnchor Href="@OperationsNavigation.Pane(ResourceId, pane.Id)" IconStart="@ResourceViewIcons.FromName(pane.Id)?.WithColor("currentColor")" Appearance="@(CustomPaneId is null && Pane == pane.Id ? Appearance.Accent : Appearance.Stealth)" aria-current="@(CustomPaneId is null && Pane == pane.Id ? "page" : null)">@L[pane.Title]</FluentAnchor>
-            }
-            @if (Selected is not null)
-            {
-                @foreach (var tab in ProviderPanes.Where(tab => OperationsNavigation.IsOperational(tab.Id)))
-                {
-                    <FluentAnchor Href="@ResourceManagerRoutes.ResourceDetails(Selected.Id, tab.Id)" IconStart="@ResourceViewIcons.FromName(tab.Icon)?.WithColor("currentColor")" aria-current="@(Pane == tab.Id.Identifier ? "page" : null)" Appearance="@(Pane == tab.Id.Identifier ? Appearance.Accent : Appearance.Stealth)">@L[tab.Title]</FluentAnchor>
-                }
-                <FluentAnchor Href="@ConfigurationHref(Selected)" Appearance="@(IsConfiguration ? Appearance.Accent : Appearance.Stealth)" IconStart="@(new Icons.Regular.Size16.Settings().WithColor("currentColor"))">@L["Configuration"]</FluentAnchor>
-            }
-        </nav>
+        <ResourceViewNavigation Items="@ViewLinks" Shortcut="@ViewLinks.FirstOrDefault()" Label="@L["Resource views"].Value" />
         <div class="operations-freshness" role="status">
             @if (Error is not null) { <span>@L[Error]</span> }
             else if (Loading) { <span>@L["Loading resources…"]</span> }
@@ -458,6 +430,33 @@
         resource, Catalog.ResourceTypes.FirstOrDefault(t => t.Id == resource.EffectiveTypeId),
         true, resource.ResourceCapabilities.Any(c => c.Id == ResourceCapabilityIds.Monitoring), Authorization.CanReadUsage(), false).Tabs
         .Where(OperationsNavigation.IsOperational).Where(t => t.Id != ResourcePredefinedViewIds.Logs && t.Id != ResourcePredefinedViewIds.Traces);
+    private IReadOnlyList<ResourceViewLink> ViewLinks
+    {
+        get
+        {
+            var links = new List<ResourceViewLink>();
+            void AddStandard((string Id, string Title) pane) => links.Add(new(
+                L[pane.Title].Value, OperationsNavigation.Pane(ResourceId, pane.Id),
+                CustomPaneId is null && Pane == pane.Id,
+                ResourceViewIcons.FromName(pane.Id)?.WithColor("currentColor")));
+            void AddProvider(ResourceTabContribution tab) => links.Add(new(
+                L[tab.Title].Value, ResourceManagerRoutes.ResourceDetails(Selected!.Id, tab.Id),
+                CustomPaneId is null && Pane == tab.Id.Identifier,
+                ResourceViewIcons.FromName(tab.Icon)?.WithColor("currentColor")));
+
+            AddStandard(StandardPanes[0]);
+            foreach (var tab in ProviderPanes.Where(tab => !OperationsNavigation.IsOperational(tab.Id))) AddProvider(tab);
+            foreach (var pane in CustomPanes)
+                links.Add(new(L[pane.Section.Title].Value, CustomHref(pane.Section.Id.Value), CustomPaneId == pane.Section.Id.Value));
+            foreach (var pane in StandardPanes.Skip(1)) AddStandard(pane);
+            foreach (var tab in ProviderPanes.Where(tab => OperationsNavigation.IsOperational(tab.Id))) AddProvider(tab);
+            if (Selected is not null)
+                links.Add(new(L["Configuration"].Value, ConfigurationHref(Selected), CustomPaneId is null && IsConfiguration,
+                    new Icons.Regular.Size16.Settings().WithColor("currentColor")));
+            return links;
+        }
+    }
+
     private string InventoryReturnHref = OperationsNavigation.Dashboard(null);
     private bool InventoryOnly => ResourceId is null && Pane == "resources";
     private bool IsConfiguration => Pane is not ("dashboard" or "logs" or "traces" or "metrics" or "health" or "monitoring" or "activity" or "usage") && !ProviderPanes.Any(t => t.Id.Identifier == Pane);

@@ -10,6 +10,11 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Added shared responsive resource-view navigation: phones use a current-view
+  menu with view icons and a Dashboard shortcut instead of several rows of tabs,
+  while desktop links and navigation guards
+  retain their existing behavior. Provider views automatically join both layouts.
+
 - Aligned RabbitMQ Broker status and Topology with shared resource panels and
   metric cards, keeping observation times as secondary context and removing
   duplicated provider-specific panel and counter styling.

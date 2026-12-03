@@ -1,0 +1,13 @@
+nav {
+    min-width: 0;
+    padding: .25rem .65rem;
+    border-block: 1px solid var(--cloudshell-divider, var(--neutral-stroke-rest));
+}
+.view-links { display: flex; flex-wrap: wrap; gap: .2rem; }
+.view-menu { display: none; }
+@media (max-width: 760px) {
+    .view-links { display: none; }
+    .view-menu { display: flex; align-items: center; gap: .25rem; }
+    .view-menu ::deep fluent-button { max-width: 100%; }
+    .view-menu ::deep fluent-button::part(content) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}

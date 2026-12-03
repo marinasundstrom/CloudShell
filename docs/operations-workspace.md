@@ -346,6 +346,13 @@ assistive technology because the adjacent title provides the accessible name.
 
 ### Large-screen panel layout
 
+On screens up to 760px wide, resource-view links become a Fluent menu showing
+the current view instead of wrapping into several rows. Desktop links and the
+compact menu use the same ordered list, including contributed views and
+Configuration. A Dashboard icon shortcut sits beside the menu, and menu items
+use the same icons as desktop links. Both navigate through the existing routes and unsaved-change
+guards; cancelling navigation retains the current view label and form data.
+
 Dashboards remain left-aligned and bounded by `--cloudshell-panel-content-width`
 (90rem). Resource tab panels use the separate `--cloudshell-tab-content-width`
 token (72rem), keeping summaries, charts, and controls closer together on large

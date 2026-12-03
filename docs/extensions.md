@@ -15,6 +15,7 @@ branches, or knowledge of shell selectors for standard views.
 | Need | Starting point |
 | --- | --- |
 | Operational panel with heading and commands | `ResourcePanel` with `Title`, optional `Description`, `Actions`, and `ChildContent` |
+| Responsive resource-view navigation | `ResourceViewNavigation` with `ResourceViewLink` items; visible links on desktop and a Fluent menu on phones |
 | Glanceable widget counters | `SummaryMetricGrid Inline="true"` with `SummaryMetricCard Compact="true"` |
 | More detailed metrics in a tab | Default `SummaryMetricGrid` with compact metric cards and optional descriptions |
 | Resource inventory inside a panel | `ResourceTable` and `ResourceTableIdentity`; keep links and commands as Fluent controls |
@@ -59,6 +60,16 @@ Custom charts remain a supported escape hatch. Verify populated, empty, unavaila
 long-label, keyboard, narrow-screen, and both-theme states. See
 [operations workspace](operations-workspace.md) for contribution registration,
 layout ownership, widget icons, and the distinction between dashboards and tabs.
+
+Resource views contributed to the operations workspace receive responsive navigation
+automatically. Do not add a separate mobile menu inside each provider view. When
+using `ResourceViewNavigation` in another host, supply localized titles and label,
+derive `IsCurrent` from the actual route, and include a `FluentMenuProvider` in the
+host. Supply an optional `Shortcut` link for direct access beside the compact menu;
+the operations workspace uses Dashboard. Item icons appear in both layouts.
+Menu navigation uses `NavigationManager`, preserving registered navigation
+guards; selection changes only when the route changes, including after a cancelled
+unsaved-change prompt.
 
 CloudShell has separate extension surfaces for the shell UI and for
 Control Plane or Resource Manager behavior. They are logically related for
