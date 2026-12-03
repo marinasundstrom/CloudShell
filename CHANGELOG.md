@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Health check details use the effective HTTP probe configuration and omit HTTP
+  fields for provider-native probes. Returned checks with serialized provider
+  metadata now retain their observed status in the shared check list.
+
 - Environment health now distinguishes initial loading and failures from an empty
   inventory. Refreshes update inventory, results, and history together, preserve
   the last complete results on failure, and prevent overlapping requests.

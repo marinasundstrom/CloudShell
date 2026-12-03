@@ -39,6 +39,43 @@ public sealed class HealthCheckPresentationTests
         Assert.DoesNotContain(">Healthy<", html);
     }
 
+    [Fact]
+    public async Task NativeProbeMatchesDeserializedResultWithoutInventingHttpConfiguration()
+    {
+        var check = new ResourceHealthCheck(new ResourceProbeSource("provider.runtime", Metadata:
+            new Dictionary<string, string> { ["scope"] = "worker" }), name: "Runtime readiness");
+        var returnedCheck = System.Text.Json.JsonSerializer.Deserialize<ResourceHealthCheck>(
+            System.Text.Json.JsonSerializer.Serialize(check))!;
+        Assert.NotEqual(check, returnedCheck);
+        var healthy = new ResourceHealthCheck("/health", Name: "A healthy check");
+        var html = await Render([healthy, check],
+        [
+            new(healthy, ResourceHealthStatus.Healthy, "Ready", null),
+            new(returnedCheck, ResourceHealthStatus.Unhealthy, "Worker unavailable", null)
+        ]);
+        Assert.True(html.IndexOf("Runtime readiness", StringComparison.Ordinal) < html.IndexOf("A healthy check", StringComparison.Ordinal));
+        Assert.Contains("Worker unavailable", html);
+        Assert.Contains("provider.runtime", html);
+        Assert.DoesNotContain("No result yet", html);
+        var nativeHtml = await Render([check], [new(returnedCheck, ResourceHealthStatus.Unhealthy, "Worker unavailable", null)]);
+        Assert.DoesNotContain("Default endpoint", nativeHtml);
+        Assert.DoesNotContain(">Path<", nativeHtml);
+        Assert.DoesNotContain(">Timeout<", nativeHtml);
+    }
+
+    [Fact]
+    public async Task HttpProbeUsesEffectiveSourceInsteadOfLegacyFields()
+    {
+        var check = new ResourceHealthCheck("/legacy", EndpointName: "legacy-endpoint",
+            Source: ResourceProbeSource.ForHttp("/actual", "actual-endpoint", TimeSpan.FromSeconds(7)));
+        var html = await Render([check], []);
+        Assert.Contains("/actual", html);
+        Assert.Contains("actual-endpoint", html);
+        Assert.Contains("7s", html);
+        Assert.DoesNotContain("/legacy", html);
+        Assert.DoesNotContain("legacy-endpoint", html);
+    }
+
     private static async Task<string> Render(IReadOnlyList<ResourceHealthCheck> checks, IReadOnlyList<ResourceHealthCheckResult> results)
     {
         var services = new ServiceCollection();

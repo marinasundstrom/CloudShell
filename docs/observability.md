@@ -229,7 +229,10 @@ Both environment and resource health views use `ResourceHealthCheckList` from
 `Checks` and observed `Results` to reuse the same presentation without custom
 styles. Each check exposes its name, status, and result immediately; a Fluent
 accordion reveals probe configuration, resolved endpoint, timing, outcome, and
-scope observations. Missing results are shown as **Not checked**, never healthy.
+scope observations. HTTP endpoint, path, and timeout come from the effective
+HTTP source and are omitted for provider-native probes. Results match declared
+checks by name and probe type when transport serialization changes metadata
+object identity. Missing results are shown as **Not checked**, never healthy.
 Polling history is available in a separate expandable section. These components
 only present manager-owned observations; they do not execute probes themselves.
 
