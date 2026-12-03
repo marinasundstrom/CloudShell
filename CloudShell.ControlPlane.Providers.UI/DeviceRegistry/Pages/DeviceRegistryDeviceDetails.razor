@@ -5,13 +5,9 @@
 @inject IJSRuntime JS
 @inject IResourceManager ResourceManager
 
-<section class="blade-section device-details-section">
-    <div class="blade-section-header device-details-heading">
-        <div>
-            <h3>@Device.Subject</h3>
-            <p>@Device.ClientId</p>
-        </div>
-        <div class="heading-actions">
+<div class="device-details-section">
+    <ResourcePanel Title="@Device.Subject" Description="@Device.ClientId">
+        <Actions>
             <FluentButton Appearance="Appearance.Neutral"
                           IconStart="@(new Icons.Regular.Size20.ArrowLeft())"
                           OnClick="@(() => Back.InvokeAsync())">
@@ -41,27 +37,20 @@
                           OnClick="RemoveDevice">
                 Remove
             </FluentButton>
-        </div>
-    </div>
+        </Actions>
+        <ChildContent>
+            @if (!string.IsNullOrWhiteSpace(DeviceOperationMessage))
+            {
+                <p role="status">@DeviceOperationMessage</p>
+            }
 
-    @if (!string.IsNullOrWhiteSpace(DeviceOperationMessage))
-    {
-        <p role="status">@DeviceOperationMessage</p>
-    }
-
-    <ResourceTable AriaLabel="Device identity details">
-        <tbody>
-            <tr>
-                <th scope="row">Identity category</th>
-                <td>@Device.IdentityCategory</td>
-            </tr>
-            <tr>
-                <th scope="row">Identity provider</th>
-                <td>@Device.IdentityProviderId</td>
-            </tr>
-            <tr>
-                <th scope="row">Identity resource</th>
-                <td>
+            <ResourceDetails>
+                <dt>Identity category</dt>
+                <dd>@Device.IdentityCategory</dd>
+                <dt>Identity provider</dt>
+                <dd>@Device.IdentityProviderId</dd>
+                <dt>Identity resource</dt>
+                <dd>
                     @if (IdentityResource is null)
                     {
                         @FormatOptionalValue(Device.IdentityResourceId)
@@ -73,174 +62,117 @@
                         </FluentAnchor>
                         <div class="table-subtext">@Device.IdentityResourceId</div>
                     }
-                </td>
-            </tr>
-            <tr>
-                <th scope="row">Identity name</th>
-                <td>@Device.IdentityName</td>
-            </tr>
-            <tr>
-                <th scope="row">Enrolled</th>
-                <td>@FormatTimestamp(Device.EnrolledAt)</td>
-            </tr>
-            <tr>
-                <th scope="row">Status</th>
-                <td>@FormatStatus(Device)</td>
-            </tr>
-            <tr>
-                <th scope="row">Presence</th>
-                <td>
+                </dd>
+                <dt>Identity name</dt>
+                <dd>@Device.IdentityName</dd>
+                <dt>Enrolled</dt>
+                <dd>@FormatTimestamp(Device.EnrolledAt)</dd>
+                <dt>Status</dt>
+                <dd>@FormatStatus(Device)</dd>
+                <dt>Presence</dt>
+                <dd>
                     <span class="resource-table-state">
                         <span class="state-dot @GetPresenceClass(Device)"></span>
                         <span>@FormatPresence(Device)</span>
                     </span>
-                </td>
-            </tr>
-            <tr>
-                <th scope="row">Enrollment profile</th>
-                <td>@FormatEnrollmentProfile(Device)</td>
-            </tr>
-            <tr>
-                <th scope="row">Last seen</th>
-                <td>@FormatOptionalTimestamp(Device.LastSeenAt)</td>
-            </tr>
-            <tr>
-                <th scope="row">Last seen source</th>
-                <td>@FormatOptionalValue(Device.LastSeenSource)</td>
-            </tr>
-            <tr>
-                <th scope="row">Last seen transport</th>
-                <td>@FormatLastSeenTransport(Device)</td>
-            </tr>
-            <tr>
-                <th scope="row">Disabled</th>
-                <td>@FormatOptionalTimestamp(Device.DisabledAt)</td>
-            </tr>
-            <tr>
-                <th scope="row">Disabled reason</th>
-                <td>@FormatOptionalValue(Device.DisabledReason)</td>
-            </tr>
-            <tr>
-                <th scope="row">Revoked</th>
-                <td>@FormatOptionalTimestamp(Device.RevokedAt)</td>
-            </tr>
-            <tr>
-                <th scope="row">Revocation reason</th>
-                <td>@FormatOptionalValue(Device.RevokedReason)</td>
-            </tr>
-        </tbody>
-    </ResourceTable>
-</section>
+                </dd>
+                <dt>Enrollment profile</dt>
+                <dd>@FormatEnrollmentProfile(Device)</dd>
+                <dt>Last seen</dt>
+                <dd>@FormatOptionalTimestamp(Device.LastSeenAt)</dd>
+                <dt>Last seen source</dt>
+                <dd>@FormatOptionalValue(Device.LastSeenSource)</dd>
+                <dt>Last seen transport</dt>
+                <dd>@FormatLastSeenTransport(Device)</dd>
+                <dt>Disabled</dt>
+                <dd>@FormatOptionalTimestamp(Device.DisabledAt)</dd>
+                <dt>Disabled reason</dt>
+                <dd>@FormatOptionalValue(Device.DisabledReason)</dd>
+                <dt>Revoked</dt>
+                <dd>@FormatOptionalTimestamp(Device.RevokedAt)</dd>
+                <dt>Revocation reason</dt>
+                <dd>@FormatOptionalValue(Device.RevokedReason)</dd>
+            </ResourceDetails>
+        </ChildContent>
+    </ResourcePanel>
+</div>
 
-<section class="blade-section device-details-section">
-    <div class="blade-section-header">
-        <div>
-            <h3>Twin</h3>
-            <p>@GetTwinSummary(Device)</p>
-        </div>
-        <div class="heading-actions">
+<div class="device-details-section">
+    <ResourcePanel Title="Twin" Description="@GetTwinSummary(Device)">
+        <Actions>
             <FluentButton Appearance="Appearance.Accent"
                           Disabled="@IsUpdatingTwin"
                           IconStart="@(new Icons.Regular.Size20.Save().WithColor("currentColor"))"
                           OnClick="UpdateDesiredStateAsync">
                 Save desired state
             </FluentButton>
-        </div>
-    </div>
-
-    @if (!string.IsNullOrWhiteSpace(TwinOperationMessage))
-    {
-        <p role="status">@TwinOperationMessage</p>
-    }
-
-    <ResourceTable AriaLabel="Device twin metadata">
-        <tbody>
-            <tr>
-                <th scope="row">Desired version</th>
-                <td>@Device.Twin.Desired.Version</td>
-            </tr>
-            <tr>
-                <th scope="row">Desired updated</th>
-                <td>@FormatOptionalTimestamp(Device.Twin.Desired.UpdatedAt)</td>
-            </tr>
-            <tr>
-                <th scope="row">Reported version</th>
-                <td>@Device.Twin.Reported.Version</td>
-            </tr>
-            <tr>
-                <th scope="row">Reported updated</th>
-                <td>@FormatOptionalTimestamp(Device.Twin.Reported.UpdatedAt)</td>
-            </tr>
-            <tr>
-                <th scope="row">Last sync</th>
-                <td>@FormatOptionalTimestamp(Device.Twin.LastSyncedAt)</td>
-            </tr>
-        </tbody>
-    </ResourceTable>
-
-    <div class="device-twin-state-grid">
-        <div class="device-twin-state">
-            <JsonCodeEditor @key="Device.Id" @ref="DesiredStateEditor" Label="Desired state" InitialValue="@DesiredStateJson" />
-        </div>
-        <div class="device-twin-state">
-            <div class="reported-state-heading">
-                <h4>Reported state</h4>
-                <FluentButton Appearance="Appearance.Stealth"
-                              IconStart="@(new Icons.Regular.Size20.Copy())"
-                              OnClick="CopyReportedStateAsync">
-                    Copy reported state
-                </FluentButton>
-            </div>
-            <pre class="reported-state-json" aria-label="Reported state" tabindex="0"><code>@FormatTwinStateJson(Device.Twin.Reported.State)</code></pre>
-            @if (!string.IsNullOrEmpty(CopyReportedStateMessage))
+        </Actions>
+        <ChildContent>
+            @if (!string.IsNullOrWhiteSpace(TwinOperationMessage))
             {
-                <p role="status">@CopyReportedStateMessage</p>
+                <p role="status">@TwinOperationMessage</p>
             }
-        </div>
-    </div>
-</section>
 
-<section class="blade-section device-details-section">
-    <div class="blade-section-header">
-        <div>
-            <h3>Properties</h3>
-            <p>@GetPairSummary(Device.Properties, "property", "properties")</p>
-        </div>
-    </div>
+            <ResourceDetails>
+                <dt>Desired version</dt>
+                <dd>@Device.Twin.Desired.Version</dd>
+                <dt>Desired updated</dt>
+                <dd>@FormatOptionalTimestamp(Device.Twin.Desired.UpdatedAt)</dd>
+                <dt>Reported version</dt>
+                <dd>@Device.Twin.Reported.Version</dd>
+                <dt>Reported updated</dt>
+                <dd>@FormatOptionalTimestamp(Device.Twin.Reported.UpdatedAt)</dd>
+                <dt>Last sync</dt>
+                <dd>@FormatOptionalTimestamp(Device.Twin.LastSyncedAt)</dd>
+            </ResourceDetails>
 
-    <ResourceTable AriaLabel="Device properties">
-        <tbody>
+            <div class="device-twin-state-grid">
+                <div class="device-twin-state">
+                    <JsonCodeEditor @key="Device.Id" @ref="DesiredStateEditor" Label="Desired state" InitialValue="@DesiredStateJson" />
+                </div>
+                <div class="device-twin-state">
+                    <div class="reported-state-heading">
+                        <h4>Reported state</h4>
+                        <FluentButton Appearance="Appearance.Stealth"
+                                      IconStart="@(new Icons.Regular.Size20.Copy())"
+                                      OnClick="CopyReportedStateAsync">
+                            Copy reported state
+                        </FluentButton>
+                    </div>
+                    <pre class="reported-state-json" aria-label="Reported state" tabindex="0"><code>@FormatTwinStateJson(Device.Twin.Reported.State)</code></pre>
+                    @if (!string.IsNullOrEmpty(CopyReportedStateMessage))
+                    {
+                        <p role="status">@CopyReportedStateMessage</p>
+                    }
+                </div>
+            </div>
+        </ChildContent>
+    </ResourcePanel>
+</div>
+
+<div class="device-details-section">
+    <ResourcePanel Title="Properties" Description='@GetPairSummary(Device.Properties, "property", "properties")'>
+        <ResourceDetails>
             @foreach (var property in GetPairs(Device.Properties))
             {
-                <tr>
-                    <th scope="row">@property.Key</th>
-                    <td>@property.Value</td>
-                </tr>
+                <dt>@property.Key</dt>
+                <dd>@property.Value</dd>
             }
-        </tbody>
-    </ResourceTable>
-</section>
+        </ResourceDetails>
+    </ResourcePanel>
+</div>
 
-<section class="blade-section device-details-section">
-    <div class="blade-section-header">
-        <div>
-            <h3>Claims</h3>
-            <p>@GetPairSummary(Device.Claims, "claim", "claims")</p>
-        </div>
-    </div>
-
-    <ResourceTable AriaLabel="Device claims">
-        <tbody>
+<div class="device-details-section">
+    <ResourcePanel Title="Claims" Description='@GetPairSummary(Device.Claims, "claim", "claims")'>
+        <ResourceDetails>
             @foreach (var claim in GetPairs(Device.Claims))
             {
-                <tr>
-                    <th scope="row">@claim.Key</th>
-                    <td>@claim.Value</td>
-                </tr>
+                <dt>@claim.Key</dt>
+                <dd>@claim.Value</dd>
             }
-        </tbody>
-    </ResourceTable>
-</section>
+        </ResourceDetails>
+    </ResourcePanel>
+</div>
 
 @code {
     private const string NotReported = "Not reported";

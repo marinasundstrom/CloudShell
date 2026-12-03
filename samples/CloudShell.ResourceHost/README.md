@@ -128,7 +128,9 @@ only for this opt-in preview. Resources are labeled simulated.
 The Device Registry includes four in-memory devices with mixed presence, long names,
 and populated desired/reported twins. Preview device changes reset when the host restarts;
 no real device identity or service is contacted. Open `/resources/sample%3Adevices`
-and choose Devices to inspect them.
+and choose Devices to inspect them. Device detail panels use the shared bounded
+panel and property-row patterns; populated details and twins were checked at
+420px in both themes and at 2560px in light mode.
 
 The container app at `/resources/sample%3Acontainer-app` includes three linked replicas,
 a long image reference, revision identifier, container names, and a shared host label.

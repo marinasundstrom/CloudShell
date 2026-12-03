@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Unified Device Registry detail, twin, property, and claim sections with shared
+  panels and responsive property rows, retaining bounded widths and wrapping
+  action groups for narrow screens.
+
 - Allowed descriptive Environment values and Storage status columns to wrap
   instead of inheriting compact action-column styling. Extended opt-in design
   previews with long environment values and a linked simulated storage volume.
