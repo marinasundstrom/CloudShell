@@ -240,3 +240,7 @@ interactive rendering. Refresh preserves the previous snapshot, failures expose
 a sanitized retry message, and changing resource or metric filters clears the
 old scope and rejects late responses. Polling begins only after interactive
 rendering and stops on disposal.
+
+Usage uses a bounded 96rem workspace for both the shared page and resource views.
+Trend cards shrink to the available width, and filter layout responds to the
+workspace container rather than assuming a full browser-width page.

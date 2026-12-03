@@ -1,0 +1,47 @@
+.usage-workspace {
+    max-width: 96rem;
+    min-width: 0;
+    container-type: inline-size;
+}
+
+.usage-panel-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+}
+
+.usage-dashboard-toolbar {
+    flex-wrap: wrap;
+}
+
+.usage-dashboard-actions {
+    flex: 1 1 auto;
+    justify-content: flex-start;
+    min-width: 0;
+}
+
+.usage-filter {
+    min-width: 0;
+    flex: 1 1 13rem;
+    max-width: 22rem;
+}
+
+.usage-filter-select {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+}
+
+@container (max-width: 42rem) {
+    .usage-dashboard-toolbar {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .usage-filter {
+        max-width: none;
+    }
+
+    .usage-refresh-controls {
+        flex-wrap: wrap;
+        white-space: normal;
+    }
+}

@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Bounded Usage workspace width, removed its duplicate overview heading, and
+  made metric panels and filter controls adapt to their available container width.
+
 - Usage renders before fetching its snapshot, keeps results visible during
   refresh, and offers retry on failure. Filter changes invalidate older requests
   so late results cannot replace the selected resource or metric.

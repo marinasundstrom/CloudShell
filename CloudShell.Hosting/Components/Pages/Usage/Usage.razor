@@ -29,6 +29,7 @@
 }
 else
 {
+    <div class="usage-workspace">
     @if (ShowHeading)
     {
         <PageHeading Eyebrow="@L["Usage"].Value"
@@ -53,10 +54,13 @@ else
 
     <section class="@UsageDashboardCssClass">
         <div class="usage-dashboard-toolbar">
+            @if (!ShowHeading)
+            {
             <div class="usage-dashboard-title">
                 <h2>@(DashboardTitle ?? L["Usage overview"].Value)</h2>
                 <p>@(DashboardDescription ?? L["Retained resource usage samples from the active environment."].Value)</p>
             </div>
+            }
             <div class="usage-dashboard-actions">
                 @if (ShowResourceFilter)
                 {
@@ -305,6 +309,7 @@ else
                 }
             }
     </section>
+    </div>
 }
 
 @code {
