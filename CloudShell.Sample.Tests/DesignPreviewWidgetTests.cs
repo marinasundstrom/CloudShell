@@ -17,6 +17,15 @@ public sealed class DesignPreviewWidgetTests
         var broker = Assert.Single(resources, resource => resource.EffectiveTypeId == RabbitMQResourceTypeProvider.ResourceTypeId.ToString());
         var snapshot = await new DesignPreviewBrokerDashboardProvider().GetDashboardAsync(broker);
         Assert.True(snapshot.Succeeded);
+        var topology = await new DesignPreviewBrokerDashboardProvider().GetTopologyAsync(broker);
+        Assert.True(topology.Succeeded);
+        Assert.Equal(snapshot.Queues.Select(queue => queue.Name), topology.Queues.Select(queue => queue.Name));
+        Assert.Equal(4, topology.Exchanges.Count);
+        Assert.All(topology.Bindings, binding =>
+        {
+            Assert.Contains(topology.Exchanges, exchange => exchange.Name == binding.Source);
+            Assert.Contains(topology.Queues, queue => queue.Name == binding.Destination);
+        });
         Assert.Equal(6, snapshot.Queues.Count);
         Assert.Equal(30, snapshot.Throughput.Count);
         Assert.Equal(snapshot.Queues.Sum(queue => queue.Messages), snapshot.Totals.Messages);

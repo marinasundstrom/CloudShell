@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Improved RabbitMQ topology with a responsive summary, readable numeric counters,
+  and wrapped queue names and binding keys. The opt-in resource-host preview now
+  includes populated topology for repeatable wide/narrow and theme checks.
+
 - Improved Configuration Store and Secrets Vault editors with bounded form widths,
   pane-aware secret row wrapping, and distinct certificate record surfaces in
   both themes. Draft counts no longer imply that unsaved entries are stored.

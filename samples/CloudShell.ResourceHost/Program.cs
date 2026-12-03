@@ -62,7 +62,10 @@ builder.AddCloudShellControlPlane(controlPlane =>
 });
 
 if (builder.Configuration.GetValue<bool>("DesignPreview:Enabled"))
+{
     builder.Services.AddSingleton<IRabbitMQBrokerDashboardProvider, DesignPreviewBrokerDashboardProvider>();
+    builder.Services.AddSingleton<IRabbitMQBrokerTopologyProvider, DesignPreviewBrokerDashboardProvider>();
+}
 
 builder.AddCloudShellUi(ui =>
 {

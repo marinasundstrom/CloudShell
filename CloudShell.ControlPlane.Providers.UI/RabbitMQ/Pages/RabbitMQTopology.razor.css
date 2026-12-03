@@ -1,0 +1,27 @@
+.topology-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: .65rem;
+}
+
+/* Keep table columns readable on phones; wrap long keys rather than widening desktop tables. */
+.topology-section ::deep .resource-table {
+    min-width: 46rem;
+    table-layout: fixed;
+}
+
+.topology-section ::deep .resource-table th,
+.topology-section ::deep .resource-table td {
+    min-width: 0;
+    width: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.topology-section ::deep .resource-table th:first-child {
+    width: 25%;
+}
+
+.topology-section ::deep .resource-table td.numeric-value {
+    white-space: nowrap;
+}

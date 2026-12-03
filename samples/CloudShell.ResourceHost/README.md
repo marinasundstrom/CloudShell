@@ -121,7 +121,8 @@ SQL-server/database and broker/queue resources alongside the three services.
 The fixture includes two Resource Groups, a three-level parent/child hierarchy,
 long labels, and running/stopped/degraded/unknown states. SQL Server and RabbitMQ
 use the real built-in UI contributions. SQL Server has seven database resources;
-RabbitMQ has six deterministic queue-counter entries and thirty throughput samples.
+RabbitMQ has six deterministic queue-counter entries, thirty throughput samples,
+and matching topology with four exchanges and six bindings, including long routing keys.
 The extra SQL/RabbitMQ provider UI and the simulated dashboard provider are enabled
 only for this opt-in preview. Resources are labeled simulated.
 

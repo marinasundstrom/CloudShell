@@ -4,7 +4,7 @@ using CloudShell.ControlPlane.Providers;
 namespace CloudShell.ResourceHost;
 
 /// <summary>Deterministic UI fixture, registered only with DesignPreview:Enabled.</summary>
-public sealed class DesignPreviewBrokerDashboardProvider : IRabbitMQBrokerDashboardProvider
+public sealed class DesignPreviewBrokerDashboardProvider : IRabbitMQBrokerDashboardProvider, IRabbitMQBrokerTopologyProvider
 {
     public Task<RabbitMQBrokerDashboardResult> GetDashboardAsync(Resource resource, CancellationToken cancellationToken = default)
     {
@@ -25,5 +25,24 @@ public sealed class DesignPreviewBrokerDashboardProvider : IRabbitMQBrokerDashbo
             new(queues.Length, 4, 8, 16, queues.Sum(q => q.Consumers), queues.Sum(q => q.Messages),
                 queues.Sum(q => q.MessagesReady), queues.Sum(q => q.MessagesUnacknowledged), 350, 320, 318),
             throughput, queues, now));
+    }
+    public async Task<RabbitMQBrokerTopologyResult> GetTopologyAsync(Resource resource, CancellationToken cancellationToken = default)
+    {
+        var dashboard = await GetDashboardAsync(resource, cancellationToken);
+        var queues = dashboard.Queues.Select(queue => new RabbitMQQueueInfo(
+            queue.Name, queue.VirtualHost, true, false, false, queue.State,
+            checked((int?)queue.Messages), queue.Consumers, "quorum")).ToArray();
+        RabbitMQExchangeInfo[] exchanges =
+        [
+            new("", "/", "direct", true, false, false),
+            new("orders.events.international.fulfillment", "/", "topic", true, false, false),
+            new("notifications", "/", "fanout", true, false, false),
+            new("audit", "/", "headers", true, false, false)
+        ];
+        var bindings = queues.Select(queue => new RabbitMQBindingInfo(
+            "orders.events.international.fulfillment", "/", queue.Name, "queue",
+            $"region.europe.fulfillment.priority.{queue.Name}",
+            $"region.europe.fulfillment.priority.{queue.Name}~preview")).ToArray();
+        return new("/", queues, exchanges, bindings, dashboard.ObservedAt);
     }
 }

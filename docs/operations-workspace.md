@@ -325,3 +325,10 @@ Configuration Store values and Secrets Vault secret/certificate editors use a
 and one column on small screens; this follows the pane width, including space
 occupied by resource navigation. Certificate records have individual inset
 surfaces to keep fields and commands associated with the correct record.
+
+RabbitMQ topology uses a responsive summary grid and bounded tables. Queue names,
+source exchanges, routing keys, and binding properties wrap within columns;
+numeric counts use the current culture's digit grouping. Dense topology tables
+retain readable column widths and scroll inside their panel on small screens.
+The resource-host design preview supplies matching dashboard and topology data
+for UI verification without connecting to a broker.

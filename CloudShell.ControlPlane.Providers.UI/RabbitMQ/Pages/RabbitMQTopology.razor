@@ -1,3 +1,5 @@
+<ProviderStyles />
+
 @using System.Globalization
 @inject IResourceManager ResourceManager
 @inject IRabbitMQBrokerTopologyProvider TopologyProvider
@@ -39,14 +41,14 @@ else
     }
     else
     {
-        <section class="blade-section">
+        <section class="blade-section topology-section">
             <div class="blade-section-header">
                 <div>
                     <h3>Virtual host summary</h3>
                     <p>Observed broker-native topology for @FormatVirtualHost(Topology?.VirtualHost).</p>
                 </div>
             </div>
-            <div class="generated-list">
+            <div class="generated-list topology-summary">
                 <div>
                     <strong>Queues</strong>
                     <span>@FormatNumber(Topology?.Queues.Count)</span>
@@ -66,7 +68,7 @@ else
             </div>
         </section>
 
-        <section class="blade-section">
+        <section class="blade-section topology-section">
             <div class="blade-section-header">
                 <div>
                     <h3>Queues</h3>
@@ -78,7 +80,7 @@ else
                 <ResourceTable AriaLabel="RabbitMQ queues">
                     <thead>
                         <tr>
-                            <th>Name</th>
+                            <th class="text-cell">Name</th>
                             <th>Type</th>
                             <th>State</th>
                             <th>Messages</th>
@@ -92,7 +94,7 @@ else
                         @foreach (var queue in Topology.Queues)
                         {
                             <tr>
-                                <td>
+                                <td class="text-cell">
                                     <ResourceTableIdentity IconName="queue"
                                                            IconTitle="Queue"
                                                            Title="@FormatName(queue.Name)"
@@ -100,8 +102,8 @@ else
                                 </td>
                                 <td>@FormatQueueType(queue.Type)</td>
                                 <td>@FormatQueueState(queue.State)</td>
-                                <td>@FormatNumber(queue.Messages)</td>
-                                <td>@FormatNumber(queue.Consumers)</td>
+                                <td class="numeric-value">@FormatNumber(queue.Messages)</td>
+                                <td class="numeric-value">@FormatNumber(queue.Consumers)</td>
                                 <td>@FormatBoolean(queue.Durable)</td>
                                 <td>@FormatBoolean(queue.AutoDelete)</td>
                                 <td>@FormatBoolean(queue.Exclusive)</td>
@@ -117,7 +119,7 @@ else
             }
         </section>
 
-        <section class="blade-section">
+        <section class="blade-section topology-section">
             <div class="blade-section-header">
                 <div>
                     <h3>Exchanges</h3>
@@ -129,7 +131,7 @@ else
                 <ResourceTable AriaLabel="RabbitMQ exchanges">
                     <thead>
                         <tr>
-                            <th>Name</th>
+                            <th class="text-cell">Name</th>
                             <th>Type</th>
                             <th>Durable</th>
                             <th>Auto delete</th>
@@ -141,7 +143,7 @@ else
                         @foreach (var exchange in Topology.Exchanges)
                         {
                             <tr>
-                                <td>
+                                <td class="text-cell">
                                     <ResourceTableIdentity IconName="queue"
                                                            IconTitle="Exchange"
                                                            Title="@FormatName(exchange.Name)"
@@ -164,7 +166,7 @@ else
             }
         </section>
 
-        <section class="blade-section">
+        <section class="blade-section topology-section">
             <div class="blade-section-header">
                 <div>
                     <h3>Bindings</h3>
@@ -176,29 +178,28 @@ else
                 <ResourceTable AriaLabel="RabbitMQ bindings">
                     <thead>
                         <tr>
-                            <th>Source exchange</th>
+                            <th class="text-cell">Source exchange</th>
                             <th>Destination</th>
                             <th>Destination type</th>
-                            <th>Routing key</th>
+                            <th class="text-cell">Routing key</th>
                             <th>Virtual host</th>
-                            <th>Properties key</th>
+                            <th class="text-cell">Properties key</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var binding in Topology.Bindings)
                         {
                             <tr>
-                                <td>@FormatName(binding.Source)</td>
-                                <td>
+                                <td class="text-cell">@FormatName(binding.Source)</td>
+                                <td class="text-cell">
                                     <ResourceTableIdentity IconName="queue"
                                                            IconTitle="Binding destination"
-                                                           Title="@FormatName(binding.Destination)"
-                                                           Summary="@FormatDestinationSummary(binding)" />
+                                                           Title="@FormatName(binding.Destination)" />
                                 </td>
                                 <td>@FormatDestinationType(binding.DestinationType)</td>
-                                <td>@FormatRoutingKey(binding.RoutingKey)</td>
+                                <td class="text-cell">@FormatRoutingKey(binding.RoutingKey)</td>
                                 <td>@FormatVirtualHost(binding.VirtualHost)</td>
-                                <td>@FormatNullable(binding.PropertiesKey)</td>
+                                <td class="text-cell">@FormatNullable(binding.PropertiesKey)</td>
                             </tr>
                         }
                     </tbody>
@@ -340,7 +341,7 @@ else
         };
 
     private static string FormatNumber(int? value) =>
-        value?.ToString(CultureInfo.InvariantCulture) ?? "Not reported";
+        value?.ToString("N0", CultureInfo.CurrentCulture) ?? "Not reported";
 
     private static string FormatBoolean(bool value) =>
         value ? "Yes" : "No";
@@ -348,8 +349,4 @@ else
     private static string FormatTimestamp(DateTimeOffset? value) =>
         value?.ToLocalTime().ToString("g", CultureInfo.CurrentCulture) ?? "Not reported";
 
-    private static string FormatDestinationSummary(RabbitMQBindingInfo binding) =>
-        string.IsNullOrWhiteSpace(binding.RoutingKey)
-            ? FormatDestinationType(binding.DestinationType)
-            : $"{FormatDestinationType(binding.DestinationType)} via {binding.RoutingKey}";
 }
