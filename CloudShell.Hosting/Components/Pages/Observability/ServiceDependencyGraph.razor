@@ -67,6 +67,24 @@ else
     </ResourceActivityHeader>
 }
 
+<div class="heading-actions service-map-observation-controls">
+    <FluentCheckbox @bind-Value="AutoRefresh">@L["Auto refresh"]</FluentCheckbox>
+    @if (ObservedAt is { } observedAt)
+    {
+        <span class="muted">@L["Last 5 minutes"] · @L["Updated {0}", observedAt.ToLocalTime().ToString("T")]</span>
+    }
+</div>
+@if (HasLoaded && GraphMode != GraphModeDeclarations)
+{
+    <p class="muted">@L["Observed calls/s are derived from received traces. Sampling or missing spans can undercount actual traffic."]</p>
+    @if (ReachedSpanLimit)
+    {
+        <ResourceCallout Severity="ResourceSignalSeverity.Warning" Title="@L["Trace limit reached"].Value">
+            <p>@L["Only the latest 1,000 spans are included. Traffic rates and connections may be incomplete."]</p>
+        </ResourceCallout>
+    }
+}
+
 @if (LoadFailed)
 {
     <ResourceCallout Severity="ResourceSignalSeverity.Warning" Title="@L["Service graph could not be loaded"].Value">
@@ -133,10 +151,15 @@ else
                         @foreach (var edge in layout.Edges)
                         {
                             <g class="dependency-map-svg-edge @(edge.Edge.HasTrace ? "has-trace" : null) @(edge.Edge.ErrorSpanCount > 0 ? "has-errors" : null)">
-                                <line x1="@FormatNumber(edge.X1)"
+                                <title>@FormatEdgeLabel(edge.Edge)</title>
+                                <line style="@GetEdgeFlowStyle(edge.Edge)" x1="@FormatNumber(edge.X1)"
                                       y1="@FormatNumber(edge.Y1)"
                                       x2="@FormatNumber(edge.X2)"
                                       y2="@FormatNumber(edge.Y2)"></line>
+                                @if (edge.Edge.HasTrace)
+                                {
+                                    <g><text class="dependency-map-rate" x="@FormatNumber((edge.X1 + edge.X2) / 2)" y="@FormatNumber((edge.Y1 + edge.Y2) / 2 - 9)" text-anchor="middle">@FormatObservedRate(edge.Edge)</text></g>
+                                }
                                 @foreach (var marker in edge.Markers)
                                 {
                                     <circle class="@marker.ClassName"
@@ -227,12 +250,27 @@ else
     private bool HasLoaded { get; set; }
     private bool LoadFailed { get; set; }
     private bool disposed;
+    private bool AutoRefresh { get; set; } = true;
+    private DateTimeOffset? ObservedAt { get; set; }
+    private bool ReachedSpanLimit { get; set; }
+    private System.Threading.Timer? refreshTimer;
+    private static readonly TimeSpan ObservationWindow = TimeSpan.FromMinutes(5);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
         await RefreshAsync();
-        if (!disposed) StateHasChanged();
+        if (disposed) return;
+        StateHasChanged();
+        refreshTimer = new System.Threading.Timer(_ =>
+        {
+            if (!disposed) _ = InvokeAsync(async () =>
+            {
+                if (disposed || !AutoRefresh || IsLoading) return;
+                await RefreshAsync();
+                if (!disposed) StateHasChanged();
+            });
+        }, null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
     }
 
     private async Task RefreshAsync()
@@ -250,7 +288,10 @@ else
 
             DisplaySelection = selection;
             Resources = ResourceCollectionProjection.DistinctById(resourcesTask.Result);
-            Spans = spansTask.Result;
+            var observedAt = DateTimeOffset.UtcNow;
+            Spans = SelectWindowSpans(spansTask.Result, observedAt);
+            ObservedAt = observedAt;
+            ReachedSpanLimit = spansTask.Result.Count >= 1000;
             HasLoaded = true;
         }
         catch
@@ -263,7 +304,23 @@ else
         }
     }
 
-    public void Dispose() => disposed = true;
+    public void Dispose()
+    {
+        disposed = true;
+        refreshTimer?.Dispose();
+    }
+
+    private static IReadOnlyList<TraceSpan> SelectWindowSpans(IReadOnlyList<TraceSpan> spans, DateTimeOffset observedAt) =>
+        spans.Where(span => span.StartTime >= observedAt - ObservationWindow && span.StartTime <= observedAt)
+            .GroupBy(span => (span.TraceId, span.SpanId))
+            .Select(group => group.First()).ToArray();
+
+    private string FormatObservedRate(DependencyEdge edge) =>
+        L["{0} observed calls/s", (edge.TraceSpanCount / ObservationWindow.TotalSeconds).ToString("0.###", CultureInfo.CurrentCulture)].Value;
+
+    private static string GetEdgeFlowStyle(DependencyEdge edge) => edge.HasTrace
+        ? $"stroke-width:{FormatNumber(Math.Clamp(1.5 + Math.Log10(1 + edge.TraceSpanCount), 1.5, 5))}"
+        : string.Empty;
 
     private void SelectGraphMode(ChangeEventArgs args)
     {
@@ -408,8 +465,8 @@ else
             : L["no latency"].Value;
 
         return edge.ErrorSpanCount == 0
-            ? L["{0} span(s) / {1}", edge.TraceSpanCount, latency].Value
-            : L["{0} span(s) / {1} error(s) / {2}", edge.TraceSpanCount, edge.ErrorSpanCount, latency].Value;
+            ? $"{FormatObservedRate(edge)} · {latency}"
+            : $"{FormatObservedRate(edge)} · {L["{0} error(s)", edge.ErrorSpanCount]} · {latency}";
     }
 
     private string FormatEdgeLabel(DependencyEdge edge) =>

@@ -51,6 +51,25 @@ public sealed class ServiceMapObservationTests
         Assert.Empty(Items(graph, "Edges"));
     }
 
+    [Fact]
+    public void ObservationWindowExcludesOldAndFutureSpansAndDeduplicatesWithinTraces()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var current = Span("current", null, "api", "API") with { StartTime = now.AddSeconds(-20) };
+        var boundary = current with { SpanId = "boundary", StartTime = now.AddMinutes(-5) };
+        var old = current with { SpanId = "old", StartTime = now.AddMinutes(-6) };
+        var future = current with { SpanId = "future", StartTime = now.AddSeconds(1) };
+        var otherTrace = current with { TraceId = "other" };
+        var result = (IReadOnlyList<TraceSpan>)typeof(ServiceDependencyGraph)
+            .GetMethod("SelectWindowSpans", BindingFlags.NonPublic | BindingFlags.Static)!
+            .Invoke(null, new object[] { new[] { current, current, boundary, old, future, otherTrace }, now })!;
+        Assert.Equal(3, result.Count);
+        Assert.Contains(boundary, result);
+        Assert.Contains(otherTrace, result);
+        Assert.DoesNotContain(old, result);
+        Assert.DoesNotContain(future, result);
+    }
+
     private static TraceSpan Span(string id, string? parent, string resource, string service) =>
         new("trace", id, parent, "Operation", resource, service, "Server", "Ok", DateTimeOffset.UtcNow, TimeSpan.FromMilliseconds(20));
 

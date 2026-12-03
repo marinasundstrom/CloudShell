@@ -5943,3 +5943,22 @@ input.application-package-file::file-selector-button:hover,
     overflow-wrap: anywhere;
     font-variant-numeric: tabular-nums;
 }
+
+.service-map-observation-controls {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: .75rem;
+}
+
+.dependency-map-rate {
+    fill: var(--cloudshell-text);
+    font-size: 11px;
+    paint-order: stroke;
+    stroke: var(--cloudshell-panel-background, var(--neutral-layer-1));
+    stroke-width: 4px;
+    stroke-linejoin: round;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dependency-map-svg-edge.has-trace line { animation: none; }
+}

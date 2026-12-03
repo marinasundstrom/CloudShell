@@ -203,9 +203,11 @@ through the [follow-up proposal](proposals/core/operations-workspace.md).
 Continue the Telemetry service map as a view of detected services and directional
 traffic from OpenTelemetry, including services outside resource inventory.
 Standalone service discovery and connection identity/count corrections are in
-place. Next: rolling observation windows, automatic refresh, honest sampled or
-bounded throughput indicators, error/latency emphasis, and a readable responsive
-map. Keep declared resource topology distinct from observed traffic. See
+place. The map now has a five-minute window, automatic refresh/pause, observed
+calls/s, and error/latency details with an explicit span-cap warning. Next:
+external-service visibility through the Control Plane, remote-peer/messaging
+inference, and scalable server-side window aggregation. Populated layout, rate,
+and pause checks have passed. Keep declared resource topology distinct from observed traffic. See
 [observability](observability.md#observed-service-discovery).
 
 ## Authoritative Milestones

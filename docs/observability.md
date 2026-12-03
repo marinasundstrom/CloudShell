@@ -245,9 +245,23 @@ identity uses the reported service name, falling back to resource identity when
 unnamed. Parent/child connections compare that resolved identity, and duplicate
 span IDs within a trace count only once toward a connection.
 
-The current map shows retained trace observations. A rolling traffic window,
-automatic refresh, throughput labels, and directional activity visualization are
-remaining work; retained span counts must not be presented as live request rates.
+The map uses a five-minute observation window and refreshes every five seconds,
+with an Auto refresh toggle for inspection. Each edge shows received cross-service
+calls per second over that fixed window, with average duration and error counts
+in its details. Line weight emphasizes busier connections; directional animation
+respects reduced-motion preferences. These are observed trace rates, not measured
+unsampled request totals. The shell reads at most 1,000 recent spans and displays
+a warning when that limit is reached. Sampling, missing parent spans, and the
+query cap can omit connections and undercount traffic. Span IDs are deduplicated
+within each trace before calculating the window. Failed refreshes retain both
+the prior snapshot and its observation timestamp.
+
+Populated checks verified a 90-call connection at 0.3 observed calls/s, pause,
+and bounded wide/narrow layouts in both color schemes. Remaining work includes
+richer messaging/remote-peer inference, server-side window aggregation beyond
+the span cap, and the Control Plane visibility path for traces whose service has
+no registered resource: a live ingest check did not return that external service,
+even though the map projection preserves it when supplied.
 
 ## Monitoring And Usage
 

@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Service map adds a five-minute traffic window, automatic refresh/pause, observed
+  calls/s on directional connections, and busier-path emphasis. Sampling and
+  the 1,000-span query cap are explicitly disclosed.
+
 - Service map retains standalone observed services, resolves unnamed service
   connections by resource identity, and avoids duplicate child-span edge counts.
 
