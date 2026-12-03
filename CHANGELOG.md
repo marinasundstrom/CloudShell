@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Unified Devices and SQL Server database inventories with shared panel headers
+  and empty states. Long resource identity links now wrap within table columns
+  rather than pushing neighboring values out of view.
+
 - Coordinated settings and notification flyouts in desktop and mobile headers:
   opening one dismisses the other, both dismiss on navigation or outside click,
   and explicit close retains trigger focus.

@@ -49,6 +49,10 @@ When a view is already hosted inside a shell panel (such as Configuration), use
 heading, description, and action layout without nesting another background,
 border, shadow, or padding. Standalone operational panes use the default surface.
 
+Use `ResourceTableIdentity` for linked resource names in inventories. It allows
+long FluentAnchor text to wrap within its column; dense tables keep their local
+scroll region rather than stretching the page on small screens.
+
 `ResourcePanel` owns light/dark surfaces, padding, heading spacing, wrapping action
 layout, and the standard tab width limit. Adjacent panels receive consistent
 spacing. Use it at the tab's top level; a dashboard widget is already framed by

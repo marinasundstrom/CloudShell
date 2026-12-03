@@ -17,13 +17,8 @@ else
 {
     @if (SelectedDevice is null)
     {
-        <section class="blade-section device-inventory">
-            <div class="blade-section-header">
-                <div>
-                    <h3>Devices</h3>
-                    <p>@GetDeviceSummary()</p>
-                </div>
-            </div>
+        <div class="device-inventory">
+        <ResourcePanel Title="Devices" Description="@(Devices.Count > 0 ? GetDeviceSummary() : null)">
 
             @if (Devices.Count == 0)
             {
@@ -81,7 +76,8 @@ else
                     </tbody>
                 </ResourceTable>
             }
-        </section>
+        </ResourcePanel>
+        </div>
     }
     else
     {
