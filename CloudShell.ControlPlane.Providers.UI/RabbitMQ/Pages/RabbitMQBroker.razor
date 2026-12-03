@@ -13,12 +13,8 @@ else if (!BuiltInProviderResourceUiTypes.IsRabbitMQ(Broker.EffectiveTypeId))
 }
 else
 {
-    <section class="blade-section">
-        <div class="blade-section-header">
-            <div>
-                <h3>Broker</h3>
-                <p>@GetBrokerSummary()</p>
-            </div>
+    <ResourcePanel Title="Broker" Description="RabbitMQ broker service managed by CloudShell.">
+        <Actions>
             @if (!string.IsNullOrWhiteSpace(ManagementAddress) && EndpointLink.CanLink(ManagementAddress))
             {
                 <FluentAnchor Appearance="Appearance.Neutral"
@@ -29,30 +25,26 @@ else
                     Open management UI
                 </FluentAnchor>
             }
-        </div>
-        <dl class="detail-list">
-            <dt>State</dt>
-            <dd>@FormatState(Broker.State)</dd>
-            <dt>Version</dt>
-            <dd>@GetVersion()</dd>
-            <dt>AMQP endpoint</dt>
-            <dd>@FormatEndpoint("amqp")</dd>
-            <dt>Management endpoint</dt>
-            <dd>
-                <EndpointLink Address="@ManagementAddress"
-                              Text="@FormatEndpoint("management")"
-                              EmptyText="Not mapped" />
-            </dd>
-        </dl>
-    </section>
+        </Actions>
+        <ChildContent>
+            <ResourceDetails>
+                <dt>State</dt>
+                <dd>@FormatState(Broker.State)</dd>
+                <dt>Version</dt>
+                <dd>@GetVersion()</dd>
+                <dt>AMQP endpoint</dt>
+                <dd>@FormatEndpoint("amqp")</dd>
+                <dt>Management endpoint</dt>
+                <dd>
+                    <EndpointLink Address="@ManagementAddress"
+                                  Text="@FormatEndpoint("management")"
+                                  EmptyText="Not mapped" />
+                </dd>
+            </ResourceDetails>
+        </ChildContent>
+    </ResourcePanel>
 
-    <section class="blade-section">
-        <div class="blade-section-header">
-            <div>
-                <h3>Endpoint contracts</h3>
-                <p>@GetEndpointSummary()</p>
-            </div>
-        </div>
+    <ResourcePanel Title="Endpoint contracts" Description="@GetEndpointSummary()">
         @if (EndpointRows.Count == 0)
         {
             <EmptyState Title="No endpoints"
@@ -87,30 +79,18 @@ else
                 </tbody>
             </ResourceTable>
         }
-    </section>
+    </ResourcePanel>
 
-    <section class="blade-section">
-        <div class="blade-section-header">
-            <div>
-                <h3>CloudShell management</h3>
-                <p>CloudShell manages lifecycle, endpoints, storage attachment, and access reconciliation.</p>
-            </div>
-        </div>
-        <div class="generated-list">
-            <div>
-                <strong>Broker-native management</strong>
-                <span>@GetManagementUiStatus()</span>
-            </div>
-            <div>
-                <strong>Access reconciliation</strong>
-                <span>@GetReconcileAccessStatus()</span>
-            </div>
-            <div>
-                <strong>Credentials</strong>
-                <span>Broker administrator credentials are hidden. Use CloudShell grants and reconcile access to create broker-native users and virtual-host permissions.</span>
-            </div>
-        </div>
-    </section>
+    <ResourcePanel Title="CloudShell management" Description="Lifecycle, endpoints, storage attachment, and access reconciliation.">
+        <ResourceDetails>
+            <dt>Broker-native management</dt>
+            <dd>@GetManagementUiStatus()</dd>
+            <dt>Access reconciliation</dt>
+            <dd>@GetReconcileAccessStatus()</dd>
+            <dt>Credentials</dt>
+            <dd>Broker administrator credentials are hidden. Use CloudShell grants and reconcile access to create broker-native users and virtual-host permissions.</dd>
+        </ResourceDetails>
+    </ResourcePanel>
 }
 
 @code {
@@ -140,12 +120,6 @@ else
                     FormatExposure(endpoint.Exposure),
                     Broker.GetResolvedEndpointAddress(endpoint)))
                 .ToArray();
-    }
-
-    private string GetBrokerSummary()
-    {
-        var state = FormatState(Broker?.State);
-        return $"RabbitMQ broker service managed by CloudShell. Current state: {state}.";
     }
 
     private string GetEndpointSummary()

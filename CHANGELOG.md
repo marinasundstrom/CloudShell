@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Aligned RabbitMQ Broker details, endpoint contracts, and management guidance
+  with shared resource panels and responsive property rows; removed repeated
+  state text from the summary.
+
 - Aligned container app scaling, routing, and replica panels with the shared
   resource-panel pattern. Added `ResourceDetails` for responsive label/value
   summaries, used by scaling and monitoring and available to UI extensions.
