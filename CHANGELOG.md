@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Hardened resource health loading against navigation races. Refresh failures
+  retain the last results with a safe retry message, and automatic polling
+  starts only after interactive rendering.
+
 - Redesigned health views around a searchable, status-filtered resource list and
   shared expandable check summaries. Failures appear first; endpoint, timing,
   scope observations, and polling history remain available on demand. Added

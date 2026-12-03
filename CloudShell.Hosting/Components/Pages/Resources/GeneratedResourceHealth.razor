@@ -27,6 +27,9 @@
     private bool IsCheckingHealth { get; set; }
     private bool IsLoading { get; set; }
     private bool IsDisposed { get; set; }
+    private string? LoadedResourceId;
+    private long LoadVersion;
+    private bool LoadFailed;
     private bool AutoRefresh { get; set; } = true;
     private System.Threading.Timer? RefreshTimer { get; set; }
     private static readonly ResourceViewId RuntimeScopeDetailsViewId =
@@ -36,76 +39,88 @@
         Resource?.ResourceHealthChecks.Count > 0 ||
         ResourceType?.ResourceProbeOptions.SupportsHealthChecks == true;
 
-    protected override void OnInitialized()
+    protected override Task OnAfterRenderAsync(bool firstRender)
     {
-        RefreshTimer = new System.Threading.Timer(
-            _ =>
-            {
-                if (!IsDisposed && AutoRefresh)
+        if (firstRender)
+        {
+            RefreshTimer = new System.Threading.Timer(
+                _ =>
                 {
-                    _ = InvokeAsync(LoadHealthAsync);
-                }
-            },
-            null,
-            GetHealthCheckInterval(),
-            GetHealthCheckInterval());
+                    if (!IsDisposed && AutoRefresh)
+                    {
+                        _ = InvokeAsync(async () =>
+                        {
+                            await LoadHealthAsync();
+                            if (!IsDisposed) StateHasChanged();
+                        });
+                    }
+                }, null, GetHealthCheckInterval(), GetHealthCheckInterval());
+        }
+
+        return Task.CompletedTask;
     }
 
     protected override Task OnParametersSetAsync() => LoadHealthAsync();
 
-    private async Task LoadHealthAsync()
+    private Task LoadHealthAsync() => LoadHealthAsync(false);
+
+    private Task RefreshHealthAsync() => LoadHealthAsync(true);
+
+    private async Task LoadHealthAsync(bool refresh)
     {
-        if (string.IsNullOrWhiteSpace(ResourceId) || IsLoading || IsDisposed)
-        {
-            if (string.IsNullOrWhiteSpace(ResourceId))
-            {
-                Resource = null;
-                Summary = null;
-                Snapshots = [];
-            }
+        if (IsDisposed) return;
 
-            return;
-        }
-
-        IsLoading = true;
-        try
+        var resourceId = ResourceId;
+        if (!string.Equals(LoadedResourceId, resourceId, StringComparison.Ordinal))
         {
-            Resource = await ResourceManager.GetResourceAsync(ResourceId);
-            Summary = await HealthChecks.GetResourceHealthAsync(ResourceId);
-            Snapshots = await HealthChecks.ListResourceHealthSnapshotsAsync(ResourceId, 20);
-        }
-        finally
-        {
+            ++LoadVersion;
+            LoadedResourceId = resourceId;
+            Resource = null;
+            Summary = null;
+            Snapshots = [];
+            LoadFailed = false;
             IsLoading = false;
-            if (!IsDisposed)
-            {
-                await InvokeAsync(StateHasChanged);
-            }
-        }
-    }
-
-    private async Task RefreshHealthAsync()
-    {
-        if (string.IsNullOrWhiteSpace(ResourceId) || IsDisposed)
-        {
-            return;
+            IsCheckingHealth = false;
         }
 
-        IsCheckingHealth = true;
+        if (string.IsNullOrWhiteSpace(resourceId) || IsLoading) return;
+
+        var version = ++LoadVersion;
+        IsLoading = true;
+        IsCheckingHealth = refresh;
+        LoadFailed = false;
         try
         {
-            Summary = await HealthChecks.RefreshResourceHealthAsync(ResourceId);
-            Snapshots = await HealthChecks.ListResourceHealthSnapshotsAsync(ResourceId, 20);
+            var resource = await ResourceManager.GetResourceAsync(resourceId);
+            var summary = refresh
+                ? await HealthChecks.RefreshResourceHealthAsync(resourceId)
+                : await HealthChecks.GetResourceHealthAsync(resourceId);
+            var snapshots = await HealthChecks.ListResourceHealthSnapshotsAsync(resourceId, 20);
+            if (IsDisposed || version != LoadVersion) return;
+
+            Resource = resource;
+            Summary = summary;
+            Snapshots = snapshots;
+        }
+        catch (Exception)
+        {
+            // Provider failures must not disclose connection details or remove the last result.
+            if (!IsDisposed && version == LoadVersion) LoadFailed = true;
         }
         finally
         {
-            IsCheckingHealth = false;
+            if (version == LoadVersion)
+            {
+                IsLoading = false;
+                IsCheckingHealth = false;
+            }
         }
     }
 
     public void Dispose()
     {
         IsDisposed = true;
+        ++LoadVersion;
         RefreshTimer?.Dispose();
     }
 
@@ -147,17 +162,25 @@
             </Actions>
         </ResourceActivityHeader>
 
+        @if (LoadFailed)
+        {
+            <ResourceCallout Severity="ResourceSignalSeverity.Warning" Title="@L["Health checks could not be loaded"].Value">
+                <p>@L["Try again. Any previous results shown below may be out of date."]</p>
+                <FluentButton OnClick="RefreshHealthAsync" Disabled="IsLoading">@L["Retry"]</FluentButton>
+            </ResourceCallout>
+        }
+
         @if (Resource is null && IsLoading)
         {
             <div role="status">@L["Loading health checks…"]</div>
         }
-        else if (Resource is null)
+        else if (Resource is null && !LoadFailed)
         {
             <EmptyState Title="@L["Resource unavailable"].Value"
                         Message="@L["The resource could not be loaded."].Value"
                         Compact="true" />
         }
-        else if (Resource.ResourceHealthChecks.Count == 0 && Summary?.Checks.Count is not > 0)
+        else if (Resource is not null && Resource.ResourceHealthChecks.Count == 0 && Summary?.Checks.Count is not > 0)
         {
             <ResourceCallout Severity="@(SupportsHealthChecks ? ResourceSignalSeverity.Info : ResourceSignalSeverity.Warning)"
                              Title="@GetNoHealthChecksTitle()">
@@ -168,7 +191,7 @@
                 }
             </ResourceCallout>
         }
-        else
+        else if (Resource is not null)
         {
             <div class="resource-activity-groups" aria-label="@L["Health summary"]">
                 <span class="resource-activity-group">

@@ -233,6 +233,12 @@ scope observations. Missing results are shown as **Not checked**, never healthy.
 Polling history is available in a separate expandable section. These components
 only present manager-owned observations; they do not execute probes themselves.
 
+Resource health loading captures the resource identity for the entire request and
+ignores late responses after navigation. Refresh failures keep the last successful
+results visible with an out-of-date warning and retry action; provider exception
+details are not displayed. Automatic polling begins after interactive rendering
+and stops when the view is disposed.
+
 ## Permissions
 
 Observability reads are controlled separately from general resource reads.
