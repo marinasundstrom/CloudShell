@@ -212,7 +212,7 @@ else
 
                     <GraphControls SelectorPrefix="service-map" />
                     <div class="dependency-map-legend" aria-label="@L["Graph legend"]">
-                        <span><i class="success"></i>@L["Telemetry active"]</span>
+                        <span><i class="success"></i>@L["Traces observed"]</span>
                         <span><i class="error"></i>@L["Error spans"]</span>
                         <span><i class="topology"></i>@L["Topology overlay"]</span>
                     </div>
@@ -984,7 +984,7 @@ else
 
         if (spans.Count > 0)
         {
-            return new NodeStatus("Telemetry active", "success");
+            return new NodeStatus("Traces observed", "info");
         }
 
         return new NodeStatus(GetResourceStatusLabel(resource), GetResourceStatusKind(resource));

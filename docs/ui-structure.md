@@ -322,3 +322,8 @@ and `/observability/dependencies` links remain supported and select Dependencies
 initially; both retain trace-read authorization. Embedded graph views can opt into
 this navigation with `ShowWorkspaceTabs`, while existing single-view embeds remain
 unchanged.
+
+Service cards use an informational “Traces observed” cue rather than treating
+received traces as proof of health or current activity. Errors remain a separate
+cue. Hovering or keyboard-focusing a map card emphasizes its connected paths and
+neighboring services; unrelated nodes and paths fade until focus/hover leaves.

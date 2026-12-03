@@ -5963,3 +5963,11 @@ input.application-package-file::file-selector-button:hover,
 }
 .dependency-map-svg-edge.is-idle circle,
 .dependency-map-svg-edge.is-stale circle { display: none; }
+
+.graph-node-card.info .graph-node-card-status { fill: var(--cloudshell-accent); }
+.dependency-map-visual .graph-node-card:focus-visible .resource-graph-node-card {
+    stroke: var(--cloudshell-accent);
+    stroke-width: 3;
+}
+.dependency-map-visual .graph-node-card.is-muted,
+.dependency-map-visual .dependency-map-svg-edge.is-muted { opacity: .2; }

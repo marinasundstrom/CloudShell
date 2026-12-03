@@ -140,6 +140,14 @@ public sealed class ServiceMapObservationTests
         Assert.Equal(3, Value(paths[^1], "TraceSpanCount"));
     }
 
+    [Fact]
+    public void ObservedTraceDoesNotClaimServiceHealthOrCurrentActivity()
+    {
+        var node = Assert.Single(Items(Build(Span("root", null, "external", "External API")), "Nodes"));
+        Assert.Equal("Traces observed", Value(node, "StatusLabel"));
+        Assert.Equal("info", Value(node, "StatusKind"));
+    }
+
     private static TraceSpan Span(string id, string? parent, string resource, string service) =>
         new("trace", id, parent, "Operation", resource, service, "Server", "Ok", DateTimeOffset.UtcNow, TimeSpan.FromMilliseconds(20));
 

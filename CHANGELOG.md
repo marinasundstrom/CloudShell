@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Service-map cards distinguish observed traces from health/activity and highlight
+  neighboring services and connections on hover or keyboard focus.
+
 - Telemetry Service map combines Map and Dependencies tabs with shared data and
   filters. Existing dependency URLs still select the full list directly.
 

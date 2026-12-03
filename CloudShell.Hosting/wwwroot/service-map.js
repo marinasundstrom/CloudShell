@@ -6,6 +6,7 @@ export function createServiceMap(element) {
     let svg, stage, canvas, zoom, simulation, resizeObserver;
     let structure = "";
     let manual = false;
+    let hoveredId = null, focusedId = null;
     const handlers = [];
 
     function links() {
@@ -25,6 +26,24 @@ export function createServiceMap(element) {
             edge.select('.dependency-map-rate').attr('x', (x1 + x2) / 2).attr('y', (y1 + y2) / 2 - 9);
 
         });
+    }
+
+    function highlight() {
+        if (!stage) return;
+        const selected = focusedId || hoveredId;
+        const related = new Set(selected ? [selected] : []);
+        stage.selectAll('.dependency-map-svg-edge').each(function () {
+            const connected = !selected || this.dataset.source === selected || this.dataset.target === selected;
+            d3.select(this).classed('is-muted', !connected);
+            if (selected && connected) { related.add(this.dataset.source); related.add(this.dataset.target); }
+        });
+        stage.selectAll('[data-node-id]').classed('is-muted', function () {
+            return !!selected && !related.has(this.dataset.nodeId);
+        });
+    }
+
+    function eventNode(event) {
+        return event.target.closest?.('[data-node-id]') || event.target.closest?.('a')?.querySelector('[data-node-id]');
     }
 
     function fit() {
@@ -53,7 +72,7 @@ export function createServiceMap(element) {
         resizeObserver?.disconnect();
         handlers.splice(0).forEach(([button, handler]) => button.removeEventListener('click', handler));
         if (svg) svg.on('.zoom', null);
-        if (stage) stage.selectAll('[data-node-id]').on('.drag', null);
+        if (stage) { stage.on('.highlight', null); stage.selectAll('[data-node-id]').on('.drag', null); }
     }
 
     function update(next) {
@@ -64,6 +83,10 @@ export function createServiceMap(element) {
             canvas = next;
             svg = d3.select(canvas);
             stage = svg.select('.service-map-stage');
+            stage.on('mouseover.highlight', event => { hoveredId = eventNode(event)?.dataset.nodeId; highlight(); })
+                .on('mouseleave.highlight', () => { hoveredId = null; highlight(); })
+                .on('focusin.highlight', event => { focusedId = eventNode(event)?.dataset.nodeId; highlight(); })
+                .on('focusout.highlight', () => { focusedId = null; highlight(); });
             zoom = d3.zoom().scaleExtent([.1, 4]).on('zoom', event => {
                 if (event.sourceEvent) manual = true;
                 stage.attr('transform', event.transform);
@@ -121,7 +144,10 @@ export function createServiceMap(element) {
                 .on('tick', tick).stop();
             for (let i = 0; i < 220; i++) simulation.tick();
         }
+        if (focusedId && !visible.has(focusedId)) focusedId = null;
+        if (hoveredId && !visible.has(hoveredId)) hoveredId = null;
         tick();
+        highlight();
         if (!manual) fit();
     }
     update(element);
