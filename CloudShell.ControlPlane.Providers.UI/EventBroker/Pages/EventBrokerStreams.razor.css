@@ -1,3 +1,11 @@
+.event-broker-section {
+    min-width: 0;
+}
+
+.event-broker-section + .event-broker-section {
+    margin-top: var(--cloudshell-space-md, .75rem);
+}
+
 .event-broker-section ::deep .resource-table {
     min-width: 36rem;
     table-layout: fixed;

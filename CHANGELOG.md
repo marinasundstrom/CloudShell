@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Unified Event Broker protocol and stream sections with shared resource panels,
+  retaining locally scrollable tables and consistent section spacing.
+
 - Unified Devices and SQL Server database inventories with shared panel headers
   and empty states. Long resource identity links now wrap within table columns
   rather than pushing neighboring values out of view.

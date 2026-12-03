@@ -20,86 +20,78 @@
 }
 else
 {
-    <section class="blade-section event-broker-section event-broker-protocols">
-        <div class="blade-section-header">
-            <div>
-                <h3>Protocols</h3>
-                <p>@GetProtocolSummary()</p>
-            </div>
-        </div>
+    <div class="event-broker-section event-broker-protocols">
+        <ResourcePanel Title="Protocols" Description="@GetProtocolSummary()">
 
-        @if (ProtocolRows.Count == 0)
-        {
-            <EmptyState Title="No protocols"
-                        Message="This broker has no protocol endpoints configured." />
-        }
-        else
-        {
-            <ResourceTable AriaLabel="Event Broker protocols">
-                <thead>
-                    <tr>
-                        <th>Name</th>
-                        <th>Protocol</th>
-                        <th class="text-cell">Endpoint</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var protocol in ProtocolRows)
-                    {
+            @if (ProtocolRows.Count == 0)
+            {
+                <EmptyState Title="No protocols"
+                            Message="This broker has no protocol endpoints configured." />
+            }
+            else
+            {
+                <ResourceTable AriaLabel="Event Broker protocols">
+                    <thead>
                         <tr>
-                            <td class="text-cell"><strong>@protocol.Name</strong></td>
-                            <td>@FormatProtocol(protocol.Protocol)</td>
-                            <td class="text-cell"><EndpointLink Address="@protocol.Address" EmptyText="Not mapped" /></td>
+                            <th>Name</th>
+                            <th>Protocol</th>
+                            <th class="text-cell">Endpoint</th>
                         </tr>
-                    }
-                </tbody>
-            </ResourceTable>
-        }
-    </section>
+                    </thead>
+                    <tbody>
+                        @foreach (var protocol in ProtocolRows)
+                        {
+                            <tr>
+                                <td class="text-cell"><strong>@protocol.Name</strong></td>
+                                <td>@FormatProtocol(protocol.Protocol)</td>
+                                <td class="text-cell"><EndpointLink Address="@protocol.Address" EmptyText="Not mapped" /></td>
+                            </tr>
+                        }
+                    </tbody>
+                </ResourceTable>
+            }
+        </ResourcePanel>
+    </div>
 
-    <section class="blade-section event-broker-section event-broker-streams">
-        <div class="blade-section-header">
-            <div>
-                <h3>Streams</h3>
-                <p>@GetStreamSummary()</p>
-            </div>
-        </div>
+    <div class="event-broker-section event-broker-streams">
+        <ResourcePanel Title="Streams" Description="@GetStreamSummary()">
 
-        @if (!string.IsNullOrWhiteSpace(Error))
-        {
-            <EmptyState Title="Streams unavailable"
-                        Message="@Error" />
-        }
-        else if (Streams.Count == 0)
-        {
-            <EmptyState Title="No retained events"
-                        Message="Streams appear after publishers append events to this broker." />
-        }
-        else
-        {
-            <ResourceTable AriaLabel="Event Broker streams">
-                <thead>
-                    <tr>
-                        <th>Stream</th>
-                        <th>Events</th>
-                        <th>Last sequence</th>
-                        <th>Last event</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var stream in Streams)
-                    {
+            @if (!string.IsNullOrWhiteSpace(Error))
+            {
+                <EmptyState Title="Streams unavailable"
+                            Message="@Error" />
+            }
+            else if (Streams.Count == 0)
+            {
+                <EmptyState Title="No retained events"
+                            Message="Streams appear after publishers append events to this broker." />
+            }
+            else
+            {
+                <ResourceTable AriaLabel="Event Broker streams">
+                    <thead>
                         <tr>
-                            <td class="text-cell"><strong>@stream.Name</strong></td>
-                            <td class="numeric-value">@stream.EventCount.ToString("N0")</td>
-                            <td class="numeric-value">@stream.LastSequence.ToString("N0")</td>
-                            <td>@FormatLastEvent(stream.LastEventAt)</td>
+                            <th>Stream</th>
+                            <th>Events</th>
+                            <th>Last sequence</th>
+                            <th>Last event</th>
                         </tr>
-                    }
-                </tbody>
-            </ResourceTable>
-        }
-    </section>
+                    </thead>
+                    <tbody>
+                        @foreach (var stream in Streams)
+                        {
+                            <tr>
+                                <td class="text-cell"><strong>@stream.Name</strong></td>
+                                <td class="numeric-value">@stream.EventCount.ToString("N0")</td>
+                                <td class="numeric-value">@stream.LastSequence.ToString("N0")</td>
+                                <td>@FormatLastEvent(stream.LastEventAt)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </ResourceTable>
+            }
+        </ResourcePanel>
+    </div>
 }
 
 @code {
