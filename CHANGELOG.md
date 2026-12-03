@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Updated UI regression fixtures to register Fluent services for stream-panel
+  commands and exercise an actual configuration-value edit before expecting an
+  unsaved-change warning.
+
 - Event Broker streams distinguish loading, failed lookups, and empty results.
   The panel offers refresh/retry, preserves existing streams during refresh,
   and ignores responses for a previous resource selection.

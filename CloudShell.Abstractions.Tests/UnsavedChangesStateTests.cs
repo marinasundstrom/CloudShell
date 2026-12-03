@@ -17,6 +17,14 @@ public sealed class UnsavedChangesStateTests
         panelType.GetMethod("OnInitialized", flags)!.Invoke(panel, null);
         Assert.False(state.HasChanges);
         panelType.GetMethod(addMethod, flags)!.Invoke(panel, null);
+        if (addMethod == "AddSetting")
+        {
+            Assert.False(state.HasChanges); // An untouched blank row has no unsaved values.
+            var settings = (System.Collections.IList)panelType.GetProperty("Settings", flags)!.GetValue(panel)!;
+            var setting = settings[0]!;
+            setting.GetType().GetProperty("Name")!.SetValue(setting, "region");
+            panelType.GetMethod("ClearSaved", flags)!.Invoke(panel, null);
+        }
         Assert.True(state.HasChanges);
         Assert.False(await state.ConfirmNavigationAsync(_ => Task.FromResult(false)));
         Assert.True(state.HasChanges); // Stay must retain the panel's pending edits.

@@ -14,11 +14,19 @@ using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Microsoft.FluentUI.AspNetCore.Components;
+using Microsoft.JSInterop;
 
 namespace CloudShell.Sample.Tests;
 
 public sealed class EventBrokerStreamsRenderingTests
 {
+    private sealed class PrerenderJs : IJSRuntime
+    {
+        public ValueTask<T> InvokeAsync<T>(string identifier, object?[]? args) => throw new InvalidOperationException("Prerender");
+        public ValueTask<T> InvokeAsync<T>(string identifier, CancellationToken token, object?[]? args) => InvokeAsync<T>(identifier, args);
+    }
+
     [Theory]
     [InlineData(true, "Stream access is not available with this host authentication setup.")]
     [InlineData(false, "You do not have Event Broker read access for this resource.")]
@@ -26,6 +34,8 @@ public sealed class EventBrokerStreamsRenderingTests
     {
         var services = new ServiceCollection();
         services.AddLogging();
+        services.AddFluentUIComponents();
+        services.AddSingleton<IJSRuntime, PrerenderJs>();
         services.AddSingleton(Options.Create(new CloudShellAuthenticationOptions { Enabled = true }));
         services.AddSingleton<ICloudShellAuthorizationService>(new Authorization(allowed));
         services.AddSingleton(DispatchProxy.Create<IResourceManager, ResourceManagerProxy>());
@@ -71,6 +81,8 @@ public sealed class EventBrokerStreamsRenderingTests
                 .Get<IServerAddressesFeature>()!.Addresses.Single();
             var services = new ServiceCollection();
             services.AddLogging();
+        services.AddFluentUIComponents();
+        services.AddSingleton<IJSRuntime, PrerenderJs>();
             services.AddSingleton(Options.Create(new CloudShellAuthenticationOptions { Enabled = signInEnabled }));
             services.AddSingleton<ICloudShellAuthorizationService>(new Authorization(true));
             if (hasIssuer)
