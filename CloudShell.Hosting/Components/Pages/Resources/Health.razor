@@ -9,6 +9,7 @@
 
 <PageTitle>@L["Health"]</PageTitle>
 
+<div class="health-page">
 <PageHeading Eyebrow="@L["Workspace"].Value"
              Title="@L["Health"].Value"
              Description="@L["Review configured resource health checks and their latest probe results across the environment."].Value">
@@ -56,140 +57,66 @@
                        IconName="unknown" />
 </SummaryMetricGrid>
 
-<section class="dashboard-grid">
-    <ShellPanel Wide="true">
-        <ShellPanelHeader Title="@L["Health checks"].Value"
-                          Description="@L["Configured probes resolved from resource endpoint mappings."].Value">
-            <Actions>
-                <span class="toolbar-meta">@GetCheckedAtLabel()</span>
-            </Actions>
-        </ShellPanelHeader>
-
-        @if (ResourcesWithHealthChecks.Count == 0)
+<div class="health-workspace">
+    <div class="health-toolbar">
+        <FluentSearch @bind-Value="Search" Placeholder="@L["Find a resource"].Value" aria-label="@L["Find a resource"].Value" Immediate="true" />
+        <FluentSelect TOption="string" @bind-Value="StatusFilter" aria-label="@L["Health status"].Value">
+            <FluentOption Value="all">@L["All statuses"]</FluentOption>
+            <FluentOption Value="attention">@L["Needs attention"]</FluentOption>
+            <FluentOption Value="healthy">@L["Healthy"]</FluentOption>
+            <FluentOption Value="pending">@L["Not checked"]</FluentOption>
+        </FluentSelect>
+        <span class="toolbar-meta">@GetCheckedAtLabel()</span>
+    </div>
+    @if (ResourcesWithHealthChecks.Count == 0)
+    {
+        <EmptyState Title="@L["No health checks configured"].Value"
+                    Message="@L["Resources can opt into health checks through their resource configuration or provider probe options."].Value" />
+    }
+    else if (!VisibleResources.Any())
+    {
+        <EmptyState Title="@L["No matching resources"].Value" Message="@L["Try a different resource name or health status."].Value" />
+    }
+    else
+    {
+        @foreach (var resource in VisibleResources)
         {
-            <EmptyState Title="@L["No health checks configured"].Value"
-                        Message="@L["Resources can opt into health checks through their resource configuration or provider probe options."].Value"
-                        Compact="true" />
-        }
-        else
-        {
-            <ResourceTable>
-                    <thead>
-                        <tr>
-                            <th>@L["Resource"]</th>
-                            <th>@L["Check"]</th>
-                            <th>@L["Endpoint"]</th>
-                            <th>@L["Result"]</th>
-                            <th>@L["Status"]</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var resource in HealthResourceRows)
-                        {
-                            var rows = GetHealthCheckRows(resource.Resource);
-                            for (var index = 0; index < rows.Count; index++)
-                            {
-                                var row = rows[index];
-                                <tr class="@(resource.Depth > 0 ? "contained-health-row" : null)">
-                                    @if (index == 0)
-                                    {
-                                        <td rowspan="@rows.Count">
-                                            <ResourceTableIdentity IconName="@resource.Resource.EffectiveTypeId"
-                                                                   IconTitle="@resource.Resource.Kind"
-                                                                   Summary="@GetResourceSummary(resource)">
-                                                <TitleContent>
-                                                    <span class="health-resource-title" style="@GetResourceTitleIndent(resource.Depth)">
-                                                        @if (resource.Children.Count > 0)
-                                                        {
-                                                            <FluentButton Appearance="Appearance.Stealth"
-                                                                          Title="@GetContainmentToggleLabel(resource)"
-                                                                          AriaLabel="@GetContainmentToggleLabel(resource)"
-                                                                          IconStart="@GetContainmentToggleIcon(resource)"
-                                                                          OnClick="@(() => ToggleContainedResources(resource.Resource.Id))" />
-                                                        }
-                                                        <a class="resource-link" href="@BuildResourceRoute(resource.Resource.Id)">
-                                                            @GetResourceLabel(resource.Resource)
-                                                        </a>
-                                                    </span>
-                                                    @if (resource.Children.Count > 0)
-                                                    {
-                                                        <span class="contained-health-summary">@GetContainedResourceSummary(resource.Children.Count)</span>
-                                                    }
-                                                </TitleContent>
-                                            </ResourceTableIdentity>
-                                        </td>
-                                    }
-                                    <td>
-                                        <strong>@row.Check.Name</strong>
-                                        <span>@row.Check.Type</span>
-                                    </td>
-                                    <td>
-                                        <strong>@FormatEndpoint(row.Check)</strong>
-                                        <span>@FormatPath(row.Check)</span>
-                                    </td>
-                                    <td>
-                                        <strong>@(row.Result?.Detail ?? GetPendingDetail())</strong>
-                                        <span>@(row.Result?.Uri?.ToString() ?? L["No resolved URI"].Value)</span>
-                                    </td>
-                                    <td>
-                                        <HealthPill Status="row.Result?.Status" Label="@GetHealthLabel(row.Result?.Status)" />
-                                    </td>
-                                </tr>
-                            }
-                        }
-                    </tbody>
-            </ResourceTable>
-
-            <div class="health-history-grid" aria-label="@L["Recent health polling history"]">
-                @foreach (var resource in HealthResourceRows)
-                {
-                    <div class="health-history-resource @(resource.Depth > 0 ? "contained" : null)">
-                        <a class="resource-link" href="@BuildResourceRoute(resource.Resource.Id)">
-                            <strong>@GetResourceLabel(resource.Resource)</strong>
-                        </a>
-                        <ResourceHealthHistoryChart Compact="true"
-                                                    Checks="GetChartChecks(resource.Resource)"
-                                                    Snapshots="GetHealthSnapshots(resource.Resource)"
-                                                    Title="@L["Recent polling"].Value" />
+            var summary = GetHealthSummary(resource);
+            <section class="health-resource" aria-label="@GetResourceLabel(resource)" @key="resource.Id">
+                <header class="health-resource-heading">
+                    <ResourceKindIcon Resource="resource" />
+                    <div class="health-resource-name">
+                        <FluentAnchor Appearance="Appearance.Hypertext" Href="@BuildResourceRoute(resource.Id)">@GetResourceLabel(resource)</FluentAnchor>
+                        <span>@L["{0} check(s)", GetHealthCheckCount(resource)]</span>
                     </div>
-                }
-            </div>
+                    <HealthPill Status="summary?.Status" Label="@GetHealthLabel(summary?.Status)" />
+                </header>
+                <ResourceHealthCheckList Checks="GetChartChecks(resource)" Results="@(summary?.Checks ?? [])" />
+                <FluentAccordion>
+                    <FluentAccordionItem Heading="@L["Recent polling history"].Value">
+                        <ResourceHealthHistoryChart Compact="true" Checks="GetChartChecks(resource)" Snapshots="GetHealthSnapshots(resource)" />
+                    </FluentAccordionItem>
+                </FluentAccordion>
+            </section>
         }
-    </ShellPanel>
+    }
+</div>
 
-    <ShellPanel>
-        <ShellPanelHeader Title="@L["Resources"].Value"
-                          Description="@L["Latest aggregate health by resource."].Value" />
-
-        @if (ResourcesWithHealthChecks.Count == 0)
-        {
-            <EmptyState Title="@L["Nothing to check"].Value"
-                        Message="@L["No resources currently expose health checks."].Value"
-                        Compact="true" />
-        }
-        else
-        {
-            <ShellActivityList>
-                @foreach (var resource in HealthResourceRows)
-                {
-                    var summary = GetHealthSummary(resource.Resource);
-                    <ShellActivityLink Href="@BuildResourceRoute(resource.Resource.Id)"
-                                       Title="@GetResourceLabel(resource.Resource)"
-                                       Summary="@GetActivitySummary(resource)">
-                        <Leading>
-                            <ResourceKindIcon Resource="@resource.Resource" />
-                        </Leading>
-                        <Trailing>
-                            <HealthPill Status="summary?.Status" Label="@GetHealthLabel(summary?.Status)" />
-                        </Trailing>
-                    </ShellActivityLink>
-                }
-            </ShellActivityList>
-        }
-    </ShellPanel>
-</section>
+</div>
 
 @code {
+    private string? Search;
+    private string? StatusFilter = "all";
+    private IEnumerable<Resource> VisibleResources => ResourcesWithHealthChecks.Where(resource =>
+        (string.IsNullOrWhiteSpace(Search) || GetResourceLabel(resource).Contains(Search, StringComparison.OrdinalIgnoreCase)) &&
+        (StatusFilter switch
+        {
+            "attention" => GetHealthSummary(resource)?.Status is ResourceHealthStatus.Unhealthy or ResourceHealthStatus.Unknown,
+            "healthy" => GetHealthSummary(resource)?.Status == ResourceHealthStatus.Healthy,
+            "pending" => GetHealthSummary(resource) is null,
+            _ => true
+        }));
+
     private IReadOnlyList<Resource> Resources { get; set; } = [];
 
     private IReadOnlyDictionary<string, ResourceHealthSummary> HealthResults { get; set; } =
@@ -197,9 +124,6 @@
 
     private IReadOnlyDictionary<string, IReadOnlyList<ResourceHealthSummary>> HealthSnapshotsByResourceId { get; set; } =
         new Dictionary<string, IReadOnlyList<ResourceHealthSummary>>(StringComparer.OrdinalIgnoreCase);
-
-    private HashSet<string> ExpandedContainedResourceIds { get; } =
-        new(StringComparer.OrdinalIgnoreCase);
 
     private bool IsCheckingHealth { get; set; }
 
@@ -211,8 +135,6 @@
             .OrderBy(resource => GetHealthRank(GetHealthSummary(resource)?.Status))
             .ThenBy(GetResourceLabel, StringComparer.OrdinalIgnoreCase)
             .ToArray();
-
-    private IReadOnlyList<HealthResourceRow> HealthResourceRows => BuildHealthResourceRows();
 
     private int TotalConfiguredChecks =>
         ResourcesWithHealthChecks.Sum(GetHealthCheckCount);
@@ -296,85 +218,6 @@
         }
     }
 
-    private IReadOnlyList<HealthResourceRow> BuildHealthResourceRows()
-    {
-        var resources = ResourcesWithHealthChecks;
-        var resourceIds = resources
-            .Select(resource => resource.Id)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var childrenByContainer = resources
-            .Where(resource => GetContainingResourceId(resource) is { } containerId && resourceIds.Contains(containerId))
-            .GroupBy(resource => GetContainingResourceId(resource)!, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(
-                group => group.Key,
-                group => group
-                    .OrderBy(resource => GetHealthRank(GetHealthSummary(resource)?.Status))
-                    .ThenBy(GetResourceLabel, StringComparer.OrdinalIgnoreCase)
-                    .ToArray(),
-                StringComparer.OrdinalIgnoreCase);
-        var rows = new List<HealthResourceRow>();
-        foreach (var resource in resources)
-        {
-            if (GetContainingResourceId(resource) is { } containerId && resourceIds.Contains(containerId))
-            {
-                continue;
-            }
-
-            var children = childrenByContainer.GetValueOrDefault(resource.Id) ?? [];
-            rows.Add(new HealthResourceRow(resource, 0, children));
-            if (ExpandedContainedResourceIds.Contains(resource.Id))
-            {
-                rows.AddRange(children.Select(child => new HealthResourceRow(child, 1, [])));
-            }
-        }
-
-        return rows;
-    }
-
-    private static string? GetContainingResourceId(Resource resource) =>
-        !string.IsNullOrWhiteSpace(resource.ParentResourceId)
-            ? resource.ParentResourceId
-            : resource.OwnerResourceId;
-
-    private void ToggleContainedResources(string resourceId)
-    {
-        if (!ExpandedContainedResourceIds.Add(resourceId))
-        {
-            ExpandedContainedResourceIds.Remove(resourceId);
-        }
-    }
-
-    private Icon GetContainmentToggleIcon(HealthResourceRow row) =>
-        ExpandedContainedResourceIds.Contains(row.Resource.Id)
-            ? new Icons.Regular.Size16.ChevronDown()
-            : new Icons.Regular.Size16.ChevronRight();
-
-    private string GetContainmentToggleLabel(HealthResourceRow row) =>
-        ExpandedContainedResourceIds.Contains(row.Resource.Id)
-            ? L["Collapse contained resources"].Value
-            : L["Expand contained resources"].Value;
-
-    private string GetResourceSummary(HealthResourceRow row) =>
-        row.Depth > 0
-            ? L["Contained resource"].Value
-            : row.Resource.Kind;
-
-    private string GetActivitySummary(HealthResourceRow row)
-    {
-        var summary = L["{0} check(s)", GetHealthCheckCount(row.Resource)].Value;
-        return row.Children.Count == 0
-            ? summary
-            : L["{0}; {1} contained resource(s)", summary, row.Children.Count].Value;
-    }
-
-    private string GetContainedResourceSummary(int count) =>
-        L["{0} contained resource(s)", count].Value;
-
-    private static string GetResourceTitleIndent(int depth) =>
-        depth <= 0
-            ? string.Empty
-            : $"padding-left: {(depth * 1.25).ToString(System.Globalization.CultureInfo.InvariantCulture)}rem";
-
     private TimeSpan GetHealthCheckInterval() =>
         TimeSpan.FromSeconds(GetHealthCheckIntervalSeconds());
 
@@ -417,19 +260,6 @@
             StringComparer.OrdinalIgnoreCase);
     }
 
-    private IReadOnlyList<HealthCheckRow> GetHealthCheckRows(Resource resource)
-    {
-        var results = GetHealthSummary(resource)?.Checks ?? [];
-        var checks = GetChartChecks(resource);
-        return checks
-            .Select(check => new HealthCheckRow(
-                check,
-                results.FirstOrDefault(result => ReferenceEquals(result.Check, check) || result.Check == check)))
-            .OrderBy(row => GetHealthRank(row.Result?.Status))
-            .ThenBy(row => row.Check.Name, StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-    }
-
     private string GetCheckedAtLabel()
     {
         var checkedAt = HealthResults.Values
@@ -457,9 +287,6 @@
         };
     }
 
-    private string GetPendingDetail() =>
-        IsCheckingHealth ? L["Checking"].Value : L["No result"].Value;
-
     private bool HasHealthAssessment(Resource resource) =>
         resource.ResourceHealthChecks.Count > 0 ||
         GetHealthSummary(resource)?.Checks.Count > 0;
@@ -484,19 +311,6 @@
             _ => 4
         };
 
-    private string FormatEndpoint(ResourceHealthCheck check) =>
-        string.IsNullOrWhiteSpace(check.EndpointName)
-            ? L["default endpoint"].Value
-            : check.EndpointName;
-
-    private static string FormatPath(ResourceHealthCheck check)
-    {
-        var path = string.IsNullOrWhiteSpace(check.Path) ? "/" : check.Path;
-        return check.Timeout is null
-            ? path
-            : $"{path} / {check.Timeout.Value.TotalSeconds:0.#}s";
-    }
-
     private string BuildResourceRoute(string resourceId) =>
         ResourceManagerShellLinks.ResourceDetails(ShellRoutes,
             resourceId,
@@ -511,12 +325,4 @@
         PollingCancellation?.Dispose();
     }
 
-    private sealed record HealthResourceRow(
-        Resource Resource,
-        int Depth,
-        IReadOnlyList<Resource> Children);
-
-    private sealed record HealthCheckRow(
-        ResourceHealthCheck Check,
-        ResourceHealthCheckResult? Result);
 }

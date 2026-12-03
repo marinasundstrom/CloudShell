@@ -7,6 +7,23 @@ namespace CloudShell.Sample.Tests;
 public sealed class DesignPreviewWidgetTests
 {
     [Fact]
+    public async Task HealthPreviewProvidesMixedResultsOnlyWhenEnabled()
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(
+            new Dictionary<string, string?> { ["DesignPreview:Enabled"] = "true" }).Build();
+        var resources = new SampleResourceProvider(configuration).GetResources();
+        var evaluator = new DesignPreviewHealthEvaluator();
+        var results = new List<CloudShell.Abstractions.ResourceManager.ResourceHealthCheckResult>();
+        foreach (var resource in resources)
+            foreach (var check in resource.ResourceHealthChecks)
+                results.Add(await evaluator.EvaluateAsync(resource, check));
+        Assert.Equal(6, results.Count);
+        Assert.Equal(3, results.Select(result => result.Status).Distinct().Count());
+        Assert.All(new SampleResourceProvider(new ConfigurationBuilder().Build()).GetResources(),
+            resource => Assert.Empty(resource.ResourceHealthChecks));
+    }
+
+    [Fact]
     public async Task PreviewUsesRealUiTypesAndPopulatedDeterministicTelemetry()
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(

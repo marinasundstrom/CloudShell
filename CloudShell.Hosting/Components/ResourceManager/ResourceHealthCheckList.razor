@@ -1,0 +1,85 @@
+@inject IStringLocalizer<SharedResource> L
+
+<div class="health-check-list">
+    @foreach (var check in OrderedChecks)
+    {
+        var result = Results.FirstOrDefault(result => result.Check == check);
+        <article class="health-check" @key="check">
+            <FluentAccordion>
+                <FluentAccordionItem>
+                    <HeadingTemplate>
+                        <span class="check-summary">
+                            <span class="check-heading">
+                                <strong>@check.Name</strong>
+                                <HealthPill Status="result?.Status" Label="@StatusLabel(result?.Status)" />
+                            </span>
+                            <span class="check-result">@(result?.Detail ?? L["No result yet"].Value)</span>
+                        </span>
+                    </HeadingTemplate>
+                    <ChildContent>
+                    <ResourceDetails>
+                        <dt>@L["Probe"]</dt><dd>@check.Type · @check.EffectiveSource.Kind</dd>
+                        <dt>@L["Endpoint"]</dt><dd>@(check.EndpointName ?? L["Default endpoint"].Value)</dd>
+                        <dt>@L["Path"]</dt><dd>@(string.IsNullOrWhiteSpace(check.Path) ? "—" : check.Path)</dd>
+                        <dt>@L["Interval"]</dt><dd>@(check.IntervalSeconds is { } seconds ? L["Every {0}s", seconds] : L["Shared interval"])</dd>
+                        <dt>@L["Timeout"]</dt><dd>@(check.Timeout is { } timeout ? L["{0}s", timeout.TotalSeconds] : L["Default"])</dd>
+                        @if (result is not null)
+                        {
+                            <dt>@L["Outcome"]</dt><dd>@result.Outcome</dd>
+                            @if (result.Uri is not null)
+                            {
+                                <dt>@L["Resolved URI"]</dt><dd><EndpointLink Address="@result.Uri.ToString()" /></dd>
+                            }
+                            @if (result.CheckedAt is { } checkedAt)
+                            {
+                                <dt>@L["Checked"]</dt><dd>@checkedAt.ToLocalTime().ToString("g")</dd>
+                            }
+                        }
+                    </ResourceDetails>
+                    @if (result?.ScopeObservations.Count > 0)
+                    {
+                        <ul class="scope-observations" aria-label="@L["Scope observations"]">
+                            @foreach (var observation in result.ScopeObservations)
+                            {
+                                <li>
+                                    <div class="check-heading">
+                                        <strong>@(observation.DisplayName ?? observation.ScopeId)</strong>
+                                        <HealthPill Status="observation.Status" Label="@StatusLabel(observation.Status)" />
+                                    </div>
+                                    <span>@observation.ScopeKind</span>
+                                    <p>@observation.Detail</p>
+                                </li>
+                            }
+                        </ul>
+                    }
+                    </ChildContent>
+                </FluentAccordionItem>
+            </FluentAccordion>
+        </article>
+    }
+</div>
+
+@code {
+    [Parameter] public IReadOnlyList<ResourceHealthCheck> Checks { get; set; } = [];
+    [Parameter] public IReadOnlyList<ResourceHealthCheckResult> Results { get; set; } = [];
+
+    private IEnumerable<ResourceHealthCheck> OrderedChecks => Checks
+        .OrderBy(check => Rank(Results.FirstOrDefault(result => result.Check == check)?.Status))
+        .ThenBy(check => check.Name, StringComparer.OrdinalIgnoreCase);
+
+    private static int Rank(ResourceHealthStatus? status) => status switch
+    {
+        ResourceHealthStatus.Unhealthy => 0,
+        ResourceHealthStatus.Unknown => 1,
+        null => 2,
+        _ => 3
+    };
+
+    private string StatusLabel(ResourceHealthStatus? status) => status switch
+    {
+        ResourceHealthStatus.Healthy => L["Healthy"].Value,
+        ResourceHealthStatus.Unhealthy => L["Unhealthy"].Value,
+        ResourceHealthStatus.Unknown => L["Unknown"].Value,
+        _ => L["Not checked"].Value
+    };
+}

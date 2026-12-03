@@ -116,6 +116,11 @@ See [Operations workspace](../../docs/operations-workspace.md).
 
 ### Design preview inventory
 
+The opt-in preview also adds six simulated health checks to Sample API, Sample
+Database, and Sample Worker. A deterministic evaluator returns unhealthy,
+healthy, and unknown observations without network requests, for reviewing both
+the environment health overview and resource health details.
+
 Set `DesignPreview__Enabled=true` when running this sample to include simulated
 SQL-server/database, broker/queue, container-app/replica, and Device Registry resources alongside the three services.
 The fixture includes two Resource Groups, a three-level parent/child hierarchy,

@@ -216,6 +216,23 @@ HTTP is the built-in probe source today. Providers can add non-HTTP evaluators
 for process, container, runtime, or provider-native signals without making
 every health check an HTTP endpoint.
 
+### Health UI
+
+The environment health view lists assessed resources once, ordered with unhealthy
+and unknown results before healthy ones. Resource-name search and health-status
+filters narrow this list without changing the environment-wide counts. Child
+resources remain independently visible so a healthy parent cannot hide a failing
+child. Resource links open their detailed health view.
+
+Both environment and resource health views use `ResourceHealthCheckList` from
+`CloudShell.Hosting.Components.ResourceManager`. UI extensions can supply declared
+`Checks` and observed `Results` to reuse the same presentation without custom
+styles. Each check exposes its name, status, and result immediately; a Fluent
+accordion reveals probe configuration, resolved endpoint, timing, outcome, and
+scope observations. Missing results are shown as **Not checked**, never healthy.
+Polling history is available in a separate expandable section. These components
+only present manager-owned observations; they do not execute probes themselves.
+
 ## Permissions
 
 Observability reads are controlled separately from general resource reads.

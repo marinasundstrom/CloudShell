@@ -79,6 +79,9 @@ public sealed class SampleResourceProvider : IResourceProvider, IResourceProcedu
                 Create("sample:orders-queue", "Orders awaiting fulfillment", ResourceState.Running, "queue://orders", kind: "Queue", typeId: "sample-queue", parentId: "sample:broker"),
                 Create("sample:deadletters", "Orders awaiting fulfillment / dead letters", ResourceState.Stopped, "queue://orders-deadletters", kind: "Queue", typeId: "sample-queue", parentId: "sample:orders-queue")];
         }
+        if (designPreview)
+            resources = resources.Select(resource => resource.Id is "sample:api" or "sample:worker" or "sample:database"
+                ? resource with { HealthChecks = DesignPreviewHealthEvaluator.Checks } : resource).ToArray();
         return resources.Where(resource => !IsDeleted(resource.Id)).ToArray();
     }
 

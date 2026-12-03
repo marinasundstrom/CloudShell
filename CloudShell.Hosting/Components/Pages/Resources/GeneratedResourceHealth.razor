@@ -122,15 +122,12 @@
                 <FluentCheckbox @bind-Value="AutoRefresh">
                     @L["Auto-refresh"]
                 </FluentCheckbox>
-                @if (!AutoRefresh)
-                {
-                    <FluentButton Appearance="Appearance.Neutral"
-                                  Disabled="@(IsCheckingHealth || IsLoading)"
-                                  IconStart="@(new Icons.Regular.Size20.ArrowSync())"
-                                  OnClick="RefreshHealthAsync">
-                        @(IsCheckingHealth ? L["Checking"] : L["Refresh"])
-                    </FluentButton>
-                }
+                <FluentButton Appearance="Appearance.Neutral"
+                              Disabled="@(IsCheckingHealth || IsLoading)"
+                              IconStart="@(new Icons.Regular.Size20.ArrowSync())"
+                              OnClick="RefreshHealthAsync">
+                    @(IsCheckingHealth ? L["Checking"] : L["Refresh"])
+                </FluentButton>
                 @if (ResourcePredefinedViewVisibility.HasRecoveryView(Resource))
                 {
                     <FluentAnchor Appearance="Appearance.Neutral"
@@ -150,7 +147,11 @@
             </Actions>
         </ResourceActivityHeader>
 
-        @if (Resource is null)
+        @if (Resource is null && IsLoading)
+        {
+            <div role="status">@L["Loading health checks…"]</div>
+        }
+        else if (Resource is null)
         {
             <EmptyState Title="@L["Resource unavailable"].Value"
                         Message="@L["The resource could not be loaded."].Value"
@@ -184,47 +185,13 @@
                 </span>
             </div>
 
-            <ResourceHealthHistoryChart Title="@L["Recent polling"].Value"
-                                        Checks="GetChartChecks()"
-                                        Snapshots="Snapshots" />
+            <ResourceHealthCheckList Checks="GetChartChecks()" Results="@(Summary?.Checks ?? [])" />
+            <FluentAccordion>
+                <FluentAccordionItem Heading="@L["Recent polling history"].Value">
+                    <ResourceHealthHistoryChart Checks="GetChartChecks()" Snapshots="Snapshots" />
+                </FluentAccordionItem>
+            </FluentAccordion>
 
-            <div class="resource-activity-list">
-                @foreach (var row in GetHealthCheckRows())
-                {
-                    <article class="resource-activity-event">
-                        <div>
-                            <div>
-                                <strong>@row.Check.Name</strong>
-                                <span>@row.Check.Type</span>
-                            </div>
-                            <HealthPill Status="row.Result?.Status" Label="@GetHealthLabel(row.Result?.Status)" />
-                        </div>
-                        <p>@(row.Result?.Detail ?? GetPendingDetail())</p>
-                        <footer>
-                            <span>@FormatEndpoint(row.Check)</span>
-                            <span>@FormatPath(row.Check)</span>
-                            <span>@FormatInterval(row.Check)</span>
-                        </footer>
-                        @if (row.Result?.Uri is not null)
-                        {
-                            <footer>
-                                <span>@L["Resolved URI"]</span>
-                                <span>@row.Result.Uri</span>
-                            </footer>
-                        }
-                        @if (row.Result?.ScopeObservations.Count > 0)
-                        {
-                            @foreach (var observation in row.Result.ScopeObservations)
-                            {
-                                <footer>
-                                    <span>@FormatScope(observation)</span>
-                                    <span>@FormatScopeDetail(observation)</span>
-                                </footer>
-                            }
-                        }
-                    </article>
-                }
-            </div>
         }
     </text>;
 
@@ -258,8 +225,8 @@
 
         var unhealthy = Summary.Checks.Count(check => check.Status == ResourceHealthStatus.Unhealthy);
         return unhealthy == 0
-            ? L["{0} configured", Resource?.ResourceHealthChecks.Count ?? Summary.Checks.Count].Value
-            : L["{0} unhealthy / {1} configured", unhealthy, Resource?.ResourceHealthChecks.Count ?? Summary.Checks.Count].Value;
+            ? L["{0} configured", GetChartChecks().Count].Value
+            : L["{0} unhealthy / {1} configured", unhealthy, GetChartChecks().Count].Value;
     }
 
     private string GetNoHealthChecksTitle() =>
@@ -280,26 +247,6 @@
             ? (IsCheckingHealth ? L["Checking"].Value : L["Not checked"].Value)
             : Summary.CheckedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.CurrentCulture);
 
-    private IReadOnlyList<HealthCheckRow> GetHealthCheckRows()
-    {
-        if (Resource is null)
-        {
-            return [];
-        }
-
-        var results = Summary?.Checks ?? [];
-        var checks = Resource.ResourceHealthChecks.Count > 0
-            ? Resource.ResourceHealthChecks
-            : results.Select(result => result.Check).ToArray();
-        return checks
-            .Select(check => new HealthCheckRow(
-                check,
-                results.FirstOrDefault(result => ReferenceEquals(result.Check, check) || result.Check == check)))
-            .OrderBy(row => GetHealthRank(row.Result?.Status))
-            .ThenBy(row => row.Check.Name, StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-    }
-
     private string GetHealthLabel(ResourceHealthStatus? status)
     {
         if (status is null)
@@ -314,24 +261,6 @@
             _ => L["Unknown"].Value
         };
     }
-
-    private string GetPendingDetail() =>
-        IsCheckingHealth ? L["Checking"].Value : L["No result"].Value;
-
-    private static int GetHealthRank(ResourceHealthStatus? status) =>
-        status switch
-        {
-            ResourceHealthStatus.Unhealthy => 0,
-            ResourceHealthStatus.Unknown => 1,
-            null => 2,
-            ResourceHealthStatus.Healthy => 3,
-            _ => 4
-        };
-
-    private string FormatEndpoint(ResourceHealthCheck check) =>
-        string.IsNullOrWhiteSpace(check.EndpointName)
-            ? L["default endpoint"].Value
-            : check.EndpointName;
 
     private string BuildRecoveryRoute() =>
         ResourceManagerShellLinks.ResourceDetails(ShellRoutes,
@@ -352,36 +281,9 @@
                     ResourceHealthScopeKinds.Runtime,
                     StringComparison.OrdinalIgnoreCase))) == true;
 
-    private static string FormatPath(ResourceHealthCheck check)
-    {
-        var path = string.IsNullOrWhiteSpace(check.Path) ? "/" : check.Path;
-        return check.Timeout is null
-            ? path
-            : $"{path} / {check.Timeout.Value.TotalSeconds:0.#}s";
-    }
-
-    private string FormatInterval(ResourceHealthCheck check) =>
-        check.IntervalSeconds is null
-            ? L["shared interval"].Value
-            : L["every {0}s", check.IntervalSeconds].Value;
-
     private IReadOnlyList<ResourceHealthCheck> GetChartChecks() =>
         Resource?.ResourceHealthChecks.Count > 0
             ? Resource.ResourceHealthChecks
             : Summary?.Checks.Select(result => result.Check).ToArray() ?? [];
 
-    private string FormatScope(ResourceHealthScopeObservation observation)
-    {
-        var displayName = string.IsNullOrWhiteSpace(observation.DisplayName)
-            ? observation.ScopeId
-            : observation.DisplayName;
-        return L["{0} ({1})", displayName, observation.ScopeKind].Value;
-    }
-
-    private string FormatScopeDetail(ResourceHealthScopeObservation observation) =>
-        L["{0} - {1}", GetHealthLabel(observation.Status), observation.Detail].Value;
-
-    private sealed record HealthCheckRow(
-        ResourceHealthCheck Check,
-        ResourceHealthCheckResult? Result);
 }

@@ -1,0 +1,15 @@
+.health-page { max-width: 76rem; min-width: 0; }
+.health-workspace { max-width: 76rem; display: grid; gap: 1rem; }
+.health-toolbar { display: flex; align-items: end; flex-wrap: wrap; gap: .75rem; }
+.health-toolbar ::deep fluent-search { flex: 1 1 14rem; min-width: 0; }
+.health-toolbar ::deep fluent-select { min-width: 11rem; }
+.health-toolbar .toolbar-meta { margin-left: auto; padding-bottom: .4rem; }
+.health-resource { min-width: 0; padding: var(--cloudshell-panel-padding, 1rem); border-radius: var(--cloudshell-panel-radius, 12px); background: var(--cloudshell-panel-background); border: 1px solid var(--cloudshell-panel-border, transparent); box-shadow: var(--cloudshell-panel-shadow); }
+.health-resource-heading { display: flex; align-items: center; gap: .7rem; margin-bottom: .5rem; }
+.health-resource-name { flex: 1; min-width: 0; display: grid; gap: .2rem; }
+.health-resource-name ::deep a { overflow-wrap: anywhere; font-weight: 650; }
+.health-resource-name span { color: var(--cloudshell-text-muted); font-size: .8rem; }
+@media (max-width: 480px) {
+    .health-toolbar ::deep fluent-search, .health-toolbar ::deep fluent-select { width: 100%; flex-basis: 100%; }
+    .health-toolbar .toolbar-meta { margin-left: 0; }
+}

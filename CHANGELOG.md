@@ -10,6 +10,11 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Redesigned health views around a searchable, status-filtered resource list and
+  shared expandable check summaries. Failures appear first; endpoint, timing,
+  scope observations, and polling history remain available on demand. Added
+  mixed health results to the opt-in design preview.
+
 - Updated UI regression fixtures to register Fluent services for stream-panel
   commands and exercise an actual configuration-value edit before expecting an
   unsaved-change warning.
