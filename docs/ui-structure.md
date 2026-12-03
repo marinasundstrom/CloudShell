@@ -244,3 +244,9 @@ rendering and stops on disposal.
 Usage uses a bounded 96rem workspace for both the shared page and resource views.
 Trend cards shrink to the available width, and filter layout responds to the
 workspace container rather than assuming a full browser-width page.
+
+Usage trend lines contain recorded samples only. Linear extrapolations remain
+available in a separate expandable estimates section, with a description of
+their assumptions and limits. They must not be appended as if they were observed
+data. The shared sparkline uses non-scaling strokes so wide panels do not make
+lines thicker.

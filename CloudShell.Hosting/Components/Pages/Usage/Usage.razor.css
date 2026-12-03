@@ -45,3 +45,18 @@
         white-space: normal;
     }
 }
+
+.usage-projection {
+    margin-top: .75rem;
+    color: var(--neutral-foreground-rest);
+}
+
+.usage-projection summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.usage-projection p {
+    max-width: 65ch;
+    color: var(--neutral-foreground-hint);
+}

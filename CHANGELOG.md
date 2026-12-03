@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Usage charts now show observations only; linear estimates are separately
+  expandable and explain their limitations. Shared sparklines keep consistent
+  line thickness at different panel widths.
+
 - Bounded Usage workspace width, removed its duplicate overview heading, and
   made metric panels and filter controls adapt to their available container width.
 

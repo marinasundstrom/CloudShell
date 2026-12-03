@@ -182,16 +182,22 @@ else
                                                 <span>@L["Latest {0}", FormatUsageValue(panel.LatestValue, panel.Unit)]</span>
                                                 <span>@L["Total {0}", FormatUsageValue(panel.Sum, panel.Unit)]</span>
                                                 <span>@L["Average {0}", FormatUsageValue(panel.Average, panel.Unit)]</span>
+                                            </div>
+                                            <details class="usage-projection">
+                                                <summary>@L["Linear estimates"]</summary>
+                                                <p>@L["Extrapolated from the first and last retained samples. These estimates are not measurements and do not account for capacity limits or workload changes."]</p>
                                                 @if (panel.HasProjection)
                                                 {
-                                                    <span>@L["Forecast +1h {0}", FormatUsageValue(panel.ProjectedOneHour!.Value, panel.Unit)]</span>
-                                                    <span>@L["Forecast +24h {0}", FormatUsageValue(panel.ProjectedDay!.Value, panel.Unit)]</span>
+                                                    <div class="usage-panel-stats">
+                                                        <span>@L["Estimate +1h {0}", FormatUsageValue(panel.ProjectedOneHour!.Value, panel.Unit)]</span>
+                                                        <span>@L["Estimate +24h {0}", FormatUsageValue(panel.ProjectedDay!.Value, panel.Unit)]</span>
+                                                    </div>
                                                 }
                                                 else
                                                 {
-                                                    <span>@L["Forecast needs 2 samples"]</span>
+                                                    <p>@L["Estimates need samples from at least two different times."]</p>
                                                 }
-                                            </div>
+                                            </details>
                                         </section>
                                     }
                                 </div>
@@ -599,14 +605,6 @@ else
             .ToArray();
         var values = orderedSamples.Select(sample => sample.Value).ToList();
         var projection = BuildProjection(orderedSamples);
-        if (projection is not null)
-        {
-            for (var hour = 1; hour <= 4; hour++)
-            {
-                values.Add(projection.ProjectedValue(hour));
-            }
-        }
-
         if (values.Count == 0)
         {
             values.Add(statistic.LatestValue);
