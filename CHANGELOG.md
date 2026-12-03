@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Made Event Broker stream tables adapt to narrow panels, keeping counts and
+  timestamps visible alongside wrapping stream names.
+
 - Added explicit observed endpoint selection for service discovery, with exact
   target/network/mapping matching and no local fallback. C# builders emit portable
   endpoint references consumed by ASP.NET Core, JavaScript, Java, Go, and Python

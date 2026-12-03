@@ -138,7 +138,8 @@ scope before calling the protected HTTP service.
 The built-in Resource Manager UI contributes an Event Broker resource type and
 a read-only **Streams** tab under the General section. The tab shows declared
 protocol endpoints and retained stream summaries from the running HTTP broker
-service.
+service. The stream table adapts to narrow panels by wrapping stream names
+and timestamps while keeping event counts and sequence numbers visible.
 
 When reading retained stream summaries, Resource Manager creates a short-lived
 built-in bearer token scoped to

@@ -35,3 +35,38 @@
 .event-broker-protocols ::deep th:nth-child(2) {
     width: 25%;
 }
+
+.event-broker-streams {
+    container-type: inline-size;
+}
+
+@container (max-width: 36rem) {
+    .event-broker-streams ::deep .resource-table {
+        min-width: 0;
+    }
+
+    .event-broker-streams ::deep th,
+    .event-broker-streams ::deep td {
+        padding-inline: .4rem;
+        overflow-wrap: anywhere;
+    }
+
+    .event-broker-streams ::deep th:first-child {
+        width: 38%;
+    }
+
+    .event-broker-streams ::deep th:nth-child(2) {
+        width: 16%;
+    }
+
+    .event-broker-streams ::deep th:nth-child(3) {
+        width: 18%;
+    }
+
+    .event-broker-streams ::deep th:last-child,
+    .event-broker-streams ::deep td:last-child {
+        width: 28%;
+        min-width: 0;
+        white-space: normal;
+    }
+}
