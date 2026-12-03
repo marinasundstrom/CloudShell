@@ -11,7 +11,7 @@
 }
 else if (Snapshot is null)
 {
-    <p>Loading broker counters…</p>
+    <p role="status">Loading broker counters…</p>
 }
 else
 {
@@ -74,10 +74,18 @@ else
     [CascadingParameter] public OperationsWorkspaceContext Context { get; set; } = default!;
     private RabbitMQBrokerDashboardResult? Snapshot;
     private string? Error;
+    private string? SnapshotResourceId;
     private CancellationTokenSource? Request;
     protected override async Task OnParametersSetAsync()
     {
         Request?.Cancel(); Request?.Dispose();
+        var resourceId = Context.Resource?.Id;
+        if (!string.Equals(SnapshotResourceId, resourceId, StringComparison.Ordinal))
+        {
+            Snapshot = null;
+            Error = null;
+            SnapshotResourceId = resourceId;
+        }
         var request = Request = new CancellationTokenSource();
         try
         {

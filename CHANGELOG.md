@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- RabbitMQ dashboard widgets clear previous broker counters and errors when
+  switching resources, retain counters during same-broker refreshes, and expose
+  loading progress to assistive technology.
+
 - Added Resource Manager creation for development tunnels with explicit URL lifetime, access policy, and target endpoint selection. Documented launcher configuration, reserved-provider setup, CloudShell remote access, discovery, lifecycle, and remaining live-verification limits.
 
 - Added an opt-in authenticated CloudShell WebUI tunnel target, discovered from the actual bound loopback address. Host settings and the C# foreground launcher can start its tunnel; host shutdown withdraws readiness and stops sessions while retaining reserved identities.
