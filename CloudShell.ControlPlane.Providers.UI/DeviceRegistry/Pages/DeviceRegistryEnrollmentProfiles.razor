@@ -2,6 +2,8 @@
 @using CloudShell.ResourceModel
 @inject IResourceManager ResourceManager
 
+<ProviderStyles />
+
 @if (Resource is null)
 {
     <EmptyState Title="Device Registry is unavailable"
@@ -9,74 +11,60 @@
 }
 else
 {
-    <section class="blade-section">
-        <div class="blade-section-header">
-            <div>
-                <h3>Enrollment policy</h3>
-                <p>@GetPolicySummary()</p>
+    <div class="enrollment-content">
+        <section class="blade-section">
+            <div class="blade-section-header">
+                <div>
+                    <h3>Enrollment policy</h3>
+                    <p>@GetPolicySummary()</p>
+                </div>
             </div>
-        </div>
+            <dl class="enrollment-fields">
+                <dt>Trusted certificates</dt>
+                <dd>@RenderValues(GetTrustedCertificates(TrustedCertificates))</dd>
+                <dt>Allowed subject prefixes</dt>
+                <dd>@RenderValues(AllowedSubjectPrefixes)</dd>
+                <dt>Required claims</dt>
+                <dd>@RenderValues(GetRequiredClaims(RequiredClaims))</dd>
+            </dl>
+        </section>
 
-        <ResourceTable AriaLabel="Device Registry enrollment policy">
-            <tbody>
-                <tr>
-                    <th scope="row">Trusted certificates</th>
-                    <td>@FormatTrustedCertificates(TrustedCertificates)</td>
-                </tr>
-                <tr>
-                    <th scope="row">Allowed subject prefixes</th>
-                    <td>@FormatValues(AllowedSubjectPrefixes)</td>
-                </tr>
-                <tr>
-                    <th scope="row">Required claims</th>
-                    <td>@FormatRequiredClaims(RequiredClaims)</td>
-                </tr>
-            </tbody>
-        </ResourceTable>
-    </section>
-
-    <section class="blade-section">
-        <div class="blade-section-header">
-            <div>
-                <h3>Enrollment profiles</h3>
-                <p>@GetProfileSummary(Profiles)</p>
+        <section class="blade-section">
+            <div class="blade-section-header">
+                <div>
+                    <h3>Enrollment profiles</h3>
+                    <p>@GetProfileSummary(Profiles)</p>
+                </div>
             </div>
-        </div>
-
-        @if (Profiles.Count == 0)
-        {
-            <EmptyState Title="No enrollment profiles"
-                        Message="This registry uses the base enrollment policy without profile-specific grants." />
-        }
-        else
-        {
-            <ResourceTable AriaLabel="Device enrollment profiles">
-                <thead>
-                    <tr>
-                        <th>Name</th>
-                        <th>Kind</th>
-                        <th>Subjects</th>
-                        <th>Required claims</th>
-                        <th class="text-cell">Grants</th>
-                    </tr>
-                </thead>
-                <tbody>
+            @if (Profiles.Count == 0)
+            {
+                <EmptyState Title="No enrollment profiles"
+                            Message="This registry uses the base enrollment policy without profile-specific grants." />
+            }
+            else
+            {
+                <div class="enrollment-profiles">
                     @foreach (var profile in Profiles)
                     {
-                        <tr>
-                            <td>
-                                <strong>@profile.Name</strong>
-                            </td>
-                            <td>@FormatProfileKind(profile.Kind)</td>
-                            <td>@FormatPolicySubjects(profile.Policy)</td>
-                            <td>@FormatRequiredClaims(profile.Policy.RequiredClaims)</td>
-                            <td class="text-cell">@FormatGrants(profile.PermissionGrants)</td>
-                        </tr>
+                        <section class="enrollment-profile" aria-label="@profile.Name">
+                            <header>
+                                <h4>@profile.Name</h4>
+                                <span>@FormatProfileKind(profile.Kind)</span>
+                            </header>
+                            <dl class="enrollment-fields">
+                                <dt>Subjects</dt>
+                                <dd>@RenderValues(GetPolicySubjects(profile.Policy))</dd>
+                                <dt>Required claims</dt>
+                                <dd>@RenderValues(GetRequiredClaims(profile.Policy.RequiredClaims))</dd>
+                                <dt>Grants</dt>
+                                <dd>@RenderValues(GetGrants(profile.PermissionGrants))</dd>
+                            </dl>
+                        </section>
                     }
-                </tbody>
-            </ResourceTable>
-        }
-    </section>
+                </div>
+            }
+        </section>
+    </div>
 }
 
 @code {
@@ -144,7 +132,7 @@ else
             _ => "Custom"
         };
 
-    private static string FormatPolicySubjects(DeviceEnrollmentPolicy policy)
+    private static IEnumerable<string> GetPolicySubjects(DeviceEnrollmentPolicy policy)
     {
         var subjects = policy.Subjects
             .Where(subject => !string.IsNullOrWhiteSpace(subject))
@@ -153,39 +141,17 @@ else
             .Where(prefix => !string.IsNullOrWhiteSpace(prefix))
             .Select(prefix => $"Prefix {prefix.Trim()}");
 
-        return FormatValues(subjects.Concat(prefixes));
+        return subjects.Concat(prefixes);
     }
 
-    private static string FormatRequiredClaims(IReadOnlyList<DeviceEnrollmentRequiredClaim> claims) =>
-        claims.Count == 0
-            ? "None"
-            : string.Join(
-                ", ",
-                claims
-                    .OrderBy(claim => claim.Name, StringComparer.OrdinalIgnoreCase)
-                    .Select(claim => $"{claim.Name}={claim.Value}"));
+    private static IEnumerable<string> GetRequiredClaims(IReadOnlyList<DeviceEnrollmentRequiredClaim> claims) =>
+        claims.Select(claim => $"{claim.Name}={claim.Value}");
 
-    private string FormatGrants(IReadOnlyList<DeviceEnrollmentPermissionGrant> grants) =>
-        grants.Count == 0
-            ? "None"
-            : string.Join(
-                ", ",
-                grants
-                    .OrderBy(grant => GetResourceLabel(grant.TargetResourceId), StringComparer.OrdinalIgnoreCase)
-                    .ThenBy(grant => grant.TargetResourceId, StringComparer.OrdinalIgnoreCase)
-                    .ThenBy(grant => grant.Permission, StringComparer.OrdinalIgnoreCase)
-                    .Select(grant => $"{GetResourceLabel(grant.TargetResourceId)}: {grant.Permission}"));
+    private IEnumerable<string> GetGrants(IReadOnlyList<DeviceEnrollmentPermissionGrant> grants) =>
+        grants.Select(grant => $"{GetResourceLabel(grant.TargetResourceId)}: {grant.Permission}");
 
-    private string FormatTrustedCertificates(IReadOnlyList<ResourceCertificateReference> certificates) =>
-        certificates.Count == 0
-            ? "None"
-            : string.Join(
-                ", ",
-                certificates
-                    .OrderBy(certificate => GetResourceLabel(certificate.VaultResourceId), StringComparer.OrdinalIgnoreCase)
-                    .ThenBy(certificate => certificate.VaultResourceId, StringComparer.OrdinalIgnoreCase)
-                    .ThenBy(certificate => certificate.Name, StringComparer.OrdinalIgnoreCase)
-                    .Select(FormatTrustedCertificate));
+    private IEnumerable<string> GetTrustedCertificates(IReadOnlyList<ResourceCertificateReference> certificates) =>
+        certificates.Select(FormatTrustedCertificate);
 
     private string FormatTrustedCertificate(ResourceCertificateReference certificate)
     {
@@ -200,17 +166,27 @@ else
             ? ResourceDisplayLabels.GetQualifiedLabel(resource)
             : ResourceDisplayLabels.GetName(resourceId);
 
-    private static string FormatValues(IEnumerable<string> values)
+    private static RenderFragment RenderValues(IEnumerable<string> values)
     {
-        var normalized = values
-            .Where(value => !string.IsNullOrWhiteSpace(value))
+        var entries = values.Where(value => !string.IsNullOrWhiteSpace(value))
             .Select(value => value.Trim())
             .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
             .ToArray();
-
-        return normalized.Length == 0
-            ? "None"
-            : string.Join(", ", normalized);
+        return @<text>
+            @if (entries.Length == 0)
+            {
+                <span>None</span>
+            }
+            else
+            {
+                <ul class="enrollment-values">
+                    @foreach (var entry in entries)
+                    {
+                        <li>@entry</li>
+                    }
+                </ul>
+            }
+        </text>;
     }
 
     private static string Plural(int count) =>

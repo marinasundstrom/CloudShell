@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Improved Device Registry enrollment-policy readability with separate value lists
+  and pane-responsive profile sections instead of a cramped five-column table.
 - Fixed the Event Broker Streams pane crashing when the built-in token service
   is unavailable. Protocol endpoints now use shared links, unsupported metadata
   columns are omitted, and stream tables wrap names and format large counters.

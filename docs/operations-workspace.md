@@ -287,6 +287,13 @@ access unavailable message when authentication is enabled; authentication-disabl
 development hosts can query their broker without issuing a token. Resource read
 permission checks still apply.
 
+Device Registry enrollment policies and profiles use bounded detail sections.
+Subjects, required claims, certificates, and grants appear as individual list
+entries; labels stack above values when the available pane is narrow, including
+when resource and configuration navigation occupy part of a desktop viewport.
+Profile surfaces use the shared inset color in both themes and do not behave
+like clickable rows.
+
 Dashboard widgets continue to use the CoreShell widgets outlet and resource-type
 metadata, so defaults and per-resource user/organization customization share one
 layout mechanism. SQL Server contributes a default Databases widget: visible
