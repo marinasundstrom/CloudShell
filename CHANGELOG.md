@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Wrapped log messages retain their own flexible column on wide screens and span
+  the message row on small screens.
+
 - Notifications and Quick settings share consistent spacing in desktop and mobile headers.
 
 - Log explorer selection loads and manual refreshes are serialized. Routine
