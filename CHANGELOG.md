@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Usage renders before fetching its snapshot, keeps results visible during
+  refresh, and offers retry on failure. Filter changes invalidate older requests
+  so late results cannot replace the selected resource or metric.
+
 - RabbitMQ dashboard counters now show a local loading indicator and retry
   action, retaining the last successful counters and charts when refresh fails.
   Provider error details are not displayed in the widget.

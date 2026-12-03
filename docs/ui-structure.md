@@ -234,3 +234,9 @@ The RabbitMQ overview widget owns its broker-counter request state and retry. A
 failed refresh retains the last successful counters and charts with a stale-data
 notice; changing resource scope clears that snapshot. SQL Server database summary
 uses the workspace inventory snapshot instead of issuing a duplicate lookup.
+
+Usage loads its related statistics and sample data as one snapshot after initial
+interactive rendering. Refresh preserves the previous snapshot, failures expose
+a sanitized retry message, and changing resource or metric filters clears the
+old scope and rejects late responses. Polling begins only after interactive
+rendering and stops on disposal.

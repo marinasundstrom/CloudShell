@@ -1,0 +1,100 @@
+using System.Reflection;
+using CloudShell.Abstractions.Authorization;
+using CloudShell.Abstractions.ControlPlane;
+using CloudShell.Abstractions.ResourceManager;
+using CloudShell.Abstractions.Shell;
+using CloudShell.Abstractions.Usage;
+using CloudShell.Hosting.ResourceManager;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using UsagePage = CloudShell.Hosting.Components.Pages.Usage.Usage;
+
+namespace CloudShell.Abstractions.Tests;
+
+public sealed class UsageLoadingTests
+{
+    [Fact]
+    public async Task InitialFailureCanRetryWithoutClaimingEmptyData()
+    {
+        var fail = true;
+        using var page = Create(() => fail ? Task.FromException<IReadOnlyList<Resource>>(new Exception("private details")) : Task.FromResult<IReadOnlyList<Resource>>([]));
+        await Load(page);
+        Assert.False(Get<bool>(page, "HasLoaded"));
+        Assert.True(Get<bool>(page, "LoadFailed"));
+        fail = false;
+        await Load(page);
+        Assert.True(Get<bool>(page, "HasLoaded"));
+        Assert.False(Get<bool>(page, "LoadFailed"));
+    }
+
+    [Fact]
+    public async Task FailedRefreshRetainsPreviousSnapshot()
+    {
+        var pending = new TaskCompletionSource<IReadOnlyList<Resource>>();
+        var calls = 0;
+        using var page = Create(() => ++calls == 1 ? Task.FromResult<IReadOnlyList<Resource>>([]) : pending.Task);
+        await Load(page);
+        var refreshed = Get<object>(page, "LastRefreshed");
+        var loading = Load(page);
+        await Load(page);
+        Assert.Equal(2, calls);
+        Assert.True(Get<bool>(page, "HasLoaded"));
+        pending.SetException(new Exception("private details"));
+        await loading;
+        Assert.Equal(refreshed, Get<object>(page, "LastRefreshed"));
+        Assert.True(Get<bool>(page, "LoadFailed"));
+    }
+
+    [Fact]
+    public async Task FilterChangeStartsNewRequestAndIgnoresOldFailure()
+    {
+        var pending = new TaskCompletionSource<IReadOnlyList<Resource>>();
+        var calls = 0;
+        using var page = Create(() => ++calls == 1 ? pending.Task : Task.FromResult<IReadOnlyList<Resource>>([]));
+        var first = Load(page);
+        page.ResourceId = "second";
+        await Load(page);
+        Assert.True(Get<bool>(page, "HasLoaded"));
+        pending.SetException(new Exception("old request"));
+        await first;
+        Assert.False(Get<bool>(page, "LoadFailed"));
+        Assert.True(Get<bool>(page, "HasLoaded"));
+    }
+
+    [Fact]
+    public async Task DisposalRejectsPendingResults()
+    {
+        var pending = new TaskCompletionSource<IReadOnlyList<Resource>>();
+        var page = Create(() => pending.Task);
+        var loading = Load(page);
+        page.Dispose();
+        pending.SetResult([]);
+        await loading;
+        Assert.False(Get<bool>(page, "HasLoaded"));
+    }
+
+    private static UsagePage Create(Func<Task<IReadOnlyList<Resource>>> lookup)
+    {
+        var auth = Proxy<ICloudShellAuthorizationService>((_, _) => true);
+        var settings = Proxy<ICloudShellUserSettingsProvider>((_, _) => Task.FromResult<CloudShellUserSetting?>(null));
+        using var services = new ServiceCollection().AddOptions().BuildServiceProvider();
+        var page = new UsagePage();
+        Set(page, "Authorization", auth);
+        Set(page, "DisplaySettings", new ResourceManagerDisplaySettings(services.GetRequiredService<IOptionsMonitor<ResourceManagerUiOptions>>(), auth, settings));
+        Set(page, "ResourceManager", Proxy<IResourceManager>((_, _) => lookup()));
+        Set(page, "UsageManager", Proxy<IUsageManager>((method, _) => method?.Name == "ListUsageSamplesAsync"
+            ? Task.FromResult<IReadOnlyList<UsageSample>>([])
+            : Task.FromResult<IReadOnlyList<UsageStatistic>>([])));
+        return page;
+    }
+    private static T Proxy<T>(Func<MethodInfo?, object?[]?, object?> handler) where T : class
+    {
+        var proxy = DispatchProxy.Create<T, ResourceHealthLoadingTests.ManagerProxy>();
+        ((ResourceHealthLoadingTests.ManagerProxy)(object)proxy).Handler = handler;
+        return proxy;
+    }
+    private const BindingFlags Flags = BindingFlags.Instance | BindingFlags.NonPublic;
+    private static void Set(object page, string name, object value) => typeof(UsagePage).GetProperty(name, Flags)!.SetValue(page, value);
+    private static T Get<T>(object page, string name) => (T)(typeof(UsagePage).GetProperty(name, Flags)?.GetValue(page) ?? typeof(UsagePage).GetField(name, Flags)!.GetValue(page))!;
+    private static Task Load(object page) => (Task)typeof(UsagePage).GetMethod("LoadUsageAsync", Flags)!.Invoke(page, null)!;
+}

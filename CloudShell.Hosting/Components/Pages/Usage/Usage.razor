@@ -114,19 +114,24 @@ else
             </div>
         </div>
 
-            @if (IsLoading)
+            @if (IsLoading || (!HasLoaded && !LoadFailed))
             {
-                <EmptyState Title="@L["Loading usage"].Value"
-                            Message="@L["Fetching recorded usage samples and statistics."].Value"
-                            Compact="true" />
+                <PanelLoadingIndicator Label="@(HasLoaded ? L["Refreshing usage…"].Value : L["Loading usage…"].Value)" />
             }
-            else if (Statistics.Count == 0 && RecentSamples.Count == 0)
+            @if (LoadFailed)
+            {
+                <ResourceCallout Severity="ResourceSignalSeverity.Warning" Title="@L["Usage could not be loaded"].Value">
+                    <p>@L["Try again. Any previous results shown below may be out of date."]</p>
+                    <FluentButton OnClick="RefreshUsageAsync" Disabled="IsLoading">@L["Retry"]</FluentButton>
+                </ResourceCallout>
+            }
+            @if (HasLoaded && Statistics.Count == 0 && RecentSamples.Count == 0)
             {
                 <EmptyState Title="@L["No usage recorded"].Value"
                             Message="@L["Record usage samples through the Control Plane API to populate this view."].Value"
                             Compact="true" />
             }
-            else
+            else if (HasLoaded)
             {
                 <SummaryMetricGrid AriaLabel="@L["Usage summary"].Value">
                     @foreach (var card in summaryCards)
@@ -359,61 +364,73 @@ else
 
     private string UsageDashboardCssClass => Inline ? "usage-dashboard inline" : "usage-dashboard";
 
-    protected override void OnInitialized()
+    private bool HasLoaded;
+    private bool LoadFailed;
+    private bool Interactive;
+    private int RequestVersion;
+    private (string? Resource, string? Metric)? RequestScope;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (!firstRender) return;
+        Interactive = true;
+        await RefreshUsageAsync();
+        if (IsDisposed) return;
         RefreshTimer = new System.Threading.Timer(
             _ =>
             {
-                if (!IsDisposed && AutoRefresh)
-                {
-                    _ = InvokeAsync(RefreshUsageAsync);
-                }
-            },
-            null,
-            AutoRefreshInterval,
-            AutoRefreshInterval);
+                if (!IsDisposed && AutoRefresh) _ = InvokeAsync(RefreshUsageAsync);
+            }, null, AutoRefreshInterval, AutoRefreshInterval);
     }
 
-    protected override async Task OnParametersSetAsync()
-    {
-        DisplaySelection = await DisplaySettings.GetAsync();
-        ResourcesById = ResourceCollectionProjection.ToDictionaryById(
-            ResourceCollectionProjection.DistinctById(await ResourceManager.ListResourcesAsync()));
-
-        await RefreshUsageAsync();
-    }
+    protected override Task OnParametersSetAsync() => Interactive ? RefreshUsageAsync() : Task.CompletedTask;
 
     private async Task RefreshUsageAsync()
     {
-        if (IsLoading || IsDisposed || !Authorization.CanReadUsage())
-        {
-            return;
-        }
+        await LoadUsageAsync();
+        if (!IsDisposed) await InvokeAsync(StateHasChanged);
+    }
 
+    private async Task LoadUsageAsync()
+    {
+        var scope = (SelectedResourceId, SelectedUsageName);
+        if (IsDisposed || !Authorization.CanReadUsage() || (IsLoading && RequestScope == scope)) return;
+        if (RequestScope != scope)
+        {
+            Statistics = [];
+            RecentSamples = [];
+            HasLoaded = false;
+            LastRefreshed = null;
+        }
+        RequestScope = scope;
+        var version = ++RequestVersion;
         IsLoading = true;
+        LoadFailed = false;
         try
         {
-            AllStatistics = await UsageManager.ListUsageStatisticsAsync(
-                new UsageStatisticsQuery(MaxStatistics: 500));
-            Statistics = await UsageManager.ListUsageStatisticsAsync(
-                new UsageStatisticsQuery(
-                    SelectedResourceId,
-                    SelectedUsageName,
-                    MaxStatistics: 200));
-            RecentSamples = await UsageManager.ListUsageSamplesAsync(
-                new UsageQuery(
-                    SelectedResourceId,
-                    SelectedUsageName,
-                    MaxSamples: 500));
+            var display = await DisplaySettings.GetAsync();
+            var resources = await ResourceManager.ListResourcesAsync();
+            var all = await UsageManager.ListUsageStatisticsAsync(new UsageStatisticsQuery(MaxStatistics: 500));
+            var statistics = await UsageManager.ListUsageStatisticsAsync(
+                new UsageStatisticsQuery(scope.SelectedResourceId, scope.SelectedUsageName, MaxStatistics: 200));
+            var samples = await UsageManager.ListUsageSamplesAsync(
+                new UsageQuery(scope.SelectedResourceId, scope.SelectedUsageName, MaxSamples: 500));
+            if (IsDisposed || version != RequestVersion) return;
+            DisplaySelection = display;
+            ResourcesById = ResourceCollectionProjection.ToDictionaryById(ResourceCollectionProjection.DistinctById(resources));
+            AllStatistics = all;
+            Statistics = statistics;
+            RecentSamples = samples;
             LastRefreshed = DateTimeOffset.Now;
+            HasLoaded = true;
+        }
+        catch
+        {
+            if (!IsDisposed && version == RequestVersion) LoadFailed = true;
         }
         finally
         {
-            IsLoading = false;
-            if (!IsDisposed)
-            {
-                await InvokeAsync(StateHasChanged);
-            }
+            if (version == RequestVersion) IsLoading = false;
         }
     }
 
