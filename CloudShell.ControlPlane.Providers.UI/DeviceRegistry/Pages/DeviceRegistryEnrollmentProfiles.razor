@@ -12,30 +12,18 @@
 else
 {
     <div class="enrollment-content">
-        <section class="blade-section">
-            <div class="blade-section-header">
-                <div>
-                    <h3>Enrollment policy</h3>
-                    <p>@GetPolicySummary()</p>
-                </div>
-            </div>
-            <dl class="enrollment-fields">
+        <ResourcePanel Title="Enrollment policy" Description="@GetPolicySummary()" Embedded="true">
+            <ResourceDetails>
                 <dt>Trusted certificates</dt>
                 <dd>@RenderValues(GetTrustedCertificates(TrustedCertificates))</dd>
                 <dt>Allowed subject prefixes</dt>
                 <dd>@RenderValues(AllowedSubjectPrefixes)</dd>
                 <dt>Required claims</dt>
                 <dd>@RenderValues(GetRequiredClaims(RequiredClaims))</dd>
-            </dl>
-        </section>
+            </ResourceDetails>
+        </ResourcePanel>
 
-        <section class="blade-section">
-            <div class="blade-section-header">
-                <div>
-                    <h3>Enrollment profiles</h3>
-                    <p>@GetProfileSummary(Profiles)</p>
-                </div>
-            </div>
+        <ResourcePanel Title="Enrollment profiles" Description="@(Profiles.Count > 0 ? GetProfileSummary(Profiles) : null)" Embedded="true">
             @if (Profiles.Count == 0)
             {
                 <EmptyState Title="No enrollment profiles"
@@ -51,19 +39,19 @@ else
                                 <h4>@profile.Name</h4>
                                 <span>@FormatProfileKind(profile.Kind)</span>
                             </header>
-                            <dl class="enrollment-fields">
+                            <ResourceDetails>
                                 <dt>Subjects</dt>
                                 <dd>@RenderValues(GetPolicySubjects(profile.Policy))</dd>
                                 <dt>Required claims</dt>
                                 <dd>@RenderValues(GetRequiredClaims(profile.Policy.RequiredClaims))</dd>
                                 <dt>Grants</dt>
                                 <dd>@RenderValues(GetGrants(profile.PermissionGrants))</dd>
-                            </dl>
+                            </ResourceDetails>
                         </section>
                     }
                 </div>
             }
-        </section>
+        </ResourcePanel>
     </div>
 }
 

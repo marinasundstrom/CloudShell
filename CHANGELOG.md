@@ -10,6 +10,13 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Reduced compact resource rows to status indicators with accessible labels and
+  hover hints. Resources without a reported state no longer show an unknown dot
+  or placeholder status; explicit Unknown and lifecycle progress remain visible.
+
+- Flattened Device Registry enrollment sections within Configuration and reused
+  shared responsive property rows for policy and profile details.
+
 - Unified Device Registry detail, twin, property, and claim sections with shared
   panels and responsive property rows, retaining bounded widths and wrapping
   action groups for narrow screens.

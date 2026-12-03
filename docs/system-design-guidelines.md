@@ -123,6 +123,13 @@ compositions over a parallel replacement for Fluent UI controls.
   Read-only table rows do not change background or use a pointer cursor merely
   because they contain a link or action button; those controls own their hover
   and keyboard-focus feedback. Selection remains distinct from hover.
+- Compact resource navigation shows state through the shared indicator, with
+  state text in the resource hover information and an accessible label. A missing
+  state renders no indicator; explicitly reported Unknown and lifecycle progress
+  remain distinct. Expanded inventories retain visible state text.
+- Familiar secondary commands may use icons alone when their meaning is clear.
+  Supply accessible names and hover hints, retain labels for ambiguous choices,
+  and do not make essential information or actions depend on hover on touch screens.
 - Selection uses a restrained accent tint plus an edge marker, rather than
   another outlined box. Icon tiles use `--cloudshell-accent-subtle`; reserve
   semantic colors for resource state, health, warnings, and errors.

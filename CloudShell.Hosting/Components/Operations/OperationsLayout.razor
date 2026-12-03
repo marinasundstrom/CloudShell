@@ -130,7 +130,15 @@
                         <span class="resource-name-block"><span class="resource-name">@Display.GetResourceLabel(resource)</span>
                         @if (InventoryOnly)
                         {
-                            <span class="resource-summary"><ResourceStateIndicator State="resource.State" ProgressLabel="@progressLabel" /><span>@(progressLabel ?? resource.State?.ToString() ?? L["—"].Value)</span><span aria-hidden="true">·</span><span class="resource-type">@ResourceTypeLabel(resource)</span></span>
+                            <span class="resource-summary">
+                                @if (resource.State is not null || progressLabel is not null)
+                                {
+                                    <ResourceStateIndicator State="resource.State" ProgressLabel="@progressLabel" />
+                                    <span>@(progressLabel ?? resource.State?.ToString())</span>
+                                    <span aria-hidden="true">·</span>
+                                }
+                                <span class="resource-type">@ResourceTypeLabel(resource)</span>
+                            </span>
                         }
                         @if (InventoryOnly && resource.ResourceTags.Count > 0)
                         {
@@ -156,7 +164,7 @@
                     }
                     @if (!InventoryOnly)
                     {
-                    <span class="row-state"><ResourceStateIndicator State="resource.State" ProgressLabel="@progressLabel" /><span>@(progressLabel ?? resource.State?.ToString() ?? L["—"].Value)</span></span>
+                    <span class="row-state"><ResourceStateIndicator State="resource.State" ProgressLabel="@progressLabel" /></span>
                     }
                         <div class="row-actions">
                             <ResourceRowActions Resource="resource" Capabilities="@(Capabilities.GetValueOrDefault(resource.Id) ?? ResourceOperationCapabilities.None(resource.Id))" ExecutingActionIds="@ExecutingActions.Where(a => a.Key.ResourceId == resource.Id).Select(a => a.Key.ActionId).ToArray()" Requested="RequestAction" />
@@ -462,7 +470,8 @@
     private bool IsConfiguration => Pane is not ("dashboard" or "logs" or "traces" or "metrics" or "health" or "monitoring" or "activity" or "usage") && !ProviderPanes.Any(t => t.Id.Identifier == Pane);
     private IEnumerable<CoreShellBlazorSection> CustomPanes => Sections.Where(s => OperationsContributions.Applies(s.Section.Attributes, Context));
     private string ResourceHoverLabel(Resource resource) => string.Join("\n",
-        new[] { Display.GetResourceLabel(resource), ResourceTypeLabel(resource) }
+        new[] { Display.GetResourceLabel(resource), ResourceTypeLabel(resource), GetProgressLabel(resource) ?? resource.State?.ToString() }
+            .Where(value => !string.IsNullOrWhiteSpace(value))
             .Concat(resource.ResourceTags.Select(tag => ResourceTags.Format(tag.Key, tag.Value))));
     private bool MatchesFilter(Resource resource) => ResourceSystemLabels.Matches(resource, Filter);
     private string ResourceTypeLabel(Resource resource) =>
