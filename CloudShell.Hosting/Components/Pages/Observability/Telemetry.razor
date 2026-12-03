@@ -18,19 +18,11 @@
 }
 else
 {
-    <PageHeading Eyebrow="@L["Telemetry"].Value"
+    <div class="telemetry-workspace">
+    <PageHeading Eyebrow="@L["Workspace"].Value"
                  Title="@L["Telemetry workspace"].Value"
                  Description="@L["Review telemetry coverage, recent service signals, and the shared telemetry views for this CloudShell environment."].Value"
-                 ShowActions="@Authorization.CanReadTraces()">
-        <Actions>
-            <FluentAnchor Appearance="Appearance.Neutral" Href="/telemetry/dependencies">
-                @L["Dependencies"]
-            </FluentAnchor>
-            <FluentAnchor Appearance="Appearance.Accent" Href="/telemetry/service-map">
-                @L["Service map"]
-            </FluentAnchor>
-        </Actions>
-    </PageHeading>
+                 ShowActions="false" />
 
     <SummaryMetricGrid AriaLabel="@L["Telemetry summary"].Value">
         <SummaryMetricCard Title="@L["Telemetry resources"].Value"
@@ -60,8 +52,8 @@ else
         }
     </SummaryMetricGrid>
 
-    <section class="dashboard-grid">
-        <ShellPanel Wide="true">
+    <section class="telemetry-workspace-grid">
+        <ShellPanel>
             <ShellPanelHeader Title="@L["Workspace views"].Value"
                               Description="@L["Open the shared telemetry surfaces for logs, traces, metrics, and service request relationships."].Value" />
 
@@ -108,6 +100,7 @@ else
             }
         </ShellPanel>
     </section>
+    </div>
 }
 
 @code {

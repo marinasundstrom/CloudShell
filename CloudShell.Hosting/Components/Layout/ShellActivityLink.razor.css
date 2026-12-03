@@ -31,6 +31,7 @@
 .activity-row-main strong,
 .activity-row-main span {
     display: block;
+    overflow-wrap: anywhere;
 }
 
 .activity-row-main strong {

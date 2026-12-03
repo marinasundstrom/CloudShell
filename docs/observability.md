@@ -190,6 +190,14 @@ Resource observability metadata can advertise telemetry sources and selectable
 scopes such as replicas, workers, partitions, or runtime containers. Views can
 use those scopes for trace and metric filtering.
 
+### Telemetry overview layout
+
+The Telemetry overview uses a bounded workspace with navigation and observed
+services alongside each other when space permits, stacking on narrow screens.
+Logs, traces, metrics, and relationship explorers retain their independent
+layouts for data inspection. Shared activity links wrap long service names
+without widening their containing panels.
+
 ## Monitoring And Usage
 
 Monitoring is provider-observed current resource state. Usage is retained

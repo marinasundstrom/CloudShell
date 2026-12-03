@@ -1,0 +1,18 @@
+.telemetry-workspace {
+    max-width: 76rem;
+    min-width: 0;
+    container-type: inline-size;
+}
+
+.telemetry-workspace-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: var(--cloudshell-panel-gap, 1rem);
+    align-items: start;
+}
+
+.telemetry-workspace-grid ::deep .shell-panel { min-width: 0; }
+
+@container (max-width: 54rem) {
+    .telemetry-workspace-grid { grid-template-columns: minmax(0, 1fr); }
+}
