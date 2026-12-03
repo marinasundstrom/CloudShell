@@ -236,6 +236,19 @@ within a keyboard-focusable region so service labels remain readable; request
 path cards stack with a vertical connector confined to each row. The workspace
 uses the shared panel-content width limit on large screens.
 
+### Observed service discovery
+
+The service map includes services observed in trace spans even when they have no
+cross-service connection or CloudShell resource registration. A missing parent
+span does not imply a missing service or justify inventing a connection. Service
+identity uses the reported service name, falling back to resource identity when
+unnamed. Parent/child connections compare that resolved identity, and duplicate
+span IDs within a trace count only once toward a connection.
+
+The current map shows retained trace observations. A rolling traffic window,
+automatic refresh, throughput labels, and directional activity visualization are
+remaining work; retained span counts must not be presented as live request rates.
+
 ## Monitoring And Usage
 
 Monitoring is provider-observed current resource state. Usage is retained

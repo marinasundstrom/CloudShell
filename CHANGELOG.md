@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Service map retains standalone observed services, resolves unnamed service
+  connections by resource identity, and avoids duplicate child-span edge counts.
+
 - Resource graph tooltips omit absent endpoint and state values instead of
   displaying literal null values.
 

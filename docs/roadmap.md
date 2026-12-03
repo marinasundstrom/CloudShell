@@ -198,6 +198,16 @@ It does not activate a marketplace or general-purpose shell editor. Continue
 provider coverage, large-inventory/graph tuning, and shared preference storage
 through the [follow-up proposal](proposals/core/operations-workspace.md).
 
+### Observed service traffic map
+
+Continue the Telemetry service map as a view of detected services and directional
+traffic from OpenTelemetry, including services outside resource inventory.
+Standalone service discovery and connection identity/count corrections are in
+place. Next: rolling observation windows, automatic refresh, honest sampled or
+bounded throughput indicators, error/latency emphasis, and a readable responsive
+map. Keep declared resource topology distinct from observed traffic. See
+[observability](observability.md#observed-service-discovery).
+
 ## Authoritative Milestones
 
 Milestones in this file are the authoritative product scope. Proposal status

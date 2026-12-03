@@ -101,7 +101,7 @@ else
     <ShellPanelHeader Title="@PanelTitle"
                       Description="@GetGraphSummary(graph)" />
 
-    @if (graph.Edges.Count == 0)
+    @if (ShowMap ? graph.Nodes.Count == 0 : graph.Edges.Count == 0)
     {
         <EmptyState Title="@L["No service edges"].Value"
                     Message="@(GraphMode == GraphModeDeclarations
@@ -753,7 +753,7 @@ else
                     .ToDictionary(group => group.Key, group => group.OrderBy(span => span.StartTime).First(),
                         StringComparer.OrdinalIgnoreCase);
 
-                foreach (var child in traceGroup)
+                foreach (var child in spansById.Values)
                 {
                     if (string.IsNullOrWhiteSpace(child.ParentSpanId) ||
                         !spansById.TryGetValue(child.ParentSpanId, out var parent))
@@ -762,14 +762,12 @@ else
                         continue;
                     }
 
-                    if (string.Equals(parent.ServiceName, child.ServiceName, StringComparison.OrdinalIgnoreCase))
-                    {
-                        GetServiceNode(child);
-                        continue;
-                    }
-
                     var source = GetServiceNode(parent);
                     var target = GetServiceNode(child);
+                    if (string.Equals(source.Id, target.Id, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
                     GetEdge(edges, source, target).AddTraceSpan(child);
                 }
             }
@@ -820,7 +818,7 @@ else
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var graphNodes = nodes.Values
-            .Where(node => connectedNodeIds.Contains(node.Id))
+            .Where(node => connectedNodeIds.Contains(node.Id) || spansByNodeId.ContainsKey(node.Id))
             .OrderBy(node => node.IsMissing)
             .ThenBy(node => node.Label, StringComparer.OrdinalIgnoreCase)
             .ToArray();
