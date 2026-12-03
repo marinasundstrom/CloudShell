@@ -354,6 +354,10 @@ contains labeled language and color-mode selectors and a link to the complete
 Settings page. Settings and Notifications share `ShellFlyoutHeader` and the
 `--cloudshell-flyout-*` border, radius, and shadow tokens. The same controls are reused in the desktop topbar; only one
 notification center and one theme controller are mounted at a time.
+`ShellHeaderTools` coordinates the pair so opening one dismisses the other.
+Both dismiss on outside click or completed navigation. Explicit close and Escape
+return focus to the owning trigger; switching flyouts or navigating does not
+return focus to the dismissed panel's trigger.
 
 At phone widths (up to 760px), the resource identity uses its own row. Tags,
 resource-list visibility, and refresh use icon controls with accessible names and

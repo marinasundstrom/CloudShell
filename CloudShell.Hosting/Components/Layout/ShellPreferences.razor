@@ -7,7 +7,7 @@
     <FluentButton Id="shell-quick-settings-trigger" Appearance="Appearance.Stealth"
                   IconStart="@(new Icons.Regular.Size20.Settings().WithColor("currentColor"))"
                   Title="@L["Quick settings"]" aria-label="@L["Quick settings"]"
-                  aria-expanded="@Open" aria-controls="shell-quick-settings-panel" OnClick="Toggle" />
+                  aria-haspopup="dialog" aria-expanded="@Open" aria-controls="shell-quick-settings-panel" OnClick="Toggle" />
     @if (Open)
     {
         <button class="settings-backdrop" aria-label="@L["Close quick settings"]" @onclick="Close" tabindex="-1"></button>
@@ -43,16 +43,29 @@
 </div>
 
 @code {
+    [Parameter] public EventCallback Opening { get; set; }
+
     protected override void OnInitialized() => Navigation.LocationChanged += LocationChanged;
     private void LocationChanged(object? sender, LocationChangedEventArgs args)
     {
-        Open = false;
-        _ = InvokeAsync(StateHasChanged);
+        _ = DismissAsync();
     }
     public void Dispose() => Navigation.LocationChanged -= LocationChanged;
     private bool Open;
     private bool FocusClose;
-    private void Toggle() { Open = !Open; FocusClose = Open; }
+    private async Task Toggle()
+    {
+        if (!Open) await Opening.InvokeAsync();
+        Open = !Open;
+        FocusClose = Open;
+    }
+
+    public Task DismissAsync()
+    {
+        Open = false;
+        FocusClose = false;
+        return InvokeAsync(StateHasChanged);
+    }
     private async Task Close()
     {
         Open = false;

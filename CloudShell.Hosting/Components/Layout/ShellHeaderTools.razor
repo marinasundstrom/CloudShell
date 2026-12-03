@@ -1,0 +1,10 @@
+<ShellNotifications @ref="Notifications" Opening="ClosePreferencesAsync" />
+<ShellPreferences @ref="Preferences" Opening="CloseNotificationsAsync" />
+
+@code {
+    private ShellNotifications? Notifications;
+    private ShellPreferences? Preferences;
+
+    private Task ClosePreferencesAsync() => Preferences?.DismissAsync() ?? Task.CompletedTask;
+    private Task CloseNotificationsAsync() => Notifications?.DismissAsync() ?? Task.CompletedTask;
+}

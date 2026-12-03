@@ -13,3 +13,5 @@
 .preference-row > span { flex: 0 0 6rem; }
 .preference-row ::deep fluent-select { min-width: 0; width: 100%; }
 .preference-row ::deep .language-selector { min-width: 0; flex: 1; }
+
+.quick-settings ::deep #shell-quick-settings-trigger { position: relative; z-index: 41; }

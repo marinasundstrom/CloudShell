@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Coordinated settings and notification flyouts in desktop and mobile headers:
+  opening one dismisses the other, both dismiss on navigation or outside click,
+  and explicit close retains trigger focus.
+
 - Removed synthetic Running state from built-in logical networks, including the
   host network, which do not report lifecycle observations.
 - Kept resources without lifecycle state out of the Unknown state filter and
