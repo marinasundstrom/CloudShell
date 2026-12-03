@@ -175,7 +175,36 @@
 @media (max-width: 760px) {
     .operations-heading { flex-direction: column; align-items: stretch; gap: .35rem; }
     .operations-tools { justify-content: flex-end; flex-wrap: nowrap; }
-    .operations-tools ::deep .density-toggle { display: none; }
     .operations-tools .action-label { display: none; }
     .operations-tools ::deep .compact-icon-action { min-width: 2.5rem; height: 2.5rem; }
 }
+
+/* Density changes spacing, not which information is available. */
+.compact {
+    --cloudshell-panel-padding: .75rem;
+    --cloudshell-table-row-padding: .4rem;
+    --cloudshell-detail-row-gap: .4rem;
+    --cloudshell-summary-padding: .5rem .65rem;
+}
+.comfortable {
+    --cloudshell-panel-padding: 1.25rem;
+    --cloudshell-table-row-padding: .85rem;
+    --cloudshell-detail-row-gap: .85rem;
+    --cloudshell-summary-padding: .9rem 1rem;
+}
+.comfortable .resource-row { min-height: 48px; }
+.comfortable .resource-row > ::deep fluent-anchor::part(control) { min-height: 48px; }
+.comfortable.inventory-only .resource-row { min-height: 80px; padding-block: .6rem; }
+@media (pointer: coarse) {
+    .resource-row { min-height: 44px; }
+    .resource-row > ::deep fluent-anchor::part(control) { min-height: 44px; }
+}
+
+.comfortable { --base-height-multiplier: 11; }
+.comfortable ::deep fluent-button,
+.comfortable ::deep fluent-select,
+.comfortable ::deep fluent-text-field { min-height: 44px; }
+.comfortable ::deep fluent-button { min-width: 44px; }
+.comfortable ::deep fluent-button::part(control),
+.comfortable ::deep fluent-select::part(control),
+.comfortable ::deep fluent-text-field::part(control) { min-height: 44px; }

@@ -18,6 +18,14 @@ link to ADR entries when a change depends on a recorded decision.
   public URLs and a traffic inspector link. Standard HTTPS forwarding is preferred;
   inspector and credential-bearing URLs are excluded.
 
+- Moved density to Quick settings with explicit desktop/touch guidance.
+  Compact tightens the main navigation while Comfortable retains its prior layout.
+  Comfortable increases resource-list rows, panel and table spacing, and command/input
+  targets; shared provider components inherit the selected density immediately.
+  Existing saved density preferences are retained.
+- RabbitMQ topology headings now wrap at word boundaries, with wider scrollable
+  columns on small screens so labels such as Messages remain readable.
+
 - Added TypeScript/JavaScript, Java, Python, and Go helpers for Dev Tunnels,
   virtual-network public endpoint mappings, and explicit consumer discovery.
   All five launcher languages verify the same exposure contract fixture.

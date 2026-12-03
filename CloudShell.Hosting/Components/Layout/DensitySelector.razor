@@ -1,0 +1,45 @@
+@implements IDisposable
+@inject CloudShell.Hosting.ResourceManager.ResourceDensityPreferences Density
+@inject IStringLocalizer<SharedResource> L
+
+<div class="density-preferences">
+    @if (Initialized)
+    {
+    <FluentSelect TOption="string" Value="@(Density.Comfortable ? "comfortable" : "compact")"
+                  ValueChanged="ChangeAsync" Disabled="@Saving" AriaLabel="@L["Density"]"
+                  aria-describedby="@DescriptionId">
+        <FluentOption TOption="string" Value="compact">@L["Compact"]</FluentOption>
+        <FluentOption TOption="string" Value="comfortable">@L["Comfortable"]</FluentOption>
+    </FluentSelect>
+    }
+    <p id="@DescriptionId">@L[Density.Comfortable ? "Larger touch targets and more space between rows and panels." : "Tighter rows and panels for desktop use with a mouse or trackpad."]</p>
+    @if (Error is not null)
+    {
+        <p role="alert">@L[Error]</p>
+    }
+</div>
+
+@code {
+    private readonly string DescriptionId = $"density-description-{Guid.NewGuid():N}";
+    private bool Saving;
+    private bool Initialized;
+    private string? Error;
+    protected override async Task OnInitializedAsync()
+    {
+        Density.Changed += Changed;
+        try { await Density.InitializeAsync(); }
+        catch { Error = "Could not load density. Choose a mode to try saving again."; }
+        finally { Initialized = true; }
+    }
+    private void Changed() => _ = InvokeAsync(StateHasChanged);
+    private async Task ChangeAsync(string? value)
+    {
+        if (!Initialized || value is not ("compact" or "comfortable") || Saving || (value == "comfortable") == Density.Comfortable) return;
+        Saving = true;
+        Error = null;
+        try { await Density.SetAsync(value == "comfortable"); }
+        catch { Error = "Could not save density. Try again."; }
+        finally { Saving = false; }
+    }
+    public void Dispose() => Density.Changed -= Changed;
+}

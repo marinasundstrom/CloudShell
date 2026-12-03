@@ -124,3 +124,15 @@
 @media (max-width: 380px) { .brand-mark { display: none; } }
 
 .menu-environment { display: grid; gap: .15rem; padding: .5rem .75rem 1rem; }
+
+.density-compact {
+    --cloudshell-nav-row-height: 32px;
+    --cloudshell-nav-row-padding: .25rem;
+    --cloudshell-nav-group-gap: .5rem;
+}
+/* Comfortable retains the established main-menu spacing. */
+.density-comfortable ::deep .fluent-nav-link { min-height: 2.25rem; }
+.density-comfortable ::deep .nav-subitems .fluent-nav-link { min-height: 2rem; }
+@media (pointer: coarse) {
+    .density-compact { --cloudshell-nav-row-height: 44px; --cloudshell-nav-toggle-width: 44px; --cloudshell-nav-toggle-inset: 2px; }
+}

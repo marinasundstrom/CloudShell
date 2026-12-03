@@ -104,6 +104,7 @@ public static class CloudShellHostApplicationBuilderExtensions
         builder.Services.AddScoped<CloudShell.Components.ResourceTagColorState>();
         builder.Services.AddScoped<CloudShell.Components.UnsavedChangesState>();
         builder.Services.AddScoped<ResourceManagerDisplaySettings>();
+        builder.Services.AddScoped<ResourceDensityPreferences>();
         builder.Services.TryAddScoped<IOrganizationDashboardSettings, OrganizationDashboardSettings>();
         builder.Services.Configure<OperationsDashboardOptions>(builder.Configuration.GetSection("Shell:Dashboards"));
     }

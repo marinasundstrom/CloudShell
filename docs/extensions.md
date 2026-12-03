@@ -60,6 +60,15 @@ the shell and should contain the summary directly. Inline metric grids wrap and
 avoid extra surfaces inside widgets. RabbitMQ and SQL Server widgets and container
 application monitoring demonstrate these patterns.
 
+Density is selected in Quick settings and saved as a user preference.
+Compact favors desktop scanning; Comfortable increases spacing and command/input
+hit areas for touch use. The main navigation uses the same saved density. The setting changes presentation without hiding data.
+`ResourcePanel`, `ResourceTable`, `ResourceDetails`, and `SummaryMetricCard` inherit
+the workspace density automatically. Custom layouts can use
+`--cloudshell-panel-padding`, `--cloudshell-table-row-padding`,
+`--cloudshell-detail-row-gap`, and `--cloudshell-summary-padding` with their own
+fallbacks. Do not hard-code compact spacing over these inherited tokens.
+
 These are optional, composable UI contracts, not a second control framework or
 new resource/API model. Providers still own data retrieval, authorization-aware
 commands, cancellation, loading/error handling, and refresh behavior. UI-only

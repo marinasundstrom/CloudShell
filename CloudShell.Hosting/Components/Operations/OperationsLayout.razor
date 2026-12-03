@@ -8,6 +8,7 @@
 @inject IResourceManager ResourceManager
 @inject IResourceOrchestrationSettings OrchestrationSettings
 @inject ResourceManagerDisplaySettings DisplaySettings
+@inject ResourceDensityPreferences Density
 @inject ICloudShellAuthorizationService Authorization
 @inject ICloudShellUserSettingsProvider Settings
 @inject NavigationManager Navigation
@@ -235,7 +236,6 @@
                     <FluentButton Class="compact-icon-action" Title="@L["Tags and labels"]" aria-label="@L["Tags and labels"]" Appearance="Appearance.Stealth" OnClick="() => { MetadataInitialized = true; MetadataOpen = !MetadataOpen; }" aria-expanded="@MetadataOpen" aria-controls="resource-metadata" IconStart="@(new Icons.Regular.Size16.Tag().WithColor("currentColor"))"><span class="action-label">@L["Tags and labels"]</span></FluentButton>
                 }
                 <FluentButton Class="resource-toggle compact-icon-action" Title="@L["Show resources"]" aria-label="@L["Show resources"]" OnClick="() => { InventoryHidden = false; ShowResources = !ShowResources; }" IconStart="@(new Icons.Regular.Size16.PanelLeftExpand().WithColor("currentColor"))" aria-controls="resource-inventory"><span class="action-label">@L["Show resources"]</span></FluentButton>
-                <FluentButton Class="density-toggle" OnClick="ToggleDensityAsync" Title="@L["Change density"]">@L[Comfortable ? "Density: Comfortable" : "Density: Compact"]</FluentButton>
                 <FluentButton Class="compact-icon-action" Title="@L["Refresh"]" aria-label="@L["Refresh"]" OnClick="RefreshAsync" Disabled="@Loading" IconStart="@(new Icons.Regular.Size16.ArrowSync())"><span class="action-label">@L["Refresh"]</span></FluentButton>
             </div>
         </header>
@@ -402,7 +402,7 @@
     }
     private bool Loading = true;
     private bool InventoryRefreshFailed;
-    private bool Comfortable;
+    private bool Comfortable => Density.Comfortable;
     private bool ShowResources;
     private bool InventoryHidden;
     private string Filter = "";
@@ -529,7 +529,8 @@
     {
         Navigation.LocationChanged += LocationChanged;
         ReadLocation();
-        try { Comfortable = (await Settings.GetSettingAsync("operations.density"))?.Value == "comfortable"; }
+        Density.Changed += DensityChanged;
+        try { await Density.InitializeAsync(); }
         catch (Exception ex) { Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(Logger, ex, "Could not load operations density"); }
         await RefreshAsync();
     }
@@ -561,12 +562,7 @@
         StateHasChanged();
     });
 
-    private async Task ToggleDensityAsync()
-    {
-        var next = !Comfortable;
-        try { await Settings.SetSettingAsync("operations.density", next ? "comfortable" : "compact"); Comfortable = next; }
-        catch (Exception ex) { Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(Logger, ex, "Could not save density"); Error = "Could not save density. Try again."; }
-    }
+    private void DensityChanged() => _ = InvokeAsync(StateHasChanged);
 
     private async Task RefreshAsync()
     {
@@ -613,6 +609,7 @@
     public async ValueTask DisposeAsync()
     {
         Navigation.LocationChanged -= LocationChanged;
+        Density.Changed -= DensityChanged;
         await Lifetime.CancelAsync();
         if (Polling is not null) await Polling;
         Lifetime.Dispose();

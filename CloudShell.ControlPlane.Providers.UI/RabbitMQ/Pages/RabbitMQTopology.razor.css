@@ -1,6 +1,6 @@
 /* Keep table columns readable on phones; wrap long keys rather than widening desktop tables. */
 .topology-content ::deep .resource-table {
-    min-width: 46rem;
+    min-width: 56rem;
     table-layout: fixed;
 }
 
@@ -10,6 +10,11 @@
     width: auto;
     white-space: normal;
     overflow-wrap: anywhere;
+}
+
+/* Headings wrap at spaces; only user-authored names and keys may break within words. */
+.topology-content ::deep .resource-table th {
+    overflow-wrap: normal;
 }
 
 .topology-content ::deep .resource-table th:first-child {

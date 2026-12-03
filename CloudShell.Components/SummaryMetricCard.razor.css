@@ -61,7 +61,7 @@
     display: grid;
     gap: .18rem;
     min-width: 0;
-    padding: .65rem .75rem;
+    padding: var(--cloudshell-summary-padding, .65rem .75rem);
     border: 0;
     border-radius: var(--cloudshell-control-radius, 6px);
     background: var(--cloudshell-inset-background, var(--cloudshell-surface));

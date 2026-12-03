@@ -12,7 +12,7 @@
     position: sticky;
     top: 0;
     z-index: 1;
-    padding: .55rem .6rem;
+    padding: var(--cloudshell-table-row-padding, .55rem) .6rem;
     border-bottom: 1px solid var(--cloudshell-stroke);
     background: var(--cloudshell-surface-muted);
     color: var(--cloudshell-text-muted);
@@ -21,7 +21,7 @@
 }
 
 .resource-table ::deep td {
-    padding: .48rem .6rem;
+    padding: var(--cloudshell-table-row-padding, .48rem) .6rem;
     border-bottom: 1px solid var(--cloudshell-divider);
     vertical-align: middle;
 }
