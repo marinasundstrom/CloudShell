@@ -106,6 +106,27 @@ public sealed class TraceExplorerFailureTests
         Assert.Equal(resource.Id, Assert.Single(sources).Id);
     }
 
+    [Fact]
+    public void FilteringKeepsObservedSourcesUntilTheyLeaveTheInventory()
+    {
+        using var explorer = Create(new RecordingTraceManager());
+        var api = new Resource("api", "API", "service", "test", "local", null, [], "1", DateTimeOffset.UtcNow, []);
+        var worker = api with { Id = "worker", Name = "Worker" };
+        Set(explorer, "ResourcesById", new Dictionary<string, Resource> { [api.Id] = api, [worker.Id] = worker });
+        Set(explorer, "RecentSpans", new TraceSpan[] {
+            new("trace", "api-span", null, "Request", api.Id, "API", "Server", "Ok", DateTimeOffset.UtcNow, TimeSpan.FromMilliseconds(20)),
+            new("trace", "worker-span", null, "Work", worker.Id, "Worker", "Consumer", "Ok", DateTimeOffset.UtcNow, TimeSpan.FromMilliseconds(20)) });
+        var update = typeof(TraceExplorer).GetMethod("UpdateTraceResources", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        update.Invoke(explorer, null);
+        Set(explorer, "RecentSpans", Array.Empty<TraceSpan>());
+        update.Invoke(explorer, null);
+        Assert.Equal(2, Assert.IsAssignableFrom<IReadOnlyList<Resource>>(Get(explorer, "TraceResources")).Count);
+
+        Set(explorer, "ResourcesById", new Dictionary<string, Resource> { [api.Id] = api });
+        update.Invoke(explorer, null);
+        Assert.Equal(api.Id, Assert.Single(Assert.IsAssignableFrom<IReadOnlyList<Resource>>(Get(explorer, "TraceResources"))).Id);
+    }
+
     private static TraceExplorer Create(ITraceManager manager)
     {
         var explorer = new TraceExplorer();

@@ -327,3 +327,8 @@ producer. Selecting a replica therefore includes its console logs even when the
 parent application owns the source. Selecting the parent continues to include
 its owned replica sources. Resource selectors reflect the current route, including
 direct links and browser history navigation.
+
+The trace explorer retains sources discovered from spans while the explorer is
+open, even when a selected source or trace returns no spans. Sources are removed
+when they leave the current resource inventory; filtering does not erase the
+other available source choices.

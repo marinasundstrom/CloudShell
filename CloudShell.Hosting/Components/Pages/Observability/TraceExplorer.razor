@@ -493,6 +493,7 @@ else if (ShowHeading)
     private IReadOnlyDictionary<string, Resource> ResourcesById { get; set; } =
         new Dictionary<string, Resource>(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<TraceSpan> RecentSpans { get; set; } = [];
+    private HashSet<string> ObservedResourceIds { get; } = new(StringComparer.OrdinalIgnoreCase);
     private ResourceManagerDisplaySelection DisplaySelection { get; set; } =
         ResourceManagerDisplaySelection.Default;
     private string? SelectedSpanId { get; set; }
@@ -547,10 +548,11 @@ else if (ShowHeading)
 
     private void UpdateTraceResources()
     {
-        var observedIds = RecentSpans.Select(span => span.ResourceId)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // Filtering the stream must not remove previously discovered source choices.
+        ObservedResourceIds.UnionWith(RecentSpans.Select(span => span.ResourceId));
+        ObservedResourceIds.RemoveWhere(id => !ResourcesById.ContainsKey(id));
         TraceResources = ResourcesById.Values
-            .Where(resource => resource.EffectiveObservability.Traces || observedIds.Contains(resource.Id) ||
+            .Where(resource => resource.EffectiveObservability.Traces || ObservedResourceIds.Contains(resource.Id) ||
                 string.Equals(resource.Id, ResourceId, StringComparison.OrdinalIgnoreCase))
             .OrderBy(DisplaySelection.GetResourceSortLabel, StringComparer.OrdinalIgnoreCase)
             .ToArray();
