@@ -17,6 +17,7 @@ public sealed class InfrastructureCreationDraft : CloudShell.Components.IResourc
     public string IdentityProviderId { get; set; } = "";
     public string IdentityProviderKind { get; set; } = "oidc";
     public string ConfigurationSource { get; set; } = "host";
+    public bool StartTunnelAfterCreating { get; set; }
     public string TunnelUrlMode { get; set; } = "temporary";
     public string TunnelReservationId { get; set; } = "";
     public string TunnelAccess { get; set; } = "restricted";

@@ -11,6 +11,19 @@ else if (!HasExposureTarget(Resource))
 else
 {
     <div class="generated-list">
+        @foreach (var endpoint in TunnelTargets)
+        {
+            <div>
+                <strong>Development tunnel — @endpoint.Name</strong>
+                <span>Choose a temporary or reserved URL and restricted or public access.</span>
+                <GeneratedRowActions>
+                    <FluentAnchor Appearance="Appearance.Neutral" IconStart="@(new Icons.Regular.Size20.Globe())"
+                        Href="@ResourceExposureRoutes.BuildAddDevTunnelRoute(Resource, endpoint.Name, ResourcePredefinedViewIds.Endpoints)">
+                        Configure dev tunnel
+                    </FluentAnchor>
+                </GeneratedRowActions>
+            </div>
+        }
         <div>
             <strong>Expose through load balancer</strong>
             <span>Create a provider-backed route to this application's endpoint.</span>
@@ -51,10 +64,13 @@ else
     [Parameter]
     public Resource? Resource { get; set; }
 
+    private IReadOnlyList<ResourceEndpoint> TunnelTargets = [];
+
     private IReadOnlyList<Resource> LoadBalancers { get; set; } = [];
 
     protected override async Task OnParametersSetAsync()
     {
+        TunnelTargets = Resource is null ? [] : ApplicationTunnelActions.UnconfiguredEndpoints(Resource, await ResourceManager.ListResourcesAsync());
         LoadBalancers = Resource is null
             ? []
             : await LoadLoadBalancersAsync(Resource);

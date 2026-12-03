@@ -8,6 +8,9 @@ internal static class ResourceExposureRoutes
     private const string NameMappingResourceType = "cloudshell.nameMapping";
     private const string LoadBalancerResourceType = "cloudshell.loadBalancer";
 
+    public static string BuildAddDevTunnelRoute(ResourceManagerResource resource, string endpointName, ResourceViewId returnViewId) =>
+        BuildResourceAddRoute(BuildTargetResourceQuery("cloudshell.networking.devTunnel", resource.Id, endpointName, returnViewId));
+
     public static string BuildAddNameMappingRoute(
         ResourceManagerResource resource,
         ResourceViewId returnViewId) =>

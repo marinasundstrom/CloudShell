@@ -16,6 +16,13 @@ else if (!Loaded)
 {
     <p role="status">Loading resource groups and networking resources…</p>
 }
+else if (CreatedTunnelNetworkId is not null)
+{
+    <EmptyState Title="Tunnel configuration saved" Message="@(ErrorMessage ?? "Starting the configured tunnel…")">
+        <FluentButton Disabled="@ActivatingTunnel" OnClick="CompleteTunnelAsync">Retry start</FluentButton>
+        <FluentButton Disabled="@ActivatingTunnel" OnClick="CompleteSavedTunnelAsync">Done</FluentButton>
+    </EmptyState>
+}
 else
 {
     <ResourceRegistrationWizard TDraft="InfrastructureCreationDraft" @ref="Wizard" Steps="Steps"
@@ -32,6 +39,8 @@ else
     private IReadOnlyList<CloudShell.Abstractions.ResourceManager.Resource> Resources = [];
     private string? ErrorMessage, LoadError;
     private bool Loaded;
+    private string? CreatedTunnelNetworkId;
+    private bool ActivatingTunnel;
     private string TypeId => ResourceType?.Id ?? "";
     private IReadOnlyList<ResourceRegistrationWizardStep> Steps =>
     [
@@ -47,6 +56,19 @@ else
             LoadError = null;
             Groups = await ResourceManager.ListResourceGroupsAsync();
             Resources = await ResourceManager.ListResourcesAsync();
+            if (!Loaded && TypeId == "cloudshell.networking.devTunnel")
+            {
+                var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(Navigation.ToAbsoluteUri(Navigation.Uri).Query);
+                Draft.TunnelTargetId = query["targetResourceId"].ToString();
+                Draft.TunnelEndpointName = query["targetEndpointName"].ToString();
+                var target = Resources.FirstOrDefault(resource => resource.Id == Draft.TunnelTargetId);
+                if (target is not null)
+                {
+                    Draft.Name = target.Name + " sharing";
+                    Draft.GroupId = (await ResourceManager.GetResourceGroupForResourceAsync(target.Id))?.Id ?? "";
+                    Draft.StartTunnelAfterCreating = true;
+                }
+            }
             Loaded = true;
         }
         catch { LoadError = "Check that the Control Plane is available and that you have permission to list resources."; }
@@ -60,7 +82,7 @@ else
 
     private string RuntimeRequirement => TypeId switch
     {
-        "cloudshell.networking.devTunnel" => "Requires Dev Tunnels installed and signed in on the Control Plane host. Creation saves the exposure; use Reconcile endpoint mappings on its network to start it. Reserved URLs attach to an existing reservation with one matching port and access policy.",
+        "cloudshell.networking.devTunnel" => "Requires Dev Tunnels installed and signed in on the Control Plane host. Choose whether to start the tunnel after saving. CloudShell creates the supporting network automatically. Reserved URLs attach to an existing reservation with one matching port and access policy.",
         "application.executable" => "The executable runs on the Control Plane host when started. That host must allow local-path resource definitions and have the executable and a configured runtime adapter. Creation does not run the program.",
         "cloudshell.identity-provisioning" => "A setup adapter and the matching identity provider must be configured on the Control Plane host. Registration does not create an identity provider, grant access, or run setup.",
         "configuration.host" => "A configuration inspector must be installed on the Control Plane host. This registers a source reference; it does not upload configuration values or change host configuration.",
@@ -107,6 +129,8 @@ else
                         }
                     }
                 </FluentSelect>
+                <FluentCheckbox @bind-Value="Draft.StartTunnelAfterCreating">Start tunnel after creating</FluentCheckbox>
+                <p class="muted">The target must be listening before the tunnel starts.</p>
                 <p class="muted">CloudShell itself appears when the host registers its authenticated WebUI endpoint. Its existing permissions remain in effect.</p>
                 break;
             case "application.executable":
@@ -158,7 +182,7 @@ else
                 @if (Draft.TunnelUrlMode == "reserved") { <dt>Reservation</dt><dd>@Draft.TunnelReservationId</dd> }
                 <dt>Access</dt><dd>@Draft.TunnelAccess</dd>
                 <dt>Target</dt><dd>@Draft.TunnelTargetId / @Draft.TunnelEndpointName</dd>
-                <dt>Activation</dt><dd>On demand through the exposure network</dd>
+                <dt>Activation</dt><dd>@(Draft.StartTunnelAfterCreating ? "Start after creating" : "Save for later")</dd>
             }
             @if (TypeId == "application.executable")
             {
@@ -191,6 +215,11 @@ else
         format == "json" ? ResourceTemplateFormat.Json : ResourceTemplateFormat.Yaml);
     private async Task CreateAsync()
     {
+        if (CreatedTunnelNetworkId is not null)
+        {
+            await CompleteTunnelAsync();
+            return;
+        }
         Resources = await ResourceManager.ListResourcesAsync();
         ErrorMessage = Draft.ValidateBasics() ?? Draft.ValidateConfiguration(TypeId, Resources);
         if (ErrorMessage is not null) return;
@@ -205,7 +234,41 @@ else
                 : "The resource could not be created. Check that the name is unique and the provider supports creation.";
             return;
         }
+        if (TypeId == "cloudshell.networking.devTunnel")
+        {
+            await Wizard.CompleteAsync();
+            CreatedTunnelNetworkId = template.Resources.Single(resource => resource.TypeId == VirtualNetworkResourceTypeProvider.ResourceTypeId).EffectiveResourceId;
+            await CompleteTunnelAsync();
+            return;
+        }
         await Wizard.CompleteAsync();
         Navigation.NavigateTo(RegistrationNavigation?.GetReturnUrlOrDefault() ?? $"/resources/{Uri.EscapeDataString(ResourceNameNormalizer.Normalize(Draft.Name, TypeId))}");
     }
+    private Task CompleteSavedTunnelAsync()
+    {
+        Draft.StartTunnelAfterCreating = false;
+        return CompleteTunnelAsync();
+    }
+
+    private async Task CompleteTunnelAsync()
+    {
+        ErrorMessage = null;
+        if (Draft.StartTunnelAfterCreating)
+        {
+            ActivatingTunnel = true;
+            try
+            {
+                var result = await ResourceManager.ExecuteResourceActionAsync(new(CreatedTunnelNetworkId!, "reconcileEndpointMappings"));
+                if (result.RuntimeReconciliationRequired) throw new InvalidOperationException();
+            }
+            catch
+            {
+                ErrorMessage = "The tunnel configuration was saved, but startup did not complete. Check the target is listening and the provider is signed in, and that you can execute network actions, then retry. Choose Done to keep the saved configuration without retrying.";
+                return;
+            }
+            finally { ActivatingTunnel = false; }
+        }
+        Navigation.NavigateTo(RegistrationNavigation?.GetReturnUrlOrDefault() ?? $"/resources/{Uri.EscapeDataString(Draft.TunnelTargetId)}");
+    }
+
 }

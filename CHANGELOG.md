@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Added contextual Configure dev tunnel shortcuts on application endpoints, with preselected targets and optional immediate startup, saved-configuration retry handling, and usage documentation.
+
 - Usage summaries use the shared raised cards and icons, and trend sections use
   the common headings instead of separate Usage-specific typography. Summary
   icons remain visible in narrow cards, using a smaller title-row placement.

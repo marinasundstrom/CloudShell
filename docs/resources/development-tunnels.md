@@ -189,8 +189,16 @@ not exercised by the automated tests.
 3. Select **Restricted — provider sign-in required** or explicitly opt into
    **Public — anonymous access**.
 4. Select the local resource and its HTTP(S) endpoint, review the template, and create.
-5. Open the generated `<name> exposure` virtual network and run **Reconcile endpoint
-   mappings** after the target is listening. Its endpoint view shows the observed URL.
+5. Select **Start tunnel after creating** to activate it as part of this flow.
+   For a saved-only definition, the network's **Reconcile endpoint mappings** action
+   remains available later. The endpoint view shows the observed URL.
+
+Application resources also offer **Configure dev tunnel** in their **Endpoints**
+view for HTTP(S) endpoints without a visible saved tunnel mapping. The shortcut
+preselects the application, endpoint, and resource group, selects start-after-creation, and returns
+to the application when done. A stopped tunnel still counts as configured. See
+[Application development loop](application-development-loop.md) for related rebuild
+actions and planned walkthrough guides.
 
 The wizard creates provider and network definitions through `IResourceTemplateManager`.
 It does not execute CLI commands in the browser or start a tunnel during preview.
@@ -259,3 +267,6 @@ Control Plane APIs, under their existing authorization. A separately hosted
 Control Plane is not automatically tunneled. Remote browser sign-in, redirects,
 and Blazor reconnection need an authenticated external-browser smoke test for
 the selected identity provider before relying on remote management.
+
+Tunnel providers advertise `networking.developmentTunnel` so application shortcuts
+can recognize configured mappings without requiring a live public URL.

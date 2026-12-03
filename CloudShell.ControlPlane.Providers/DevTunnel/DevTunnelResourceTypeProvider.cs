@@ -31,6 +31,7 @@ public sealed class DevTunnelResourceTypeProvider :
         },
         Capabilities:
         [
+            new("networking.developmentTunnel"),
             new("networking.provider"),
             new("networking.endpointMapper"),
             new("networking.ingress")
