@@ -674,3 +674,10 @@ reason as its unavailable reason before dispatch.
 - [Programmatic resources](programmatic-resources.md)
 - [Domain model](domain-model.md)
 - [Roadmap](roadmap.md)
+
+## Planned development tunnels
+
+Common provider-backed public endpoint exposure, starting with Microsoft Dev
+Tunnels, is planned in the [development tunnels proposal](proposals/networking/development-tunnels.md).
+It includes launcher authoring and explicit discovery selection; it is not yet
+implemented.

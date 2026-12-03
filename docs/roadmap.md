@@ -158,6 +158,22 @@ app-development loop before broader platform expansion.
 | 9 | Agent/reconciliation preparation | Agents are the future execution boundary, but the MVP should not become a distributed-systems project. | Keep Configuration Store, Secrets Vault, and Device Registry modeled as stable resources while process/container realization remains provider-owned; shape later host-local execution as typed desired/observed work and defer remote agents, placement, regions, and clustering. |
 | 10 | CoreShell, UI composition, and shell structure | Useful only when it reduces current Resource Manager, Settings, notification, or shell drift. | Use the CoreShell Fluent UI sample as the reference shell and extract only proven common shell building blocks; pause persistence, marketplace, and user-personalized shell-platform work. |
 
+### Development tunnels
+
+The [development tunnels proposal](proposals/networking/development-tunnels.md)
+adds a scoped local-development networking increment: a common endpoint-exposure
+provider contract with Microsoft Dev Tunnels as the first implementation. Launcher
+host builders must author the same network/provider/mapping definitions across
+languages. Consumers must be able to explicitly select tunnel-backed endpoints
+for service discovery while retaining ordinary local discovery defaults.
+
+The next slice defines observed mapping lifecycle and discovery selection, then
+implements the provider runtime, launcher parity, API/client projection, Resource
+Manager authoring, and a website-plus-consumer sample. Runtime URL changes require
+explicit refresh/restart behavior for startup environment consumers. This is
+proposed work, not an available feature or a replacement for the stabilization
+focus stack above; production ingress and additional tunnel providers are deferred.
+
 ### Resource operations workspace
 
 The [operations workspace](operations-workspace.md) is the new default Resources

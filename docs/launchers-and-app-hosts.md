@@ -382,3 +382,11 @@ ResourceTemplate authoring shape and the first Java process helpers for
 The Java runtime service clients under `sdk/java/cloudshell` are a separate
 surface. They are for Java applications that are already running and need to
 consume CloudShell-managed services through injected environment bindings.
+
+## Planned development tunnel authoring
+
+The [development tunnels proposal](proposals/networking/development-tunnels.md)
+includes host-builder helpers for provider resources, public endpoint mappings,
+and optional consumer discovery selection across all supported launcher languages.
+These helpers are planned, not currently available. They emit the common resource
+graph; the selected Control Plane owns tunnel execution.

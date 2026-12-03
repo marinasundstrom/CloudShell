@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Recorded development tunnel design: shared endpoint exposure, Dev Tunnels as
+  the first provider, launcher authoring parity, and explicit public mapping
+  selection for service discovery (ADR-20261203-002).
+
 - Added populated Event Broker pane rendering coverage through a local HTTP
   endpoint, including long stream names, counts, timestamps, and protocol links.
 

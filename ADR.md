@@ -11,6 +11,26 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-03
 
+### ADR-20261203-002: Model development tunnels as shared endpoint exposure
+
+Development tunnels use network-owned endpoint mappings and a replaceable provider
+resource. Microsoft Dev Tunnels is the first planned implementation. The Control
+Plane coordinates provider-owned runtime execution and projects observed public
+addresses; launchers declare the same resource graph and never own tunnel sessions
+independently of their selected host.
+
+Launcher host builders must support provider and exposure configuration across
+languages. Tunnel-backed mappings can participate in resource service discovery
+through explicit endpoint/topology selection. Existing local references keep their
+local resolution behavior. Discovery locates addresses and does not grant tunnel
+or application access; public reachability and anonymous access remain separate.
+Runtime URL changes must invalidate observations, with explicit restart/reconcile
+requirements for consumers using startup environment configuration.
+
+This records the design direction, not implemented behavior. See the
+[development tunnels proposal](docs/proposals/networking/development-tunnels.md)
+for delivery, runtime lifecycle, provider parity, and remaining contract decisions.
+
 ### ADR-20261203-001: Give each tenant environment its own Control Plane
 
 A tenant may own several named environments; each environment has its own Control

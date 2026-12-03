@@ -157,3 +157,11 @@ virtual-network-scoped private endpoint mappings such as
 maps DNS names to those endpoint mappings through a CoreDNS zone-file provider.
 That sample intentionally requires explicit resource model configuration; it
 does not yet auto-assign addresses or create discovery names for every service.
+
+## Planned tunnel endpoint selection
+
+The [development tunnels proposal](proposals/networking/development-tunnels.md)
+requires consumers to be able to explicitly select a tunnel-backed endpoint for
+discovery. This is not implemented by current resource references or endpoint
+request projection. The planned resolver consumes observed topology mappings,
+preserves local defaults, and reports refresh/restart needs when public URLs change.
