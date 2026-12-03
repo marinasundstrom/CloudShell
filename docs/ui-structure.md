@@ -293,3 +293,11 @@ in the resource graph. The request-path sidebar scrolls within a bounded height.
 positions and manual pan/zoom survive telemetry refreshes; Reset view restores
 the computed layout and fitting. Resource and environment graphs retain their
 existing drag/pan behavior. The service map uses `GraphNodeCard` with the resource graph card surface, Fluent icons, and independent status dots. Migrating JavaScript graph rendering to a common node contract remains follow-up work.
+
+Service-map connections are active when the latest observed request started within
+30 seconds of the successful refresh. After that they remain visible but muted,
+without flow animation, until they leave the five-minute observation window.
+Connection details and SVG tooltips include the last-request age. Paused updates
+or a failed refresh stop flow animation and label data as paused or out of date,
+rather than inferring inactivity from unavailable telemetry. These are observed
+trace timings, not a guarantee of complete traffic capture.

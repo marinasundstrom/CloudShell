@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Service map distinguishes active, idle, paused, and stale connections, retaining
+  quiet paths with last-request timing and stopping misleading flow animation.
 - Service map adds draggable nodes and canvas pan/zoom, preserving manual layout
   across telemetry refreshes and restoring automatic fitting with Reset view.
 

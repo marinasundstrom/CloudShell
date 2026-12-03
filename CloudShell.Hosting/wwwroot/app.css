@@ -5953,3 +5953,13 @@ input.application-package-file::file-selector-button:hover,
     .dependency-map-visual { height: 24rem; }
     .dependency-map-layout > .dependency-map-sidebar { max-height: 28rem; }
 }
+
+/* Quiet connections remain discoverable without suggesting current traffic. */
+.dependency-map-svg-edge.is-idle line,
+.dependency-map-svg-edge.is-stale line {
+    animation: none;
+    stroke: var(--cloudshell-text-muted);
+    opacity: .45;
+}
+.dependency-map-svg-edge.is-idle circle,
+.dependency-map-svg-edge.is-stale circle { display: none; }

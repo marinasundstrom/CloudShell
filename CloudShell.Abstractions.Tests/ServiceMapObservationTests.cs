@@ -89,6 +89,29 @@ public sealed class ServiceMapObservationTests
         Assert.Equal(1, Value(edge, "ErrorSpanCount"));
     }
 
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(30, true)]
+    [InlineData(31, false)]
+    [InlineData(120, false)]
+    [InlineData(-1, false)]
+    public void RecentActivityHasSeparateThresholdFromTopologyRetention(int secondsAgo, bool expected)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var result = typeof(ServiceDependencyGraph).GetMethod("IsRecentlyActive", BindingFlags.NonPublic | BindingFlags.Static)!
+            .Invoke(null, new object[] { now.AddSeconds(-secondsAgo), now });
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void IdleConnectionRetainsLatestRequestTimestamp()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var child = Span("child", "parent", "worker", "Worker") with { StartTime = now.AddMinutes(-2) };
+        var edge = Assert.Single(Items(Build(Span("parent", null, "api", "API"), child), "Edges"));
+        Assert.Equal(child.StartTime, Value(edge, "LastRequestAt"));
+    }
+
     private static TraceSpan Span(string id, string? parent, string resource, string service) =>
         new("trace", id, parent, "Operation", resource, service, "Server", "Ok", DateTimeOffset.UtcNow, TimeSpan.FromMilliseconds(20));
 

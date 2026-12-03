@@ -153,7 +153,7 @@ else
                         <g class="service-map-stage">
                         @foreach (var edge in layout.Edges)
                         {
-                            <g data-source="@edge.Edge.Source.Id" data-target="@edge.Edge.Target.Id" class="dependency-map-svg-edge @(edge.Edge.HasTrace ? "has-trace" : null) @(edge.Edge.ErrorSpanCount > 0 ? "has-errors" : null)">
+                            <g data-source="@edge.Edge.Source.Id" data-target="@edge.Edge.Target.Id" class="dependency-map-svg-edge @(edge.Edge.HasTrace ? "has-trace" : null) @GetEdgeActivityClass(edge.Edge) @(edge.Edge.ErrorSpanCount > 0 ? "has-errors" : null)">
                                 <title>@FormatEdgeLabel(edge.Edge)</title>
                                 <line style="@GetEdgeFlowStyle(edge.Edge)" x1="@FormatNumber(edge.X1)"
                                       y1="@FormatNumber(edge.Y1)"
@@ -161,7 +161,7 @@ else
                                       y2="@FormatNumber(edge.Y2)"></line>
                                 @if (edge.Edge.HasTrace)
                                 {
-                                    <g><text class="dependency-map-rate" x="@FormatNumber((edge.X1 + edge.X2) / 2)" y="@FormatNumber((edge.Y1 + edge.Y2) / 2 - 9)" text-anchor="middle">@FormatObservedRate(edge.Edge)</text></g>
+                                    <g><text class="dependency-map-rate" x="@FormatNumber((edge.X1 + edge.X2) / 2)" y="@FormatNumber((edge.Y1 + edge.Y2) / 2 - 9)" text-anchor="middle">@FormatEdgeActivity(edge.Edge)</text></g>
                                 }
                                 @foreach (var marker in edge.Markers)
                                 {
@@ -353,6 +353,29 @@ else
             .GroupBy(span => (span.TraceId, span.SpanId))
             .Select(group => group.First()).ToArray();
 
+    private static bool IsRecentlyActive(DateTimeOffset? lastRequest, DateTimeOffset observedAt) =>
+        lastRequest is { } last && last <= observedAt && observedAt - last <= TimeSpan.FromSeconds(30);
+
+    private string GetEdgeActivityClass(DependencyEdge edge) => !edge.HasTrace ? string.Empty
+        : LoadFailed || !AutoRefresh ? "is-stale"
+        : IsRecentlyActive(edge.LastRequestAt, ObservedAt ?? DateTimeOffset.UtcNow) ? "is-active" : "is-idle";
+
+    private string FormatEdgeActivity(DependencyEdge edge) => GetEdgeActivityClass(edge) switch
+    {
+        "is-stale" => L[LoadFailed ? "Data out of date" : "Updates paused"].Value,
+        "is-idle" => L["Idle"].Value,
+        _ => FormatObservedRate(edge)
+    };
+
+    private string FormatLastRequest(DependencyEdge edge)
+    {
+        if (edge.LastRequestAt is not { } last) return string.Empty;
+        var age = (ObservedAt ?? DateTimeOffset.UtcNow) - last;
+        return age.TotalSeconds < 60
+            ? L["Last request {0}s ago", Math.Max(0, (int)age.TotalSeconds)].Value
+            : L["Last request {0}m ago", (int)age.TotalMinutes].Value;
+    }
+
     private string FormatObservedRate(DependencyEdge edge) =>
         L["{0} observed calls/s", (edge.TraceSpanCount / ObservationWindow.TotalSeconds).ToString("0.###", CultureInfo.CurrentCulture)].Value;
 
@@ -504,7 +527,8 @@ else
             ? L["p95 {0}", FormatDuration(p95)].Value
             : string.Empty;
         var errorRate = L["{0}% errors", (100d * edge.ErrorSpanCount / edge.TraceSpanCount).ToString("0.#", CultureInfo.CurrentCulture)].Value;
-        return $"{FormatObservedRate(edge)} · {errorRate} · {latency} · {tailLatency}";
+        var activity = GetEdgeActivityClass(edge) == "is-active" ? L["Active"].Value : FormatEdgeActivity(edge);
+        return $"{activity} · {FormatLastRequest(edge)} · {FormatObservedRate(edge)} · {errorRate} · {latency} · {tailLatency}";
     }
 
     private string FormatEdgeLabel(DependencyEdge edge) =>
@@ -993,7 +1017,8 @@ else
         int ErrorSpanCount,
         TimeSpan? AverageDuration,
         TimeSpan? P95Duration,
-        IReadOnlyList<string> TraceIds);
+        IReadOnlyList<string> TraceIds,
+        DateTimeOffset? LastRequestAt);
 
     private sealed record NodeStatus(string Label, string Kind);
 
@@ -1030,7 +1055,8 @@ else
                     .Where(traceId => !string.IsNullOrWhiteSpace(traceId))
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .Order(StringComparer.OrdinalIgnoreCase)
-                    .ToArray());
+                    .ToArray(),
+                traceSpans.Count == 0 ? null : traceSpans.Max(span => span.StartTime));
         }
     }
 }
