@@ -5244,6 +5244,42 @@ input.application-package-file::file-selector-button:hover,
 }
 
 @media (max-width: 760px) {
+    .trace-viewer {
+        height: auto;
+        min-height: 24rem;
+    }
+
+    .trace-detail {
+        overflow: visible;
+    }
+
+    .trace-summary-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .trace-summary-grid > div:nth-child(-n+2) {
+        grid-column: 1 / -1;
+    }
+
+    .trace-summary-grid strong {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .trace-waterfall-panel {
+        grid-template-rows: auto auto auto;
+        overflow-x: auto;
+    }
+
+    .trace-waterfall {
+        overflow: visible;
+        min-width: 47rem;
+    }
+
+    .trace-service-row {
+        grid-template-columns: .65rem minmax(0, 1fr) minmax(3rem, 5rem) 3rem;
+    }
+
     .trace-detail-grid {
         grid-template-columns: minmax(0, 1fr);
     }

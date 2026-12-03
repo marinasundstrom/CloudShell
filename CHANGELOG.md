@@ -10,6 +10,13 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Traces shows its loading surface before the initial query and preserves the
+  inspected trace during refresh failures, with a local retry warning and an
+  explicit indication that previous results may be stale. Resources with received
+  spans appear in the source selector, and trace drill-down works even when the
+  resource has not declared trace support. On small screens, trace summaries wrap
+  and span details flow vertically with a horizontally scrollable waterfall.
+
 - Dependencies and Service map use shared summary cards with icons, render before
   loading data, and retain the last successful graph with a local Retry action
   when refresh fails. Declared-dependency empty states now explain topology setup.

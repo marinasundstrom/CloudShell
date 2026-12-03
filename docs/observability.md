@@ -195,6 +195,15 @@ Resource observability metadata can advertise telemetry sources and selectable
 scopes such as replicas, workers, partitions, or runtime containers. Views can
 use those scopes for trace and metric filtering.
 
+The Traces explorer renders a shared loading indicator before its initial query.
+A failed refresh retains the last successful spans and selected span, with a local
+retry warning that identifies the displayed results as potentially stale. Changing
+the selected source clears the old snapshot so results from different sources are
+not mixed. Registered resources represented in received spans also appear as
+trace sources, even without an explicit trace capability declaration. Explicit
+resource links can query any visible registered resource; unavailable resources
+retain the selection error rather than falling back to another source.
+
 ### Telemetry overview layout
 
 The Telemetry overview uses a bounded workspace with navigation and observed

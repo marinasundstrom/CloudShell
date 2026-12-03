@@ -33,6 +33,7 @@
             <FluentButton Appearance="Appearance.Neutral" Class="mobile-icon-only"
                           IconStart="@(new Icons.Regular.Size20.ArrowSync())"
                           Title="@L["Refresh"]" aria-label="@L["Refresh"]"
+                          Disabled="@(IsRefreshingSpans || (!HasLoadedSpans && LoadError is null))"
                           OnClick="RefreshSpansAsync">
                 <span class="mobile-button-label">@L["Refresh"]</span>
             </FluentButton>
@@ -43,7 +44,7 @@ else if (ShowHeading)
 {
     <PageHeading Eyebrow="@L["Telemetry"].Value"
                  Title="@L["Traces"].Value"
-                 Description="@L["Inspect resources that are configured to export distributed traces."].Value">
+                 Description="@L["Inspect received traces and the resources that export them."].Value">
         <Actions>
             @if (!string.IsNullOrWhiteSpace(TraceId))
             {
@@ -60,6 +61,7 @@ else if (ShowHeading)
             <FluentButton Appearance="Appearance.Neutral" Class="mobile-icon-only"
                           IconStart="@(new Icons.Regular.Size20.ArrowSync())"
                           Title="@L["Refresh"]" aria-label="@L["Refresh"]"
+                          Disabled="@(IsRefreshingSpans || (!HasLoadedSpans && LoadError is null))"
                           OnClick="RefreshSpansAsync">
                 <span class="mobile-button-label">@L["Refresh"]</span>
             </FluentButton>
@@ -68,12 +70,24 @@ else if (ShowHeading)
 }
 
 <section class="trace-workspace">
-    <div class="log-viewer @(UsePanel ? "panel" : null)">
+    <div class="log-viewer trace-viewer @(UsePanel ? "panel" : null)">
         @if (LoadError is not null)
         {
-            <EmptyState Title="@L["Traces unavailable"].Value" Message="@L[LoadError].Value">
-                <FluentButton Appearance="Appearance.Neutral" OnClick="RefreshSpansAsync">@L["Retry"]</FluentButton>
-            </EmptyState>
+            <ResourceCallout Severity="ResourceSignalSeverity.Warning" Title="@L["Traces unavailable"].Value">
+                <p>@L[LoadError]</p>
+                @if (HasLoadedSpans)
+                {
+                    <p>@L["Showing the last successful results. They may be out of date."]</p>
+                }
+                <FluentButton Appearance="Appearance.Neutral" OnClick="RefreshSpansAsync" Disabled="IsRefreshingSpans">@L["Retry"]</FluentButton>
+            </ResourceCallout>
+        }
+        @if (!HasLoadedSpans)
+        {
+            @if (LoadError is null || IsRefreshingSpans)
+            {
+                <PanelLoadingIndicator Label="@L["Loading traces…"].Value" />
+            }
         }
         else if (selectionIssue is not null)
         {
@@ -488,11 +502,16 @@ else if (ShowHeading)
 
     private string? LoadError { get; set; }
     private bool ResourcesLoaded { get; set; }
+    private bool HasLoadedSpans { get; set; }
+    private bool HasRendered;
     private int SelectionVersion;
 
-    protected override void OnAfterRender(bool firstRender)
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
+        HasRendered = true;
+        await RefreshSpansAsync();
+        if (IsDisposed) return;
         refreshTimer = new System.Threading.Timer(
             _ =>
             {
@@ -512,7 +531,9 @@ else if (ShowHeading)
         RecentSpans = [];
         SelectedSpanId = null;
         ResourcesLoaded = false;
-        await RefreshSpansAsync();
+        HasLoadedSpans = false;
+        LoadError = null;
+        if (HasRendered) await RefreshSpansAsync();
     }
 
     private async Task LoadResourcesAsync()
@@ -520,11 +541,19 @@ else if (ShowHeading)
         DisplaySelection = await DisplaySettings.GetAsync();
         var resources = ResourceCollectionProjection.DistinctById(await ResourceManager.ListResourcesAsync());
         ResourcesById = ResourceCollectionProjection.ToDictionaryById(resources);
-        TraceResources = resources
-            .Where(resource => resource.EffectiveObservability.Traces)
+        UpdateTraceResources();
+        ResourcesLoaded = true;
+    }
+
+    private void UpdateTraceResources()
+    {
+        var observedIds = RecentSpans.Select(span => span.ResourceId)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        TraceResources = ResourcesById.Values
+            .Where(resource => resource.EffectiveObservability.Traces || observedIds.Contains(resource.Id) ||
+                string.Equals(resource.Id, ResourceId, StringComparison.OrdinalIgnoreCase))
             .OrderBy(DisplaySelection.GetResourceSortLabel, StringComparer.OrdinalIgnoreCase)
             .ToArray();
-        ResourcesLoaded = true;
     }
 
     public void Dispose()
@@ -561,7 +590,7 @@ else if (ShowHeading)
             var resourceId = ResourceId.Trim();
             return new TelemetrySelectionIssue(
                 L["Trace resource not found"].Value,
-                L["Resource '{0}' does not expose traces or is not available.", GetResourceLabel(resourceId)].Value,
+                L["Resource '{0}' is not available.", GetResourceLabel(resourceId)].Value,
                 Inline ? L["Open Resources"].Value : L["All trace resources"].Value,
                 Inline ? GetResourcesRoute() : TracesHome);
         }
@@ -622,6 +651,8 @@ else if (ShowHeading)
                     Scope: selected is null ? null : GetSelectedScope(selected)?.ToQueryScope()));
             if (version != SelectionVersion || IsDisposed) return;
             RecentSpans = spans;
+            UpdateTraceResources();
+            HasLoadedSpans = true;
             LoadError = null;
             if (!RecentSpans.Any(span => string.Equals(span.SpanId, SelectedSpanId, StringComparison.OrdinalIgnoreCase)))
             {
@@ -633,8 +664,6 @@ else if (ShowHeading)
         catch (Exception exception)
         {
             if (version != SelectionVersion || IsDisposed) return;
-            RecentSpans = [];
-            SelectedSpanId = null;
             LoadError = exception is UnauthorizedAccessException
                 ? "Unable to load traces. Check your permissions and retry."
                 : "Unable to load traces. Check that the Control Plane and trace source are available, then retry.";

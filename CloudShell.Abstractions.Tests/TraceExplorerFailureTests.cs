@@ -1,6 +1,7 @@
 using System.Reflection;
 using CloudShell.Abstractions.ControlPlane;
 using CloudShell.Abstractions.Observability;
+using CloudShell.Abstractions.ResourceManager;
 using CloudShell.Hosting.Components.Pages.Observability;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -53,6 +54,56 @@ public sealed class TraceExplorerFailureTests
         pending.SetException(new HttpRequestException("late failure"));
         await load;
         Assert.Null(Get(explorer, "LoadError"));
+    }
+
+    [Fact]
+    public async Task FailedRefreshRetainsTheTraceBeingInspected()
+    {
+        var span = new TraceSpan("trace", "span", null, "Request", "api", "API", "Server", "Ok", DateTimeOffset.UtcNow, TimeSpan.FromMilliseconds(20));
+        var manager = new RecordingTraceManager { Pending = Task.FromResult<IReadOnlyList<TraceSpan>>([span]) };
+        using var explorer = Create(manager);
+        await Load(explorer);
+        Assert.Equal(true, Get(explorer, "HasLoadedSpans"));
+        Assert.Equal("span", Get(explorer, "SelectedSpanId"));
+        manager.Pending = null;
+        manager.Failure = new HttpRequestException("private provider detail");
+        await Load(explorer);
+        Assert.Same(span, Assert.Single(Assert.IsAssignableFrom<IReadOnlyList<TraceSpan>>(Get(explorer, "RecentSpans"))));
+        Assert.Equal("span", Get(explorer, "SelectedSpanId"));
+        Assert.NotNull(Get(explorer, "LoadError"));
+    }
+
+    [Fact]
+    public async Task InitialParametersDoNotQueryBeforeTheLoadingSurfaceRenders()
+    {
+        var manager = new RecordingTraceManager();
+        using var explorer = Create(manager);
+        await (Task)typeof(TraceExplorer).GetMethod("OnParametersSetAsync", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(explorer, null)!;
+        Assert.Equal(0, manager.Reads);
+        Assert.Equal(false, Get(explorer, "HasLoadedSpans"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void UndeclaredResourceIsSelectableWhenObservedOrExplicitlyRequested(bool explicitlyRequested)
+    {
+        using var explorer = Create(new RecordingTraceManager());
+        var resource = new Resource("api", "API", "service", "test", "local", null, [], "1", DateTimeOffset.UtcNow, []);
+        var unrelated = resource with { Id = "other", Name = "Other" };
+        Assert.False(resource.EffectiveObservability.Traces);
+        Set(explorer, "ResourcesById", new Dictionary<string, Resource> { [resource.Id] = resource, [unrelated.Id] = unrelated });
+        if (explicitlyRequested)
+        {
+            typeof(TraceExplorer).GetProperty("ResourceId")!.SetValue(explorer, resource.Id);
+        }
+        else
+        {
+            Set(explorer, "RecentSpans", new TraceSpan[] { new("trace", "span", null, "Request", resource.Id, "API", "Server", "Ok", DateTimeOffset.UtcNow, TimeSpan.FromMilliseconds(20)) });
+        }
+        typeof(TraceExplorer).GetMethod("UpdateTraceResources", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(explorer, null);
+        var sources = Assert.IsAssignableFrom<IReadOnlyList<Resource>>(Get(explorer, "TraceResources"));
+        Assert.Equal(resource.Id, Assert.Single(sources).Id);
     }
 
     private static TraceExplorer Create(ITraceManager manager)
