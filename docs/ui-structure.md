@@ -199,3 +199,22 @@ responses arriving after navigation away are ignored.
 `ShellActivityLink` adapts to its own width: secondary metadata moves below the
 main text in narrow panels, including desktop side panels. Icons and navigation
 remain visible; timestamps and counts are retained rather than hidden.
+
+Shared data panels should render their structure before starting remote work.
+Telemetry starts its initial fetch after the first interactive render, keeping
+workspace navigation available while summary and observed-service areas show
+`PanelLoadingIndicator`. Refresh retains the last successful data.
+`ShellPanel` contains a `PanelErrorBoundary` so a descendant rendering or lifecycle
+failure replaces only that panel with a generic retry message. Exception details
+are never rendered. Expected request failures still need local loading/error
+state; boundaries do not catch detached tasks or failures in a parent component.
+
+Choose the loading scope to match the data dependency. Independent panels may
+fetch concurrently and own their loading, empty, error, and retry states. A page
+whose sections require one coherent snapshot may load them together with a
+single indicator. Keep stable headings and navigation available in either case,
+avoid showing empty or zero-valued results before loading succeeds, and retain
+previous results during refresh where they remain useful. Do not start remote
+work in prerender when it would delay the shell; start after interactive render
+or use streaming when server rendering is required. Error boundaries complement
+request handling; they are not a replacement for it.

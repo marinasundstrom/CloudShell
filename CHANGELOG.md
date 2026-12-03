@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Telemetry renders navigation and panel structure before fetching data, with
+  reusable Fluent loading indicators. Shared panels now isolate descendant
+  rendering failures behind a local, sanitized retry boundary.
+
 - Shared activity links place secondary metadata below their main text in narrow
   panels, keeping service names readable without dropping timestamps or counts.
 

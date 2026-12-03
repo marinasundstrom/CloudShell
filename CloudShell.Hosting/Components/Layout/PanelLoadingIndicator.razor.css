@@ -1,0 +1,12 @@
+.panel-loading-indicator {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    padding-block: .75rem;
+    color: var(--cloudshell-text-muted);
+    min-width: 0;
+}
+
+.panel-loading-indicator span {
+    overflow-wrap: anywhere;
+}

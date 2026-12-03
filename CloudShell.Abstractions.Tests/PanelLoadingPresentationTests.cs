@@ -1,0 +1,106 @@
+using System.Reflection;
+using CloudShell.Abstractions.Authorization;
+using CloudShell.Abstractions.ControlPlane;
+using CloudShell.Hosting.Components.Layout;
+using CloudShell.Hosting.Components.Pages.Observability;
+using CoreShell;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Rendering;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.FluentUI.AspNetCore.Components;
+using Microsoft.JSInterop;
+
+namespace CloudShell.Abstractions.Tests;
+
+public sealed class PanelLoadingPresentationTests
+{
+    [Fact]
+    public async Task TelemetryPrerenderShowsNavigationAndLocalIndicatorsWithoutFetchingData()
+    {
+        var calls = 0;
+        await Render(async renderer =>
+        {
+            var rendered = await renderer.RenderComponentAsync<Telemetry>();
+            var html = rendered.ToHtmlString();
+            Assert.Contains("Workspace views", html);
+            Assert.Contains("href=\"/logs\"", html);
+            Assert.Contains("Loading telemetry summary", html);
+            Assert.Contains("Loading services", html);
+            Assert.DoesNotContain("No telemetry observed", html);
+            Assert.Equal(0, calls);
+        }, services =>
+        {
+            services.AddSingleton(Proxy<ICloudShellAuthorizationService>(() => true));
+            services.AddSingleton(Proxy<ICoreShellRouteService>(() => throw new InvalidOperationException()));
+            object Lookup() { calls++; throw new InvalidOperationException("Fetch must wait for interactive render"); }
+            services.AddSingleton(Proxy<IResourceManager>(Lookup));
+            services.AddSingleton(Proxy<ILogManager>(Lookup));
+            services.AddSingleton(Proxy<ITraceManager>(Lookup));
+            services.AddSingleton(Proxy<IMetricManager>(Lookup));
+        });
+    }
+
+    [Fact]
+    public async Task RenderingFailureIsLocalToItsPanelAndDoesNotLeakDetails()
+    {
+        await Render(async renderer =>
+        {
+            var rendered = await renderer.RenderComponentAsync<PanelPair>();
+            var html = rendered.ToHtmlString();
+            Assert.Contains("Healthy sibling", html);
+            Assert.Contains("This panel could not be displayed", html);
+            Assert.Contains("Retry panel", html);
+            Assert.DoesNotContain("private provider diagnostics", html);
+        });
+    }
+
+    private static async Task Render(Func<HtmlRenderer, Task> test, Action<IServiceCollection>? configure = null)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddLocalization();
+        services.AddFluentUIComponents();
+        services.AddSingleton<IJSRuntime, PrerenderJsRuntime>();
+        configure?.Invoke(services);
+        await using var provider = services.BuildServiceProvider();
+        await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
+        await renderer.Dispatcher.InvokeAsync(() => test(renderer));
+    }
+
+    private static T Proxy<T>(Func<object> result) where T : class
+    {
+        var proxy = DispatchProxy.Create<T, ResourceHealthLoadingTests.ManagerProxy>();
+        ((ResourceHealthLoadingTests.ManagerProxy)(object)proxy).Handler = (_, _) => result();
+        return proxy;
+    }
+
+    public sealed class PanelPair : ComponentBase
+    {
+        protected override void BuildRenderTree(RenderTreeBuilder builder)
+        {
+            builder.OpenComponent<ShellPanel>(0);
+            builder.AddAttribute(1, "ChildContent", (RenderFragment)(child => child.AddContent(0, "Healthy sibling")));
+            builder.CloseComponent();
+            builder.OpenComponent<ShellPanel>(2);
+            builder.AddAttribute(3, "ChildContent", (RenderFragment)(child =>
+            {
+                child.OpenComponent<BrokenContent>(0);
+                child.CloseComponent();
+            }));
+            builder.CloseComponent();
+        }
+    }
+
+    public sealed class BrokenContent : ComponentBase
+    {
+        protected override void BuildRenderTree(RenderTreeBuilder builder) => throw new InvalidOperationException("private provider diagnostics");
+    }
+
+    private sealed class PrerenderJsRuntime : IJSRuntime
+    {
+        public ValueTask<T> InvokeAsync<T>(string identifier, object?[]? args) => throw new InvalidOperationException("No JavaScript during prerender.");
+        public ValueTask<T> InvokeAsync<T>(string identifier, CancellationToken cancellationToken, object?[]? args) => InvokeAsync<T>(identifier, args);
+    }
+}

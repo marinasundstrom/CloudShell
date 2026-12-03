@@ -24,7 +24,7 @@ else
                  Title="@L["Telemetry workspace"].Value"
                  Description="@L["Review telemetry coverage, recent service signals, and the shared telemetry views for this CloudShell environment."].Value">
         <Actions>
-            <FluentButton OnClick="LoadAsync" Disabled="IsLoading" Class="mobile-icon-only"
+            <FluentButton OnClick="LoadAsync" Disabled="@(IsLoading || (!HasLoaded && !LoadFailed))" Class="mobile-icon-only"
                           IconStart="@(new Icons.Regular.Size20.ArrowSync())"
                           Title="@L["Refresh"]" aria-label="@L["Refresh"]">
                 <span class="mobile-button-label">@L["Refresh"]</span>
@@ -38,10 +38,6 @@ else
             <p>@L["Try again. Any previous results shown below may be out of date."]</p>
             <FluentButton OnClick="LoadAsync" Disabled="IsLoading">@L["Retry"]</FluentButton>
         </ResourceCallout>
-    }
-    @if (!HasLoaded && IsLoading)
-    {
-        <div role="status">@L["Loading telemetry…"]</div>
     }
     @if (HasLoaded)
     {
@@ -73,6 +69,14 @@ else
                                IconName="metrics" />
         }
     </SummaryMetricGrid>
+    }
+    else if (!LoadFailed)
+    {
+        <ShellPanel aria-busy="true">
+            <ShellPanelHeader Title="@L["Telemetry summary"].Value" />
+            <PanelLoadingIndicator Label="@L["Loading telemetry summary…"].Value" />
+        </ShellPanel>
+    }
 
     <section class="telemetry-workspace-grid">
         <ShellPanel>
@@ -85,7 +89,7 @@ else
                     <ShellActivityLink Href="@view.Href"
                                        Title="@L[view.Title].Value"
                                        Summary="@L[view.Description].Value"
-                                       TrailingText="@view.Summary">
+                                       TrailingText="@(HasLoaded ? view.Summary : null)">
                         <Leading>
                             <ShellNavigationIcon Icon="@view.Icon" />
                         </Leading>
@@ -94,17 +98,21 @@ else
             </ShellActivityList>
         </ShellPanel>
 
-        <ShellPanel>
+        <ShellPanel aria-busy="@((IsLoading || (!HasLoaded && !LoadFailed)).ToString().ToLowerInvariant())">
             <ShellPanelHeader Title="@L["Observed services"].Value"
                               Description="@L["Services with trace spans or metric points in the current telemetry window."].Value" />
 
-            @if (ObservedServices.Count == 0)
+            @if (IsLoading || (!HasLoaded && !LoadFailed))
+            {
+                <PanelLoadingIndicator Label="@(HasLoaded ? L["Refreshing services…"].Value : L["Loading services…"].Value)" />
+            }
+            @if (HasLoaded && ObservedServices.Count == 0)
             {
                 <EmptyState Title="@L["No telemetry observed"].Value"
                             Message="@L["Start resources and send traffic to populate traces and metrics."].Value"
                             Compact="true" />
             }
-            else
+            else if (HasLoaded)
             {
                 <ShellActivityList>
                     @foreach (var service in ObservedServices.Take(8))
@@ -122,7 +130,6 @@ else
             }
         </ShellPanel>
     </section>
-    }
     </div>
 }
 
@@ -150,7 +157,14 @@ else
     private bool LoadFailed { get; set; }
     private bool disposed;
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    protected override void OnInitialized() => WorkspaceViews = BuildWorkspaceViews();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || !Authorization.CanReadAnyObservability()) return;
+        await LoadAsync();
+        if (!disposed) StateHasChanged();
+    }
 
     private async Task LoadAsync()
     {

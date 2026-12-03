@@ -16,3 +16,7 @@
 @container (max-width: 54rem) {
     .telemetry-workspace-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+.telemetry-workspace > .telemetry-workspace-grid {
+    margin-top: var(--cloudshell-panel-gap, 1rem);
+}
