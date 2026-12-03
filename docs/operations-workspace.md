@@ -279,6 +279,14 @@ to that pane, and configuration tabs retain queue settings. Destructive operatio
 require an explicit confirmation describing their effect. Pane
 icons inherit the selected link foreground in both themes.
 
+Event Broker Streams shows projected protocol names and mapped endpoint links;
+it does not infer event formats or capabilities from protocol names. Retained
+stream counters use culture-aware digit grouping. Tables wrap long names and
+scroll within narrow panes. Hosts without a built-in token issuer show a stream
+access unavailable message when authentication is enabled; authentication-disabled
+development hosts can query their broker without issuing a token. Resource read
+permission checks still apply.
+
 Dashboard widgets continue to use the CoreShell widgets outlet and resource-type
 metadata, so defaults and per-resource user/organization customization share one
 layout mechanism. SQL Server contributes a default Databases widget: visible

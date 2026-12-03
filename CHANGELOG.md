@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Fixed the Event Broker Streams pane crashing when the built-in token service
+  is unavailable. Protocol endpoints now use shared links, unsupported metadata
+  columns are omitted, and stream tables wrap names and format large counters.
 - Improved Device Registry inventory readability and bounded device detail panels.
   Twin editors now stack based on pane width; the opt-in preview includes populated
   devices and twins for repeatable responsive and theme checks.

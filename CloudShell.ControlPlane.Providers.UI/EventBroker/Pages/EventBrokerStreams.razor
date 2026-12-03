@@ -5,10 +5,13 @@
 @using CloudShell.EventBroker.Client
 @using CloudShell.ResourceModel
 @using Microsoft.Extensions.Options
+@using Microsoft.Extensions.DependencyInjection
 @inject ICloudShellAuthorizationService Authorization
 @inject IResourceManager ResourceManager
-@inject BuiltInAuthorityTokenService TokenService
+@inject IServiceProvider Services
 @inject IOptions<CloudShellAuthenticationOptions> AuthenticationOptions
+
+<ProviderStyles />
 
 @if (Resource is null)
 {
@@ -17,7 +20,7 @@
 }
 else
 {
-    <section class="blade-section">
+    <section class="blade-section event-broker-section event-broker-protocols">
         <div class="blade-section-header">
             <div>
                 <h3>Protocols</h3>
@@ -38,19 +41,15 @@ else
                         <th>Name</th>
                         <th>Protocol</th>
                         <th class="text-cell">Endpoint</th>
-                        <th>Event format</th>
-                        <th class="text-cell">Capabilities</th>
                     </tr>
                 </thead>
                 <tbody>
                     @foreach (var protocol in ProtocolRows)
                     {
                         <tr>
-                            <td><strong>@protocol.Name</strong></td>
+                            <td class="text-cell"><strong>@protocol.Name</strong></td>
                             <td>@FormatProtocol(protocol.Protocol)</td>
-                            <td class="text-cell">@FormatEndpoint(protocol.Address)</td>
-                            <td>@FormatEventFormat(protocol.EventFormat)</td>
-                            <td class="text-cell">@FormatCapabilities(protocol.Capabilities)</td>
+                            <td class="text-cell"><EndpointLink Address="@protocol.Address" EmptyText="Not mapped" /></td>
                         </tr>
                     }
                 </tbody>
@@ -58,7 +57,7 @@ else
         }
     </section>
 
-    <section class="blade-section">
+    <section class="blade-section event-broker-section event-broker-streams">
         <div class="blade-section-header">
             <div>
                 <h3>Streams</h3>
@@ -92,8 +91,8 @@ else
                     {
                         <tr>
                             <td class="text-cell"><strong>@stream.Name</strong></td>
-                            <td class="numeric-value">@stream.EventCount</td>
-                            <td class="numeric-value">@stream.LastSequence</td>
+                            <td class="numeric-value">@stream.EventCount.ToString("N0")</td>
+                            <td class="numeric-value">@stream.LastSequence.ToString("N0")</td>
                             <td>@FormatLastEvent(stream.LastEventAt)</td>
                         </tr>
                     }
@@ -150,14 +149,22 @@ else
             }
 
             using var httpClient = new HttpClient();
-            httpClient.DefaultRequestHeaders.Authorization =
-                new AuthenticationHeaderValue(
-                    "Bearer",
-                    CreateReadAccessToken(Resource.Id));
+            if (AuthenticationOptions.Value.Enabled)
+            {
+                var tokenService = Services.GetService<BuiltInAuthorityTokenService>();
+                if (tokenService is null)
+                {
+                    Error = "Stream access is not available with this host authentication setup.";
+                    return;
+                }
+
+                httpClient.DefaultRequestHeaders.Authorization =
+                    new AuthenticationHeaderValue("Bearer", CreateReadAccessToken(tokenService, Resource.Id));
+            }
             var client = new EventBrokerClient(new Uri(endpoint), httpClient);
             Streams.AddRange(await client.ListStreamsAsync(Resource.Id));
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (exception is not OperationCanceledException || exception is TaskCanceledException)
         {
             Error = $"CloudShell could not read streams from this broker. {FormatStreamReadFailure(exception)}";
         }
@@ -172,7 +179,7 @@ else
         };
 
     private string GetStreamSummary() =>
-        Streams.Count == 1
+        Error is not null ? "Retained streams could not be loaded." : Streams.Count == 1
             ? "1 retained stream is available on this broker."
             : $"{Streams.Count} retained streams are available on this broker.";
 
@@ -181,13 +188,13 @@ else
             string.Equals(protocol.Protocol, EventBrokerProtocols.Http, StringComparison.OrdinalIgnoreCase))
             ?.Address;
 
-    private string CreateReadAccessToken(string resourceId)
+    private string CreateReadAccessToken(BuiltInAuthorityTokenService tokenService, string resourceId)
     {
         var authentication = AuthenticationOptions.Value;
         var resourcePermission = ResourcePermissionClaimAuthorization.CreateResourcePermissionClaimValue(
             resourceId,
             EventBrokerResourceOperationPermissions.ReadEvents);
-        var token = TokenService.IssueToken(
+        var token = tokenService.IssueToken(
             [
                 new Claim(
                     CloudShellAuthenticationOptions.ResourcePermissionClaimType,
@@ -210,12 +217,7 @@ else
                 return new EventBrokerProtocolRow(
                     endpoint.Name,
                     endpoint.Protocol,
-                    mapping?.Address,
-                    string.Equals(endpoint.Protocol, EventBrokerProtocols.Http, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(endpoint.Protocol, EventBrokerProtocols.Mqtt, StringComparison.OrdinalIgnoreCase)
-                        ? "json"
-                        : null,
-                    []);
+                    mapping?.Address);
             })
             .ToArray();
     }
@@ -229,33 +231,6 @@ else
             EventBrokerProtocols.Kafka => "Kafka",
             EventBrokerProtocols.EventHubs => "Event Hubs",
             EventBrokerProtocols.Nats => "NATS",
-            { Length: > 0 } => "Custom",
-            _ => "Not configured"
-        };
-
-    private static string FormatCapabilities(IReadOnlyList<string> values) =>
-        values.Count == 0
-            ? "None"
-            : string.Join(", ", values.Select(FormatCapability).Order(StringComparer.OrdinalIgnoreCase));
-
-    private static string FormatCapability(string capability) =>
-        capability.Trim().ToLowerInvariant() switch
-        {
-            EventBrokerProtocolCapabilities.PublishEvents => "Publish",
-            EventBrokerProtocolCapabilities.SubscribeEvents => "Subscribe",
-            EventBrokerProtocolCapabilities.RetainedEvents => "Retained events",
-            EventBrokerProtocolCapabilities.TelemetryIngestion => "Telemetry ingestion",
-            { Length: > 0 } => "Custom",
-            _ => "Not configured"
-        };
-
-    private static string FormatEndpoint(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? "Not mapped" : value;
-
-    private static string FormatEventFormat(string? value) =>
-        value?.Trim().ToLowerInvariant() switch
-        {
-            "json" => "JSON",
             { Length: > 0 } => "Custom",
             _ => "Not configured"
         };
@@ -277,7 +252,5 @@ else
     private sealed record EventBrokerProtocolRow(
         string Name,
         string Protocol,
-        string? Address,
-        string? EventFormat,
-        IReadOnlyList<string> Capabilities);
+        string? Address);
 }

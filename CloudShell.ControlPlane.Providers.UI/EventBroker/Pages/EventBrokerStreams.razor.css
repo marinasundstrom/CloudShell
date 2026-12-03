@@ -1,0 +1,29 @@
+.event-broker-section ::deep .resource-table {
+    min-width: 36rem;
+    table-layout: fixed;
+}
+
+.event-broker-section ::deep th:first-child {
+    width: 35%;
+}
+
+.event-broker-section ::deep td {
+    overflow-wrap: anywhere;
+}
+
+.event-broker-streams ::deep th:last-child,
+.event-broker-streams ::deep td:last-child {
+    width: 12rem;
+}
+
+.event-broker-protocols ::deep .resource-table {
+    min-width: 20rem;
+}
+
+.event-broker-protocols ::deep th:first-child {
+    width: 25%;
+}
+
+.event-broker-protocols ::deep th:nth-child(2) {
+    width: 25%;
+}
