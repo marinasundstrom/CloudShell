@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Resource detail navigation now shows a loading status until its initial resource
+  and view lookup completes, avoiding a flash of Configuration controls and a
+  false resource-not-found message when opening operational panels.
+
 - Configuration Store navigation warnings now clear when edits are reverted or
   draft rows are removed. Unnamed values are validated before saving instead
   of being silently discarded, and restored values clear deletion notices.
