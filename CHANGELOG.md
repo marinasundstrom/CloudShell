@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Log explorer selection loads and manual refreshes are serialized. Routine
+  workspace updates no longer reopen or cancel a pending log read.
+
 - Selecting a log source preserves the active resource or replica filter instead
   of unexpectedly returning the Resource selector to All resources.
 

@@ -1,3 +1,9 @@
+using CloudShell.Abstractions.Authorization;
+using CloudShell.Abstractions.ResourceManager;
+using CloudShell.Abstractions.Shell;
+using CloudShell.Hosting.ResourceManager;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using System.Reflection;
 using CloudShell.Abstractions.ControlPlane;
 using CloudShell.Abstractions.Logs;
@@ -8,6 +14,41 @@ namespace CloudShell.Abstractions.Tests;
 
 public sealed class LogExplorerFailureTests
 {
+    [Fact]
+    public async Task WorkspaceRefreshDoesNotOverlapOrRepeatSelectionLoading()
+    {
+        var pending = new TaskCompletionSource<IReadOnlyList<LogSource>>();
+        var calls = 0;
+        var manager = Proxy<ILogManager>((_, _) => { calls++; return pending.Task; });
+        await using var explorer = new LogExplorer { View = "sources" };
+        using var services = new ServiceCollection().AddOptions().BuildServiceProvider();
+        Set(explorer, "DisplaySettings", new ResourceManagerDisplaySettings(
+            services.GetRequiredService<IOptionsMonitor<ResourceManagerUiOptions>>(),
+            Proxy<ICloudShellAuthorizationService>((_, _) => true),
+            Proxy<ICloudShellUserSettingsProvider>((_, _) => Task.FromResult<CloudShellUserSetting?>(null))));
+        Set(explorer, "LogManager", manager);
+        Set(explorer, "Logger", NullLogger<LogExplorer>.Instance);
+        var load = typeof(LogExplorer).GetMethod("LoadParametersAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var first = (Task)load.Invoke(explorer, null)!;
+        var second = (Task)load.Invoke(explorer, null)!;
+        Assert.Equal(1, calls);
+        pending.SetResult([]);
+        await Task.WhenAll(first, second);
+        await (Task)load.Invoke(explorer, null)!;
+        Assert.Equal(1, calls);
+
+        explorer.LogSourceId = "another-source";
+        await (Task)load.Invoke(explorer, null)!;
+        Assert.Equal(2, calls);
+    }
+
+    private static T Proxy<T>(Func<MethodInfo?, object?[]?, object?> handler) where T : class
+    {
+        var proxy = DispatchProxy.Create<T, ResourceHealthLoadingTests.ManagerProxy>();
+        ((ResourceHealthLoadingTests.ManagerProxy)(object)proxy).Handler = handler;
+        return proxy;
+    }
+
     [Theory]
     [InlineData("app:frontend")]
     [InlineData("replica:one")]

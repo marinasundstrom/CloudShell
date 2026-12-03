@@ -412,7 +412,26 @@ else if (ShowHeading)
     protected override Task OnParametersSetAsync() =>
         HasRendered ? LoadParametersAsync() : Task.CompletedTask;
 
+    private readonly SemaphoreSlim LoadGate = new(1, 1);
+    private LogLoadSelection? LoadedSelection;
+    private sealed record LogLoadSelection(string? ResourceId, string? SourceId, string? TraceId,
+        string? View, string? SourceIds, bool Inline, IReadOnlyList<LogSource>? Sources);
+
     private async Task LoadParametersAsync()
+    {
+        await LoadGate.WaitAsync();
+        try
+        {
+            if (IsDisposed) return;
+            var selection = new LogLoadSelection(ResourceId, LogSourceId, TraceId, View, SourceIds, Inline, LogSources);
+            if (selection == LoadedSelection) return;
+            LoadedSelection = selection;
+            await LoadParametersCoreAsync();
+        }
+        finally { LoadGate.Release(); }
+    }
+
+    private async Task LoadParametersCoreAsync()
     {
         DisplaySelection = await DisplaySettings.GetAsync();
         if (!await TryLoadVisibleLogsAsync())
@@ -1005,6 +1024,16 @@ else if (ShowHeading)
     }
 
     private async Task RefreshSelectedLog()
+    {
+        await LoadGate.WaitAsync();
+        try
+        {
+            if (!IsDisposed) await RefreshSelectedLogCoreAsync();
+        }
+        finally { LoadGate.Release(); }
+    }
+
+    private async Task RefreshSelectedLogCoreAsync()
     {
         if (!await TryLoadVisibleLogsAsync())
         {
