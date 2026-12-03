@@ -467,7 +467,7 @@
             .Concat(resource.ResourceTags.Select(tag => ResourceTags.Format(tag.Key, tag.Value))));
     private bool MatchesFilter(Resource resource) => ResourceSystemLabels.Matches(resource, Filter);
     private string ResourceTypeLabel(Resource resource) =>
-        Catalog.ResourceTypes.FirstOrDefault(type => string.Equals(type.Id, resource.EffectiveTypeId, StringComparison.OrdinalIgnoreCase))?.DisplayName ?? resource.Kind;
+        ResourceTypeDisplay.GetName(resource, Catalog);
     private string ConfigurationHref(Resource resource) =>
         Catalog.ResourceTypes.FirstOrDefault(t => t.Id == resource.EffectiveTypeId)?.UpdateComponentType is not null
             ? ResourceManagerRoutes.ResourceDetails(resource.Id, ResourcePredefinedViewIds.Configuration)

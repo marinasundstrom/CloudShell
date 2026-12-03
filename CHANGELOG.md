@@ -10,6 +10,11 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Aligned dashboard status, relationship tooltips, and resource icon tooltips
+  with registered resource type display names. Status summaries now identify
+  lifecycle and health separately, wrap on narrow cards, and dashboard management
+  modes use readable labels.
+
 - Kept active resource filters visible and individually removable in the full
   inventory and compact side list, including when the filter area is closed.
   Empty results now explain how to recover and provide a direct Clear filters

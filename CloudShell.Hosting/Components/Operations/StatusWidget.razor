@@ -1,10 +1,11 @@
 @inject IStringLocalizer<SharedResource> L
+@inject ShellCatalog Catalog
 @if (Context.Resource is { } resource)
 {
     <ResourceStatusSummary Resource="resource" HealthSummary="@Context.Health.GetValueOrDefault(resource.Id)" />
     <ResourceQuickActions Resource="resource" @key="resource.Id" />
     <ResourceFailureSummary Resource="resource" />
-    <dl><dt>@L["Type"]</dt><dd>@resource.Kind</dd><dt>@L["Management"]</dt><dd>@resource.ManagementMode</dd></dl>
+    <dl><dt>@L["Type"]</dt><dd>@ResourceTypeDisplay.GetName(resource, Catalog)</dd><dt>@L["Management"]</dt><dd>@ManagementLabel(resource.ManagementMode)</dd></dl>
     <FluentAnchor Href="@OperationsNavigation.Pane(resource.Id, "overview")">@L["Resource actions and configuration"]</FluentAnchor>
 }
 else
@@ -16,4 +17,15 @@ else
     </div>
     <p>@L["Lifecycle state is separate from health. Open a resource to investigate."]</p>
 }
-@code { [CascadingParameter] public OperationsWorkspaceContext Context { get; set; } = default!; }
+@code {
+    [CascadingParameter] public OperationsWorkspaceContext Context { get; set; } = default!;
+
+    private string ManagementLabel(ResourceManagementMode mode) => mode switch
+    {
+        ResourceManagementMode.UserManaged => L["User managed"].Value,
+        ResourceManagementMode.ProviderManaged => L["Provider managed"].Value,
+        ResourceManagementMode.OrchestratorManaged => L["Orchestrator managed"].Value,
+        ResourceManagementMode.RuntimeManaged => L["Runtime managed"].Value,
+        _ => mode.ToString()
+    };
+}

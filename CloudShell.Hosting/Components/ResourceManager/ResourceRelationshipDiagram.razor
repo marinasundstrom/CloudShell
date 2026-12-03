@@ -1,4 +1,5 @@
 @inject IStringLocalizer<SharedResource> L
+@inject ShellCatalog Catalog
 @{
     var positions = Resources.Select((resource, index) => (resource.Id, X: 24 + index % 3 * 280, Y: 24 + index / 3 * 126))
         .ToDictionary(position => position.Id, StringComparer.OrdinalIgnoreCase);
@@ -39,7 +40,7 @@
         {
             var position = positions[resource.Id];
             <g class="resource-graph-node @(resource.Id == SelectedResourceId ? "selected" : null)">
-                <title>@GetLabel(resource) · @resource.Kind</title>
+                <title>@GetLabel(resource) · @ResourceTypeDisplay.GetName(resource, Catalog)</title>
                 <rect class="resource-graph-node-card" x="@position.X" y="@position.Y" width="210" height="76" rx="10" />
                 <foreignObject x="@(position.X + 10)" y="@(position.Y + 10)" width="190" height="56">
                     <div xmlns="http://www.w3.org/1999/xhtml" class="relationship-node-content">

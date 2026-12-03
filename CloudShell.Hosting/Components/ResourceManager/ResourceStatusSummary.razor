@@ -7,6 +7,7 @@
         @if (ResourceLifecycleDisplay.ShouldShowStatus(Resource))
         {
             <div class="resource-status-row">
+                <span>@L["Lifecycle"]</span>
                 <ResourceStateIndicator State="Resource.State" ProgressLabel="@LifecycleProgressLabel" />
                 <strong>@GetLifecycleStatusLabel()</strong>
                 <span>@GetUpdatedLabel()</span>
@@ -16,6 +17,7 @@
         @if (ShowHealth && Resource.ResourceHealthChecks.Count > 0)
         {
             <div class="resource-status-row">
+                <span>@L["Health"]</span>
                 <span class="state-dot @GetHealthClass(HealthSummary?.Status)"></span>
                 <strong>@GetHealthLabel()</strong>
                 @if (HealthSummary is not null)

@@ -66,6 +66,11 @@ form fields with an apply handler prompts before leaving with unsaved changes.
 
 ## Dashboards
 
+Status widgets identify lifecycle and health separately, and use readable
+management labels. Resource type labels in dashboard status, relationship
+tooltips, inventory, and resource icons use the registered type display name,
+falling back to the resource kind when no display name is available.
+
 There is one system dashboard and one dashboard for each resource. The overview
 provides information at a glance. Specialized panes retain larger tables,
 editors, diagnostic tools, and detailed investigation.
