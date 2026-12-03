@@ -49,7 +49,10 @@ builder.AddCloudShellControlPlane(controlPlane =>
         if (builder.Configuration.GetValue<bool>("DesignPreview:Enabled"))
         {
             resources.Declare(SampleResourceProvider.ProviderId, "sample:devices").WithAutoStart(false);
-            foreach (var id in new[] { "sample:container-app", "sample:container-replica-1", "sample:container-replica-2", "sample:container-replica-3" })
+            var archiveVolume = resources.Declare(SampleResourceProvider.ProviderId, "sample:archive-volume").WithAutoStart(false);
+            resources.Declare(SampleResourceProvider.ProviderId, "sample:container-app")
+                .DependsOn(archiveVolume).WithAutoStart(false);
+            foreach (var id in new[] { "sample:container-replica-1", "sample:container-replica-2", "sample:container-replica-3" })
                 resources.Declare(SampleResourceProvider.ProviderId, id).WithAutoStart(false);
             resources.AddResourceGroup("sample-data", "Data services", "Simulated resources for UI review.");
             resources.AddResourceGroup("sample-messaging", "Messaging", "Simulated resources for UI review.");

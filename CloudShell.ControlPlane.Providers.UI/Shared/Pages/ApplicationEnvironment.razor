@@ -22,7 +22,7 @@ else
                         <th>Name</th>
                         <th>Purpose</th>
                         <th>Source</th>
-                        <th>Value</th>
+                        <th class="text-cell">Value</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -32,7 +32,7 @@ else
                             <td>@row.Name</td>
                             <td>@FormatPurpose(row)</td>
                             <td>@FormatSource(row.Source)</td>
-                            <td>
+                            <td class="text-cell">
                                 @if (row.Reference is { CanLink: true } reference)
                                 {
                                     <FluentAnchor Href="@ResourceManagerRoutes.ResourceDetails(reference.ResourceId!)">

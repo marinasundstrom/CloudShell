@@ -63,7 +63,19 @@ public sealed class SampleResourceProvider : IResourceProvider, IResourceProcedu
                 Create("sample:audit-db", "Audit", ResourceState.Running, "sql://sql.example.test/audit", kind: "Database", typeId: SqlDatabaseResourceTypeProvider.ResourceTypeId.ToString(), parentId: "sample:sql"),
                 Create("sample:warehouse-db", "Warehouse", ResourceState.Running, "sql://sql.example.test/warehouse", kind: "Database", typeId: SqlDatabaseResourceTypeProvider.ResourceTypeId.ToString(), parentId: "sample:sql"),
                 Create("sample:unknown-db", "Unreported", ResourceState.Unknown, "sql://sql.example.test/unknown", kind: "Database", typeId: SqlDatabaseResourceTypeProvider.ResourceTypeId.ToString(), parentId: "sample:sql"),
-                Create("sample:broker", "RabbitMQ (simulated)", ResourceState.Running, "amqp://broker.example.test:5672", kind: "Message broker", typeId: RabbitMQResourceTypeProvider.ResourceTypeId.ToString(), endpointName: "amqp"),
+                Create("sample:broker", "RabbitMQ (simulated)", ResourceState.Running, "amqp://broker.example.test:5672", kind: "Message broker", typeId: RabbitMQResourceTypeProvider.ResourceTypeId.ToString(), endpointName: "amqp") with
+                {
+                    Attributes = new Dictionary<string, string>
+                    {
+                        [EnvironmentVariablesCapabilityProvider.AttributeId.ToString()] = """
+                        {
+                          "REGION": "Europe",
+                          "ARCHIVE_PATH": "/var/lib/cloudshell/manufacturing/international-fulfillment/archive/2026/december",
+                          "APPLICATION_LABEL": "International fulfillment and returns message broker"
+                        }
+                        """
+                    }
+                },
                 Create("sample:orders-queue", "Orders awaiting fulfillment", ResourceState.Running, "queue://orders", kind: "Queue", typeId: "sample-queue", parentId: "sample:broker"),
                 Create("sample:deadletters", "Orders awaiting fulfillment / dead letters", ResourceState.Stopped, "queue://orders-deadletters", kind: "Queue", typeId: "sample-queue", parentId: "sample:orders-queue")];
         }
@@ -144,7 +156,7 @@ public sealed class SampleResourceProvider : IResourceProvider, IResourceProcedu
         const string image = "registry.example.test/manufacturing/europe/international-fulfillment-api:2026.12.03-release-candidate";
         const string revision = "international-fulfillment-production-20261203-001";
         yield return Create(appId, "Fulfillment API (simulated)", ResourceState.Running,
-            "https://fulfillment.example.test", kind: "Container app", typeId: "application.container-app") with
+            "https://fulfillment.example.test", dependsOn: ["sample:archive-volume"], kind: "Container app", typeId: "application.container-app") with
         {
             Attributes = new Dictionary<string, string>
             {
@@ -153,6 +165,14 @@ public sealed class SampleResourceProvider : IResourceProvider, IResourceProcedu
                 [ResourceAttributeNames.ContainerReplicas] = "3",
                 [ResourceAttributeNames.DeploymentRevision] = revision
             }
+        };
+        yield return Create("sample:archive-volume", "International fulfillment archive volume (simulated)",
+            ResourceState.Running, "file:///preview/archive", kind: "Volume",
+            typeId: CloudShellVolumeResourceTypeProvider.ResourceTypeId.ToString()) with
+        {
+            Actions = [],
+            Endpoints = [],
+            EndpointNetworkMappings = []
         };
         for (var ordinal = 1; ordinal <= 3; ordinal++)
         {

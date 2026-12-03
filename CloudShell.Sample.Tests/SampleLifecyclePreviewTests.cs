@@ -14,6 +14,11 @@ public sealed class SampleLifecyclePreviewTests
             new Dictionary<string, string?> { ["DesignPreview:Enabled"] = "true" }).Build());
         var resources = provider.GetResources();
         var app = Assert.Single(resources.Where(resource => resource.EffectiveTypeId == "application.container-app"));
+        var volumeId = Assert.Single(app.DependsOn);
+        var volume = Assert.Single(resources.Where(resource => resource.Id == volumeId));
+        Assert.Equal("cloudshell.volume", volume.EffectiveTypeId);
+        Assert.Empty(volume.Endpoints);
+        Assert.Empty(volume.ResourceActions);
         var replicas = resources.Where(resource => resource.ParentResourceId == app.Id).ToArray();
         Assert.Equal(3, replicas.Length);
         Assert.All(replicas, replica =>

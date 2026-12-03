@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Allowed descriptive Environment values and Storage status columns to wrap
+  instead of inheriting compact action-column styling. Extended opt-in design
+  previews with long environment values and a linked simulated storage volume.
+
 - Aligned shared resource Configuration, Environment, and Storage views with
   reusable panels and responsive property rows. Added an embedded panel variant
   for sections already inside a shell panel, avoiding nested borders and shadows.

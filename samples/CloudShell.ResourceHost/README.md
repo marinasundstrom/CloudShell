@@ -132,6 +132,10 @@ and choose Devices to inspect them.
 
 The container app at `/resources/sample%3Acontainer-app` includes three linked replicas,
 a long image reference, revision identifier, container names, and a shared host label.
+The app also depends on a simulated archive volume for checking linked storage
+rows when mount targets and usage are unavailable. RabbitMQ exposes three safe
+environment values, including a long path, in its Configuration → Environment view.
+These fixtures never mount a host path or resolve external services.
 Monitoring supplies two deterministic snapshots and one unavailable reading;
 its preview provider handles only these replicas, ahead of real runtime monitors.
 Monitoring was reviewed at 420px, 1280px, and 2560px across light/dark themes,
