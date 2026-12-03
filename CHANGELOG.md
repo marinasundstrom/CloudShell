@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Logs renders before initial source discovery, shows shared loading indicators,
+  and provides local retry when sources cannot be discovered. The Sources table
+  supports keyboard scrolling; refreshing its inventory does not start a stream.
+
 - Added Rebuild and Rebuild and restart actions for supported host-run application source configurations, provider-owned build execution and failure handling, JavaScript/Python build configuration helpers, and development-loop button documentation with follow-up guides tracked.
 
 - Added contextual Configure dev tunnel shortcuts on application endpoints, with preselected targets and optional immediate startup, saved-configuration retry handling, and usage documentation.

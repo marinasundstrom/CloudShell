@@ -31,6 +31,7 @@
             <FluentButton Appearance="Appearance.Neutral" Class="mobile-icon-only"
                           IconStart="@(new Icons.Regular.Size20.ArrowSync())"
                           Title="@L["Refresh"]" aria-label="@L["Refresh"]"
+                          Disabled="@(IsLoadingSources || IsLoading)"
                           OnClick="RefreshSelectedLog">
                 <span class="mobile-button-label">@L["Refresh"]</span>
             </FluentButton>
@@ -52,6 +53,7 @@ else if (ShowHeading)
             <FluentButton Appearance="Appearance.Neutral" Class="mobile-icon-only"
                           IconStart="@(new Icons.Regular.Size20.ArrowSync())"
                           Title="@L["Refresh"]" aria-label="@L["Refresh"]"
+                          Disabled="@(IsLoadingSources || IsLoading)"
                           OnClick="RefreshSelectedLog">
                 <span class="mobile-button-label">@L["Refresh"]</span>
             </FluentButton>
@@ -61,10 +63,16 @@ else if (ShowHeading)
 
 <section class="trace-workspace">
     <div class="log-viewer @(UsePanel ? "panel" : null)">
-        @if (!HasLoadedSources)
+        @if (!HasLoadedSources || IsLoadingSources)
         {
-            <EmptyState Title="@L["Loading log sources"].Value"
-                        Message="@L["Finding available logs for this view."].Value" />
+            <PanelLoadingIndicator Label="@L["Loading log sources…"].Value" />
+        }
+        else if (SourceLoadFailed)
+        {
+            <ResourceCallout Severity="ResourceSignalSeverity.Warning" Title="@L["Log sources could not be loaded"].Value">
+                <p>@L["Try again to reconnect to the available log sources."]</p>
+                <FluentButton OnClick="RefreshSelectedLog">@L["Retry"]</FluentButton>
+            </ResourceCallout>
         }
         else if (selectionIssue is not null)
         {
@@ -117,7 +125,7 @@ else if (ShowHeading)
                 var inventorySources = GetInventoryLogSources();
                 @if (ShowSourceInventory && inventorySources.Count > 0)
                 {
-                    <div class="log-source-inventory-shell">
+                    <div class="log-source-inventory-shell" role="region" aria-label="@L["Log sources"].Value" tabindex="0">
                         <table class="log-source-inventory" aria-label="@L["Log sources"]">
                             <thead>
                                 <tr>
@@ -274,9 +282,7 @@ else if (ShowHeading)
 
                 @if (IsLoading)
                 {
-                    <EmptyState Title="@L["Loading log entries"].Value"
-                                Message="@L["Reading recent output from {0}.", selected.Provider].Value"
-                                Compact="true" />
+                    <PanelLoadingIndicator Label="@L["Loading log entries…"].Value" />
                 }
                 else if (ReadError is not null)
                 {
@@ -399,12 +405,21 @@ else if (ShowHeading)
     private const int MaxScrollToLatestAttempts = 8;
 
     private bool HasLoadedSources;
+    private bool HasRendered;
+    private bool IsLoadingSources { get; set; }
+    private bool SourceLoadFailed { get; set; }
 
-    protected override async Task OnParametersSetAsync()
+    protected override Task OnParametersSetAsync() =>
+        HasRendered ? LoadParametersAsync() : Task.CompletedTask;
+
+    private async Task LoadParametersAsync()
     {
         DisplaySelection = await DisplaySettings.GetAsync();
-        await LoadVisibleLogsAsync();
-        HasLoadedSources = true;
+        if (!await TryLoadVisibleLogsAsync())
+        {
+            await StopStreamingAsync();
+            return;
+        }
         if (Inline && !IsDisposed)
         {
             await InvokeAsync(StateHasChanged);
@@ -443,6 +458,17 @@ else if (ShowHeading)
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (firstRender)
+        {
+            HasRendered = true;
+            await LoadParametersAsync();
+            if (!IsDisposed)
+            {
+                await InvokeAsync(StateHasChanged);
+            }
+            return;
+        }
+
         if (!ShouldScrollToLatest)
         {
             if (PreservePrependedScrollHeight is { } previousScrollHeight)
@@ -662,6 +688,28 @@ else if (ShowHeading)
         return ShowStructuredOnly
             ? L["{0} structured entries in view", visibleEntryCount].Value
             : L["{0} entries in view / {1} structured", visibleEntryCount, structuredCount].Value;
+    }
+
+    private async Task<bool> TryLoadVisibleLogsAsync()
+    {
+        IsLoadingSources = true;
+        SourceLoadFailed = false;
+        try
+        {
+            await LoadVisibleLogsAsync();
+            return true;
+        }
+        catch (Exception exception)
+        {
+            SourceLoadFailed = true;
+            Logger.LogWarning("Log source discovery failed ({ExceptionType}).", exception.GetType().Name);
+            return false;
+        }
+        finally
+        {
+            IsLoadingSources = false;
+            HasLoadedSources = true;
+        }
     }
 
     private async Task LoadVisibleLogsAsync()
@@ -958,7 +1006,16 @@ else if (ShowHeading)
 
     private async Task RefreshSelectedLog()
     {
-        await LoadVisibleLogsAsync();
+        if (!await TryLoadVisibleLogsAsync())
+        {
+            await StopStreamingAsync();
+            return;
+        }
+        if (ResolveLogView() == LogSourcesView)
+        {
+            await StopStreamingAsync();
+            return;
+        }
         var selected = GetSelectedLog(GetSelectableLogs());
         if (selected is not null)
         {

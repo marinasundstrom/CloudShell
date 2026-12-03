@@ -27,6 +27,36 @@ public sealed class LogExplorerFailureTests
         await explorer.DisposeAsync();
     }
 
+    [Fact]
+    public async Task DiscoveryFailureCanRetryWithoutBreakingTheExplorer()
+    {
+        var manager = new UnavailableLogManager { FailDiscovery = true };
+        await using var explorer = new LogExplorer { Inline = true };
+        Set(explorer, "LogManager", manager);
+        Set(explorer, "Logger", NullLogger<LogExplorer>.Instance);
+        Assert.False(await Discover(explorer));
+        Assert.Equal(true, Get(explorer, "SourceLoadFailed"));
+        Assert.Equal(false, Get(explorer, "IsLoadingSources"));
+
+        manager.FailDiscovery = false;
+        Assert.True(await Discover(explorer));
+        Assert.Equal(false, Get(explorer, "SourceLoadFailed"));
+    }
+
+    [Fact]
+    public async Task InitialParametersDoNotFetchBeforeFirstRender()
+    {
+        var manager = new UnavailableLogManager();
+        await using var explorer = new LogExplorer { Inline = true };
+        Set(explorer, "LogManager", manager);
+        var parameters = typeof(LogExplorer).GetMethod("OnParametersSetAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        await (Task)parameters.Invoke(explorer, null)!;
+        Assert.Equal(0, manager.DiscoveryCalls);
+    }
+
+    private static Task<bool> Discover(LogExplorer explorer) =>
+        (Task<bool>)typeof(LogExplorer).GetMethod("TryLoadVisibleLogsAsync", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(explorer, null)!;
+
     private static void Set(object target, string name, object value) =>
         typeof(LogExplorer).GetProperty(name, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(target, value);
 
@@ -35,8 +65,15 @@ public sealed class LogExplorerFailureTests
 
     private sealed class UnavailableLogManager : ILogManager
     {
-        public Task<IReadOnlyList<LogSource>> ListLogSourcesAsync(LogQuery? query = null, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<LogSource>>([]);
+        public bool FailDiscovery { get; set; }
+        public int DiscoveryCalls { get; private set; }
+        public Task<IReadOnlyList<LogSource>> ListLogSourcesAsync(LogQuery? query = null, CancellationToken cancellationToken = default)
+        {
+            DiscoveryCalls++;
+            return FailDiscovery
+                ? Task.FromException<IReadOnlyList<LogSource>>(new HttpRequestException("private provider detail"))
+                : Task.FromResult<IReadOnlyList<LogSource>>([]);
+        }
         public Task<LogSource?> GetLogSourceAsync(string logSourceId, CancellationToken cancellationToken = default) =>
             Task.FromResult<LogSource?>(null);
         public ValueTask<ILogSession?> OpenLogSessionAsync(LogSessionOptions options, CancellationToken cancellationToken = default) =>
