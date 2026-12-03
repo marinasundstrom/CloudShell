@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace CloudShell.ControlPlane.Providers;
@@ -13,9 +14,13 @@ public sealed class DevTunnelRuntimeOptions
 /// <summary>Hosts temporary tunnels using an explicitly installed and authenticated CLI.</summary>
 public sealed class DevTunnelCliRuntime(DevTunnelRuntimeOptions options) : IEndpointTunnelRuntime
 {
+    public ValueTask<IEndpointTunnelSession> StartAsync(Uri target, bool allowAnonymous, CancellationToken cancellationToken) =>
+        StartAsync(target, new EndpointTunnelConfiguration(Access: allowAnonymous ? "public" : "restricted"), cancellationToken);
+
     public async ValueTask<IEndpointTunnelSession> StartAsync(
-        Uri target, bool allowAnonymous, CancellationToken cancellationToken)
+        Uri target, EndpointTunnelConfiguration configuration, CancellationToken cancellationToken)
     {
+        if (configuration.Validate() is { } error) throw new InvalidOperationException(error);
         ValidateTarget(target);
         if (options.StartupTimeout <= TimeSpan.Zero || options.StartupTimeout > TimeSpan.FromMinutes(5))
             throw new InvalidOperationException("Tunnel startup timeout must be between zero and five minutes.");
@@ -25,11 +30,23 @@ public sealed class DevTunnelCliRuntime(DevTunnelRuntimeOptions options) : IEndp
             RedirectStandardInput = true, CreateNoWindow = true
         };
         startInfo.ArgumentList.Add("host");
-        startInfo.ArgumentList.Add("-p");
-        startInfo.ArgumentList.Add(target.Port.ToString(CultureInfo.InvariantCulture));
-        startInfo.ArgumentList.Add("--protocol");
-        startInfo.ArgumentList.Add(target.Scheme);
-        if (allowAnonymous) startInfo.ArgumentList.Add("--allow-anonymous");
+        startInfo.ArgumentList.Add("--host-header");
+        startInfo.ArgumentList.Add("unchanged");
+        startInfo.ArgumentList.Add("--origin-header");
+        startInfo.ArgumentList.Add("unchanged");
+        if (configuration.UrlMode == "reserved")
+        {
+            await VerifyReservationAsync(target, configuration, cancellationToken).ConfigureAwait(false);
+            startInfo.ArgumentList.Add(configuration.ReservationId!);
+        }
+        else
+        {
+            startInfo.ArgumentList.Add("-p");
+            startInfo.ArgumentList.Add(target.Port.ToString(CultureInfo.InvariantCulture));
+            startInfo.ArgumentList.Add("--protocol");
+            startInfo.ArgumentList.Add(target.Scheme);
+            if (configuration.Access == "public") startInfo.ArgumentList.Add("--allow-anonymous");
+        }
         var process = new Process { StartInfo = startInfo };
         Session? session = null;
         try
@@ -51,6 +68,89 @@ public sealed class DevTunnelCliRuntime(DevTunnelRuntimeOptions options) : IEndp
             // CLI output can contain credentials. Never forward it in exceptions or logs.
             throw new InvalidOperationException("Dev Tunnels did not become ready. Verify the CLI is installed, log in with 'devtunnel user login' on the execution host, and check network connectivity.");
         }
+    }
+
+    private async Task VerifyReservationAsync(Uri target, EndpointTunnelConfiguration configuration, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var tunnel = await QueryAsync(["show", configuration.ReservationId!, "--json"], cancellationToken);
+            var ports = await QueryAsync(["port", "list", configuration.ReservationId!, "--json"], cancellationToken);
+            ValidateReservation(tunnel, ports, target, configuration.Access);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch
+        {
+            throw new InvalidOperationException("The reserved tunnel could not be verified. Check login, reservation ID, its single matching port and protocol, and the requested access policy. No temporary tunnel was created.");
+        }
+    }
+
+    private async Task<string> QueryAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(options.StartupTimeout);
+        var info = new ProcessStartInfo(options.ExecutablePath)
+        {
+            UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
+            RedirectStandardInput = true, CreateNoWindow = true
+        };
+        foreach (var argument in arguments) info.ArgumentList.Add(argument);
+        using var process = new Process { StartInfo = info };
+        if (!process.Start()) throw new InvalidOperationException();
+        process.StandardInput.Close();
+        var output = process.StandardOutput.ReadToEndAsync(timeout.Token);
+        var error = process.StandardError.ReadToEndAsync(timeout.Token);
+        try
+        {
+            await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+            await Task.WhenAll(output, error).ConfigureAwait(false);
+            if (process.ExitCode != 0) throw new InvalidOperationException();
+            return await output.ConfigureAwait(false);
+        }
+        finally
+        {
+            if (!process.HasExited) await ProcessRuntimeSupervision.StopProcessAsync(process, TimeSpan.FromSeconds(5));
+        }
+    }
+
+    public static void ValidateReservation(string tunnelJson, string portsJson, Uri target, string access)
+    {
+        using var tunnel = JsonDocument.Parse(tunnelJson);
+        using var ports = JsonDocument.Parse(portsJson);
+        var items = ports.RootElement;
+        if (items.ValueKind == JsonValueKind.Object) items = items.GetProperty("ports");
+        if (items.ValueKind != JsonValueKind.Array || items.GetArrayLength() != 1)
+            throw new InvalidOperationException("Reserved tunnels must contain exactly the requested port.");
+        var port = items[0];
+        if (port.GetProperty("portNumber").GetInt32() != target.Port ||
+            port.GetProperty("protocol").GetString() != target.Scheme)
+            throw new InvalidOperationException("Reserved tunnel port or protocol does not match the target.");
+        if (!tunnel.RootElement.TryGetProperty("accessControl", out _))
+            throw new InvalidOperationException("Reserved tunnel access policy was not returned.");
+        var anonymous = AllowsAnonymous(tunnel.RootElement) | AllowsAnonymous(port);
+        if (anonymous != (access == "public"))
+            throw new InvalidOperationException("Reserved tunnel access does not match the requested policy.");
+    }
+
+    private static bool AllowsAnonymous(JsonElement resource)
+    {
+        if (!resource.TryGetProperty("accessControl", out var acl) || acl.ValueKind == JsonValueKind.Null) return false;
+        var anonymous = false;
+        foreach (var entry in acl.GetProperty("entries").EnumerateArray())
+        {
+            var connect = entry.GetProperty("scopes").EnumerateArray().Any(scope => scope.GetString() == "connect");
+            if (!connect) continue;
+            // Fail closed on ACL forms whose effective policy cannot be established here.
+            if (entry.TryGetProperty("isDeny", out var deny) && deny.GetBoolean())
+                throw new InvalidOperationException("Reserved tunnel deny rules require provider-specific access evaluation.");
+            if (entry.TryGetProperty("isInverse", out var inverse) && inverse.GetBoolean())
+                throw new InvalidOperationException("Inverse access rules require provider-specific access evaluation.");
+            var type = entry.GetProperty("type").GetString()?.ToLowerInvariant();
+            if (type == "anonymous") anonymous = true;
+            else if (type is not ("users" or "groups" or "organizations" or "repositories"))
+                throw new InvalidOperationException("Unsupported reserved tunnel access rule.");
+        }
+        return anonymous;
     }
 
     public static void ValidateTarget(Uri target)

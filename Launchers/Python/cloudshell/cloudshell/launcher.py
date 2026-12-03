@@ -109,6 +109,7 @@ class LauncherOptions:
     data_dir: str | None = None
     host_project: str | None = None
     host_url: str | None = None
+    host_settings_path: str | None = None
     no_build: bool = False
     timeout_seconds: int = 60
     mode: str = "create-or-update"
@@ -152,6 +153,8 @@ class LauncherOptions:
                 options.state_dir = value
             elif arg == "--data-dir":
                 options.data_dir = value
+            elif arg == "--host-settings":
+                options.host_settings_path = value
             elif arg == "--host-project":
                 options.host_project = value
             elif arg == "--url":
@@ -364,13 +367,33 @@ class DevTunnelResource(ResourceBuilder):
     def __init__(self, name: str) -> None:
         super().__init__(name, "cloudshell.networking.devTunnel", "cloudshell.dev-tunnels")
         self.allow_anonymous = False
+        self.tunnel = {"urlMode": "temporary", "reservationId": "", "access": "restricted"}
 
     def with_anonymous_access(self, enabled: bool = True) -> "DevTunnelResource":
         self.allow_anonymous = bool(enabled)
+        self.tunnel["access"] = "public" if enabled else "restricted"
+        return self
+
+    def with_temporary_url(self) -> "DevTunnelResource":
+        self.tunnel.update(urlMode="temporary", reservationId="")
+        return self
+
+    def with_reserved_url(self, reservation_id: str) -> "DevTunnelResource":
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]{0,199}", reservation_id):
+            raise ValueError("Invalid reservation ID.")
+        self.tunnel.update(urlMode="reserved", reservationId=reservation_id)
+        return self
+
+    def with_restricted_access(self) -> "DevTunnelResource":
+        self.tunnel["access"] = "restricted"
+        return self
+
+    def with_public_access(self) -> "DevTunnelResource":
+        self.tunnel["access"] = "public"
         return self
 
     def build(self) -> dict[str, Any]:
-        return {**self._common_document(), "devTunnel": {"allowAnonymous": self.allow_anonymous}}
+        return {**self._common_document(), "devTunnel": {"allowAnonymous": self.allow_anonymous}, "tunnel": dict(self.tunnel)}
 
 
 class VirtualNetworkResource(ResourceBuilder):
@@ -1128,6 +1151,7 @@ def build_template_apply_command(
     _add_option(args, "--state-dir", options.state_dir)
     _add_option(args, "--host-project", options.host_project)
     _add_option(args, "--data-dir", options.data_dir)
+    _add_option(args, "--host-settings", options.host_settings_path)
     _add_option(args, "--url", options.host_url)
     if options.timeout_seconds > 0:
         _add_option(args, "--timeout-seconds", options.timeout_seconds)
@@ -1149,6 +1173,7 @@ def build_host_run_command(options: LauncherOptions, host_url: str) -> tuple[str
     args.extend(["--project", _require(options.host_project, "host project"), "--", "--urls", host_url])
     if options.data_dir:
         args.extend(["--CloudShell:DataDirectory", options.data_dir])
+    _add_option(args, "--CloudShell:HostSettingsPath", options.host_settings_path)
     return "dotnet", args
 
 

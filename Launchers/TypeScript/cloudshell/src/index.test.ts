@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { cloudshell, formatHostUrlMessage } from "./index.js";
+import { cloudshell, formatHostUrlMessage, buildHostRunArgs } from "./index.js";
 
 test("builds a resource template with JavaScript app and configuration store", () => {
   const app = cloudshell("typescript-hosting-poc", {
@@ -503,4 +503,19 @@ test("matches shared development tunnel contract without adding discovery depend
   assert.throws(() => network.exposeEndpoint(" ", website, "http", provider));
   network.exposeEndpoint("website-public", website, "http", provider);
   assert.equal((network.build().network as { endpointMappings: unknown[] }).endpointMappings.length, 1);
+});
+
+test("tunnel URL lifetime and access are independent", () => {
+  const provider = cloudshell("sharing").addDevTunnels("provider")
+    .withReservedUrl("my-shell.euw").withPublicAccess().withRestrictedAccess();
+  const document = provider.build() as any;
+  assert.equal(document.tunnel.urlMode, "reserved");
+  assert.equal(document.tunnel.reservationId, "my-shell.euw");
+  assert.equal(document.tunnel.access, "restricted");
+  assert.throws(() => provider.withReservedUrl("--help"));
+});
+
+test("host settings reach foreground host", () => {
+  const args = buildHostRunArgs({ hostProject: "/host/app.csproj", hostSettingsPath: "/settings/remote.json" }, "http://localhost:5000");
+  assert.equal(args[args.indexOf("--CloudShell:HostSettingsPath") + 1], "/settings/remote.json");
 });

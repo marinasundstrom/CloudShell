@@ -24,6 +24,9 @@ public sealed class DevTunnelResourceTypeProvider :
         DefaultProviderId: ProviderId,
         Attributes: new Dictionary<ResourceAttributeId, ResourceAttributeDefinition>
         {
+            ["tunnel.urlMode"] = new(DefaultValue: "temporary", ValueType: ResourceAttributeValueType.String),
+            ["tunnel.reservationId"] = new(ValueType: ResourceAttributeValueType.String),
+            ["tunnel.access"] = new(ValueType: ResourceAttributeValueType.String),
             [Attributes.AllowAnonymous] = new(DefaultValue: "false", ValueType: ResourceAttributeValueType.Boolean)
         },
         Capabilities:
@@ -39,8 +42,13 @@ public sealed class DevTunnelResourceTypeProvider :
     public ValueTask<ResourceDefinitionValidationResult> ValidateAsync(
         Resource resource,
         ResourceProviderContext context,
-        CancellationToken cancellationToken = default) =>
-        ValueTask.FromResult(ResourceDefinitionValidationResult.Success);
+        CancellationToken cancellationToken = default)
+    {
+        var configuration = EndpointTunnelConfiguration.FromAttributes(resource.State.ResourceAttributes.ToDictionary(pair => pair.Key.ToString(), pair => pair.Value));
+        var error = configuration.Validate();
+        return ValueTask.FromResult(ResourceDefinitionValidationResult.FromDiagnostics(error is null ? [] :
+            [ResourceDefinitionDiagnostic.Error("tunnel.configurationInvalid", error, resource.EffectiveResourceId)]));
+    }
 
     public bool CanApply(ResourceChangeSet changes) =>
         changes.Resource.Type.TypeId == ResourceTypeId;
@@ -51,6 +59,9 @@ public sealed class DevTunnelResourceTypeProvider :
         CancellationToken cancellationToken = default)
     {
         var diagnostics = new List<ResourceDefinitionDiagnostic>(changes.Diagnostics);
+        var configuration = EndpointTunnelConfiguration.FromAttributes(changes.ProposedState.ResourceAttributes.ToDictionary(pair => pair.Key.ToString(), pair => pair.Value));
+        if (configuration.Validate() is { } error)
+            diagnostics.Add(ResourceDefinitionDiagnostic.Error("tunnel.configurationInvalid", error, changes.Resource.EffectiveResourceId));
 
         return ValueTask.FromResult(diagnostics.Any(diagnostic =>
             diagnostic.Severity == ResourceDefinitionDiagnosticSeverity.Error)

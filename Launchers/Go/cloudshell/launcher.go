@@ -21,6 +21,7 @@ type LauncherOptions struct {
 	StateDir          string
 	DataDir           string
 	HostProject       string
+	HostSettingsPath  string
 	HostURL           string
 	NoBuild           bool
 	TimeoutSeconds    int
@@ -67,6 +68,8 @@ func OptionsFromArgsWithDefaults(args []string, defaults LauncherOptions) Launch
 			options.StateDir = nextArg(args, &index, arg)
 		case "--data-dir":
 			options.DataDir = nextArg(args, &index, arg)
+		case "--host-settings":
+			options.HostSettingsPath = nextArg(args, &index, arg)
 		case "--host-project":
 			options.HostProject = nextArg(args, &index, arg)
 		case "--url":
@@ -214,6 +217,7 @@ func buildTemplateApplyCommand(templatePath string, options LauncherOptions, sta
 	addOption(&args, "--state-dir", options.StateDir)
 	addOption(&args, "--host-project", options.HostProject)
 	addOption(&args, "--data-dir", options.DataDir)
+	addOption(&args, "--host-settings", options.HostSettingsPath)
 	addOption(&args, "--url", options.HostURL)
 	if options.TimeoutSeconds > 0 {
 		addOption(&args, "--timeout-seconds", strconv.Itoa(options.TimeoutSeconds))
@@ -259,6 +263,7 @@ func buildHostRunCommand(options LauncherOptions, hostURL string) (string, []str
 	}
 
 	args = append(args, "--", "--urls", hostURL)
+	addOption(&args, "--CloudShell:HostSettingsPath", options.HostSettingsPath)
 	if strings.TrimSpace(options.DataDir) != "" {
 		args = append(args, "--CloudShell:DataDirectory", options.DataDir)
 	}

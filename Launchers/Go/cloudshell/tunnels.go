@@ -39,6 +39,9 @@ func (r *GoAppResource) WithEndpointReference(exposure EndpointExposureHandle, a
 type DevTunnelResource struct {
 	baseResource
 	allowAnonymous bool
+	urlMode        string
+	reservationID  string
+	access         string
 }
 
 func (a *App) AddDevTunnels(name string) *DevTunnelResource {
@@ -53,11 +56,42 @@ func (r *DevTunnelResource) WithResourceID(id string) *DevTunnelResource {
 }
 func (r *DevTunnelResource) WithAnonymousAccess(enabled bool) *DevTunnelResource {
 	r.allowAnonymous = enabled
+	if enabled {
+		r.access = "public"
+	} else {
+		r.access = "restricted"
+	}
 	return r
 }
+func (r *DevTunnelResource) WithTemporaryURL() *DevTunnelResource {
+	r.urlMode = "temporary"
+	r.reservationID = ""
+	return r
+}
+func (r *DevTunnelResource) WithReservedURL(id string) *DevTunnelResource {
+	if !regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.-]{0,199}$`).MatchString(id) {
+		panic("invalid reservation ID")
+	}
+	r.urlMode = "reserved"
+	r.reservationID = id
+	return r
+}
+func (r *DevTunnelResource) WithRestrictedAccess() *DevTunnelResource {
+	r.access = "restricted"
+	return r
+}
+func (r *DevTunnelResource) WithPublicAccess() *DevTunnelResource { r.access = "public"; return r }
 func (r *DevTunnelResource) build() map[string]any {
 	document := r.commonDocument()
 	document["devTunnel"] = map[string]any{"allowAnonymous": r.allowAnonymous}
+	mode, access := r.urlMode, r.access
+	if mode == "" {
+		mode = "temporary"
+	}
+	if access == "" {
+		access = "restricted"
+	}
+	document["tunnel"] = map[string]any{"urlMode": mode, "reservationId": r.reservationID, "access": access}
 	return document
 }
 

@@ -161,6 +161,7 @@ export interface ApplyOptions {
   dataDir?: string;
   start?: boolean;
   hostProject?: string;
+  hostSettingsPath?: string;
   url?: string;
   noBuild?: boolean;
   timeoutSeconds?: number;
@@ -600,7 +601,14 @@ export interface EndpointExposureHandle {
 
 export class DevTunnelResourceBuilder extends ResourceBuilder {
   public constructor(name: string) { super(name, "cloudshell.networking.devTunnel", "cloudshell.dev-tunnels"); }
-  public withAnonymousAccess(enabled = true): this { return this.withAttribute("devTunnel.allowAnonymous", enabled); }
+  public withAnonymousAccess(enabled = true): this { return this.withAttribute("devTunnel.allowAnonymous", enabled).withAttribute("tunnel.access", enabled ? "public" : "restricted"); }
+  public withRestrictedAccess(): this { return this.withAttribute("tunnel.access", "restricted"); }
+  public withPublicAccess(): this { return this.withAttribute("tunnel.access", "public"); }
+  public withTemporaryUrl(): this { return this.withAttribute("tunnel.urlMode", "temporary").withAttribute("tunnel.reservationId", ""); }
+  public withReservedUrl(reservationId: string): this {
+    if (!/^[A-Za-z0-9][A-Za-z0-9.-]{0,199}$/.test(reservationId) || reservationId.trim() !== reservationId) throw new Error("Invalid reservation ID.");
+    return this.withAttribute("tunnel.urlMode", "reserved").withAttribute("tunnel.reservationId", reservationId);
+  }
 }
 
 export class VirtualNetworkResourceBuilder extends ResourceBuilder {
@@ -1300,6 +1308,7 @@ function buildTemplateApplyArgs(
   pushOption(args, "--control-plane", options.controlPlaneUrl);
   pushOption(args, "--state-dir", options.stateDir);
   pushOption(args, "--host-project", options.hostProject);
+  pushOption(args, "--host-settings", options.hostSettingsPath);
   pushOption(args, "--data-dir", options.dataDir);
   pushOption(args, "--url", options.url);
   pushOption(args, "--timeout-seconds", options.timeoutSeconds?.toString());
@@ -1316,7 +1325,7 @@ function buildTemplateApplyArgs(
   return args;
 }
 
-function buildHostRunArgs(options: ApplyOptions, hostUrl: string): string[] {
+export function buildHostRunArgs(options: ApplyOptions, hostUrl: string): string[] {
   if (!options.hostProject || options.hostProject.trim().length === 0) {
     throw new Error("A host project is required for foreground run.");
   }
@@ -1328,6 +1337,7 @@ function buildHostRunArgs(options: ApplyOptions, hostUrl: string): string[] {
 
   args.push("--", "--urls", hostUrl);
   pushOption(args, "--CloudShell:DataDirectory", options.dataDir);
+  pushOption(args, "--CloudShell:HostSettingsPath", options.hostSettingsPath);
   return args;
 }
 

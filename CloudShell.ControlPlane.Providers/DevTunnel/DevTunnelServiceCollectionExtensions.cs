@@ -17,6 +17,7 @@ public static class DevTunnelServiceCollectionExtensions
         configure?.Invoke(options);
         builder.Services.AddSingleton(options);
         builder.Services.TryAddSingleton<IEndpointTunnelRuntime, DevTunnelCliRuntime>();
+        builder.Services.TryAddSingleton<CloudShellWebUiTunnelTarget>();
         builder.Services.TryAddSingleton<DevTunnelEndpointMappingProvisioner>();
         builder.Services.AddSingleton<IResourceEndpointMappingProvisioner>(services => services.GetRequiredService<DevTunnelEndpointMappingProvisioner>());
         builder.Services.AddSingleton<IResourceEndpointMappingObservationSource>(services => services.GetRequiredService<DevTunnelEndpointMappingProvisioner>());
