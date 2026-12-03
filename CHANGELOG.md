@@ -10,6 +10,12 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Dependencies and Service map use shared summary cards with icons, render before
+  loading data, and retain the last successful graph with a local Retry action
+  when refresh fails. Declared-dependency empty states now explain topology setup.
+  Mobile request connectors stay within their rows instead of crossing cards and headings.
+  Graph workspaces have a bounded desktop width and readable, scrollable mobile maps.
+
 - Logs renders before initial source discovery, shows shared loading indicators,
   and provides local retry when sources cannot be discovered. The Sources table
   supports keyboard scrolling; refreshing its inventory does not start a stream.

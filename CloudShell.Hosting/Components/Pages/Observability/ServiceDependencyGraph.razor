@@ -1,4 +1,5 @@
 @using System.Globalization
+@implements IDisposable
 @inject IResourceManager ResourceManager
 @inject ITraceManager TraceManager
 @inject ResourceManagerDisplaySettings DisplaySettings
@@ -10,6 +11,7 @@
     var layout = BuildGraphLayout(graph);
 }
 
+<div class="service-graph-workspace">
 @if (ShowHeading)
 {
     <PageHeading Eyebrow="@L["Telemetry"].Value"
@@ -30,6 +32,7 @@
             <FluentButton Appearance="Appearance.Neutral" Class="mobile-icon-only"
                           IconStart="@(new Icons.Regular.Size20.ArrowSync())"
                           Title="@L["Refresh"]" aria-label="@L["Refresh"]"
+                          Disabled="@(IsLoading || (!HasLoaded && !LoadFailed))"
                           OnClick="RefreshAsync">
                 <span class="mobile-button-label">@L["Refresh"]</span>
             </FluentButton>
@@ -56,6 +59,7 @@ else
             <FluentButton Appearance="Appearance.Neutral" Class="mobile-icon-only"
                           IconStart="@(new Icons.Regular.Size20.ArrowSync())"
                           Title="@L["Refresh"]" aria-label="@L["Refresh"]"
+                          Disabled="@(IsLoading || (!HasLoaded && !LoadFailed))"
                           OnClick="RefreshAsync">
                 <span class="mobile-button-label">@L["Refresh"]</span>
             </FluentButton>
@@ -63,40 +67,54 @@ else
     </ResourceActivityHeader>
 }
 
-<section class="dependency-map-summary" aria-label="@L["Service graph summary"]">
-    <div>
-        <span>@L["CloudShell resources"]</span>
-        <strong>@Resources.Count</strong>
-    </div>
-    <div>
-        <span>@L["Services"]</span>
-        <strong>@graph.Nodes.Count</strong>
-    </div>
-    <div>
-        <span>@L["Request edges"]</span>
-        <strong>@graph.Edges.Count</strong>
-    </div>
-    <div>
-        <span>@L["Trace spans"]</span>
-        <strong>@Spans.Count</strong>
-    </div>
-</section>
+@if (LoadFailed)
+{
+    <ResourceCallout Severity="ResourceSignalSeverity.Warning" Title="@L["Service graph could not be loaded"].Value">
+        <p>@L["Try again. Any previous results shown below may be out of date."]</p>
+        <FluentButton OnClick="RefreshAsync" Disabled="IsLoading">@L["Retry"]</FluentButton>
+    </ResourceCallout>
+}
+@if (!HasLoaded)
+{
+    @if (!LoadFailed)
+    {
+        <section class="panel panel-wide" aria-busy="true">
+            <ShellPanelHeader Title="@PanelTitle" />
+            <PanelLoadingIndicator Label="@L["Loading service graph…"].Value" />
+        </section>
+    }
+}
+else
+{
+<SummaryMetricGrid AriaLabel="@L["Service graph summary"].Value">
+    <SummaryMetricCard Title="@L["CloudShell resources"].Value" Value="@Resources.Count" IconName="resources" />
+    <SummaryMetricCard Title="@L["Services"].Value" Value="@graph.Nodes.Count" IconName="service" />
+    <SummaryMetricCard Title="@L["Connections"].Value" Value="@graph.Edges.Count" IconName="network" />
+    <SummaryMetricCard Title="@L["Trace spans"].Value" Value="@Spans.Count" IconName="traces" />
+</SummaryMetricGrid>
 
-<section class="panel panel-wide">
+<section class="panel panel-wide" aria-busy="@IsLoading">
+    @if (IsLoading)
+    {
+        <PanelLoadingIndicator Label="@L["Refreshing service graph…"].Value" />
+    }
     <ShellPanelHeader Title="@PanelTitle"
                       Description="@GetGraphSummary(graph)" />
 
     @if (graph.Edges.Count == 0)
     {
         <EmptyState Title="@L["No service edges"].Value"
-                    Message="@L["Start traced services and send traffic between them to populate this map."].Value" />
+                    Message="@(GraphMode == GraphModeDeclarations
+                        ? L["Add resource dependencies to populate this view."].Value
+                        : L["Start traced services and send traffic between them to populate this view."].Value)" />
     }
     else
     {
         @if (ShowMap)
         {
             <div class="dependency-map-layout">
-                <div class="dependency-map-canvas" role="img" aria-label="@L["Service dependency map"]">
+                <div class="dependency-map-canvas">
+                    <div class="dependency-map-scroll" role="region" aria-label="@L["Service dependency map"]" tabindex="0">
                     <svg class="dependency-map-visual"
                          viewBox="@GetViewBox(layout)"
                          preserveAspectRatio="xMidYMid meet">
@@ -145,6 +163,7 @@ else
                             }
                         }
                     </svg>
+                    </div>
 
                     <div class="dependency-map-legend" aria-label="@L["Graph legend"]">
                         <span><i class="success"></i>@L["Telemetry active"]</span>
@@ -170,6 +189,9 @@ else
         }
     }
 </section>
+}
+
+</div>
 
 @code {
     private const string GraphModeAll = "all";
@@ -201,17 +223,47 @@ else
         ResourceManagerDisplaySelection.Default;
     private string GraphMode { get; set; } = GraphModeTraces;
 
-    protected override async Task OnInitializedAsync()
+    private bool IsLoading { get; set; }
+    private bool HasLoaded { get; set; }
+    private bool LoadFailed { get; set; }
+    private bool disposed;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (!firstRender) return;
         await RefreshAsync();
+        if (!disposed) StateHasChanged();
     }
 
     private async Task RefreshAsync()
     {
-        DisplaySelection = await DisplaySettings.GetAsync();
-        Resources = await ResourceManager.ListResourcesAsync();
-        Spans = await TraceManager.ListTraceSpansAsync(new TraceQuery(MaxSpans: 1000));
+        if (disposed || IsLoading) return;
+        IsLoading = true;
+        LoadFailed = false;
+        try
+        {
+            var selection = await DisplaySettings.GetAsync();
+            var resourcesTask = ResourceManager.ListResourcesAsync();
+            var spansTask = TraceManager.ListTraceSpansAsync(new TraceQuery(MaxSpans: 1000));
+            await Task.WhenAll(resourcesTask, spansTask);
+            if (disposed) return;
+
+            DisplaySelection = selection;
+            Resources = ResourceCollectionProjection.DistinctById(resourcesTask.Result);
+            Spans = spansTask.Result;
+            HasLoaded = true;
+        }
+        catch
+        {
+            if (!disposed) LoadFailed = true;
+        }
+        finally
+        {
+            IsLoading = false;
+        }
     }
+
+    public void Dispose() => disposed = true;
 
     private void SelectGraphMode(ChangeEventArgs args)
     {
@@ -241,7 +293,10 @@ else
     </g>;
 
     private RenderFragment RenderEdgeList(DependencyGraphViewModel graph, bool compact = false) => @<section class="dependency-map-edge-list" aria-label="@L["Request edges"]">
-        <h3>@L["Request paths"]</h3>
+        @if (compact)
+        {
+            <h3>@L["Request paths"]</h3>
+        }
         <div role="list">
             @foreach (var edge in graph.Edges)
             {

@@ -203,6 +203,18 @@ Logs, traces, metrics, and relationship explorers retain their independent
 layouts for data inspection. Shared activity links wrap long service names
 without widening their containing panels.
 
+### Service graph loading
+
+Dependencies and Service map share summary metric cards and load resource inventory
+and trace spans after their initial render. A refresh publishes both sets together;
+a failure retains the previous graph and displays a local Retry action. Concurrent
+refresh clicks are ignored, and leaving the view prevents pending responses from
+updating it. Declared-dependency empty states direct users to resource dependency
+setup rather than requesting trace traffic. On narrow screens the map scrolls
+within a keyboard-focusable region so service labels remain readable; request
+path cards stack with a vertical connector confined to each row. The workspace
+uses the shared panel-content width limit on large screens.
+
 ## Monitoring And Usage
 
 Monitoring is provider-observed current resource state. Usage is retained

@@ -3169,36 +3169,10 @@ input.application-package-file::file-selector-button:hover,
     font-size: 1.8rem;
 }
 
-.dependency-map-summary {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: .75rem;
-    margin-bottom: 1rem;
-}
-
-.dependency-map-summary div {
-    padding: .9rem 1rem;
-    border: 1px solid var(--cloudshell-panel-border);
-    border-radius: var(--cloudshell-panel-radius);
-    background: var(--cloudshell-panel-background);
-    box-shadow: var(--cloudshell-panel-shadow);
-}
-
-.dependency-map-summary span,
-.dependency-map-summary strong {
-    display: block;
-}
-
-.dependency-map-summary span {
-    color: var(--cloudshell-text-muted);
-    font-size: .78rem;
-    font-weight: 700;
-    text-transform: uppercase;
-}
-
-.dependency-map-summary strong {
-    margin-top: .25rem;
-    font-size: 1.55rem;
+.service-graph-workspace {
+    width: 100%;
+    max-width: var(--cloudshell-panel-content-width, 90rem);
+    min-width: 0;
 }
 
 .dependency-map-layout {
@@ -3230,8 +3204,19 @@ input.application-package-file::file-selector-button:hover,
     background-size: 32px 32px;
 }
 
+.dependency-map-scroll {
+    min-width: 0;
+    overflow: auto;
+}
+
+.dependency-map-scroll:focus-visible {
+    outline: 2px solid var(--cloudshell-accent);
+    outline-offset: 2px;
+}
+
 .dependency-map-visual {
     width: 100%;
+    min-width: 56rem;
     min-height: 24rem;
     max-height: 38rem;
 }
@@ -3582,10 +3567,6 @@ input.application-package-file::file-selector-button:hover,
 }
 
 @media (max-width: 980px) {
-    .dependency-map-summary {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
     .dependency-map-layout {
         grid-template-columns: minmax(0, 1fr);
     }
@@ -3607,7 +3588,16 @@ input.application-package-file::file-selector-button:hover,
     }
 
     .dependency-map-edge-row.boxed .dependency-map-line {
-        transform: rotate(90deg);
+        width: 1px;
+        height: 1.5rem;
+        margin: .25rem auto .5rem;
+    }
+
+    .dependency-map-edge-row.boxed .dependency-map-line::after {
+        top: auto;
+        right: -.25rem;
+        bottom: 0;
+        transform: rotate(135deg);
     }
 }
 
