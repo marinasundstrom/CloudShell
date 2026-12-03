@@ -147,6 +147,9 @@ If several views share the same class because they share a concept, consider
 whether that concept should become a component. For example, a repeated metric
 card and metric summary grid should be represented by `SummaryMetricCard` and
 `SummaryMetricGrid` rather than repeated `div` markup plus global classes.
+Metric cards adapt to their own available width: narrow cards omit decorative
+icons and give labels, values, and descriptions the full width. This keeps
+small-screen and side-panel summaries readable without hiding information.
 
 ## Localization
 

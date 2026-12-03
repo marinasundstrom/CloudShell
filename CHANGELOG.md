@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Narrow summary metric cards now give text the full card width instead of
+  reserving a column for a decorative icon, reducing wrapping and vertical
+  space on health and other shared pages.
+
 - Health check details use the effective HTTP probe configuration and omit HTTP
   fields for provider-native probes. Returned checks with serialized provider
   metadata now retain their observed status in the shared check list.

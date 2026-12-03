@@ -1,4 +1,5 @@
 .metric-card {
+    container-type: inline-size;
     border: 1px solid var(--cloudshell-panel-border, transparent);
     border-radius: var(--cloudshell-panel-radius, 10px);
     background: var(--cloudshell-panel-background, var(--cloudshell-surface));
@@ -89,4 +90,15 @@
     white-space: normal;
     overflow-wrap: anywhere;
     line-height: 1.4;
+}
+
+/* Keep narrow cards readable in side panels and on small screens. */
+@container (max-width: 14rem) {
+    .metric-card-icon-shell { display: none; }
+
+    .metric-card.has-icon span,
+    .metric-card.has-icon strong,
+    .metric-card.has-icon small {
+        grid-column: 1 / -1;
+    }
 }
