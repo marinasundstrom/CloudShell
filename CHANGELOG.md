@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Bounded the Environment map height and added automatic graph fitting. Manual
+  zoom and pan remain stable until Fit map is chosen, which frames the complete
+  graph instead of resetting to an arbitrary 100% scale.
+
 - Environment keeps the map and summary visible while grouping revision,
   deployment, and replica details into expandable sections with counts. The
   workspace is bounded on large screens and relationship rows fit narrow panels.

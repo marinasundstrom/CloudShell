@@ -154,7 +154,9 @@ small-screen and side-panel summaries readable without hiding information.
 The Environment workspace keeps its summary and map visible, with revision,
 deployment, and replica tables in named expandable sections showing record
 counts. This avoids stacking empty diagnostic panels while retaining access to
-all detail tables. Table overflow remains local to the table container.
+all detail tables. Table overflow remains local to the table container. The map
+uses a bounded responsive height and initially fits its contents. Manual zoom,
+pan, or node dragging leaves automatic framing until the user chooses Fit map.
 
 ## Localization
 

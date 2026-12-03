@@ -31,6 +31,7 @@ class EnvironmentStateMap {
             showLinkLabels: false
         };
         this.selectedNode = null;
+        this.autoFit = true;
         this.svg = d3.select(selector);
         this.svg.selectAll("*").remove();
         this.baseGroup = this.svg.append("g").attr("class", "environment-map-stage");
@@ -53,8 +54,9 @@ class EnvironmentStateMap {
             .attr("class", "environment-map-arrow");
 
         this.zoom = d3.zoom()
-            .scaleExtent([0.25, 4])
+            .scaleExtent([0.05, 4])
             .on("zoom", event => {
+                if (event.sourceEvent) this.autoFit = false;
                 this.baseGroup.attr("transform", event.transform);
             });
         this.svg.call(this.zoom);
@@ -75,6 +77,7 @@ class EnvironmentStateMap {
 
         this.drag = d3.drag()
             .on("start", event => {
+                this.autoFit = false;
                 if (!event.active) {
                     this.simulation.alphaTarget(0.15).restart();
                 }
@@ -109,11 +112,13 @@ class EnvironmentStateMap {
     }
 
     zoomBy(scale) {
+        this.autoFit = false;
         this.svg.transition().duration(160).call(this.zoom.scaleBy, scale);
     }
 
     resetZoom() {
-        this.svg.transition().duration(180).call(this.zoom.transform, d3.zoomIdentity);
+        this.autoFit = true;
+        this.fitMap();
     }
 
     resize() {
@@ -123,9 +128,22 @@ class EnvironmentStateMap {
             return;
         }
 
-        const width = Math.max(container.clientWidth, 360);
-        const height = Math.max(container.clientHeight, 430);
+        const width = Math.max(container.clientWidth, 1);
+        const height = Math.max(container.clientHeight, 1);
         this.svg.attr("viewBox", `${-width / 2} ${-height / 2} ${width} ${height}`);
+        if (this.autoFit) this.fitMap();
+    }
+
+    fitMap() {
+        if (!this.nodes.length) return;
+        const bounds = this.baseGroup.node()?.getBBox();
+        const viewport = this.svg.node()?.viewBox.baseVal;
+        if (!bounds || !viewport || !bounds.width || !bounds.height) return;
+        const scale = Math.max(0.05, Math.min(1,
+            Math.max(1, viewport.width - 48) / bounds.width,
+            Math.max(1, viewport.height - 48) / bounds.height));
+        this.svg.call(this.zoom.transform, d3.zoomIdentity.scale(scale)
+            .translate(-bounds.x - bounds.width / 2, -bounds.y - bounds.height / 2));
     }
 
     update(map, layers) {
@@ -627,6 +645,7 @@ class EnvironmentStateMap {
         this.linkLabelElements
             ?.attr("x", link => (link.source.x + link.target.x) / 2)
             .attr("y", link => (link.source.y + link.target.y) / 2 - 6);
+        if (this.autoFit) this.fitMap();
     }
 
     updateGroupBounds() {

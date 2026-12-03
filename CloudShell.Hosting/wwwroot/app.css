@@ -1675,8 +1675,9 @@ h3 {
     text-anchor: middle;
 }
 
-.environment-state-map-shell {
-    min-height: 34rem;
+.resource-graph-shell.environment-state-map-shell {
+    height: clamp(22rem, 55vh, 38rem);
+    min-height: 0;
 }
 
 .environment-map-summary {
