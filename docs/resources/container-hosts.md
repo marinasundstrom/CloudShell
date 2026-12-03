@@ -443,3 +443,13 @@ on the same resource model shape even if their fluent builder names differ.
   credential brokers, still need more provider work.
 - Host-oriented naming is mostly in place, but Docker-specific runtime class
   names remain where the concrete implementation still owns Docker behavior.
+
+
+### Default backing-container names
+
+Built-in container apps and Configuration Store, Secrets Vault, and Device Registry
+backing services use the shared [backing-container convention](../naming-conventions.md#backing-containers).
+Name discovery is host-native metadata inspection. It includes stopped containers
+and does not create host groups. Backing services reuse existing owned legacy or
+current names after restart; conflicts or unavailable discovery prevent creation
+and removal. Existing containers are not renamed merely for presentation.

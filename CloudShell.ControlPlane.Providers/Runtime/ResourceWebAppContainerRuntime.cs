@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using CloudShell.Abstractions.ResourceManager;
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
@@ -48,7 +49,7 @@ internal sealed record ResourceWebAppContainerOptions(
 }
 
 internal sealed class ResourceWebAppContainerRuntime(
-    IContainerHostRuntime containerHostRuntime) : IAsyncDisposable
+    IContainerHostRuntime containerHostRuntime, ResourceEnvironmentScope? environmentScope = null) : IAsyncDisposable
 {
     private const string ContainerDefinitionsDirectory = "/cloudshell/definitions";
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web);
@@ -165,9 +166,12 @@ internal sealed class ResourceWebAppContainerRuntime(
             ];
         }
 
-        var containerName = CreateContainerName(options.ContainerNamePrefix, resource.EffectiveResourceId);
-        var handle = new ContainerHostRuntimeHandle(resource.EffectiveResourceId, containerName);
-        var inspection = await containerHostRuntime.InspectContainerAsync(handle, cancellationToken);
+        var resolved = await ResolveContainerAsync(resource, options, cancellationToken);
+        if (resolved.Error is not null)
+            return [ResourceDefinitionDiagnostic.Error($"{diagnosticPrefix}.containerDiscoveryFailed", resolved.Error, resource.EffectiveResourceId)];
+        var handle = resolved.Handle;
+        var containerName = handle.ContainerName;
+        var inspection = resolved.Inspection;
         if (inspection.Container?.State == ContainerHostContainerState.Running)
         {
             _containers[resource.EffectiveResourceId] = handle;
@@ -236,11 +240,12 @@ internal sealed class ResourceWebAppContainerRuntime(
         string displayName,
         CancellationToken cancellationToken)
     {
-        var handle = _containers.TryRemove(resource.EffectiveResourceId, out var tracked)
-            ? tracked
-            : new ContainerHostRuntimeHandle(
-                resource.EffectiveResourceId,
-                CreateContainerName(options.ContainerNamePrefix, resource.EffectiveResourceId));
+        var resolved = await ResolveContainerAsync(resource, options, cancellationToken);
+        if (resolved.Error is not null)
+            return [ResourceDefinitionDiagnostic.Error($"{diagnosticPrefix}.containerDiscoveryFailed", resolved.Error, resource.EffectiveResourceId)];
+        _containers.TryRemove(resource.EffectiveResourceId, out _);
+        if (!resolved.Inspection.Found) return [];
+        var handle = resolved.Handle;
         var result = await containerHostRuntime.RemoveContainerAsync(handle, cancellationToken);
         if (result.Succeeded || IsMissingContainer(result))
         {
@@ -328,6 +333,37 @@ internal sealed class ResourceWebAppContainerRuntime(
             : uri.Host;
         binding = new(hostAddress, uri.Port, containerPort);
         return true;
+    }
+
+    private async Task<(ContainerHostRuntimeHandle Handle, ContainerHostInspectionResult Inspection, string? Error)> ResolveContainerAsync(
+        Resource resource, ResourceWebAppContainerOptions options, CancellationToken cancellationToken)
+    {
+        var name = ResourceContainerNames.Create(resource.EffectiveResourceId, resource.Name,
+            environmentScope?.EnvironmentId ?? "local", options.ContainerNamePrefix,
+            instanceId: environmentScope?.InstanceId);
+        var handle = new ContainerHostRuntimeHandle(resource.EffectiveResourceId, name);
+        var absent = new ContainerHostInspectionResult(null);
+        var discovery = await containerHostRuntime.ListContainerNamesAsync(resource.EffectiveResourceId, cancellationToken);
+        if (discovery.Error is not null) return (handle, absent, discovery.Error);
+        var legacy = CreateContainerName(options.ContainerNamePrefix, resource.EffectiveResourceId);
+        var prefix = ResourceContainerNames.CreatePrefix(resource.EffectiveResourceId, resource.Name,
+            environmentScope?.EnvironmentId ?? "local", instanceId: environmentScope?.InstanceId);
+        var identity = prefix[prefix.LastIndexOf('-')..];
+        var suffix = identity + "-" + options.ContainerNamePrefix;
+        var matches = discovery.Names.Where(candidate => candidate == legacy ||
+            (candidate.StartsWith("cloudshell-", StringComparison.Ordinal) && candidate.EndsWith(suffix, StringComparison.Ordinal)))
+            .Distinct(StringComparer.Ordinal).ToArray();
+        if (matches.Length > 1)
+            return (handle, absent, "Multiple backing containers match this resource. Reconcile them before continuing.");
+        if (matches.Length == 0) return (handle, absent, null);
+        handle = handle with { ContainerName = matches[0] };
+        var inspection = await containerHostRuntime.InspectContainerAsync(handle, cancellationToken);
+        if (inspection.Container is { } existing && environmentScope is not null &&
+            (!existing.Labels.TryGetValue("cloudshell.instance.id", out var instanceId) || instanceId != environmentScope.InstanceId ||
+             !existing.Labels.TryGetValue("cloudshell.environment.id", out var environmentId) || environmentId != environmentScope.EnvironmentId))
+            return (handle, absent, "The backing container has missing or conflicting instance/environment labels. Verify its ownership before adopting it.");
+        return inspection.Found ? (handle, inspection, null) :
+            (handle, absent, "The backing container could not be verified as owned by this resource. No container was created or removed.");
     }
 
     private static string CreateContainerName(string prefix, string resourceId) =>

@@ -181,7 +181,8 @@ public sealed class SecretsVaultProcessRuntimeController(
 
 public sealed class SecretsVaultContainerRuntimeController(
     IContainerHostRuntime containerHostRuntime,
-    SecretsVaultRuntimeOptions? options = null) :
+    SecretsVaultRuntimeOptions? options = null,
+    CloudShell.Abstractions.ResourceManager.ResourceEnvironmentScope? environmentScope = null) :
     ISecretsVaultRuntimeController,
     ISecretsVaultRuntimeMonitor,
     IDisposable,
@@ -189,7 +190,7 @@ public sealed class SecretsVaultContainerRuntimeController(
 {
     private readonly SecretsVaultRuntimeOptions _options =
         options ?? new SecretsVaultRuntimeOptions();
-    private readonly ResourceWebAppContainerRuntime _runtime = new(containerHostRuntime);
+    private readonly ResourceWebAppContainerRuntime _runtime = new(containerHostRuntime, environmentScope);
 
     public ResourceWebAppRuntimeStatus GetStatus(Resource resource) =>
         _runtime.GetStatus(resource);

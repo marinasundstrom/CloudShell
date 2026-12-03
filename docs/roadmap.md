@@ -128,8 +128,9 @@ Use this decision filter for new work:
 Resource metadata now separates user tags from system labels across authoring,
 API and UI surfaces. Remaining container organization work is safe legacy
 container discovery and readable-name migration (implicit container apps now adopt
-owned legacy names and generate environment/resource-readable names; other provider
-name migrations remain); native grouping must preserve
+owned legacy names and generate environment/resource-readable names; Configuration
+Store, Secrets Vault, and Device Registry now use the shared default convention
+with ownership-aware discovery; RabbitMQ/Traefik and explicit-name migrations remain); native grouping must preserve
 runtime semantics. Startup intent replay is available for explicitly safe process
 runtimes; distributed recovery and container adoption remain separate work.
 See [Resource metadata](resource-metadata.md) and

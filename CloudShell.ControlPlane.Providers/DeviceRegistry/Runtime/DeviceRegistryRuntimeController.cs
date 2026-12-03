@@ -253,7 +253,8 @@ public sealed class DeviceRegistryProcessRuntimeController(
 
 public sealed class DeviceRegistryContainerRuntimeController(
     IContainerHostRuntime containerHostRuntime,
-    DeviceRegistryRuntimeOptions? options = null) :
+    DeviceRegistryRuntimeOptions? options = null,
+    CloudShell.Abstractions.ResourceManager.ResourceEnvironmentScope? environmentScope = null) :
     IDeviceRegistryRuntimeController,
     IDeviceRegistryRuntimeMonitor,
     IDisposable,
@@ -261,7 +262,7 @@ public sealed class DeviceRegistryContainerRuntimeController(
 {
     private readonly DeviceRegistryRuntimeOptions _options =
         options ?? new DeviceRegistryRuntimeOptions();
-    private readonly ResourceWebAppContainerRuntime _runtime = new(containerHostRuntime);
+    private readonly ResourceWebAppContainerRuntime _runtime = new(containerHostRuntime, environmentScope);
 
     public ResourceWebAppRuntimeStatus GetStatus(Resource resource) =>
         _runtime.GetStatus(resource);

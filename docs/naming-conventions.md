@@ -172,3 +172,53 @@ CloudShell provides a `ResourceId` value object for resource-ID construction
 and validation. New code should prefer that value object at normalization
 boundaries instead of passing raw strings through unrelated layers. Existing
 manager interfaces still accept strings while the model migrates.
+
+
+## Backing containers
+
+Resource providers and resource type providers should use the built-in
+`ResourceContainerNames` helper from `CloudShell.Abstractions.ResourceManager`
+when they create containers. Supply the immutable resource ID, addressable name,
+environment, stable instance ID when available, and a short role such as
+`server`, `proxy`, `configuration-store`, or `replica-3`:
+
+```csharp
+var name = ResourceContainerNames.Create(
+    resourceId, resourceName, scope.EnvironmentId,
+    "server", instanceId: scope.InstanceId);
+```
+
+The default is `cloudshell-<environment>-<resource-name>-<identity>-<role>`.
+Readable segments use lower-case ASCII and a stable identity suffix distinguishes
+otherwise identical/truncated names. Roles are lower-case ASCII identifiers of up
+to 32 characters. A provider may supply its host's maximum length; this is a
+host integration constraint, not user-configurable naming policy. Resource names,
+IDs, display names, and templates are not changed by runtime sanitization.
+
+This is the default convention, not a configurable naming-strategy framework.
+Explicit caller-owned names and host-required naming remain supported. Do not
+invent Docker Compose projects, pods, or networks to represent CloudShell groups.
+Attach ownership labels independently of readable names; labels and names do not
+provide authorization or tenant isolation.
+
+Before changing an existing provider's default, discover existing containers and
+verify ownership. When a host environment scope is registered, matching instance
+and environment labels are required as well as the owner resource ID; an older
+container without those labels requires explicit ownership reconciliation. Adopt
+a single owned legacy/current name, including a previous
+readable resource name, or stop with a diagnostic when discovery fails, ownership
+conflicts, or multiple containers match. Never treat a failed inspection as proof
+that a container is absent. Configuration Store, Secrets Vault, and Device Registry
+backing services now follow this rule through the shared container runtime.
+The internal `IContainerHostRuntime.ListContainerNamesAsync` adapter operation
+includes stopped containers; unsupported adapters return a diagnostic rather than
+allowing duplicate creation. Provider adapters must implement both name discovery
+and owner-verified inspection. The common command adapter maps discovery to each
+supported host's native listing operation.
+
+The convention is implemented in container apps and the three backing web-service
+runtimes above. Existing RabbitMQ defaults, Traefik defaults, and explicitly named
+SQL/container runtime definitions retain their current names pending separate
+ownership-aware migrations. No user-authored template field or API resource ID is
+introduced for these runtime names; launchers and other language SDKs should let
+the runtime generate them unless explicit host integration requires a name.

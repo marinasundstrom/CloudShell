@@ -10,6 +10,13 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Added the shared `ResourceContainerNames` provider helper with a built-in readable
+  environment/resource/identity/role convention and host-length validation. Container
+  apps reuse it without changing their generated names. Configuration Store, Secrets
+  Vault, and Device Registry backing containers now use it by default and discover
+  owned legacy/current containers before start/stop, including after resource renames.
+  Failed discovery, conflicting names, or unverified ownership block mutations.
+
 - Improved container discovery metadata across the shared host command adapter:
   resource-targeted containers carry `cloudshell.managed=true`, stable resource
   names are separate from display names, and container-app replicas/ingress and

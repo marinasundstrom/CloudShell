@@ -747,7 +747,7 @@ Metrics under Management > Monitoring.
 
 ## Container names and adoption
 
-Implicit local container-app definitions use
+Implicit local container-app definitions use the shared `ResourceContainerNames` helper and
 `cloudshell-<environment>-<resource-name>-<identity>-replica-<ordinal>` and
 `cloudshell-<environment>-<resource-name>-<identity>-ingress`.
 The resource **name**, rather than its display name or opaque ID, supplies the

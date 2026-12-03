@@ -1,4 +1,5 @@
 using CloudShell.ControlPlane.Providers;
+using CloudShell.Abstractions.ResourceManager;
 
 namespace CloudShell.ResourceModel.Tests;
 
@@ -11,7 +12,7 @@ public sealed class ResourceWebAppContainerRuntimeTests
             Path.GetTempPath(),
             $"cloudshell-container-runtime-test-{Guid.NewGuid():N}");
         var containerHost = new RecordingContainerHostRuntime();
-        await using var runtime = new ResourceWebAppContainerRuntime(containerHost);
+        await using var runtime = new ResourceWebAppContainerRuntime(containerHost, new("office", "Production"));
         var resource = new ResourceResolver(
             [ConfigurationStoreResourceTypeProvider.ClassDefinition],
             [new ConfigurationStoreResourceTypeProvider().TypeDefinition])
@@ -59,7 +60,7 @@ public sealed class ResourceWebAppContainerRuntimeTests
             Assert.Equal("backing-service", specification.Labels?[ContainerHostRuntimeLabels.Role]);
             Assert.Equal("cloudshell/configuration-store:test", specification.Image);
             Assert.Equal(
-                "cloudshell-configuration-store-configuration-store-settings",
+                ResourceContainerNames.Create(resource.EffectiveResourceId, resource.Name, "Production", "configuration-store", instanceId: "office"),
                 specification.Name);
             Assert.Equal(
                 "http://0.0.0.0:8080",
@@ -91,9 +92,63 @@ public sealed class ResourceWebAppContainerRuntimeTests
         }
     }
 
+    [Theory]
+    [InlineData("legacy")]
+    [InlineData("renamed")]
+    [InlineData("conflict")]
+    [InlineData("unavailable")]
+    [InlineData("foreign")]
+    [InlineData("foreign-scope")]
+    [InlineData("missing-scope")]
+    public async Task StopDiscoversOwnedBackingContainersBeforeRemovingAnything(string scenario)
+    {
+        var resource = new ResourceResolver([ConfigurationStoreResourceTypeProvider.ClassDefinition],
+            [new ConfigurationStoreResourceTypeProvider().TypeDefinition])
+            .Resolve(new ResourceState("settings", ConfigurationStoreResourceTypeProvider.ResourceTypeId));
+        var scope = new ResourceEnvironmentScope("office", "Production");
+        var current = ResourceContainerNames.Create(resource.EffectiveResourceId, resource.Name, scope.EnvironmentId,
+            "configuration-store", instanceId: scope.InstanceId);
+        var existing = scenario == "renamed"
+            ? ResourceContainerNames.Create(resource.EffectiveResourceId, "previous-name", scope.EnvironmentId,
+                "configuration-store", instanceId: scope.InstanceId)
+            : "cloudshell-configuration-store-configuration-store-settings";
+        var host = new RecordingContainerHostRuntime
+        {
+            Names = scenario == "conflict" ? [existing, current] : [existing],
+            DiscoveryError = scenario == "unavailable" ? "host unavailable" : null,
+            Inspection = scenario == "foreign" ? new(null, "not owned") :
+                new(new("container-id", ContainerHostContainerState.Running, scenario == "missing-scope" ? new Dictionary<string, string>() : new Dictionary<string, string>
+                {
+                    ["cloudshell.instance.id"] = scenario == "foreign-scope" ? "another-office" : scope.InstanceId,
+                    ["cloudshell.environment.id"] = scope.EnvironmentId
+                }, new Dictionary<string, ContainerHostNetworkAttachment>()))
+        };
+        await using var runtime = new ResourceWebAppContainerRuntime(host, scope);
+        var result = await runtime.ExecuteAsync(resource, "stop", ConfigurationStoreResourceTypeProvider.Attributes.Endpoint,
+            new("image", "configuration-store", "definitions", "resource", "test.json", TimeSpan.Zero),
+            (_, _) => new { }, "test", "Configuration Store");
+        if (scenario is "legacy" or "renamed")
+        {
+            Assert.Empty(result);
+            Assert.Equal(existing, host.RemovedContainer?.ContainerName);
+        }
+        else
+        {
+            Assert.NotEmpty(result);
+            Assert.Null(host.RemovedContainer);
+        }
+        Assert.Null(host.Container);
+    }
+
     private sealed class RecordingContainerHostRuntime : IContainerHostRuntime
     {
         public ContainerHostContainerSpec? Container { get; private set; }
+        public string[] Names { get; set; } = [];
+        public string? DiscoveryError { get; set; }
+        public ContainerHostInspectionResult Inspection { get; set; } = new(null, "not found");
+        public List<ContainerHostRuntimeHandle> Inspected { get; } = [];
+        public Task<ContainerHostNameListResult> ListContainerNamesAsync(string ownerResourceId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new ContainerHostNameListResult(Names, DiscoveryError));
 
         public ContainerHostRuntimeHandle? RemovedContainer { get; private set; }
 
@@ -107,8 +162,11 @@ public sealed class ResourceWebAppContainerRuntimeTests
 
         public Task<ContainerHostInspectionResult> InspectContainerAsync(
             ContainerHostRuntimeHandle handle,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(new ContainerHostInspectionResult(null, "not found"));
+            CancellationToken cancellationToken = default)
+        {
+            Inspected.Add(handle);
+            return Task.FromResult(Inspection);
+        }
 
         public Task<ContainerHostOperationResult> RemoveContainerAsync(
             ContainerHostRuntimeHandle handle,

@@ -126,14 +126,7 @@ public sealed class LocalDockerContainerApplicationRuntimeDefinition(
         string? projectPath = null, string? nameScope = null, string? instanceId = null)
     {
         var definition = CreateDefault(resourceId, projectPath, nameScope);
-        static string Segment(string value, int limit)
-        {
-            var normalized = string.Concat(value.ToLowerInvariant().Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-')).Trim('-');
-            if (normalized.Length == 0) normalized = "resource";
-            return normalized[..Math.Min(normalized.Length, limit)].TrimEnd('-');
-        }
-        var identity = CreateHashSegment($"{instanceId}|{nameScope}|{environmentName}|{resourceId}");
-        var prefix = $"cloudshell-{Segment(environmentName, 20)}-{Segment(resourceName, 40)}-{identity}";
+        var prefix = ResourceContainerNames.CreatePrefix(resourceId, resourceName, environmentName, nameScope, instanceId);
         definition.IngressContainerName = $"{prefix}-ingress";
         definition.ReplicaContainerNamePrefix = $"{prefix}-replica-";
         return definition;

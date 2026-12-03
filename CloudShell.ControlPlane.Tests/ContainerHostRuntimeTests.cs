@@ -5,6 +5,22 @@ namespace CloudShell.ControlPlane.Tests;
 public sealed class ContainerHostRuntimeTests
 {
     [Fact]
+    public async Task NameDiscoveryIncludesStoppedContainersAndReportsHostFailure()
+    {
+        var runner = new RecordingCommandRunner();
+        runner.Enqueue(new(0, "first\nsecond\r\n", ""));
+        runner.Enqueue(new(1, "", "unavailable"));
+        var runtime = new CommandContainerHostRuntime(runner);
+        var found = await runtime.ListContainerNamesAsync("application:api");
+        Assert.Null(found.Error);
+        Assert.Equal(new[] { "first", "second" }, found.Names);
+        Assert.Equal(new[] { "ps", "-a", "--format", "{{.Names}}" }, runner.Commands[0].Arguments);
+        var failed = await runtime.ListContainerNamesAsync("application:api");
+        Assert.NotNull(failed.Error);
+        Assert.Empty(failed.Names);
+    }
+
+    [Fact]
     public async Task EnsureNetwork_InspectsBeforeCreatingAndRemoveUsesPortableOperation()
     {
         var runner = new RecordingCommandRunner();

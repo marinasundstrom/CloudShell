@@ -1587,3 +1587,14 @@ Native Compose projects, pods, and networks are not synthesized to mirror tenant
 environments, or resource groups. Use descriptive labels across hosts and native
 grouping only where the provider's actual lifecycle supports it. See
 [container names and adoption](docs/resources/container-apps.md#container-names-and-adoption).
+
+
+### ADR-20261203-002: Share the default backing-container convention across providers
+
+`ResourceContainerNames` supplies a built-in runtime naming convention to providers.
+It is not a configurable naming-strategy framework. Providers supply owner identity,
+resource name, environment/instance scope, role, and any host length constraint.
+Names remain runtime details; use ownership-aware discovery when migrating defaults.
+Configuration Store, Secrets Vault, and Device Registry use typed host discovery
+before creation/removal so a failed host lookup cannot create duplicate workloads.
+See [backing-container naming](docs/naming-conventions.md#backing-containers).

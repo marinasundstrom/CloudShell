@@ -5,6 +5,10 @@ namespace CloudShell.ControlPlane.Providers;
 
 public interface IContainerHostRuntime
 {
+    Task<ContainerHostNameListResult> ListContainerNamesAsync(string ownerResourceId,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(new ContainerHostNameListResult([], "This container host adapter does not support name discovery."));
+
     Task<ContainerHostOperationResult> EnsureNetworkAsync(
         ContainerHostNetworkSpec network,
         CancellationToken cancellationToken = default);
@@ -45,6 +49,8 @@ public static class ContainerHostRuntimeLabels
     public const string Role = "cloudshell.container.role";
     public const string Replica = "cloudshell.container.replica";
 }
+
+public sealed record ContainerHostNameListResult(IReadOnlyList<string> Names, string? Error = null);
 
 public sealed record ContainerHostRuntimeHandle(
     string OwnerResourceId,
@@ -124,6 +130,16 @@ public sealed record ContainerHostInspectionResult(
 public sealed class CommandContainerHostRuntime(
     ILocalContainerApplicationCommandRunner commandRunner) : IContainerHostRuntime
 {
+    public async Task<ContainerHostNameListResult> ListContainerNamesAsync(string ownerResourceId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(ownerResourceId);
+        var result = await RunAsync(ownerResourceId, ["ps", "-a", "--format", "{{.Names}}"], cancellationToken);
+        return result.Succeeded
+            ? new(result.Output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            : new([], "Container names could not be inspected. Check the container host connection.");
+    }
+
     public async Task<ContainerHostOperationResult> EnsureNetworkAsync(
         ContainerHostNetworkSpec network,
         CancellationToken cancellationToken = default)
