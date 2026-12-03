@@ -13,67 +13,64 @@ else if (!BuiltInProviderResourceUiTypes.IsApplicationResource(Application.Effec
 }
 else
 {
-    <section class="blade-section">
-        <div class="blade-section-header">
-            <div>
-                <h3>Storage</h3>
-                <p>@GetSummaryMessage()</p>
-            </div>
+    <ResourcePanel Title="Storage" Description="@(StorageMounts.Count > 0 ? GetSummaryMessage() : null)">
+        <Actions>
             <FluentButton Appearance="Appearance.Neutral"
                           IconStart="@(new Icons.Regular.Size20.ArrowSync())"
                           Disabled="@IsLoading"
                           OnClick="RefreshAsync">
                 @(IsLoading ? "Refreshing" : "Refresh")
             </FluentButton>
-        </div>
-
-        @if (StorageMounts.Count > 0)
-        {
-            @if (StorageMounts.Any(mount => !mount.HasProjectedMount))
+        </Actions>
+        <ChildContent>
+            @if (StorageMounts.Count > 0)
             {
-                <ProcedureMessage Compact="true">
-                    One or more attached volumes do not expose mount target details yet. Runtime status is shown from the application resource when available.
-                </ProcedureMessage>
-            }
-            <ResourceTable AriaLabel="Application volume mounts">
-                <thead>
-                    <tr>
-                        <th>Volume</th>
-                        <th>Mount</th>
-                        <th>Access</th>
-                        <th>Usage</th>
-                        <th>Status</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var mount in StorageMounts)
-                    {
+                @if (StorageMounts.Any(mount => !mount.HasProjectedMount))
+                {
+                    <ProcedureMessage Compact="true">
+                        One or more attached volumes do not expose mount target details yet. Runtime status is shown from the application resource when available.
+                    </ProcedureMessage>
+                }
+                <ResourceTable AriaLabel="Application volume mounts">
+                    <thead>
                         <tr>
-                            <td>@VolumeReference(mount)</td>
-                            <td>@mount.Mount</td>
-                            <td>@mount.Access</td>
-                            <td>
-                                @if (mount.Volume is { } volume)
-                                {
-                                    <VolumeUsagePreview ResourceId="@volume.Id" />
-                                }
-                                else
-                                {
-                                    <span>Usage unavailable</span>
-                                }
-                            </td>
-                            <td>@mount.Status</td>
+                            <th>Volume</th>
+                            <th>Mount</th>
+                            <th>Access</th>
+                            <th>Usage</th>
+                            <th>Status</th>
                         </tr>
-                    }
-                </tbody>
-            </ResourceTable>
-        }
-        else
-        {
-            <EmptyState Title="No mounted storage"
-                        Message="No volume mounts or storage dependencies are configured for this resource." />
-        }
-    </section>
+                    </thead>
+                    <tbody>
+                        @foreach (var mount in StorageMounts)
+                        {
+                            <tr>
+                                <td>@VolumeReference(mount)</td>
+                                <td>@mount.Mount</td>
+                                <td>@mount.Access</td>
+                                <td>
+                                    @if (mount.Volume is { } volume)
+                                    {
+                                        <VolumeUsagePreview ResourceId="@volume.Id" />
+                                    }
+                                    else
+                                    {
+                                        <span>Usage unavailable</span>
+                                    }
+                                </td>
+                                <td>@mount.Status</td>
+                            </tr>
+                        }
+                    </tbody>
+                </ResourceTable>
+            }
+            else
+            {
+                <EmptyState Title="No mounted storage"
+                            Message="No volume mounts or storage dependencies are configured for this resource." />
+            }
+        </ChildContent>
+    </ResourcePanel>
 }
 
 @code {

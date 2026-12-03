@@ -1,4 +1,4 @@
-<section class="resource-panel" aria-label="@Title">
+<section class="resource-panel @(Embedded ? "resource-panel-embedded" : null)" aria-label="@Title">
     <header>
         <div class="resource-panel-heading">
             <h3>@Title</h3>
@@ -16,6 +16,8 @@
 </section>
 
 @code {
+    /// <summary>Renders a section within an existing panel without another surface or inset padding.</summary>
+    [Parameter] public bool Embedded { get; set; }
     [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
     [Parameter] public string? Description { get; set; }
     [Parameter] public RenderFragment? Actions { get; set; }

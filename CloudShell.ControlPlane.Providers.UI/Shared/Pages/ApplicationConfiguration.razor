@@ -8,14 +8,8 @@
 }
 else
 {
-    <section class="blade-section">
-        <div class="blade-section-header">
-            <div>
-                <h3>Configuration</h3>
-                <p>Resource configuration and management details available to CloudShell.</p>
-            </div>
-        </div>
-        <dl class="detail-list">
+    <ResourcePanel Embedded="true" Title="Resource properties">
+        <ResourceDetails>
             <dt>Name</dt>
             <dd>@Resource.Name</dd>
             <dt>Display name</dt>
@@ -38,7 +32,7 @@ else
             <dd>@GetDependencySummary()</dd>
             <dt>Last updated</dt>
             <dd>@FormatResourceTimestamp(Resource.LastUpdated)</dd>
-        </dl>
+        </ResourceDetails>
 
         @if (Resource.DependsOn.Count > 0)
         {
@@ -61,20 +55,14 @@ else
                 </div>
             </div>
         }
-    </section>
+    </ResourcePanel>
 
-    <section class="blade-section">
-        <div class="blade-section-header">
-            <div>
-                <h3>Troubleshooting</h3>
-                <p>Stable identifiers and provider behavior for diagnosing this resource.</p>
-            </div>
-        </div>
+    <ResourcePanel Embedded="true" Title="Troubleshooting" Description="Stable identifiers and provider behavior for diagnosing this resource.">
 
         <div class="resource-troubleshooting-list">
             <details class="resource-troubleshooting-details">
                 <summary>Resource identifiers</summary>
-                <dl class="detail-list">
+                <ResourceDetails>
                     <dt>Resource ID</dt>
                     <dd>@Resource.Id</dd>
                     <dt>Class</dt>
@@ -85,7 +73,7 @@ else
                     <dd>@FormatResourceGraphMembership(Resource.ResourceGraphMembership)</dd>
                     <dt>Resource version</dt>
                     <dd>@Resource.Version</dd>
-                </dl>
+                </ResourceDetails>
             </details>
 
             <details class="resource-troubleshooting-details">
@@ -103,7 +91,7 @@ else
                 </div>
             </details>
         </div>
-    </section>
+    </ResourcePanel>
 }
 
 @code {

@@ -8,13 +8,7 @@
 }
 else
 {
-    <section class="blade-section">
-        <div class="blade-section-header">
-            <div>
-                <h3>Environment variables</h3>
-                <p>@GetEnvironmentSummary()</p>
-            </div>
-        </div>
+    <ResourcePanel Embedded="true" Title="Environment variables" Description="@(EnvironmentRows.Count > 0 ? GetEnvironmentSummary() : null)">
         @if (EnvironmentRows.Count == 0)
         {
             <EmptyState Title="No environment variables"
@@ -55,7 +49,7 @@ else
                 </tbody>
             </ResourceTable>
         }
-    </section>
+    </ResourcePanel>
 }
 
 @code {

@@ -26,3 +26,15 @@ header {
 h3 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
 p { margin: .35rem 0 0; color: var(--cloudshell-text-muted, var(--neutral-foreground-hint)); overflow-wrap: anywhere; }
 .resource-panel-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; max-width: 100%; }
+
+.resource-panel-embedded {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.resource-panel-embedded + .resource-panel-embedded {
+    margin-top: var(--cloudshell-space-lg, 1.25rem);
+}

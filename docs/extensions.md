@@ -44,6 +44,11 @@ classes or styles (values and refresh behavior are supplied by the provider):
 </ResourcePanel>
 ```
 
+When a view is already hosted inside a shell panel (such as Configuration), use
+`ResourcePanel Embedded="true"` for its internal sections. This keeps the same
+heading, description, and action layout without nesting another background,
+border, shadow, or padding. Standalone operational panes use the default surface.
+
 `ResourcePanel` owns light/dark surfaces, padding, heading spacing, wrapping action
 layout, and the standard tab width limit. Adjacent panels receive consistent
 spacing. Use it at the tab's top level; a dashboard widget is already framed by

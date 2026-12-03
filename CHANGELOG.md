@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Aligned shared resource Configuration, Environment, and Storage views with
+  reusable panels and responsive property rows. Added an embedded panel variant
+  for sections already inside a shell panel, avoiding nested borders and shadows.
+
 - Unified container app deployment and revision panes with shared resource
   panels and flat responsive property rows, replacing nested summary boxes
   and removing their one-off CSS. Section headings, status placement, spacing,
