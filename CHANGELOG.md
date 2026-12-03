@@ -24,6 +24,9 @@ link to ADR entries when a change depends on a recorded decision.
   public URLs and a traffic inspector link. Standard HTTPS forwarding is preferred;
   inspector and credential-bearing URLs are excluded.
 
+- Event Broker stream tables keep headings intact on narrow screens while
+  allowing long stream names to wrap within their column.
+
 - Device inventory now uses a compact summary list in narrow panels and keeps
   its comparison table on wider screens. Device names open details directly,
   without scrolling to a separate actions column.

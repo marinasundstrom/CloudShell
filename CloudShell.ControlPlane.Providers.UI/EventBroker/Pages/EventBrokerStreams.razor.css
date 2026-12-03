@@ -48,11 +48,14 @@
     .event-broker-streams ::deep th,
     .event-broker-streams ::deep td {
         padding-inline: .4rem;
-        overflow-wrap: anywhere;
+    }
+
+    .event-broker-streams ::deep th {
+        overflow-wrap: normal;
     }
 
     .event-broker-streams ::deep th:first-child {
-        width: 38%;
+        width: 32%;
     }
 
     .event-broker-streams ::deep th:nth-child(2) {
@@ -60,7 +63,7 @@
     }
 
     .event-broker-streams ::deep th:nth-child(3) {
-        width: 18%;
+        width: 24%;
     }
 
     .event-broker-streams ::deep th:last-child,
