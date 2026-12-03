@@ -195,3 +195,7 @@ The shared Telemetry overview exposes refresh and retry without clearing the las
 successful snapshot. Initial loading and request failures do not display zero
 counts or an empty-data message. Concurrent refresh requests are suppressed, and
 responses arriving after navigation away are ignored.
+
+`ShellActivityLink` adapts to its own width: secondary metadata moves below the
+main text in narrow panels, including desktop side panels. Icons and navigation
+remain visible; timestamps and counts are retained rather than hidden.

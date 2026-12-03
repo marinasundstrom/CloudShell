@@ -1,7 +1,8 @@
 .activity-row {
-    display: flex;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    container-type: inline-size;
     align-items: center;
-    justify-content: flex-start;
     gap: .8rem;
     padding: .65rem .7rem;
     border: 0;
@@ -25,7 +26,7 @@
 
 .activity-row-main {
     min-width: 0;
-    flex: 1 1 auto;
+    grid-column: 2;
 }
 
 .activity-row-main strong,
@@ -48,8 +49,9 @@
     display: inline-flex;
     align-items: center;
     justify-content: flex-end;
-    margin-left: auto;
-    flex: 0 0 auto;
+    grid-column: 3;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .activity-row ::deep(.health-pill),
@@ -74,4 +76,26 @@
     border-color: var(--cloudshell-warning-text);
     background: var(--cloudshell-warning-fill);
     box-shadow: inset 3px 0 0 var(--cloudshell-warning-text);
+}
+
+.activity-row:not(:has(.activity-row-leading)) .activity-row-main {
+    grid-column: 1 / span 2;
+}
+
+@container (max-width: 24rem) {
+    .activity-row-main {
+        grid-column: 2 / span 2;
+    }
+
+    .activity-row-trailing {
+        grid-column: 2 / span 2;
+        justify-content: flex-start;
+        color: var(--cloudshell-text-muted);
+        font-size: .82rem;
+    }
+
+    .activity-row:not(:has(.activity-row-leading)) .activity-row-main,
+    .activity-row:not(:has(.activity-row-leading)) .activity-row-trailing {
+        grid-column: 1 / -1;
+    }
 }

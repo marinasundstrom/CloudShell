@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Shared activity links place secondary metadata below their main text in narrow
+  panels, keeping service names readable without dropping timestamps or counts.
+
 - Telemetry overview now distinguishes loading and failure from empty results,
   offers refresh and retry, and retains the last successful snapshot when a
   refresh fails.
