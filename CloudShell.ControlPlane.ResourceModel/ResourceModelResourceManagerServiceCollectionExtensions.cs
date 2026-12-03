@@ -312,6 +312,7 @@ public static class ResourceModelResourceManagerServiceCollectionExtensions
         var stateProviders = serviceProvider
             .GetServices<IResourceModelResourceManagerStateProvider>()
             .ToArray();
+        var endpointObservations = serviceProvider.GetServices<IResourceEndpointMappingObservationSource>().ToArray();
         var endpointProjectionProviders = serviceProvider
             .GetServices<IResourceModelResourceManagerEndpointProjectionProvider>()
             .ToArray();
@@ -325,7 +326,7 @@ public static class ResourceModelResourceManagerServiceCollectionExtensions
             .GetServices<IResourceModelResourceManagerParentProvider>()
             .ToArray();
 
-        if (stateProviders.Length == 0 &&
+        if (endpointObservations.Length == 0 && stateProviders.Length == 0 &&
             endpointProjectionProviders.Length == 0 &&
             observabilityProviders.Length == 0 &&
             attributeProviders.Length == 0 &&
@@ -344,12 +345,12 @@ public static class ResourceModelResourceManagerServiceCollectionExtensions
             StateResolver = stateProviders.Length == 0
                 ? stateResolver
                 : resource => ResolveState(resource, stateResolver, stateProviders),
-            EndpointProjectionResolver = endpointProjectionProviders.Length == 0
+            EndpointProjectionResolver = endpointProjectionProviders.Length == 0 && endpointObservations.Length == 0
                 ? endpointProjectionResolver
                 : resource => ResolveEndpointProjection(
                     resource,
                     endpointProjectionResolver,
-                    endpointProjectionProviders),
+                    endpointProjectionProviders, endpointObservations),
             ObservabilityResolver = observabilityProviders.Length == 0
                 ? observabilityResolver
                 : resource => ResolveObservability(
@@ -414,24 +415,22 @@ public static class ResourceModelResourceManagerServiceCollectionExtensions
     private static ResourceModelResourceManagerEndpointProjection? ResolveEndpointProjection(
         ResourceModelResource resource,
         ResourceModelResourceManagerEndpointProjectionResolver? endpointProjectionResolver,
-        IReadOnlyList<IResourceModelResourceManagerEndpointProjectionProvider> endpointProjectionProviders)
+        IReadOnlyList<IResourceModelResourceManagerEndpointProjectionProvider> endpointProjectionProviders,
+        IReadOnlyList<IResourceEndpointMappingObservationSource> observations)
     {
         var projection = endpointProjectionResolver?.Invoke(resource);
-        if (projection is not null)
+        foreach (var provider in endpointProjectionProviders)
         {
-            return projection;
+            if (projection is not null) break;
+            projection = provider.GetEndpointProjection(resource);
         }
-
-        foreach (var projectionProvider in endpointProjectionProviders)
-        {
-            projection = projectionProvider.GetEndpointProjection(resource);
-            if (projection is not null)
-            {
-                return projection;
-            }
-        }
-
-        return null;
+        var mappings = observations.SelectMany(source => source.GetEndpointMappings())
+            .Where(mapping => string.Equals(mapping.Target.ResourceId, resource.EffectiveResourceId, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(mapping.NetworkResourceId, resource.EffectiveResourceId, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        if (mappings.Length == 0) return projection;
+        projection ??= ResourceModelResourceManagerEndpointProjection.Empty;
+        return projection with { EndpointNetworkMappings = [.. projection.ResourceEndpointNetworkMappings, .. mappings] };
     }
 
     private static ResourceObservability? ResolveObservability(

@@ -205,4 +205,8 @@
   <Project Path="CloudShell.Sample.Tests/CloudShell.Sample.Tests.csproj" />
   <Project Path="CloudShell.Secrets.Client/CloudShell.Secrets.Client.csproj" />
   <Project Path="CloudShell.SecretsVaultService/CloudShell.SecretsVaultService.csproj" />
+  <Folder Name="/samples/DevelopmentTunnels/">
+    <Project Path="samples/DevelopmentTunnels/AppHost/CloudShell.DevelopmentTunnels.AppHost.csproj" />
+    <Project Path="samples/DevelopmentTunnels/Website/CloudShell.DevelopmentTunnels.Website.csproj" />
+  </Folder>
 </Solution>

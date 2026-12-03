@@ -675,9 +675,10 @@ reason as its unavailable reason before dispatch.
 - [Domain model](domain-model.md)
 - [Roadmap](roadmap.md)
 
-## Planned development tunnels
+## Development tunnels
 
-Common provider-backed public endpoint exposure, starting with Microsoft Dev
-Tunnels, is planned in the [development tunnels proposal](proposals/networking/development-tunnels.md).
-It includes launcher authoring and explicit discovery selection; it is not yet
-implemented.
+[Development tunnels](resources/development-tunnels.md) reuse network-owned endpoint
+mappings with a Dev Tunnels provider and explicit discovery selection. The first
+slice supports temporary CLI sessions, C# launcher authoring, and observed resource
+projection. Relay health, dedicated management UI, and other launcher convenience
+builders remain tracked in the [proposal](proposals/networking/development-tunnels.md).

@@ -27,7 +27,12 @@ or application access; public reachability and anonymous access remain separate.
 Runtime URL changes must invalidate observations, with explicit restart/reconcile
 requirements for consumers using startup environment configuration.
 
-This records the design direction, not implemented behavior. See the
+The first runtime slice uses temporary CLI sessions and observes process liveness.
+Authoritative relay health, dedicated management UI, provider lifecycle actions,
+and non-C# convenience builders remain deferred and explicitly tracked in the
+roadmap. Generic definitions retain the shared cross-language contract.
+
+See the
 [development tunnels proposal](docs/proposals/networking/development-tunnels.md)
 for delivery, runtime lifecycle, provider parity, and remaining contract decisions.
 

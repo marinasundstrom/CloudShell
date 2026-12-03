@@ -10,6 +10,12 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Added a temporary Dev Tunnels endpoint-mapping provider to the local development
+  host, C# exposure/discovery handles, observed resource projection, and the
+  DevelopmentTunnels launcher sample. Authenticated access is the default;
+  anonymous access is explicit. Relay health beyond process liveness and richer
+  management/launcher parity remain pending (ADR-20261203-002).
+
 - Unified Configuration Store values and Secrets Vault secret/certificate editors
   with shared panels and a single header for Add and Save commands.
 

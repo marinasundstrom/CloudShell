@@ -118,3 +118,8 @@ Use these terms when summarizing feature and proposal state:
 | Future directions | [Future directions](future/) | Deferred strategic ideas that are not active roadmap work. |
 | Refactoring | [Refactoring tracker](refactoring.md) | Active cross-cutting cleanup and boundary work that is not itself a feature proposal. |
 | Decisions and history | [ADR](../ADR.md), [Changelog](../CHANGELOG.md) | Durable decisions and landed change history. |
+
+## Development tunnels
+
+- [Development tunnels](resources/development-tunnels.md): temporary public endpoint
+  exposure, provider runtime, launcher authoring, and explicit discovery selection.
