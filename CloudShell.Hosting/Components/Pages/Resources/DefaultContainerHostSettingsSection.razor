@@ -1,3 +1,5 @@
+@implements IDisposable
+@inject UnsavedChangesState UnsavedChanges
 @using Microsoft.Extensions.DependencyInjection
 @inject IServiceProvider Services
 @inject ICloudShellAuthorizationService Authorization
@@ -15,7 +17,7 @@
         <fieldset class="form-fieldset" disabled="@(!CanEdit || Busy)">
             <FluentStack Orientation="Orientation.Vertical" Style="width: 100%;">
             <label for="default-container-kind">@L["Container runtime"]</label>
-            <FluentSelect TOption="string" Style="width: 100%;" Id="default-container-kind" @bind-Value="Kind"
+            <FluentSelect TOption="string" Style="width: 100%;" Id="default-container-kind" @bind-Value="Kind" @bind-Value:after="MarkDirty"
                           Disabled="@Locked(nameof(DefaultContainerHostSettings.Kind))">
                 @foreach (var kind in Enum.GetValues<ContainerHostKind>())
                 {
@@ -23,18 +25,18 @@
                 }
             </FluentSelect>
             <label for="default-container-endpoint">@L["Host endpoint"]</label>
-            <FluentTextField Style="width: 100%;" Id="default-container-endpoint" @bind-Value="Endpoint"
+            <FluentTextField Style="width: 100%;" Id="default-container-endpoint" @bind-Value="Endpoint" @bind-Value:after="MarkDirty"
                              Placeholder="ssh://docker-host.example.com"
                              Disabled="@Locked(nameof(DefaultContainerHostSettings.Endpoint))" />
             <small>@L["Leave blank for Docker to use its CLI environment and active context. Other runtimes require an endpoint."]</small>
 
             <label for="default-container-service-host">@L["Service hostname override"]</label>
-            <FluentTextField Style="width: 100%;" Id="default-container-service-host" @bind-Value="ServiceHost"
+            <FluentTextField Style="width: 100%;" Id="default-container-service-host" @bind-Value="ServiceHost" @bind-Value:after="MarkDirty"
                              Disabled="@Locked(nameof(DefaultContainerHostSettings.ServiceHost))" />
             <small>@L["Leave blank to infer the hostname from the Docker endpoint. Use an override for an SSH alias, proxy, or tunnel."]</small>
 
             <label for="default-container-bind">@L["Port bind address override"]</label>
-            <FluentTextField Style="width: 100%;" Id="default-container-bind" @bind-Value="PortBindAddress"
+            <FluentTextField Style="width: 100%;" Id="default-container-bind" @bind-Value="PortBindAddress" @bind-Value:after="MarkDirty"
                              Disabled="@Locked(nameof(DefaultContainerHostSettings.PortBindAddress))" />
             <small>@L["Leave blank for local loopback or remote Docker all-interface publication. Set a specific IP address to restrict publication."]</small>
             </FluentStack>
@@ -67,7 +69,11 @@
     private string? ServiceHost;
     private string? PortBindAddress;
     private string? Message;
-    private bool Busy;
+    private bool Busy, Dirty;
+    private UnsavedChangesState.Editor? NavigationEditor;
+    protected override void OnInitialized() => NavigationEditor = UnsavedChanges.Register("Default container host settings");
+    private void MarkDirty() { Dirty = true; NavigationEditor?.Update(Dirty, Busy); }
+    public void Dispose() => NavigationEditor?.Dispose();
     private bool CanEdit => !UiOptions.Value.ReadOnly && Authorization.HasPermission(CloudShellPermissions.Shell.Configure);
     private bool Locked(string field) => !CanEdit || Busy || Snapshot?.ConfiguredFields.Contains(field) == true;
 
@@ -88,6 +94,8 @@
 
     private void Apply(DefaultContainerHostSettingsSnapshot snapshot)
     {
+        Dirty = false;
+        NavigationEditor?.Update(Dirty, Busy);
         Snapshot = snapshot;
         Kind = snapshot.Effective.Kind.ToString();
         Endpoint = snapshot.Effective.Endpoint;
@@ -112,6 +120,7 @@
     {
         if (!CanEdit || Busy || Manager is null) return;
         Busy = true;
+        NavigationEditor?.Update(Dirty, Busy);
         try
         {
             var result = await Manager.SaveAsync(settings);
@@ -126,6 +135,6 @@
         {
             Message = L["Default container host settings could not be saved. Check your connection, permissions, and Control Plane storage."];
         }
-        finally { Busy = false; }
+        finally { Busy = false; NavigationEditor?.Update(Dirty); }
     }
 }

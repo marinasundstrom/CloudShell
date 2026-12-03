@@ -8,6 +8,7 @@ public sealed class UnsavedChangesStateTests
     [InlineData(typeof(CloudShell.ControlPlane.Providers.UI.Configuration.Pages.ConfigurationStoreValues), "AddSetting")]
     [InlineData(typeof(CloudShell.ControlPlane.Providers.UI.Configuration.Pages.SecretsVaultSecrets), "AddSecret")]
     [InlineData(typeof(CloudShell.ControlPlane.Providers.UI.Configuration.Pages.SecretsVaultCertificates), "AddCertificate")]
+    [InlineData(typeof(CloudShell.Hosting.Components.Pages.Resources.DefaultContainerHostSettingsSection), "MarkDirty")]
     public async Task OperationalPanelEditsBlockNavigationUntilDiscarded(Type panelType, string addMethod)
     {
         var state = new UnsavedChangesState();

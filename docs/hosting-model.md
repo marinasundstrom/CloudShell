@@ -772,7 +772,10 @@ content, and only change selection after approval.
 
 Current coverage includes dashboard layout edits, resource tags (including text
 not yet added as a pill), resource configuration Apply forms, Configuration Store
-values, and Secrets Vault secrets/certificates. Collapsing the tag panel preserves
+values, Secrets Vault secrets/certificates, and container application deployment,
+scaling, and routing, plus default container-host settings. Scaling refreshes retain each independently edited form;
+saving replicas does not discard a routing draft (or vice versa). Deployment
+refreshes preserve an intentionally empty image field. Collapsing the tag panel preserves
 its draft. Configuration editor parameters do not reload a draft on parent
 rerenders; changing the resource or editing context does reload it. Providers must
 register their own independently saved operational forms. This is not automatic

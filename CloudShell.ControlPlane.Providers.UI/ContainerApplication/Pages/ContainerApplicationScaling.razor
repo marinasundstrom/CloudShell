@@ -1,3 +1,4 @@
+@inject CloudShell.Components.UnsavedChangesState UnsavedChanges
 @using System.Globalization
 @using CloudShell.ControlPlane.Providers
 @implements IDisposable
@@ -57,8 +58,8 @@ else
                 <FluentNumberField TValue="int"
                                    Id="graph-container-app-replicas"
                                    Min="1"
-                                   Disabled="@IsReadOnly"
-                                   @bind-Value="Replicas" />
+                                   Disabled="@(IsReadOnly || IsUpdatingReplicas || IsUpdatingRouting)"
+                                   @bind-Value="Replicas" @bind-Value:after="MarkReplicasDirty" />
             </div>
             <GeneratedRowActions>
                 <FluentButton Appearance="Appearance.Accent"
@@ -92,8 +93,8 @@ else
                 <label for="container-app-session-affinity">Session affinity</label>
                 <FluentSelect TOption="string"
                               Id="container-app-session-affinity"
-                              Disabled="@IsReadOnly"
-                              @bind-Value="SessionAffinityMode"
+                              Disabled="@(IsReadOnly || IsUpdatingReplicas || IsUpdatingRouting)"
+                              @bind-Value="SessionAffinityMode" @bind-Value:after="MarkRoutingDirty"
                               Appearance="Appearance.Outline">
                     <FluentOption TOption="string" Value="None">None</FluentOption>
                     <FluentOption TOption="string" Value="Cookie">Cookie</FluentOption>
@@ -106,8 +107,8 @@ else
                 <div class="container-app-field">
                     <label for="container-app-session-affinity-cookie">Cookie name</label>
                     <FluentTextField Id="container-app-session-affinity-cookie"
-                                     Disabled="@IsReadOnly"
-                                     @bind-Value="SessionAffinityCookieName"
+                                     Disabled="@(IsReadOnly || IsUpdatingReplicas || IsUpdatingRouting)"
+                                     @bind-Value="SessionAffinityCookieName" @bind-Value:after="MarkRoutingDirty"
                                      Placeholder="CloudShellReplica" />
                 </div>
 
@@ -116,8 +117,8 @@ else
                     <FluentNumberField TValue="int"
                                        Id="container-app-session-affinity-duration"
                                        Min="1"
-                                       Disabled="@IsReadOnly"
-                                       @bind-Value="SessionAffinityDurationSeconds" />
+                                       Disabled="@(IsReadOnly || IsUpdatingReplicas || IsUpdatingRouting)"
+                                       @bind-Value="SessionAffinityDurationSeconds" @bind-Value:after="MarkRoutingDirty" />
                 </div>
             }
         </div>
@@ -272,7 +273,29 @@ else
         BuiltInProviderResourceUiTypes.IsContainerApplication(Resource.EffectiveTypeId) &&
         (!IsCookieSessionAffinity || !string.IsNullOrWhiteSpace(SessionAffinityCookieName));
 
-    protected override Task OnParametersSetAsync() => RefreshAsync();
+    private bool ReplicasDirty, RoutingDirty;
+    private string? LoadedResourceId;
+    private CloudShell.Components.UnsavedChangesState.Editor? NavigationEditor;
+    protected override void OnInitialized() => NavigationEditor = UnsavedChanges.Register("Application scaling and routing");
+    private void UpdateNavigationState() => NavigationEditor?.Update(ReplicasDirty || RoutingDirty, IsUpdatingReplicas || IsUpdatingRouting);
+    private void MarkReplicasDirty() { ReplicasDirty = true; UpdateNavigationState(); }
+    private void MarkRoutingDirty() { RoutingDirty = true; UpdateNavigationState(); }
+    protected override Task OnParametersSetAsync()
+    {
+        if (!string.Equals(LoadedResourceId, ResourceId, StringComparison.OrdinalIgnoreCase))
+        {
+            LoadedResourceId = ResourceId;
+            ReplicasDirty = RoutingDirty = false;
+            UpdateNavigationState();
+        }
+        return RefreshAsync();
+    }
+
+    private void RefreshDraftFields()
+    {
+        if (!ReplicasDirty) Replicas = RequestedReplicaSlots;
+        if (!RoutingDirty) InitializeRoutingFields();
+    }
 
     private async Task RefreshAsync()
     {
@@ -301,8 +324,7 @@ else
                     MaxRecords: 100));
             RequestedReplicaSlots = Math.Max(1, GetReplicaCount(Resource));
             ReplicaSlots = CreateReplicaSlots(RequestedReplicaSlots, MaterializedReplicas);
-            Replicas = RequestedReplicaSlots;
-            InitializeRoutingFields();
+            RefreshDraftFields();
         }
         finally
         {
@@ -336,6 +358,7 @@ else
         }
 
         IsUpdatingReplicas = true;
+        UpdateNavigationState();
         ReplicaUpdateMessage = null;
         ReplicaUpdateSeverity = null;
         try
@@ -355,6 +378,7 @@ else
             ReplicaUpdateMessage = requiresFollowUp && !string.IsNullOrWhiteSpace(followUpMessage)
                 ? $"{result.Message} {followUpMessage}"
                 : result.Message;
+            ReplicasDirty = false;
             await RefreshAsync();
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -365,6 +389,7 @@ else
         finally
         {
             IsUpdatingReplicas = false;
+            UpdateNavigationState();
         }
     }
 
@@ -397,6 +422,7 @@ else
         }
 
         IsUpdatingRouting = true;
+        UpdateNavigationState();
         RoutingUpdateMessage = null;
         RoutingUpdateSeverity = null;
         try
@@ -432,6 +458,7 @@ else
             RoutingUpdateMessage = result.IsCommitted && !result.HasErrors
                 ? "Routing settings were updated."
                 : FormatDiagnostics(result.Diagnostics);
+            if (result.IsCommitted && !result.HasErrors) RoutingDirty = false;
             await RefreshAsync();
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -442,6 +469,7 @@ else
         finally
         {
             IsUpdatingRouting = false;
+            UpdateNavigationState();
         }
     }
 
@@ -708,6 +736,7 @@ else
     public void Dispose()
     {
         IsDisposed = true;
+        NavigationEditor?.Dispose();
     }
 
     private sealed record ReplicaSlotView(

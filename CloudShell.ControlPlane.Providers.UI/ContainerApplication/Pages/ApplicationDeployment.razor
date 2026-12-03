@@ -1,3 +1,5 @@
+@implements IDisposable
+@inject CloudShell.Components.UnsavedChangesState UnsavedChanges
 @using Microsoft.JSInterop
 @using System.Globalization
 @inject IResourceDeploymentManager DeploymentManager
@@ -62,7 +64,7 @@ else
         <div class="generated-deploy-form">
             <label for="application-deploy-image">Image</label>
             <FluentTextField Id="application-deploy-image"
-                             @bind-Value="DeploymentImage"
+                             @bind-Value="DeploymentImage" @bind-Value:after="MarkDirty"
                              Immediate="true"
                              Placeholder="example/api:20260608"
                              Disabled="@(!CanEditDeployment)" />
@@ -73,7 +75,7 @@ else
                                    Id="application-deploy-replicas"
                                    Min="1"
                                    Disabled="@(!CanEditDeployment)"
-                                   @bind-Value="DeploymentRequestedReplicas" />
+                                   @bind-Value="DeploymentRequestedReplicas" @bind-Value:after="MarkDirty" />
             }
 
             @if (GetDeploymentReadiness() is { } readiness)
@@ -163,6 +165,12 @@ else
     private int DeploymentRequestedReplicas { get; set; } = 1;
     private string? ImageDeploymentMessage { get; set; }
     private bool IsDeploying { get; set; }
+    private bool Dirty;
+    private CloudShell.Components.UnsavedChangesState.Editor? NavigationEditor;
+    protected override void OnInitialized() => NavigationEditor = UnsavedChanges.Register("Application deployment");
+    private void UpdateNavigationState() => NavigationEditor?.Update(Dirty, IsDeploying);
+    private void MarkDirty() { Dirty = true; UpdateNavigationState(); }
+    public void Dispose() => NavigationEditor?.Dispose();
 
     private ResourceDeploymentRecord? LatestDeployment => DeploymentRecords.FirstOrDefault();
 
@@ -203,6 +211,8 @@ else
     {
         if (Resource is null)
         {
+            Dirty = false;
+            UpdateNavigationState();
             CurrentDeploymentResourceId = null;
             DeploymentImage = null;
             DeploymentRequestedReplicas = 1;
@@ -210,12 +220,13 @@ else
             return;
         }
 
-        if (string.Equals(CurrentDeploymentResourceId, Resource.Id, StringComparison.OrdinalIgnoreCase) &&
-            !string.IsNullOrWhiteSpace(DeploymentImage))
+        if (string.Equals(CurrentDeploymentResourceId, Resource.Id, StringComparison.OrdinalIgnoreCase))
         {
             return;
         }
 
+        Dirty = false;
+        UpdateNavigationState();
         CurrentDeploymentResourceId = Resource.Id;
         DeploymentImage = GetRequestedContainerImage(Resource);
         DeploymentRequestedReplicas = GetDeploymentRequestedReplicasValue(Resource);
@@ -242,6 +253,7 @@ else
 
         DeploymentImage = requestedImage;
         IsDeploying = true;
+        UpdateNavigationState();
         ImageDeploymentMessage = null;
         try
         {
@@ -251,6 +263,7 @@ else
                 restartIfRunning: false,
                 triggeredBy: "Resource Manager",
                 requestedReplicas: IsReplicaModeEnabled(Resource) ? DeploymentRequestedReplicas : null);
+            Dirty = false;
             ImageDeploymentMessage = result.Message;
 
             var updatedResource = await ResourceManager.GetResourceAsync(Resource.Id);
@@ -272,6 +285,7 @@ else
         finally
         {
             IsDeploying = false;
+            UpdateNavigationState();
         }
     }
 

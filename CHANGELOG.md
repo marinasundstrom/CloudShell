@@ -10,6 +10,11 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Extended unsaved-panel protection to container application deployment, scaling,
+  routing, and default container-host settings editors. Refreshes preserve pending replica and session-affinity
+  edits, saving one form retains the other draft, and an intentionally cleared
+  deployment image is no longer silently restored during a parent render.
+
 - Added shared unsaved-change confirmation for route and resource-panel navigation,
   covering dashboard layouts, tags, configuration Apply forms, Configuration Store
   values, and Secrets Vault editors. Stay preserves drafts and busy saves block
