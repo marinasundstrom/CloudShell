@@ -158,10 +158,30 @@ maps DNS names to those endpoint mappings through a CoreDNS zone-file provider.
 That sample intentionally requires explicit resource model configuration; it
 does not yet auto-assign addresses or create discovery names for every service.
 
-## Planned tunnel endpoint selection
+## Explicit observed endpoint selection
 
-The [development tunnels proposal](proposals/networking/development-tunnels.md)
-requires consumers to be able to explicitly select a tunnel-backed endpoint for
-discovery. This is not implemented by current resource references or endpoint
-request projection. The planned resolver consumes observed topology mappings,
-preserves local defaults, and reports refresh/restart needs when public URLs change.
+C# resource and launcher builders support `WithEndpointReference(target, network,
+mappingId, alias)`. It writes `discovery.endpointReferences`, a collection of
+`alias`, `target` (resource reference and endpoint name), `network` (resource
+reference), and `mappingId`. This is separate from ordinary resource references
+and does not add startup dependencies. Aliases use ASCII letters/digits and single
+hyphens, with a maximum length of 63 characters.
+
+ASP.NET Core, JavaScript, Java, Go, and Python discovery resolvers consume current
+`IResourceEndpointMappingObservationSource` observations for these references.
+`ResourceEndpointSelectionResolver` matches target resource/endpoint, network ID,
+and mapping ID exactly (case-insensitive). Missing, ambiguous, or invalid HTTP(S)
+addresses fail resolution instead of falling back to local connectivity. Addresses
+with user information, query strings, or fragments are rejected by this initial
+HTTP discovery contract. Diagnostics do not echo rejected addresses.
+
+The selected URL is projected as `services__<alias>__<observed-scheme>__0`.
+Ordinary references retain their existing behavior. Alias collisions fail instead
+of overwriting another value. Resolution occurs at startup: subsequent URL changes
+require consumer restart/reconciliation. Provider observation sources must withdraw
+disconnected mappings and must never return credential-bearing URLs.
+
+This is the foundation for [development tunnels](proposals/networking/development-tunnels.md).
+The Dev Tunnels observation/runtime provider, dedicated Resource Manager authoring,
+and convenience helpers in non-C# launchers remain pending. Generic resource
+serialization carries the new attribute; no new HTTP endpoint is introduced.

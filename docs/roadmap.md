@@ -167,11 +167,12 @@ host builders must author the same network/provider/mapping definitions across
 languages. Consumers must be able to explicitly select tunnel-backed endpoints
 for service discovery while retaining ordinary local discovery defaults.
 
-The next slice defines observed mapping lifecycle and discovery selection, then
-implements the provider runtime, launcher parity, API/client projection, Resource
+The shared explicit mapping selector, C# discovery-reference helper, and five
+language application resolvers are implemented. The next slice adds the provider
+runtime and observations, launcher parity, API/client projection, Resource
 Manager authoring, and a website-plus-consumer sample. Runtime URL changes require
 explicit refresh/restart behavior for startup environment consumers. This is
-proposed work, not an available feature or a replacement for the stabilization
+ongoing work, not a complete tunnel feature or a replacement for the stabilization
 focus stack above; production ingress and additional tunnel providers are deferred.
 
 ### Resource operations workspace

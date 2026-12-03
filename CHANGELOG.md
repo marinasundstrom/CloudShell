@@ -10,6 +10,12 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Added explicit observed endpoint selection for service discovery, with exact
+  target/network/mapping matching and no local fallback. C# builders emit portable
+  endpoint references consumed by ASP.NET Core, JavaScript, Java, Go, and Python
+  discovery resolvers. Provider observations and Dev Tunnels runtime are separate
+  follow-up slices; see ADR-20261203-002.
+
 - Fixed Event Broker stream reads in local development to use scoped service
   credentials when an issuer is available, even when UI sign-in is disabled.
 

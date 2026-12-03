@@ -40,6 +40,7 @@ public sealed class JavaScriptAppResourceTypeProvider :
         DefaultProviderId: ProviderId,
         Attributes: new Dictionary<ResourceAttributeId, ResourceAttributeDefinition>
         {
+            [EndpointDiscovery.References] = EndpointDiscovery.AttributeDefinition,
             [Attributes.ProjectPath] = new(
                 Path: "project.path",
                 ValueType: ResourceAttributeValueType.String),

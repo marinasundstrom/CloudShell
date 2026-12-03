@@ -1,8 +1,11 @@
+using IResourceEndpointMappingObservationSource = CloudShell.Abstractions.ResourceManager.IResourceEndpointMappingObservationSource;
+
 namespace CloudShell.ControlPlane.Providers;
 
 public sealed class JavaScriptAppServiceDiscoveryEnvironmentResolver(
     ResourceGraphModel? graphModel = null,
-    IContainerHostCommandPlatform? commandPlatform = null) : IJavaScriptAppRuntimeEnvironmentProvider
+    IContainerHostCommandPlatform? commandPlatform = null,
+    IEnumerable<IResourceEndpointMappingObservationSource>? endpointObservations = null) : IJavaScriptAppRuntimeEnvironmentProvider
 {
     private readonly ResourceGraphModel? _graphModel = graphModel;
 
@@ -16,7 +19,9 @@ public sealed class JavaScriptAppServiceDiscoveryEnvironmentResolver(
             JavaScriptAppResourceTypeProvider.Attributes.References) ?? [];
         if (_graphModel is null || references.Length == 0)
         {
-            return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var selectedVariables = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            EndpointDiscovery.AddVariables(resource, selectedVariables, endpointObservations);
+            return selectedVariables;
         }
 
         var snapshot = await _graphModel.GetSnapshotAsync(cancellationToken);
@@ -36,6 +41,7 @@ public sealed class JavaScriptAppServiceDiscoveryEnvironmentResolver(
             AddServiceDiscoveryVariables(dependency, variables);
         }
 
+        EndpointDiscovery.AddVariables(resource, variables, endpointObservations);
         return variables;
     }
 

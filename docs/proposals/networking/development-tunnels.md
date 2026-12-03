@@ -2,7 +2,7 @@
 
 ## Status
 
-- Status: Proposed
+- Status: In progress
 - Strategy fit: High; lets developers share local websites and connect resources
   through explicitly selected public endpoints.
 - Canonical feature docs: [Networking](../../networking.md),
@@ -14,8 +14,10 @@
   automatic exposure of the CloudShell UI or Control Plane, and additional
   tunnel implementations in the first slice.
 
-This document describes proposed behavior, not available APIs. The scope includes
-both remote browser access and resource-to-resource service discovery.
+The explicit discovery selection foundation is implemented; see
+[Service discovery](../../service-discovery.md#explicit-observed-endpoint-selection)
+for the current contract. Tunnel runtime and full authoring parity remain pending.
+The remaining design below covers remote browser access and resource discovery.
 
 ## Resource and provider model
 
