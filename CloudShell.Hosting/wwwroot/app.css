@@ -4630,54 +4630,6 @@ input.application-package-file::file-selector-button:hover,
     border-top: 1px solid var(--cloudshell-divider);
 }
 
-.usage-resource-group-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: .75rem;
-    min-width: 0;
-}
-
-.usage-resource-group-header h4 {
-    margin: 0;
-    overflow: hidden;
-    color: var(--cloudshell-text);
-    font-size: .86rem;
-    line-height: 1.25;
-    text-overflow: ellipsis;
-    text-transform: uppercase;
-    white-space: nowrap;
-}
-
-.usage-resource-group-header span {
-    flex: 0 0 auto;
-    color: var(--cloudshell-text-muted);
-    font-size: .72rem;
-}
-
-.usage-section-heading {
-    display: grid;
-    gap: .15rem;
-    margin-top: .1rem;
-}
-
-.usage-section-heading h3,
-.usage-section-heading p {
-    margin: 0;
-}
-
-.usage-section-heading h3 {
-    color: var(--cloudshell-text);
-    font-size: .9rem;
-    line-height: 1.25;
-}
-
-.usage-section-heading p {
-    color: var(--cloudshell-text-muted);
-    font-size: .78rem;
-    line-height: 1.35;
-}
-
 .usage-panel-stats {
     color: var(--cloudshell-text-muted);
     font-size: .8rem;

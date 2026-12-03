@@ -82,6 +82,14 @@ Usage records must not contain secrets. Metric metadata can include non-secret
 facts such as provider name, metric display name, unit, scope, and resource ID
 so dashboards can summarize usage without depending on one provider shape.
 
+The generated resource Usage tab owns its panel layout, matching the standalone
+workspace without an extra enclosing card. Provider-contributed sections remain
+available; replacement Usage tabs retain their own layout choice. The All usage
+link returns to the unfiltered workspace.
+
+Usage summaries use the shared raised metric cards with icons in both themes;
+trend sections and resource headings use the common panel header.
+
 Usage views should be summary-first. The default overview should explain usage
 through aggregate cards and trend charts, while detailed metric inventories and
 recent sample tables remain available as secondary drill-down content. Future

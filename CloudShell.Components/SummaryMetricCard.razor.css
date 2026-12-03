@@ -94,11 +94,19 @@
 
 /* Keep narrow cards readable in side panels and on small screens. */
 @container (max-width: 14rem) {
-    .metric-card-icon-shell { display: none; }
+    .metric-card-icon-shell {
+        width: 1.5rem;
+        height: 1.5rem;
+        grid-row: 1;
+        align-self: start;
+    }
 
-    .metric-card.has-icon span,
     .metric-card.has-icon strong,
     .metric-card.has-icon small {
         grid-column: 1 / -1;
+    }
+
+    .metric-card.has-icon span {
+        overflow-wrap: anywhere;
     }
 }

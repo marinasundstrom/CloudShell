@@ -81,14 +81,17 @@
     font-size: .8rem;
 }
 
-.usage-resource-group-header h4 {
-    white-space: normal;
-    overflow-wrap: anywhere;
-    text-transform: none;
+.usage-workspace ::deep .usage-resource-group-header {
+    margin-bottom: 0;
 }
 
-.usage-workspace ::deep .usage-trend-panel .panel-header > div {
-    min-width: 0;
+.usage-workspace ::deep .usage-resource-group-header h2 {
+    overflow-wrap: anywhere;
+}
+
+.usage-workspace ::deep .usage-resource-group-header span {
+    color: var(--cloudshell-text-muted);
+    font-size: .8rem;
 }
 
 .usage-resource-groups {

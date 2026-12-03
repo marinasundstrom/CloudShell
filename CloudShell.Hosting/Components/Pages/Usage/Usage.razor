@@ -38,9 +38,9 @@ else
             <Actions>
                 @if (ShowAllUsageAction && (Inline || SelectedResourceId is not null || SelectedUsageName is not null))
                 {
-                    <FluentButton Appearance="Appearance.Neutral" OnClick="ShowAllUsage">
+                    <FluentAnchor Appearance="Appearance.Neutral" Href="/usage">
                         @L["All usage"]
-                    </FluentButton>
+                    </FluentAnchor>
                 }
                 <FluentButton Appearance="Appearance.Neutral"
                               IconStart="@(new Icons.Regular.Size20.ArrowSync())"
@@ -104,9 +104,9 @@ else
                 {
                     @if (ShowAllUsageAction && (Inline || SelectedResourceId is not null || SelectedUsageName is not null))
                     {
-                        <FluentButton Appearance="Appearance.Neutral" OnClick="ShowAllUsage">
+                        <FluentAnchor Appearance="Appearance.Neutral" Href="/usage">
                             @L["All usage"]
-                        </FluentButton>
+                        </FluentAnchor>
                     }
                     <FluentButton Appearance="Appearance.Neutral"
                                   IconStart="@(new Icons.Regular.Size20.ArrowSync())"
@@ -143,24 +143,22 @@ else
                         <SummaryMetricCard Title="@card.Title"
                                            Value="@card.Value"
                                            Summary="@card.Summary"
-                                           Compact="true" />
+                                           IconName="@card.IconName" />
                     }
                 </SummaryMetricGrid>
 
                 @if (panels.Count > 0)
                 {
-                    <div class="usage-section-heading">
-                        <h3>@L["Priority usage trends"]</h3>
-                        <p>@L["Most relevant resource consumption signals for the current filter."]</p>
-                    </div>
+                    <ShellPanelHeader Title="@L["Usage trends"].Value" />
                     <div class="usage-resource-groups" aria-label="@L["Usage trend panels"].Value">
                         @foreach (var panelGroup in panelGroups)
                         {
                             <section class="usage-resource-group">
-                                <header class="usage-resource-group-header">
-                                    <h4>@panelGroup.ResourceLabel</h4>
-                                    <span>@L[panelGroup.Panels.Count == 1 ? "{0} metric" : "{0} metrics", panelGroup.Panels.Count]</span>
-                                </header>
+                                <ShellPanelHeader Title="@panelGroup.ResourceLabel" Class="usage-resource-group-header">
+                                    <Actions>
+                                        <span>@L[panelGroup.Panels.Count == 1 ? "{0} metric" : "{0} metrics", panelGroup.Panels.Count]</span>
+                                    </Actions>
+                                </ShellPanelHeader>
                                 <div class="usage-panel-grid">
                                     @foreach (var panel in panelGroup.Panels)
                                     {
@@ -474,8 +472,6 @@ else
         NavigateToUsage(SelectedResourceId, args.Value?.ToString());
     }
 
-    private void ShowAllUsage() => Navigation.NavigateTo("/usage");
-
     private void NavigateToUsage(string? resourceId, string? usageName)
     {
         var query = new Dictionary<string, string?>();
@@ -530,11 +526,11 @@ else
         cards.Add(new UsageSummaryCard(
             L["Usage samples"].Value,
             RecentSamples.Count.ToString(CultureInfo.InvariantCulture),
-            L["retained in current filter"].Value));
+            L["retained in current filter"].Value, "activity"));
         cards.Add(new UsageSummaryCard(
             L["Tracked metrics"].Value,
             Statistics.Select(statistic => statistic.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count().ToString(CultureInfo.InvariantCulture),
-            L["distinct usage signals"].Value));
+            L["distinct usage signals"].Value, "metrics"));
 
         return cards.Take(Inline ? 4 : 6).ToArray();
     }
@@ -571,7 +567,13 @@ else
             ? $"{primary.DisplayName} · {primary.ResourceLabel}"
             : L[aggregate ? "{0} · total across {1} series" : "{0} · average across {1} series",
                 primary.DisplayName, comparable.Length].Value;
-        cards.Add(new UsageSummaryCard(title, value, summary));
+        cards.Add(new UsageSummaryCard(title, value, summary, category switch
+        {
+            UsageMetricCategory.Network => "network",
+            UsageMetricCategory.Storage or UsageMetricCategory.Memory => "storage",
+            UsageMetricCategory.Process => "application",
+            _ => "metrics"
+        }));
     }
 
     private IReadOnlyList<UsageTrendPanel> BuildUsagePanels()
@@ -790,7 +792,8 @@ else
     private sealed record UsageSummaryCard(
         string Title,
         string Value,
-        string Summary);
+        string Summary,
+        string IconName);
 
     private sealed record UsageResourcePanelGroup(
         string ResourceId,

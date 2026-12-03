@@ -150,7 +150,8 @@ internal static class ResourceTabResolver
                 "Usage",
                 81,
                 typeof(GeneratedResourceUsage),
-                ResourceTabGroupTitles.Management);
+                ResourceTabGroupTitles.Management,
+                ownsLayout: true);
         }
 
         if (resourceType?.UpdateComponentType is not null)
@@ -230,7 +231,8 @@ internal static class ResourceTabResolver
         int order,
         Type componentType,
         string groupTitle,
-        bool showsApplyButton = false)
+        bool showsApplyButton = false,
+        bool ownsLayout = false)
     {
         if (contributedTabs.Any(tab => tab.Id == id))
         {
@@ -244,7 +246,7 @@ internal static class ResourceTabResolver
             componentType,
             showsApplyButton,
             groupTitle,
-            GetPredefinedViewIcon(id)));
+            GetPredefinedViewIcon(id)) { OwnsLayout = ownsLayout });
     }
 
     private static string? GetPredefinedViewIcon(ResourceViewId id) =>

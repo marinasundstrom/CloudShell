@@ -10,6 +10,13 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Usage summaries use the shared raised cards and icons, and trend sections use
+  the common headings instead of separate Usage-specific typography. Summary
+  icons remain visible in narrow cards, using a smaller title-row placement.
+- Resource Usage uses the same panel layout as the standalone workspace without
+  a redundant enclosing card. All usage is a navigation link, and provider
+  replacement tabs retain their own layout choice.
+
 - Usage detail sections show disclosure markers, and their bounded scrolling
   tables support keyboard focus with visible focus rings without widening the
   page on phones. Sample timestamps
