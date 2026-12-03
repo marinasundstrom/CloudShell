@@ -197,6 +197,7 @@ internal sealed class ResourceWebAppContainerRuntime(
                 options.Image,
                 PublishedPorts: [httpBinding, .. options.AdditionalPublishedPorts],
                 EnvironmentVariables: environmentVariables,
+                Labels: new Dictionary<string, string> { [ContainerHostRuntimeLabels.Role] = "backing-service" },
                 Mounts: [new(definitionDirectory, ContainerDefinitionsDirectory, ReadOnly: true)],
                 RemoveWhenStopped: false),
             cancellationToken);

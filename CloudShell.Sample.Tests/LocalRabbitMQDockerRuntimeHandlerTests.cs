@@ -31,6 +31,7 @@ public sealed class LocalRabbitMQDockerRuntimeHandlerTests
             RabbitMQResourceTypeProvider.Operations.Start);
         Assert.Empty(diagnostics);
         Assert.Contains(runner.Commands, command => command.JoinedArguments.Contains(Path.Combine(fixture.ContentRootPath, "local-volumes")));
+        Assert.Contains(runner.Commands, command => command.Arguments.Contains("cloudshell.container.role=backing-service"));
         Assert.Single(Directory.GetDirectories(Path.Combine(fixture.ContentRootPath, "local-volumes")));
     }
 
@@ -71,7 +72,7 @@ public sealed class LocalRabbitMQDockerRuntimeHandlerTests
                 "container inspect --format {{.State.Status}} cloudshell-rabbitmq",
                 command.JoinedArguments),
             command => Assert.Equal(
-                $"run -d --name cloudshell-rabbitmq -e RABBITMQ_DEFAULT_USER=developer -e RABBITMQ_DEFAULT_PASS=local-password -p 127.0.0.1:5673:5672 -p 127.0.0.1:15673:15672 -v {expectedVolumePath}:/var/lib/rabbitmq rabbitmq:3-management",
+                $"run -d --name cloudshell-rabbitmq --label cloudshell.container.role=backing-service -e RABBITMQ_DEFAULT_USER=developer -e RABBITMQ_DEFAULT_PASS=local-password -p 127.0.0.1:5673:5672 -p 127.0.0.1:15673:15672 -v {expectedVolumePath}:/var/lib/rabbitmq rabbitmq:3-management",
                 command.JoinedArguments));
         Assert.True(Directory.Exists(expectedVolumePath));
     }

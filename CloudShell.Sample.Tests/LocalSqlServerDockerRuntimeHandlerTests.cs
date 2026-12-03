@@ -24,6 +24,7 @@ public sealed class LocalSqlServerDockerRuntimeHandlerTests
             SqlServerResourceTypeProvider.Operations.Start);
         Assert.Empty(diagnostics);
         Assert.Contains(runner.Commands, command => command.JoinedArguments.Contains(Path.Combine(fixture.ContentRootPath, "local-volumes")));
+        Assert.Contains(runner.Commands, command => command.Arguments.Contains("cloudshell.container.role=backing-service"));
         Assert.Single(Directory.GetDirectories(Path.Combine(fixture.ContentRootPath, "local-volumes")));
     }
 
@@ -61,7 +62,7 @@ public sealed class LocalSqlServerDockerRuntimeHandlerTests
                 "container inspect --format {{.State.Status}} cloudshell-container-host-sql-server",
                 command.JoinedArguments),
             command => Assert.Equal(
-                $"run -d --name cloudshell-container-host-sql-server -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD=Configured-Passw0rd! -p 127.0.0.1:15434:1433 -v {expectedVolumePath}:/var/opt/mssql mcr.microsoft.com/mssql/server:2022-latest",
+                $"run -d --name cloudshell-container-host-sql-server --label cloudshell.container.role=backing-service -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD=Configured-Passw0rd! -p 127.0.0.1:15434:1433 -v {expectedVolumePath}:/var/opt/mssql mcr.microsoft.com/mssql/server:2022-latest",
                 command.JoinedArguments));
         Assert.True(Directory.Exists(expectedVolumePath));
     }

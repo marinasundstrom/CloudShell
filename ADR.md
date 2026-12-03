@@ -1574,3 +1574,16 @@ default. They may request shell framing with `ownsLayout: false`. Configuration
 views retain the grouped tab layout and shell framing. This separates pane
 composition from resource configuration without hardcoding provider component
 types into the shell renderer.
+
+
+### ADR-20261203-001: Readable container names with ownership-aware adoption
+
+Container names are runtime discovery aids, not CloudShell resource identities.
+Implicit local container apps put environment and resource name before a stable
+identity suffix and replica/ingress role. Preserve explicit names and adopt existing
+owned names before mutations; fail closed when discovery cannot establish a single
+owned name family. Never recreate workloads merely to update names or labels.
+Native Compose projects, pods, and networks are not synthesized to mirror tenants,
+environments, or resource groups. Use descriptive labels across hosts and native
+grouping only where the provider's actual lifecycle supports it. See
+[container names and adoption](docs/resources/container-apps.md#container-names-and-adoption).

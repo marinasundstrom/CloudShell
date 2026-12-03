@@ -8,6 +8,35 @@ namespace CloudShell.ControlPlane.Tests;
 
 public sealed class ContainerHostCommandPlatformTests
 {
+    [Fact]
+    public void AppleDiscoveryUsesNativeContainerIdsInsteadOfDockerFormatting()
+    {
+        var adapter = new AppleContainerHostCommandAdapter();
+        Assert.Equal(new[] { "list", "--all", "--quiet" }, adapter.AdaptArguments(["ps", "-a", "--format", "{{.Names}}"]));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DiscoveryLabelsKeepStableNamesSeparateFromDisplayNames(bool scoped)
+    {
+        var resource = new GraphState("orders", SqlServerResourceTypeProvider.ResourceTypeId,
+            "application.sql-server:orders", DisplayName: "Orders database");
+        var graph = new ResourceGraphModel(new InMemoryResourceStateProvider([resource]));
+        var platform = new ContainerHostCommandPlatform([], new TestHostToolResolver("docker"),
+            graph: graph, environmentScope: scoped ? new("team-host", "production") : null);
+        var labels = platform.CreatePlan(resource.EffectiveResourceId).SystemLabels;
+
+        Assert.Equal("true", labels["cloudshell.managed"]);
+        Assert.Equal("orders", labels["cloudshell.resource.name"]);
+        Assert.Equal("Orders database", labels["cloudshell.resource.display-name"]);
+        Assert.Equal(resource.EffectiveResourceId, labels["cloudshell.resource.id"]);
+        Assert.Equal(scoped, labels.ContainsKey("cloudshell.instance.id"));
+        Assert.Equal(scoped, labels.ContainsKey("cloudshell.environment.id"));
+        Assert.DoesNotContain(labels.Keys, key => key.StartsWith("com.docker.compose."));
+        Assert.Empty(platform.CreatePlan().SystemLabels);
+    }
+
     [Theory]
     [InlineData(ContainerHostKind.Docker)]
     [InlineData(ContainerHostKind.Podman)]

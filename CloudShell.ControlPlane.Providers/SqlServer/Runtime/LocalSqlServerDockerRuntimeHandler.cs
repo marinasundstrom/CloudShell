@@ -157,6 +157,8 @@ public sealed class LocalSqlServerDockerRuntimeHandler(
                 "-d",
                 "--name",
                 definition.ContainerName,
+                "--label",
+                $"{ContainerHostRuntimeLabels.Role}=backing-service",
                 "-e",
                 "ACCEPT_EULA=Y",
                 "-e",

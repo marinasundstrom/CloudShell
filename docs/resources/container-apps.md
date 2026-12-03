@@ -743,3 +743,38 @@ container name, and deployment revision before Resource Manager can implement
 that selector consistently across Logs, Traces, and Metrics. Provider-observed
 CPU, memory, restart count, uptime, and container status remain Resource
 Metrics under Management > Monitoring.
+
+
+## Container names and adoption
+
+Implicit local container-app definitions use
+`cloudshell-<environment>-<resource-name>-<identity>-replica-<ordinal>` and
+`cloudshell-<environment>-<resource-name>-<identity>-ingress`.
+The resource **name**, rather than its display name or opaque ID, supplies the
+readable part. Environment comes from the registered environment scope, explicit
+EnvironmentId, host environment, or `local` for unhosted use. An eight-character
+identity hash incorporates instance ID (when registered), runtime name scope,
+full environment ID, and immutable resource ID. Environment/name segments are
+ASCII-normalized and bounded to 20/40 characters; identity distinguishes resources with the same truncated
+name. Even a maximum-length replica ordinal fits within 100
+characters. DNS aliases retain their existing shorter convention.
+
+Before acting on implicit definitions, the bridge lists existing containers on
+the selected host. Docker/Podman use formatted container names; the Apple adapter
+uses its native `list --all --quiet` container IDs. It retains an existing readable name family by identity suffix,
+even after a resource rename, and verifies owner-resource labels. It also adopts
+legacy generated names when their replicas have matching owner labels. Explicit
+runtime definitions remain caller-owned and unchanged. Discovery failure,
+conflicting ownership, multiple name families, or orphan legacy ingress without
+owned replicas prevents mutation rather than risking duplicate workloads. An
+orphan legacy ingress can be reconciled using an explicit legacy runtime definition.
+Names are cached for the running host and rediscovered after restart; changing
+instance/environment/runtime scope deliberately changes the discovery identity
+and must be treated as an environment migration. Existing containers are not
+renamed or restarted merely for presentation.
+
+This is a provider runtime convention, not a new resource ID, API entity, Docker
+Compose project, pod, or network. Container labels describe ownership; native
+host grouping is used only when an actual provider lifecycle calls for it.
+Other providers' explicitly configured and generated backing-container names
+remain unchanged in this slice.

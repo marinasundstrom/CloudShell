@@ -112,17 +112,24 @@ public sealed class ContainerHostCommandPlatform(
 
     private IReadOnlyDictionary<string, string> CreateSystemLabels(string? resourceId)
     {
-        if (resourceId is null || environmentScope is null) return new Dictionary<string, string>();
+        if (resourceId is null) return new Dictionary<string, string>();
         var labels = new Dictionary<string, string>
         {
-            ["cloudshell.instance.id"] = environmentScope.InstanceId,
-            ["cloudshell.environment.id"] = environmentScope.EnvironmentId,
+            ["cloudshell.managed"] = "true",
             ["cloudshell.resource.id"] = resourceId
         };
-        var resource = graph?.GetSnapshotIfAvailable()?.Resources.FirstOrDefault(r => r.EffectiveResourceId == resourceId);
+        if (environmentScope is not null)
+        {
+            labels["cloudshell.instance.id"] = environmentScope.InstanceId;
+            labels["cloudshell.environment.id"] = environmentScope.EnvironmentId;
+        }
+        var resource = graph?.GetSnapshotIfAvailable()?.Resources.FirstOrDefault(r =>
+            string.Equals(r.EffectiveResourceId, resourceId, StringComparison.OrdinalIgnoreCase));
         if (resource is not null)
         {
-            labels["cloudshell.resource.name"] = resource.DisplayName ?? resource.Name;
+            labels["cloudshell.resource.name"] = resource.Name;
+            if (!string.IsNullOrWhiteSpace(resource.DisplayName))
+                labels["cloudshell.resource.display-name"] = resource.DisplayName;
             labels["cloudshell.resource.type"] = resource.TypeId.ToString();
             if (resource.Metadata?.GetValueOrDefault("resourceGroup.id") is { } group)
                 labels["cloudshell.resource.group"] = group;
@@ -380,6 +387,9 @@ public sealed partial class AppleContainerHostCommandAdapter : IContainerHostCom
 
     public IReadOnlyList<string> AdaptArguments(IReadOnlyList<string> arguments)
     {
+        if (arguments.SequenceEqual(new[] { "ps", "-a", "--format", "{{.Names}}" }))
+            return ["list", "--all", "--quiet"];
+
         if (IsDockerInspect(arguments))
         {
             return ["inspect", arguments[^1]];

@@ -113,13 +113,40 @@ metadata, through the common Docker/Podman/Apple container adapter boundary.
 Existing runtime owner labels continue to drive ownership checks. Custom runtimes
 that bypass this boundary must implement equivalent metadata themselves.
 
+Container discovery labels are descriptive metadata, not host-native groups or
+security boundaries. Every resource-targeted creation command carries
+`cloudshell.managed=true` and `cloudshell.resource.id`, even if no environment
+scope was registered. `cloudshell.resource.name` is the addressable resource name;
+`cloudshell.resource.display-name` is a separate optional presentation label.
+The resource type and optional `cloudshell.resource.group` come from the graph.
+Container app replicas additionally carry `cloudshell.container.role=replica`
+and a one-based `cloudshell.container.replica`; their ingress carries role
+`ingress`. SQL Server, RabbitMQ, and built-in web-service backing containers
+carry role `backing-service`. Providers must explicitly identify roles rather
+than deriving them from container names. Unknown/custom roles are not guessed.
+
+For Docker CLI discovery:
+
+```sh
+docker ps -a --filter label=cloudshell.managed=true
+docker ps -a --filter label=cloudshell.instance.id=team-host --filter label=cloudshell.environment.id=production
+docker ps -a --filter label=cloudshell.resource.name=orders
+docker ps -a --filter label=cloudshell.container.role=ingress
+docker inspect --format '{{json .Config.Labels}}' CONTAINER
+```
+
+Labels appear on newly created containers; existing containers keep their original
+metadata until normal recreation. CloudShell does not restart workloads merely
+to update discovery metadata. Native grouping can be used by a provider when it
+has real lifecycle meaning, but is not required for a container-host adapter.
+
 Native Compose projects or Podman pods are not fabricated for visual grouping.
 Use instance plus environment as the primary discovery scope and resource group
-as secondary metadata. Existing container names are deliberately preserved:
-changing names without ownership discovery can leave old workloads behind or
-start duplicates. A future naming migration must discover and adopt legacy
-workloads before switching generated names; labels alone do not provide safe
-cross-host reconciliation. User tags are not automatically copied to container
+as secondary metadata. Implicit container apps now generate readable names as described in
+[Container apps](resources/container-apps.md#container-names-and-adoption). They
+discover and adopt existing name families before lifecycle operations, preserving
+existing names. Other providers retain their current names; their migration remains
+separate. Labels alone do not provide safe cross-host reconciliation. User tags are not automatically copied to container
 labels, and editing tags does not recreate running containers.
 
 ## Shared tag colors

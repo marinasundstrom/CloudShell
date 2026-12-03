@@ -56,6 +56,7 @@ public sealed class ResourceWebAppContainerRuntimeTests
                 diagnostics,
                 diagnostic => diagnostic.Code == "configuration.store.serviceNotReady");
             var specification = Assert.IsType<ContainerHostContainerSpec>(containerHost.Container);
+            Assert.Equal("backing-service", specification.Labels?[ContainerHostRuntimeLabels.Role]);
             Assert.Equal("cloudshell/configuration-store:test", specification.Image);
             Assert.Equal(
                 "cloudshell-configuration-store-configuration-store-settings",

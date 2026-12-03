@@ -42,6 +42,8 @@ public interface IContainerHostRuntime
 public static class ContainerHostRuntimeLabels
 {
     public const string OwnerResourceId = "cloudshell.owner-resource-id";
+    public const string Role = "cloudshell.container.role";
+    public const string Replica = "cloudshell.container.replica";
 }
 
 public sealed record ContainerHostRuntimeHandle(

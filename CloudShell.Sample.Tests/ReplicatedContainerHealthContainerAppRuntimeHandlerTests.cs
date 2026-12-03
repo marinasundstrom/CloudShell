@@ -297,11 +297,12 @@ public sealed class ReplicatedContainerHealthContainerAppRuntimeHandlerTests
             resource,
             ContainerApplicationResourceTypeProvider.Operations.Start);
 
-        var definition = LocalDockerContainerApplicationRuntimeDefinition.CreateDefault(resource.EffectiveResourceId);
+        Assert.True(bridge.TryResolveDefinition(resource, out var definition));
         Assert.Empty(diagnostics);
         Assert.DoesNotContain(commandRunner.Commands, command => command.FileName == "dotnet");
         Assert.Collection(
             commandRunner.Commands,
+            command => Assert.Equal(new[] { "ps", "-a", "--format", "{{.Names}}" }, command.Arguments),
             command => AssertDockerRemove(command, LocalDockerContainerApplicationRuntimeConventions.CreateIngressContainerName(definition)),
             command => AssertDockerRemove(command, LocalDockerContainerApplicationRuntimeConventions.CreateReplicaContainerName(definition, 1)),
             AssertDockerNetworkCreate,
@@ -311,6 +312,8 @@ public sealed class ReplicatedContainerHealthContainerAppRuntimeHandlerTests
                 Assert.Equal("run", command.Arguments[0]);
                 Assert.Contains(LocalDockerContainerApplicationRuntimeConventions.CreateReplicaContainerName(definition, 1), command.Arguments);
                 Assert.Contains("redis:7.2-alpine", command.Arguments);
+                Assert.Contains("cloudshell.container.role=replica", command.Arguments);
+                Assert.Contains("cloudshell.container.replica=1", command.Arguments);
             });
     }
 
@@ -367,8 +370,10 @@ public sealed class ReplicatedContainerHealthContainerAppRuntimeHandlerTests
             ContainerApplicationResourceTypeProvider.Operations.Start);
 
         Assert.Empty(diagnostics);
+        Assert.True(bridge.TryResolveDefinition(resource, out var definition));
         Assert.Collection(
             commandRunner.Commands,
+            command => Assert.Equal("ps", command.Arguments[0]),
             command =>
             {
                 Assert.Equal("dotnet", command.FileName);
@@ -379,14 +384,14 @@ public sealed class ReplicatedContainerHealthContainerAppRuntimeHandlerTests
                 Assert.Contains("-p:ContainerRepository=cloudshell-application-api", command.Arguments);
                 Assert.Contains("-p:ContainerImageTag=20260622.2", command.Arguments);
             },
-            command => AssertDockerRemove(command, "cloudshell-application-container-app-api-ingress"),
-            command => AssertDockerRemove(command, "cloudshell-application-container-app-api-replica-1"),
+            command => AssertDockerRemove(command, definition.IngressContainerName),
+            command => AssertDockerRemove(command, definition.ReplicaContainerNamePrefix + "1"),
             AssertDockerNetworkCreate,
             command =>
             {
                 Assert.Equal("docker", command.FileName);
                 Assert.Equal("run", command.Arguments[0]);
-                Assert.Contains("cloudshell-application-container-app-api-replica-1", command.Arguments);
+                Assert.Contains(definition.ReplicaContainerNamePrefix + "1", command.Arguments);
             });
     }
 
@@ -413,12 +418,12 @@ public sealed class ReplicatedContainerHealthContainerAppRuntimeHandlerTests
 
         Assert.Empty(diagnostics);
         Assert.True(commandRunner.Commands.Count >= 2);
-        Assert.Equal("mvn", commandRunner.Commands[0].FileName);
-        Assert.Equal(["clean", "package", "-DskipTests"], commandRunner.Commands[0].Arguments);
-        Assert.Equal("src/api", commandRunner.Commands[0].WorkingDirectory);
-        Assert.Equal("docker", commandRunner.Commands[1].FileName);
-        Assert.Equal("build", commandRunner.Commands[1].Arguments[0]);
-        Assert.Contains("src/api", commandRunner.Commands[1].Arguments);
+        Assert.Equal("mvn", commandRunner.Commands[1].FileName);
+        Assert.Equal(["clean", "package", "-DskipTests"], commandRunner.Commands[1].Arguments);
+        Assert.Equal("src/api", commandRunner.Commands[1].WorkingDirectory);
+        Assert.Equal("docker", commandRunner.Commands[2].FileName);
+        Assert.Equal("build", commandRunner.Commands[2].Arguments[0]);
+        Assert.Contains("src/api", commandRunner.Commands[2].Arguments);
     }
 
     [Fact]
@@ -444,8 +449,7 @@ public sealed class ReplicatedContainerHealthContainerAppRuntimeHandlerTests
             firstDefinition.IngressConfigurationDirectory,
             secondDefinition.IngressConfigurationDirectory);
         Assert.Equal(firstDefinition.ReplicaResourceIdPrefix, secondDefinition.ReplicaResourceIdPrefix);
-        Assert.StartsWith("cloudshell-rt-", firstDefinition.IngressContainerName);
-        Assert.Contains("signalr-api", firstDefinition.IngressContainerName);
+        Assert.StartsWith("cloudshell-local-api-", firstDefinition.IngressContainerName);
         Assert.True(
             LocalDockerContainerApplicationRuntimeConventions
                 .CreateReplicaNetworkAlias(firstDefinition, 1)
@@ -1552,6 +1556,73 @@ public sealed class ReplicatedContainerHealthContainerAppRuntimeHandlerTests
         Assert.Equal("api", workload.Name);
     }
 
+    [Fact]
+    public void ReadableNamesKeepResourceEnvironmentAndReplicaWithinHostLimits()
+    {
+        var first = LocalDockerContainerApplicationRuntimeDefinition.CreateNamed("opaque-id-1", "Orders API", "Production", nameScope: "tenant-a");
+        var second = LocalDockerContainerApplicationRuntimeDefinition.CreateNamed("opaque-id-2", "Orders API", "Production", nameScope: "tenant-a");
+        var replica = LocalDockerContainerApplicationRuntimeConventions.CreateReplicaContainerName(first, 3);
+        Assert.StartsWith("cloudshell-production-orders-api-", replica);
+        Assert.EndsWith("-replica-3", replica);
+        Assert.NotEqual(first.ReplicaContainerNamePrefix, second.ReplicaContainerNamePrefix);
+        Assert.Equal(first.ReplicaContainerNamePrefix, LocalDockerContainerApplicationRuntimeDefinition.CreateNamed("opaque-id-1", "Orders API", "Production", nameScope: "tenant-a").ReplicaContainerNamePrefix);
+        var longName = LocalDockerContainerApplicationRuntimeDefinition.CreateNamed("id", new string('x', 200), new string('e', 200));
+        Assert.True(LocalDockerContainerApplicationRuntimeConventions.CreateReplicaContainerName(longName, int.MaxValue).Length <= 100);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ImplicitNamingAdoptsOwnedLegacyContainersAndRejectsConflictingOwnership(bool owned)
+    {
+        var resource = await CreateGraphAppResourceAsync(name: "orders", resourceId: "application.container-app:orders", replicas: 1);
+        var legacy = LocalDockerContainerApplicationRuntimeDefinition.CreateDefault(resource.EffectiveResourceId);
+        var runner = new RecordingCommandRunner();
+        runner.Enqueue(new(0, legacy.ReplicaContainerNamePrefix + "1", ""));
+        runner.Enqueue(new(0, owned ? resource.EffectiveResourceId : "another-resource", ""));
+        var bridge = CreateRuntimeBridge(runner, CreateConfiguration(replicaCleanupLimit: 1), options: new());
+        var result = await bridge.ExecuteLifecycleAsync(resource, ContainerApplicationResourceTypeProvider.Operations.Stop);
+        if (owned)
+        {
+            Assert.Empty(result);
+            Assert.True(bridge.TryResolveDefinition(resource, out var adopted));
+            Assert.Equal(legacy.ReplicaContainerNamePrefix, adopted.ReplicaContainerNamePrefix);
+            Assert.Contains(runner.Commands, command => command.Arguments.SequenceEqual(new[] { "rm", "-f", legacy.ReplicaContainerNamePrefix + "1" }));
+        }
+        else
+        {
+            Assert.NotEmpty(result);
+            Assert.DoesNotContain(runner.Commands, command => command.Arguments[0] == "rm" || command.Arguments[0] == "run");
+        }
+    }
+
+    [Fact]
+    public async Task NamingDiscoveryFailureDoesNotCreateOrDeleteWorkloads()
+    {
+        var runner = new RecordingCommandRunner();
+        runner.Enqueue(new(1, "", "Docker unavailable"));
+        var bridge = CreateRuntimeBridge(runner, CreateConfiguration(), options: new());
+        var resource = await CreateGraphAppResourceAsync();
+        var result = await bridge.ExecuteLifecycleAsync(resource, ContainerApplicationResourceTypeProvider.Operations.Start);
+        Assert.NotEmpty(result);
+        Assert.Single(runner.Commands);
+        Assert.Equal("ps", runner.Commands[0].Arguments[0]);
+    }
+
+    [Fact]
+    public async Task NamingDiscoveryPreservesExistingNamesAfterResourceRename()
+    {
+        var resource = await CreateGraphAppResourceAsync(name: "new-name");
+        var previous = LocalDockerContainerApplicationRuntimeDefinition.CreateNamed(resource.EffectiveResourceId, "old-name", "local");
+        var runner = new RecordingCommandRunner();
+        runner.Enqueue(new(0, previous.ReplicaContainerNamePrefix + "1", ""));
+        runner.Enqueue(new(0, resource.EffectiveResourceId, ""));
+        var bridge = CreateRuntimeBridge(runner, CreateConfiguration(replicaCleanupLimit: 1), options: new());
+        Assert.Empty(await bridge.ExecuteLifecycleAsync(resource, ContainerApplicationResourceTypeProvider.Operations.Stop));
+        Assert.True(bridge.TryResolveDefinition(resource, out var adopted));
+        Assert.Equal(previous.ReplicaContainerNamePrefix, adopted.ReplicaContainerNamePrefix);
+    }
+
     private static async Task<GraphResource> CreateGraphAppResourceAsync(
         string name = "api",
         string resourceId = "application.container-app:api",
@@ -2060,6 +2131,7 @@ public sealed class ReplicatedContainerHealthContainerAppRuntimeHandlerTests
             $"127.0.0.1:{endpointPort.ToString(CultureInfo.InvariantCulture)}:{endpointPort.ToString(CultureInfo.InvariantCulture)}/tcp",
             command.Arguments);
         Assert.Contains("traefik:v3.0", command.Arguments);
+        Assert.Contains("cloudshell.container.role=ingress", command.Arguments);
         Assert.Contains("--providers.file.directory=/etc/traefik/dynamic", command.Arguments);
         Assert.Contains("--providers.file.watch=true", command.Arguments);
         Assert.Contains(

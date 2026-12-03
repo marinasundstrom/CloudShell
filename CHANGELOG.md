@@ -10,6 +10,15 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Improved container discovery metadata across the shared host command adapter:
+  resource-targeted containers carry `cloudshell.managed=true`, stable resource
+  names are separate from display names, and container-app replicas/ingress and
+  built-in backing services report their runtime roles. No native host groups are fabricated.
+- Implicit container apps now use environment/resource-readable replica and ingress
+  names with a stable identity suffix. Name discovery adopts owned legacy containers
+  and existing readable names after a resource rename; failed discovery or conflicting
+  ownership blocks mutation. Explicit runtime names are preserved.
+
 - Added display-safe field summaries to unsaved-change confirmation. Deployment,
   scaling, routing, and default container-host settings now compare actual draft
   values against their saved baseline, so reverting changes clears the warning.

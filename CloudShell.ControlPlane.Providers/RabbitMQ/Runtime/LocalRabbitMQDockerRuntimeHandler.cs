@@ -165,6 +165,8 @@ public sealed class LocalRabbitMQDockerRuntimeHandler(
             "-d",
             "--name",
             definition.ContainerName,
+            "--label",
+            $"{ContainerHostRuntimeLabels.Role}=backing-service",
         };
 
         if (startup.Credentials is { } credentials)
