@@ -250,3 +250,10 @@ available in a separate expandable estimates section, with a description of
 their assumptions and limits. They must not be appended as if they were observed
 data. The shared sparkline uses non-scaling strokes so wide panels do not make
 lines thicker.
+
+Usage category summaries select a primary signal and aggregate only matching
+metric names and units across resources. Percentage signals are averaged, not
+summed. Each card identifies its signal and aggregation so unrelated memory,
+network, or storage measurements are not presented as a single total. Sample
+sums remain available in detailed statistics; trend cards show latest and
+average values instead of implying accumulated consumption.

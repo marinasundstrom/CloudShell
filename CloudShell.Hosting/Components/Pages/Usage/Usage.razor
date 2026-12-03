@@ -180,7 +180,6 @@ else
                                                                  AriaLabel="@L["{0} usage trend for {1}", panel.DisplayName, panel.ResourceLabel].Value" />
                                             <div class="usage-panel-stats">
                                                 <span>@L["Latest {0}", FormatUsageValue(panel.LatestValue, panel.Unit)]</span>
-                                                <span>@L["Total {0}", FormatUsageValue(panel.Sum, panel.Unit)]</span>
                                                 <span>@L["Average {0}", FormatUsageValue(panel.Average, panel.Unit)]</span>
                                             </div>
                                             <details class="usage-projection">
@@ -220,7 +219,7 @@ else
                                         <th scope="col">@L["Resource"]</th>
                                         <th scope="col">@L["Usage metric"]</th>
                                         <th scope="col">@L["Latest"]</th>
-                                        <th scope="col">@L["Sum"]</th>
+                                        <th scope="col">@L["Sample sum"]</th>
                                         <th scope="col">@L["Average"]</th>
                                         <th scope="col">@L["Samples"]</th>
                                         <th scope="col">@L["Window"]</th>
@@ -558,12 +557,20 @@ else
             .OrderBy(panel => panel.CategoryRank)
             .ThenBy(panel => panel.DisplayName, StringComparer.OrdinalIgnoreCase)
             .First();
-        var value = ShouldAggregateLatest(category, primary.Unit)
-            ? FormatUsageValue(matching.Sum(panel => panel.LatestValue), primary.Unit)
-            : FormatUsageValue(matching.Average(panel => panel.LatestValue), primary.Unit);
-        var summary = matching.Length == 1
-            ? primary.ResourceLabel
-            : L["{0} series observed", matching.Length].Value;
+        // A category can contain different measurements and units. Only combine
+        // the same signal across resources, never e.g. memory bytes and percent.
+        var comparable = matching
+            .Where(panel => string.Equals(panel.Name, primary.Name, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(panel.Unit, primary.Unit, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        var aggregate = ShouldAggregateLatest(category, primary.Unit);
+        var value = aggregate
+            ? FormatUsageValue(comparable.Sum(panel => panel.LatestValue), primary.Unit)
+            : FormatUsageValue(comparable.Average(panel => panel.LatestValue), primary.Unit);
+        var summary = comparable.Length == 1
+            ? $"{primary.DisplayName} · {primary.ResourceLabel}"
+            : L[aggregate ? "{0} · total across {1} series" : "{0} · average across {1} series",
+                primary.DisplayName, comparable.Length].Value;
         cards.Add(new UsageSummaryCard(title, value, summary));
     }
 
@@ -758,9 +765,11 @@ else
     }
 
     private static bool ShouldAggregateLatest(UsageMetricCategory category, string? unit) =>
-        category is UsageMetricCategory.Memory or UsageMetricCategory.Network or UsageMetricCategory.Process or UsageMetricCategory.Storage ||
-        string.Equals(unit, "bytes", StringComparison.OrdinalIgnoreCase) ||
-        string.Equals(unit, "count", StringComparison.OrdinalIgnoreCase);
+        !string.Equals(unit, "%", StringComparison.OrdinalIgnoreCase) &&
+        !string.Equals(unit, "percent", StringComparison.OrdinalIgnoreCase) &&
+        (category is UsageMetricCategory.Memory or UsageMetricCategory.Network or UsageMetricCategory.Process or UsageMetricCategory.Storage ||
+         string.Equals(unit, "bytes", StringComparison.OrdinalIgnoreCase) ||
+         string.Equals(unit, "count", StringComparison.OrdinalIgnoreCase));
 
     private static string FormatWindow(DateTimeOffset first, DateTimeOffset last)
     {

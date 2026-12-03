@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Usage summaries no longer mix unrelated metrics or units, and percentage
+  signals are averaged rather than summed. Cards identify the summarized signal;
+  sample sums remain in detailed statistics instead of trend-card totals.
+
 - Usage charts now show observations only; linear estimates are separately
   expandable and explain their limitations. Shared sparklines keep consistent
   line thickness at different panel widths.
