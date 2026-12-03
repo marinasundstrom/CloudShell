@@ -13,6 +13,9 @@ public sealed class JavaScriptAppResourceDefinitionBuilder(string name) :
     private readonly List<VolumeMountDefinition> _volumeMounts = [];
     private readonly List<ResourceHealthCheckDefinition> _healthChecks = [];
 
+    public JavaScriptAppResourceDefinitionBuilder WithBuildScript(string value) =>
+        SetScalarAttribute(ApplicationDevelopmentBuild.BuildScript, value);
+
     public JavaScriptAppResourceDefinitionBuilder WithProjectPath(string projectPath) =>
         SetScalarAttribute(JavaScriptAppResourceTypeProvider.Attributes.ProjectPath, projectPath);
 

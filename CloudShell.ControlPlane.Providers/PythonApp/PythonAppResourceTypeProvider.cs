@@ -41,6 +41,7 @@ public sealed class PythonAppResourceTypeProvider :
         Attributes: new Dictionary<ResourceAttributeId, ResourceAttributeDefinition>
         {
             [EndpointDiscovery.References] = EndpointDiscovery.AttributeDefinition,
+            [ApplicationDevelopmentBuild.BuildModule] = new(ValueType: ResourceAttributeValueType.String),
             [Attributes.ProjectPath] = new(
                 Path: "project.path",
                 ValueType: ResourceAttributeValueType.String),
@@ -89,6 +90,8 @@ public sealed class PythonAppResourceTypeProvider :
         ],
         Operations:
         [
+            new(ApplicationDevelopmentBuild.Rebuild),
+            new(ApplicationDevelopmentBuild.RebuildAndRestart),
             new(Operations.Start),
             new(Operations.Stop),
             new(Operations.Restart)

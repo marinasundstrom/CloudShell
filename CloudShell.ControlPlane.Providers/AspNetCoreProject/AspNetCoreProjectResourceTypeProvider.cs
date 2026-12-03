@@ -84,6 +84,8 @@ public sealed class AspNetCoreProjectResourceTypeProvider(
         ],
         Operations:
         [
+            new(ApplicationDevelopmentBuild.Rebuild),
+            new(ApplicationDevelopmentBuild.RebuildAndRestart),
             new(Operations.Start),
             new(Operations.Stop),
             new(Operations.Restart)

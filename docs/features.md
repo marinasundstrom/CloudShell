@@ -123,3 +123,5 @@ Use these terms when summarizing feature and proposal state:
 
 - [Development tunnels](resources/development-tunnels.md): temporary public endpoint
   exposure, provider runtime, launcher authoring, and explicit discovery selection.
+
+- [Application development loop](resources/application-development-loop.md): contextual tunnel setup, Rebuild, and Rebuild and restart.

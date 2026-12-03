@@ -25,6 +25,7 @@ public static class PythonAppResourceTypeServiceCollectionExtensions
 
         services.AddNetworkingEndpointGraphShapes();
         services.AddProviderExecutionDispatcher();
+        services.AddApplicationDevelopmentOperations();
 
         if (!services.Any(descriptor =>
                 descriptor.ServiceType == typeof(ResourceClassDefinition) &&

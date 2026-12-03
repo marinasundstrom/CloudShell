@@ -270,6 +270,8 @@ public static class ResourceModelResourceManagerMapper
     private static ResourceAction ToResourceManagerAction(ResourceOperationResolution operation) =>
         operation.Id.ToString() switch
         {
+            ResourceActionIds.Rebuild => ResourceAction.Rebuild,
+            ResourceActionIds.RebuildAndRestart => ResourceAction.RebuildAndRestart,
             ResourceActionIds.Start => ResourceAction.Start,
             ResourceActionIds.Stop => ResourceAction.Stop,
             ResourceActionIds.Pause => ResourceAction.Pause,

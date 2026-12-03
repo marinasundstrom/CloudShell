@@ -56,6 +56,7 @@ public sealed class JavaAppProcessRuntimeController(
     IEnumerable<IJavaAppRuntimeEnvironmentProvider>? environmentProviders = null,
     IOptions<ProcessRuntimeSupervisionOptions>? supervisionOptions = null) :
     IJavaAppRuntimeController,
+    IApplicationDevelopmentRuntime,
     IJavaAppRuntimeOutputReader,
     IJavaAppRuntimeMonitor,
     IDisposable,
@@ -126,6 +127,25 @@ public sealed class JavaAppProcessRuntimeController(
         }
     }
 
+    public bool CanBuild(Resource resource) => ApplicationDevelopmentBuild.CanBuild(resource);
+
+    public ValueTask<IReadOnlyList<ResourceDefinitionDiagnostic>> RebuildAsync(Resource resource, bool restart, CancellationToken cancellationToken)
+    {
+        var built = false;
+        return Supervision.ExecuteAsync(resource.EffectiveResourceId, restart ? "restart" : "rebuild", async token =>
+        {
+            if (!built)
+            {
+                var output = _output.GetOrAdd(resource.EffectiveResourceId, _ => new BoundedRuntimeOutputBuffer());
+                var diagnostics = await ApplicationDevelopmentBuild.BuildAsync(resource,
+                    (line, severity) => AppendOutput(output, line, "build", severity), token);
+                if (!restart || diagnostics.Any(d => d.Severity == ResourceDefinitionDiagnosticSeverity.Error)) return diagnostics;
+                built = true;
+            }
+            return await StartAsync(resource, token, skipBuild: true);
+        }, cancellationToken);
+    }
+
     public ValueTask<IReadOnlyList<ResourceDefinitionDiagnostic>> ExecuteAsync(
         Resource resource, ResourceOperationId operationId, CancellationToken cancellationToken = default) =>
         Supervision.ExecuteAsync(resource.EffectiveResourceId, operationId,
@@ -137,7 +157,8 @@ public sealed class JavaAppProcessRuntimeController(
 
     private async ValueTask<IReadOnlyList<ResourceDefinitionDiagnostic>> StartAsync(
         Resource resource,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool skipBuild = false)
     {
         if (_processes.TryGetValue(resource.EffectiveResourceId, out var current) &&
             !current.HasExited)
@@ -189,9 +210,9 @@ public sealed class JavaAppProcessRuntimeController(
         var output = _output.GetOrAdd(
             resource.EffectiveResourceId,
             _ => new BoundedRuntimeOutputBuffer());
-        output.Clear();
+        if (!skipBuild) output.Clear();
 
-        var buildDiagnostics = await BuildProjectAsync(
+        IReadOnlyList<ResourceDefinitionDiagnostic> buildDiagnostics = skipBuild ? [] : await BuildProjectAsync(
             resource,
             fullProjectPath,
             output,

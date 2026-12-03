@@ -25,6 +25,7 @@ public static class AspNetCoreProjectResourceTypeServiceCollectionExtensions
 
         services.AddNetworkingEndpointGraphShapes();
         services.AddProviderExecutionDispatcher();
+        services.AddApplicationDevelopmentOperations();
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IResourceAttributeValueShapeProvider, AspNetCoreProjectShapeProvider>());
 

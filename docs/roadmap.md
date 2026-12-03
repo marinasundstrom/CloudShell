@@ -1684,3 +1684,11 @@ The current task queue and milestone scope stay in this roadmap. Completed
 durable decisions stay in [ADR](../ADR.md). Landed changes and verification
 expectations stay in [Changelog](../CHANGELOG.md).
 Proposal statuses stay in [docs/proposals](proposals/).
+
+### Application development-loop guides
+
+Documented contextual tunnel setup and source rebuild actions in
+[Application development loop](resources/application-development-loop.md). Follow up
+with a worked guide covering edit/build/restart, build-failure recovery, direct
+tunnel setup, access choices, and host shutdown, with UI screenshots and live
+provider verification.

@@ -55,13 +55,14 @@ public enum AspNetCoreProjectRuntimeStatus
 
 public sealed class AspNetCoreProjectProcessRuntimeController :
     IAspNetCoreProjectRuntimeController,
+    IApplicationDevelopmentRuntime,
     IAspNetCoreProjectRuntimeOutputReader,
     IAspNetCoreProjectRuntimeMonitor,
     IDisposable,
     IAsyncDisposable
 {
     private readonly IOptions<ProcessRuntimeSupervisionOptions>? _supervisionOptions;
-    private static readonly SemaphoreSlim BuildLock = new(1, 1);
+    private static readonly SemaphoreSlim BuildLock = ApplicationDevelopmentBuild.DotNetBuildLock;
 
     private readonly ConcurrentDictionary<string, Process> _processes = new(
         StringComparer.OrdinalIgnoreCase);
@@ -151,6 +152,25 @@ public sealed class AspNetCoreProjectProcessRuntimeController :
         }
     }
 
+    public bool CanBuild(Resource resource) => ApplicationDevelopmentBuild.CanBuild(resource);
+
+    public ValueTask<IReadOnlyList<ResourceDefinitionDiagnostic>> RebuildAsync(Resource resource, bool restart, CancellationToken cancellationToken)
+    {
+        var built = false;
+        return Supervision.ExecuteAsync(resource.EffectiveResourceId, restart ? "restart" : "rebuild", async token =>
+        {
+            if (!built)
+            {
+                var output = _output.GetOrAdd(resource.EffectiveResourceId, _ => new BoundedRuntimeOutputBuffer());
+                var diagnostics = await ApplicationDevelopmentBuild.BuildAsync(resource,
+                    (line, severity) => AppendOutput(output, line, "build", severity), token);
+                if (!restart || diagnostics.Any(d => d.Severity == ResourceDefinitionDiagnosticSeverity.Error)) return diagnostics;
+                built = true;
+            }
+            return await StartAsync(resource, token, skipBuild: true);
+        }, cancellationToken);
+    }
+
     public ValueTask<IReadOnlyList<ResourceDefinitionDiagnostic>> ExecuteAsync(
         Resource resource, ResourceOperationId operationId, CancellationToken cancellationToken = default) =>
         Supervision.ExecuteAsync(resource.EffectiveResourceId, operationId,
@@ -162,7 +182,8 @@ public sealed class AspNetCoreProjectProcessRuntimeController :
 
     private async ValueTask<IReadOnlyList<ResourceDefinitionDiagnostic>> StartAsync(
         Resource resource,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool skipBuild = false)
     {
         if (_processes.TryGetValue(resource.EffectiveResourceId, out var current) &&
             !current.HasExited)
@@ -210,9 +231,9 @@ public sealed class AspNetCoreProjectProcessRuntimeController :
         var output = _output.GetOrAdd(
             resource.EffectiveResourceId,
             _ => new BoundedRuntimeOutputBuffer());
-        output.Clear();
+        if (!skipBuild) output.Clear();
 
-        if (!GetBoolean(
+        if (!skipBuild && !GetBoolean(
                 resource,
                 AspNetCoreProjectResourceTypeProvider.Attributes.HotReload,
                 defaultValue: true))

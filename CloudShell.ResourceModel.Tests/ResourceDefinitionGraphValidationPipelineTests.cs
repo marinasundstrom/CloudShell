@@ -266,7 +266,9 @@ public sealed class ResourceDefinitionGraphValidationPipelineTests
                 [
                     new AspNetCoreProjectStartOperationProvider(),
                     new AspNetCoreProjectStopOperationProvider(),
-                    new AspNetCoreProjectRestartOperationProvider()
+                    new AspNetCoreProjectRestartOperationProvider(),
+                    new ApplicationRebuildOperationProvider(),
+                    new ApplicationRebuildAndRestartOperationProvider()
                 ]),
             [new AspNetCoreProjectReferenceGraphValidator()]);
 

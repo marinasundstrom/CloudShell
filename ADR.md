@@ -11,6 +11,17 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-03
 
+### ADR-20261203-005: Keep application development shortcuts contextual and provider-owned
+
+Application endpoint views offer tunnel configuration only for endpoints without
+visible configured tunnel mappings, carrying the target into template creation and
+optional activation. This is a UI authoring shortcut, not a lifecycle operation.
+Rebuild and rebuild-and-restart are domain operations backed by provider execution,
+with lifecycle permissions and shared process serialization. Rebuild does not
+restart; rebuild-and-restart stops, builds, and starts only on success. Providers
+without source-build support must report these operations unavailable. Current
+contracts and guide follow-ups live in the application development-loop specification.
+
 ### ADR-20261203-004: Make remote shell exposure explicit and access independent of URL lifetime
 
 Development exposure configuration has independent URL lifetime, activation, and
