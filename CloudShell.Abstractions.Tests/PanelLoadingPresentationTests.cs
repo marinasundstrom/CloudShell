@@ -2,6 +2,7 @@ using System.Reflection;
 using CloudShell.Abstractions.Authorization;
 using CloudShell.Abstractions.ControlPlane;
 using CloudShell.Hosting.Components.Layout;
+using CloudShell.Hosting.Components.Operations;
 using CloudShell.Hosting.Components.Pages.Observability;
 using CoreShell;
 using Microsoft.AspNetCore.Components;
@@ -16,6 +17,18 @@ namespace CloudShell.Abstractions.Tests;
 
 public sealed class PanelLoadingPresentationTests
 {
+    [Fact]
+    public async Task DashboardWidgetPrerenderDoesNotStartItsDataComponent()
+    {
+        await Render(async renderer =>
+        {
+            var rendered = await renderer.RenderComponentAsync<DashboardWidgetContent>(
+                ParameterView.FromDictionary(new Dictionary<string, object?> { ["ContentType"] = typeof(BrokenContent) }));
+            Assert.Contains("Loading widget", rendered.ToHtmlString());
+            Assert.DoesNotContain("could not be displayed", rendered.ToHtmlString());
+        });
+    }
+
     [Fact]
     public async Task TelemetryPrerenderShowsNavigationAndLocalIndicatorsWithoutFetchingData()
     {

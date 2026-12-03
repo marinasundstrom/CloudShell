@@ -1,0 +1,24 @@
+@inject IStringLocalizer<SharedResource> L
+
+<PanelErrorBoundary>
+    @if (Activated)
+    {
+        <DynamicComponent Type="ContentType" />
+    }
+    else
+    {
+        <PanelLoadingIndicator Label="@L["Loading widget…"].Value" />
+    }
+</PanelErrorBoundary>
+
+@code {
+    [Parameter, EditorRequired] public Type ContentType { get; set; } = default!;
+    private bool Activated;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!firstRender) return;
+        Activated = true;
+        StateHasChanged();
+    }
+}

@@ -10,6 +10,11 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Dashboard widget content activates after the dashboard structure renders, with
+  a per-widget loading placeholder and retryable rendering boundary. Logs, traces,
+  and activity widgets retain their entries during refresh and offer local retry
+  when their data source fails.
+
 - Telemetry renders navigation and panel structure before fetching data, with
   reusable Fluent loading indicators. Shared panels now isolate descendant
   rendering failures behind a local, sanitized retry boundary.

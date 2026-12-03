@@ -4,8 +4,13 @@
 @inject ILogManager Logs
 @inject ICloudShellAuthorizationService Authorization
 @inject IStringLocalizer<SharedResource> L
-@if (Message is not null) { <p>@L[Message]</p> }
-else
+@if (IsLoading) { <PanelLoadingIndicator Label="@L[HasLoaded ? "Refreshing…" : "Loading…"].Value" /> }
+@if (Message is not null)
+{
+    <p role="alert">@L[Message]</p>
+    @if (Failed) { <FluentButton OnClick="LoadAsync" Disabled="IsLoading">@L["Retry"]</FluentButton> }
+}
+@if (HasLoaded)
 {
     <div class="signal-preview">
         @foreach (var item in Items)
@@ -21,15 +26,24 @@ else if (Context.ResourceId is not null) { <FluentAnchor Href="@OperationsNaviga
     private List<(DateTimeOffset Time, string Text)> Items = [];
     private CancellationTokenSource? Request;
     private string? Message;
-    protected override async Task OnParametersSetAsync()
+    private bool IsLoading;
+    private bool HasLoaded;
+    private bool Failed;
+    private (string? ResourceId, string Kind)? LoadedScope;
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
     {
         Request?.Cancel(); Request?.Dispose();
         var request = Request = new CancellationTokenSource();
-        Items = [];
-        Message = "Loading…";
+        var scope = (Context.ResourceId, Kind);
+        if (LoadedScope != scope) { Items = []; HasLoaded = false; LoadedScope = scope; }
+        IsLoading = true;
+        Failed = false;
+        Message = null;
         try
         {
-            if (Kind == "logs" && !Authorization.CanReadLogs() || Kind == "traces" && !Authorization.CanReadTraces()) { Message = "Access denied"; return; }
+            if (Kind == "logs" && !Authorization.CanReadLogs() || Kind == "traces" && !Authorization.CanReadTraces()) { Items = []; HasLoaded = false; Message = "Access denied"; return; }
             List<(DateTimeOffset, string)> items;
             if (Kind == "traces")
             {
@@ -49,10 +63,18 @@ else if (Context.ResourceId is not null) { <FluentAnchor Href="@OperationsNaviga
                 items = events.Where(e => Context.Resources.Any(r => r.Id == e.ResourceId)).Select(e => (e.Timestamp, e.Message)).ToList();
             }
             if (request.IsCancellationRequested) return;
-            Items = items; Message = null;
+            Items = items; HasLoaded = true; Message = null;
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
-        catch (Exception) { if (!request.IsCancellationRequested) Message = "This signal is unavailable. Try its full view for details."; }
+        catch (Exception)
+        {
+            if (!request.IsCancellationRequested)
+            {
+                Failed = true;
+                Message = "This signal could not be loaded. Previous entries may be out of date.";
+            }
+        }
+        finally { if (ReferenceEquals(Request, request)) IsLoading = false; }
     }
     public void Dispose() { Request?.Cancel(); Request?.Dispose(); }
 }

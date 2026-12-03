@@ -68,10 +68,7 @@ else
                 }
                 else
                 {
-                    <ErrorBoundary @key="(Context.ResourceId, id)">
-                        <ChildContent><DynamicComponent Type="section.ContentType" /></ChildContent>
-                        <ErrorContent><p role="alert">@L["This widget could not be loaded. Other widgets remain available."]</p></ErrorContent>
-                    </ErrorBoundary>
+                    <DashboardWidgetContent @key="(Context.ResourceId, id)" ContentType="section.ContentType" />
                 }
             </section>
         }

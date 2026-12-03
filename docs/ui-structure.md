@@ -218,3 +218,14 @@ previous results during refresh where they remain useful. Do not start remote
 work in prerender when it would delay the shell; start after interactive render
 or use streaming when server rendering is required. Error boundaries complement
 request handling; they are not a replacement for it.
+
+Dashboard contributions are activated by `DashboardWidgetContent` after their
+card headers and layout have rendered. Each widget has its own rendering boundary
+and retry action, so slow or failing descendants do not replace sibling cards.
+This initial placeholder does not track arbitrary descendant requests: widget
+authors must expose their own loading/refresh/error state (using
+`PanelLoadingIndicator`) while fetching data, and provide request retry inside
+the widget. Logs, traces, and activity widgets implement this pattern, retaining
+the previous snapshot on refresh and clearing it when resource scope changes.
+Provider widgets must be reviewed individually for equivalent request states;
+the host boundary alone does not provide complete data-loading UX.
