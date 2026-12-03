@@ -257,3 +257,10 @@ summed. Each card identifies its signal and aggregation so unrelated memory,
 network, or storage measurements are not presented as a single total. Sample
 sums remain available in detailed statistics; trend cards show latest and
 average values instead of implying accumulated consumption.
+
+Usage trend cards use `ShellPanel` and `ShellPanelHeader`, sharing panel spacing,
+theme surfaces, and local rendering error recovery with other operational views.
+Resource group headings wrap on narrow screens. Trend grids retain available
+columns so a single chart does not stretch across a large workspace. Resource
+groups sit side by side when space allows and stack on narrow containers. The All usage action appears
+only in resource views or when a filter is active.

@@ -5,7 +5,7 @@
 }
 
 .usage-panel-grid {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
 }
 
 .usage-dashboard-toolbar {
@@ -48,7 +48,7 @@
 
 .usage-projection {
     margin-top: .75rem;
-    color: var(--neutral-foreground-rest);
+    color: var(--cloudshell-text);
 }
 
 .usage-projection summary {
@@ -58,5 +58,49 @@
 
 .usage-projection p {
     max-width: 65ch;
-    color: var(--neutral-foreground-hint);
+    color: var(--cloudshell-text-muted);
+}
+
+.usage-workspace ::deep .usage-trend-panel {
+    display: grid;
+    align-content: start;
+    gap: .75rem;
+}
+
+.usage-workspace ::deep .usage-trend-panel .panel-header {
+    margin-bottom: 0;
+}
+
+.usage-workspace ::deep .usage-trend-panel .panel-header h2,
+.usage-workspace ::deep .usage-trend-panel .panel-header p {
+    overflow-wrap: anywhere;
+}
+
+.usage-trend-unit {
+    color: var(--cloudshell-text-muted);
+    font-size: .8rem;
+}
+
+.usage-resource-group-header h4 {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-transform: none;
+}
+
+.usage-workspace ::deep .usage-trend-panel .panel-header > div {
+    min-width: 0;
+}
+
+.usage-resource-groups {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+    align-items: start;
+}
+
+.usage-resource-group + .usage-resource-group {
+    padding-top: 0;
+    border-top: 0;
+}
+
+.usage-resource-group:only-child {
+    grid-column: 1 / -1;
 }

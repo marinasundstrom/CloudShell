@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Usage trend cards now use the shared panel and header components, with local
+  render-error recovery and wrapping resource names. The unfiltered workspace
+  no longer offers a redundant All usage action.
+
 - Usage summaries no longer mix unrelated metrics or units, and percentage
   signals are averaged rather than summed. Cards identify the summarized signal;
   sample sums remain in detailed statistics instead of trend-card totals.

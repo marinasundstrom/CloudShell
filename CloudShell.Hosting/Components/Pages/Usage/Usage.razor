@@ -36,7 +36,7 @@ else
                      Title="@L["Usage workspace"].Value"
                      Description="@L["Review retained resource usage samples, aggregate statistics, and forecast trends."].Value">
             <Actions>
-                @if (ShowAllUsageAction)
+                @if (ShowAllUsageAction && (Inline || SelectedResourceId is not null || SelectedUsageName is not null))
                 {
                     <FluentButton Appearance="Appearance.Neutral" OnClick="ShowAllUsage">
                         @L["All usage"]
@@ -102,7 +102,7 @@ else
                 </div>
                 @if (!ShowHeading)
                 {
-                    @if (ShowAllUsageAction)
+                    @if (ShowAllUsageAction && (Inline || SelectedResourceId is not null || SelectedUsageName is not null))
                     {
                         <FluentButton Appearance="Appearance.Neutral" OnClick="ShowAllUsage">
                             @L["All usage"]
@@ -159,22 +159,18 @@ else
                             <section class="usage-resource-group">
                                 <header class="usage-resource-group-header">
                                     <h4>@panelGroup.ResourceLabel</h4>
-                                    <span>@L["{0} metrics", panelGroup.Panels.Count]</span>
+                                    <span>@L[panelGroup.Panels.Count == 1 ? "{0} metric" : "{0} metrics", panelGroup.Panels.Count]</span>
                                 </header>
                                 <div class="usage-panel-grid">
                                     @foreach (var panel in panelGroup.Panels)
                                     {
-                                        <section class="usage-panel">
-                                            <header>
-                                                <div>
-                                                    <h3>@panel.DisplayName</h3>
-                                                    @if (!string.Equals(panel.DisplayName, panel.Name, StringComparison.Ordinal))
-                                                    {
-                                                        <p>@panel.Name</p>
-                                                    }
-                                                </div>
-                                                <span>@(panel.Unit ?? L["unitless"].Value)</span>
-                                            </header>
+                                        <ShellPanel Class="usage-trend-panel">
+                                            <ShellPanelHeader Title="@panel.DisplayName"
+                                                              Description="@(string.Equals(panel.DisplayName, panel.Name, StringComparison.Ordinal) ? null : panel.Name)">
+                                                <Actions>
+                                                    <span class="usage-trend-unit">@(panel.Unit ?? L["unitless"].Value)</span>
+                                                </Actions>
+                                            </ShellPanelHeader>
 
                                             <CloudShellLineChart Values="@panel.ChartValues"
                                                                  AriaLabel="@L["{0} usage trend for {1}", panel.DisplayName, panel.ResourceLabel].Value" />
@@ -197,7 +193,7 @@ else
                                                     <p>@L["Estimates need samples from at least two different times."]</p>
                                                 }
                                             </details>
-                                        </section>
+                                        </ShellPanel>
                                     }
                                 </div>
                             </section>
