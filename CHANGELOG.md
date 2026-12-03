@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Selecting a log source preserves the active resource or replica filter instead
+  of unexpectedly returning the Resource selector to All resources.
+
 - Dashboard and shared resource status summaries show the same pending lifecycle
   progress as the resource list instead of showing the previous observed state.
 

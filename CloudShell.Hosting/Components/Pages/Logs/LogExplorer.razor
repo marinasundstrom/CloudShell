@@ -1462,6 +1462,10 @@ else if (ShowHeading)
             ["logSourceId"] = log.Id
         };
         AddLogViewQuery(query, LogStreamView);
+        if (GetSelectedResourceFilterId() is { Length: > 0 } resourceId)
+        {
+            query["resourceId"] = resourceId;
+        }
 
         if (!string.IsNullOrWhiteSpace(traceId))
         {

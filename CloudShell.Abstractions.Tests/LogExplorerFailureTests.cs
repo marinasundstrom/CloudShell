@@ -8,6 +8,28 @@ namespace CloudShell.Abstractions.Tests;
 
 public sealed class LogExplorerFailureTests
 {
+    [Theory]
+    [InlineData("app:frontend")]
+    [InlineData("replica:one")]
+    public void SelectingSourcePreservesOwnerOrReplicaFilter(string resourceId)
+    {
+        var explorer = new LogExplorer { ResourceId = resourceId, View = "sources" };
+        Set(explorer, "LogResourceFilters", new[]
+        {
+            new CloudShell.Hosting.Components.ResourceManager.ResourceSourceSelectOption(resourceId, "Resource")
+        });
+        var source = new LogSource("replica-logs", "Console", "Provider", "Replica", LogSourceKind.Resource,
+            ResourceId: "app:frontend", ProducerResourceId: "replica:one");
+        var route = (string)typeof(LogExplorer).GetMethod("BuildLogSourceRoute", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(explorer, [source, "trace-1"])!;
+        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri("http://workspace" + route).Query);
+
+        Assert.Equal(resourceId, query["resourceId"].ToString());
+        Assert.Equal("replica-logs", query["logSourceId"].ToString());
+        Assert.Equal("trace-1", query["traceId"].ToString());
+        Assert.False(query.ContainsKey("view"));
+    }
+
     [Fact]
     public async Task StartingUnavailableStreamReportsRecoverableError()
     {
