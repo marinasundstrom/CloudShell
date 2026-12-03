@@ -78,6 +78,11 @@ Each editor has its own **Save changes** command, respects read-only mode and
 resource-management permissions, and retains drafts across inventory refreshes.
 These operational editors appear beside Dashboard rather than inside Configuration.
 
+The Values editor warns on navigation only when its current values differ from
+the last loaded or saved values. Empty draft rows do not count as changes;
+restoring a removed value also clears its pending-deletion notice. A value with
+no name remains an unsaved draft and must be named before saving.
+
 The `configuration.store.inspect` operation uses the provider-execution
 boundary. The built-in resource-type registration supplies a runtime inspector;
 if a host or test constructs the operation path without one, the inspect action

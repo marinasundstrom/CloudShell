@@ -95,6 +95,7 @@ else
     private string? ErrorMessage { get; set; }
 
     private bool Dirty;
+    private (string Name, string Value)[] SavedValues = [];
     private CloudShell.Components.UnsavedChangesState.Editor? NavigationEditor;
     protected override void OnInitialized() => NavigationEditor = UnsavedChanges.Register("Configuration values");
     protected override void OnAfterRender(bool firstRender) => NavigationEditor?.Update(Dirty, IsSaving);
@@ -102,8 +103,26 @@ else
     private void ClearSaved()
     {
         Saved = false;
-        Dirty = true;
+        Dirty = !CurrentValues().SequenceEqual(SavedValues);
+        RemovedExistingSettings.Clear();
+        RemovedExistingSettings.AddRange(SavedValues
+            .Where(saved => !Settings.Any(setting => string.Equals(setting.Name?.Trim(), saved.Name, StringComparison.OrdinalIgnoreCase)))
+            .Select(saved => saved.Name));
         NavigationEditor?.Update(Dirty, IsSaving);
+    }
+
+    private (string Name, string Value)[] CurrentValues() => Settings
+        .Where(setting => !string.IsNullOrWhiteSpace(setting.Name) || !string.IsNullOrEmpty(setting.Value))
+        .Select(setting => (Name: setting.Name?.Trim() ?? string.Empty, Value: setting.Value ?? string.Empty))
+        .OrderBy(setting => setting.Name, StringComparer.Ordinal)
+        .ThenBy(setting => setting.Value, StringComparer.Ordinal)
+        .ToArray();
+
+    private void AcceptChanges()
+    {
+        SavedValues = CurrentValues();
+        Dirty = false;
+        RemovedExistingSettings.Clear();
     }
 
     private string? LoadedResourceId;
@@ -140,6 +159,7 @@ else
             Settings.Add(new());
         }
 
+        AcceptChanges();
     }
 
     private string GetSettingSummary()
@@ -159,14 +179,13 @@ else
 
     private void RemoveSetting(SettingInput setting)
     {
-        ClearSaved();
         Settings.Remove(setting);
-        TrackRemovedSetting(setting);
         if (Settings.Count == 0)
         {
             Settings.Add(new());
         }
 
+        ClearSaved();
         ErrorMessage = null;
     }
 
@@ -186,8 +205,7 @@ else
             Settings.Clear();
             Settings.AddRange(settings.Select(SettingInput.FromSetting));
             if (Settings.Count == 0) Settings.Add(new());
-            RemovedExistingSettings.Clear();
-            Dirty = false;
+            AcceptChanges();
             Saved = true;
         }
         catch (Exception)
@@ -201,20 +219,6 @@ else
         }
     }
 
-    private void TrackRemovedSetting(SettingInput setting)
-    {
-        if (!setting.IsExisting || string.IsNullOrWhiteSpace(setting.Name))
-        {
-            return;
-        }
-
-        var label = setting.Name.Trim();
-        if (!RemovedExistingSettings.Contains(label, StringComparer.OrdinalIgnoreCase))
-        {
-            RemovedExistingSettings.Add(label);
-        }
-    }
-
     private string GetRemovedSettingSummary()
     {
         var names = string.Join(", ", RemovedExistingSettings.Order(StringComparer.OrdinalIgnoreCase));
@@ -225,6 +229,12 @@ else
 
     private IReadOnlyList<ConfigurationStoreRuntimeSetting>? BuildSettings()
     {
+        if (Settings.Any(setting => string.IsNullOrWhiteSpace(setting.Name) && !string.IsNullOrEmpty(setting.Value)))
+        {
+            ErrorMessage = "Enter a name for each configuration value before saving.";
+            return null;
+        }
+
         var settings = Settings
             .Where(setting => !string.IsNullOrWhiteSpace(setting.Name))
             .Select(setting => new ConfigurationStoreRuntimeSetting(
@@ -260,14 +270,11 @@ else
 
         public string? Value { get; set; }
 
-        public bool IsExisting { get; set; }
-
         public static SettingInput FromSetting(ConfigurationStoreRuntimeSetting setting) =>
             new()
             {
                 Name = setting.Name,
-                Value = setting.Value,
-                IsExisting = true
+                Value = setting.Value
             };
     }
 }

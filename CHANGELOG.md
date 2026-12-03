@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Configuration Store navigation warnings now clear when edits are reverted or
+  draft rows are removed. Unnamed values are validated before saving instead
+  of being silently discarded, and restored values clear deletion notices.
+
 - Added a temporary Dev Tunnels endpoint-mapping provider to the local development
   host, C# exposure/discovery handles, observed resource projection, and the
   DevelopmentTunnels launcher sample. Authenticated access is the default;
