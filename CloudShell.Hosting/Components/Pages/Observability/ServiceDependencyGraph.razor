@@ -117,11 +117,11 @@ else
 {
     <FluentTabs @bind-ActiveTabId="SelectedView">
         <FluentTab Id="map" Label="@L["Map"].Value">
-            <Header><ShellNavigationIcon Icon="service-map" /> @L["Map"]</Header>
+            <Header><span class="service-graph-tab-label"><ShellNavigationIcon Icon="service-map" /><span>@L["Map"]</span></span></Header>
             <Content>@if (SelectedView == "map") { @RenderGraphPanel(graph, layout, true) }</Content>
         </FluentTab>
         <FluentTab Id="dependencies" Label="@L["Dependencies"].Value">
-            <Header><ShellNavigationIcon Icon="dependencies" /> @L["Dependencies"]</Header>
+            <Header><span class="service-graph-tab-label"><ShellNavigationIcon Icon="dependencies" /><span>@L["Dependencies"]</span></span></Header>
             <Content>@if (SelectedView == "dependencies") { @RenderGraphPanel(graph, layout, false) }</Content>
         </FluentTab>
     </FluentTabs>
