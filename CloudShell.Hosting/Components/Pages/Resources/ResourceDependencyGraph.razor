@@ -76,26 +76,7 @@
     }
     <div class="resource-graph-shell @(Graph.Nodes.Count == 0 ? "empty" : null)">
         <svg class="resource-dependency-graph-canvas" role="img" aria-label="@L["Resource dependency graph"]"></svg>
-        <div class="resource-graph-controls" aria-label="@L["Graph controls"]">
-            <FluentButton Appearance="Appearance.Stealth"
-                          Class="resource-graph-zoom-in"
-                          Title="@L["Zoom in"]"
-                          aria-label="@L["Zoom in"]">
-                <FluentIcon Value="@(new Icons.Regular.Size20.ZoomIn())" />
-            </FluentButton>
-            <FluentButton Appearance="Appearance.Stealth"
-                          Class="resource-graph-zoom-out"
-                          Title="@L["Zoom out"]"
-                          aria-label="@L["Zoom out"]">
-                <FluentIcon Value="@(new Icons.Regular.Size20.ZoomOut())" />
-            </FluentButton>
-            <FluentButton Appearance="Appearance.Stealth"
-                          Class="resource-graph-reset"
-                          Title="@L["Reset view"]"
-                          aria-label="@L["Reset view"]">
-                <FluentIcon Value="@(new Icons.Regular.Size20.ArrowReset())" />
-            </FluentButton>
-        </div>
+        <GraphControls SelectorPrefix="resource-graph" />
     </div>
 </section>
 

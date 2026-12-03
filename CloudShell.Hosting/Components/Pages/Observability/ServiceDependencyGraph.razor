@@ -134,6 +134,7 @@ else
                 <div class="dependency-map-canvas">
                     <div class="dependency-map-scroll" role="region" aria-label="@L["Service dependency map"]" tabindex="0">
                     <svg class="dependency-map-visual"
+                         style="@($"width:{FormatNumber(MapZoom * 100)}%;height:{FormatNumber(MapZoom * 24)}rem")"
                          viewBox="@GetViewBox(layout)"
                          preserveAspectRatio="xMidYMid meet">
                         <defs>
@@ -188,6 +189,9 @@ else
                     </svg>
                     </div>
 
+                    <GraphControls ZoomIn="@(_ => ZoomMap(1.35))"
+                                   ZoomOut="@(_ => ZoomMap(1 / 1.35))"
+                                   Reset="@(_ => MapZoom = 1)" />
                     <div class="dependency-map-legend" aria-label="@L["Graph legend"]">
                         <span><i class="success"></i>@L["Telemetry active"]</span>
                         <span><i class="error"></i>@L["Error spans"]</span>
@@ -251,6 +255,8 @@ else
     private bool LoadFailed { get; set; }
     private bool disposed;
     private bool AutoRefresh { get; set; } = true;
+    private double MapZoom { get; set; } = 1;
+    private void ZoomMap(double factor) => MapZoom = Math.Clamp(MapZoom * factor, 1, 4);
     private DateTimeOffset? ObservedAt { get; set; }
     private bool ReachedSpanLimit { get; set; }
     private System.Threading.Timer? refreshTimer;

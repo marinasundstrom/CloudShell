@@ -98,26 +98,7 @@
 
             <div class="resource-graph-shell environment-state-map-shell">
                 <svg class="environment-state-map-canvas" role="img" aria-label="@L["Environment state map"]"></svg>
-                <div class="resource-graph-controls" aria-label="@L["Map controls"]">
-                    <FluentButton Appearance="Appearance.Stealth"
-                                  Class="environment-map-zoom-in"
-                                  Title="@L["Zoom in"]"
-                                  aria-label="@L["Zoom in"]">
-                        <FluentIcon Value="@(new Icons.Regular.Size20.ZoomIn())" />
-                    </FluentButton>
-                    <FluentButton Appearance="Appearance.Stealth"
-                                  Class="environment-map-zoom-out"
-                                  Title="@L["Zoom out"]"
-                                  aria-label="@L["Zoom out"]">
-                        <FluentIcon Value="@(new Icons.Regular.Size20.ZoomOut())" />
-                    </FluentButton>
-                    <FluentButton Appearance="Appearance.Stealth"
-                                  Class="environment-map-reset"
-                                  Title="@L["Fit map"]"
-                                  aria-label="@L["Fit map"]">
-                        <FluentIcon Value="@(new Icons.Regular.Size20.ArrowReset())" />
-                    </FluentButton>
-                </div>
+                <GraphControls SelectorPrefix="environment-map" />
             </div>
 
             @if (SignificantEnvironmentMapLinks.Count > 0)

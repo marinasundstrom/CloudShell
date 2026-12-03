@@ -3194,6 +3194,7 @@ input.application-package-file::file-selector-button:hover,
 }
 
 .dependency-map-canvas {
+    position: relative;
     display: grid;
     gap: .55rem;
     min-width: 0;
@@ -3209,6 +3210,7 @@ input.application-package-file::file-selector-button:hover,
 }
 
 .dependency-map-scroll {
+    max-height: 38rem;
     min-width: 0;
     overflow: auto;
 }
@@ -3220,9 +3222,8 @@ input.application-package-file::file-selector-button:hover,
 
 .dependency-map-visual {
     width: 100%;
-    min-width: 56rem;
+    display: block;
     min-height: 24rem;
-    max-height: 38rem;
 }
 
 .dependency-map-visual a {
@@ -3241,7 +3242,7 @@ input.application-package-file::file-selector-button:hover,
 }
 
 .dependency-map-svg-edge.has-trace line {
-    stroke: #477b8f;
+    stroke: var(--cloudshell-accent);
     stroke-width: 1.45;
     stroke-dasharray: 5 10;
     animation: dependency-map-flow 1.6s linear infinite;
@@ -3253,52 +3254,52 @@ input.application-package-file::file-selector-button:hover,
 }
 
 .dependency-map-svg-edge circle.request {
-    fill: #8ebfd1;
-    stroke: #315f70;
+    fill: var(--cloudshell-accent);
+    stroke: var(--cloudshell-accent);
     stroke-width: .6;
 }
 
 .dependency-map-svg-edge circle.error {
-    fill: #d9468f;
-    stroke: #9d174d;
+    fill: var(--cloudshell-danger-text);
+    stroke: var(--cloudshell-danger-text);
     stroke-width: .8;
 }
 
 .dependency-map-svg-node circle {
-    fill: #9fc8d6;
-    stroke: #416b78;
+    fill: var(--cloudshell-surface);
+    stroke: var(--cloudshell-accent);
     stroke-width: 2;
 }
 
 .dependency-map-svg-node rect {
-    fill: #466d78;
-    stroke: rgba(255, 255, 255, .18);
+    fill: var(--cloudshell-surface);
+    stroke: var(--cloudshell-stroke);
 }
 
 .dependency-map-svg-node text {
-    fill: #fff;
+    fill: var(--cloudshell-text);
     font-size: .78rem;
     font-weight: 700;
     pointer-events: none;
 }
 
 .dependency-map-svg-node.success circle {
-    fill: #9fc8d6;
-    stroke: #416b78;
+    fill: var(--cloudshell-surface);
+    stroke: var(--cloudshell-accent);
 }
 
 .dependency-map-svg-node.info circle {
-    fill: #a8c5ef;
-    stroke: #4f6688;
+    fill: var(--cloudshell-surface);
+    stroke: var(--cloudshell-accent);
 }
 
 .dependency-map-svg-node.warning circle {
-    fill: #f7d77b;
-    stroke: #946200;
+    fill: var(--cloudshell-surface);
+    stroke: var(--cloudshell-warning-text);
 }
 
 .dependency-map-svg-node.error circle {
-    fill: #f3a2c5;
+    fill: var(--cloudshell-surface);
     stroke: var(--cloudshell-danger-text);
 }
 
@@ -3309,6 +3310,7 @@ input.application-package-file::file-selector-button:hover,
 }
 
 .dependency-map-legend {
+    padding-right: 8rem;
     display: flex;
     flex-wrap: wrap;
     gap: .45rem .75rem;
@@ -3326,11 +3328,11 @@ input.application-package-file::file-selector-button:hover,
     width: .65rem;
     height: .65rem;
     border-radius: 50%;
-    background: #8ebfd1;
+    background: var(--cloudshell-accent);
 }
 
 .dependency-map-legend i.error {
-    background: #d9468f;
+    background: var(--cloudshell-danger-text);
 }
 
 .dependency-map-legend i.topology {

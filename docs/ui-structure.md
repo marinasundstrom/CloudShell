@@ -283,3 +283,9 @@ The graph renders its loading indicator before requesting resource inventory.
 Inventory failures show a local Retry action; refresh failures retain the previous
 graph with a warning that it may be out of date. Overlapping inventory requests
 are suppressed and results arriving after disposal are ignored.
+
+Resource, environment, and telemetry service graphs share `GraphControls` for
+zoom-in, zoom-out, and Reset view. The service map uses shell theme colors and
+starts with the graph fitted within the available width; zooming enlarges the
+scrollable canvas without widening the page. Resource and environment graphs
+retain their drag/pan behavior. A shared node renderer remains follow-up work.

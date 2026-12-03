@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Resource, environment, and service graphs share accessible Fluent graph controls.
+  Service map adds zoom/reset, fits narrow screens, and uses shell theme colors.
+
 - Service map adds a five-minute traffic window, automatic refresh/pause, observed
   calls/s on directional connections, and busier-path emphasis. Sampling and
   the 1,000-span query cap are explicitly disclosed.

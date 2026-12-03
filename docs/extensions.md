@@ -18,6 +18,7 @@ branches, or knowledge of shell selectors for standard views.
 | Responsive resource-view navigation | `ResourceViewNavigation` with `ResourceViewLink` items; visible links on desktop and a Fluent menu on phones |
 | Glanceable widget counters | `SummaryMetricGrid Inline="true"` with `SummaryMetricCard Compact="true"` |
 | More detailed metrics in a tab | Default `SummaryMetricGrid` with compact metric cards and optional descriptions |
+| Graph navigation | `GraphControls` with zoom-in, zoom-out, and reset callbacks |
 | Read-only property labels and values | `ResourceDetails` with semantic `dt`/`dd` pairs; long values wrap within the panel |
 | Resource inventory inside a panel | `ResourceTable` and `ResourceTableIdentity`; keep links and commands as Fluent controls |
 | No data or unavailable data | `EmptyState` with a specific title and explanation; do not substitute zero for missing values |
@@ -556,3 +557,15 @@ The shared loader uses bundled assets and follows the shell theme. A plain text
 fallback remains available if browser assets fail to load. Resource Templates
 uses this component for import editing and read-only export previews; server-side
 template diagnostics remain authoritative (YAML highlighting is not schema validation).
+
+### Graph controls
+
+`CloudShell.Hosting.Components.Layout.GraphControls` supplies the common Fluent
+zoom-in, zoom-out, and Reset view buttons, accessible labels, and themed toolbar.
+Place it inside a positioned graph container. Bind `ZoomIn`, `ZoomOut`, and
+`Reset` for Blazor-owned interactions; `Disabled` disables the set together.
+Existing JavaScript graph renderers can use `SelectorPrefix` to bind the
+`{prefix}-zoom-in`, `{prefix}-zoom-out`, and `{prefix}-reset` hooks instead.
+Use a distinct prefix for each JavaScript-owned graph. The component owns the
+control presentation, while the graph owner defines fitting, zoom limits, and
+panning behavior. It does not impose a graph layout or data model.
