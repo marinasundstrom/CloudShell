@@ -578,3 +578,17 @@ connections at its boundary. Long labels are shortened visually while the full
 label and status remain available in the SVG title and accessible label. The
 component renders presentation only; wrap it in a navigation link or provide
 interaction in the owning graph.
+
+### Optional resource creation support
+
+A resource-type UI contribution may set `requiresResourceDefinitionSupport: true`
+on `AddResourceType`. The Add resource gallery then requires a matching resource
+type ID in the connected Control Plane's definition schema catalog, read through
+`IResourceTemplateManager`. Direct links use the same availability check, and a
+catalog failure offers retry. Contributions without this flag keep their existing
+behavior, including legacy registration workflows outside the Resource model.
+
+This controls creation affordances, not authorization or existing resource views.
+It does not register a provider in the Control Plane. Development Tunnel uses this
+flag because its runtime is explicitly enabled by the host; see
+[Development tunnels](resources/development-tunnels.md).

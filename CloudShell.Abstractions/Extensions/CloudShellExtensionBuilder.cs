@@ -258,7 +258,8 @@ internal sealed class CloudShellExtensionBuilder(
         string icon,
         int order,
         ResourceTypeProbeOptions? probeOptions = null,
-        ResourceClass resourceClass = ResourceClass.Generic)
+        ResourceClass resourceClass = ResourceClass.Generic,
+        bool requiresResourceDefinitionSupport = false)
     {
         AddResourceType(
             id,
@@ -269,7 +270,8 @@ internal sealed class CloudShellExtensionBuilder(
             typeof(TRegistrationComponent),
             null,
             probeOptions,
-            resourceClass);
+            resourceClass,
+            requiresResourceDefinitionSupport);
 
         return this;
     }
@@ -281,7 +283,8 @@ internal sealed class CloudShellExtensionBuilder(
         string icon,
         int order,
         ResourceTypeProbeOptions? probeOptions = null,
-        ResourceClass resourceClass = ResourceClass.Generic)
+        ResourceClass resourceClass = ResourceClass.Generic,
+        bool requiresResourceDefinitionSupport = false)
     {
         AddResourceType(
             id,
@@ -292,7 +295,8 @@ internal sealed class CloudShellExtensionBuilder(
             typeof(TRegistrationComponent),
             typeof(TUpdateComponent),
             probeOptions,
-            resourceClass);
+            resourceClass,
+            requiresResourceDefinitionSupport);
 
         return this;
     }
@@ -531,7 +535,8 @@ internal sealed class CloudShellExtensionBuilder(
         Type registrationComponentType,
         Type? updateComponentType,
         ResourceTypeProbeOptions? probeOptions,
-        ResourceClass resourceClass)
+        ResourceClass resourceClass,
+        bool requiresResourceDefinitionSupport)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
@@ -545,7 +550,8 @@ internal sealed class CloudShellExtensionBuilder(
             registrationComponentType,
             updateComponentType,
             ProbeOptions: probeOptions,
-            ResourceClass: resourceClass));
+            ResourceClass: resourceClass,
+            RequiresResourceDefinitionSupport: requiresResourceDefinitionSupport));
     }
 
     private void AddNavigationItem(

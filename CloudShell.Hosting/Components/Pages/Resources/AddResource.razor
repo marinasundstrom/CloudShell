@@ -1,6 +1,7 @@
 @page "/resources/add"
 @rendermode InteractiveServer
 @inject ShellCatalog ShellCatalog
+@inject IResourceTemplateManager Templates
 @inject NavigationManager Navigation
 @inject ICloudShellAuthorizationService Authorization
 @inject IOptions<ResourceManagerUiOptions> ResourceManagerUiOptions
@@ -11,7 +12,7 @@
 <PageTitle>@L["Add resource"]</PageTitle>
 
 @{
-    var resourceTypes = ShellCatalog.ResourceTypes;
+    var resourceTypes = AvailableResourceTypes;
     var selectedTypeIssue = GetRequestedResourceTypeIssue(resourceTypes);
     var selectedType = selectedTypeIssue is null
         ? resourceTypes.FirstOrDefault(type => type.Id == SelectedTypeId)
@@ -40,7 +41,17 @@
 }
 else
 {
-    @if (selectedTypeIssue is not null)
+    @if (ProviderCatalogLoading)
+    {
+        <p role="status">Checking available resource providers…</p>
+    }
+    else if (ProviderCatalogError is not null)
+    {
+        <EmptyState Title="Unable to check available providers" Message="@ProviderCatalogError">
+            <FluentButton OnClick="LoadProviderCatalogAsync">Retry</FluentButton>
+        </EmptyState>
+    }
+    else if (selectedTypeIssue is not null)
     {
         <EmptyState Title="@selectedTypeIssue.Title" Message="@selectedTypeIssue.Message">
             <FluentAnchor Appearance="Appearance.Neutral" Href="@selectedTypeIssue.RecoveryHref">@selectedTypeIssue.RecoveryLabel</FluentAnchor>
@@ -96,7 +107,7 @@ else
 
     private RenderFragment Gallery(ResourceClass? category) => @<div>
         @{
-            var matches = ResourceTypeGallery.Filter(ShellCatalog.ResourceTypes, category, Search);
+            var matches = ResourceTypeGallery.Filter(AvailableResourceTypes, category, Search);
         }
         <p class="gallery-count" role="status">@L["{0} resource types", matches.Count]</p>
         @if (matches.Count == 0)
@@ -118,6 +129,24 @@ else
             </div>
         }
     </div>;
+
+    private ResourceDefinitionSchemaCatalogSnapshot? ProviderCatalog;
+    private bool ProviderCatalogLoading = true;
+    private string? ProviderCatalogError;
+    private IReadOnlyList<ResourceTypeContribution> AvailableResourceTypes => ResourceTypeGallery.AvailableTypes(ShellCatalog.ResourceTypes, ProviderCatalog);
+
+    private async Task LoadProviderCatalogAsync()
+    {
+        ProviderCatalogLoading = true;
+        ProviderCatalogError = null;
+        try
+        {
+            if (ShellCatalog.ResourceTypes.Any(type => type.RequiresResourceDefinitionSupport))
+                ProviderCatalog = await Templates.GetResourceDefinitionSchemaCatalogAsync();
+        }
+        catch { ProviderCatalogError = "Check the Control Plane connection and your access, then retry."; }
+        finally { ProviderCatalogLoading = false; }
+    }
 
     private const string ResourceTypeQueryParameter = "type";
     private string? SelectedTypeId { get; set; }
@@ -148,6 +177,7 @@ else
             return;
         }
 
+        await LoadProviderCatalogAsync();
         SelectedTypeId = GetRequestedResourceTypeId();
     }
 

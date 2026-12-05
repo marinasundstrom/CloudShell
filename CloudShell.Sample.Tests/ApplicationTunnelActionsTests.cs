@@ -4,11 +4,21 @@ namespace CloudShell.Sample.Tests;
 
 public sealed class ApplicationTunnelActionsTests
 {
-    private static Resource Make(string id, string type) => new(id, id, "Application", "app", "local", null, [], "1", DateTimeOffset.UtcNow, [], TypeId: type);
     [Fact]
-    public void SavedTunnelSuppressesOnlyItsEndpointWithoutRuntimeObservation()
+    public void ShortcutRequiresTheConnectedControlPlaneToRegisterDevTunnels()
     {
-        var app = Make("app:one", "application.dotnet-app") with { Endpoints = [new("web", "http"), new("other", "https"), new("db", "tcp")] };
+        Assert.False(ApplicationTunnelActions.IsSupported(new([], [], [])));
+        Assert.True(ApplicationTunnelActions.IsSupported(new(
+            [new CloudShell.ControlPlane.Providers.DevTunnelResourceTypeProvider().TypeDefinition], [], [])));
+    }
+
+    private static Resource Make(string id, string type) => new(id, id, "Application", "app", "local", null, [], "1", DateTimeOffset.UtcNow, [], TypeId: type);
+    [Theory]
+    [InlineData("application.dotnet-app")]
+    [InlineData("application.container-app")]
+    public void SavedTunnelSuppressesOnlyItsEndpointWithoutRuntimeObservation(string typeId)
+    {
+        var app = Make("app:one", typeId) with { Endpoints = [new("web", "http"), new("other", "https"), new("db", "tcp")] };
         var provider = Make("sharing", "cloudshell.networking.devTunnel");
         var network = Make("network", "cloudshell.virtualNetwork") with { EndpointMappings =
             [new("mapping", "mapping", new("network", "public"), new(app.Id, "web"), "network", provider.Id)] };

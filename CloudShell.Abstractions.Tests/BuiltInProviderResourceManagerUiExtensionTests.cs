@@ -45,6 +45,22 @@ public sealed class BuiltInProviderResourceManagerUiExtensionTests
     }
 
     [Fact]
+    public void DevelopmentTunnelCreationRequiresRegisteredControlPlaneSupport()
+    {
+        var type = CreateCatalog().ResourceTypes.Single(type => type.Id == "cloudshell.networking.devTunnel");
+        Assert.True(type.RequiresResourceDefinitionSupport);
+    }
+
+    [Fact]
+    public void ContainerApplicationsContributeEndpointExposureActions()
+    {
+        var type = CreateCatalog().ResourceTypes.Single(type => type.Id == "application.container-app");
+        var section = Assert.Single(type.ResourcePredefinedViewSections,
+            section => section.ViewId == ResourcePredefinedViewIds.Endpoints && section.Id == "application.exposure-actions");
+        Assert.Equal(typeof(CloudShell.ControlPlane.Providers.UI.Shared.Pages.ApplicationEndpointActions), section.ComponentType);
+    }
+
+    [Fact]
     public void ContainerApplicationStorage_IsAnOperationsPane()
     {
         var resourceType = CreateCatalog()

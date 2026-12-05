@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Gate development-tunnel setup shortcuts and the creation gallery on resource-definition support advertised by the connected Control Plane. Added container-app endpoint regression coverage, retry feedback for catalog failures, an opt-in extension availability flag, and provider setup documentation.
+
 - Wrapped log messages retain their own flexible column on wide screens and span
   the message row on small screens.
 

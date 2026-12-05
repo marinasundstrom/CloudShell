@@ -9,6 +9,21 @@ namespace CloudShell.Abstractions.Tests;
 public sealed class ResourceTypeGalleryTests
 {
     [Fact]
+    public void OptionalProviderGalleryEntriesRequireConnectedSchemaSupport()
+    {
+        ResourceTypeContribution[] types =
+        [
+            new("legacy.type", "Legacy", "", "", 1, typeof(object)),
+            new("cloudshell.networking.devTunnel", "Tunnel", "", "", 2, typeof(object), RequiresResourceDefinitionSupport: true)
+        ];
+        Assert.Equal("legacy.type", Assert.Single(ResourceTypeGallery.AvailableTypes(types, null)).Id);
+        Assert.Equal("legacy.type", Assert.Single(ResourceTypeGallery.AvailableTypes(types, new([], [], []))).Id);
+        var schema = new ResourceDefinitionSchemaCatalogSnapshot(
+            [new CloudShell.ControlPlane.Providers.DevTunnelResourceTypeProvider().TypeDefinition], [], []);
+        Assert.Equal(2, ResourceTypeGallery.AvailableTypes(types, schema).Count);
+    }
+
+    [Fact]
     public async Task NewGroupIsDeferredUntilSubmissionAndRetryUsesTheCreatedGroup()
     {
         var calls = 0;

@@ -99,7 +99,8 @@ public interface ICloudShellExtensionBuilder
         string icon,
         int order,
         ResourceTypeProbeOptions? probeOptions = null,
-        ResourceClass resourceClass = ResourceClass.Generic);
+        ResourceClass resourceClass = ResourceClass.Generic,
+        bool requiresResourceDefinitionSupport = false);
 
     ICloudShellExtensionBuilder AddResourceType<TRegistrationComponent, TUpdateComponent>(
         string id,
@@ -108,7 +109,8 @@ public interface ICloudShellExtensionBuilder
         string icon,
         int order,
         ResourceTypeProbeOptions? probeOptions = null,
-        ResourceClass resourceClass = ResourceClass.Generic);
+        ResourceClass resourceClass = ResourceClass.Generic,
+        bool requiresResourceDefinitionSupport = false);
 
     ICloudShellExtensionBuilder AddResourceTypeEndpoint(
         string resourceTypeId,

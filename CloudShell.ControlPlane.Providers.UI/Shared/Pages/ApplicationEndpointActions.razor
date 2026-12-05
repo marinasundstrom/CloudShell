@@ -1,4 +1,5 @@
 @inject IResourceManager ResourceManager
+@inject IResourceTemplateManager Templates
 
 @if (Resource is null)
 {
@@ -11,6 +12,10 @@ else if (!HasExposureTarget(Resource))
 else
 {
     <div class="generated-list">
+        @if (TunnelAvailabilityError)
+        {
+            <div><span>Unable to check development tunnel availability.</span><FluentButton OnClick="LoadTunnelTargetsAsync">Retry</FluentButton></div>
+        }
         @foreach (var endpoint in TunnelTargets)
         {
             <div>
@@ -65,15 +70,30 @@ else
     public Resource? Resource { get; set; }
 
     private IReadOnlyList<ResourceEndpoint> TunnelTargets = [];
+    private bool TunnelAvailabilityError;
 
     private IReadOnlyList<Resource> LoadBalancers { get; set; } = [];
 
     protected override async Task OnParametersSetAsync()
     {
-        TunnelTargets = Resource is null ? [] : ApplicationTunnelActions.UnconfiguredEndpoints(Resource, await ResourceManager.ListResourcesAsync());
+        await LoadTunnelTargetsAsync();
         LoadBalancers = Resource is null
             ? []
             : await LoadLoadBalancersAsync(Resource);
+    }
+
+    private async Task LoadTunnelTargetsAsync()
+    {
+        TunnelTargets = [];
+        TunnelAvailabilityError = false;
+        if (Resource is null) return;
+        try
+        {
+            var schema = await Templates.GetResourceDefinitionSchemaCatalogAsync();
+            if (ApplicationTunnelActions.IsSupported(schema))
+                TunnelTargets = ApplicationTunnelActions.UnconfiguredEndpoints(Resource, await ResourceManager.ListResourcesAsync());
+        }
+        catch { TunnelAvailabilityError = true; }
     }
 
     private static bool HasExposureTarget(Resource resource) =>

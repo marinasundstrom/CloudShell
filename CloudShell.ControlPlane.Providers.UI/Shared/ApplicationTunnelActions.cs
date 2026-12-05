@@ -4,6 +4,9 @@ namespace CloudShell.ControlPlane.Providers.UI.Shared;
 
 public static class ApplicationTunnelActions
 {
+    public static bool IsSupported(ResourceDefinitionSchemaCatalogSnapshot schema) => schema.ResourceTypes.Any(type =>
+        string.Equals(type.TypeId.ToString(), "cloudshell.networking.devTunnel", StringComparison.OrdinalIgnoreCase));
+
     public static IReadOnlyList<ResourceEndpoint> UnconfiguredEndpoints(Resource application, IReadOnlyList<Resource> resources)
     {
         var providers = resources.Where(resource => resource.EffectiveTypeId == "cloudshell.networking.devTunnel" ||

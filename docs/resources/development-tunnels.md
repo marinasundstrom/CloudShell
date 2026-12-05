@@ -270,3 +270,24 @@ the selected identity provider before relying on remote management.
 
 Tunnel providers advertise `networking.developmentTunnel` so application shortcuts
 can recognize configured mappings without requiring a live public URL.
+
+### Container application shortcuts and provider availability
+
+Container apps use the same **Endpoints → Application exposure → Configure dev
+tunnel** shortcut for each unconfigured HTTP(S) endpoint. Target the container
+application's stable service endpoint, not an individual replica. Start the
+application and ensure that endpoint is reachable from the Control Plane host
+before starting the tunnel.
+
+The shortcut and Development Tunnel gallery entry appear only when the connected
+Control Plane advertises `cloudshell.networking.devTunnel` in its definition
+schema catalog. Installing the UI extension alone does not install the runtime
+provider; the host must opt in with `UseDevTunnels`. Catalog failures offer retry
+rather than an unverified setup link. These checks use `IResourceTemplateManager`,
+so split UI/Control Plane hosts check the destination rather than local UI DI.
+
+UI extensions may opt a resource-type contribution into this gallery behavior
+with `requiresResourceDefinitionSupport: true` on `AddResourceType`. Matching is
+by resource type ID; legacy contributions retain their existing gallery behavior.
+This availability check is a presentation affordance: normal template apply and
+resource-action authorization still enforce creation and activation.
