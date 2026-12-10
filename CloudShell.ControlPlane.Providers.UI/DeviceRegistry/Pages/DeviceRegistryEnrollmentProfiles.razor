@@ -38,7 +38,7 @@ else
                             @foreach (var certificate in TrustedCertificates)
                             {
                                 <li class="enrollment-reference">
-                                    <FluentAnchor Appearance="Appearance.Hypertext" Href="@ResourceUrl(certificate.VaultResourceId)">@GetResourceLabel(certificate.VaultResourceId)</FluentAnchor>
+                                    <FluentAnchor Appearance="Appearance.Hypertext" Href="@ResourceUrl(certificate.VaultResourceId)"><span>@GetResourceLabel(certificate.VaultResourceId)</span></FluentAnchor>
                                     <span class="reference-detail">@certificate.Name@(string.IsNullOrWhiteSpace(certificate.Version) ? null : $" @{certificate.Version}")</span>
                                 </li>
                             }
@@ -85,7 +85,7 @@ else
                                             @foreach (var grant in profile.PermissionGrants)
                                             {
                                                 <li class="enrollment-reference">
-                                                    <FluentAnchor Appearance="Appearance.Hypertext" Href="@ResourceUrl(grant.TargetResourceId)">@GetResourceLabel(grant.TargetResourceId)</FluentAnchor>
+                                                    <FluentAnchor Appearance="Appearance.Hypertext" Href="@ResourceUrl(grant.TargetResourceId)"><span>@GetResourceLabel(grant.TargetResourceId)</span></FluentAnchor>
                                                     <span class="reference-detail">@grant.Permission</span>
                                                 </li>
                                             }

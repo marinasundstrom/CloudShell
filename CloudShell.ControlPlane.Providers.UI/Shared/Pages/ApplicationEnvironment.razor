@@ -58,8 +58,8 @@ else
                             <td class="text-cell">
                                 @if (row.Reference is { CanLink: true } reference)
                                 {
-                                    <FluentAnchor Href="@ResourceManagerRoutes.ResourceDetails(reference.ResourceId!)">
-                                        @row.Value
+                                    <FluentAnchor Appearance="Appearance.Hypertext" Href="@ResourceManagerRoutes.ResourceDetails(reference.ResourceId!)">
+                                        <span>@row.Value</span>
                                     </FluentAnchor>
                                 }
                                 else

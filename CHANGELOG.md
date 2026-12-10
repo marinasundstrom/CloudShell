@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Aligned resource references in Environment and device identity details with inline hyperlink styling; enrollment certificate and permission references use the same wrappable label structure.
+
 - Polished resource Configuration details: startup dependencies use inline hyperlinks, and expanded troubleshooting sections retain consistent inner spacing with shared detail components. Verified populated views at phone and desktop widths in light and dark themes.
 
 - Endpoint exposure actions load tunnel and load-balancer availability independently,

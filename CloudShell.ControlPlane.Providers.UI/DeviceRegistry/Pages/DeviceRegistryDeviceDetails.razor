@@ -57,8 +57,8 @@
                     }
                     else
                     {
-                        <FluentAnchor Href="@ResourceManagerRoutes.ResourceDetails(Device.IdentityResourceId)">
-                            @ResourceDisplayLabels.GetQualifiedLabel(IdentityResource)
+                        <FluentAnchor Appearance="Appearance.Hypertext" Href="@ResourceManagerRoutes.ResourceDetails(Device.IdentityResourceId)">
+                            <span>@ResourceDisplayLabels.GetQualifiedLabel(IdentityResource)</span>
                         </FluentAnchor>
                         <div class="table-subtext">@Device.IdentityResourceId</div>
                     }
