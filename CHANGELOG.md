@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- The Identity view now includes outbound grants for the default resource identity alongside a configured named identity, so launcher-authored grants remain visible. Its empty state clarifies that identity is for outgoing authentication; receiving grants does not require one.
+
 - Identity permission grants now use the same compact resource-reference links as Access Control, with wrapping names and separate type metadata.
 
 - Access Control inputs now expose explicit localized accessible names, including the permission selector and custom permission field.

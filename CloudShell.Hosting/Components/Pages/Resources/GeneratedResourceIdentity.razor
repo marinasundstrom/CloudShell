@@ -134,7 +134,7 @@
         else
         {
             <EmptyState Title="@L["Identity not enabled"].Value"
-                        Message="@L["Enable identity for this resource before provisioning identity or assigning access permissions."].Value" />
+                        Message="@L["Enable identity when this resource needs to authenticate to other resources."].Value" />
             @if (IsReadOnly)
             {
                 <ProcedureMessage Compact="true">
@@ -351,9 +351,19 @@
             return [];
         }
 
-        return await ResourceManager.ListResourcePermissionGrantsAsync(
+        var resourceId = Resource.Id;
+        var defaultGrants = await ResourceManager.ListResourcePermissionGrantsAsync(
             new ResourcePermissionGrantQuery(
-                Principal: ResourcePrincipalReference.ForResourceIdentity(Resource.Id, identity.Name)));
+                Principal: ResourcePrincipalReference.ForResourceIdentity(resourceId)));
+        if (string.IsNullOrWhiteSpace(identity.Name))
+        {
+            return defaultGrants;
+        }
+
+        var namedGrants = await ResourceManager.ListResourcePermissionGrantsAsync(
+            new ResourcePermissionGrantQuery(
+                Principal: ResourcePrincipalReference.ForResourceIdentity(resourceId, identity.Name)));
+        return defaultGrants.Concat(namedGrants).Distinct().ToArray();
     }
 
     private async Task LoadProvisioningStatusAsync()

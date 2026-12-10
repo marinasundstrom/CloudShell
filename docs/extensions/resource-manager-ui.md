@@ -289,7 +289,10 @@ explicit localized accessible names alongside their visible labels.
 Assigned principals use the shared resource-reference item with a navigational
 link, icon, and identity metadata rather than a multi-line pill. The Identity
 tab uses the same compact reference pattern for resources its identity can access.
-It lists inbound grants grouped by principal and lets users search available
+Outbound grants include both the default resource identity and the configured
+named identity, when present; launcher-authored default grants must not disappear
+when the resource also has a named identity binding.
+Access Control lists inbound grants grouped by principal and lets users search available
 principals before assigning permission to the current resource. The target
 resource does not need its own identity to receive a grant. CloudShell records
 the desired grant; applying or reconciling it against external systems remains
