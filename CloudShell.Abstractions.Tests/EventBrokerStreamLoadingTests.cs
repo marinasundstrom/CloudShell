@@ -1,4 +1,5 @@
 using System.Reflection;
+using CloudShell.EventBroker.Client;
 using CloudShell.Abstractions.ControlPlane;
 using CloudShell.Abstractions.ResourceManager;
 using CloudShell.ControlPlane.Providers;
@@ -68,22 +69,86 @@ public sealed class EventBrokerStreamLoadingTests
         Assert.Same(second, Property("Resource").GetValue(component));
     }
 
+    [Fact]
+    public async Task PopulatedRefreshKeepsSummaryAndRowsAndDoesNotRestartPendingLoad()
+    {
+        ManagerProxy proxy = null!;
+        await Render(async renderer =>
+        {
+            var rendered = await renderer.RenderComponentAsync<CapturedStreams>(Parameters());
+            // Supply a previously observed stream snapshot without an external broker.
+            var component = proxy.Component!;
+            component.SeedSnapshot();
+            var pending = new TaskCompletionSource<Resource?>();
+            var reads = 0;
+            proxy.Lookup = () => { reads++; return pending.Task; };
+            var refresh = component.SetParametersAsync(Parameters());
+            var during = rendered.ToHtmlString();
+            Assert.Contains("1 retained stream is available", during);
+            Assert.Contains("orders", during);
+            Assert.Contains("Refreshing Streams", during);
+            Assert.Contains("Refreshing Protocols", during);
+            Assert.Contains("aria-busy=\"true\"", during);
+            await component.SetParametersAsync(Parameters());
+            Assert.Equal(1, reads);
+            pending.SetException(new Exception("private provider diagnostics"));
+            await refresh;
+            var failed = rendered.ToHtmlString();
+            Assert.Contains("Showing previously loaded streams", failed);
+            Assert.Contains("orders", failed);
+            Assert.Contains("1 retained stream is available", failed);
+            Assert.DoesNotContain("private provider diagnostics", failed);
+            Assert.DoesNotContain("aria-busy=\"true\"", failed);
+        }, () => Task.FromResult<Resource?>(Broker("events:broker")), capture => proxy = capture);
+    }
+
+    [Fact]
+    public async Task DisposedPanelIgnoresPendingLookup()
+    {
+        ManagerProxy proxy = null!;
+        var pending = new TaskCompletionSource<Resource?>();
+        await Render(async renderer =>
+        {
+            var rendered = renderer.BeginRenderingComponent<CapturedStreams>(Parameters());
+            proxy.Component!.Dispose();
+            pending.SetResult(Broker("events:broker"));
+            await rendered.QuiescenceTask;
+            Assert.Null(typeof(EventBrokerStreams).GetProperty("Resource", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(proxy.Component));
+        }, () => pending.Task, capture => proxy = capture);
+    }
+
+    public sealed class CapturedStreams : EventBrokerStreams
+    {
+        [Inject] public ManagerProxy Capture { get; set; } = null!;
+        protected override void OnInitialized() { base.OnInitialized(); Capture.Component = this; }
+        public void SeedSnapshot()
+        {
+            var streams = (List<EventBrokerStreamSummary>)typeof(EventBrokerStreams).GetProperty("Streams", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(this)!;
+            streams.Add(new("orders", 42, 42, DateTimeOffset.UtcNow));
+            typeof(EventBrokerStreams).GetProperty("Error", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(this, null);
+            StateHasChanged();
+        }
+    }
+
     private static Resource Broker(string id) => new(id, id, "Event Broker", "test", "local",
         ResourceState.Running, [], "1", DateTimeOffset.UtcNow, []);
 
     private static ParameterView Parameters() => ParameterView.FromDictionary(
         new Dictionary<string, object?> { ["ResourceId"] = "events:broker" });
 
-    private static async Task Render(Func<HtmlRenderer, Task> test, Func<Task<Resource?>> lookup)
+    private static async Task Render(Func<HtmlRenderer, Task> test, Func<Task<Resource?>> lookup, Action<ManagerProxy>? configure = null)
     {
         var manager = DispatchProxy.Create<IResourceManager, ManagerProxy>();
-        ((ManagerProxy)(object)manager).Lookup = lookup;
+        var proxy = (ManagerProxy)(object)manager;
+        proxy.Lookup = lookup;
+        configure?.Invoke(proxy);
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddLocalization();
         services.AddFluentUIComponents();
         services.AddSingleton<IJSRuntime, PrerenderJsRuntime>();
         services.AddSingleton(manager);
+        services.AddSingleton(proxy);
         services.AddSingleton<ICloudShellAuthorizationService, AllowAccess>();
         services.Configure<CloudShellAuthenticationOptions>(options => options.Enabled = false);
         await using var provider = services.BuildServiceProvider();
@@ -93,6 +158,7 @@ public sealed class EventBrokerStreamLoadingTests
 
     public class ManagerProxy : DispatchProxy
     {
+        public CapturedStreams? Component;
         public Func<Task<Resource?>> Lookup { get; set; } = null!;
         public IReadOnlyList<Resource> Children { get; set; } = [];
         protected override object? Invoke(MethodInfo? method, object?[]? args) => method?.Name switch

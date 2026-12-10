@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Event Broker stream panels now retain populated counts during refresh, use shared panel progress, avoid overlapping polls, and ignore responses after disposal. Five targeted loading tests cover retained rows, safe failure feedback, and resource switching.
+
 - SQL Server database panels keep their count and rows stable during refresh, use the shared panel busy indicator, avoid duplicate in-flight loads, and ignore responses after disposal. Five targeted inventory loading tests pass.
 
 - SQL Server database inventories now retain readable column widths on narrow screens and scroll within their panel. Verified seven populated database rows, including a long name and mixed states, at phone and large-screen widths in light and dark mode.

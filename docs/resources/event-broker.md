@@ -140,6 +140,10 @@ a read-only **Streams** tab under the General section. The tab shows declared
 protocol endpoints and retained stream summaries from the running HTTP broker
 service. The stream table adapts to narrow panels by wrapping stream names
 and timestamps while keeping event counts and sequence numbers visible.
+Populated refreshes retain stream rows and their count while the Protocols and
+Streams panels show the shared progress indicator. Repeated polls do not replace
+an in-flight load. Read failures keep previously loaded streams with an inline
+error, and responses received after the view is disposed are ignored.
 
 When reading retained stream summaries, Resource Manager creates a short-lived
 built-in bearer token scoped to

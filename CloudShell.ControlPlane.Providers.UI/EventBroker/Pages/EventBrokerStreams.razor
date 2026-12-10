@@ -1,3 +1,4 @@
+@implements IDisposable
 @using System.Net.Http.Headers
 @using System.Security.Claims
 @using CloudShell.Abstractions.Authorization
@@ -31,7 +32,7 @@ else if (Resource is null)
 else
 {
     <div class="event-broker-section event-broker-protocols">
-        <ResourcePanel Title="Protocols" Description="@GetProtocolSummary()">
+        <ResourcePanel Title="Protocols" IsRefreshing="@IsLoading" Description="@GetProtocolSummary()">
 
             @if (ProtocolRows.Count == 0)
             {
@@ -64,11 +65,11 @@ else
     </div>
 
     <div class="event-broker-section event-broker-streams">
-        <ResourcePanel Title="Streams" Description="@GetStreamSummary()">
+        <ResourcePanel Title="Streams" IsRefreshing="@IsLoading" Description="@GetStreamSummary()">
             <Actions>
                 <FluentButton IconStart="@(new Icons.Regular.Size20.ArrowSync())"
                               Disabled="@IsLoading" OnClick="LoadAsync">
-                    @(IsLoading ? "Refreshing" : "Refresh")
+                    Refresh
                 </FluentButton>
             </Actions>
             <ChildContent>
@@ -126,13 +127,16 @@ else
     private bool IsLoading;
     private long LoadVersion;
     private string? LoadingResourceId;
+    private bool IsDisposed;
+    public void Dispose() => IsDisposed = true;
 
     protected override Task OnParametersSetAsync() => LoadAsync();
 
     private async Task LoadAsync()
     {
-        var version = ++LoadVersion;
         var resourceId = ResourceId;
+        if (IsDisposed || (IsLoading && LoadingResourceId == resourceId)) return;
+        var version = ++LoadVersion;
         if (!string.Equals(LoadingResourceId, resourceId, StringComparison.Ordinal))
         {
             Resource = null;
@@ -146,7 +150,7 @@ else
         {
             if (string.IsNullOrWhiteSpace(resourceId)) return;
             var resource = await ResourceManager.GetResourceAsync(resourceId);
-            if (version != LoadVersion) return;
+            if (IsDisposed || version != LoadVersion) return;
             Resource = resource;
             if (resource is null)
             {
@@ -189,18 +193,18 @@ else
             }
             var client = new EventBrokerClient(new Uri(endpoint), httpClient);
             var streams = await client.ListStreamsAsync(resource.Id);
-            if (version != LoadVersion) return;
+            if (IsDisposed || version != LoadVersion) return;
             Streams.Clear();
             Streams.AddRange(streams);
         }
         catch (Exception exception)
         {
-            if (version == LoadVersion)
+            if (!IsDisposed && version == LoadVersion)
                 Error = $"CloudShell could not read streams from this broker. {FormatStreamReadFailure(exception)}";
         }
         finally
         {
-            if (version == LoadVersion) IsLoading = false;
+            if (!IsDisposed && version == LoadVersion) IsLoading = false;
         }
     }
 
@@ -213,7 +217,7 @@ else
         };
 
     private string GetStreamSummary() =>
-        IsLoading ? "Loading retained streams…" : Error is not null ? "Retained streams could not be loaded." : Streams.Count == 1
+        Streams.Count == 0 && IsLoading ? "Loading retained streams…" : Streams.Count == 0 && Error is not null ? "Retained streams could not be loaded." : Streams.Count == 1
             ? "1 retained stream is available on this broker."
             : $"{Streams.Count} retained streams are available on this broker.";
 
