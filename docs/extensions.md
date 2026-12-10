@@ -78,6 +78,11 @@ also preserves the same-resource form draft. Editing is disabled until current
 deployment information is available again. A response for an older resource selection cannot replace the
 current pane.
 
+Endpoint exposure actions load tunnel availability and same-group load balancers
+independently. A lookup failure exposes a scoped retry without hiding DNS actions
+or inventing a fallback load-balancer route. Resource navigation invalidates old
+lookup results before they can supply action targets for the new selection.
+
 Density is selected in Quick settings and saved as a user preference.
 Compact favors desktop scanning; Comfortable increases spacing and command/input
 hit areas for touch use. The main navigation uses the same saved density. The setting changes presentation without hiding data.

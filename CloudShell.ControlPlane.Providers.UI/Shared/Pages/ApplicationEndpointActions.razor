@@ -1,3 +1,4 @@
+@implements IDisposable
 @inject IResourceManager ResourceManager
 @inject IResourceTemplateManager Templates
 
@@ -14,7 +15,11 @@ else
     <div class="generated-list">
         @if (TunnelAvailabilityError)
         {
-            <div><span>Unable to check development tunnel availability.</span><FluentButton OnClick="LoadTunnelTargetsAsync">Retry</FluentButton></div>
+            <div><span role="alert">Unable to check development tunnel availability.</span><FluentButton Disabled="@IsLoadingTunnels" OnClick="LoadTunnelTargetsAsync">Retry tunnels</FluentButton></div>
+        }
+        else if (IsLoadingTunnels && !HasTunnelSnapshot)
+        {
+            <div role="status">Checking development tunnel availability…</div>
         }
         @foreach (var endpoint in TunnelTargets)
         {
@@ -33,13 +38,25 @@ else
             <strong>Expose through load balancer</strong>
             <span>Create a provider-backed route to this application's endpoint.</span>
             <small>@FormatTarget(Resource)</small>
-            <GeneratedRowActions>
-                <FluentAnchor Appearance="Appearance.Neutral"
-                              IconStart="@(new Icons.Regular.Size20.ArrowRouting())"
-                              Href="@BuildAddLoadBalancerRoute(Resource)">
-                    @GetLoadBalancerActionLabel()
-                </FluentAnchor>
-            </GeneratedRowActions>
+            @if (LoadBalancerAvailabilityError)
+            {
+                <span role="alert">Unable to check available load balancers.</span>
+                <GeneratedRowActions><FluentButton Disabled="@IsLoadingLoadBalancers" OnClick="LoadBalancerTargetsAsync">Retry load balancers</FluentButton></GeneratedRowActions>
+            }
+            else if (!HasLoadBalancerSnapshot)
+            {
+                <span role="status">Checking available load balancers…</span>
+            }
+            else
+            {
+                <GeneratedRowActions>
+                    <FluentAnchor Appearance="Appearance.Neutral"
+                                  IconStart="@(new Icons.Regular.Size20.ArrowRouting())"
+                                  Href="@BuildAddLoadBalancerRoute(Resource)">
+                        @GetLoadBalancerActionLabel()
+                    </FluentAnchor>
+                </GeneratedRowActions>
+            }
         </div>
         <div>
             <strong>Add DNS name</strong>
@@ -74,26 +91,95 @@ else
 
     private IReadOnlyList<Resource> LoadBalancers { get; set; } = [];
 
-    protected override async Task OnParametersSetAsync()
+    private bool IsLoadingTunnels;
+    private bool IsLoadingLoadBalancers;
+    private bool LoadBalancerAvailabilityError;
+    private bool HasTunnelSnapshot;
+    private bool HasLoadBalancerSnapshot;
+    private bool IsDisposed;
+    private string? DisplayedResourceId;
+    private int TunnelLoadVersion;
+    private int LoadBalancerLoadVersion;
+
+    public void Dispose() => IsDisposed = true;
+
+    protected override Task OnParametersSetAsync()
     {
-        await LoadTunnelTargetsAsync();
-        LoadBalancers = Resource is null
-            ? []
-            : await LoadLoadBalancersAsync(Resource);
+        if (DisplayedResourceId == Resource?.Id && (IsLoadingTunnels || IsLoadingLoadBalancers))
+            return Task.CompletedTask;
+        if (DisplayedResourceId != Resource?.Id)
+        {
+            TunnelTargets = [];
+            LoadBalancers = [];
+            TunnelAvailabilityError = false;
+            LoadBalancerAvailabilityError = false;
+            HasTunnelSnapshot = false;
+            HasLoadBalancerSnapshot = false;
+            DisplayedResourceId = Resource?.Id;
+        }
+        return Task.WhenAll(LoadTunnelTargetsAsync(), LoadBalancerTargetsAsync());
     }
 
     private async Task LoadTunnelTargetsAsync()
     {
-        TunnelTargets = [];
-        TunnelAvailabilityError = false;
-        if (Resource is null) return;
+        var resource = Resource;
+        var version = ++TunnelLoadVersion;
+        if (IsDisposed) return;
+        IsLoadingTunnels = true;
         try
         {
-            var schema = await Templates.GetResourceDefinitionSchemaCatalogAsync();
-            if (ApplicationTunnelActions.IsSupported(schema))
-                TunnelTargets = ApplicationTunnelActions.UnconfiguredEndpoints(Resource, await ResourceManager.ListResourcesAsync());
+            IReadOnlyList<ResourceEndpoint> targets = [];
+            if (resource is not null && HasExposureTarget(resource))
+            {
+                var schema = await Templates.GetResourceDefinitionSchemaCatalogAsync();
+                if (ApplicationTunnelActions.IsSupported(schema))
+                    targets = ApplicationTunnelActions.UnconfiguredEndpoints(resource, await ResourceManager.ListResourcesAsync());
+            }
+            if (IsDisposed || version != TunnelLoadVersion) return;
+            TunnelTargets = targets;
+            HasTunnelSnapshot = true;
+            TunnelAvailabilityError = false;
         }
-        catch { TunnelAvailabilityError = true; }
+        catch (Exception)
+        {
+            if (!IsDisposed && version == TunnelLoadVersion) TunnelAvailabilityError = true;
+        }
+        finally
+        {
+            if (!IsDisposed && version == TunnelLoadVersion)
+            {
+                IsLoadingTunnels = false;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+    }
+
+    private async Task LoadBalancerTargetsAsync()
+    {
+        var resource = Resource;
+        var version = ++LoadBalancerLoadVersion;
+        if (IsDisposed) return;
+        IsLoadingLoadBalancers = true;
+        try
+        {
+            var targets = resource is not null && HasExposureTarget(resource) ? await LoadLoadBalancersAsync(resource) : [];
+            if (IsDisposed || version != LoadBalancerLoadVersion) return;
+            LoadBalancers = targets;
+            HasLoadBalancerSnapshot = true;
+            LoadBalancerAvailabilityError = false;
+        }
+        catch (Exception)
+        {
+            if (!IsDisposed && version == LoadBalancerLoadVersion) LoadBalancerAvailabilityError = true;
+        }
+        finally
+        {
+            if (!IsDisposed && version == LoadBalancerLoadVersion)
+            {
+                IsLoadingLoadBalancers = false;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
     }
 
     private static bool HasExposureTarget(Resource resource) =>

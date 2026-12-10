@@ -10,6 +10,11 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Endpoint exposure actions load tunnel and load-balancer availability independently,
+  keep DNS available during slow or failed lookups, and offer scoped retries.
+  Failed balancer discovery no longer invents a fallback route action. In-flight
+  refreshes are reused and stale resource-selection results are discarded.
+  Four targeted component tests pass.
 - Shared application resource properties now handle loading and dependency lookup
   failures locally, retain successful details during refresh failures, and use
   the non-shifting panel refresh indicator. Four component tests verify initial
