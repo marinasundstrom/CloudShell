@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Usage now honors paused Auto-refresh during parent-page polling, still loads manual refreshes and changed filters, and shows pending refresh progress with a stable button label.
+
 - Activity filters now expose accessible control names and keep typed draft values current without applying them until Apply is selected.
 
 - Resource Activity now uses shared panel loading and local Retry feedback, retains events on failed refreshes, rejects stale resource/correlation reads, and applies filter edits only when Apply is selected.

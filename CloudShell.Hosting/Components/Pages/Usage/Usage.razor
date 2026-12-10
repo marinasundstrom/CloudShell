@@ -46,7 +46,7 @@ else
                               IconStart="@(new Icons.Regular.Size20.ArrowSync())"
                               Disabled="@IsLoading"
                               OnClick="RefreshUsageAsync">
-                    @(IsLoading ? L["Refreshing"] : L["Refresh"])
+                    @L["Refresh"]
                 </FluentButton>
             </Actions>
         </PageHeading>
@@ -112,7 +112,7 @@ else
                                   IconStart="@(new Icons.Regular.Size20.ArrowSync())"
                                   Disabled="@IsLoading"
                                   OnClick="RefreshUsageAsync">
-                        @(IsLoading ? L["Refreshing"] : L["Refresh"])
+                        @L["Refresh"]
                     </FluentButton>
                 }
             </div>
@@ -391,18 +391,21 @@ else
             }, null, AutoRefreshInterval, AutoRefreshInterval);
     }
 
-    protected override Task OnParametersSetAsync() => Interactive ? RefreshUsageAsync() : Task.CompletedTask;
+    protected override Task OnParametersSetAsync() => Interactive ? LoadUsageAsync(automatic: true) : Task.CompletedTask;
 
     private async Task RefreshUsageAsync()
     {
-        await LoadUsageAsync();
+        var loading = LoadUsageAsync();
+        if (!IsDisposed) await InvokeAsync(StateHasChanged);
+        await loading;
         if (!IsDisposed) await InvokeAsync(StateHasChanged);
     }
 
-    private async Task LoadUsageAsync()
+    private async Task LoadUsageAsync(bool automatic = false)
     {
         var scope = (SelectedResourceId, SelectedUsageName);
         if (IsDisposed || !Authorization.CanReadUsage() || (IsLoading && RequestScope == scope)) return;
+        if (automatic && !AutoRefresh && RequestScope == scope) return;
         if (RequestScope != scope)
         {
             Statistics = [];

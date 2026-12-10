@@ -73,6 +73,28 @@ public sealed class UsageLoadingTests
         Assert.False(Get<bool>(page, "HasLoaded"));
     }
 
+    [Fact]
+    public async Task PausedUsageSkipsParentRefreshButAllowsManualAndScopeChanges()
+    {
+        var calls = 0;
+        using var page = Create(() => { calls++; return Task.FromResult<IReadOnlyList<Resource>>([]); });
+        await Load(page);
+        Set(page, "AutoRefresh", false);
+        await Load(page, automatic: true);
+        Assert.Equal(1, calls);
+        await Load(page);
+        Assert.Equal(2, calls);
+        page.ResourceId = "other";
+        await Load(page, automatic: true);
+        Assert.Equal(3, calls);
+        page.UsageName = "cpu";
+        await Load(page, automatic: true);
+        Assert.Equal(4, calls);
+        Set(page, "AutoRefresh", true);
+        await Load(page, automatic: true);
+        Assert.Equal(5, calls);
+    }
+
     private static UsagePage Create(Func<Task<IReadOnlyList<Resource>>> lookup)
     {
         var auth = Proxy<ICloudShellAuthorizationService>((_, _) => true);
@@ -96,5 +118,5 @@ public sealed class UsageLoadingTests
     private const BindingFlags Flags = BindingFlags.Instance | BindingFlags.NonPublic;
     private static void Set(object page, string name, object value) => typeof(UsagePage).GetProperty(name, Flags)!.SetValue(page, value);
     private static T Get<T>(object page, string name) => (T)(typeof(UsagePage).GetProperty(name, Flags)?.GetValue(page) ?? typeof(UsagePage).GetField(name, Flags)!.GetValue(page))!;
-    private static Task Load(object page) => (Task)typeof(UsagePage).GetMethod("LoadUsageAsync", Flags)!.Invoke(page, null)!;
+    private static Task Load(object page, bool automatic = false) => (Task)typeof(UsagePage).GetMethod("LoadUsageAsync", Flags)!.Invoke(page, [automatic])!;
 }

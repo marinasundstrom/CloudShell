@@ -292,6 +292,11 @@ read failure until a successful retry provides current networking state. Mapping
 cards distinguish the mapped endpoint link from a compact **Open name mapping**
 link to the resource, avoiding a full-width resource pill within each card.
 
+The shared Usage view keeps its last snapshot when Auto-refresh is disabled,
+including during parent resource-page polling. Manual Refresh, changing the
+resource, and selecting a different usage metric still load current data.
+Refresh progress appears while reads are pending without changing the button label.
+
 The shared Activity view uses the embedded panel header and local refresh progress.
 Initial loading and read failures are distinct from an empty event list; failures
 retain the last successful events and offer Retry. Resource and trace/span scope
