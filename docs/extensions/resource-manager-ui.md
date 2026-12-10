@@ -292,7 +292,10 @@ read failure until a successful retry provides current networking state. Mapping
 cards distinguish the mapped endpoint link from a compact **Open name mapping**
 link to the resource, avoiding a full-width resource pill within each card.
 
-The shared Usage view keeps its last snapshot when Auto-refresh is disabled,
+The shared Usage view uses the common panel header for resource-scoped titles
+and commands, with a separate unshaded filter row. Header commands align with
+the bounded content on wide screens and wrap below the heading on narrow screens.
+It keeps its last snapshot when Auto-refresh is disabled,
 including during parent resource-page polling. Manual Refresh, changing the
 resource, and selecting a different usage metric still load current data.
 Refresh progress appears while reads are pending without changing the button label.

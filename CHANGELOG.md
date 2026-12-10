@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Usage now shares the standard panel header, separates filters from commands without an inset surface, and wraps header actions for narrow screens.
+
 - Access Control now serializes access changes, protects the assignment form during commands, and ignores late command feedback after resource navigation or disposal.
 
 - Usage now honors paused Auto-refresh during parent-page polling, still loads manual refreshes and changed filters, and shows pending refresh progress with a stable button label.

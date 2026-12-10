@@ -38,7 +38,7 @@ else
             <Actions>
                 @if (ShowAllUsageAction && (Inline || SelectedResourceId is not null || SelectedUsageName is not null))
                 {
-                    <FluentAnchor Appearance="Appearance.Neutral" Href="/usage">
+                    <FluentAnchor Appearance="Appearance.Neutral" Href="/usage" IconStart="@(new Icons.Regular.Size20.DataUsage())">
                         @L["All usage"]
                     </FluentAnchor>
                 }
@@ -53,14 +53,29 @@ else
     }
 
     <section class="@UsageDashboardCssClass">
+        @if (!ShowHeading)
+        {
+            <ShellPanelHeader Class="usage-view-header" Title="@(DashboardTitle ?? L["Usage overview"].Value)"
+                              Description="@(DashboardDescription ?? L["Retained resource usage samples from the active environment."].Value)">
+                <Actions>
+                    <FluentStack Orientation="Orientation.Horizontal" Width="auto" HorizontalGap="8" Wrap="true">
+                        @if (ShowAllUsageAction && (Inline || SelectedResourceId is not null || SelectedUsageName is not null))
+                        {
+                            <FluentAnchor Appearance="Appearance.Neutral" Href="/usage" IconStart="@(new Icons.Regular.Size20.DataUsage())">
+                                @L["All usage"]
+                            </FluentAnchor>
+                        }
+                        <FluentButton Appearance="Appearance.Neutral"
+                                      IconStart="@(new Icons.Regular.Size20.ArrowSync())"
+                                      Disabled="@IsLoading"
+                                      OnClick="RefreshUsageAsync">
+                            @L["Refresh"]
+                        </FluentButton>
+                    </FluentStack>
+                </Actions>
+            </ShellPanelHeader>
+        }
         <div class="usage-dashboard-toolbar">
-            @if (!ShowHeading)
-            {
-            <div class="usage-dashboard-title">
-                <h2>@(DashboardTitle ?? L["Usage overview"].Value)</h2>
-                <p>@(DashboardDescription ?? L["Retained resource usage samples from the active environment."].Value)</p>
-            </div>
-            }
             <div class="usage-dashboard-actions">
                 @if (ShowResourceFilter)
                 {
@@ -100,21 +115,6 @@ else
                         <span>@L["Updated {0}", LastRefreshed.Value.ToLocalTime().ToString("HH:mm:ss", CultureInfo.CurrentCulture)]</span>
                     }
                 </div>
-                @if (!ShowHeading)
-                {
-                    @if (ShowAllUsageAction && (Inline || SelectedResourceId is not null || SelectedUsageName is not null))
-                    {
-                        <FluentAnchor Appearance="Appearance.Neutral" Href="/usage">
-                            @L["All usage"]
-                        </FluentAnchor>
-                    }
-                    <FluentButton Appearance="Appearance.Neutral"
-                                  IconStart="@(new Icons.Regular.Size20.ArrowSync())"
-                                  Disabled="@IsLoading"
-                                  OnClick="RefreshUsageAsync">
-                        @L["Refresh"]
-                    </FluentButton>
-                }
             </div>
         </div>
 
