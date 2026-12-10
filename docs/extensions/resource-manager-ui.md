@@ -292,6 +292,13 @@ read failure until a successful retry provides current networking state. Mapping
 cards distinguish the mapped endpoint link from a compact **Open name mapping**
 link to the resource, avoiding a full-width resource pill within each card.
 
+The shared Monitoring view uses the embedded panel header, responsive details,
+and local refresh progress. Loading, unavailable snapshots, empty metrics, and
+read failures have distinct feedback. Failed refreshes retain the last snapshot
+and offer Retry; stale responses cannot update another resource or a disposed
+view. Auto-refresh controls both timer reads and parent-page reloads, while
+manual Refresh and selecting another resource still fetch current metrics.
+
 The shared resource Health view uses the same embedded panel header, wrapping
 commands, and non-shifting refresh indicator as Recovery. Turning off
 Auto-refresh suppresses parent-page polling as well as the view's own timer;

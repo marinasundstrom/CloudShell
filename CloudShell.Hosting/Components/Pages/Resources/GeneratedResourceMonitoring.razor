@@ -1,4 +1,6 @@
 @using System.Globalization
+@using Microsoft.Extensions.Logging
+@inject ILogger<GeneratedResourceMonitoring> Logger
 @implements IDisposable
 @inject IResourceMonitoringManager MonitoringManager
 @inject IStringLocalizer<SharedResource> L
@@ -24,6 +26,10 @@
     private bool IsLoading { get; set; }
     private bool IsDisposed { get; set; }
     private bool AutoRefresh { get; set; } = true;
+    private long LoadVersion;
+    private string? SelectedResourceId;
+    private string? LoadingResourceId;
+    private string? LoadError;
 
     protected override void OnAfterRender(bool firstRender)
     {
@@ -43,25 +49,53 @@
             AutoRefreshInterval);
     }
 
-    protected override Task OnParametersSetAsync() => Refresh();
+    protected override Task OnParametersSetAsync()
+    {
+        if (!string.Equals(SelectedResourceId, ResourceId, StringComparison.OrdinalIgnoreCase))
+        {
+            SelectedResourceId = ResourceId;
+            Snapshot = null;
+            LoadError = null;
+        }
+        else if (!AutoRefresh)
+        {
+            return Task.CompletedTask;
+        }
+        return Refresh();
+    }
 
     private async Task Refresh()
     {
-        if (string.IsNullOrWhiteSpace(ResourceId) || IsLoading || IsDisposed)
-        {
+        if (IsDisposed || (IsLoading && string.Equals(LoadingResourceId, ResourceId, StringComparison.OrdinalIgnoreCase)))
             return;
-        }
 
+        var resourceId = ResourceId;
+        var version = ++LoadVersion;
+        LoadingResourceId = resourceId;
         IsLoading = true;
+        LoadError = null;
+        await InvokeAsync(StateHasChanged);
         try
         {
-            Snapshot = await MonitoringManager.GetResourceMonitoringAsync(ResourceId);
+            var snapshot = string.IsNullOrWhiteSpace(resourceId)
+                ? null
+                : await MonitoringManager.GetResourceMonitoringAsync(resourceId);
+            if (!IsDisposed && version == LoadVersion)
+                Snapshot = snapshot;
+        }
+        catch (Exception exception)
+        {
+            if (!IsDisposed && version == LoadVersion)
+            {
+                Logger.LogWarning(exception, "Monitoring read failed for {ResourceId}", resourceId);
+                LoadError = L["Resource monitoring could not be loaded. Try again."].Value;
+            }
         }
         finally
         {
-            IsLoading = false;
-            if (!IsDisposed)
+            if (!IsDisposed && version == LoadVersion)
             {
+                IsLoading = false;
                 await InvokeAsync(StateHasChanged);
             }
         }
@@ -70,6 +104,7 @@
     public void Dispose()
     {
         IsDisposed = true;
+        LoadVersion++;
         RefreshTimer?.Dispose();
     }
 
@@ -79,9 +114,8 @@
     ];
 
     private RenderFragment RenderMonitoring() => @<text>
-        <ResourceActivityHeader Title="@L["Monitoring"].Value"
-                                Subtitle="@GetStatusText()"
-                                ActionsClass="resource-monitoring-actions">
+        <ResourcePanel Title="@L["Monitoring"].Value" Description="@GetStatusText()"
+                       Embedded="true" IsRefreshing="@IsLoading">
             <Actions>
                 <FluentCheckbox @bind-Value="AutoRefresh">
                     @L["Auto-refresh"]
@@ -90,29 +124,38 @@
                 {
                     <FluentButton Appearance="Appearance.Neutral" IconStart="@(new Icons.Regular.Size20.ArrowSync())"
                                   Disabled="@IsLoading" OnClick="Refresh">
-                        @(IsLoading ? L["Refreshing"] : L["Refresh"])
+                        @L["Refresh"]
                     </FluentButton>
                 }
             </Actions>
-        </ResourceActivityHeader>
-
-        @if (Snapshot is null)
+            <ChildContent>
+            <FluentStack Orientation="Orientation.Vertical" HorizontalAlignment="HorizontalAlignment.Stretch" VerticalGap="12">
+        @if (LoadError is not null)
+        {
+            <ProcedureMessage Message="@LoadError" Severity="ResourceSignalSeverity.Error" Role="alert" />
+            <FluentButton IconStart="@(new Icons.Regular.Size20.ArrowSync())" Disabled="@IsLoading" OnClick="Refresh">@L["Retry"]</FluentButton>
+        }
+        @if (Snapshot is null && IsLoading)
+        {
+            <p role="status">@L["Loading resource monitoring…"]</p>
+        }
+        else if (Snapshot is null && LoadError is null)
         {
             <EmptyState Title="@L["Monitoring unavailable"].Value"
                         Message="@L["No resource monitoring snapshot is available for this resource."].Value"
                         Compact="true" />
         }
-        else if (Snapshot.Metrics.Count == 0)
+        else if (Snapshot is not null && Snapshot.Metrics.Count == 0)
         {
             <EmptyState Title="@L["No metrics available"].Value"
                         Message="@(Snapshot.Message ?? L["The provider did not return any resource metrics for this snapshot."].Value)"
                         Compact="true" />
         }
-        else
+        else if (Snapshot is not null)
         {
             var quotaVisualization = BuildQuotaVisualization(Snapshot);
 
-            <dl class="detail-list">
+            <ResourceDetails>
                 <dt>@L["Provider"]</dt>
                 <dd>@Snapshot.Provider</dd>
                 <dt>@L["Last updated"]</dt>
@@ -122,7 +165,7 @@
                     <dt>@L["Status"]</dt>
                     <dd>@Snapshot.Status</dd>
                 }
-            </dl>
+            </ResourceDetails>
 
             @if (quotaVisualization is not null)
             {
@@ -153,6 +196,9 @@
                 }
             </SummaryMetricGrid>
         }
+            </FluentStack>
+            </ChildContent>
+        </ResourcePanel>
     </text>;
 
     private string GetStatusText()
