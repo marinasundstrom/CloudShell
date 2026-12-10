@@ -42,6 +42,8 @@ public sealed class StatusWidgetTests
         var html = await RenderAsync(new([], null, null, false, null, null, r => r.Name));
         Assert.Contains("Resource lifecycle summary", html);
         Assert.Matches("<strong[^>]*>0</strong>", html);
+        Assert.Contains("No resources in this inventory.", html);
+        Assert.DoesNotContain("Open a resource to investigate", html);
     }
 
     [Fact]

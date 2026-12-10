@@ -10,6 +10,12 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+### 2026-12-10 — Verify lifecycle summary presentation
+
+- Live-reviewed loaded, refreshing, empty, loading, unavailable, and retained-snapshot status widgets in light/dark mode at desktop width, and checked responsive count wrapping at phone width using a temporary component fixture.
+- Empty inventory now says that no resources are present instead of suggesting investigation of a nonexistent resource.
+- Removed the temporary review route after verification and added an empty-state copy regression assertion.
+
 ### 2026-12-10 — Consistent system lifecycle totals
 
 - Use shared inline summary metrics for system resource totals and lifecycle counts, retaining a distinct No lifecycle category.

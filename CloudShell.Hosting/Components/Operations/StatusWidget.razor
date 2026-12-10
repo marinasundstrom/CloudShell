@@ -28,7 +28,7 @@ else
                 <SummaryMetricCard Compact="true" Title="@L[group.Key?.ToString() ?? "No lifecycle"].Value" Value="@group.Count()" />
             }
         </SummaryMetricGrid>
-        <p>@L["Lifecycle state is separate from health. Open a resource to investigate."]</p>
+        <p>@L[Context.Resources.Count == 0 ? "No resources in this inventory." : "Lifecycle state is separate from health. Open a resource to investigate."]</p>
     }
 }
 @code {
