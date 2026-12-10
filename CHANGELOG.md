@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Device desired-state edits now participate in unsaved-change navigation warnings, including a keep-editing/discard choice when returning to the device list. Shared Monaco and JSON editors expose value-change callbacks for draft tracking, including their text fallback. Successful saves clear only the submitted draft baseline. Verified refresh retention, navigation warnings, and save completion with the populated preview in desktop/mobile and light/dark layouts.
+
 - Device details isolate identity lookup failures beside the identity reference with retry, preserving the device data, editor, and last resolved identity label. Pending duplicate lookups are coalesced and stale identity results are ignored.
 
 - Device inventory now retains its list and selected detail editor during pending or failed refreshes, with scoped retry and in-panel progress. Successful responses replace the snapshot atomically, removed selections return to the list, and stale responses cannot overwrite another registry.

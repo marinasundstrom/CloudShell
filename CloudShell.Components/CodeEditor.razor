@@ -7,11 +7,11 @@
     <label id="@($"{Id}-label")">@Label</label>
     @if (Ready)
     {
-        <StandaloneCodeEditor @ref="Editor" Id="@Id" ConstructionOptions="Options" />
+        <StandaloneCodeEditor @ref="Editor" Id="@Id" ConstructionOptions="Options" OnDidChangeModelContent="NotifyValueChangedAsync" />
     }
     else if (Failed)
     {
-        <FluentTextArea Label="@Label" ReadOnly="@ReadOnly" @bind-Value="FallbackValue" Rows="12" Style="width:100%" />
+        <FluentTextArea Label="@Label" ReadOnly="@ReadOnly" Value="@FallbackValue" ValueChanged="FallbackChangedAsync" Immediate="true" Rows="12" Style="width:100%" />
         <p role="status">The code editor could not load. You can still @(ReadOnly ? "view" : "edit") @LanguageName as text.</p>
     }
     else
@@ -26,6 +26,18 @@
     private string LanguageName => Language.ToUpperInvariant();
     [Parameter] public bool ReadOnly { get; set; }
     [Parameter] public string InitialValue { get; set; } = "{}";
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    private async Task NotifyValueChangedAsync()
+    {
+        if (Disposed || !ValueChanged.HasDelegate || Editor is null) return;
+        try { await ValueChanged.InvokeAsync(await Editor.GetValue()); }
+        catch (JSDisconnectedException) { }
+    }
+    private async Task FallbackChangedAsync(string value)
+    {
+        FallbackValue = value;
+        await ValueChanged.InvokeAsync(value);
+    }
     private string Id { get; } = $"code-editor-{Guid.NewGuid():N}";
     private StandaloneCodeEditor? Editor;
     private IJSObjectReference? Module;

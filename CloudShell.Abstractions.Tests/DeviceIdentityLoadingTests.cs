@@ -86,6 +86,24 @@ public sealed class DeviceIdentityLoadingTests
         }, () => { reads++; return pending.Task; });
     }
 
+    [Fact]
+    public async Task ChangedDesiredStateRegistersSafeNavigationSummaryAndRevertClearsIt()
+    {
+        await Render(async (renderer, capture) =>
+        {
+            await renderer.RenderComponentAsync<CapturedDetails>(Parameters());
+            capture.Component!.Edit("{\"privateValue\":\"do-not-display\"}");
+            var changes = capture.Component.Changes;
+            Assert.True(changes.HasChanges);
+            var field = Assert.Single(Assert.Single(changes.PendingEditors).Changes);
+            Assert.Equal("Desired state", field.Field);
+            Assert.Null(field.SavedValue);
+            Assert.Null(field.ProposedValue);
+            capture.Component.Edit("{}");
+            Assert.False(changes.HasChanges);
+        }, () => Task.FromResult<Resource?>(Identity()));
+    }
+
     private static Resource Identity() => Registry() with { Id = "identity", Name = "Factory identity" };
     private static Resource Registry() => new("app", "Registry", "Device Registry", "test", "local", ResourceState.Running,
         [], "1", DateTimeOffset.UtcNow, [], TypeId: "devices.registry");
@@ -99,6 +117,7 @@ public sealed class DeviceIdentityLoadingTests
         capture ??= new();
         capture.Lookup = lookup;
         var services = new ServiceCollection();
+        services.AddSingleton<CloudShell.Components.UnsavedChangesState>();
         services.AddLogging(); services.AddLocalization(); services.AddFluentUIComponents();
         services.AddSingleton<IJSRuntime, NoJs>();
         services.AddSingleton(capture);
@@ -123,6 +142,8 @@ public sealed class DeviceIdentityLoadingTests
     public sealed class CapturedDetails : DeviceRegistryDeviceDetails
     {
         [Inject] public Capture Capture { get; set; } = null!;
+        [Inject] public CloudShell.Components.UnsavedChangesState Changes { get; set; } = null!;
+        public void Edit(string value) => typeof(DeviceRegistryDeviceDetails).GetMethod("DesiredStateChanged", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(this, [value]);
         protected override void OnInitialized() { base.OnInitialized(); Capture.Component = this; }
         public async Task Refresh()
         {

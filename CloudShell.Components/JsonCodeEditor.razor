@@ -1,9 +1,10 @@
-<CodeEditor @ref="Editor" Label="@Label" Language="json" InitialValue="@InitialValue" ReadOnly="@ReadOnly" />
+<CodeEditor @ref="Editor" Label="@Label" Language="json" InitialValue="@InitialValue" ReadOnly="@ReadOnly" ValueChanged="@ValueChanged" />
 
 @code {
     [Parameter] public string Label { get; set; } = "JSON";
     [Parameter] public bool ReadOnly { get; set; }
     [Parameter] public string InitialValue { get; set; } = "{}";
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
     private CodeEditor? Editor;
     public Task<string> GetValueAsync() => Editor?.GetValueAsync() ?? Task.FromResult(InitialValue);
 }

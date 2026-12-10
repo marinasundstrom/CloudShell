@@ -6,13 +6,14 @@
 @using Microsoft.JSInterop
 @inject IJSRuntime JS
 @inject IResourceManager ResourceManager
+@inject UnsavedChangesState UnsavedChanges
 
 <div class="device-details-section">
     <ResourcePanel Title="@Device.Subject" Description="@Device.ClientId" IsRefreshing="@IsRefreshing">
         <Actions>
             <FluentButton Appearance="Appearance.Neutral"
                           IconStart="@(new Icons.Regular.Size20.ArrowLeft())"
-                          OnClick="@(() => Back.InvokeAsync())">
+                          Disabled="@IsUpdatingTwin" OnClick="BackAsync">
                 Devices
             </FluentButton>
             <FluentButton Appearance="Appearance.Neutral"
@@ -140,7 +141,7 @@
 
             <div class="device-twin-state-grid">
                 <div class="device-twin-state">
-                    <JsonCodeEditor @key="Device.Id" @ref="DesiredStateEditor" Label="Desired state" InitialValue="@DesiredStateJson" />
+                    <JsonCodeEditor @key="Device.Id" @ref="DesiredStateEditor" Label="Desired state" InitialValue="@DesiredStateJson" ValueChanged="DesiredStateChanged" />
                 </div>
                 <div class="device-twin-state">
                     <div class="reported-state-heading">
@@ -185,6 +186,23 @@
         </ResourceDetails>
     </ResourcePanel>
 </div>
+
+@if (ConfirmDiscard)
+{
+    <FluentDialog Hidden="false" Modal="true" TrapFocus="true" PreventScroll="true"
+                  AriaLabel="Unsaved desired state" Style="width:min(28rem, calc(100vw - 2rem));"
+                  HiddenChanged="@(hidden => { if (hidden) ConfirmDiscard = false; })"
+                  @onkeydown="@(e => { if (e.Key == "Escape") ConfirmDiscard = false; })">
+        <FluentDialogHeader><h2>Unsaved desired state</h2></FluentDialogHeader>
+        <FluentDialogBody>
+            <p>The desired state for @Device.Subject has changed. Returning to Devices will discard these changes.</p>
+        </FluentDialogBody>
+        <FluentDialogFooter>
+            <FluentButton Appearance="Appearance.Accent" Autofocus="true" OnClick="@(() => ConfirmDiscard = false)">Keep editing</FluentButton>
+            <FluentButton Disabled="@IsUpdatingTwin" OnClick="DiscardAndBackAsync">Discard changes</FluentButton>
+        </FluentDialogFooter>
+    </FluentDialog>
+}
 
 @code {
     private const string NotReported = "Not reported";
@@ -243,7 +261,31 @@
     private string? DisplayedIdentityId;
     private int IdentityLoadVersion;
 
-    public void Dispose() => IsDisposed = true;
+    private UnsavedChangesState.Editor? NavigationEditor;
+    private string SavedDesiredStateJson = "{}";
+    private bool ConfirmDiscard;
+    protected override void OnInitialized() => NavigationEditor = UnsavedChanges.Register("Device desired state");
+    public void Dispose() { IsDisposed = true; NavigationEditor?.Dispose(); }
+    private void DesiredStateChanged(string value)
+    {
+        DesiredStateJson = value;
+        UpdateNavigationState();
+    }
+    private void UpdateNavigationState() => NavigationEditor?.UpdateChanges(
+        DesiredStateJson == SavedDesiredStateJson ? [] : [new UnsavedFieldChange("Desired state")], IsUpdatingTwin);
+    private async Task BackAsync()
+    {
+        if (IsUpdatingTwin) return;
+        if (DesiredStateEditor is not null) DesiredStateChanged(await DesiredStateEditor.GetValueAsync());
+        if (DesiredStateJson != SavedDesiredStateJson) { ConfirmDiscard = true; return; }
+        await Back.InvokeAsync();
+    }
+    private async Task DiscardAndBackAsync()
+    {
+        if (IsUpdatingTwin) return;
+        ConfirmDiscard = false;
+        await Back.InvokeAsync();
+    }
 
     protected override Task OnParametersSetAsync()
     {
@@ -357,15 +399,18 @@
         }
 
         IsUpdatingTwin = true;
+        UpdateNavigationState();
         TwinOperationMessage = null;
         try
         {
             DesiredStateJson = DesiredStateEditor is null ? DesiredStateJson : await DesiredStateEditor.GetValueAsync();
-            var desiredState = ParseTwinStateJson(DesiredStateJson);
+            var submittedJson = DesiredStateJson;
+            var desiredState = ParseTwinStateJson(submittedJson);
             var twin = await DeviceManager.SetDesiredStateAsync(
                 Resource,
                 Device.Id,
                 desiredState);
+            SavedDesiredStateJson = submittedJson;
             TwinOperationMessage = "Desired state was updated.";
             await DeviceChanged.InvokeAsync(Device with
             {
@@ -379,6 +424,7 @@
         finally
         {
             IsUpdatingTwin = false;
+            UpdateNavigationState();
         }
     }
 
@@ -408,6 +454,9 @@
         }
 
         DesiredStateJson = FormatTwinStateJson(Device.Twin.Desired.State);
+        SavedDesiredStateJson = DesiredStateJson;
+        UpdateNavigationState();
+        ConfirmDiscard = false;
         TwinEditorDeviceId = Device.Id;
         TwinOperationMessage = null;
     }

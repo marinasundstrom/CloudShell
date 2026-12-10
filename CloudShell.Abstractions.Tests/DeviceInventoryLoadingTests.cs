@@ -105,6 +105,7 @@ public sealed class DeviceInventoryLoadingTests
         capture ??= new();
         capture.Lookup = lookup;
         var services = new ServiceCollection();
+        services.AddSingleton<CloudShell.Components.UnsavedChangesState>();
         services.AddLogging(); services.AddLocalization(); services.AddFluentUIComponents();
         services.AddSingleton<IJSRuntime, NoJs>();
         services.AddSingleton(capture);

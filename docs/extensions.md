@@ -583,6 +583,11 @@ a destination. Validate required values at their step and again on submission.
 with `GetValueAsync()` before applying. `InitialValue` is a creation-time value;
 use `SetDocumentAsync(value, language)` to replace content without remounting Monaco.
 `JsonCodeEditor` remains a JSON-specific wrapper for existing provider views.
+Both editors expose `ValueChanged` for user edits, including the text fallback.
+Owners use this callback to track drafts with `UnsavedChangesState`, clear the
+baseline only after a successful save, and guard local navigation that does not
+change the URL. Device desired-state editing demonstrates this pattern; its
+navigation summary identifies the changed field without exposing JSON values.
 The shared loader uses bundled assets and follows the shell theme. A plain text
 fallback remains available if browser assets fail to load. Resource Templates
 uses this component for import editing and read-only export previews; server-side
