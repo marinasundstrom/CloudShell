@@ -11,6 +11,7 @@
 
 <PageTitle>@L["Resource graph"]</PageTitle>
 
+<div class="resource-graph-workspace">
 <PageHeading Eyebrow="@L["Resource Manager"].Value"
              Title="@L["Resource graph"].Value"
              Description="@L["Visualize registered resources and their dependency relationships."].Value">
@@ -79,6 +80,7 @@
         <GraphControls SelectorPrefix="resource-graph" />
     </div>
 </section>
+</div>
 
 @code {
     private IJSObjectReference? Module { get; set; }

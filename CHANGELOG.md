@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Resource graph header commands now align with the map by sharing its content width limit, including on large screens.
+
 - Identity panels now load locally, retain the previous snapshot on refresh failure, and offer Retry. Provisioning-status errors stay within their section, overlapping polls coalesce, and stale reads or commands cannot update another resource view.
 
 - The Identity view now includes outbound grants for the default resource identity alongside a configured named identity, so launcher-authored grants remain visible. Its empty state clarifies that identity is for outgoing authentication; receiving grants does not require one.

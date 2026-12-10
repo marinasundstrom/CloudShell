@@ -1381,11 +1381,16 @@ h3 {
     align-self: center;
 }
 
+.resource-graph-workspace {
+    width: 100%;
+    max-width: var(--cloudshell-panel-content-width, 90rem);
+    min-width: 0;
+}
+
 .resource-graph-page {
     display: grid;
     gap: .8rem;
     width: 100%;
-    max-width: var(--cloudshell-panel-content-width, 90rem);
     min-width: 0;
 }
 
