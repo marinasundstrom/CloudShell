@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Shared resource details now stack labels above values in narrow containers,
+  improving long image references and identifiers on phones while preserving
+  two-column desktop layouts. Verified populated deployment panels at 390px in
+  light/dark themes and at 2400px, with no detail-list horizontal overflow.
 - Container application deployment now handles loading and read failures within its
   panel, offers retry, preserves the last successful snapshot and same-resource
   draft, and prevents editing while data is stale. Late responses cannot replace

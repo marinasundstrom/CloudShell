@@ -24,7 +24,7 @@ revealed by conditional options, and retain `Required` for mandatory values.
 | Glanceable widget counters | `SummaryMetricGrid Inline="true"` with `SummaryMetricCard Compact="true"` |
 | More detailed metrics in a tab | Default `SummaryMetricGrid` with compact metric cards and optional descriptions |
 | Graph navigation | `GraphControls` with zoom-in, zoom-out, and reset callbacks |
-| Read-only property labels and values | `ResourceDetails` with semantic `dt`/`dd` pairs; long values wrap within the panel |
+| Read-only property labels and values | `ResourceDetails` with semantic `dt`/`dd` pairs; long values wrap within the panel; narrow containers stack each label above its value |
 | Resource inventory inside a panel | `ResourceTable` and `ResourceTableIdentity`; keep links and commands as Fluent controls |
 | No data or unavailable data | `EmptyState` with a specific title and explanation; do not substitute zero for missing values |
 | Editing workflow | `FormPanel`, `FormActions`, Fluent inputs, and the shared unsaved-change guard |

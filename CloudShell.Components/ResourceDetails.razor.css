@@ -1,3 +1,8 @@
+.resource-details-container {
+    container: resource-details / inline-size;
+    min-width: 0;
+}
+
 .resource-details {
     display: grid;
     grid-template-columns: minmax(0, min(40%, 12rem)) minmax(0, 1fr);
@@ -12,3 +17,14 @@
 .resource-details ::deep dd { margin: 0; }
 .resource-details ::deep dt,
 .resource-details ::deep dd { min-width: 0; overflow-wrap: anywhere; }
+
+@container resource-details (max-width: 28rem) {
+    .resource-details {
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: .2rem;
+    }
+
+    .resource-details ::deep dd + dt {
+        margin-top: var(--cloudshell-detail-row-gap, .55rem);
+    }
+}
