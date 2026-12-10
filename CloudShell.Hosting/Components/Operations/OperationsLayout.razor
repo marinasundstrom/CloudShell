@@ -13,7 +13,6 @@
 @inject ICloudShellUserSettingsProvider Settings
 @inject NavigationManager Navigation
 @inject ShellCatalog Catalog
-@inject Microsoft.JSInterop.IJSRuntime JS
 @inject ICoreShellBlazorSectionOutletProjectionService Outlets
 @inject IStringLocalizer<SharedResource> L
 @inject Microsoft.Extensions.Logging.ILogger<OperationsLayout> Logger
@@ -152,15 +151,7 @@
                     {
 
                         <div class="inventory-endpoint">
-                        @if (!string.IsNullOrWhiteSpace(resource.PrimaryEndpoint) && resource.PrimaryEndpoint != "none")
-                        {
-                            @if (EndpointLink.CanLink(resource.PrimaryEndpoint))
-                            {
-                                <FluentAnchor Class="inventory-endpoint-link" Appearance="Appearance.Hypertext" Href="@resource.PrimaryEndpoint" Target="_blank" Rel="noopener noreferrer" Title="@resource.PrimaryEndpoint">@resource.PrimaryEndpoint</FluentAnchor>
-                            }
-                            else { <span title="@resource.PrimaryEndpoint">@resource.PrimaryEndpoint</span> }
-                            <FluentButton Appearance="Appearance.Stealth" IconStart="@(new Icons.Regular.Size16.Copy())" Title="@L["Copy endpoint"]" aria-label="@L["Copy endpoint for {0}", Display.GetResourceLabel(resource)]" OnClick="() => CopyEndpointAsync(resource.PrimaryEndpoint)" />
-                        }
+                            <ResourceEndpointLinks Resource="resource" Compact="true" />
                         </div>
                     }
                     @if (!InventoryOnly)
@@ -311,12 +302,6 @@
 }
 
 @code {
-    private async Task CopyEndpointAsync(string address)
-    {
-        try { await JS.InvokeVoidAsync("navigator.clipboard.writeText", address); ActionMessage = L["Endpoint copied."].Value; }
-        catch (Microsoft.JSInterop.JSException) { ActionMessage = L["Could not copy the endpoint. Select the address and copy it manually."].Value; }
-        catch (Microsoft.JSInterop.JSDisconnectedException) { }
-    }
     private RenderFragment ActionFeedback => @<text>
         @if (ActionMessage is not null) { <p class="operation-confirmation" role="status">@ActionMessage</p> }
     </text>;

@@ -61,6 +61,13 @@ network resource alongside existing mappings. The existing domain API/client
 mapping shape carries them to combined and split UI hosts. Generated endpoint
 views can display the observed URL; no tunnel-specific API route is added.
 
+The expanded resource list and dashboard Endpoints widget show all observed
+addresses, including active tunnel URLs alongside local endpoints. Each address
+has a link (for HTTP/HTTPS), a copy action, and an exposure label. Public describes
+reachability, not anonymous access: restricted tunnels still require provider
+authentication. Compact sidebar rows keep their existing concise presentation.
+Withdrawn tunnel observations disappear from these endpoint displays on refresh.
+
 A process exit immediately removes its mapping from discovery/projection. CLI
 startup is bounded (30 seconds by default); failures give a sanitized setup
 message. Forwarding output may contain both port-based and hostname-based URLs; the runtime

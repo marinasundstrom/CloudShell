@@ -5,6 +5,12 @@ namespace CloudShell.Hosting.ResourceManager;
 
 internal static class ResourceEndpointDisplay
 {
+    public static IReadOnlyList<ResourceEndpointNetworkMapping> GetDistinctMappings(Resource resource) =>
+        resource.ResourceEndpointNetworkMappings
+            .Where(mapping => !string.IsNullOrWhiteSpace(mapping.Address))
+            .DistinctBy(mapping => (mapping.Target.EndpointName, mapping.Address))
+            .ToArray();
+
     public static string? GetPreferredEndpointText(
         Resource resource,
         IReadOnlyList<Resource> relatedResources)

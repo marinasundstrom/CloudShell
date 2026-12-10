@@ -1,0 +1,9 @@
+.endpoint-links { display:grid; gap:.75rem; min-width:0; width:100%; }
+.endpoint-address { min-width:0; }
+.endpoint-label { color:var(--cloudshell-text-muted); font-size:.8rem; }
+.endpoint-link-row { display:flex; align-items:center; gap:.25rem; min-width:0; }
+.endpoint-link-row ::deep fluent-anchor { min-width:0; overflow:hidden; }
+.endpoint-link-row ::deep fluent-anchor::part(control) { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:0; }
+.endpoint-text { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.endpoint-link-row ::deep fluent-button { flex-shrink:0; }
+.compact { gap:.25rem; }

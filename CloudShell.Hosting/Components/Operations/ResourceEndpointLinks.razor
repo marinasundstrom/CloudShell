@@ -1,0 +1,56 @@
+@inject IStringLocalizer<SharedResource> L
+@inject IJSRuntime JS
+
+<div class="endpoint-links @(Compact ? "compact" : null)">
+    @foreach (var mapping in ResourceEndpointDisplay.GetDistinctMappings(Resource))
+    {
+        <div class="endpoint-address">
+            <span class="endpoint-label">@mapping.Target.EndpointName · @ExposureLabel(mapping.Exposure)</span>
+            <div class="endpoint-link-row">
+                @if (EndpointLink.CanLink(mapping.Address))
+                {
+                    <FluentAnchor Class="inventory-endpoint-link" Appearance="Appearance.Hypertext" Href="@mapping.Address" Target="_blank" Rel="noopener noreferrer" Title="@mapping.Address">@mapping.Address</FluentAnchor>
+                }
+                else
+                {
+                    <span class="endpoint-text" title="@mapping.Address">@mapping.Address</span>
+                }
+                <FluentButton Appearance="Appearance.Stealth" IconStart="@(new Icons.Regular.Size16.Copy())"
+                              Title="@L["Copy endpoint"]" aria-label="@L["Copy endpoint {0}", mapping.Address]"
+                              OnClick="() => CopyAsync(mapping.Address)" />
+            </div>
+        </div>
+    }
+    @if (!Compact)
+    {
+        @foreach (var endpoint in Resource.Endpoints.Where(endpoint => !Resource.ResourceEndpointNetworkMappings.Any(mapping => mapping.MatchesEndpoint(endpoint.Name) && !string.IsNullOrWhiteSpace(mapping.Address))))
+        {
+            <div><strong>@endpoint.Name</strong><br />@L["Not resolved"]</div>
+        }
+        @if (Resource.Endpoints.Count == 0 && ResourceEndpointDisplay.GetDistinctMappings(Resource).Count == 0)
+        {
+            <p>@L["No endpoints advertised."]</p>
+        }
+    }
+    @if (CopyMessage is not null) { <span role="status">@CopyMessage</span> }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Resource Resource { get; set; } = default!;
+    [Parameter] public bool Compact { get; set; }
+    private string? CopyMessage;
+    private string ExposureLabel(ResourceExposureScope exposure) => L[exposure switch
+    {
+        ResourceExposureScope.Local => "Local",
+        ResourceExposureScope.Private => "Private",
+        ResourceExposureScope.Network => "Network",
+        ResourceExposureScope.Public => "Public",
+        _ => "Unknown"
+    }].Value;
+    private async Task CopyAsync(string address)
+    {
+        try { await JS.InvokeVoidAsync("navigator.clipboard.writeText", address); CopyMessage = L["Endpoint copied."].Value; }
+        catch (JSDisconnectedException) { }
+        catch (JSException) { CopyMessage = L["Could not copy the endpoint. Select the address and copy it manually."].Value; }
+    }
+}
