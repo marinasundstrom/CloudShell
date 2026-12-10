@@ -2,3 +2,6 @@
 .attention-status { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .attention-lifecycle { display: inline-flex; align-items: center; gap: .35rem; font-size: .8rem; color: var(--cloudshell-text-muted); }
 .attention-list:focus-visible { outline: 2px solid var(--accent-fill-rest); outline-offset: 2px; }
+
+.attention-list ::deep .attention-resource-link { white-space: normal; overflow-wrap: anywhere; }
+.attention-list ::deep .attention-resource-link::part(control) { white-space: normal; overflow-wrap: anywhere; }

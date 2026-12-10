@@ -10,6 +10,12 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+### 2026-12-10 — Verify populated attention widget layouts
+
+- Render attention resource names as inline navigation links instead of raised buttons, with wrapping for long names on narrow screens.
+- Live-checked the actual dashboard with a temporary 15-resource fixture at 1600px and 390px in light/dark mode, including unhealthy running resources, absent lifecycle state, overflow counts, and keyboard scrolling. The list remained horizontally contained.
+- Removed the temporary review route after verification.
+
 ### 2026-12-10 — Explain dashboard attention states
 
 - Use shared resource rows and icons in the attention widget, with separate unhealthy-health and lifecycle indicators so a running unhealthy resource clearly explains why it appears.

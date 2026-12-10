@@ -10,7 +10,7 @@ else
         {
             var unhealthy = Context.Health.GetValueOrDefault(resource.Id)?.Status == ResourceHealthStatus.Unhealthy;
             <ResourceListItem Resource="resource">
-                <TitleContent><FluentAnchor Href="@Context.DashboardHref(resource.Id)">@Context.GetLabel(resource)</FluentAnchor></TitleContent>
+                <TitleContent><FluentAnchor Appearance="Appearance.Hypertext" Class="attention-resource-link" Href="@Context.DashboardHref(resource.Id)">@Context.GetLabel(resource)</FluentAnchor></TitleContent>
                 <MetadataContent>
                     <div class="attention-status">
                         @if (unhealthy)
