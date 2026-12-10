@@ -3,7 +3,7 @@
 <p class="graph-caption">@L["Declared relationships · lifecycle updates every 5 seconds"]</p>
 @if (nodes.Count > 0)
 {
-    <ResourceRelationshipDiagram Resources="nodes" GetLabel="Context.GetLabel" SelectedResourceId="Context.ResourceId" />
+    <ResourceRelationshipDiagram Resources="nodes" GetLabel="Context.GetLabel" SelectedResourceId="@Context.ResourceId" />
 }
 <p class="graph-caption">@L["Solid: dependency · dashed: parent · dotted: owner. These are declared relationships, not observed traffic."]</p>
 @if (Context.Resources.Count > 24 && Context.IsSystem) { <p>@L["Showing the first 24 resources. Select a resource to inspect its neighborhood."]</p> }

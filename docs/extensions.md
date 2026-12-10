@@ -579,6 +579,17 @@ label and status remain available in the SVG title and accessible label. The
 component renders presentation only; wrap it in a navigation link or provide
 interaction in the owning graph.
 
+`CloudShell.Hosting.Components.ResourceManager.ResourceRelationshipDiagram` is
+available for compact, static resource neighborhoods. Supply authorized `Resources`,
+`GetLabel`, and an optional `SelectedResourceId`. In Razor, bind a string expression
+explicitly (for example `SelectedResourceId="@Context.ResourceId"`). It uses shared
+resource icons, state indicators, node styling, and resource dashboard links.
+Dependency, parent, and owner edges retain distinct line styles. Connections route
+between columns rather than behind unrelated cards. The region has a bounded
+height and supports keyboard scrolling; use the full resource graph for larger
+interactive exploration. The component renders supplied relationships and does
+not fetch resources or infer observed traffic.
+
 ### Optional resource creation support
 
 A resource-type UI contribution may set `requiresResourceDefinitionSupport: true`

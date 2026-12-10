@@ -10,6 +10,12 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+### 2026-12-10 — Bounded dashboard relationship diagrams
+
+- Keep direct resource relationships visually separate: route connections through the gutter instead of behind unrelated cards, and correctly bind the selected resource in dashboard widgets.
+- Bound dense diagrams with keyboard-accessible scrolling while retaining shared resource icons, state indicators, and relationship styles.
+- Verified populated two-target and twelve-dependency dashboards in light/dark mode at desktop and phone widths; added five layout/rendering regression cases and extension-author guidance.
+
 - Resource creation uses a Fluent-labeled, immediately updated shared name field. Verified keyboard entry, required-name validation, and back/forward preservation in the live wizard.
 
 - Development tunnels support multiple temporary mappings and dashboard start/stop actions. Endpoint views identify tunnel ownership and target mappings, compact resource hints include addresses, and the sample covers two local targets. Wizard drafts preserve additional mappings; reserved mode remains single-port.

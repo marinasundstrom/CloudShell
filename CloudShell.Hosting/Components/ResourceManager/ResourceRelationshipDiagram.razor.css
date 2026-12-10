@@ -1,4 +1,4 @@
-.resource-relationship-diagram { max-width: 100%; overflow: auto; padding: .25rem; }
+.resource-relationship-diagram { max-width: 100%; max-height: 26rem; overflow: auto; padding: .25rem; }
 .resource-relationship-diagram svg { display: block; max-width: none; }
 .relationship-link { fill: none; }
 .relationship-link.parent { stroke-dasharray: 6 4; }
@@ -8,3 +8,5 @@
 .relationship-node-content ::deep fluent-anchor { min-width: 0; overflow: hidden; }
 .relationship-node-content ::deep fluent-anchor::part(control) { padding: 0; height: 28px; min-height: 0; justify-content: flex-start; font-size: 12px; font-weight: 600; overflow: hidden; white-space: nowrap; }
 .relationship-node-state { grid-column: 2; display: flex; gap: 5px; align-items: center; color: var(--cloudshell-text-muted); font-size: 11px; }
+
+.resource-relationship-diagram:focus-visible { outline: 2px solid var(--accent-fill-rest); outline-offset: 2px; }
