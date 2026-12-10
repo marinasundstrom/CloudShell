@@ -69,6 +69,12 @@ the shell and should contain the summary directly. Inline metric grids wrap and
 avoid extra surfaces inside widgets. RabbitMQ and SQL Server widgets and container
 application monitoring demonstrate these patterns.
 
+The container application deployment pane keeps load failures local, offers retry,
+and retains its last successful snapshot and same-resource form draft during a
+failed refresh. Editing is disabled until current deployment information is
+available again. A response for an older resource selection cannot replace the
+current pane.
+
 Density is selected in Quick settings and saved as a user preference.
 Compact favors desktop scanning; Comfortable increases spacing and command/input
 hit areas for touch use. The main navigation uses the same saved density. The setting changes presentation without hiding data.

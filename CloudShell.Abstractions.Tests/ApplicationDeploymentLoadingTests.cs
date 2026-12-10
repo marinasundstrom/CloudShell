@@ -1,0 +1,150 @@
+using CloudShell.Abstractions.Logs;
+
+using System.Reflection;
+using CloudShell.Abstractions.ControlPlane;
+using CloudShell.Abstractions.Observability;
+using CloudShell.Abstractions.ResourceManager;
+using CloudShell.Components;
+using CloudShell.ControlPlane.Providers.UI.ContainerApplication.Pages;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.FluentUI.AspNetCore.Components;
+using Microsoft.JSInterop;
+
+namespace CloudShell.Abstractions.Tests;
+
+public sealed class ApplicationDeploymentLoadingTests
+{
+    [Fact]
+    public async Task PendingLookupShowsLoadingInsteadOfUnavailable()
+    {
+        var pending = new TaskCompletionSource<Resource?>();
+        await Render(async (renderer, _) =>
+        {
+            var rendered = renderer.BeginRenderingComponent<CapturedDeployment>(Parameters());
+            Assert.Contains("Loading deployment", rendered.ToHtmlString());
+            Assert.DoesNotContain("deployment is unavailable", rendered.ToHtmlString());
+            pending.SetResult(null);
+            await rendered.QuiescenceTask;
+            Assert.Contains("deployment is unavailable", rendered.ToHtmlString());
+        }, () => pending.Task);
+    }
+
+    [Fact]
+    public async Task FailedHistoryOffersRetryWithoutPrivateDiagnostics()
+    {
+        await Render(async (renderer, _) =>
+        {
+            var rendered = await renderer.RenderComponentAsync<CapturedDeployment>(Parameters());
+            Assert.Contains("Unable to load deployment information", rendered.ToHtmlString());
+            Assert.Contains("Retry", rendered.ToHtmlString());
+            Assert.DoesNotContain("private diagnostics", rendered.ToHtmlString());
+            Assert.DoesNotContain("No image deployment has been recorded", rendered.ToHtmlString());
+        }, () => Task.FromResult<Resource?>(App()), new() { Fail = true });
+    }
+
+    [Fact]
+    public async Task FailedRefreshRetainsSnapshotAndDraftThenRetryRecovers()
+    {
+        var state = new Capture();
+        await Render(async (renderer, capture) =>
+        {
+            await renderer.RenderComponentAsync<CapturedDeployment>(Parameters());
+            var component = capture.Component!;
+            var original = Property(component, "Resource");
+            Assert.Equal(true, Property(component, "CanEditDeployment"));
+            SetProperty(component, "DeploymentImage", "edited/image:next");
+            state.Fail = true;
+            await component.Refresh();
+            Assert.Same(original, Property(component, "Resource"));
+            Assert.Equal("edited/image:next", Property(component, "DeploymentImage"));
+            Assert.NotNull(Field(component, "LoadError"));
+            Assert.Equal(false, Property(component, "CanEditDeployment"));
+            state.Fail = false;
+            await component.Refresh();
+            Assert.Null(Field(component, "LoadError"));
+            Assert.Equal(true, Property(component, "CanEditDeployment"));
+            Assert.Equal("edited/image:next", Property(component, "DeploymentImage"));
+        }, () => Task.FromResult<Resource?>(App()), state);
+    }
+
+    [Fact]
+    public async Task LateResponseCannotReplaceNewResourceSelection()
+    {
+        var pending = new TaskCompletionSource<Resource?>();
+        var reads = 0;
+        await Render(async (renderer, capture) =>
+        {
+            var rendered = renderer.BeginRenderingComponent<CapturedDeployment>(Parameters());
+            capture.Component!.ResourceId = "other";
+            await capture.Component.Refresh();
+            pending.SetResult(App());
+            await rendered.QuiescenceTask;
+            Assert.Null(Property(capture.Component, "Resource"));
+        }, () => ++reads == 1 ? pending.Task : Task.FromResult<Resource?>(null));
+    }
+
+    private static Resource App() => new("app", "App", "Container app", "test", "local", ResourceState.Running,
+        [], "1", DateTimeOffset.UtcNow, [], TypeId: "application.container-app");
+    private static object? Property(object component, string name) => typeof(ApplicationDeployment).GetProperty(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(component);
+    private static object? Field(object component, string name) => typeof(ApplicationDeployment).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(component);
+    private static void SetProperty(object component, string name, object value) => typeof(ApplicationDeployment).GetProperty(name, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(component, value);
+    private static ParameterView Parameters() => ParameterView.FromDictionary(new Dictionary<string, object?> { ["ResourceId"] = "app" });
+
+    private static async Task Render(Func<HtmlRenderer, Capture, Task> test, Func<Task<Resource?>> lookup, Capture? capture = null)
+    {
+        capture ??= new();
+        capture.Lookup = lookup;
+        var services = new ServiceCollection();
+        services.AddLogging(); services.AddLocalization(); services.AddFluentUIComponents();
+        services.AddSingleton<IJSRuntime, NoJs>();
+        services.AddSingleton(new UnsavedChangesState());
+        services.AddSingleton(capture);
+        services.AddSingleton(Create<IResourceManager>(capture));
+        services.AddSingleton(Create<IResourceDeploymentManager>(capture));
+        services.AddSingleton(Create<IResourceEventManager>(capture));
+        await using var provider = services.BuildServiceProvider();
+        await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
+        await renderer.Dispatcher.InvokeAsync(() => test(renderer, capture));
+    }
+    private static T Create<T>(Capture capture) where T : class
+    {
+        var service = DispatchProxy.Create<T, ManagerProxy>();
+        ((ManagerProxy)(object)service).Capture = capture;
+        return service;
+    }
+    public sealed class Capture
+    {
+        public CapturedDeployment? Component;
+        public Func<Task<Resource?>> Lookup = null!;
+        public bool Fail;
+    }
+    public sealed class CapturedDeployment : ApplicationDeployment
+    {
+        [Inject] public Capture Capture { get; set; } = null!;
+        protected override void OnInitialized() { base.OnInitialized(); Capture.Component = this; }
+        public Task Refresh() => (Task)typeof(ApplicationDeployment).GetMethod("LoadAsync", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(this, null)!;
+    }
+    public class ManagerProxy : DispatchProxy
+    {
+        public Capture Capture = null!;
+        protected override object? Invoke(MethodInfo? method, object?[]? args) => method?.Name switch
+        {
+            "GetResourceAsync" => Capture.Lookup(),
+            "ListResourceDeploymentsAsync" => Capture.Fail
+                ? Task.FromException<IReadOnlyList<ResourceDeploymentRecord>>(new Exception("private diagnostics"))
+                : Task.FromResult<IReadOnlyList<ResourceDeploymentRecord>>([]),
+            "ListResourceEventsAsync" => Task.FromResult<IReadOnlyList<ResourceEvent>>([]),
+            "ListResourceChildrenAsync" => Task.FromResult<IReadOnlyList<Resource>>([]),
+            "GetResourceOperationCapabilitiesAsync" => Task.FromResult<IReadOnlyDictionary<string, ResourceOperationCapabilities>>(new Dictionary<string, ResourceOperationCapabilities> { ["app"] = ResourceOperationCapabilities.None("app") with { CanManage = true } }),
+            _ => throw new NotSupportedException(method?.Name)
+        };
+    }
+    private sealed class NoJs : IJSRuntime
+    {
+        public ValueTask<T> InvokeAsync<T>(string identifier, object?[]? args) => throw new InvalidOperationException();
+        public ValueTask<T> InvokeAsync<T>(string identifier, CancellationToken cancellationToken, object?[]? args) => throw new InvalidOperationException();
+    }
+}

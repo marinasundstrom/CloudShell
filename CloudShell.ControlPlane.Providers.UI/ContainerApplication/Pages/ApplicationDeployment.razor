@@ -7,7 +7,29 @@
 @inject IResourceEventManager ResourceEvents
 @inject IJSRuntime JS
 
-@if (Resource is null)
+@if (IsLoading || LoadError is not null)
+{
+    <ResourcePanel Title="Deployment">
+        <Actions>
+            <FluentButton IconStart="@(new Icons.Regular.Size20.ArrowSync())" Disabled="@IsLoading" OnClick="LoadAsync">Retry</FluentButton>
+        </Actions>
+        <ChildContent>
+            @if (IsLoading)
+            {
+                <div role="status">Loading deployment…</div>
+            }
+            else
+            {
+                <p role="alert">@LoadError @(HasSnapshot ? "Showing the last available deployment information." : null)</p>
+            }
+        </ChildContent>
+    </ResourcePanel>
+}
+
+@if (!HasSnapshot && (IsLoading || LoadError is not null))
+{
+}
+else if (Resource is null)
 {
     <EmptyState Title="Container app deployment is unavailable"
                 Message="The resource may have been removed or is no longer visible." />
@@ -149,7 +171,13 @@ else
     }
     private void UpdateNavigationState() => NavigationEditor?.UpdateChanges(Dirty ? DraftChanges() : [], IsDeploying);
     private void MarkDirty() { Dirty = DraftChanges().Count > 0; UpdateNavigationState(); }
-    public void Dispose() => NavigationEditor?.Dispose();
+    private bool IsLoading;
+    private bool HasSnapshot;
+    private bool IsDisposed;
+    private string? LoadError;
+    private string? DisplayedResourceId;
+    private int LoadVersion;
+    public void Dispose() { IsDisposed = true; NavigationEditor?.Dispose(); }
 
     private ResourceDeploymentRecord? LatestDeployment => DeploymentRecords.FirstOrDefault();
 
@@ -159,31 +187,59 @@ else
     private bool CanEditDeployment =>
         Resource is not null &&
         Capabilities.CanManage &&
-        !IsDeploying;
+        !IsDeploying && !IsLoading && LoadError is null;
 
     private bool CanSubmitImageDeployment =>
         CanEditDeployment &&
         !string.IsNullOrWhiteSpace(DeploymentImage) &&
         GetDeploymentReadiness()?.BlocksSubmit != true;
 
-    protected override async Task OnParametersSetAsync()
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
     {
-        Resource = string.IsNullOrWhiteSpace(ResourceId)
-            ? null
-            : await ResourceManager.GetResourceAsync(ResourceId);
-        DeploymentRecords = string.IsNullOrWhiteSpace(ResourceId)
-            ? []
-            : await LoadDeploymentRecordsAsync(ResourceId);
-        DeploymentEvents = string.IsNullOrWhiteSpace(ResourceId)
-            ? []
-            : await LoadDeploymentEventsAsync(ResourceId);
-        MaterializedReplicas = Resource is null
-            ? []
-            : await LoadMaterializedReplicasAsync(Resource.Id);
-        Capabilities = Resource is null
-            ? ResourceOperationCapabilities.None(ResourceId ?? string.Empty)
-            : await ResourceManager.GetResourceOperationCapabilitiesAsync(Resource);
-        InitializeDeploymentImage();
+        var resourceId = ResourceId;
+        if (IsDisposed || (IsLoading && DisplayedResourceId == resourceId)) return;
+        var version = ++LoadVersion;
+        if (DisplayedResourceId != resourceId)
+        {
+            Resource = null;
+            DeploymentRecords = [];
+            DeploymentEvents = [];
+            MaterializedReplicas = [];
+            Capabilities = ResourceOperationCapabilities.None(resourceId ?? string.Empty);
+            HasSnapshot = false;
+            DisplayedResourceId = resourceId;
+            InitializeDeploymentImage();
+        }
+        IsLoading = true;
+        LoadError = null;
+        try
+        {
+            var resource = string.IsNullOrWhiteSpace(resourceId) ? null : await ResourceManager.GetResourceAsync(resourceId);
+            var records = resource is null ? [] : await LoadDeploymentRecordsAsync(resource.Id);
+            var events = resource is null ? [] : await LoadDeploymentEventsAsync(resource.Id);
+            var replicas = resource is null ? [] : await LoadMaterializedReplicasAsync(resource.Id);
+            var capabilities = resource is null ? ResourceOperationCapabilities.None(resourceId ?? string.Empty)
+                : await ResourceManager.GetResourceOperationCapabilitiesAsync(resource);
+            if (IsDisposed || version != LoadVersion) return;
+            Resource = resource;
+            DeploymentRecords = records;
+            DeploymentEvents = events;
+            MaterializedReplicas = replicas;
+            Capabilities = capabilities;
+            HasSnapshot = true;
+            InitializeDeploymentImage();
+        }
+        catch (Exception)
+        {
+            if (!IsDisposed && version == LoadVersion)
+                LoadError = "Unable to load deployment information. Try again.";
+        }
+        finally
+        {
+            if (!IsDisposed && version == LoadVersion) IsLoading = false;
+        }
     }
 
     private void InitializeDeploymentImage()

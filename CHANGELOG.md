@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Container application deployment now handles loading and read failures within its
+  panel, offers retry, preserves the last successful snapshot and same-resource
+  draft, and prevents editing while data is stale. Late responses cannot replace
+  a newer resource selection. Eight targeted loading and draft tests pass.
 - Provider scaling and routing forms and the shared configuration-service creation wizard
   now use Fluent input labels, including conditional cookie fields, so their inputs
   expose accessible names consistently. Verified required endpoint validation and
