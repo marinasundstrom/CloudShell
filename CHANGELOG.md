@@ -10,6 +10,12 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+### 2026-12-10 — Verify recent trace previews end to end
+
+- Live-checked eight ingested synthetic spans on a stopped resource at 1600px and 390px in both themes, including long names, older dates, internal keyboard scrolling, and direct navigation to the exact trace details.
+- Empty recent-signal widgets now omit the scroll region, avoiding an unnecessary keyboard focus stop.
+- The isolated review host was stopped after verification; no workload or tunnel was started.
+
 ### 2026-12-10 — Improve recent signal previews
 
 - Link recent trace entries to their exact trace in the telemetry explorer and order bounded signal snapshots newest first.

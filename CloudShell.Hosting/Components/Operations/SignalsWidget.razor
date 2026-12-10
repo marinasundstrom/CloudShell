@@ -10,7 +10,7 @@
     <p role="alert">@L[Message]</p>
     @if (Failed) { <FluentButton OnClick="LoadAsync" Disabled="IsLoading">@L["Retry"]</FluentButton> }
 }
-@if (HasLoaded)
+@if (HasLoaded && Items.Count > 0)
 {
     <div class="signal-preview" role="region" tabindex="0" aria-label="@L["Recent entries"]">
         @foreach (var item in Items)
@@ -28,7 +28,10 @@
             </div>
         }
     </div>
-    @if (Items.Count == 0) { <p>@L["No recent entries."]</p> }
+}
+else if (HasLoaded)
+{
+    <p>@L["No recent entries."]</p>
 }
 @if (Kind is "logs" or "traces") { <FluentAnchor Href="@OperationsNavigation.Pane(Context.ResourceId, Kind)">@L["View all"]</FluentAnchor> }
 else if (Context.ResourceId is not null) { <FluentAnchor Href="@OperationsNavigation.Pane(Context.ResourceId, "activity")">@L["View all"]</FluentAnchor> }
