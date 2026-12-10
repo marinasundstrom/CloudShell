@@ -362,3 +362,9 @@ an untouched importer can still be populated from the export. Clear explicitly
 discards the draft, while a committed apply establishes the new saved baseline.
 Failed applies retain the document and its pending-change state. Editing and
 clearing are disabled while a template operation is running.
+
+Export feedback distinguishes complete exports from warnings and incomplete
+results. Error diagnostics retain the export preview for inspection but do not
+copy that partial document into the importer. Error and warning toasts require
+attention instead of reporting unqualified success; the diagnostics identify
+which resources need investigation.

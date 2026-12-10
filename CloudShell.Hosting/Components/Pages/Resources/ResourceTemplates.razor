@@ -234,14 +234,19 @@
                 CreateSerializerOptions(result.ResourceTypes));
             ExportLanguage = SelectedTemplateFormat == ResourceTemplateFormat.Json ? "json" : "yaml";
             if (ExportEditor is not null) await ExportEditor.SetDocumentAsync(ExportDocument, ExportLanguage);
-            await PopulateImportFromExportAsync();
             Diagnostics.AddRange(result.Diagnostics);
-            StatusMessage = L["Exported {0} resources.", result.Template.Resources.Count].Value;
+            var hasWarnings = result.Diagnostics.Any(diagnostic => diagnostic.Severity == ResourceDefinitionDiagnosticSeverity.Warning);
+            if (!result.HasErrors) await PopulateImportFromExportAsync();
+            StatusMessage = result.HasErrors
+                ? L["Export is incomplete. {0} resources were exported. Review the diagnostics before using this template.", result.Template.Resources.Count].Value
+                : hasWarnings
+                    ? L["Exported {0} resources with warnings. Review the diagnostics before using this template.", result.Template.Resources.Count].Value
+                    : L["Exported {0} resources.", result.Template.Resources.Count].Value;
             await Toasts.PublishAsync(new CoreShellToastRequest(
-                L["Resource template exported"].Value,
-                L["Exported {0} resources to {1}.", result.Template.Resources.Count, TemplateFormatName].Value,
-                CoreShellNotificationSeverity.Success,
-                CoreShellNotificationStatus.Succeeded,
+                L[result.HasErrors ? "Template export incomplete" : hasWarnings ? "Template exported with warnings" : "Resource template exported"].Value,
+                StatusMessage,
+                result.HasErrors ? CoreShellNotificationSeverity.Error : hasWarnings ? CoreShellNotificationSeverity.Warning : CoreShellNotificationSeverity.Success,
+                result.HasErrors || hasWarnings ? CoreShellNotificationStatus.NeedsAttention : CoreShellNotificationStatus.Succeeded,
                 Id: ExportToastId));
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
