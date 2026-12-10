@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Development tunnels support multiple temporary mappings and dashboard start/stop actions. Endpoint views identify tunnel ownership and target mappings, compact resource hints include addresses, and the sample covers two local targets. Wizard drafts preserve additional mappings; reserved mode remains single-port.
+
 - Live-tested the DevelopmentTunnels sample and fixed standalone tunnel target dependencies and URL detection for Microsoft CLI 1.0.2214. Verified restricted forwarding, list/dashboard links in both themes, and mapping-removal cleanup; added a repeatable sample walkthrough and documented verification limits.
 
 - Development tunnel creation now produces one provider-backed network resource, using shared virtual-network reconciliation and endpoint projection. Existing two-resource templates remain supported.

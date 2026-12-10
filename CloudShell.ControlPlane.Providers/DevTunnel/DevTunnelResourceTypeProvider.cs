@@ -38,7 +38,7 @@ public sealed class DevTunnelResourceTypeProvider :
             new("networking.endpointMapper"),
             new("networking.ingress")
         ],
-        Operations: [new(VirtualNetworkResourceTypeProvider.Operations.ReconcileEndpointMappings)]);
+        Operations: [new(VirtualNetworkResourceTypeProvider.Operations.ReconcileEndpointMappings), new("startTunnel"), new("stopTunnel")]);
 
     public bool CanValidate(Resource resource) =>
         resource.Type.TypeId == ResourceTypeId;

@@ -5,7 +5,26 @@
     @foreach (var mapping in ResourceEndpointDisplay.GetDistinctMappings(Resource))
     {
         <div class="endpoint-address">
-            <span class="endpoint-label">@mapping.Target.EndpointName · @ExposureLabel(mapping.Exposure)</span>
+            <div class="endpoint-label">
+                @if (mapping.Target.ResourceId != Resource.Id)
+                {
+                    <span>@(mapping.SourceEndpointName ?? mapping.Name) → </span>
+                    <FluentAnchor Appearance="Appearance.Hypertext" Href="@OperationsNavigation.Pane(mapping.Target.ResourceId, "dashboard")">@ResourceName(mapping.Target.ResourceId) · @mapping.Target.EndpointName</FluentAnchor>
+                }
+                else
+                {
+                    <span>@mapping.Target.EndpointName · @ExposureLabel(mapping.Exposure)</span>
+                    @if (TunnelFor(mapping) is { } tunnel)
+                    {
+                        <span> · @L["Via"] </span>
+                        <FluentAnchor Appearance="Appearance.Hypertext" Href="@OperationsNavigation.Pane(tunnel.Id, "dashboard")">@tunnel.Name</FluentAnchor>
+                    }
+                }
+                @if (TunnelFor(mapping) is { } owner)
+                {
+                    <span> · @AccessLabel(owner)</span>
+                }
+            </div>
             <div class="endpoint-link-row">
                 @if (EndpointLink.CanLink(mapping.Address))
                 {
@@ -25,12 +44,24 @@
     {
         @foreach (var endpoint in Resource.Endpoints.Where(endpoint => !Resource.ResourceEndpointNetworkMappings.Any(mapping => mapping.MatchesEndpoint(endpoint.Name) && !string.IsNullOrWhiteSpace(mapping.Address))))
         {
-            <div><strong>@endpoint.Name</strong><br />@L["Not resolved"]</div>
+            <div class="endpoint-address">
+                <strong>@endpoint.Name</strong>
+                @if (Resource.ResourceEndpointMappings.FirstOrDefault(mapping => mapping.Source.EndpointName == endpoint.Name) is { } configured)
+                {
+                    <span> → </span>
+                    <FluentAnchor Appearance="Appearance.Hypertext" Href="@OperationsNavigation.Pane(configured.Target.ResourceId, "dashboard")">@ResourceName(configured.Target.ResourceId) · @configured.Target.EndpointName</FluentAnchor>
+                }
+                <div class="endpoint-label">@(Resource.HasCapability("networking.developmentTunnel") ? L["Not forwarding"] : L["Not resolved"])</div>
+            </div>
         }
         @if (Resource.Endpoints.Count == 0 && ResourceEndpointDisplay.GetDistinctMappings(Resource).Count == 0)
         {
             <p>@L["No endpoints advertised."]</p>
         }
+    }
+    @if (!Compact && Resource.HasCapability("networking.developmentTunnel"))
+    {
+        <p class="endpoint-label">@L["Forwarding addresses reflect tunnel sessions, not target health. Temporary addresses may change when restarted."]</p>
     }
     @if (CopyMessage is not null) { <span role="status">@CopyMessage</span> }
 </div>
@@ -38,7 +69,13 @@
 @code {
     [Parameter, EditorRequired] public Resource Resource { get; set; } = default!;
     [Parameter] public bool Compact { get; set; }
+    [Parameter] public IReadOnlyList<Resource> Resources { get; set; } = [];
     private string? CopyMessage;
+    private string ResourceName(string id) => Resources.FirstOrDefault(resource => resource.Id == id)?.Name ?? id;
+    private Resource? TunnelFor(ResourceEndpointNetworkMapping mapping) =>
+        (mapping.NetworkResourceId == Resource.Id ? Resource : Resources.FirstOrDefault(resource => resource.Id == mapping.NetworkResourceId)) is { } network && network.HasCapability("networking.developmentTunnel") ? network : null;
+    private string AccessLabel(Resource tunnel) => L[tunnel.ResourceAttributes.GetValueOrDefault("tunnel.access") == "public" ||
+        (!tunnel.ResourceAttributes.ContainsKey("tunnel.access") && tunnel.ResourceAttributes.GetValueOrDefault("devTunnel.allowAnonymous") == "true") ? "Anonymous access" : "Sign-in required"].Value;
     private string ExposureLabel(ResourceExposureScope exposure) => L[exposure switch
     {
         ResourceExposureScope.Local => "Local",

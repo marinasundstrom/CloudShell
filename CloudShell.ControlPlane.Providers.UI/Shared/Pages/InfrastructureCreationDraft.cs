@@ -23,6 +23,12 @@ public sealed class InfrastructureCreationDraft : CloudShell.Components.IResourc
     public string TunnelAccess { get; set; } = "restricted";
     public string TunnelTargetId { get; set; } = "";
     public string TunnelEndpointName { get; set; } = "";
+    public sealed class TunnelMappingDraft
+    {
+        public string TargetId { get; set; } = "";
+        public string EndpointName { get; set; } = "";
+    }
+    public List<TunnelMappingDraft> AdditionalTunnelMappings { get; set; } = [];
     public string MappingProviderId { get; set; } = "";
 
     public static bool IsSupported(string type) => type is "application.executable" or
@@ -42,6 +48,16 @@ public sealed class InfrastructureCreationDraft : CloudShell.Components.IResourc
             if (!resources.Any(resource => resource.Id == TunnelTargetId && resource.Endpoints.Any(endpoint =>
                 endpoint.Name == TunnelEndpointName && endpoint.Protocol.ToLowerInvariant() is "http" or "https")))
                 return "Select an available HTTP or HTTPS resource endpoint.";
+            if (TunnelUrlMode == "reserved" && AdditionalTunnelMappings.Count > 0)
+                return "Reserved tunnels currently support one mapping. Choose a temporary URL for multiple mappings.";
+            var targets = new HashSet<(string, string)> { (TunnelTargetId, TunnelEndpointName) };
+            foreach (var mapping in AdditionalTunnelMappings)
+            {
+                if (!resources.Any(resource => resource.Id == mapping.TargetId && resource.Endpoints.Any(endpoint =>
+                    endpoint.Name == mapping.EndpointName && endpoint.Protocol.ToLowerInvariant() is "http" or "https")))
+                    return "Select an available HTTP or HTTPS endpoint for every mapping.";
+                if (!targets.Add((mapping.TargetId, mapping.EndpointName))) return "Each target endpoint can be mapped once per tunnel.";
+            }
         }
         if (type == "application.executable")
         {
@@ -127,6 +143,7 @@ public sealed class InfrastructureCreationDraft : CloudShell.Components.IResourc
         else provider.WithTemporaryUrl();
         if (TunnelAccess == "public") provider.WithPublicAccess(); else provider.WithRestrictedAccess();
         provider.ExposeEndpoint(TunnelTargetId, TunnelEndpointName);
+        foreach (var mapping in AdditionalTunnelMappings) provider.ExposeEndpoint(mapping.TargetId, mapping.EndpointName);
         return graph.BuildTemplate("create:" + provider.EffectiveResourceId, metadata:
             Group.CreateNew || string.IsNullOrWhiteSpace(GroupId) ? null :
                 new Dictionary<string, string> { ["resourceGroup.id"] = GroupId });

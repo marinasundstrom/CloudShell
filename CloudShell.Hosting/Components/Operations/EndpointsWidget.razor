@@ -1,5 +1,5 @@
 @if (Context.Resource is { } resource)
 {
-    <ResourceEndpointLinks Resource="resource" />
+    <ResourceEndpointLinks Resource="resource" Resources="Context.Resources" />
 }
 @code { [CascadingParameter] public OperationsWorkspaceContext Context { get; set; } = default!; }

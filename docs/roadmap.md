@@ -175,8 +175,9 @@ restricted/public access choices. Reserved mode attaches to an existing reservat
 without modifying or deleting it. Local combined hosts register their authenticated
 WebUI as an opt-in target; host settings and the C# foreground launcher can activate
 its tunnel at startup. See the feature specification for configuration and limits.
-Remaining slices strengthen relay health beyond CLI process liveness, add edit and
-stop/restart workflows, implement owned reservations, and verify remote sign-in and
+Dashboard start/stop and multiple temporary mappings are implemented.
+Remaining slices strengthen relay health beyond CLI process liveness, add mapping
+editing and multi-port reserved hosting, implement owned reservations, and verify remote sign-in and
 Blazor connectivity against a live provider. Startup environment consumers require
 restart after URL changes. Production ingress and additional providers remain deferred.
 

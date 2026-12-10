@@ -151,7 +151,7 @@
                     {
 
                         <div class="inventory-endpoint">
-                            <ResourceEndpointLinks Resource="resource" Compact="true" />
+                            <ResourceEndpointLinks Resource="resource" Resources="ReadableResources" Compact="true" />
                         </div>
                     }
                     @if (!InventoryOnly)
@@ -286,6 +286,10 @@
         <FluentDialogHeader Style="padding:1.25rem 1.5rem 0;"><h2 style="margin:0;font-size:1.2rem;overflow-wrap:anywhere;">@L["{0} {1}", pending.Action.DisplayName, Display.GetResourceLabel(pending.Resource)]</h2></FluentDialogHeader>
         <FluentDialogBody Style="padding:.5rem 1.5rem 1.5rem;">
             <p style="margin:0;color:var(--cloudshell-text-muted);">@ResourceTypeLabel(pending.Resource)</p>
+            @if (!string.IsNullOrWhiteSpace(pending.Action.Description))
+            {
+                <p>@L[pending.Action.Description]</p>
+            }
             @if (pending.Action.Kind == ResourceActionKind.Start && pending.Resource.DependsOn.Count > 0)
             {
                 <div style="margin-top:1.25rem;">
@@ -484,7 +488,18 @@
     private string ResourceHoverLabel(Resource resource) => string.Join("\n",
         new[] { Display.GetResourceLabel(resource), ResourceTypeLabel(resource), GetProgressLabel(resource) ?? resource.State?.ToString() }
             .Where(value => !string.IsNullOrWhiteSpace(value))
-            .Concat(resource.ResourceTags.Select(tag => ResourceTags.Format(tag.Key, tag.Value))));
+            .Concat(resource.ResourceTags.Select(tag => ResourceTags.Format(tag.Key, tag.Value)))
+            .Concat(ResourceEndpointDisplay.GetDistinctMappings(resource).Select(mapping =>
+            {
+                var owner = ReadableResources.FirstOrDefault(item => item.Id == mapping.NetworkResourceId);
+                var target = ReadableResources.FirstOrDefault(item => item.Id == mapping.Target.ResourceId);
+                var label = mapping.Target.ResourceId == resource.Id
+                    ? mapping.Target.EndpointName
+                    : $"{mapping.SourceEndpointName ?? mapping.Name} → {target?.Name ?? mapping.Target.ResourceId} · {mapping.Target.EndpointName}";
+                if (owner is not null && owner.Id != resource.Id && owner.HasCapability("networking.developmentTunnel"))
+                    label += $" · {L["Via"]} {owner.Name}";
+                return $"{label}: {mapping.Address}";
+            })));
     private bool MatchesFilter(Resource resource) => ResourceSystemLabels.Matches(resource, Filter);
     private string ResourceTypeLabel(Resource resource) =>
         ResourceTypeDisplay.GetName(resource, Catalog);

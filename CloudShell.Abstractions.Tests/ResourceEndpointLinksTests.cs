@@ -38,12 +38,34 @@ public sealed class ResourceEndpointLinksTests
         Assert.Contains("Not resolved", unresolved);
     }
 
+    [Fact]
+    public async Task NamesTunnelOwnerAndTargetAndKeepsStoppedMappingsVisible()
+    {
+        var mapping = ResourceEndpointNetworkMapping.ForEndpoint("app", "http", "https://sample.devtunnels.ms") with
+            { NetworkResourceId = "tunnel", SourceEndpointName = "public", Exposure = ResourceExposureScope.Public };
+        var app = CreateResource([mapping]);
+        var tunnel = app with { Id = "tunnel", Name = "Remote access", Capabilities = [new("networking.developmentTunnel")],
+            Endpoints = [ResourceEndpoint.Contract("public", "https", ResourceExposureScope.Public)],
+            EndpointMappings = [new("mapping", "Public", new("tunnel", "public"), new("app", "http"), "tunnel", "tunnel")] };
+        var html = await Render(app, false, [app, tunnel]);
+        Assert.Contains("Via", html);
+        Assert.Contains("Remote access", html);
+        Assert.Contains("Sign-in required", html);
+        html = await Render(tunnel, false, [app, tunnel]);
+        Assert.Contains("App", html);
+        Assert.DoesNotContain("Not forwarding", html);
+        html = await Render(tunnel with { EndpointNetworkMappings = [] }, false, [app, tunnel]);
+        Assert.Contains("Not forwarding", html);
+        Assert.Contains("App", html);
+        Assert.DoesNotContain("href=\"https://sample.devtunnels.ms", html);
+    }
+
     private static Resource CreateResource(IReadOnlyList<ResourceEndpointNetworkMapping> mappings) =>
         new("app", "App", "Application", "Test", "local", ResourceState.Running,
             [new("http", "http", TargetPort: 5174)], "1", DateTimeOffset.UnixEpoch, [],
             EndpointNetworkMappings: mappings);
 
-    private static async Task<string> Render(Resource resource, bool compact)
+    private static async Task<string> Render(Resource resource, bool compact, IReadOnlyList<Resource>? resources = null)
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -55,7 +77,7 @@ public sealed class ResourceEndpointLinksTests
         return await renderer.Dispatcher.InvokeAsync(async () =>
         {
             var rendered = await renderer.RenderComponentAsync<ResourceEndpointLinks>(ParameterView.FromDictionary(
-                new Dictionary<string, object?> { ["Resource"] = resource, ["Compact"] = compact }));
+                new Dictionary<string, object?> { ["Resource"] = resource, ["Compact"] = compact, ["Resources"] = resources ?? [] }));
             return rendered.ToHtmlString();
         });
     }

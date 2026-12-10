@@ -2,11 +2,12 @@ namespace CloudShell.ControlPlane.Providers;
 
 public sealed class DevTunnelResourceDefinitionBuilder(string name, string providerId = DevTunnelResourceTypeProvider.ProviderId) : ResourceDefinitionBuilder<DevTunnelResourceDefinitionBuilder>(name)
 {
+    private readonly List<NetworkingEndpointMappingValue> _mappings = [];
     protected override ResourceTypeId TypeId => DevTunnelResourceTypeProvider.ResourceTypeId;
     protected override string ProviderId { get; } = !string.IsNullOrWhiteSpace(providerId)
         ? providerId.Trim() : throw new ArgumentException("A tunnel provider ID is required.", nameof(providerId));
     /// <summary>Exposes an application endpoint through this tunnel network.</summary>
-    public DevTunnelResourceDefinitionBuilder ExposeEndpoint(string resourceId, string endpointName)
+    public DevTunnelResourceDefinitionBuilder ExposeEndpoint(string resourceId, string endpointName, string? name = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(resourceId);
         ArgumentException.ThrowIfNullOrWhiteSpace(endpointName);
@@ -15,22 +16,34 @@ public sealed class DevTunnelResourceDefinitionBuilder(string name, string provi
         if (!Dependencies.Any(reference => reference.TryGetDependsOnResourceId(out var dependencyId) &&
             string.Equals(dependencyId, resourceId, StringComparison.OrdinalIgnoreCase)))
             DependsOn(resourceId);
+        var existing = _mappings.FirstOrDefault(mapping => mapping.Target.Resource.Value == resourceId && mapping.Target.EndpointName == endpointName);
+        var endpoint = name ?? existing?.Source.EndpointName ?? NextExposureName();
+        if (string.IsNullOrWhiteSpace(endpoint) || endpoint.Any(char.IsWhiteSpace))
+            throw new ArgumentException("An exposure name must be nonempty and contain no whitespace.", nameof(name));
         var network = ResourceReference.ReferenceResourceId(EffectiveResourceId, ResourceTypeId);
+        _mappings.RemoveAll(mapping => mapping.Source.EndpointName == endpoint);
+        _mappings.Add(new(new(network, endpoint), NetworkingEndpointReferenceValue.ForResource(resourceId, endpointName),
+            $"{EffectiveResourceId}:exposure:{endpoint}", endpoint, network, network));
         SetObjectAttribute(VirtualNetworkResourceTypeProvider.Attributes.Endpoints,
-            new[] { new NetworkingEndpointValue("public", "https", Exposure: "Public") });
-        SetObjectAttribute(VirtualNetworkResourceTypeProvider.Attributes.EndpointMappings,
-            new[] { new NetworkingEndpointMappingValue(
-                new(network, "public"),
-                NetworkingEndpointReferenceValue.ForResource(resourceId, endpointName),
-                $"{EffectiveResourceId}:exposure:public", Name, network, network) });
+            _mappings.Select(mapping => new NetworkingEndpointValue(mapping.Source.EndpointName, "https", Exposure: "Public")).ToArray());
+        SetObjectAttribute(VirtualNetworkResourceTypeProvider.Attributes.EndpointMappings, _mappings.ToArray());
         return this;
     }
 
-    public EndpointExposureHandle ExposeEndpoint(IResourceDefinitionBuilder resource, string endpointName)
+    private string NextExposureName()
+    {
+        var index = 1;
+        var candidate = "public";
+        while (_mappings.Any(mapping => string.Equals(mapping.Source.EndpointName, candidate, StringComparison.OrdinalIgnoreCase)))
+            candidate = $"public-{++index}";
+        return candidate;
+    }
+
+    public EndpointExposureHandle ExposeEndpoint(IResourceDefinitionBuilder resource, string endpointName, string? name = null)
     {
         ArgumentNullException.ThrowIfNull(resource);
-        ExposeEndpoint(resource.EffectiveResourceId, endpointName);
-        return new(NetworkingEndpointReferenceValue.ForResource(resource, endpointName), this, $"{EffectiveResourceId}:exposure:public");
+        ExposeEndpoint(resource.EffectiveResourceId, endpointName, name);
+        return new(NetworkingEndpointReferenceValue.ForResource(resource, endpointName), this, _mappings.Last().Id!);
     }
     public DevTunnelResourceDefinitionBuilder WithTemporaryUrl() =>
         SetScalarAttribute("tunnel.urlMode", "temporary").RemoveAttribute("tunnel.reservationId");

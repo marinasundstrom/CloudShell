@@ -35,6 +35,8 @@ public sealed class DevTunnelEndpointMappingProvisioner(
             throw new InvalidOperationException("The authenticated CloudShell WebUI target is not ready on this host.");
         var configuration = EndpointTunnelConfiguration.FromAttributes(context.ProviderResource.ResourceAttributes);
         if (configuration.Validate() is { } error) throw new InvalidOperationException(error);
+        if (configuration.UrlMode == "reserved" && context.NetworkResource.ResourceEndpointMappings.Count > 1)
+            throw new InvalidOperationException("Reserved tunnels currently support one mapping. Use a temporary tunnel for multiple mappings.");
         var key = Key(context.NetworkResource.Id, context.Mapping.Id);
         await _gate.WaitAsync(cancellationToken);
         try
@@ -58,6 +60,21 @@ public sealed class DevTunnelEndpointMappingProvisioner(
             }
             _sessions[key] = new(context, target, configuration, session);
             return ResourceProcedureResult.Completed("Tunnel endpoint is hosted. Restart consumers to refresh startup discovery configuration.");
+        }
+        finally { _gate.Release(); }
+    }
+
+    public async Task StopNetworkAsync(string resourceId, CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            foreach (var (key, entry) in _sessions.ToArray())
+            {
+                if (!string.Equals(entry.Context.NetworkResource.Id, resourceId, StringComparison.OrdinalIgnoreCase)) continue;
+                _sessions.TryRemove(key, out _);
+                await entry.Session.DisposeAsync();
+            }
         }
         finally { _gate.Release(); }
     }

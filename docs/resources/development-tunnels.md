@@ -19,6 +19,7 @@ C# programmatic declarations and launcher host builders share this API:
 ```csharp
 var network = resources.AddDevTunnels("remote-access"); // Microsoft implementation
 var exposure = network.ExposeEndpoint(website, "http");
+network.ExposeEndpoint(secondary, "http", "secondary");
 consumer.WithEndpointReference(exposure, "remote-website");
 ```
 
@@ -39,8 +40,10 @@ exports the complete template and includes the browser and consumer flow.
 
 ## Runtime and projection
 
-Start the target application, then invoke the network's existing **Reconcile
-endpoint mappings** action. `IResourceEndpointMappingProvisioner` dispatches the
+Start the target applications, then use **Start tunnel** on the tunnel dashboard.
+**Stop tunnel** closes every owned session, withdraws its observed URLs, preserves
+the saved mappings, and leaves target applications running. Starting again creates
+new temporary addresses. **Reconcile endpoint mappings** remains available. `IResourceEndpointMappingProvisioner` dispatches the
 mapping to `DevTunnelEndpointMappingProvisioner`. `IEndpointTunnelRuntime` and
 `IEndpointTunnelSession` isolate tunnel execution from mapping ownership. The CLI
 adapter accepts only loopback HTTP(S) origins without path, credentials, query, or
@@ -64,7 +67,8 @@ The expanded resource list and dashboard Endpoints widget show all observed
 addresses, including active tunnel URLs alongside local endpoints. Each address
 has a link (for HTTP/HTTPS), a copy action, and an exposure label. Public describes
 reachability, not anonymous access: restricted tunnels still require provider
-authentication. Compact sidebar rows keep their existing concise presentation.
+authentication. Compact sidebar rows keep their existing concise presentation; their hover hints
+include observed endpoints and the owning tunnel alongside status and tags.
 Withdrawn tunnel observations disappear from these endpoint displays on refresh.
 
 A process exit immediately removes its mapping from discovery/projection. CLI
@@ -83,6 +87,32 @@ A live CLI process reconnecting after a network interruption may still have its
 last observed URL. This must not be interpreted as a successful reachability probe.
 Stronger relay health and URL-change observation are follow-up work before this
 provider is treated as fully connectivity-aware.
+
+## Endpoint ownership and multiple mappings
+
+The application owns its local endpoint contract. The tunnel owns each public
+exposure and its mapping to a target resource/endpoint. Projecting the public URL
+on both resources does not transfer endpoint ownership. The application shows
+**Via remote-access** with a link to the tunnel; the tunnel shows each exposure
+name → target resource and endpoint. Public addresses remain navigable/copyable,
+and access labels distinguish **Sign-in required** from **Anonymous access**.
+Stopped mappings remain visible on the tunnel as **Not forwarding**.
+
+C# `ExposeEndpoint(resource, endpoint, name)` appends a named mapping. Omitting the
+name generates an unused `public`, `public-2`, etc.; repeating the same target and
+endpoint without a name reuses its mapping identity. Reusing an explicit name
+replaces that exposure. Multiple temporary mappings use separate CLI sessions
+under one logical tunnel resource. Reserved mode currently supports one mapping
+and one matching reserved port; additional mappings are rejected.
+
+The Microsoft provider supplies `startTunnel` and `stopTunnel` domain operations
+through operation provider/projector contracts. Shared API/client action projection
+and dashboard inline actions present them without browser-side CLI execution.
+They do not assign workload lifecycle state or claim target health. Other providers
+must implement equivalent ownership and stop semantics through domain operations,
+with credentials retained behind their runtime boundary. Start reuses matching
+sessions; stop is idempotent. A failed mapping can coexist with successfully hosted
+mappings, which remain individually observable.
 
 ## Discovery and access
 
@@ -113,11 +143,11 @@ extensions use domain managers and projected mappings rather than CLI processes.
 Provider-specific credential, protocol, and access capabilities must remain
 explicit.
 
-Known gaps: editing an exposure through a dedicated form, provider stop/restart
-actions, creating/deleting reservations, remote backend forwarding, authoritative
+Known gaps: editing an exposure through a dedicated form, multi-port reserved
+tunnels, creating/deleting reservations, remote backend forwarding, authoritative
 relay connectivity, automatic consumer refresh/restart, and tenant ACL or
 machine-token management. Creation supports UI and programmatic authoring;
-activation uses the network reconciliation action. Tests use fake sessions; live
+activation uses **Start tunnel** or the network reconciliation action. Tests use fake sessions; live
 public reachability requires an opt-in authenticated host and external browser.
 
 ## Cross-language authoring
@@ -197,10 +227,13 @@ not exercised by the automated tests.
    an existing reservation ID or name.
 3. Select **Restricted — provider sign-in required** or explicitly opt into
    **Public — anonymous access**.
-4. Select the local resource and its HTTP(S) endpoint, review the template, and create.
+4. Select the local resource and its HTTP(S) endpoint. For temporary tunnels, use
+   **Add endpoint mapping** for additional targets. Each target/endpoint must be
+   available and unique. Review the template and create. Draft mappings survive
+   backward/forward navigation and client-side draft serialization. The gallery
+   works without target query parameters; endpoint shortcuts may preselect them.
 5. Select **Start tunnel after creating** to activate it as part of this flow.
-   For a saved-only definition, the network's **Reconcile endpoint mappings** action
-   remains available later. The endpoint view shows the observed URL.
+   For a saved-only definition, **Start tunnel** is available on its dashboard later. The endpoint view shows the observed URL.
 
 Application resources also offer **Configure dev tunnel** in their **Endpoints**
 view for HTTP(S) endpoints without a visible saved tunnel mapping. The shortcut
@@ -313,10 +346,10 @@ logical network. Existing two-resource templates remain supported and are not
 rewritten automatically.
 
 `AddDevelopmentTunnel(name, providerId)` selects a provider explicitly;
-`AddDevTunnels(name)` is the Microsoft convenience API. One standalone tunnel
-network currently exposes one target endpoint. `ExposeEndpoint` replaces that
-mapping; its builder overload returns the existing `EndpointExposureHandle` for
-consumer discovery. Set resource IDs before authoring mappings.
+`AddDevTunnels(name)` is the Microsoft convenience API. A standalone tunnel
+network can expose multiple target endpoints. Named `ExposeEndpoint` calls author
+independent mappings; its builder overload returns an `EndpointExposureHandle` for
+consumer discovery. Reusing an explicit exposure name replaces that mapping. Set resource IDs before authoring mappings.
 
 Provider packages can register the common schema with
 `AddDevelopmentTunnelResourceType()` without registering Microsoft's CLI runtime.
@@ -372,3 +405,13 @@ test-host startup. Running the isolated host with
 workaround, not a tunnel requirement. Wait for the local hello response before
 testing forwarding; a running process or observed tunnel URL alone does not
 prove that the HTTP application is ready.
+
+### Multiple-mapping live check (2026-12-10)
+
+The sample's website and secondary target were started on ports 5281 and 5283.
+Dashboard **Start tunnel** created two restricted sessions; authenticated requests
+to both observed URLs returned HTTP 200 and the expected hello response. Dashboard
+**Stop tunnel** withdrew both URLs while both targets remained Running. Light and
+dark dashboard layouts and a narrow viewport were inspected. Routine regression
+coverage checks stop/start reuse, preserved definitions, endpoint ownership labels,
+and creation-draft round trips. Reserved multi-port hosting remains unsupported.

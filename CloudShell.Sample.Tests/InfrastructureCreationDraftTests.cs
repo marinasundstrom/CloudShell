@@ -132,6 +132,24 @@ public sealed class InfrastructureCreationDraftTests
         Assert.NotNull(draft.ValidateConfiguration("cloudshell.networking.devTunnel", [target]));
     }
 
+    [Fact]
+    public void MultipleTunnelMappingsSurviveDraftRestoreAndRejectDuplicatesOrReservedMode()
+    {
+        var first = Mapper with { Id = "app:first", Endpoints = [new("http", "http", TargetPort: 5000)] };
+        var second = first with { Id = "app:second" };
+        var draft = new InfrastructureCreationDraft { Name = "sharing", TunnelTargetId = first.Id, TunnelEndpointName = "http" };
+        draft.AdditionalTunnelMappings.Add(new() { TargetId = second.Id, EndpointName = "http" });
+        draft = JsonSerializer.Deserialize<InfrastructureCreationDraft>(JsonSerializer.Serialize(draft))!;
+        Assert.Null(draft.ValidateConfiguration("cloudshell.networking.devTunnel", [first, second]));
+        var definition = Assert.Single(draft.BuildTemplate("cloudshell.networking.devTunnel", [first, second]).Resources);
+        Assert.Equal(2, definition.Attributes!.GetObject<NetworkingEndpointMappingValue[]>("network.endpointMappings")!.Length);
+        draft.TunnelUrlMode = "reserved"; draft.TunnelReservationId = "sharing.euw";
+        Assert.Contains("one mapping", draft.ValidateConfiguration("cloudshell.networking.devTunnel", [first, second]));
+        draft.TunnelUrlMode = "temporary";
+        draft.AdditionalTunnelMappings[0].TargetId = first.Id;
+        Assert.Contains("once", draft.ValidateConfiguration("cloudshell.networking.devTunnel", [first, second]));
+    }
+
     private static InfrastructureCreationDraft ValidDraft() => new()
     {
         Name = "review", GroupId = "team", ExecutablePath = "/opt/apps/service", WorkingDirectory = "/opt/apps",

@@ -59,8 +59,8 @@ else
             if (!Loaded && TypeId == "cloudshell.networking.devTunnel")
             {
                 var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(Navigation.ToAbsoluteUri(Navigation.Uri).Query);
-                Draft.TunnelTargetId = query["targetResourceId"].ToString();
-                Draft.TunnelEndpointName = query["targetEndpointName"].ToString();
+                Draft.TunnelTargetId = query.TryGetValue("targetResourceId", out var targetId) ? targetId.ToString() : "";
+                Draft.TunnelEndpointName = query.TryGetValue("targetEndpointName", out var endpointName) ? endpointName.ToString() : "";
                 var target = Resources.FirstOrDefault(resource => resource.Id == Draft.TunnelTargetId);
                 if (target is not null)
                 {
@@ -82,7 +82,7 @@ else
 
     private string RuntimeRequirement => TypeId switch
     {
-        "cloudshell.networking.devTunnel" => "Requires Dev Tunnels installed and signed in on the Control Plane host. Choose whether to start the tunnel after saving. The tunnel is a virtual network backed by Microsoft Dev Tunnels. Reserved URLs attach to an existing reservation with one matching port and access policy.",
+        "cloudshell.networking.devTunnel" => "Install and sign in to Dev Tunnels on the Control Plane host before starting. Reserved URLs require an existing reservation with one matching port and access policy.",
         "application.executable" => "The executable runs on the Control Plane host when started. That host must allow local-path resource definitions and have the executable and a configured runtime adapter. Creation does not run the program.",
         "cloudshell.identity-provisioning" => "A setup adapter and the matching identity provider must be configured on the Control Plane host. Registration does not create an identity provider, grant access, or run setup.",
         "configuration.host" => "A configuration inspector must be installed on the Control Plane host. This registers a source reference; it does not upload configuration values or change host configuration.",
@@ -130,9 +130,33 @@ else
                         }
                     }
                 </FluentSelect>
+                @foreach (var mapping in Draft.AdditionalTunnelMappings)
+                {
+                    <FormPanel @key="mapping">
+                        <FluentSelect TOption="string" Label="Additional target resource" @bind-Value="mapping.TargetId">
+                            <FluentOption Value="">Select a resource</FluentOption>
+                            @foreach (var resource in Resources.Where(resource => resource.Endpoints.Any(endpoint => endpoint.Protocol.ToLowerInvariant() is "http" or "https")))
+                            {
+                                <FluentOption Value="@resource.Id">@resource.Name</FluentOption>
+                            }
+                        </FluentSelect>
+                        <FluentSelect TOption="string" Label="Additional target endpoint" @bind-Value="mapping.EndpointName">
+                            <FluentOption Value="">Select an endpoint</FluentOption>
+                            @foreach (var endpoint in Resources.FirstOrDefault(resource => resource.Id == mapping.TargetId)?.Endpoints ?? [])
+                            {
+                                @if (endpoint.Protocol.ToLowerInvariant() is "http" or "https")
+                                {
+                                    <FluentOption Value="@endpoint.Name">@endpoint.Name</FluentOption>
+                                }
+                            }
+                        </FluentSelect>
+                        <FluentButton Appearance="Appearance.Stealth" IconStart="@(new Icons.Regular.Size16.Delete())" OnClick="() => Draft.AdditionalTunnelMappings.Remove(mapping)">Remove mapping</FluentButton>
+                    </FormPanel>
+                }
+                <FluentButton IconStart="@(new Icons.Regular.Size16.Add())" Disabled="@(Draft.TunnelUrlMode == "reserved")" OnClick="() => Draft.AdditionalTunnelMappings.Add(new())">Add endpoint mapping</FluentButton>
+                <p class="muted">Each mapping owns a forwarding address. All mappings stop together; target applications keep running.</p>
                 <FluentCheckbox @bind-Value="Draft.StartTunnelAfterCreating">Start tunnel after creating</FluentCheckbox>
-                <p class="muted">The target must be listening before the tunnel starts.</p>
-                <p class="muted">CloudShell itself appears when the host registers its authenticated WebUI endpoint. Its existing permissions remain in effect.</p>
+                <p class="muted">All targets must be listening before the tunnel starts. Target permissions remain in effect.</p>
                 break;
             case "application.executable":
                 <FluentTextField Label="Executable path (required)" Required="true" @bind-Value="Draft.ExecutablePath" Placeholder="/opt/apps/service" />
@@ -183,6 +207,10 @@ else
                 @if (Draft.TunnelUrlMode == "reserved") { <dt>Reservation</dt><dd>@Draft.TunnelReservationId</dd> }
                 <dt>Access</dt><dd>@Draft.TunnelAccess</dd>
                 <dt>Target</dt><dd>@Draft.TunnelTargetId / @Draft.TunnelEndpointName</dd>
+                @foreach (var mapping in Draft.AdditionalTunnelMappings)
+                {
+                    <dt>Additional target</dt><dd>@mapping.TargetId / @mapping.EndpointName</dd>
+                }
                 <dt>Activation</dt><dd>@(Draft.StartTunnelAfterCreating ? "Start after creating" : "Save for later")</dd>
             }
             @if (TypeId == "application.executable")
@@ -261,7 +289,7 @@ else
             ActivatingTunnel = true;
             try
             {
-                var result = await ResourceManager.ExecuteResourceActionAsync(new(CreatedTunnelNetworkId!, "reconcileEndpointMappings"));
+                var result = await ResourceManager.ExecuteResourceActionAsync(new(CreatedTunnelNetworkId!, "startTunnel"));
                 if (result.RuntimeReconciliationRequired) throw new InvalidOperationException();
             }
             catch

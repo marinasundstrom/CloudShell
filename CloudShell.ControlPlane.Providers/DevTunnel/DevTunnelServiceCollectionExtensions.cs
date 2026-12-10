@@ -24,6 +24,10 @@ public static class DevTunnelServiceCollectionExtensions
         builder.Services.AddSingleton<IHostedService>(services => services.GetRequiredService<DevTunnelEndpointMappingProvisioner>());
         builder.Services.AddDevelopmentTunnelResourceType();
         builder.Services.AddResourceModelGraphEndpointMappingReconciler();
+        builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IResourceOperationProvider, DevTunnelStartOperationProvider>());
+        builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IResourceOperationProjector, DevTunnelStartOperationProvider>());
+        builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IResourceOperationProvider, DevTunnelStopOperationProvider>());
+        builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IResourceOperationProjector, DevTunnelStopOperationProvider>());
         builder.Services.AddResourceGraphIntegration();
         return builder;
     }

@@ -11,6 +11,16 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-10
 
+### ADR-20261210-002: Preserve endpoint ownership when controlling tunnel mappings
+
+Applications own local endpoint contracts; tunnel networks own public exposures
+and mappings. Project public URLs on both resources with explicit ownership links.
+One tunnel may own several temporary forwarding sessions. Provider-owned start/stop
+operations control all its sessions without deleting definitions or stopping target
+applications. Session liveness is not application health. Reserved multi-port
+hosting remains an explicit adapter limitation. See
+[Development tunnels](docs/resources/development-tunnels.md#endpoint-ownership-and-multiple-mappings).
+
 ### ADR-20261210-001: Model development tunnels as provider-backed virtual networks
 
 A development tunnel is a network resource. Provider identity selects the vendor

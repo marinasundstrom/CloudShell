@@ -270,6 +270,12 @@ public static class ResourceModelResourceManagerMapper
     private static ResourceAction ToResourceManagerAction(ResourceOperationResolution operation) =>
         operation.Id.ToString() switch
         {
+            "startTunnel" => new ResourceAction("startTunnel", "Start tunnel",
+                Description: "Start forwarding configured endpoints. Target applications must already be listening.",
+                Presentation: new(ResourceActionDisplayStyle.Inline, ResourceActionIcon.Start)),
+            "stopTunnel" => new ResourceAction("stopTunnel", "Stop tunnel",
+                Description: "Stop all forwarding for this tunnel. Keep its configuration and leave target applications running.",
+                Presentation: new(ResourceActionDisplayStyle.Inline, ResourceActionIcon.Stop, RequiresConfirmation: true)),
             ResourceActionIds.Rebuild => ResourceAction.Rebuild,
             ResourceActionIds.RebuildAndRestart => ResourceAction.RebuildAndRestart,
             ResourceActionIds.Start => ResourceAction.Start,

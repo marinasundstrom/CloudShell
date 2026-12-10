@@ -1,6 +1,6 @@
 # Development tunnels
 
-This C# launcher declares a local website, a development-tunnel network with a public mapping backed by Microsoft Dev Tunnels, and a consumer that explicitly discovers that mapping.
+This C# launcher declares two local websites, a development-tunnel network with two public mappings backed by Microsoft Dev Tunnels, and a consumer that explicitly discovers that mapping.
 It requires .NET 11 and an installed Microsoft `devtunnel` CLI authenticated with
 `devtunnel user login` on the machine running the Control Plane. The CLI's secure
 credential cache is used; credentials do not belong in this sample's template.
@@ -13,14 +13,17 @@ the Dev Tunnels provider. In Resource Manager:
    `Hello from a local CloudShell website.` The process can be running while
    its first build/startup is still completing. This sample disables hot reload
    to keep the forwarding check independent of `dotnet watch`.
-2. Invoke **Reconcile endpoint mappings** on `remote-access` to start the tunnel.
+2. Start `secondary` and wait for `http://localhost:5283` to respond too.
+   Use **Start tunnel** on the `remote-access` dashboard to host both mappings.
 3. Open the observed public URL from the website/network endpoint details.
    The expanded **Resources** list and website **Dashboard → Endpoints** show
    both the local URL and the tunnel URL as hyperlinks with copy buttons.
    **Public** describes the address's reachability, not anonymous access.
    The compact sidebar and narrow-screen inventory omit endpoint columns;
    open the resource dashboard to see its addresses.
-4. Start `consumer` after the mapping is available. Its discovery configuration
+4. **Stop tunnel** withdraws both URLs but keeps both websites running and preserves
+   their mappings. Start again to get fresh temporary addresses.
+5. Start `consumer` after the mapping is available. Its discovery configuration
    contains `services__remote-website__https__0`. Open `http://localhost:5282/remote`
    to call the selected public endpoint.
 
@@ -64,7 +67,7 @@ same OS account that runs the Control Plane. If the CLI is outside that process'
 PATH, configure `DevTunnels:ExecutablePath` with its absolute path.
 
 Applying saves the definition; it does not activate the tunnel. Follow the
-website/start and network/reconcile steps above after applying.
+target/start and tunnel/start steps above after applying.
 
 ## Troubleshooting
 

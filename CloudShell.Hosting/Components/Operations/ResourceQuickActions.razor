@@ -2,7 +2,7 @@
 @inject IOptions<ResourceManagerUiOptions> Options
 @inject IStringLocalizer<SharedResource> L
 <div class="quick-actions">
-@foreach (var action in Resource.ResourceActions.Where(a => a.Kind != ResourceActionKind.Custom))
+@foreach (var action in Resource.ResourceActions.Where(a => a.Kind != ResourceActionKind.Custom || a.EffectivePresentation.DisplayStyle == ResourceActionDisplayStyle.Inline))
 {
     var control = ResourceActionControlStateResolver.Resolve(action, Capabilities, Options.Value.ReadOnly, Workspace?.IsActionExecuting(Resource.Id, action.Id) == true, L["Working…"].Value);
     <FluentButton Disabled="@(!control.IsEnabled || Workspace?.RequestActionAsync is null)" Title="@control.Title" IconStart="@OperationsActionIcons.From(action.EffectivePresentation.Icon)" OnClick="() => RequestAsync(action)">@L[action.DisplayName]</FluentButton>

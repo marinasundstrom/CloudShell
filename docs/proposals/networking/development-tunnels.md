@@ -29,8 +29,8 @@ configuration, lifecycle, and security limits.
 
 1. Observe relay connectivity independently of process liveness and withdraw
    unavailable observations. Report consumer restart/reconcile needs.
-2. Add dedicated edit and stop/restart workflows. Creation currently saves the
-   tunnel-network template; the existing network action activates it.
+2. Add a dedicated mapping editor and multi-port reserved hosting. Creation now
+   supports multiple temporary mappings; dashboard start/stop preserves definitions.
 3. Add provider-owned reservation creation/deletion with explicit ownership,
    protected credentials, and cleanup semantics. Attached reservations remain
    externally managed. Add richer supported ACL/token policy evaluation.

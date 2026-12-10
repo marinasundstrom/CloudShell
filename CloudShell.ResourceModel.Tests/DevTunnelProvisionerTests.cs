@@ -93,6 +93,67 @@ public sealed class DevTunnelProvisionerTests
     }
 
     [Fact]
+    public async Task MultipleMappingsStartStopAndRestartWithoutChangingDefinitions()
+    {
+        var services = new ServiceCollection();
+        services.AddInMemoryResourceModelGraph();
+        services.AddJavaScriptAppResourceType();
+        var runtime = new FakeRuntime();
+        services.AddSingleton<IEndpointTunnelRuntime>(runtime);
+        services.AddCloudShellControlPlane().UseDevTunnels();
+        services.AddResourceModelGraphServices();
+        services.AddResourceModelGraphProcedureProvider("resource-model", "Resource model");
+        await using var container = services.BuildServiceProvider();
+        var graph = new ResourceGraphBuilder();
+        var target = new JavaScriptAppResourceDefinitionBuilder("api").WithProjectPath("/tmp/app").WithHttpEndpoint(host: "localhost", port: 5000);
+        var other = new JavaScriptAppResourceDefinitionBuilder("other").WithProjectPath("/tmp/other").WithHttpEndpoint(host: "localhost", port: 5001);
+        graph.Add(target); graph.Add(other);
+        var tunnel = graph.AddDevTunnels("sharing");
+        var first = tunnel.ExposeEndpoint(target, "http");
+        var second = tunnel.ExposeEndpoint(other, "http");
+        Assert.NotEqual(first.MappingId, second.MappingId);
+        Assert.Equal(first.MappingId, tunnel.ExposeEndpoint(target, "http").MappingId);
+        var applied = await container.GetRequiredService<ResourceModelGraphDefinitionApplyService>()
+            .ApplyTemplateAsync(graph.BuildTemplate("multiple"), new ResourceGraphCommitContext(PrincipalId: "developer"));
+        Assert.False(applied.HasErrors);
+        var resolver = container.GetRequiredService<ResourceModelGraphResourceResolver>();
+        var sessions = container.GetRequiredService<DevTunnelEndpointMappingProvisioner>();
+        async Task Execute(string id)
+        {
+            var resolution = await resolver.ResolveOperationAsync(tunnel.EffectiveResourceId, ResourceOperationId.Create(id));
+            Assert.False(resolution.HasErrors);
+            var result = await Assert.IsAssignableFrom<IResourceOperationExecutorProjection>(resolution.Operation).ExecuteAsync();
+            Assert.DoesNotContain(result.Diagnostics, d => d.Severity == ResourceDefinitionDiagnosticSeverity.Error);
+        }
+        await Execute("startTunnel");
+        Assert.Equal(2, sessions.GetEndpointMappings().Count);
+        await Execute("startTunnel");
+        Assert.Equal(2, runtime.Starts);
+        await Execute("stopTunnel");
+        Assert.Empty(sessions.GetEndpointMappings());
+        Assert.All(runtime.Sessions, session => Assert.True(session.Disposed));
+        await Execute("stopTunnel");
+        await Execute("startTunnel");
+        Assert.Equal(4, runtime.Starts);
+        Assert.Equal(2, sessions.GetEndpointMappings().Count);
+        await Execute("stopTunnel");
+    }
+
+    [Fact]
+    public void ImplicitExposureNamesDoNotOverwriteExplicitNames()
+    {
+        var tunnel = new DevTunnelResourceDefinitionBuilder("sharing");
+        var target = new JavaScriptAppResourceDefinitionBuilder("api");
+        var other = new JavaScriptAppResourceDefinitionBuilder("other");
+        var explicitMapping = tunnel.ExposeEndpoint(target, "http", "public");
+        var reservedName = tunnel.ExposeEndpoint(target, "admin", "public-2");
+        var implicitMapping = tunnel.ExposeEndpoint(other, "http");
+        Assert.NotEqual(explicitMapping.MappingId, implicitMapping.MappingId);
+        Assert.NotEqual(reservedName.MappingId, implicitMapping.MappingId);
+        Assert.EndsWith(":public-3", implicitMapping.MappingId);
+    }
+
+    [Fact]
     public void MicrosoftAdapterDoesNotClaimAnotherTunnelProvider()
     {
         using var provider = new DevTunnelEndpointMappingProvisioner(new FakeRuntime(),
@@ -232,9 +293,10 @@ public sealed class DevTunnelProvisionerTests
         public int Starts;
         public bool Anonymous;
         public FakeSession Session = new();
+        public List<FakeSession> Sessions = [];
         public ValueTask<IEndpointTunnelSession> StartAsync(Uri target, bool allowAnonymous, CancellationToken cancellationToken)
         {
-            Starts++; Anonymous = allowAnonymous; Session = new();
+            Starts++; Anonymous = allowAnonymous; Session = new(); Sessions.Add(Session);
             return ValueTask.FromResult<IEndpointTunnelSession>(Session);
         }
     }
