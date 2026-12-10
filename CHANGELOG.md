@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Vault editors no longer silently discard unnamed populated rows on save. Secret values, versions, certificate metadata, and existing entries require a name; validation preserves drafts without exposing their contents. Thirty targeted vault and navigation checks pass.
+
 - Secrets Vault Secrets and Certificates panes now show explicit loading and local retry states. Successful saves followed by reload failures retain success feedback and allow read-only retry without resubmitting; failed saves retain drafts. Targeted vault and navigation checks pass.
 
 - Configuration Store values now load behind an explicit panel busy state, show a local retry on load failure, and ignore stale resource-selection responses. Editing becomes available only after the complete values snapshot loads; targeted loading and unsaved-change tests pass.

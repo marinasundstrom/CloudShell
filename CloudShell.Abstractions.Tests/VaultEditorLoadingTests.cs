@@ -89,6 +89,55 @@ public sealed class VaultEditorLoadingTests
         });
     }
 
+    [Theory]
+    [InlineData(typeof(CapturedSecrets), "Secrets", "Value")]
+    [InlineData(typeof(CapturedSecrets), "Secrets", "Version")]
+    [InlineData(typeof(CapturedCertificates), "Certificates", "Value")]
+    [InlineData(typeof(CapturedCertificates), "Certificates", "Version")]
+    [InlineData(typeof(CapturedCertificates), "Certificates", "Subject")]
+    [InlineData(typeof(CapturedCertificates), "Certificates", "ContentType")]
+    [InlineData(typeof(CapturedCertificates), "Certificates", "Thumbprint")]
+    [InlineData(typeof(CapturedCertificates), "Certificates", "NotBefore")]
+    [InlineData(typeof(CapturedCertificates), "Certificates", "Expires")]
+    public async Task UnnamedPopulatedRowCannotBeSilentlyDiscarded(Type panel, string rows, string field)
+    {
+        var capture = new Capture();
+        await Render(capture, async renderer =>
+        {
+            await renderer.RenderComponentAsync(panel, Parameters());
+            var entries = (System.Collections.IList)capture.Get(rows)!;
+            var entry = entries[0]!;
+            var property = entry.GetType().GetProperty(field)!;
+            property.SetValue(entry, "test-draft");
+            capture.Component!.GetType().BaseType!.GetMethod("ClearSaved", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(capture.Component, null);
+            await capture.Call("SaveAsync");
+            Assert.Equal(0, capture.Saves);
+            Assert.Contains("Enter a name", (string)capture.Get("ErrorMessage")!);
+            Assert.True((bool)capture.Field("Dirty")!);
+            Assert.Same(entry, entries[0]);
+            Assert.Equal("test-draft", property.GetValue(entry));
+            Assert.DoesNotContain("test-draft", (string)capture.Get("ErrorMessage")!);
+        });
+    }
+
+    [Theory]
+    [InlineData(typeof(CapturedSecrets), "Secrets", "IsExisting")]
+    [InlineData(typeof(CapturedCertificates), "Certificates", "IsExisting")]
+    [InlineData(typeof(CapturedCertificates), "Certificates", "HasPrivateKey")]
+    public async Task UnnamedExistingOrPrivateKeyEntryRequiresName(Type panel, string rows, string field)
+    {
+        var capture = new Capture();
+        await Render(capture, async renderer =>
+        {
+            await renderer.RenderComponentAsync(panel, Parameters());
+            var entry = ((System.Collections.IList)capture.Get(rows)!)[0]!;
+            entry.GetType().GetProperty(field)!.SetValue(entry, true);
+            await capture.Call("SaveAsync");
+            Assert.Equal(0, capture.Saves);
+            Assert.Contains("Enter a name", (string)capture.Get("ErrorMessage")!);
+        });
+    }
+
     private static ParameterView Parameters() => ParameterView.FromDictionary(new Dictionary<string, object?> { ["ResourceId"] = "vault" });
     private static async Task Render(Capture capture, Func<HtmlRenderer, Task> test)
     {

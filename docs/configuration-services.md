@@ -438,3 +438,9 @@ but the subsequent reload fails, the pane confirms that changes were saved and
 offers Retry to reload without submitting the update again. Editing stays disabled
 until reload succeeds; failed saves retain the draft instead. Responses for a
 previous resource selection or a disposed pane are ignored.
+
+Vault editors reject populated rows without a name instead of silently omitting
+them from a save. Secret values or versions and any entered certificate metadata
+count as a populated row. Existing entries also require a name; use Remove to
+request deletion. Untouched blank rows remain optional. Validation keeps the draft
+in place and never includes secret or certificate contents in the error message.
