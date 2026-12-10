@@ -12,9 +12,21 @@
 }
 @if (HasLoaded)
 {
-    <div class="signal-preview">
+    <div class="signal-preview" role="region" tabindex="0" aria-label="@L["Recent entries"]">
         @foreach (var item in Items)
-        { <p><time>@item.Time.ToLocalTime().ToString("HH:mm:ss")</time> <span>@item.Text</span></p> }
+        {
+            <div class="signal-entry">
+                <time datetime="@item.Time.ToString("O")" title="@item.Time.ToLocalTime().ToString("F")">@FormatTime(item.Time)</time>
+                @if (item.Href is not null)
+                {
+                    <FluentAnchor Appearance="Appearance.Hypertext" Class="signal-entry-link" Href="@item.Href">@item.Text</FluentAnchor>
+                }
+                else
+                {
+                    <span>@item.Text</span>
+                }
+            </div>
+        }
     </div>
     @if (Items.Count == 0) { <p>@L["No recent entries."]</p> }
 }
@@ -23,7 +35,9 @@ else if (Context.ResourceId is not null) { <FluentAnchor Href="@OperationsNaviga
 @code {
     [Parameter] public string Kind { get; set; } = "activity";
     [CascadingParameter] public OperationsWorkspaceContext Context { get; set; } = default!;
-    private List<(DateTimeOffset Time, string Text)> Items = [];
+    private sealed record PreviewEntry(DateTimeOffset Time, string Text, string? Href = null);
+    private List<PreviewEntry> Items = [];
+    private static string FormatTime(DateTimeOffset time) => time.ToLocalTime().ToString(time.ToLocalTime().Date == DateTimeOffset.Now.Date ? "HH:mm:ss" : "g");
     private CancellationTokenSource? Request;
     private string? Message;
     private bool IsLoading;
@@ -44,26 +58,26 @@ else if (Context.ResourceId is not null) { <FluentAnchor Href="@OperationsNaviga
         try
         {
             if (Kind == "logs" && !Authorization.CanReadLogs() || Kind == "traces" && !Authorization.CanReadTraces()) { Items = []; HasLoaded = false; Message = "Access denied"; return; }
-            List<(DateTimeOffset, string)> items;
+            List<PreviewEntry> items;
             if (Kind == "traces")
             {
                 var spans = await Traces.ListTraceSpansAsync(new TraceQuery(ResourceId: Context.ResourceId, MaxSpans: 8), request.Token);
-                items = spans.Where(s => Context.Resources.Any(r => r.Id == s.ResourceId)).Select(s => (s.StartTime, $"{s.Name} · {s.Status} · {s.Duration.TotalMilliseconds:0.#} ms")).ToList();
+                items = spans.Where(s => Context.Resources.Any(r => string.Equals(r.Id, s.ResourceId, StringComparison.OrdinalIgnoreCase))).Select(s => new PreviewEntry(s.StartTime, $"{s.Name} · {s.Status} · {s.Duration.TotalMilliseconds:0.#} ms", $"/telemetry/traces?traceId={Uri.EscapeDataString(s.TraceId)}")).ToList();
             }
             else if (Kind == "logs")
             {
                 var sources = await Logs.ListLogSourcesAsync(new LogQuery(ResourceId: Context.ResourceId), request.Token);
                 await using var session = sources.Count == 0 ? null : await Logs.OpenLogSessionAsync(new LogSessionOptions(sources.Take(8).Select(s => s.Id).ToArray()), request.Token);
                 var entries = session is null ? [] : await session.ReadAsync(8, cancellationToken: request.Token);
-                items = entries.Select(e => (e.Entry.Timestamp, e.Entry.Message)).ToList();
+                items = entries.Select(e => new PreviewEntry(e.Entry.Timestamp, e.Entry.Message)).ToList();
             }
             else
             {
                 var events = await Events.ListResourceEventsAsync(new ResourceEventQuery(ResourceId: Context.ResourceId, MaxEvents: 8), request.Token);
-                items = events.Where(e => Context.Resources.Any(r => r.Id == e.ResourceId)).Select(e => (e.Timestamp, e.Message)).ToList();
+                items = events.Where(e => Context.Resources.Any(r => string.Equals(r.Id, e.ResourceId, StringComparison.OrdinalIgnoreCase))).Select(e => new PreviewEntry(e.Timestamp, e.Message)).ToList();
             }
             if (request.IsCancellationRequested) return;
-            Items = items; HasLoaded = true; Message = null;
+            Items = items.OrderByDescending(item => item.Time).Take(8).ToList(); HasLoaded = true; Message = null;
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception)

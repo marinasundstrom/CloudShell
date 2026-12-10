@@ -34,7 +34,7 @@ public sealed class SignalsWidgetLoadingTests
         var calls = 0;
         using var widget = Create(() => ++calls == 1 ? Task.FromResult<IReadOnlyList<TraceSpan>>([new("trace", "span", null, "Request", "test", "Test", "Server", "Ok", DateTimeOffset.UtcNow, TimeSpan.FromMilliseconds(20))]) : pending.Task);
         await Load(widget);
-        var items = Get<List<(DateTimeOffset, string)>>(widget, "Items");
+        var items = Get<System.Collections.IList>(widget, "Items");
         Assert.Single(items);
         var refresh = Load(widget);
         Assert.True(Get<bool>(widget, "IsLoading"));
@@ -46,6 +46,30 @@ public sealed class SignalsWidgetLoadingTests
         pending.SetResult([]);
         await Task.WhenAll(refresh, changed);
         Assert.True(Get<bool>(widget, "HasLoaded"));
+    }
+
+    [Fact]
+    public async Task TracePreviewOrdersNewestFirstAndLinksToExactTrace()
+    {
+        var older = new TraceSpan("trace/old", "old", null, "Older", "test", "Test", "Server", "Ok", DateTimeOffset.UtcNow.AddDays(-1), TimeSpan.FromMilliseconds(20));
+        var newer = older with { TraceId = "trace/new?value=1", SpanId = "new", Name = "Newer", ResourceId = "TEST", StartTime = DateTimeOffset.UtcNow };
+        using var widget = Create(() => Task.FromResult<IReadOnlyList<TraceSpan>>([older, newer, newer with { ResourceId = "invisible" }]));
+        await Load(widget);
+        var items = Get<System.Collections.IList>(widget, "Items");
+        Assert.Equal(2, items.Count);
+        Assert.StartsWith("Newer", items[0]!.GetType().GetProperty("Text")!.GetValue(items[0]) as string);
+        Assert.Equal("/telemetry/traces?traceId=trace%2Fnew%3Fvalue%3D1", items[0]!.GetType().GetProperty("Href")!.GetValue(items[0]));
+        Assert.Equal(older.StartTime, items[1]!.GetType().GetProperty("Time")!.GetValue(items[1]));
+    }
+
+    [Fact]
+    public void OlderEntriesIncludeDateAndTodaysEntriesRemainCompact()
+    {
+        var format = typeof(SignalsWidget).GetMethod("FormatTime", BindingFlags.NonPublic | BindingFlags.Static)!;
+        var today = DateTimeOffset.Now;
+        var yesterday = today.AddDays(-1);
+        Assert.Equal(today.ToLocalTime().ToString("HH:mm:ss"), format.Invoke(null, [today]));
+        Assert.Equal(yesterday.ToLocalTime().ToString("g"), format.Invoke(null, [yesterday]));
     }
 
     private static SignalsWidget Create(Func<Task<IReadOnlyList<TraceSpan>>> lookup)

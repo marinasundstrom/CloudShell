@@ -85,7 +85,10 @@ resource relationships, and recent activity. Resource log/trace previews are
 included by default when their projected signal metadata supports them.
 Users can still add available signal widgets explicitly. Previews are bounded
 snapshots, not streaming log readers. Full Logs supports its existing live
-sessions.
+sessions. Recent signal entries are ordered newest first, show dates for entries
+from earlier days, and expose a full local timestamp on hover. Trace entries link
+to the exact trace in the telemetry explorer. The preview has bounded,
+keyboard-accessible scrolling and wraps long messages and trace names.
 
 RabbitMQ contributes a default type-specific widget showing ready and
 unacknowledged messages, consumers, message-rate diagrams, and queue-depth

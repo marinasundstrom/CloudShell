@@ -10,6 +10,12 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+### 2026-12-10 — Improve recent signal previews
+
+- Link recent trace entries to their exact trace in the telemetry explorer and order bounded signal snapshots newest first.
+- Include dates for older entries, expose full timestamps, and provide keyboard-scrollable previews with wrapping messages and inline trace links.
+- Add regression coverage for ordering, escaped trace IDs, case-insensitive visible-resource matching, and date-aware timestamp formatting. Live visual checks remain pending.
+
 ### 2026-12-10 — Verify populated attention widget layouts
 
 - Render attention resource names as inline navigation links instead of raised buttons, with wrapping for long names on narrow screens.
