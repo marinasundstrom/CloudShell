@@ -10,6 +10,12 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+### 2026-12-10 — Consistent container deployment form
+
+- Use the shared bounded FormPanel for image deployment instead of a full-width inset surface; remove the obsolete dedicated form styles.
+- Give Image and Requested replicas accessible names through Fluent field labels. Present unchanged image/capacity as information rather than a warning, retaining the disabled Deploy action.
+- Verified populated deployment fields and revision details in light/dark mode at phone width, desktop layout, and wide revision panel limits. ResourceHost build passed.
+
 ### 2026-12-10 — Accurate container revision presentation
 
 - Distinguish observed replica resources from recorded active revisions; count only explicit Running states and show missing revision/provisioning information as unrecorded.

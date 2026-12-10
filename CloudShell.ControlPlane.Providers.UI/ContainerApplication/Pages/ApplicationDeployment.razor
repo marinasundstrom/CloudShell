@@ -43,17 +43,15 @@ else
     </ResourcePanel>
 
     <ResourcePanel Title="Deploy image" Description="@GetDeploymentActionSummary(Resource)">
-        <div class="generated-deploy-form">
-            <label for="application-deploy-image">Image</label>
-            <FluentTextField Id="application-deploy-image"
+        <FormPanel>
+            <FluentTextField Id="application-deploy-image" Label="Image" Style="width: 100%;"
                              @bind-Value="DeploymentImage" @bind-Value:after="MarkDirty"
                              Immediate="true"
                              Placeholder="example/api:20260608"
                              Disabled="@(!CanEditDeployment)" />
             @if (Resource is not null && IsReplicaModeEnabled(Resource))
             {
-                <label for="application-deploy-replicas">Requested replicas</label>
-                <FluentNumberField TValue="int"
+                <FluentNumberField TValue="int" Label="Requested replicas" Style="width: min(12rem, 100%);"
                                    Id="application-deploy-replicas"
                                    Min="1"
                                    Disabled="@(!CanEditDeployment)"
@@ -84,7 +82,7 @@ else
                                IconStart="@(new Icons.Regular.Size20.ArrowUpload())"
                                Disabled="@(!CanSubmitImageDeployment)"
                                OnClick="DeployImage" />
-        </div>
+        </FormPanel>
     </ResourcePanel>
 
     <ResourcePanel Title="Runtime details" Description="Replica and routing details for this app.">
@@ -584,10 +582,10 @@ else
         if (string.Equals(currentImage, requestedImage, StringComparison.Ordinal) &&
             !replicaChangeRequested)
         {
-            return DeploymentReadinessView.Blocked(
+            return new DeploymentReadinessView(
                 "No deployment change",
                 "The app is already using this image and requested capacity.",
-                "Image deployment preflight");
+                "Image deployment preflight", true, "generated-diagnostic info", ResourceSignalSeverity.Info);
         }
 
         if (IsReplicaModeEnabled(Resource) && DeploymentRequestedReplicas < 1)

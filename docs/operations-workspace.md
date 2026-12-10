@@ -292,7 +292,9 @@ icons inherit the selected link foreground in both themes.
 
 Container application summaries adapt to the available pane width. Long revision
 identifiers occupy a separate row; scale and routing forms stay bounded on wide
-screens. Replica tables combine identity and occupant information, and container
+screens. The image deployment form uses the shared bounded FormPanel and Fluent
+field labels; unchanged image/capacity is neutral information, with Deploy disabled.
+Replica tables combine identity and occupant information, and container
 names with their host, retaining readable columns with local horizontal scrolling
 on narrow screens. These layouts use the shared light/dark surface tokens.
 Replica monitoring keeps lifecycle and collection status separate, labels received
