@@ -227,8 +227,8 @@ else
                                         <tr>
                                             <td>@GetResourceLabel(statistic.ResourceId)</td>
                                             <td>
-                                                <span class="usage-metric-name">@GetUsageDisplayName(statistic.Name)</span>
-                                                @if (!string.Equals(GetUsageDisplayName(statistic.Name), statistic.Name, StringComparison.Ordinal))
+                                                <span class="usage-metric-name">@GetUsageDisplayName(statistic.Name, statistic.ResourceId)</span>
+                                                @if (!string.Equals(GetUsageDisplayName(statistic.Name, statistic.ResourceId), statistic.Name, StringComparison.Ordinal))
                                                 {
                                                     <span class="usage-metric-id">@statistic.Name</span>
                                                 }
@@ -275,8 +275,8 @@ else
                                             </td>
                                             <td>@GetResourceLabel(sample.ResourceId)</td>
                                             <td>
-                                                <span class="usage-metric-name">@GetUsageDisplayName(sample.Name)</span>
-                                                @if (!string.Equals(GetUsageDisplayName(sample.Name), sample.Name, StringComparison.Ordinal))
+                                                <span class="usage-metric-name">@GetUsageDisplayName(sample.Name, sample.ResourceId)</span>
+                                                @if (!string.Equals(GetUsageDisplayName(sample.Name, sample.ResourceId), sample.Name, StringComparison.Ordinal))
                                                 {
                                                     <span class="usage-metric-id">@sample.Name</span>
                                                 }
@@ -626,7 +626,7 @@ else
             statistic.ResourceId,
             GetResourceLabel(statistic.ResourceId),
             statistic.Name,
-            GetUsageDisplayName(statistic.Name),
+            GetUsageDisplayName(statistic.Name, statistic.ResourceId),
             GetUsageMetricCategory(statistic.Name, statistic.Unit),
             GetUsageMetricCategoryRank(statistic.Name, statistic.Unit),
             statistic.Unit,
@@ -664,16 +664,17 @@ else
             ? DisplaySelection.GetResourceLabel(resource)
             : ResourceDisplayLabels.GetName(resourceId);
 
-    private string GetUsageDisplayName(string name)
+    private string GetUsageDisplayName(string name, string resourceId)
     {
         var displayName = RecentSamples
-            .Where(sample => string.Equals(sample.Name, name, StringComparison.OrdinalIgnoreCase))
+            .Where(sample => string.Equals(sample.Name, name, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(sample.ResourceId, resourceId, StringComparison.Ordinal))
             .OrderByDescending(sample => sample.Timestamp)
             .Select(sample => sample.UsageAttributes.GetValueOrDefault(UsageAttributeNames.DisplayName))
             .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
-        return string.IsNullOrWhiteSpace(displayName)
-            ? name
-            : displayName;
+        if (!string.IsNullOrWhiteSpace(displayName)) return displayName;
+        var fallback = ResourceMetricDisplayNames.GetDefault(name);
+        return fallback == name ? name : L[fallback].Value;
     }
 
     private static string? NormalizeFilter(string? value) =>

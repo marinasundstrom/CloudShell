@@ -300,6 +300,14 @@ including during parent resource-page polling. Manual Refresh, changing the
 resource, and selecting a different usage metric still load current data.
 Refresh progress appears while reads are pending without changing the button label.
 
+Usage charts and Monitoring cards prefer provider-authored metric display names.
+When omitted, `ResourceMetricDisplayNames.GetDefault` in `CloudShell.Components`
+provides localizable fallback labels for built-in CPU, memory, network, block I/O,
+and process signals. Unknown extension metrics retain their identifiers. Usage
+resolves recorded display-name metadata per resource, so one provider's label
+cannot replace another resource's label for the same metric. Technical identifiers
+remain visible below friendly chart titles and in the detailed statistics.
+
 The shared Activity view uses the embedded panel header and local refresh progress.
 Initial loading and read failures are distinct from an empty event list; failures
 retain the last successful events and offer Retry. Resource and trace/span scope

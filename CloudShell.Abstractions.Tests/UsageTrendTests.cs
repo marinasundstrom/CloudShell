@@ -35,6 +35,37 @@ public sealed class UsageTrendTests
         Assert.Equal($"memory.usage · {operation} across 2 series", memory.GetType().GetProperty("Summary")!.GetValue(memory));
     }
 
+    [Theory]
+    [InlineData("resource.cpu.usage", "CPU usage")]
+    [InlineData("resource.network.rxBytes", "Network received")]
+    [InlineData("resource.network.txBytes", "Network sent")]
+    [InlineData("vendor.cpu.custom", "vendor.cpu.custom")]
+    public void MissingDisplayNamesUseKnownFallbacksWithoutGuessingExtensionLabels(string name, string expected)
+    {
+        Assert.Equal(expected, CloudShell.Components.ResourceMetricDisplayNames.GetDefault(name));
+    }
+
+    [Fact]
+    public void DisplayNamesBelongToTheirResourceAndPreferLatestNonEmptyProviderLabel()
+    {
+        using var services = new ServiceCollection().AddLogging().AddLocalization().BuildServiceProvider();
+        using var page = new UsagePage();
+        var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        typeof(UsagePage).GetProperty("L", flags)!.SetValue(page, services.GetRequiredService<IStringLocalizer<SharedResource>>());
+        var now = DateTimeOffset.UtcNow;
+        UsageSample Sample(string resource, string label, int seconds) => new("resource.cpu.usage", resource, 10, now.AddSeconds(seconds), "%",
+            new Dictionary<string, string> { [UsageAttributeNames.DisplayName] = label });
+        typeof(UsagePage).GetProperty("RecentSamples", flags)!.SetValue(page, new UsageSample[]
+        {
+            Sample("a", "Old label", 0), Sample("a", "Worker CPU", 1), Sample("a", " ", 2),
+            Sample("b", "Database CPU", 3)
+        });
+        string Label(string resource) => (string)typeof(UsagePage).GetMethod("GetUsageDisplayName", flags)!.Invoke(page, ["resource.cpu.usage", resource])!;
+        Assert.Equal("Worker CPU", Label("a"));
+        Assert.Equal("Database CPU", Label("b"));
+        Assert.Equal("CPU usage", Label("c"));
+    }
+
     [Fact]
     public void ChartContainsOnlyRecordedSamplesEvenWhenEstimatesAreAvailable()
     {

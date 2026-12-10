@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Usage and Monitoring now share readable fallback labels for built-in metrics while preserving provider labels and unknown identifiers. Usage resolves display-name metadata per resource instead of borrowing labels from other resources.
+
 - Usage now shares the standard panel header, separates filters from commands without an inset surface, and wraps header actions for narrow screens.
 
 - Access Control now serializes access changes, protects the assignment form during commands, and ignores late command feedback after resource navigation or disposal.

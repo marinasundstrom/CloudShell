@@ -189,7 +189,7 @@
             <SummaryMetricGrid AriaLabel="@L["Resource metrics"].Value">
                 @foreach (var metric in Snapshot.Metrics)
                 {
-                    <SummaryMetricCard Title="@(metric.DisplayName ?? metric.Name)"
+                    <SummaryMetricCard Title="@(string.IsNullOrWhiteSpace(metric.DisplayName) ? L[ResourceMetricDisplayNames.GetDefault(metric.Name)].Value : metric.DisplayName)"
                                        Value="@FormatValue(metric)"
                                        Summary="@(metric.Description ?? metric.Name)"
                                        Compact="true" />
