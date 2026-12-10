@@ -1,3 +1,4 @@
+@implements IDisposable
 @using System.Globalization
 @using Microsoft.Extensions.Logging
 @using CloudShell.Hosting.ResourceManager
@@ -26,13 +27,13 @@ else if (!BuiltInProviderResourceUiTypes.IsSqlServer(Server.EffectiveTypeId))
 }
 else
 {
-    <ResourcePanel Title="Databases" Description="@(!IsLoading && DatabaseRows.Count > 0 ? GetSummaryMessage() : null)">
+    <ResourcePanel Title="Databases" IsRefreshing="@IsLoading" Description="@(DatabaseRows.Count > 0 ? GetSummaryMessage() : null)">
     <Actions>
         <FluentButton Appearance="Appearance.Neutral"
                       IconStart="@(new Icons.Regular.Size20.ArrowSync())"
                       Disabled="@IsLoading"
                       OnClick="RefreshDatabasesAsync">
-            @(IsLoading ? "Refreshing" : "Refresh")
+            Refresh
         </FluentButton>
     </Actions>
     <ChildContent>
@@ -96,13 +97,16 @@ else
     private string? Error { get; set; }
     private string? LoadingResourceId;
     private int LoadVersion;
+    private bool IsDisposed;
+    public void Dispose() => IsDisposed = true;
 
     protected override Task OnParametersSetAsync() => RefreshDatabasesAsync();
 
     private async Task RefreshDatabasesAsync()
     {
-        var version = ++LoadVersion;
         var resourceId = ResourceId;
+        if (IsDisposed || (IsLoading && LoadingResourceId == resourceId)) return;
+        var version = ++LoadVersion;
         if (!string.Equals(LoadingResourceId, resourceId, StringComparison.Ordinal))
         {
             Server = null;
@@ -135,7 +139,7 @@ else
                     .ToArray();
             }
 
-            if (version == LoadVersion)
+            if (!IsDisposed && version == LoadVersion)
             {
                 Server = server;
                 DatabaseRows = rows;
@@ -143,7 +147,7 @@ else
         }
         catch (Exception exception)
         {
-            if (version == LoadVersion)
+            if (!IsDisposed && version == LoadVersion)
             {
                 Error = "CloudShell could not load the database inventory. Try refreshing again.";
                 Logger.LogWarning(exception, "Unable to load SQL Server database inventory.");
@@ -151,7 +155,7 @@ else
         }
         finally
         {
-            if (version == LoadVersion)
+            if (!IsDisposed && version == LoadVersion)
             {
                 IsLoading = false;
             }

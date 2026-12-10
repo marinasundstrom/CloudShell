@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- SQL Server database panels keep their count and rows stable during refresh, use the shared panel busy indicator, avoid duplicate in-flight loads, and ignore responses after disposal. Five targeted inventory loading tests pass.
+
 - SQL Server database inventories now retain readable column widths on narrow screens and scroll within their panel. Verified seven populated database rows, including a long name and mixed states, at phone and large-screen widths in light and dark mode.
 
 - Container app deployment feedback now preserves an accepted image-update result when the follow-up refresh fails, retaining the complete prior snapshot with a read-only retry instead of reporting deployment failure. Added coverage for retry behavior and failed-update draft preservation.

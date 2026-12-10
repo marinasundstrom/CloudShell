@@ -71,19 +71,82 @@ public sealed class SqlDatabaseLoadingTests
         Assert.False((bool)Property("IsLoading").GetValue(component)!);
     }
 
+    [Fact]
+    public async Task RefreshRetainsSummaryAndRowsWithSharedBusyIndicatorAndCoalescesPolling()
+    {
+        var server = Server();
+        var pending = new TaskCompletionSource<Resource?>();
+        ManagerProxy proxy = null!;
+        await Render(async renderer =>
+        {
+            var rendered = await renderer.RenderComponentAsync<CapturedDatabases>(Parameters());
+            var before = rendered.ToHtmlString();
+            Assert.Contains("1 database is attached", before);
+            var reads = 0;
+            proxy.Lookup = () => { reads++; return pending.Task; };
+            var refresh = proxy.Component!.SetParametersAsync(Parameters());
+            var during = rendered.ToHtmlString();
+            Assert.Contains("aria-busy=\"true\"", during);
+            Assert.Contains("Refreshing Databases", during);
+            Assert.Contains("1 database is attached", during);
+            Assert.Contains("Orders", during);
+            Assert.Equal(before.Split("<section").Length, during.Split("<section").Length);
+            await proxy.Component.SetParametersAsync(Parameters());
+            Assert.Equal(1, reads);
+            pending.SetResult(server);
+            await refresh;
+            Assert.DoesNotContain("aria-busy=\"true\"", rendered.ToHtmlString());
+        }, () => Task.FromResult<Resource?>(server), configured =>
+        {
+            proxy = configured;
+            proxy.Children = [Database(server.Id)];
+        });
+    }
+
+    [Fact]
+    public async Task DisposedPanelIgnoresPendingResponse()
+    {
+        var pending = new TaskCompletionSource<Resource?>();
+        ManagerProxy proxy = null!;
+        await Render(async renderer =>
+        {
+            var rendered = renderer.BeginRenderingComponent<CapturedDatabases>(Parameters());
+            proxy.Component!.Dispose();
+            pending.SetResult(Server());
+            await rendered.QuiescenceTask;
+            var server = typeof(SqlServerDatabases).GetProperty("Server", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(proxy.Component);
+            Assert.Null(server);
+        }, () => pending.Task, configured => proxy = configured);
+    }
+
+    private static Resource Server() => new("sql:server", "Server", "SQL", "test", "local", ResourceState.Running,
+        [], "1", DateTimeOffset.UtcNow, [], TypeId: SqlServerResourceTypeProvider.ResourceTypeId.ToString());
+    private static Resource Database(string serverId) => new("sql:database", "Orders", "SQL", "test", "local", ResourceState.Running,
+        [], "1", DateTimeOffset.UtcNow, [], ParentResourceId: serverId,
+        TypeId: SqlDatabaseResourceTypeProvider.ResourceTypeId.ToString());
+
+    public sealed class CapturedDatabases : SqlServerDatabases
+    {
+        [Inject] public ManagerProxy Capture { get; set; } = null!;
+        protected override void OnInitialized() { base.OnInitialized(); Capture.Component = this; }
+    }
+
     private static ParameterView Parameters() => ParameterView.FromDictionary(
         new Dictionary<string, object?> { ["ResourceId"] = "sql:server" });
 
-    private static async Task Render(Func<HtmlRenderer, Task> test, Func<Task<Resource?>> lookup)
+    private static async Task Render(Func<HtmlRenderer, Task> test, Func<Task<Resource?>> lookup, Action<ManagerProxy>? configure = null)
     {
         var manager = DispatchProxy.Create<IResourceManager, ManagerProxy>();
-        ((ManagerProxy)(object)manager).Lookup = lookup;
+        var proxy = (ManagerProxy)(object)manager;
+        proxy.Lookup = lookup;
+        configure?.Invoke(proxy);
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddLocalization();
         services.AddFluentUIComponents();
         services.AddSingleton<IJSRuntime, PrerenderJsRuntime>();
         services.AddSingleton(manager);
+        services.AddSingleton(proxy);
         await using var provider = services.BuildServiceProvider();
         await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
         await renderer.Dispatcher.InvokeAsync(() => test(renderer));
@@ -91,6 +154,7 @@ public sealed class SqlDatabaseLoadingTests
 
     public class ManagerProxy : DispatchProxy
     {
+        public CapturedDatabases? Component;
         public Func<Task<Resource?>> Lookup { get; set; } = null!;
         public IReadOnlyList<Resource> Children { get; set; } = [];
         protected override object? Invoke(MethodInfo? method, object?[]? args) => method?.Name switch

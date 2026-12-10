@@ -114,6 +114,10 @@ server.
 The database inventory keeps a readable minimum column width. On narrow screens,
 its labeled, keyboard-focusable table scrolls within the panel so long database
 names and provisioning details remain readable without widening the page.
+Refreshes retain the count and rows, using the shared panel progress indicator
+without shifting the table. Repeated polls share an in-flight load; completed
+responses cannot update a disposed panel. Refresh failures retain the last
+available inventory with an inline error and a refresh action.
 
 The **Databases** tab is read-only. CloudShell does not create missing
 declared databases during SQL Server startup by default; the declaration states
