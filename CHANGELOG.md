@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Device enrollment profiles retain their last successful policy and resource labels while refreshing or after a lookup failure, with scoped retry and an in-panel progress indicator. Same-resource refreshes do not restart pending requests, and late responses cannot overwrite a new resource selection.
+
 - Aligned resource references in Environment and device identity details with inline hyperlink styling; enrollment certificate and permission references use the same wrappable label structure.
 
 - Polished resource Configuration details: startup dependencies use inline hyperlinks, and expanded troubleshooting sections retain consistent inner spacing with shared detail components. Verified populated views at phone and desktop widths in light and dark themes.

@@ -1,3 +1,4 @@
+@implements IDisposable
 @using System.Text.Json
 @using Microsoft.Extensions.Logging
 @using CloudShell.ResourceModel
@@ -6,15 +7,27 @@
 
 <ProviderStyles />
 
-@if (Loading)
+@if ((!HasSnapshot && Loading) || LoadFailed)
 {
-    <div role="status">Loading enrollment profiles…</div>
+    <ResourcePanel Title="Enrollment profiles" Embedded="true">
+        <Actions>
+            <FluentButton IconStart="@(new Icons.Regular.Size20.ArrowSync())" Disabled="@Loading" OnClick="LoadAsync">Retry</FluentButton>
+        </Actions>
+        <ChildContent>
+            @if (Loading)
+            {
+                <div role="status">Loading enrollment profiles…</div>
+            }
+            else
+            {
+                <p role="alert">Unable to load enrollment profiles. Try again. @(HasSnapshot ? "Showing the last available enrollment information." : null)</p>
+            }
+        </ChildContent>
+    </ResourcePanel>
 }
-else if (LoadFailed)
+
+@if (!HasSnapshot && (Loading || LoadFailed))
 {
-    <EmptyState Title="Unable to load enrollment profiles" Message="Try loading this view again.">
-        <FluentButton OnClick="LoadAsync">Retry</FluentButton>
-    </EmptyState>
 }
 else if (Resource is null)
 {
@@ -24,7 +37,7 @@ else if (Resource is null)
 else
 {
     <div class="enrollment-content">
-        <ResourcePanel Title="Enrollment policy" Description="@GetPolicySummary()" Embedded="true">
+        <ResourcePanel Title="Enrollment policy" Description="@GetPolicySummary()" Embedded="true" IsRefreshing="@Loading">
             <ResourceDetails>
                 <dt>Trusted certificates</dt>
                 <dd>
@@ -131,36 +144,45 @@ else
     private bool Loading = true;
     private bool LoadFailed;
     private int LoadVersion;
+    private bool HasSnapshot;
+    private bool IsDisposed;
+    private string? DisplayedResourceId;
+
+    public void Dispose() => IsDisposed = true;
 
     protected override Task OnParametersSetAsync() => LoadAsync();
 
     private async Task LoadAsync()
     {
+        var resourceId = ResourceId;
+        if (IsDisposed || (Loading && DisplayedResourceId == resourceId && LoadVersion > 0)) return;
         var version = ++LoadVersion;
+        if (DisplayedResourceId != resourceId)
+        {
+            Resource = null;
+            ResourcesById = new Dictionary<string, CloudShell.Abstractions.ResourceManager.Resource>(StringComparer.OrdinalIgnoreCase);
+            HasSnapshot = false;
+            DisplayedResourceId = resourceId;
+        }
         Loading = true;
         LoadFailed = false;
-        Resource = null;
-        ResourcesById = new Dictionary<string, CloudShell.Abstractions.ResourceManager.Resource>(StringComparer.OrdinalIgnoreCase);
         try
         {
-            if (string.IsNullOrWhiteSpace(ResourceId))
-            {
-                return;
-            }
-
-            var resource = await ResourceManager.GetResourceAsync(ResourceId);
+            var resource = string.IsNullOrWhiteSpace(resourceId) ? null : await ResourceManager.GetResourceAsync(resourceId);
             var resources = resource is null ? [] : await ResourceManager.ListResourcesAsync();
-            if (version != LoadVersion)
+            if (IsDisposed || version != LoadVersion)
             {
                 return;
             }
 
+            var resourcesById = resources.ToDictionary(item => item.Id, StringComparer.OrdinalIgnoreCase);
             Resource = resource;
-            ResourcesById = resources.ToDictionary(item => item.Id, StringComparer.OrdinalIgnoreCase);
+            ResourcesById = resourcesById;
+            HasSnapshot = true;
         }
         catch (Exception exception)
         {
-            if (version == LoadVersion)
+            if (!IsDisposed && version == LoadVersion)
             {
                 LoadFailed = true;
                 Logger.LogWarning(exception, "Unable to load device enrollment profiles.");
@@ -168,7 +190,7 @@ else
         }
         finally
         {
-            if (version == LoadVersion)
+            if (!IsDisposed && version == LoadVersion)
             {
                 Loading = false;
             }
