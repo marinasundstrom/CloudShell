@@ -1,9 +1,33 @@
+@implements IDisposable
+
 <ProviderStyles />
 
 @inject IResourceManager ResourceManager
 @inject IServiceProvider Services
 
-@if (DeviceManager is null)
+@if ((!HasSnapshot && IsLoading) || LoadError is not null)
+{
+    <ResourcePanel Title="Devices">
+        <Actions>
+            <FluentButton IconStart="@(new Icons.Regular.Size20.ArrowSync())" Disabled="@IsLoading" OnClick="LoadAsync">Retry</FluentButton>
+        </Actions>
+        <ChildContent>
+            @if (IsLoading)
+            {
+                <div role="status">Loading devices…</div>
+            }
+            else
+            {
+                <p role="alert">@LoadError @(HasSnapshot ? "Showing the last available device information." : null)</p>
+            }
+        </ChildContent>
+    </ResourcePanel>
+}
+
+@if (!HasSnapshot && (IsLoading || LoadError is not null))
+{
+}
+else if (DeviceManager is null)
 {
     <EmptyState Title="Device inventory unavailable"
                 Message="This UI host cannot manage devices for this Device Registry." />
@@ -18,7 +42,7 @@ else
     @if (SelectedDevice is null)
     {
         <div class="device-inventory">
-        <ResourcePanel Title="Devices" Description="@(Devices.Count > 0 ? GetDeviceSummary() : null)">
+        <ResourcePanel Title="Devices" Description="@(Devices.Count > 0 ? GetDeviceSummary() : null)" IsRefreshing="@IsLoading">
 
             @if (Devices.Count == 0)
             {
@@ -92,6 +116,7 @@ else
     {
         <DeviceRegistryDeviceDetails Resource="Resource"
                                      Device="SelectedDevice"
+                                     IsRefreshing="@IsLoading"
                                      DeviceManager="DeviceManager"
                                      DeviceChanged="OnDeviceChanged"
                                      DeviceRemoved="OnDeviceRemoved"
@@ -115,28 +140,57 @@ else
             SelectedDeviceId,
             StringComparison.OrdinalIgnoreCase));
 
-    protected override async Task OnParametersSetAsync()
+    private bool IsLoading;
+    private bool HasSnapshot;
+    private bool IsDisposed;
+    private string? LoadError;
+    private string? DisplayedResourceId;
+    private int LoadVersion;
+
+    public void Dispose() => IsDisposed = true;
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
     {
-        DeviceManager = Services.GetService(typeof(IDeviceRegistryRuntimeDeviceManager))
-            as IDeviceRegistryRuntimeDeviceManager;
-        Resource = string.IsNullOrWhiteSpace(ResourceId)
-            ? null
-            : await ResourceManager.GetResourceAsync(ResourceId);
-
-        Devices.Clear();
-        if (DeviceManager is not null && Resource is not null)
+        var resourceId = ResourceId;
+        if (IsDisposed || (IsLoading && DisplayedResourceId == resourceId)) return;
+        var version = ++LoadVersion;
+        if (DisplayedResourceId != resourceId)
         {
-            var devices = await DeviceManager.ListDevicesAsync(Resource);
+            Resource = null;
+            Devices.Clear();
+            SelectedDeviceId = null;
+            HasSnapshot = false;
+            DisplayedResourceId = resourceId;
+        }
+        IsLoading = true;
+        LoadError = null;
+        try
+        {
+            var manager = Services.GetService(typeof(IDeviceRegistryRuntimeDeviceManager))
+                as IDeviceRegistryRuntimeDeviceManager;
+            var resource = string.IsNullOrWhiteSpace(resourceId)
+                ? null : await ResourceManager.GetResourceAsync(resourceId);
+            var devices = manager is not null && resource is not null
+                ? await manager.ListDevicesAsync(resource) : [];
+            if (IsDisposed || version != LoadVersion) return;
+
+            DeviceManager = manager;
+            Resource = resource;
+            Devices.Clear();
             Devices.AddRange(devices);
+            HasSnapshot = true;
+            if (SelectedDeviceId is not null && SelectedDevice is null)
+                SelectedDeviceId = null;
         }
-
-        if (Devices.Count == 0)
+        catch (Exception)
         {
-            SelectedDeviceId = null;
+            if (!IsDisposed && version == LoadVersion)
+                LoadError = "Unable to load devices. Try again.";
         }
-        else if (SelectedDeviceId is not null && SelectedDevice is null)
+        finally
         {
-            SelectedDeviceId = null;
+            if (!IsDisposed && version == LoadVersion) IsLoading = false;
         }
     }
 

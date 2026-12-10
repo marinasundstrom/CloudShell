@@ -6,7 +6,7 @@
 @inject IResourceManager ResourceManager
 
 <div class="device-details-section">
-    <ResourcePanel Title="@Device.Subject" Description="@Device.ClientId">
+    <ResourcePanel Title="@Device.Subject" Description="@Device.ClientId" IsRefreshing="@IsRefreshing">
         <Actions>
             <FluentButton Appearance="Appearance.Neutral"
                           IconStart="@(new Icons.Regular.Size20.ArrowLeft())"
@@ -209,6 +209,9 @@
 
     [Parameter]
     public EventCallback Back { get; set; }
+
+    [Parameter]
+    public bool IsRefreshing { get; set; }
 
     private bool IsMutatingDevice { get; set; }
     private bool IsUpdatingTwin { get; set; }
