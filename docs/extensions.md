@@ -52,7 +52,10 @@ border, shadow, or padding. Standalone operational panes use the default surface
 
 Use `ResourceTableIdentity` for linked resource names in inventories. It allows
 long FluentAnchor text to wrap within its column; dense tables keep their local
-scroll region rather than stretching the page on small screens.
+scroll region rather than stretching the page on small screens. The shared table
+wrapper is keyboard-focusable with a visible focus outline, so arrow keys can
+reveal off-screen columns. Supply `AriaLabel` to name both the table and its
+scroll region.
 
 `ResourcePanel` owns light/dark surfaces, padding, heading spacing, wrapping action
 layout, and the standard tab width limit. Adjacent panels receive consistent

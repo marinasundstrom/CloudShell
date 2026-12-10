@@ -10,6 +10,12 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+### 2026-12-10 — Keyboard access to provider table columns
+
+- Make shared ResourceTable scroll regions named and keyboard-focusable, with a visible focus outline, so narrow-screen users can reveal off-screen columns with arrow keys.
+- Reviewed populated container monitoring at desktop, wide-screen, and phone widths in light/dark mode. Panels retain bounded widths, summary metrics wrap, and unavailable replica readings remain distinct from zero.
+- Verified horizontal keyboard scrolling and focus in both themes; the ResourceHost sample build passed.
+
 ### 2026-12-10 — Keep container monitoring stable during refresh
 
 - Container monitoring now displays initial loading and local retry states instead of briefly claiming the resource is unavailable or allowing provider failures to escape the pane.
