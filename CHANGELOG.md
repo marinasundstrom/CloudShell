@@ -10,6 +10,12 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+### 2026-12-10 — Explain dashboard attention states
+
+- Use shared resource rows and icons in the attention widget, with separate unhealthy-health and lifecycle indicators so a running unhealthy resource clearly explains why it appears.
+- Preserve absent lifecycle state, bound the list height, and support keyboard scrolling with a visible focus outline.
+- Verified five component-rendering cases and the development-host build; live visual verification remains pending.
+
 ### 2026-12-10 — Relationship preview completeness
 
 - Resource and system dashboards now report the displayed/total resource count when their relationship preview exceeds 24 cards and direct users to the full graph.

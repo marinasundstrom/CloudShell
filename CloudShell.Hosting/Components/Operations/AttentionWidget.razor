@@ -5,8 +5,27 @@
 @if (attention.Length == 0) { <p>@L["No unhealthy, degraded, or unknown resource states reported."]</p> }
 else
 {
-    @foreach (var resource in attention.Take(12))
-    { <p><FluentAnchor Href="@Context.DashboardHref(resource.Id)">@Context.GetLabel(resource)</FluentAnchor> <span>@resource.State</span></p> }
+    <div class="generated-list attention-list" role="region" tabindex="0" aria-label="@L["Resources needing attention"]">
+        @foreach (var resource in attention.Take(12))
+        {
+            var unhealthy = Context.Health.GetValueOrDefault(resource.Id)?.Status == ResourceHealthStatus.Unhealthy;
+            <ResourceListItem Resource="resource">
+                <TitleContent><FluentAnchor Href="@Context.DashboardHref(resource.Id)">@Context.GetLabel(resource)</FluentAnchor></TitleContent>
+                <MetadataContent>
+                    <div class="attention-status">
+                        @if (unhealthy)
+                        {
+                            <HealthPill Status="ResourceHealthStatus.Unhealthy" Label="@L["Unhealthy"].Value" Title="@L["Health: Unhealthy"].Value" />
+                        }
+                        @if (resource.State is not null)
+                        {
+                            <span class="attention-lifecycle"><ResourceStateIndicator State="resource.State" />@L[resource.State.ToString()!]</span>
+                        }
+                    </div>
+                </MetadataContent>
+            </ResourceListItem>
+        }
+    </div>
     @if (attention.Length > 12) { <p>@L["{0} more resources need attention.", attention.Length - 12]</p> }
 }
 @code { [CascadingParameter] public OperationsWorkspaceContext Context { get; set; } = default!; }

@@ -71,6 +71,11 @@ management labels. Resource type labels in dashboard status, relationship
 tooltips, inventory, and resource icons use the registered type display name,
 falling back to the resource kind when no display name is available.
 
+The attention widget uses shared resource rows and shows the reason for inclusion:
+unhealthy health is displayed separately from lifecycle state, including when a
+resource is still Running. Resources without lifecycle state do not receive a
+placeholder state. The list is height-bounded and keyboard-scrollable.
+
 There is one system dashboard and one dashboard for each resource. The overview
 provides information at a glance. Specialized panes retain larger tables,
 editors, diagnostic tools, and detailed investigation.
