@@ -1,3 +1,4 @@
+@implements IDisposable
 @using CloudShell.Abstractions.ControlPlane
 @using CloudShell.Abstractions.ResourceManager
 @using Microsoft.Extensions.Logging
@@ -7,19 +8,37 @@
 @inject IStringLocalizer<SharedResource> L
 @inject ILogger<GeneratedResourceIdentity> Logger
 
-    <div class="generated-resource-view">
+    <div class="generated-resource-view" style="position: relative" aria-busy="@(IsLoading ? "true" : null)">
         @if (!string.IsNullOrWhiteSpace(ProcedureMessage))
         {
             <ProcedureMessage Message="@ProcedureMessage" />
         }
 
-    @if (Resource is null)
+    @if (LoadError is not null)
+    {
+        <ProcedureMessage Message="@LoadError" Severity="ResourceSignalSeverity.Error" Role="alert" />
+        <FluentButton IconStart="@(new Icons.Regular.Size20.ArrowSync())" OnClick="LoadAsync" Disabled="@IsLoading">@L["Retry"]</FluentButton>
+    }
+    @if (IsLoading && Resource is null)
+    {
+        <ResourcePanel Title="@L["Identity"].Value" IsRefreshing="true">
+            <p role="status">@L["Loading identity…"]</p>
+        </ResourcePanel>
+    }
+    else if (Resource is null && LoadError is null)
     {
         <EmptyState Title="@L["Resource not found"].Value"
                     Message="@L["The resource may have been removed or is no longer visible."].Value" />
     }
-    else
+    else if (Resource is not null)
     {
+        @if (IsLoading)
+        {
+            <div role="status" aria-label="@L["Refreshing identity…"].Value"
+                 style="position: absolute; inset: 0 0 auto; height: 3px; overflow: hidden; pointer-events: none">
+                <FluentProgress aria-hidden="true" />
+            </div>
+        }
         <GeneratedResourceViewLayout ResourceType="ResourceType"
                                      ResourceId="@ResourceId"
                                      Resource="Resource"
@@ -36,6 +55,15 @@
     public ResourceTypeContribution? ResourceType { get; set; }
 
     private Resource? Resource { get; set; }
+    private bool IsLoading;
+    private bool IsDisposed;
+    private long LoadVersion;
+    private long SelectionVersion;
+    private string? LoadedResourceId;
+    private string? LoadingResourceId;
+    private string? LoadError;
+    private bool CanEdit => !IsDisposed && !IsLoading && LoadError is null &&
+        !UpdatingIdentity && !ProvisioningIdentity && !IsReadOnly;
     private IReadOnlyList<ResourcePermissionGrant> InboundPermissionGrants { get; set; } = [];
     private IReadOnlyList<ResourcePermissionGrant> OutboundPermissionGrants { get; set; } = [];
     private IReadOnlyDictionary<string, Resource> RelatedResources { get; set; } =
@@ -76,7 +104,7 @@
         <GeneratedRowActions>
             <FluentCheckbox Value="@IdentityEnabled"
                             ValueChanged="SetIdentityEnabled"
-                            Disabled="@(UpdatingIdentity || IsReadOnly)">
+                            Disabled="@(!CanEdit)">
                 @L["Enable identity"]
             </FluentCheckbox>
         </GeneratedRowActions>
@@ -119,7 +147,7 @@
             </dl>
             <GeneratedRowActions>
                 <FluentButton Appearance="Appearance.Neutral"
-                              Disabled="@(ProvisioningIdentity || IsReadOnly)"
+                              Disabled="@(!CanEdit)"
                               OnClick="ProvisionIdentity">
                     @GetProvisionIdentityButtonLabel()
                 </FluentButton>
@@ -147,8 +175,9 @@
     private RenderFragment RenderProvisioningStatus() => @<text>
         @if (!string.IsNullOrWhiteSpace(ProvisioningStatusError))
         {
-            <ProcedureMessage Message="@ProvisioningStatusError"
+            <ProcedureMessage Message="@ProvisioningStatusError" Severity="ResourceSignalSeverity.Error" Role="alert"
                               Compact="true" />
+            <FluentButton OnClick="LoadAsync" Disabled="@IsLoading">@L["Retry"]</FluentButton>
         }
         else if (ProvisioningStatus is null)
         {
@@ -224,54 +253,112 @@
 
     protected override async Task OnParametersSetAsync()
     {
+        if (!string.Equals(LoadedResourceId, ResourceId, StringComparison.OrdinalIgnoreCase))
+        {
+            LoadedResourceId = ResourceId;
+            SelectionVersion++;
+            Resource = null;
+            ProcedureMessage = null;
+            UpdatingIdentity = false;
+            ProvisioningIdentity = false;
+        }
+        else if (UpdatingIdentity || ProvisioningIdentity)
+        {
+            return;
+        }
         await LoadAsync();
     }
 
     private async Task LoadAsync()
     {
-        Resource = string.IsNullOrWhiteSpace(ResourceId)
-            ? null
-            : await ResourceManager.GetResourceAsync(ResourceId);
-        if (Resource is null)
-        {
-            InboundPermissionGrants = [];
-            OutboundPermissionGrants = [];
-            RelatedResources = new Dictionary<string, Resource>(StringComparer.OrdinalIgnoreCase);
-            ProvisioningStatus = null;
-            ProvisioningStatusError = null;
+        if (IsDisposed || (IsLoading && string.Equals(LoadingResourceId, ResourceId, StringComparison.OrdinalIgnoreCase)))
             return;
-        }
 
-        InboundPermissionGrants = (await ResourceManager.ListResourcePermissionGrantsAsync(
-                new ResourcePermissionGrantQuery(TargetResourceId: Resource.Id)))
-            .Where(grant => grant.ResourceIdentity is not null)
-            .ToArray();
-        OutboundPermissionGrants = await LoadOutboundPermissionGrantsAsync();
-        await LoadProvisioningStatusAsync();
-        RelatedResources = await LoadRelatedResourcesAsync();
+        var resourceId = ResourceId;
+        var version = ++LoadVersion;
+        LoadingResourceId = resourceId;
+        IsLoading = true;
+        LoadError = null;
+        try
+        {
+            var resource = string.IsNullOrWhiteSpace(resourceId) ? null : await ResourceManager.GetResourceAsync(resourceId);
+            IReadOnlyList<ResourcePermissionGrant> inbound = [];
+            IReadOnlyList<ResourcePermissionGrant> outbound = [];
+            IReadOnlyDictionary<string, Resource> related = new Dictionary<string, Resource>(StringComparer.OrdinalIgnoreCase);
+            ResourceIdentityProvisioningStatusResult? status = null;
+            string? statusError = null;
+            if (resource is not null)
+            {
+                inbound = (await ResourceManager.ListResourcePermissionGrantsAsync(
+                    new ResourcePermissionGrantQuery(TargetResourceId: resource.Id)))
+                    .Where(grant => grant.ResourceIdentity is not null).ToArray();
+                outbound = await LoadOutboundPermissionGrantsAsync(resource);
+                related = await LoadRelatedResourcesAsync(resource, inbound, outbound);
+                if (resource.IdentityBinding is not null)
+                {
+                    try
+                    {
+                        status = await ResourceManager.GetResourceIdentityProvisioningStatusAsync(resource.Id);
+                    }
+                    catch (Exception exception)
+                    {
+                        Logger.LogWarning(exception, "Identity status read failed for {ResourceId}", resourceId);
+                        statusError = L["Identity provisioning status could not be loaded. Try again."].Value;
+                    }
+                }
+            }
+            if (IsDisposed || version != LoadVersion)
+                return;
+
+            Resource = resource;
+            InboundPermissionGrants = inbound;
+            OutboundPermissionGrants = outbound;
+            RelatedResources = related;
+            ProvisioningStatus = status;
+            ProvisioningStatusError = statusError;
+        }
+        catch (Exception exception)
+        {
+            if (!IsDisposed && version == LoadVersion)
+            {
+                Logger.LogWarning(exception, "Identity view read failed for {ResourceId}", resourceId);
+                LoadError = L["Identity could not be loaded. Try again."].Value;
+            }
+        }
+        finally
+        {
+            if (!IsDisposed && version == LoadVersion)
+                IsLoading = false;
+        }
     }
+
+    public void Dispose()
+    {
+        IsDisposed = true;
+        LoadVersion++;
+        SelectionVersion++;
+    }
+
+    private bool IsCurrentSelection(long version) => !IsDisposed && version == SelectionVersion;
 
     private async Task SetIdentityEnabled(bool enabled)
     {
-        if (UpdatingIdentity || Resource is null)
+        if (!CanEdit || Resource is null)
         {
             return;
         }
 
-        if (IsReadOnly)
-        {
-            ProcedureMessage = L["Resource Manager is in read-only mode."].Value;
-            return;
-        }
-
+        var selection = SelectionVersion;
+        var resourceId = Resource.Id;
         UpdatingIdentity = true;
         ProcedureMessage = null;
         try
         {
             await ResourceManager.SetResourceIdentityAsync(
                 new SetResourceIdentityCommand(
-                    Resource.Id,
+                    resourceId,
                     enabled ? ResourceIdentityBinding.RequireIdentity() : null));
+            if (!IsCurrentSelection(selection)) return;
             ProcedureMessage = enabled
                 ? L["Identity enabled for this resource."].Value
                 : L["Identity disabled for this resource."].Value;
@@ -279,11 +366,12 @@
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            ProcedureMessage = FormatIdentityOperationFailure(exception, "update the resource identity");
+            if (IsCurrentSelection(selection))
+                ProcedureMessage = FormatIdentityOperationFailure(exception, "update the resource identity");
         }
         finally
         {
-            UpdatingIdentity = false;
+            if (IsCurrentSelection(selection)) UpdatingIdentity = false;
         }
     }
 
@@ -344,14 +432,14 @@
         return string.Equals(identity.Name, resourceName, StringComparison.OrdinalIgnoreCase);
     }
 
-    private async Task<IReadOnlyList<ResourcePermissionGrant>> LoadOutboundPermissionGrantsAsync()
+    private async Task<IReadOnlyList<ResourcePermissionGrant>> LoadOutboundPermissionGrantsAsync(Resource? resource)
     {
-        if (Resource?.IdentityBinding is not { } identity)
+        if (resource?.IdentityBinding is not { } identity)
         {
             return [];
         }
 
-        var resourceId = Resource.Id;
+        var resourceId = resource.Id;
         var defaultGrants = await ResourceManager.ListResourcePermissionGrantsAsync(
             new ResourcePermissionGrantQuery(
                 Principal: ResourcePrincipalReference.ForResourceIdentity(resourceId)));
@@ -366,30 +454,14 @@
         return defaultGrants.Concat(namedGrants).Distinct().ToArray();
     }
 
-    private async Task LoadProvisioningStatusAsync()
+    private async Task<IReadOnlyDictionary<string, Resource>> LoadRelatedResourcesAsync(
+        Resource selectedResource,
+        IReadOnlyList<ResourcePermissionGrant> inbound,
+        IReadOnlyList<ResourcePermissionGrant> outbound)
     {
-        ProvisioningStatus = null;
-        ProvisioningStatusError = null;
-        if (Resource?.IdentityBinding is null)
-        {
-            return;
-        }
-
-        try
-        {
-            ProvisioningStatus = await ResourceManager.GetResourceIdentityProvisioningStatusAsync(Resource.Id);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            ProvisioningStatusError = FormatIdentityOperationFailure(exception, "read identity provisioning status");
-        }
-    }
-
-    private async Task<IReadOnlyDictionary<string, Resource>> LoadRelatedResourcesAsync()
-    {
-        var ids = InboundPermissionGrants
+        var ids = inbound
             .Select(grant => grant.ResourceIdentity?.ResourceId)
-            .Concat(OutboundPermissionGrants.Select(grant => grant.TargetResourceId))
+            .Concat(outbound.Select(grant => grant.TargetResourceId))
             .OfType<string>()
             .Where(id => !string.IsNullOrWhiteSpace(id))
             .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -397,8 +469,8 @@
         var resources = new Dictionary<string, Resource>(StringComparer.OrdinalIgnoreCase);
         foreach (var id in ids)
         {
-            var resource = string.Equals(Resource?.Id, id, StringComparison.OrdinalIgnoreCase)
-                ? Resource
+            var resource = string.Equals(selectedResource.Id, id, StringComparison.OrdinalIgnoreCase)
+                ? selectedResource
                 : await ResourceManager.GetResourceAsync(id);
             if (resource is not null)
             {
@@ -443,7 +515,7 @@
 
     private async Task ProvisionIdentity()
     {
-        if (ProvisioningIdentity || Resource?.IdentityBinding is null || IsReadOnly)
+        if (!CanEdit || Resource?.IdentityBinding is null)
         {
             if (IsReadOnly)
             {
@@ -453,24 +525,28 @@
             return;
         }
 
+        var selection = SelectionVersion;
+        var resourceId = Resource.Id;
         ProvisioningIdentity = true;
         ProcedureMessage = null;
         try
         {
-            var result = await ResourceManager.ProvisionResourceIdentityAsync(Resource.Id);
+            var result = await ResourceManager.ProvisionResourceIdentityAsync(resourceId);
+            if (!IsCurrentSelection(selection)) return;
             var diagnostic = result.ProvisioningDiagnostics.FirstOrDefault();
             ProcedureMessage = diagnostic is null
                 ? L["Provisioned an identity for this resource."].Value
                 : diagnostic.Message;
-            await LoadProvisioningStatusAsync();
+            await LoadAsync();
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            ProcedureMessage = FormatIdentityOperationFailure(exception, "provision the resource identity");
+            if (IsCurrentSelection(selection))
+                ProcedureMessage = FormatIdentityOperationFailure(exception, "provision the resource identity");
         }
         finally
         {
-            ProvisioningIdentity = false;
+            if (IsCurrentSelection(selection)) ProvisioningIdentity = false;
         }
     }
 

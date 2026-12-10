@@ -53,7 +53,7 @@ public sealed class ResourceIdentityGrantPresentationTests
     private static Task<IReadOnlyList<ResourcePermissionGrant>> Load(object component) =>
         (Task<IReadOnlyList<ResourcePermissionGrant>>)typeof(GeneratedResourceIdentity)
             .GetMethod("LoadOutboundPermissionGrantsAsync", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .Invoke(component, null)!;
+            .Invoke(component, [typeof(GeneratedResourceIdentity).GetProperty("Resource", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(component)])!;
 
     public class GrantManager : DispatchProxy
     {

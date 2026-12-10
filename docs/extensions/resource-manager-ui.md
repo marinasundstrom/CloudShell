@@ -292,6 +292,12 @@ tab uses the same compact reference pattern for resources its identity can acces
 Outbound grants include both the default resource identity and the configured
 named identity, when present; launcher-authored default grants must not disappear
 when the resource also has a named identity binding.
+The Identity view uses local loading and retry feedback, keeps its last complete
+resource-and-grant snapshot if a refresh fails, and coalesces overlapping polls.
+Provisioning-status failures stay within that section so identity details and
+grants remain available. Identity commands are disabled during snapshot loading
+or failure; late reads and command results cannot replace a different resource's
+view or update a disposed component.
 Access Control lists inbound grants grouped by principal and lets users search available
 principals before assigning permission to the current resource. The target
 resource does not need its own identity to receive a grant. CloudShell records
