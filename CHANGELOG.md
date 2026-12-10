@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Certificate generation now prepares material before updating the editor and marks unsaved changes only on success. Failed generation preserves existing draft values and prior dirty state. Thirty-seven targeted vault and navigation checks pass.
+
 - Certificate uploads now show reading progress, disable edits while reading, preserve drafts on oversized or unreadable files, and mark changes only after a successful read. Late reads cannot modify a disposed pane. Thirty-four targeted vault and navigation checks pass.
 
 - Vault editors no longer silently discard unnamed populated rows on save. Secret values, versions, certificate metadata, and existing entries require a name; validation preserves drafts without exposing their contents. Thirty targeted vault and navigation checks pass.

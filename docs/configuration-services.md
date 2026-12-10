@@ -450,3 +450,8 @@ Oversized or unreadable files leave the draft unchanged and report a safe local
 error. Reading a file does not itself persist it: a successful read marks the
 editor as changed and still requires Save changes. A completed file read cannot
 update an entry after the pane has been disposed or switched to another vault.
+
+Certificate generation likewise updates the editor only after certificate material
+has been created and exported successfully. Failed generation leaves both the
+existing draft and its prior unsaved-change state intact; successful generation
+marks the draft changed without persisting it automatically.

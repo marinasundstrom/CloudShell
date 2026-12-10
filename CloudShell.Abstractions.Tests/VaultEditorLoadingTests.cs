@@ -209,6 +209,49 @@ public sealed class VaultEditorLoadingTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FailedGenerationPreservesDraftAndPriorDirtyState(bool wasDirty)
+    {
+        var capture = new Capture();
+        await Render(capture, async renderer =>
+        {
+            await renderer.RenderComponentAsync<CapturedCertificates>(Parameters());
+            var entry = ((System.Collections.IList)capture.Get("Certificates")!)[0]!;
+            entry.GetType().GetProperty("Name")!.SetValue(entry, "test-certificate");
+            entry.GetType().GetProperty("Subject")!.SetValue(entry, "not-a-distinguished-name");
+            entry.GetType().GetProperty("Value")!.SetValue(entry, "existing-draft-content");
+            var type = typeof(SecretsVaultCertificates);
+            type.GetField("Dirty", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(capture.Component, wasDirty);
+            type.GetMethod("GenerateCertificate", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(capture.Component, [entry]);
+            Assert.Equal(wasDirty, capture.Field("Dirty"));
+            Assert.Equal("existing-draft-content", entry.GetType().GetProperty("Value")!.GetValue(entry));
+            Assert.Equal("not-a-distinguished-name", entry.GetType().GetProperty("Subject")!.GetValue(entry));
+            Assert.Contains("Certificate generation failed", (string)capture.Get("ErrorMessage")!);
+            Assert.DoesNotContain("existing-draft-content", (string)capture.Get("ErrorMessage")!);
+            Assert.Equal(0, capture.Saves);
+        });
+    }
+
+    [Fact]
+    public async Task SuccessfulGenerationPopulatesUnsavedDraftWithoutPersisting()
+    {
+        var capture = new Capture();
+        await Render(capture, async renderer =>
+        {
+            await renderer.RenderComponentAsync<CapturedCertificates>(Parameters());
+            var entry = ((System.Collections.IList)capture.Get("Certificates")!)[0]!;
+            typeof(SecretsVaultCertificates).GetMethod("GenerateCertificate", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(capture.Component, [entry]);
+            Assert.True((bool)capture.Field("Dirty")!);
+            Assert.Equal("development-tls", entry.GetType().GetProperty("Name")!.GetValue(entry));
+            Assert.True(!string.IsNullOrEmpty((string?)entry.GetType().GetProperty("Value")!.GetValue(entry)));
+            Assert.Equal(true, entry.GetType().GetProperty("HasPrivateKey")!.GetValue(entry));
+            Assert.Null(capture.Get("ErrorMessage"));
+            Assert.Equal(0, capture.Saves);
+        });
+    }
+
     private sealed class TestFile : IBrowserFile
     {
         public string Name => "test-certificate.pem";
