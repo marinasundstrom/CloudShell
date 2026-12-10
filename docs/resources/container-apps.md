@@ -662,6 +662,13 @@ Usage](../monitoring-and-usage.md).
 
 ## Image Deployment Procedure
 
+The Deployment tab separates the image-update result from the subsequent
+snapshot refresh. Once the update is accepted, its result remains visible even
+if loading history, events, replicas, or capabilities fails. The last complete
+snapshot stays on screen with a scoped error and Retry action; retrying only
+reloads the snapshot and never resubmits the image update. Accepted image inputs
+remain the saved draft baseline, while a failed update preserves unsaved input.
+
 The proposed deployment flow for CloudShell-hosted dev environments is:
 
 1. The build server builds the application image.

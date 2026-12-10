@@ -302,18 +302,9 @@ else
             CaptureDraftBaseline();
             ImageDeploymentMessage = result.Message;
 
-            var updatedResource = await ResourceManager.GetResourceAsync(Resource.Id);
-            if (updatedResource is not null)
-            {
-                Resource = updatedResource;
-                DeploymentRecords = await LoadDeploymentRecordsAsync(updatedResource.Id);
-                DeploymentEvents = await LoadDeploymentEventsAsync(updatedResource.Id);
-                MaterializedReplicas = await LoadMaterializedReplicasAsync(updatedResource.Id);
-                DeploymentImage = GetRequestedContainerImage(Resource);
-                DeploymentRequestedReplicas = GetDeploymentRequestedReplicasValue(Resource);
-                CurrentDeploymentResourceId = Resource.Id;
-                CaptureDraftBaseline();
-            }
+            // Refresh errors belong to the snapshot, not to the completed command.
+            // LoadAsync retains the last complete snapshot and offers a read-only retry.
+            await LoadAsync();
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

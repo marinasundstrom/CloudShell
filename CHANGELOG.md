@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Container app deployment feedback now preserves an accepted image-update result when the follow-up refresh fails, retaining the complete prior snapshot with a read-only retry instead of reporting deployment failure. Added coverage for retry behavior and failed-update draft preservation.
+
 - Template exports now distinguish successful, warning, and incomplete results; incomplete previews remain inspectable without automatically populating the importer. Added regression coverage for export feedback and draft preservation.
 
 - Template import edits now participate in unsaved-change navigation warnings. Exporting preserves an edited importer, failed applies retain pending changes, and Clear explicitly discards them. Template operations disable editing while busy, and format/scope selectors use accessible Fluent labels. Verified draft retention, failed-apply warnings, and Clear navigation in the live preview.

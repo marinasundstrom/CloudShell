@@ -108,6 +108,55 @@ public sealed class ApplicationDeploymentLoadingTests
         }, () => ++reads == 1 ? pending.Task : Task.FromResult<Resource?>(null));
     }
 
+    [Fact]
+    public async Task SuccessfulDeploymentWithFailedRefreshKeepsOutcomeAndRetryDoesNotRedeploy()
+    {
+        await Render(async (renderer, capture) =>
+        {
+            await renderer.RenderComponentAsync<CapturedDeployment>(Parameters());
+            var component = capture.Component!;
+            var original = Property(component, "Resource");
+            SetProperty(component, "DeploymentImage", "edited/image:next");
+            capture.Deploy = () =>
+            {
+                capture.Fail = true;
+                return Task.FromResult(ResourceProcedureResult.Completed("Image update accepted."));
+            };
+            await component.Deploy();
+            Assert.Equal("Image update accepted.", Property(component, "ImageDeploymentMessage"));
+            Assert.Same(original, Property(component, "Resource"));
+            Assert.NotNull(Field(component, "LoadError"));
+            Assert.Equal(false, Field(component, "Dirty"));
+            Assert.Equal(false, Property(component, "IsDeploying"));
+            Assert.Equal("edited/image:next", Property(component, "DeploymentImage"));
+            capture.Fail = false;
+            await component.Refresh();
+            Assert.Null(Field(component, "LoadError"));
+            Assert.Equal(1, capture.DeployCount);
+            Assert.Equal("Image update accepted.", Property(component, "ImageDeploymentMessage"));
+        }, () => Task.FromResult<Resource?>(App()));
+    }
+
+    [Fact]
+    public async Task FailedDeploymentRetainsDraftAndDoesNotReportSnapshotFailure()
+    {
+        await Render(async (renderer, capture) =>
+        {
+            await renderer.RenderComponentAsync<CapturedDeployment>(Parameters());
+            var component = capture.Component!;
+            SetProperty(component, "DeploymentImage", "edited/image:next");
+            typeof(ApplicationDeployment).GetMethod("MarkDirty", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(component, null);
+            capture.Deploy = () => Task.FromException<ResourceProcedureResult>(new Exception("private diagnostics"));
+            await component.Deploy();
+            Assert.Contains("could not request", (string)Property(component, "ImageDeploymentMessage")!);
+            Assert.DoesNotContain("private diagnostics", (string)Property(component, "ImageDeploymentMessage")!);
+            Assert.Equal(true, Field(component, "Dirty"));
+            Assert.Null(Field(component, "LoadError"));
+            Assert.Equal(false, Property(component, "IsDeploying"));
+            Assert.Equal("edited/image:next", Property(component, "DeploymentImage"));
+        }, () => Task.FromResult<Resource?>(App()));
+    }
+
     private static Resource App() => new("app", "App", "Container app", "test", "local", ResourceState.Running,
         [], "1", DateTimeOffset.UtcNow, [], TypeId: "application.container-app");
     private static object? Property(object component, string name) => typeof(ApplicationDeployment).GetProperty(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(component);
@@ -142,11 +191,15 @@ public sealed class ApplicationDeploymentLoadingTests
         public CapturedDeployment? Component;
         public Func<Task<Resource?>> Lookup = null!;
         public bool Fail;
+        public int DeployCount;
+        public Func<Task<ResourceProcedureResult>> Deploy = () => Task.FromResult(ResourceProcedureResult.Completed("Accepted"));
+        public Task<ResourceProcedureResult> UpdateImage() { DeployCount++; return Deploy(); }
     }
     public sealed class CapturedDeployment : ApplicationDeployment
     {
         [Inject] public Capture Capture { get; set; } = null!;
         protected override void OnInitialized() { base.OnInitialized(); Capture.Component = this; }
+        public Task Deploy() => (Task)typeof(ApplicationDeployment).GetMethod("DeployImage", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(this, null)!;
         public Task Refresh() => (Task)typeof(ApplicationDeployment).GetMethod("LoadAsync", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(this, null)!;
     }
     public class ManagerProxy : DispatchProxy
@@ -155,6 +208,7 @@ public sealed class ApplicationDeploymentLoadingTests
         protected override object? Invoke(MethodInfo? method, object?[]? args) => method?.Name switch
         {
             "GetResourceAsync" => Capture.Lookup(),
+            "UpdateResourceImageAsync" => Capture.UpdateImage(),
             "ListResourceDeploymentsAsync" => Capture.Fail
                 ? Task.FromException<IReadOnlyList<ResourceDeploymentRecord>>(new Exception("private diagnostics"))
                 : Task.FromResult<IReadOnlyList<ResourceDeploymentRecord>>([]),
@@ -166,7 +220,7 @@ public sealed class ApplicationDeploymentLoadingTests
     }
     private sealed class NoJs : IJSRuntime
     {
-        public ValueTask<T> InvokeAsync<T>(string identifier, object?[]? args) => throw new InvalidOperationException();
-        public ValueTask<T> InvokeAsync<T>(string identifier, CancellationToken cancellationToken, object?[]? args) => throw new InvalidOperationException();
+        public ValueTask<T> InvokeAsync<T>(string identifier, object?[]? args) => ValueTask.FromResult(default(T)!);
+        public ValueTask<T> InvokeAsync<T>(string identifier, CancellationToken cancellationToken, object?[]? args) => ValueTask.FromResult(default(T)!);
     }
 }
