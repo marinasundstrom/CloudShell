@@ -444,3 +444,9 @@ them from a save. Secret values or versions and any entered certificate metadata
 count as a populated row. Existing entries also require a name; use Remove to
 request deletion. Untouched blank rows remain optional. Validation keeps the draft
 in place and never includes secret or certificate contents in the error message.
+
+Certificate file reads show a local busy state and temporarily disable editing.
+Oversized or unreadable files leave the draft unchanged and report a safe local
+error. Reading a file does not itself persist it: a successful read marks the
+editor as changed and still requires Save changes. A completed file read cannot
+update an entry after the pane has been disposed or switched to another vault.

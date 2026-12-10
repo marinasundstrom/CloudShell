@@ -7,6 +7,7 @@ using CloudShell.ControlPlane.Providers;
 using CloudShell.ControlPlane.Providers.UI.Configuration.Pages;
 using CloudShell.Hosting.ResourceManager;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -138,6 +139,86 @@ public sealed class VaultEditorLoadingTests
         });
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RejectedCertificateUploadPreservesCleanDraft(bool oversized)
+    {
+        var capture = new Capture();
+        await Render(capture, async renderer =>
+        {
+            await renderer.RenderComponentAsync<CapturedCertificates>(Parameters());
+            var entry = ((System.Collections.IList)capture.Get("Certificates")!)[0]!;
+            entry.GetType().GetProperty("Value")!.SetValue(entry, "original-draft");
+            var file = new TestFile { Size = oversized ? 2 * 1024 * 1024 : 20, Open = () => throw new IOException("private upload details") };
+            await capture.Call("UploadCertificateAsync", entry, new InputFileChangeEventArgs([file]));
+            Assert.False((bool)capture.Field("Dirty")!);
+            Assert.False((bool)capture.Field("IsUploading")!);
+            Assert.Equal("original-draft", entry.GetType().GetProperty("Value")!.GetValue(entry));
+            Assert.Contains(oversized ? "1 MB" : "could not be read", (string)capture.Get("ErrorMessage")!);
+            Assert.DoesNotContain("private upload details", (string)capture.Get("ErrorMessage")!);
+        });
+    }
+
+    [Fact]
+    public async Task SuccessfulCertificateReadUpdatesDraftAndMarksUnsavedChanges()
+    {
+        var capture = new Capture();
+        await Render(capture, async renderer =>
+        {
+            await renderer.RenderComponentAsync<CapturedCertificates>(Parameters());
+            var entry = ((System.Collections.IList)capture.Get("Certificates")!)[0]!;
+            var file = new TestFile { Open = () => new MemoryStream(System.Text.Encoding.UTF8.GetBytes("test-certificate-content")) };
+            await capture.Call("UploadCertificateAsync", entry, new InputFileChangeEventArgs([file]));
+            Assert.True((bool)capture.Field("Dirty")!);
+            Assert.False((bool)capture.Field("IsUploading")!);
+            Assert.Equal("test-certificate-content", entry.GetType().GetProperty("Value")!.GetValue(entry));
+            Assert.Equal("test-certificate", entry.GetType().GetProperty("Name")!.GetValue(entry));
+            Assert.Null(capture.Get("ErrorMessage"));
+            Assert.Equal(0, capture.Saves);
+        });
+    }
+
+    [Fact]
+    public async Task PendingCertificateReadBlocksEditingAndIgnoresDisposedPane()
+    {
+        var capture = new Capture();
+        var pending = new TaskCompletionSource();
+        await Render(capture, async renderer =>
+        {
+            await renderer.RenderComponentAsync<CapturedCertificates>(Parameters());
+            var entry = ((System.Collections.IList)capture.Get("Certificates")!)[0]!;
+            var file = new TestFile { Open = () => new PendingStream(pending.Task) };
+            var upload = capture.Call("UploadCertificateAsync", entry, new InputFileChangeEventArgs([file]));
+            Assert.True((bool)capture.Field("IsUploading")!);
+            Assert.Equal(false, capture.Get("CanEdit"));
+            ((IDisposable)capture.Component!).Dispose();
+            pending.SetResult();
+            await upload;
+            Assert.Null(entry.GetType().GetProperty("Value")!.GetValue(entry));
+            Assert.False((bool)capture.Field("Dirty")!);
+        });
+    }
+
+    private sealed class PendingStream(Task ready) : MemoryStream(System.Text.Encoding.UTF8.GetBytes("test-content"))
+    {
+        public override async Task CopyToAsync(Stream destination, int bufferSize, CancellationToken cancellationToken)
+        {
+            await ready;
+            await base.CopyToAsync(destination, bufferSize, cancellationToken);
+        }
+    }
+
+    private sealed class TestFile : IBrowserFile
+    {
+        public string Name => "test-certificate.pem";
+        public DateTimeOffset LastModified => DateTimeOffset.UtcNow;
+        public long Size { get; set; } = 24;
+        public string ContentType => "application/x-pem-file";
+        public Func<Stream> Open = null!;
+        public Stream OpenReadStream(long maxAllowedSize = 512000, CancellationToken cancellationToken = default) => Open();
+    }
+
     private static ParameterView Parameters() => ParameterView.FromDictionary(new Dictionary<string, object?> { ["ResourceId"] = "vault" });
     private static async Task Render(Capture capture, Func<HtmlRenderer, Task> test)
     {
@@ -173,7 +254,7 @@ public sealed class VaultEditorLoadingTests
         private Type Type => Component!.GetType().BaseType!;
         public object? Get(string name) => Type.GetProperty(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(Component);
         public object? Field(string name) => Type.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(Component);
-        public Task Call(string name) => (Task)Type.GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(Component, null)!;
+        public Task Call(string name, params object[] args) => (Task)Type.GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(Component, args)!;
         public async ValueTask<IReadOnlyList<SecretsVaultRuntimeSecret>> ListSecretsAsync(string resourceId, CancellationToken cancellationToken = default) { await Read(); return []; }
         public async ValueTask<IReadOnlyList<SecretsVaultRuntimeCertificate>> ListCertificatesAsync(string resourceId, CancellationToken cancellationToken = default) { await Read(); return []; }
         private ValueTask Save()

@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Certificate uploads now show reading progress, disable edits while reading, preserve drafts on oversized or unreadable files, and mark changes only after a successful read. Late reads cannot modify a disposed pane. Thirty-four targeted vault and navigation checks pass.
+
 - Vault editors no longer silently discard unnamed populated rows on save. Secret values, versions, certificate metadata, and existing entries require a name; validation preserves drafts without exposing their contents. Thirty targeted vault and navigation checks pass.
 
 - Secrets Vault Secrets and Certificates panes now show explicit loading and local retry states. Successful saves followed by reload failures retain success feedback and allow read-only retry without resubmitting; failed saves retain drafts. Targeted vault and navigation checks pass.
