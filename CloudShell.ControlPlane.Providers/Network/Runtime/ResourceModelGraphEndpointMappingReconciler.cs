@@ -110,7 +110,7 @@ public sealed class ResourceModelGraphEndpointMappingReconciler(
         var source = ResolveEndpointReference(resourceManager, mapping, mapping.Source, "source");
         var target = ResolveEndpointReference(resourceManager, mapping, mapping.Target, "target");
         var provider = ValidateMappingProvider(resourceManager, mapping);
-        if (!RequiresEndpointMappingProvisioner(networkResource, provider))
+        if (!RequiresEndpointMappingProvisioner(networkResource, provider, mapping))
         {
             return false;
         }
@@ -177,7 +177,9 @@ public sealed class ResourceModelGraphEndpointMappingReconciler(
 
     private static bool RequiresEndpointMappingProvisioner(
         ResourceManagerResource networkResource,
-        ResourceManagerResource provider) =>
+        ResourceManagerResource provider,
+        ResourceEndpointMappingDefinition mapping) =>
+        mapping.ProviderResourceId is not null ||
         !string.Equals(provider.Id, networkResource.Id, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsDefaultVirtualNetwork(ResourceManagerResource networkResource) =>
@@ -189,10 +191,7 @@ public sealed class ResourceModelGraphEndpointMappingReconciler(
 
     private static NetworkResourceKind ResolveNetworkKind(ResourceManagerResource networkResource)
     {
-        if (string.Equals(
-                networkResource.EffectiveTypeId,
-                VirtualNetworkResourceTypeProvider.ResourceTypeId.ToString(),
-                StringComparison.OrdinalIgnoreCase))
+        if (networkResource.HasCapability("networking.virtualNetwork"))
         {
             return NetworkResourceKind.Virtual;
         }

@@ -122,9 +122,12 @@ public sealed class InfrastructureCreationDraftTests
         Assert.Equal("reserved", provider.ResourceAttributes["tunnel.urlMode"]);
         Assert.Equal("my-shell.euw", provider.ResourceAttributes["tunnel.reservationId"]);
         Assert.Equal("restricted", provider.ResourceAttributes["tunnel.access"]);
-        var network = template.Resources.Single(resource => resource.TypeId == VirtualNetworkResourceTypeProvider.ResourceTypeId);
+        var network = Assert.Single(template.Resources);
+        Assert.Equal(DevTunnelResourceTypeProvider.ResourceTypeId, network.TypeId);
         var mapping = Assert.Single(network.Attributes!.GetObject<NetworkingEndpointMappingValue[]>("network.endpointMappings")!);
         Assert.Equal(target.Id, mapping.Target.Resource.Value);
+        Assert.Equal(network.EffectiveResourceId, mapping.Network!.Value);
+        Assert.Equal(network.EffectiveResourceId, mapping.Provider!.Value);
         draft.TunnelEndpointName = "missing";
         Assert.NotNull(draft.ValidateConfiguration("cloudshell.networking.devTunnel", [target]));
     }

@@ -11,11 +11,10 @@ app.DefineResources(resources =>
         .WithArguments("--urls http://localhost:5281")
         .WithHttpEndpoint(host: "localhost", port: 5281)
         .WithAutoStart(false);
-    var provider = resources.AddDevTunnels("sharing");
+    var network = resources.AddDevTunnels("remote-access");
     if (bool.TryParse(app.Configuration["DevelopmentTunnels:AllowAnonymous"], out var allowAnonymous) && allowAnonymous)
-        provider.WithAnonymousAccess();
-    var network = resources.AddVirtualNetwork("remote-access");
-    var exposure = network.ExposeEndpoint("website-public", website, "http", provider);
+        network.WithAnonymousAccess();
+    var exposure = network.ExposeEndpoint(website, "http");
     resources.AddDotnetProject("consumer", websiteProject)
         .UseLaunchSettings(false)
         .WithArguments("--urls http://localhost:5282")

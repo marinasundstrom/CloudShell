@@ -1,7 +1,6 @@
 # Development tunnels
 
-This C# launcher declares a local website, a virtual network with a public mapping,
-a Dev Tunnels provider, and a consumer that explicitly discovers that mapping.
+This C# launcher declares a local website, a development-tunnel network with a public mapping backed by Microsoft Dev Tunnels, and a consumer that explicitly discovers that mapping.
 It requires .NET 11 and an installed Microsoft `devtunnel` CLI authenticated with
 `devtunnel user login` on the machine running the Control Plane. The CLI's secure
 credential cache is used; credentials do not belong in this sample's template.
@@ -31,8 +30,9 @@ cleanup. Restart the consumer after a new tunnel address is assigned. External
 service access is not part of routine CI; use a browser on another device/network
 for the live public-reachability check.
 
-The first adapter supports local HTTP(S) origins and temporary sessions. It does
-not attach existing tunnels, configure tenant ACLs, forward remote-host targets,
-or supply machine tokens. Process liveness is observed; it is not an authoritative
-relay-connectivity health probe. Dedicated creation UI and non-C# convenience
-builders remain follow-up work. See the repository development-tunnels proposal.
+The adapter supports local HTTP(S) origins, temporary sessions, and attaching
+existing reserved tunnels. It does not configure tenant ACLs, forward remote-host
+targets, or supply machine tokens. Process liveness is observed; it is not an
+authoritative relay-connectivity health probe. The resource creation wizard also
+supports this flow. See [Development tunnels](../../docs/resources/development-tunnels.md)
+for access policy, reserved URLs, UI creation, and provider extension contracts.

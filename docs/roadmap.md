@@ -180,6 +180,11 @@ stop/restart workflows, implement owned reservations, and verify remote sign-in 
 Blazor connectivity against a live provider. Startup environment consumers require
 restart after URL changes. Production ingress and additional providers remain deferred.
 
+Tunnel creation now models one network backed by an explicitly selected provider.
+Shared reconciliation and endpoint projection use networking capabilities.
+Follow-up: standalone tunnel convenience helpers across non-C# SDKs and additional
+provider-owned creation options when another tunnel provider is implemented.
+
 ### Resource operations workspace
 
 The [operations workspace](operations-workspace.md) is the new default Resources

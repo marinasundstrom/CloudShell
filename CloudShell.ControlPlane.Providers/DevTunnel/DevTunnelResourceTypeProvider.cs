@@ -5,7 +5,7 @@ public sealed class DevTunnelResourceTypeProvider :
     IResourceChangeApplyProvider,
     IResourceDefinitionApplyProvider
 {
-    public static readonly ResourceClassId ClassId = "infrastructure";
+    public static readonly ResourceClassId ClassId = "network";
     public static readonly ResourceTypeId ResourceTypeId = "cloudshell.networking.devTunnel";
     public const string ProviderId = "cloudshell.dev-tunnels";
 
@@ -22,7 +22,7 @@ public sealed class DevTunnelResourceTypeProvider :
         ResourceTypeId,
         ClassId,
         DefaultProviderId: ProviderId,
-        Attributes: new Dictionary<ResourceAttributeId, ResourceAttributeDefinition>
+        Attributes: new Dictionary<ResourceAttributeId, ResourceAttributeDefinition>(new VirtualNetworkResourceTypeProvider().TypeDefinition.Attributes!)
         {
             ["tunnel.urlMode"] = new(DefaultValue: "temporary", ValueType: ResourceAttributeValueType.String),
             ["tunnel.reservationId"] = new(ValueType: ResourceAttributeValueType.String),
@@ -32,10 +32,13 @@ public sealed class DevTunnelResourceTypeProvider :
         Capabilities:
         [
             new("networking.developmentTunnel"),
+            new("networking.virtualNetwork"),
+            new("networking.endpointProvider"),
             new("networking.provider"),
             new("networking.endpointMapper"),
             new("networking.ingress")
-        ]);
+        ],
+        Operations: [new(VirtualNetworkResourceTypeProvider.Operations.ReconcileEndpointMappings)]);
 
     public bool CanValidate(Resource resource) =>
         resource.Type.TypeId == ResourceTypeId;

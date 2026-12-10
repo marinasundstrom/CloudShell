@@ -38,7 +38,7 @@ public sealed class VirtualNetworkResourceProjectionProvider : IResourceProjecti
     public ResourceTypeId TypeId => VirtualNetworkResourceTypeProvider.ResourceTypeId;
 
     public bool CanProject(Resource resource) =>
-        resource.Type.TypeId == VirtualNetworkResourceTypeProvider.ResourceTypeId;
+        resource.Capabilities.Has(VirtualNetworkResourceTypeProvider.Capabilities.NetworkingVirtualNetwork);
 
     public ValueTask<IResourceProjection> ProjectAsync(
         Resource resource,

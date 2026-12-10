@@ -348,7 +348,7 @@ public sealed class BuiltInProviderResourceManagerUiExtension(
                 "Expose a local endpoint using a temporary or reserved URL and explicit access policy.",
                 "network",
                 38,
-                resourceClass: ResourceManagerResourceClass.Infrastructure,
+                resourceClass: ResourceManagerResourceClass.Network,
                 requiresResourceDefinitionSupport: true)
             .AddResourceType<SharedPages.RegisterInfrastructureResource>(
                 VirtualNetworkResourceTypeProvider.ResourceTypeId.ToString(),

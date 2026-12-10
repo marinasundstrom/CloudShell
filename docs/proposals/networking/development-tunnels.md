@@ -30,7 +30,7 @@ configuration, lifecycle, and security limits.
 1. Observe relay connectivity independently of process liveness and withdraw
    unavailable observations. Report consumer restart/reconcile needs.
 2. Add dedicated edit and stop/restart workflows. Creation currently saves the
-   provider/network template; the existing network action activates it.
+   tunnel-network template; the existing network action activates it.
 3. Add provider-owned reservation creation/deletion with explicit ownership,
    protected credentials, and cleanup semantics. Attached reservations remain
    externally managed. Add richer supported ACL/token policy evaluation.
@@ -42,6 +42,11 @@ configuration, lifecycle, and security limits.
    launchers currently use the shared host-settings file for this setting.
 6. Add lifecycle tests for host restart, target port changes, deletion, and
    reservation reuse, including API/client observation and UI edit flows.
+
+Standalone C# tunnel networks and the creation wizard now use a single network
+resource. Existing separate provider/network declarations remain supported.
+Non-C# standalone convenience APIs remain to be added; see the
+[provider contract](../../resources/development-tunnels.md#provider-extensibility-and-compatibility).
 
 ## Provider parity requirements
 

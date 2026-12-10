@@ -17,15 +17,14 @@ apply do not start a tunnel or perform login.
 C# programmatic declarations and launcher host builders share this API:
 
 ```csharp
-var provider = resources.AddDevTunnels("sharing");
-var network = resources.AddVirtualNetwork("remote-access");
-var exposure = network.ExposeEndpoint("website-public", website, "http", provider);
+var network = resources.AddDevTunnels("remote-access"); // Microsoft implementation
+var exposure = network.ExposeEndpoint(website, "http");
 consumer.WithEndpointReference(exposure, "remote-website");
 ```
 
-`website` and `consumer` are application builder handles. The provider resource is
+`website` and `consumer` are application builder handles. The development-tunnel network resource is
 `cloudshell.networking.devTunnel`, provider `cloudshell.dev-tunnels`, class
-`infrastructure`. `WithAnonymousAccess()` explicitly sets
+`network`. `WithAnonymousAccess()` explicitly sets
 `devTunnel.allowAnonymous` and `tunnel.access`; authenticated access is the default.
 Use `WithRestrictedAccess()` or `WithPublicAccess()` for explicit access policy. The virtual
 network owns a public HTTPS endpoint contract and an ordinary
@@ -184,7 +183,7 @@ access policy must match the requested restricted/public mode. Missing or unsupp
 ACL information, deny/inverse rules, extra ports, and mismatches fail closed. No
 fallback temporary tunnel is allocated. This is a startup check; out-of-band
 provider policy changes are not continuously monitored. Configure a separate
-provider resource per reserved tunnel. The verified CLI version is
+tunnel network per reserved tunnel. The verified CLI version is
 `1.0.2115+e16833f284`; live provider authentication and external reachability were
 not exercised by the automated tests.
 
@@ -207,7 +206,9 @@ to the application when done. A stopped tunnel still counts as configured. See
 [Application development loop](application-development-loop.md) for related rebuild
 actions and planned walkthrough guides.
 
-The wizard creates provider and network definitions through `IResourceTemplateManager`.
+The wizard creates one tunnel network definition through `IResourceTemplateManager`.
+Its public endpoint and mapping belong to that same resource; the mapping selects
+the network itself as the provider resource.
 It does not execute CLI commands in the browser or start a tunnel during preview.
 The server validates configuration again. Public internet reachability
 (`ResourceExposureScope.Public`) is independent of anonymous authorization.
@@ -298,3 +299,41 @@ with `requiresResourceDefinitionSupport: true` on `AddResourceType`. Matching is
 by resource type ID; legacy contributions retain their existing gallery behavior.
 This availability check is a presentation affordance: normal template apply and
 resource-action authorization still enforce creation and activation.
+
+## Provider extensibility and compatibility
+
+Development Tunnel is a network concept; Microsoft Dev Tunnels is the first
+implementation (`cloudshell.dev-tunnels`). The existing type ID
+`cloudshell.networking.devTunnel` is retained for template compatibility. New
+wizard flows create one network, not an implementation resource plus a second
+logical network. Existing two-resource templates remain supported and are not
+rewritten automatically.
+
+`AddDevelopmentTunnel(name, providerId)` selects a provider explicitly;
+`AddDevTunnels(name)` is the Microsoft convenience API. One standalone tunnel
+network currently exposes one target endpoint. `ExposeEndpoint` replaces that
+mapping; its builder overload returns the existing `EndpointExposureHandle` for
+consumer discovery. Set resource IDs before authoring mappings.
+
+Provider packages can register the common schema with
+`AddDevelopmentTunnelResourceType()` without registering Microsoft's CLI runtime.
+They implement `IResourceEndpointMappingProvisioner` and
+`IResourceEndpointMappingObservationSource`, matching their provider ID, and
+register the graph endpoint reconciler and Resource Manager integration. Shared
+virtual-network operation and endpoint projection providers recognize the
+`networking.virtualNetwork` capability rather than a single concrete type ID.
+An explicitly selected self-provider mapping is dispatched to the runtime;
+implicit logical-network mappings retain their non-provisioning behavior.
+
+Providers own credentials, supported URL/access policies, validation, session
+lifecycle, and additional configuration/UI contributions. They must fail closed
+for unsupported policies, withdraw stopped observations, and stop owned sessions
+on shutdown. Credentials and transient URLs must not be persisted in desired
+resource definitions. The standard mapping projection supplies API/client,
+dashboard, list, and endpoint views without vendor-specific transport DTOs.
+
+The built-in creation UI currently supports Microsoft Dev Tunnels and identifies
+that provider explicitly. A future ngrok integration must register its runtime
+and provider-owned creation options; it must not be routed to Microsoft's CLI.
+Non-C# SDK helpers still author the compatible separate-provider/network form;
+standalone tunnel convenience helpers for those SDKs remain follow-up work.

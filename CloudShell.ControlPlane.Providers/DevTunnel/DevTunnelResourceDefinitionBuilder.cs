@@ -1,9 +1,34 @@
 namespace CloudShell.ControlPlane.Providers;
 
-public sealed class DevTunnelResourceDefinitionBuilder(string name) : ResourceDefinitionBuilder<DevTunnelResourceDefinitionBuilder>(name)
+public sealed class DevTunnelResourceDefinitionBuilder(string name, string providerId = DevTunnelResourceTypeProvider.ProviderId) : ResourceDefinitionBuilder<DevTunnelResourceDefinitionBuilder>(name)
 {
     protected override ResourceTypeId TypeId => DevTunnelResourceTypeProvider.ResourceTypeId;
-    protected override string ProviderId => DevTunnelResourceTypeProvider.ProviderId;
+    protected override string ProviderId { get; } = !string.IsNullOrWhiteSpace(providerId)
+        ? providerId.Trim() : throw new ArgumentException("A tunnel provider ID is required.", nameof(providerId));
+    /// <summary>Exposes an application endpoint through this tunnel network.</summary>
+    public DevTunnelResourceDefinitionBuilder ExposeEndpoint(string resourceId, string endpointName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(resourceId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(endpointName);
+        if (string.Equals(resourceId, EffectiveResourceId, StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("A tunnel must target another resource.", nameof(resourceId));
+        var network = ResourceReference.ReferenceResourceId(EffectiveResourceId, ResourceTypeId);
+        SetObjectAttribute(VirtualNetworkResourceTypeProvider.Attributes.Endpoints,
+            new[] { new NetworkingEndpointValue("public", "https", Exposure: "Public") });
+        SetObjectAttribute(VirtualNetworkResourceTypeProvider.Attributes.EndpointMappings,
+            new[] { new NetworkingEndpointMappingValue(
+                new(network, "public"),
+                NetworkingEndpointReferenceValue.ForResource(resourceId, endpointName),
+                $"{EffectiveResourceId}:exposure:public", Name, network, network) });
+        return this;
+    }
+
+    public EndpointExposureHandle ExposeEndpoint(IResourceDefinitionBuilder resource, string endpointName)
+    {
+        ArgumentNullException.ThrowIfNull(resource);
+        ExposeEndpoint(resource.EffectiveResourceId, endpointName);
+        return new(NetworkingEndpointReferenceValue.ForResource(resource, endpointName), this, $"{EffectiveResourceId}:exposure:public");
+    }
     public DevTunnelResourceDefinitionBuilder WithTemporaryUrl() =>
         SetScalarAttribute("tunnel.urlMode", "temporary").RemoveAttribute("tunnel.reservationId");
     public DevTunnelResourceDefinitionBuilder WithReservedUrl(string reservationId)
@@ -22,9 +47,13 @@ public sealed class DevTunnelResourceDefinitionBuilder(string name) : ResourceDe
 public static class DevTunnelResourceDefinitionBuilderExtensions
 {
     public static DevTunnelResourceDefinitionBuilder AddDevTunnels(this ResourceGraphBuilder graph, string name)
+        => graph.AddDevelopmentTunnel(name, DevTunnelResourceTypeProvider.ProviderId);
+
+    /// <summary>Declares a tunnel network using an explicitly selected provider implementation.</summary>
+    public static DevTunnelResourceDefinitionBuilder AddDevelopmentTunnel(this ResourceGraphBuilder graph, string name, string providerId)
     {
         ArgumentNullException.ThrowIfNull(graph);
-        var builder = new DevTunnelResourceDefinitionBuilder(name);
+        var builder = new DevTunnelResourceDefinitionBuilder(name, providerId);
         graph.AddResourceTypeDefinition(new DevTunnelResourceTypeProvider().TypeDefinition);
         graph.Add(builder);
         return builder;

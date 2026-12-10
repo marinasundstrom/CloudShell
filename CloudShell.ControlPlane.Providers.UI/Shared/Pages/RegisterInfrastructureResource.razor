@@ -82,7 +82,7 @@ else
 
     private string RuntimeRequirement => TypeId switch
     {
-        "cloudshell.networking.devTunnel" => "Requires Dev Tunnels installed and signed in on the Control Plane host. Choose whether to start the tunnel after saving. CloudShell creates the supporting network automatically. Reserved URLs attach to an existing reservation with one matching port and access policy.",
+        "cloudshell.networking.devTunnel" => "Requires Dev Tunnels installed and signed in on the Control Plane host. Choose whether to start the tunnel after saving. The tunnel is a virtual network backed by Microsoft Dev Tunnels. Reserved URLs attach to an existing reservation with one matching port and access policy.",
         "application.executable" => "The executable runs on the Control Plane host when started. That host must allow local-path resource definitions and have the executable and a configured runtime adapter. Creation does not run the program.",
         "cloudshell.identity-provisioning" => "A setup adapter and the matching identity provider must be configured on the Control Plane host. Registration does not create an identity provider, grant access, or run setup.",
         "configuration.host" => "A configuration inspector must be installed on the Control Plane host. This registers a source reference; it does not upload configuration values or change host configuration.",
@@ -95,6 +95,7 @@ else
         @switch (TypeId)
         {
             case "cloudshell.networking.devTunnel":
+                <p><strong>Provider:</strong> Microsoft Dev Tunnels</p>
                 <FluentSelect TOption="string" Label="URL lifetime" @bind-Value="Draft.TunnelUrlMode">
                     <FluentOption Value="temporary">Temporary URL</FluentOption>
                     <FluentOption Value="reserved">Reserved / persistent URL</FluentOption>
@@ -231,13 +232,15 @@ else
         {
             ErrorMessage = result.Diagnostics.Any(diagnostic => diagnostic.Code == ResourceDefinitionDiagnosticCodes.LocalPathResourceDefinitionNotAllowed)
                 ? "This Control Plane does not allow host-local executable paths. Use a packaged application, or ask your operator to enable local-path resource definitions for this host."
-                : "The resource could not be created. Check that the name is unique and the provider supports creation.";
+                : result.Diagnostics.Any(diagnostic => diagnostic.Code == ResourceDefinitionDiagnosticCodes.UnknownResourceType)
+                    ? "This Control Plane has not registered a resource type required by this template. Ask your operator to enable the required provider, then retry."
+                    : "The resource could not be created. Check that the name is unique and the provider supports creation.";
             return;
         }
         if (TypeId == "cloudshell.networking.devTunnel")
         {
             await Wizard.CompleteAsync();
-            CreatedTunnelNetworkId = template.Resources.Single(resource => resource.TypeId == VirtualNetworkResourceTypeProvider.ResourceTypeId).EffectiveResourceId;
+            CreatedTunnelNetworkId = template.Resources.Single(resource => resource.TypeId == DevTunnelResourceTypeProvider.ResourceTypeId).EffectiveResourceId;
             await CompleteTunnelAsync();
             return;
         }

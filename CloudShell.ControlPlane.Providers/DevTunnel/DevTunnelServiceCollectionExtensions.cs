@@ -22,16 +22,24 @@ public static class DevTunnelServiceCollectionExtensions
         builder.Services.AddSingleton<IResourceEndpointMappingProvisioner>(services => services.GetRequiredService<DevTunnelEndpointMappingProvisioner>());
         builder.Services.AddSingleton<IResourceEndpointMappingObservationSource>(services => services.GetRequiredService<DevTunnelEndpointMappingProvisioner>());
         builder.Services.AddSingleton<IHostedService>(services => services.GetRequiredService<DevTunnelEndpointMappingProvisioner>());
-        builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IResourceTypeProvider, DevTunnelResourceTypeProvider>());
-        builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IResourceChangeApplyProvider, DevTunnelResourceTypeProvider>());
-        builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IResourceDefinitionApplyProvider, DevTunnelResourceTypeProvider>());
-        if (!builder.Services.Any(descriptor => descriptor.ServiceType == typeof(ResourceClassDefinition) &&
-            descriptor.ImplementationInstance is ResourceClassDefinition definition &&
-            definition.ClassId == DevTunnelResourceTypeProvider.ClassId))
-            builder.Services.AddSingleton(DevTunnelResourceTypeProvider.ClassDefinition);
-        builder.Services.AddVirtualNetworkResourceType();
+        builder.Services.AddDevelopmentTunnelResourceType();
         builder.Services.AddResourceModelGraphEndpointMappingReconciler();
         builder.Services.AddResourceGraphIntegration();
         return builder;
     }
+    /// <summary>Registers the shared tunnel-network schema without installing a vendor runtime.</summary>
+    public static IServiceCollection AddDevelopmentTunnelResourceType(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IResourceTypeProvider, DevTunnelResourceTypeProvider>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IResourceChangeApplyProvider, DevTunnelResourceTypeProvider>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IResourceDefinitionApplyProvider, DevTunnelResourceTypeProvider>());
+        if (!services.Any(descriptor => descriptor.ServiceType == typeof(ResourceClassDefinition) &&
+            descriptor.ImplementationInstance is ResourceClassDefinition definition &&
+            definition.ClassId == DevTunnelResourceTypeProvider.ClassId))
+            services.AddSingleton(DevTunnelResourceTypeProvider.ClassDefinition);
+        services.AddVirtualNetworkResourceType();
+        return services;
+    }
+
 }

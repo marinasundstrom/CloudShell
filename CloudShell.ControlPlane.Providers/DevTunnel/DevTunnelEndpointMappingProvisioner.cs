@@ -16,7 +16,9 @@ public sealed class DevTunnelEndpointMappingProvisioner(
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     public bool CanProvisionEndpointMapping(ResourceEndpointMappingProvisioningContext context) =>
-        context.ProviderResource.TypeId == DevTunnelResourceTypeProvider.ResourceTypeId.ToString();
+        context.ProviderResource.EffectiveTypeId == DevTunnelResourceTypeProvider.ResourceTypeId.ToString() &&
+        context.ProviderResource.HasCapability("networking.developmentTunnel") &&
+        string.Equals(context.ProviderResource.Provider, DevTunnelResourceTypeProvider.ProviderId, StringComparison.OrdinalIgnoreCase);
 
     public async Task<ResourceProcedureResult> ProvisionEndpointMappingAsync(
         ResourceEndpointMappingProvisioningContext context, CancellationToken cancellationToken = default)
@@ -115,7 +117,8 @@ public sealed class DevTunnelEndpointMappingProvisioner(
         if (!resources.TryGetValue(entry.Context.ProviderResource.Id, out var provider) ||
             !resources.TryGetValue(entry.Context.NetworkResource.Id, out var network) ||
             !resources.ContainsKey(entry.Context.TargetResource.Id)) return false;
-        if (provider.TypeId != DevTunnelResourceTypeProvider.ResourceTypeId) return false;
+        if (provider.TypeId != DevTunnelResourceTypeProvider.ResourceTypeId ||
+            !string.Equals(provider.ProviderId ?? DevTunnelResourceTypeProvider.ProviderId, DevTunnelResourceTypeProvider.ProviderId, StringComparison.OrdinalIgnoreCase)) return false;
         var endpoints = network.ResourceAttributeValues.GetObject<NetworkingEndpointValue[]>(
             VirtualNetworkResourceTypeProvider.Attributes.Endpoints) ?? [];
         if (!endpoints.Any(endpoint => endpoint.Name == entry.Context.Mapping.Source.EndpointName &&

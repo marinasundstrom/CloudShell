@@ -126,11 +126,7 @@ public sealed class InfrastructureCreationDraft : CloudShell.Components.IResourc
         if (TunnelUrlMode == "reserved") provider.WithReservedUrl(TunnelReservationId);
         else provider.WithTemporaryUrl();
         if (TunnelAccess == "public") provider.WithPublicAccess(); else provider.WithRestrictedAccess();
-        var network = graph.AddVirtualNetwork(Name.Trim() + " exposure");
-        network.AddEndpoint("public", "https", null, "Public");
-        network.MapEndpoint(NetworkingEndpointReferenceValue.ForResource(network, "public"),
-            NetworkingEndpointReferenceValue.ForResource(TunnelTargetId, TunnelEndpointName), provider,
-            $"{network.EffectiveResourceId}:exposure:public", "Public endpoint");
+        provider.ExposeEndpoint(TunnelTargetId, TunnelEndpointName);
         return graph.BuildTemplate("create:" + provider.EffectiveResourceId, metadata:
             Group.CreateNew || string.IsNullOrWhiteSpace(GroupId) ? null :
                 new Dictionary<string, string> { ["resourceGroup.id"] = GroupId });

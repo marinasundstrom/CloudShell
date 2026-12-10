@@ -9,6 +9,19 @@ Decision IDs are stable enough to reference from changelog entries and related
 docs. When an implementation change follows a decision, the changelog should
 link to the decision so the dependency is visible.
 
+## 2026-12-10
+
+### ADR-20261210-001: Model development tunnels as provider-backed virtual networks
+
+A development tunnel is a network resource. Provider identity selects the vendor
+implementation; it is not a second user-visible resource required by creation.
+The network owns its public endpoint and standard endpoint mapping, with itself
+as the explicit mapping provider. Microsoft Dev Tunnels is the first runtime.
+Use shared virtual-network capabilities, reconciliation, endpoint observations,
+and API/client projections. Retain the existing type ID and two-resource template
+shape for compatibility. Additional providers own their runtime and creation
+options. See [Development tunnels](docs/resources/development-tunnels.md#provider-extensibility-and-compatibility).
+
 ## 2026-12-03
 
 ### ADR-20261203-006: Author development environment customization through host configuration

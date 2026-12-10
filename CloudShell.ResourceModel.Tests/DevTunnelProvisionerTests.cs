@@ -10,14 +10,17 @@ namespace CloudShell.ResourceModel.Tests;
 
 public sealed class DevTunnelProvisionerTests
 {
-    [Fact]
-    public async Task NetworkReconciliationDispatchesAuthoredExposureThroughRuntime()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task NetworkReconciliationDispatchesAuthoredExposureThroughRuntime(bool standaloneNetwork)
     {
         var graph = new ResourceGraphBuilder();
         var tunnel = graph.AddDevTunnels("sharing");
         var network = graph.AddVirtualNetwork("remote");
-        var target = new JavaScriptAppResourceDefinitionBuilder("api").WithHttpEndpoint(host: "localhost", port: 5000);
+        var target = new JavaScriptAppResourceDefinitionBuilder("api").WithProjectPath("/tmp/cloudshell-tunnel-test-app").WithHttpEndpoint(host: "localhost", port: 5000);
         var exposure = network.ExposeEndpoint("public", target, "http", tunnel);
+        if (standaloneNetwork) tunnel.ExposeEndpoint(target, "http");
         var states = new IResourceDefinitionBuilder[] { tunnel, network, target }.Select(builder =>
         {
             var attributes = (IResourceDefinitionAttributeBuilder)builder;
@@ -34,15 +37,63 @@ public sealed class DevTunnelProvisionerTests
         await using var container = services.BuildServiceProvider();
         var resolver = container.GetRequiredService<ResourceResolver>();
         var resources = states.Select(state => resolver.Resolve(state)).ToArray();
-        var networkResource = resources.Single(resource => resource.EffectiveResourceId == network.EffectiveResourceId);
+        var networkResource = resources.Single(resource => resource.EffectiveResourceId == (standaloneNetwork ? tunnel.EffectiveResourceId : network.EffectiveResourceId));
         var provider = container.GetRequiredService<DevTunnelEndpointMappingProvisioner>();
         await provider.StartAsync(default);
         var reconciler = container.GetRequiredService<ResourceModelGraphEndpointMappingReconciler>();
         var diagnostics = await reconciler.ReconcileEndpointMappingsAsync(networkResource, new(networkResource, resources));
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == ResourceDefinitionDiagnosticSeverity.Error);
         Assert.Equal(1, runtime.Starts);
-        Assert.Equal(exposure.MappingId, Assert.Single(provider.GetEndpointMappings()).Id);
+        var observed = Assert.Single(provider.GetEndpointMappings());
+        Assert.Equal(standaloneNetwork ? $"{tunnel.EffectiveResourceId}:exposure:public" : exposure.MappingId, observed.Id);
+        Assert.Equal(networkResource.EffectiveResourceId, observed.NetworkResourceId);
+        if (standaloneNetwork)
+        {
+            Assert.Equal("network", networkResource.Type.ClassId.ToString());
+            Assert.True(networkResource.Capabilities.Has(VirtualNetworkResourceTypeProvider.Capabilities.NetworkingVirtualNetwork));
+            Assert.True(new VirtualNetworkReconcileEndpointMappingsOperationProvider(reconciler: reconciler).CanHandle(
+                networkResource, networkResource.Operations.Resolve(VirtualNetworkResourceTypeProvider.Operations.ReconcileEndpointMappings)));
+        }
         await provider.StopAsync(default);
+    }
+
+    [Fact]
+    public async Task StandaloneTunnelTemplateAppliesAndProjectsAsNetwork()
+    {
+        var services = new ServiceCollection();
+        services.AddInMemoryResourceModelGraph();
+        services.AddJavaScriptAppResourceType();
+        services.AddCloudShellControlPlane().UseDevTunnels();
+        services.AddResourceModelGraphServices();
+        services.AddResourceModelGraphProcedureProvider("resource-model", "Resource model");
+        await using var container = services.BuildServiceProvider();
+        var graph = new ResourceGraphBuilder();
+        var target = new JavaScriptAppResourceDefinitionBuilder("api").WithProjectPath("/tmp/cloudshell-tunnel-test-app").WithHttpEndpoint(host: "localhost", port: 5000);
+        graph.Add(target);
+        var tunnel = graph.AddDevTunnels("sharing");
+        var exposure = tunnel.ExposeEndpoint(target, "http");
+        var result = await container.GetRequiredService<ResourceModelGraphDefinitionApplyService>()
+            .ApplyTemplateAsync(graph.BuildTemplate("tunnel"), new ResourceGraphCommitContext(PrincipalId: "developer"));
+        Assert.False(result.HasErrors, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        Assert.True(result.IsCommitted);
+        var projected = container.GetServices<IResourceProvider>().SelectMany(provider => provider.GetResources())
+            .First(resource => resource.Id == tunnel.EffectiveResourceId);
+        Assert.Equal(CloudShell.Abstractions.ResourceManager.ResourceClass.Network, projected.ResourceClass);
+        Assert.Equal(exposure.MappingId, Assert.Single(projected.ResourceEndpointMappings).Id);
+        Assert.Contains(projected.ResourceActions, action => action.Id == "reconcileEndpointMappings");
+    }
+
+    [Fact]
+    public void MicrosoftAdapterDoesNotClaimAnotherTunnelProvider()
+    {
+        using var provider = new DevTunnelEndpointMappingProvisioner(new FakeRuntime(),
+            new ResourceGraphModel(new InMemoryResourceStateProvider([])));
+        var context = Context();
+        Assert.True(provider.CanProvisionEndpointMapping(context));
+        Assert.False(provider.CanProvisionEndpointMapping(context with
+        {
+            ProviderResource = context.ProviderResource with { Provider = "example.ngrok" }
+        }));
     }
 
     [Fact]
@@ -154,6 +205,8 @@ public sealed class DevTunnelProvisionerTests
         var provider = ResourceFor("provider:tunnel") with
         {
             TypeId = DevTunnelResourceTypeProvider.ResourceTypeId.ToString(),
+            Provider = DevTunnelResourceTypeProvider.ProviderId,
+            Capabilities = [new("networking.developmentTunnel")],
             Attributes = new Dictionary<string, string> { [DevTunnelResourceTypeProvider.Attributes.AllowAnonymous.ToString()] = anonymous.ToString() }
         };
         return new(network, new(network.Id, network.Name),

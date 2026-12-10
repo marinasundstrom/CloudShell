@@ -26,7 +26,7 @@ public sealed class VirtualNetworkReconcileEndpointMappingsOperationProvider :
     public bool CanHandle(
         Resource resource,
         ResourceOperationResolution operation) =>
-        resource.Type.TypeId == VirtualNetworkResourceTypeProvider.ResourceTypeId &&
+        resource.Capabilities.Has(VirtualNetworkResourceTypeProvider.Capabilities.NetworkingVirtualNetwork) &&
         operation.IsAvailable;
 
     public ValueTask<ResourceDefinitionValidationResult> ValidateAsync(
