@@ -352,3 +352,13 @@ Near-term migration work should:
   DTO
 - document non-parity for old provider templates while samples finish
   switching to the graph path
+
+### UI import drafts
+
+The template import editor tracks unsaved YAML/JSON edits through the shell's
+navigation guard. The warning identifies the template document without exposing
+its contents. Exporting another resource scope preserves an edited import draft;
+an untouched importer can still be populated from the export. Clear explicitly
+discards the draft, while a committed apply establishes the new saved baseline.
+Failed applies retain the document and its pending-change state. Editing and
+clearing are disabled while a template operation is running.

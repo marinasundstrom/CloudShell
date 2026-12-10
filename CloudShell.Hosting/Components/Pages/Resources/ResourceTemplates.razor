@@ -1,4 +1,6 @@
 @page "/resources/templates"
+@implements IDisposable
+@inject UnsavedChangesState UnsavedChanges
 @rendermode InteractiveServer
 @using CloudShell.ResourceModel
 @using Microsoft.Extensions.Logging
@@ -46,18 +48,16 @@
         <ShellPanelHeader Title="@L["Export resources"].Value"
                           Description="@L["CloudShell exports the selected resource scope as reusable template entries."].Value" />
 
-        <label for="template-format">@L["Template format"]</label>
         <FluentSelect TOption="string"
-                      Id="template-format"
+                      Id="template-format" Label="@L["Template format"].Value" Disabled="@IsBusy"
                       Value="@SelectedTemplateFormatValue" ValueChanged="ChangeFormatAsync"
                       Appearance="Appearance.Outline">
             <FluentOption TOption="string" Value="@ResourceTemplateFormat.Yaml.ToString()">YAML</FluentOption>
             <FluentOption TOption="string" Value="@ResourceTemplateFormat.Json.ToString()">JSON</FluentOption>
         </FluentSelect>
 
-        <label for="export-scope">@L["Export scope"]</label>
         <FluentSelect TOption="string"
-                      Id="export-scope"
+                      Id="export-scope" Label="@L["Export scope"].Value"
                       @bind-Value="SelectedExportScopeId"
                       Appearance="Appearance.Outline">
             @foreach (var scope in ExportScopes)
@@ -99,10 +99,10 @@
 
         <CodeEditor @ref="ImportEditor" Label="@L["Template {0}", TemplateFormatName].Value"
                     Language="@(SelectedTemplateFormat == ResourceTemplateFormat.Json ? "json" : "yaml")"
-                    ReadOnly="@isReadOnly" InitialValue="@(ImportDocument ?? string.Empty)" />
+                    ReadOnly="@(isReadOnly || IsBusy)" InitialValue="@(ImportDocument ?? string.Empty)" ValueChanged="ImportDocumentChanged" />
 
         <FormActions>
-            <FluentButton Appearance="Appearance.Neutral" OnClick="ClearImport">
+            <FluentButton Appearance="Appearance.Neutral" Disabled="@IsBusy" OnClick="ClearImport">
                 @L["Clear"]
             </FluentButton>
             <FluentButton Appearance="Appearance.Accent"
@@ -147,6 +147,27 @@
     private string SelectedTemplateFormatValue { get; set; } = ResourceTemplateFormat.Yaml.ToString();
     private string? ExportDocument { get; set; }
     private string? ImportDocument { get; set; }
+    private string ImportBaseline = string.Empty;
+    private bool IsApplying;
+    private UnsavedChangesState.Editor? NavigationEditor;
+    private bool HasImportChanges => !string.Equals(ImportDocument ?? string.Empty, ImportBaseline, StringComparison.Ordinal);
+    protected override void OnInitialized() => NavigationEditor = UnsavedChanges.Register("Resource template import");
+    public void Dispose() => NavigationEditor?.Dispose();
+    private void ImportDocumentChanged(string value)
+    {
+        ImportDocument = value;
+        UpdateImportNavigationState();
+    }
+    private void UpdateImportNavigationState() => NavigationEditor?.UpdateChanges(
+        HasImportChanges ? [new UnsavedFieldChange("Template document")] : [], IsApplying);
+    private async Task PopulateImportFromExportAsync()
+    {
+        if (HasImportChanges) return;
+        ImportDocument = ExportDocument;
+        ImportBaseline = ImportDocument ?? string.Empty;
+        if (ImportEditor is not null) await ImportEditor.SetDocumentAsync(ImportBaseline, SelectedTemplateFormat == ResourceTemplateFormat.Json ? "json" : "yaml");
+        UpdateImportNavigationState();
+    }
     private CodeEditor? ImportEditor;
     private CodeEditor? ExportEditor;
     private string ExportLanguage = "yaml";
@@ -213,8 +234,7 @@
                 CreateSerializerOptions(result.ResourceTypes));
             ExportLanguage = SelectedTemplateFormat == ResourceTemplateFormat.Json ? "json" : "yaml";
             if (ExportEditor is not null) await ExportEditor.SetDocumentAsync(ExportDocument, ExportLanguage);
-            ImportDocument = ExportDocument;
-            if (ImportEditor is not null) await ImportEditor.SetDocumentAsync(ImportDocument ?? string.Empty, SelectedTemplateFormat == ResourceTemplateFormat.Json ? "json" : "yaml");
+            await PopulateImportFromExportAsync();
             Diagnostics.AddRange(result.Diagnostics);
             StatusMessage = L["Exported {0} resources.", result.Template.Resources.Count].Value;
             await Toasts.PublishAsync(new CoreShellToastRequest(
@@ -236,6 +256,7 @@
 
     private async Task ImportTemplate()
     {
+        if (IsBusy) return;
         if (IsReadOnly)
         {
             StatusMessage = L["Resource Manager is in read-only mode."].Value;
@@ -249,14 +270,17 @@
             return;
         }
 
+        var submittedDocument = ImportDocument;
         IsBusy = true;
+        IsApplying = true;
+        UpdateImportNavigationState();
         Diagnostics.Clear();
         StatusMessage = null;
 
         try
         {
             var template = ResourceTemplateSerializer.DeserializeTemplate(
-                ImportDocument,
+                submittedDocument,
                 SelectedTemplateFormat,
                 CreateSerializerOptions());
             var result = await Templates.ApplyResourceTemplateAsync(template);
@@ -267,6 +291,8 @@
                 return;
             }
 
+            ImportBaseline = submittedDocument;
+            UpdateImportNavigationState();
             await LoadGroupsAsync();
             StatusMessage = L[
                 "Applied template {0} with {1} resources.",
@@ -280,12 +306,17 @@
         finally
         {
             IsBusy = false;
+            IsApplying = false;
+            UpdateImportNavigationState();
         }
     }
 
     private async Task ClearImport()
     {
+        if (IsBusy) return;
         ImportDocument = null;
+        ImportBaseline = string.Empty;
+        UpdateImportNavigationState();
         if (ImportEditor is not null) await ImportEditor.SetDocumentAsync(ImportDocument ?? string.Empty, SelectedTemplateFormat == ResourceTemplateFormat.Json ? "json" : "yaml");
         Diagnostics.Clear();
         StatusMessage = null;

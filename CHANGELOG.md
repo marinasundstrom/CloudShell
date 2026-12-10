@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Template import edits now participate in unsaved-change navigation warnings. Exporting preserves an edited importer, failed applies retain pending changes, and Clear explicitly discards them. Template operations disable editing while busy, and format/scope selectors use accessible Fluent labels. Verified draft retention, failed-apply warnings, and Clear navigation in the live preview.
+
 - Device desired-state edits now participate in unsaved-change navigation warnings, including a keep-editing/discard choice when returning to the device list. Shared Monaco and JSON editors expose value-change callbacks for draft tracking, including their text fallback. Successful saves clear only the submitted draft baseline. Verified refresh retention, navigation warnings, and save completion with the populated preview in desktop/mobile and light/dark layouts.
 
 - Device details isolate identity lookup failures beside the identity reference with retry, preserving the device data, editor, and last resolved identity label. Pending duplicate lookups are coalesced and stale identity results are ignored.
