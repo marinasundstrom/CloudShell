@@ -284,6 +284,8 @@ investigation signals, while provider-owned resource monitoring belongs under
 Management.
 
 The generated Access Control tab appears under Management for every resource.
+Assigned principals use the shared resource-reference item with a navigational
+link, icon, and identity metadata rather than a multi-line pill.
 It lists inbound grants grouped by principal and lets users search available
 principals before assigning permission to the current resource. The target
 resource does not need its own identity to receive a grant. CloudShell records

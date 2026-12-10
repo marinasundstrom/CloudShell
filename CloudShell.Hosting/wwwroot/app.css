@@ -2311,6 +2311,14 @@ h3 {
     font-weight: 650;
 }
 
+.access-control-principal-reference {
+    display: flex;
+    align-items: start;
+    gap: .5rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
 .access-control-grant-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;

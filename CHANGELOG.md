@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Access Control now presents assigned principals as compact resource references with Fluent hyperlinks and separate identity metadata, replacing multi-line pills while retaining keyboard navigation and narrow-screen wrapping.
+
 - The shared Access Control view now loads locally, retains its last complete snapshot during refresh failures, offers Retry, and prevents access mutations until data is current. Pending polls coalesce and stale resource responses are ignored.
 
 - Configuration values and vault editors now present save and validation failures as accessible error alerts, distinct from success messages and removal warnings.

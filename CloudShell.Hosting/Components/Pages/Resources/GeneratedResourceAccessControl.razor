@@ -199,7 +199,7 @@
                 @foreach (var group in GrantGroups)
                 {
                     <div>
-                        <strong>@PrincipalLink(group.Principal)</strong>
+                        @PrincipalLink(group.Principal)
                         @foreach (var permission in group.Permissions)
                         {
                             <span class="access-control-grant-row">
@@ -560,11 +560,22 @@
         var href = resource is null
             ? null
             : ResourceManagerShellLinks.ResourceDetails(ShellRoutes, resource.Id, ResourcePredefinedViewIds.Identity);
-        return @<ResourcePillLink Label="@label"
-                                  Href="@href"
-                                  Resource="@resource"
-                                  Metadata="@FormatPrincipalLabel(principal)"
-                                  SecondaryMetadata="@resource?.EffectiveTypeId" />;
+        return @<ResourceReferenceListItem Resource="@resource"
+                                           Class="access-control-principal-reference"
+                                           Metadata="@FormatPrincipalLabel(principal)"
+                                           SecondaryMetadata="@resource?.EffectiveTypeId">
+            <TitleContent>
+                @if (href is not null)
+                {
+                    <FluentAnchor Appearance="Appearance.Hypertext" Href="@href"><span>@label</span></FluentAnchor>
+                }
+                else
+                {
+                    @label
+                }
+            </TitleContent>
+        </ResourceReferenceListItem>;
+
     }
 
     private static string FormatPrincipalLabel(ResourcePrincipalReference principal) =>
