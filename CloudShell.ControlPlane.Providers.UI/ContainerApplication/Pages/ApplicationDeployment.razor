@@ -7,7 +7,7 @@
 @inject IResourceEventManager ResourceEvents
 @inject IJSRuntime JS
 
-@if (IsLoading || LoadError is not null)
+@if ((!HasSnapshot && IsLoading) || LoadError is not null)
 {
     <ResourcePanel Title="Deployment">
         <Actions>
@@ -36,7 +36,7 @@ else if (Resource is null)
 }
 else
 {
-    <ResourcePanel Title="Current image" Description="@GetCurrentDeploymentSummary()">
+    <ResourcePanel Title="Current image" IsRefreshing="@IsLoading" Description="@GetCurrentDeploymentSummary()">
         <Actions>
             <span class="@GetDeploymentStatusCssClass()">
                 @GetDeploymentStatusLabel()

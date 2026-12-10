@@ -3,7 +3,7 @@
 @inject IResourceDeploymentManager DeploymentManager
 @inject IResourceManager ResourceManager
 
-@if (IsLoading || Error is not null)
+@if ((!HasSnapshot && IsLoading) || Error is not null)
 {
     <ResourcePanel Title="Revisions">
         <Actions>
@@ -37,7 +37,7 @@ else if (Revisions.Count == 0 && MaterializedReplicas.Count == 0)
 }
 else
 {
-    <ResourcePanel Title="Current revision" Description="Recorded deployment state and observed replica information.">
+    <ResourcePanel Title="Current revision" IsRefreshing="@IsLoading" Description="Recorded deployment state and observed replica information.">
         <Actions>
             <span class="@GetCurrentRevisionStatusCssClass()">
                 @GetCurrentRevisionStatus()

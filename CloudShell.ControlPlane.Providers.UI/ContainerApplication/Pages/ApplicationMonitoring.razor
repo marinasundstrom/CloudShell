@@ -34,7 +34,7 @@ else if (!BuiltInProviderResourceUiTypes.IsContainerApplication(Application.Effe
 }
 else
 {
-    <ResourcePanel Title="Monitoring" Description="@GetStatusText()">
+    <ResourcePanel Title="Monitoring" IsRefreshing="@IsLoading" Description="@GetStatusText()">
         <Actions>
             <FluentCheckbox @bind-Value="AutoRefresh">Auto-refresh</FluentCheckbox>
             @if (!AutoRefresh || Error is not null)
@@ -46,10 +46,6 @@ else
             }
         </Actions>
         <ChildContent>
-            @if (IsLoading)
-            {
-                <div role="status">Refreshing monitoring…</div>
-            }
             @if (Error is not null)
             {
                 <p role="alert">@Error Showing the last available readings.</p>

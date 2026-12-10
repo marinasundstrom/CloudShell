@@ -10,6 +10,11 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- `ResourcePanel.IsRefreshing` adds a Fluent progress strip and accessible busy
+  state without shifting retained content. Deployment, revisions, monitoring,
+  storage, and environment panes use it instead of inserting loading content
+  during refresh. Verified unchanged panel geometry on desktop and phone in
+  light/dark review, with 22 targeted pane tests passing.
 - Application environment views now show local loading and retry states, preserve
   their last successful variable/reference snapshot after failed refreshes, and
   reject stale responses after resource navigation. Four component tests verify

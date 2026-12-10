@@ -53,7 +53,7 @@ public sealed class ApplicationMonitoringLoadingTests
             var pending = new TaskCompletionSource<ResourceMonitoringSnapshot?>();
             monitoring.Read = () => pending.Task;
             var refresh = capture.Component!.Refresh();
-            Assert.Contains("Refreshing monitoring", rendered.ToHtmlString());
+            Assert.Contains("Refreshing Monitoring", rendered.ToHtmlString());
             Assert.Same(snapshot, Property(capture.Component, "ApplicationSnapshot"));
             pending.SetException(new Exception("private diagnostics"));
             await refresh;

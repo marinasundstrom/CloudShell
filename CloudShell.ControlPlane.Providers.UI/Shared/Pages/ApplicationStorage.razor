@@ -2,7 +2,7 @@
 @inject IResourceManager ResourceManager
 @inject IResourceOrchestrationCatalog OrchestrationCatalog
 
-@if (IsLoading || LoadError is not null)
+@if ((!HasSnapshot && IsLoading) || LoadError is not null)
 {
     <ResourcePanel Title="Storage">
         <Actions>
@@ -36,7 +36,7 @@ else if (!BuiltInProviderResourceUiTypes.IsApplicationResource(Application.Effec
 }
 else
 {
-    <ResourcePanel Title="Storage" Description="@(StorageMounts.Count > 0 ? GetSummaryMessage() : null)">
+    <ResourcePanel Title="Storage" IsRefreshing="@IsLoading" Description="@(StorageMounts.Count > 0 ? GetSummaryMessage() : null)">
         <Actions>
             <FluentButton Appearance="Appearance.Neutral"
                           IconStart="@(new Icons.Regular.Size20.ArrowSync())"

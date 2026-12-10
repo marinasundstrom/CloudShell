@@ -64,7 +64,9 @@ scroll region.
 
 `ResourcePanel` owns light/dark surfaces, padding, heading spacing, wrapping action
 layout, and the standard tab width limit. Adjacent panels receive consistent
-spacing. Use it at the tab's top level; a dashboard widget is already framed by
+spacing. Set `IsRefreshing` while updating retained content to show a Fluent
+progress strip without inserting content or shifting the layout; the panel also
+exposes its busy state and a named status for assistive technology. Use it at the tab's top level; a dashboard widget is already framed by
 the shell and should contain the summary directly. Inline metric grids wrap and
 avoid extra surfaces inside widgets. RabbitMQ and SQL Server widgets and container
 application monitoring demonstrate these patterns.

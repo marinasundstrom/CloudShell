@@ -2,7 +2,7 @@
 @using System.Text.Json
 @inject IResourceManager ResourceManager
 
-@if (IsLoading || LoadError is not null)
+@if ((!HasSnapshot && IsLoading) || LoadError is not null)
 {
     <ResourcePanel Embedded="true" Title="Environment variables">
         <Actions>
@@ -31,7 +31,7 @@ else if (Resource is null)
 }
 else
 {
-    <ResourcePanel Embedded="true" Title="Environment variables" Description="@(EnvironmentRows.Count > 0 ? GetEnvironmentSummary() : null)">
+    <ResourcePanel Embedded="true" Title="Environment variables" IsRefreshing="@IsLoading" Description="@(EnvironmentRows.Count > 0 ? GetEnvironmentSummary() : null)">
         @if (EnvironmentRows.Count == 0)
         {
             <EmptyState Title="No environment variables"

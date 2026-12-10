@@ -71,6 +71,28 @@ public sealed class ApplicationDeploymentLoadingTests
     }
 
     [Fact]
+    public async Task RefreshShowsBusyStateWithoutInsertingAnotherPanel()
+    {
+        await Render(async (renderer, capture) =>
+        {
+            var rendered = await renderer.RenderComponentAsync<CapturedDeployment>(Parameters());
+            var before = rendered.ToHtmlString();
+            var pending = new TaskCompletionSource<Resource?>();
+            capture.Lookup = () => pending.Task;
+            var refresh = capture.Component!.SetParametersAsync(Parameters());
+            var during = rendered.ToHtmlString();
+            Assert.Contains("aria-busy=\"true\"", during);
+            Assert.Contains("Refreshing Current image", during);
+            Assert.DoesNotContain("Loading deployment", during);
+            Assert.Equal(before.Split("<section").Length, during.Split("<section").Length);
+            Assert.Contains("Deploy image", during);
+            pending.SetResult(App());
+            await refresh;
+            Assert.DoesNotContain("aria-busy=\"true\"", rendered.ToHtmlString());
+        }, () => Task.FromResult<Resource?>(App()));
+    }
+
+    [Fact]
     public async Task LateResponseCannotReplaceNewResourceSelection()
     {
         var pending = new TaskCompletionSource<Resource?>();
