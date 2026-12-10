@@ -111,6 +111,10 @@ the provider uses the configured instance password to connect to SQL Server,
 inspect `sys.databases`, and report whether each declaration exists on the
 server.
 
+The database inventory keeps a readable minimum column width. On narrow screens,
+its labeled, keyboard-focusable table scrolls within the panel so long database
+names and provisioning details remain readable without widening the page.
+
 The **Databases** tab is read-only. CloudShell does not create missing
 declared databases during SQL Server startup by default; the declaration states
 the assumption that the database should exist, while creating the database
