@@ -1,6 +1,7 @@
 <div class="resource-identity-fields">
-    <label for="@ResourceIdInputId">@ResourceIdLabel</label>
     <FluentTextField Id="@ResourceIdInputId"
+                     Label="@ResourceIdLabel"
+                     Immediate="true"
                      Value="@ResourceId"
                      ValueChanged="@ResourceIdChanged"
                      Disabled="@ResourceIdDisabled"

@@ -127,6 +127,10 @@ compositions over a parallel replacement for Fluent UI controls.
   state text in the resource hover information and an accessible label. A missing
   state renders no indicator; explicitly reported Unknown and lifecycle progress
   remain distinct. Expanded inventories retain visible state text.
+- Resource creation names use `ResourceIdentityFields`, which provides Fluent
+  labeling and immediate value updates. Wizard validation must read the displayed
+  value, retain it across steps, and keep required-value checks effective. Prefer
+  the Fluent input label so the inner control has an accessible name.
 - Familiar secondary commands may use icons alone when their meaning is clear.
   Supply accessible names and hover hints, retain labels for ambiguous choices,
   and do not make essential information or actions depend on hover on touch screens.
