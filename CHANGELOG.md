@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Device details isolate identity lookup failures beside the identity reference with retry, preserving the device data, editor, and last resolved identity label. Pending duplicate lookups are coalesced and stale identity results are ignored.
+
 - Device inventory now retains its list and selected detail editor during pending or failed refreshes, with scoped retry and in-panel progress. Successful responses replace the snapshot atomically, removed selections return to the list, and stale responses cannot overwrite another registry.
 
 - Device enrollment profiles retain their last successful policy and resource labels while refreshing or after a lookup failure, with scoped retry and an in-panel progress indicator. Same-resource refreshes do not restart pending requests, and late responses cannot overwrite a new resource selection.

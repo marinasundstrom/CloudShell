@@ -1,3 +1,5 @@
+@implements IDisposable
+
 <ProviderStyles />
 
 @using System.Text.Json
@@ -50,7 +52,7 @@
                 <dt>Identity provider</dt>
                 <dd>@Device.IdentityProviderId</dd>
                 <dt>Identity resource</dt>
-                <dd>
+                <dd aria-busy="@(IsLoadingIdentity ? "true" : null)">
                     @if (IdentityResource is null)
                     {
                         @FormatOptionalValue(Device.IdentityResourceId)
@@ -61,6 +63,16 @@
                             <span>@ResourceDisplayLabels.GetQualifiedLabel(IdentityResource)</span>
                         </FluentAnchor>
                         <div class="table-subtext">@Device.IdentityResourceId</div>
+                    }
+                    @if (IsLoadingIdentity && IdentityResource is null)
+                    {
+                        <div role="status" class="table-subtext">Resolving identity…</div>
+                    }
+                    @if (IdentityLoadFailed)
+                    {
+                        <div role="alert" class="table-subtext">Unable to load identity details.</div>
+                        <FluentButton Appearance="Appearance.Stealth" IconStart="@(new Icons.Regular.Size20.ArrowSync())"
+                                      Disabled="@IsLoadingIdentity" OnClick="LoadIdentityAsync">Retry identity</FluentButton>
                     }
                 </dd>
                 <dt>Identity name</dt>
@@ -225,12 +237,46 @@
     private bool CanDisableDevice => !IsRevoked(Device) && !IsDisabled(Device);
     private bool CanEnableDevice => IsDisabled(Device) && !IsRevoked(Device);
 
-    protected override async Task OnParametersSetAsync()
+    private bool IsLoadingIdentity;
+    private bool IdentityLoadFailed;
+    private bool IsDisposed;
+    private string? DisplayedIdentityId;
+    private int IdentityLoadVersion;
+
+    public void Dispose() => IsDisposed = true;
+
+    protected override Task OnParametersSetAsync()
     {
         SyncTwinEditor();
-        IdentityResource = string.IsNullOrWhiteSpace(Device.IdentityResourceId)
-            ? null
-            : await ResourceManager.GetResourceAsync(Device.IdentityResourceId);
+        return LoadIdentityAsync();
+    }
+
+    private async Task LoadIdentityAsync()
+    {
+        var identityId = Device.IdentityResourceId;
+        if (IsDisposed || (IsLoadingIdentity && DisplayedIdentityId == identityId)) return;
+        var version = ++IdentityLoadVersion;
+        if (DisplayedIdentityId != identityId)
+        {
+            IdentityResource = null;
+            DisplayedIdentityId = identityId;
+        }
+        IsLoadingIdentity = true;
+        IdentityLoadFailed = false;
+        try
+        {
+            var identity = string.IsNullOrWhiteSpace(identityId)
+                ? null : await ResourceManager.GetResourceAsync(identityId);
+            if (!IsDisposed && version == IdentityLoadVersion) IdentityResource = identity;
+        }
+        catch (Exception)
+        {
+            if (!IsDisposed && version == IdentityLoadVersion) IdentityLoadFailed = true;
+        }
+        finally
+        {
+            if (!IsDisposed && version == IdentityLoadVersion) IsLoadingIdentity = false;
+        }
     }
 
     private async Task RevokeDevice()

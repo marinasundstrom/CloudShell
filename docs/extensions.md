@@ -81,7 +81,10 @@ current pane.
 Device inventory refreshes replace the resource and device list together after a
 successful load. The selected detail component stays mounted while loading or
 showing a refresh error, preserving its desired-state editor. A successful response
-that no longer contains the selected device returns to the list.
+that no longer contains the selected device returns to the list. Identity-reference
+lookups in device details fail locally with a retry action, retaining the device
+and editor as well as a previously resolved identity label. Stale identity results
+are discarded after selection changes.
 
 Endpoint exposure actions load tunnel availability and same-group load balancers
 independently. A lookup failure exposes a scoped retry without hiding DNS actions
