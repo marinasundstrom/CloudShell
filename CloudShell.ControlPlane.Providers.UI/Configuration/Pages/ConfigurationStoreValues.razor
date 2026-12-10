@@ -7,7 +7,22 @@
 @inject IResourceManager ResourceManager
 @inject IServiceProvider Services
 
-@if (SettingManager is null)
+@if (IsLoading)
+{
+    <ResourcePanel Title="Values" IsRefreshing="true">
+        <p role="status">Loading configuration values…</p>
+    </ResourcePanel>
+}
+else if (LoadError is not null)
+{
+    <ResourcePanel Title="Values">
+        <Actions>
+            <FluentButton IconStart="@(new Icons.Regular.Size20.ArrowSync())" OnClick="LoadAsync">Retry</FluentButton>
+        </Actions>
+        <ChildContent><p role="alert">@LoadError</p></ChildContent>
+    </ResourcePanel>
+}
+else if (SettingManager is null)
 {
     <EmptyState Title="Setting management unavailable"
                 Message="This UI host cannot manage settings for this Configuration Store." />
@@ -90,7 +105,7 @@ else
     private string? ResourceGroupId { get; set; }
     private bool IsSaving { get; set; }
     private bool Saved { get; set; }
-    private bool CanEdit => Resource is not null && !UiOptions.Value.ReadOnly &&
+    private bool CanEdit => !IsLoading && LoadError is null && Resource is not null && !UiOptions.Value.ReadOnly &&
         Authorization.CanAccessResource(Resource.Id, ResourceGroupId, CloudShellPermissions.Resources.Manage);
     private string? ErrorMessage { get; set; }
 
@@ -99,7 +114,7 @@ else
     private CloudShell.Components.UnsavedChangesState.Editor? NavigationEditor;
     protected override void OnInitialized() => NavigationEditor = UnsavedChanges.Register("Configuration values");
     protected override void OnAfterRender(bool firstRender) => NavigationEditor?.Update(Dirty, IsSaving);
-    public void Dispose() => NavigationEditor?.Dispose();
+    public void Dispose() { IsDisposed = true; NavigationEditor?.Dispose(); }
     private void ClearSaved()
     {
         Saved = false;
@@ -126,6 +141,11 @@ else
     }
 
     private string? LoadedResourceId;
+    private bool IsLoading;
+    private bool IsDisposed;
+    private int LoadVersion;
+    private string? LoadingResourceId;
+    private string? LoadError;
     protected override async Task OnParametersSetAsync()
     {
         if (LoadedResourceId == ResourceId) return;
@@ -137,29 +157,42 @@ else
 
     private async Task LoadAsync()
     {
+        var resourceId = ResourceId;
+        if (IsDisposed || (IsLoading && LoadingResourceId == resourceId)) return;
+        var version = ++LoadVersion;
+        LoadingResourceId = resourceId;
+        IsLoading = true;
+        LoadError = null;
+        ErrorMessage = null;
         Saved = false;
-        SettingManager = Services.GetService(typeof(IConfigurationStoreRuntimeSettingManager))
-            as IConfigurationStoreRuntimeSettingManager;
-        Resource = string.IsNullOrWhiteSpace(ResourceId)
-            ? null
-            : await ResourceManager.GetResourceAsync(ResourceId);
-
-        Saved = false;
-        ResourceGroupId = Resource is null ? null : (await ResourceManager.GetResourceGroupForResourceAsync(Resource.Id))?.Id;
+        Resource = null;
         Settings.Clear();
         RemovedExistingSettings.Clear();
-        if (SettingManager is not null && Resource is not null)
+        SettingManager = Services.GetService(typeof(IConfigurationStoreRuntimeSettingManager))
+            as IConfigurationStoreRuntimeSettingManager;
+        try
         {
-            var settings = await SettingManager.ListSettingsAsync(Resource.Id);
+            var resource = string.IsNullOrWhiteSpace(resourceId)
+                ? null : await ResourceManager.GetResourceAsync(resourceId);
+            var groupId = resource is null ? null : (await ResourceManager.GetResourceGroupForResourceAsync(resource.Id))?.Id;
+            var settings = SettingManager is not null && resource is not null
+                ? await SettingManager.ListSettingsAsync(resource.Id) : [];
+            if (IsDisposed || version != LoadVersion) return;
+            Resource = resource;
+            ResourceGroupId = groupId;
             Settings.AddRange(settings.Select(SettingInput.FromSetting));
+            if (Settings.Count == 0) Settings.Add(new());
+            AcceptChanges();
         }
-
-        if (Settings.Count == 0)
+        catch (Exception)
         {
-            Settings.Add(new());
+            if (!IsDisposed && version == LoadVersion)
+                LoadError = "Configuration values could not be loaded. Try again.";
         }
-
-        AcceptChanges();
+        finally
+        {
+            if (!IsDisposed && version == LoadVersion) IsLoading = false;
+        }
     }
 
     private string GetSettingSummary()

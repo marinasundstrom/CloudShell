@@ -82,6 +82,10 @@ The Values editor warns on navigation only when its current values differ from
 the last loaded or saved values. Empty draft rows do not count as changes;
 restoring a removed value also clears its pending-deletion notice. A value with
 no name remains an unsaved draft and must be named before saving.
+The editor opens with a loading panel and enables editing only after the resource,
+group, and values have loaded. Load failures show a pane-local message and Retry
+without exposing provider exception details. Late responses from a previous
+resource selection or a disposed pane cannot populate the editor.
 
 The `configuration.store.inspect` operation uses the provider-execution
 boundary. The built-in resource-type registration supplies a runtime inspector;

@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Configuration Store values now load behind an explicit panel busy state, show a local retry on load failure, and ignore stale resource-selection responses. Editing becomes available only after the complete values snapshot loads; targeted loading and unsaved-change tests pass.
+
 - Event Broker stream panels now retain populated counts during refresh, use shared panel progress, avoid overlapping polls, and ignore responses after disposal. Five targeted loading tests cover retained rows, safe failure feedback, and resource switching.
 
 - SQL Server database panels keep their count and rows stable during refresh, use the shared panel busy indicator, avoid duplicate in-flight loads, and ignore responses after disposal. Five targeted inventory loading tests pass.
