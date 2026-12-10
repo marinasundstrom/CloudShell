@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- DNS views now show local loading and retry feedback, preserve complete mapping snapshots during failed refreshes, and ignore stale responses when changing resources.
+
 - Recovery now uses the shared panel and responsive details layout, with local loading and Retry feedback, retained snapshots on refresh failure, and stale-response protection.
 
 - Resource graph header commands now align with the map by sharing its content width limit, including on large screens.

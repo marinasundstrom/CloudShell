@@ -1,3 +1,6 @@
+@implements IDisposable
+@using Microsoft.Extensions.Logging
+@inject ILogger<GeneratedResourceDns> Logger
 @using CloudShell.Abstractions.ControlPlane
 @using CloudShell.Abstractions.ResourceManager
 @inject IResourceManager ResourceManager
@@ -7,15 +10,33 @@
 @inject ICoreShellRouteService ShellRoutes
 @inject IStringLocalizer<SharedResource> L
 
-<div class="generated-resource-view">
-    @if (Resource is null)
+<div class="generated-resource-view" style="position: relative" aria-busy="@(IsLoading ? "true" : null)">
+    @if (LoadError is not null)
+    {
+        <ProcedureMessage Message="@LoadError" Severity="ResourceSignalSeverity.Error" Role="alert" />
+        <FluentButton IconStart="@(new Icons.Regular.Size20.ArrowSync())" Disabled="@IsLoading" OnClick="LoadAsync">@L["Retry"]</FluentButton>
+    }
+    @if (IsLoading && Resource is null)
+    {
+        <ResourcePanel Title="@L["DNS"].Value" IsRefreshing="true">
+            <p role="status">@L["Loading DNS mappings…"]</p>
+        </ResourcePanel>
+    }
+    else if (Resource is null && LoadError is null)
     {
         <EmptyState Title="@L["Resource not found"].Value"
                     Message="@L["The resource may have been removed or is no longer visible."].Value"
                     Compact="true" />
     }
-    else
+    else if (Resource is not null)
     {
+        @if (IsLoading)
+        {
+            <div role="status" aria-label="@L["Refreshing DNS mappings…"].Value"
+                 style="position: absolute; inset: 0 0 auto; height: 3px; overflow: hidden; pointer-events: none">
+                <FluentProgress aria-hidden="true" />
+            </div>
+        }
         <GeneratedResourceViewLayout ResourceType="ResourceType"
                                      ResourceId="@ResourceId"
                                      Resource="Resource"
@@ -34,6 +55,12 @@
     public ResourceTypeContribution? ResourceType { get; set; }
 
     private Resource? Resource { get; set; }
+    private bool IsLoading;
+    private bool IsDisposed;
+    private long LoadVersion;
+    private string? SelectedResourceId;
+    private string? LoadingResourceId;
+    private string? LoadError;
     private ResourceManagerDisplaySelection DisplaySelection { get; set; } =
         ResourceManagerDisplaySelection.Default;
     private IReadOnlyList<NameMappingView> NameMappings { get; set; } = [];
@@ -44,6 +71,7 @@
 
     private bool CanEditNetworking =>
         Resource is not null &&
+        !IsDisposed && !IsLoading && LoadError is null &&
         !IsReadOnly &&
         Resource.State is null or ResourceState.Stopped or ResourceState.Paused;
 
@@ -113,21 +141,68 @@
         }
     </text>;
 
-    protected override async Task OnParametersSetAsync()
+    protected override Task OnParametersSetAsync()
     {
-        Resource = string.IsNullOrWhiteSpace(ResourceId)
-            ? null
-            : await ResourceManager.GetResourceAsync(ResourceId);
-        DisplaySelection = await DisplaySettings.GetAsync();
-        if (Resource is null)
+        if (!string.Equals(SelectedResourceId, ResourceId, StringComparison.OrdinalIgnoreCase))
         {
+            SelectedResourceId = ResourceId;
+            Resource = null;
             NameMappings = [];
             RelatedResources = new Dictionary<string, Resource>(StringComparer.OrdinalIgnoreCase);
-            return;
+            LoadError = null;
         }
+        return LoadAsync();
+    }
 
-        NameMappings = await LoadNameMappingsAsync();
-        RelatedResources = await LoadRelatedResourcesAsync();
+    private async Task LoadAsync()
+    {
+        if (IsDisposed || (IsLoading && string.Equals(LoadingResourceId, ResourceId, StringComparison.OrdinalIgnoreCase)))
+            return;
+
+        var resourceId = ResourceId;
+        var version = ++LoadVersion;
+        LoadingResourceId = resourceId;
+        IsLoading = true;
+        LoadError = null;
+        await InvokeAsync(StateHasChanged);
+        try
+        {
+            var resource = string.IsNullOrWhiteSpace(resourceId) ? null : await ResourceManager.GetResourceAsync(resourceId);
+            var selection = await DisplaySettings.GetAsync();
+            var mappings = resource is null ? [] : await LoadNameMappingsAsync(resource);
+            var related = resource is null
+                ? new Dictionary<string, Resource>(StringComparer.OrdinalIgnoreCase)
+                : await LoadRelatedResourcesAsync(resource, mappings);
+            if (!IsDisposed && version == LoadVersion)
+            {
+                Resource = resource;
+                DisplaySelection = selection;
+                NameMappings = mappings;
+                RelatedResources = related;
+            }
+        }
+        catch (Exception exception)
+        {
+            if (!IsDisposed && version == LoadVersion)
+            {
+                Logger.LogWarning(exception, "DNS mappings read failed for {ResourceId}", resourceId);
+                LoadError = L["DNS mappings could not be loaded. Try again."].Value;
+            }
+        }
+        finally
+        {
+            if (!IsDisposed && version == LoadVersion)
+            {
+                IsLoading = false;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        IsDisposed = true;
+        LoadVersion++;
     }
 
     private string GetNameMappingConfigurationMessage()
@@ -160,38 +235,30 @@
             ? L["No DNS or domain names are owned by this zone."].Value
             : L["No DNS or domain names target this resource."].Value;
 
-    private async Task<IReadOnlyList<NameMappingView>> LoadNameMappingsAsync()
+    private async Task<IReadOnlyList<NameMappingView>> LoadNameMappingsAsync(Resource resource)
     {
-        if (Resource is null)
-        {
-            return [];
-        }
-
-        var mappings = IsDnsZoneResource
-            ? await ResourceManager.ListResourceChildrenAsync(Resource.Id)
+        var isZone = string.Equals(resource.EffectiveTypeId, DnsZoneResourceType, StringComparison.OrdinalIgnoreCase) ||
+            resource.HasCapability(ResourceCapabilityIds.NetworkingDnsZone);
+        var mappings = isZone
+            ? await ResourceManager.ListResourceChildrenAsync(resource.Id)
             : await ResourceManager.ListResourcesAsync(
                 new ResourceQuery(ResourceType: "cloudshell.nameMapping"));
         return mappings
             .Where(ResourceNameMappingDisplay.IsNameMappingResource)
-            .Where(mapping => IsDnsZoneResource
-                ? string.Equals(mapping.ParentResourceId, Resource.Id, StringComparison.OrdinalIgnoreCase)
-                : ResourceNameMappingDisplay.TargetsResource(mapping, Resource.Id))
+            .Where(mapping => isZone
+                ? string.Equals(mapping.ParentResourceId, resource.Id, StringComparison.OrdinalIgnoreCase)
+                : ResourceNameMappingDisplay.TargetsResource(mapping, resource.Id))
             .Select(mapping => new NameMappingView(mapping))
             .OrderBy(mapping => ResourceNameMappingDisplay.GetHostName(mapping.Mapping), StringComparer.OrdinalIgnoreCase)
             .ToArray();
     }
 
-    private async Task<IReadOnlyDictionary<string, Resource>> LoadRelatedResourcesAsync()
+    private async Task<IReadOnlyDictionary<string, Resource>> LoadRelatedResourcesAsync(Resource resource, IReadOnlyList<NameMappingView> mappings)
     {
-        if (Resource is null)
-        {
-            return new Dictionary<string, Resource>(StringComparer.OrdinalIgnoreCase);
-        }
-
-        var ids = NameMappings.Select(mapping => mapping.Mapping.Id)
-            .Concat(NameMappings.Select(mapping => mapping.Mapping.ParentResourceId))
-            .Concat(NameMappings.Select(mapping => ResourceNameMappingDisplay.GetProviderResourceId(mapping.Mapping)))
-            .Concat(NameMappings.Select(mapping => ResourceNameMappingDisplay.GetTargetResourceId(mapping.Mapping)))
+        var ids = mappings.Select(mapping => mapping.Mapping.Id)
+            .Concat(mappings.Select(mapping => mapping.Mapping.ParentResourceId))
+            .Concat(mappings.Select(mapping => ResourceNameMappingDisplay.GetProviderResourceId(mapping.Mapping)))
+            .Concat(mappings.Select(mapping => ResourceNameMappingDisplay.GetTargetResourceId(mapping.Mapping)))
             .Where(id => !string.IsNullOrWhiteSpace(id))
             .Select(id => id!)
             .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -199,12 +266,12 @@
         var resources = new Dictionary<string, Resource>(StringComparer.OrdinalIgnoreCase);
         foreach (var id in ids)
         {
-            var resource = string.Equals(Resource.Id, id, StringComparison.OrdinalIgnoreCase)
-                ? Resource
+            var related = string.Equals(resource.Id, id, StringComparison.OrdinalIgnoreCase)
+                ? resource
                 : await ResourceManager.GetResourceAsync(id);
-            if (resource is not null)
+            if (related is not null)
             {
-                resources[resource.Id] = resource;
+                resources[related.Id] = related;
             }
         }
 

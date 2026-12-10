@@ -283,6 +283,13 @@ traces, and telemetry metrics belong under Telemetry because they are runtime
 investigation signals, while provider-owned resource monitoring belongs under
 Management.
 
+The shared DNS view distinguishes pending loads, read failures, and missing
+resources. Initial loading and retry feedback stay local; refreshes retain the
+last complete resource, mappings, and related-resource snapshot. Overlapping
+polls coalesce, and late responses cannot replace another resource's view or
+update a disposed view. Add name mapping is disabled during loading and after a
+read failure until a successful retry provides current networking state.
+
 The shared Recovery view uses an embedded resource panel and responsive details.
 Initial loading, refresh progress, and retryable failures stay within the panel.
 Refreshes retain the last complete resource/status snapshot; overlapping polls
