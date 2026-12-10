@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Provider scaling and routing forms and the shared configuration-service creation wizard
+  now use Fluent input labels, including conditional cookie fields, so their inputs
+  expose accessible names consistently. Verified required endpoint validation and
+  back/forward draft retention live, with desktop and phone layout checks.
 ### 2026-12-10 — Consistent container deployment form
 
 - Use the shared bounded FormPanel for image deployment instead of a full-width inset surface; remove the obsolete dedicated form styles.

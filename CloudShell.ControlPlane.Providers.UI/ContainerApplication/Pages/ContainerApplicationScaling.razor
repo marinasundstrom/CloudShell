@@ -49,9 +49,8 @@ else
 
             <div class="container-app-scale-form">
                 <div class="container-app-field">
-                    <label for="graph-container-app-replicas">Replicas</label>
                     <FluentNumberField TValue="int"
-                                       Id="graph-container-app-replicas"
+                                       Id="graph-container-app-replicas" Label="Replicas"
                                        Min="1"
                                        Disabled="@(IsReadOnly || IsUpdatingReplicas || IsUpdatingRouting)"
                                        @bind-Value="Replicas" @bind-Value:after="MarkReplicasDirty" />
@@ -80,9 +79,8 @@ else
     <ResourcePanel Title="Routing">
         <div class="container-app-routing-form">
             <div class="container-app-field">
-                <label for="container-app-session-affinity">Session affinity</label>
                 <FluentSelect TOption="string"
-                              Id="container-app-session-affinity"
+                              Id="container-app-session-affinity" Label="Session affinity"
                               Disabled="@(IsReadOnly || IsUpdatingReplicas || IsUpdatingRouting)"
                               @bind-Value="SessionAffinityMode" @bind-Value:after="MarkRoutingDirty"
                               Appearance="Appearance.Outline">
@@ -95,17 +93,15 @@ else
             @if (IsCookieSessionAffinity)
             {
                 <div class="container-app-field">
-                    <label for="container-app-session-affinity-cookie">Cookie name</label>
-                    <FluentTextField Id="container-app-session-affinity-cookie"
+                    <FluentTextField Id="container-app-session-affinity-cookie" Label="Cookie name"
                                      Disabled="@(IsReadOnly || IsUpdatingReplicas || IsUpdatingRouting)"
                                      @bind-Value="SessionAffinityCookieName" @bind-Value:after="MarkRoutingDirty"
                                      Placeholder="CloudShellReplica" />
                 </div>
 
                 <div class="container-app-field compact-field">
-                    <label for="container-app-session-affinity-duration">Duration seconds</label>
                     <FluentNumberField TValue="int"
-                                       Id="container-app-session-affinity-duration"
+                                       Id="container-app-session-affinity-duration" Label="Duration seconds"
                                        Min="1"
                                        Disabled="@(IsReadOnly || IsUpdatingReplicas || IsUpdatingRouting)"
                                        @bind-Value="SessionAffinityDurationSeconds" @bind-Value:after="MarkRoutingDirty" />

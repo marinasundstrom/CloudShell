@@ -12,6 +12,11 @@ and layout primitives for interaction. CloudShell components supply the recurrin
 resource presentation patterns on top. Authors should not need CSS, theme
 branches, or knowledge of shell selectors for standard views.
 
+Use the Fluent input component’s `Label` parameter for visible field labels.
+A plain HTML `label for` targeting a Fluent web-component host does not reliably
+name its internal input. Check the rendered accessible name, including fields
+revealed by conditional options, and retain `Required` for mandatory values.
+
 | Need | Starting point |
 | --- | --- |
 | Operational panel with heading and commands | `ResourcePanel` with `Title`, optional `Description`, `Actions`, and `ChildContent` |

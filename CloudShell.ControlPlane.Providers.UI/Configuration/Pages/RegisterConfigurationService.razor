@@ -42,8 +42,7 @@
     </FormPanel>;
 
     private RenderFragment Endpoint => @<FormPanel>
-        <label for="configuration-service-endpoint">Service endpoint (required)</label>
-        <FluentTextField Id="configuration-service-endpoint" @bind-Value="Draft.Endpoint" Required="true" Placeholder="https://service.example.test" />
+        <FluentTextField Id="configuration-service-endpoint" Label="Service endpoint" @bind-Value="Draft.Endpoint" Required="true" Placeholder="https://service.example.test" />
         <p class="muted">Enter the service's absolute HTTP or HTTPS endpoint. Choose the address and port for your environment.</p>
         <p class="muted">@(IsVault ? "Add secrets and certificates from the resource's operations panes after creation." : "Manage service data from the resource’s operations panes after creation.")</p>
     </FormPanel>;
