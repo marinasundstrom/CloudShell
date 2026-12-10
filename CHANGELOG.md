@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Resource Activity now uses shared panel loading and local Retry feedback, retains events on failed refreshes, rejects stale resource/correlation reads, and applies filter edits only when Apply is selected.
+
 - Resource Monitoring now uses the shared panel layout with local loading and Retry feedback, retained metrics on refresh failure, stale-response protection, and an Auto-refresh toggle that also suppresses parent-page reloads.
 
 - Resource Health uses the shared panel header and refresh indicator, and turning off Auto-refresh now also stops reloads triggered by parent-page polling.

@@ -292,6 +292,12 @@ read failure until a successful retry provides current networking state. Mapping
 cards distinguish the mapped endpoint link from a compact **Open name mapping**
 link to the resource, avoiding a full-width resource pill within each card.
 
+The shared Activity view uses the embedded panel header and local refresh progress.
+Initial loading and read failures are distinct from an empty event list; failures
+retain the last successful events and offer Retry. Resource and trace/span scope
+changes invalidate pending reads. Filter inputs remain drafts until Apply, so
+parent-page polling and manual Refresh use only the applied filters.
+
 The shared Monitoring view uses the embedded panel header, responsive details,
 and local refresh progress. Loading, unavailable snapshots, empty metrics, and
 read failures have distinct feedback. Failed refreshes retain the last snapshot

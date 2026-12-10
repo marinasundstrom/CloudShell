@@ -1,4 +1,7 @@
 @using System.Globalization
+@using Microsoft.Extensions.Logging
+@implements IDisposable
+@inject ILogger<ResourceActivity> Logger
 @inject IResourceEventManager ResourceEvents
 @inject NavigationManager Navigation
 @inject ICoreShellRouteService ShellRoutes
@@ -35,11 +38,25 @@
     private const string TimeRangeDay = "24h";
     private const string TimeRangeWeek = "7d";
 
+    private string? LoadError;
+    private long LoadVersion;
+    private bool IsDisposed;
+    private ActivityScope? SelectedScope;
+    private ActivityRequest? LoadingRequest;
+    private FilterValues AppliedFilters = new(null, null, TimeRangeAll);
+    private sealed record ActivityScope(string? ResourceId, string? TraceId, string? SpanId);
+    private sealed record FilterValues(string? EventType, string? TriggeredBy, string TimeRange);
+    private sealed record ActivityRequest(ActivityScope Scope, FilterValues Filters);
+
     protected override Task OnParametersSetAsync() => LoadEventsAsync();
 
     private Task Refresh() => LoadEventsAsync();
 
-    private Task ApplyFilters() => LoadEventsAsync();
+    private Task ApplyFilters()
+    {
+        AppliedFilters = new(NormalizeFilter(EventTypeFilter), NormalizeFilter(TriggeredByFilter), SelectedTimeRange);
+        return LoadEventsAsync();
+    }
 
     private IReadOnlyList<GeneratedResourceViewSection> BuildSections() =>
     [
@@ -47,14 +64,15 @@
     ];
 
     private RenderFragment RenderActivity() => @<text>
-        <ResourceActivityHeader Title="@L["Activity"].Value" Subtitle="@GetEventCountLabel()">
+        <ResourcePanel Title="@L["Activity"].Value" Description="@GetEventCountLabel()" Embedded="true" IsRefreshing="@IsLoading">
             <Actions>
                 <FluentButton Appearance="Appearance.Neutral" IconStart="@(new Icons.Regular.Size20.ArrowSync())"
                               Disabled="@IsLoading" OnClick="Refresh">
-                    @(IsLoading ? L["Refreshing"] : L["Refresh"])
+                    @L["Refresh"]
                 </FluentButton>
             </Actions>
-        </ResourceActivityHeader>
+        <ChildContent>
+        <FluentStack Orientation="Orientation.Vertical" HorizontalAlignment="HorizontalAlignment.Stretch" VerticalGap="12">
 
         <div class="resource-activity-filters">
             <div>
@@ -81,7 +99,7 @@
                 <FluentButton Appearance="Appearance.Neutral" Disabled="@IsLoading" OnClick="ApplyFilters">
                     @L["Apply"]
                 </FluentButton>
-                @if (HasActiveFilters)
+                @if (HasActiveFilters || HasAppliedFilters)
                 {
                     <FluentButton Appearance="Appearance.Neutral" Disabled="@IsLoading" OnClick="ClearFilters">
                         @L["Clear"]
@@ -98,11 +116,20 @@
             <p class="log-description">@L["Showing activity correlated with span {0}.", FormatTraceId(SpanId)]</p>
         }
 
-        @if (Events.Count == 0)
+        @if (LoadError is not null)
+        {
+            <ProcedureMessage Message="@LoadError" Severity="ResourceSignalSeverity.Error" Role="alert" />
+            <FluentButton IconStart="@(new Icons.Regular.Size20.ArrowSync())" Disabled="@IsLoading" OnClick="Refresh">@L["Retry"]</FluentButton>
+        }
+        @if (Events.Count == 0 && IsLoading)
+        {
+            <p role="status">@L["Loading resource activity…"]</p>
+        }
+        else if (Events.Count == 0 && LoadError is null)
         {
             <EmptyState Title="@L["No activity"].Value" Message="@GetEmptyStateMessage()" Compact="true" />
         }
-        else
+        else if (Events.Count > 0)
         {
             <div class="resource-activity-groups" aria-label="@L["Activity groups"]">
                 @foreach (var group in GetEventGroups())
@@ -123,9 +150,9 @@
                             <span>@FormatEventMetadata(resourceEvent)</span>
                             @if (!string.IsNullOrWhiteSpace(resourceEvent.TraceId))
                             {
-                                <a class="resource-link" href="@BuildTraceRoute(resourceEvent)">
+                                <FluentAnchor Appearance="Appearance.Hypertext" Href="@BuildTraceRoute(resourceEvent)">
                                     @L["Trace {0}", FormatTraceId(resourceEvent.TraceId)]
-                                </a>
+                                </FluentAnchor>
                             }
                         </div>
                         <p>@resourceEvent.Message</p>
@@ -147,6 +174,9 @@
                 }
             </div>
         }
+        </FluentStack>
+        </ChildContent>
+        </ResourcePanel>
     </text>;
 
     private async Task ClearFilters()
@@ -154,6 +184,7 @@
         EventTypeFilter = null;
         TriggeredByFilter = null;
         SelectedTimeRange = TimeRangeAll;
+        AppliedFilters = new(null, null, TimeRangeAll);
         if ((!string.IsNullOrWhiteSpace(TraceId) || !string.IsNullOrWhiteSpace(SpanId)) &&
             !string.IsNullOrWhiteSpace(ResourceId))
         {
@@ -166,29 +197,55 @@
 
     private async Task LoadEventsAsync()
     {
-        if (string.IsNullOrWhiteSpace(ResourceId))
+        var scope = new ActivityScope(ResourceId, NormalizeFilter(TraceId), NormalizeFilter(SpanId));
+        var request = new ActivityRequest(scope, AppliedFilters);
+        if (IsDisposed || (IsLoading && request == LoadingRequest)) return;
+        if (SelectedScope != scope)
         {
+            SelectedScope = scope;
             Events = [];
-            return;
         }
-
+        var version = ++LoadVersion;
+        LoadingRequest = request;
         IsLoading = true;
+        LoadError = null;
+        await InvokeAsync(StateHasChanged);
         try
         {
-            Events = await ResourceEvents.ListResourceEventsAsync(
-                new ResourceEventQuery(
-                    ResourceId: ResourceId,
-                    EventType: NormalizeFilter(EventTypeFilter),
-                    TriggeredBy: NormalizeFilter(TriggeredByFilter),
-                    Since: GetSinceFilter(),
+            var events = string.IsNullOrWhiteSpace(scope.ResourceId)
+                ? Array.Empty<ResourceEvent>()
+                : await ResourceEvents.ListResourceEventsAsync(new ResourceEventQuery(
+                    ResourceId: scope.ResourceId,
+                    EventType: request.Filters.EventType,
+                    TriggeredBy: request.Filters.TriggeredBy,
+                    Since: GetSinceFilter(request.Filters.TimeRange),
                     MaxEvents: 100,
-                    TraceId: NormalizeFilter(TraceId),
-                    SpanId: NormalizeFilter(SpanId)));
+                    TraceId: scope.TraceId,
+                    SpanId: scope.SpanId));
+            if (!IsDisposed && version == LoadVersion) Events = events;
+        }
+        catch (Exception exception)
+        {
+            if (!IsDisposed && version == LoadVersion)
+            {
+                Logger.LogWarning(exception, "Activity read failed for {ResourceId}", scope.ResourceId);
+                LoadError = L["Resource activity could not be loaded. Try again."].Value;
+            }
         }
         finally
         {
-            IsLoading = false;
+            if (!IsDisposed && version == LoadVersion)
+            {
+                IsLoading = false;
+                await InvokeAsync(StateHasChanged);
+            }
         }
+    }
+
+    public void Dispose()
+    {
+        IsDisposed = true;
+        LoadVersion++;
     }
 
     private bool HasActiveFilters =>
@@ -198,13 +255,18 @@
         !string.IsNullOrWhiteSpace(SpanId) ||
         !string.Equals(SelectedTimeRange, TimeRangeAll, StringComparison.Ordinal);
 
+    private bool HasAppliedFilters =>
+        AppliedFilters.EventType is not null || AppliedFilters.TriggeredBy is not null ||
+        AppliedFilters.TimeRange != TimeRangeAll ||
+        !string.IsNullOrWhiteSpace(TraceId) || !string.IsNullOrWhiteSpace(SpanId);
+
     private string GetEventCountLabel() =>
-        HasActiveFilters
+        HasAppliedFilters
             ? L["{0} matching events", Events.Count].Value
             : L["{0} events", Events.Count].Value;
 
     private string GetEmptyStateMessage() =>
-        HasActiveFilters
+        HasAppliedFilters
             ? L["No resource activity events match the current filters."].Value
             : L["No resource activity events have been recorded."].Value;
 
@@ -224,10 +286,10 @@
             .ThenBy(group => group.DisplayName, StringComparer.CurrentCultureIgnoreCase)
             .ToArray();
 
-    private DateTimeOffset? GetSinceFilter()
+    private static DateTimeOffset? GetSinceFilter(string timeRange)
     {
         var now = DateTimeOffset.UtcNow;
-        return SelectedTimeRange switch
+        return timeRange switch
         {
             TimeRangeOneHour => now.AddHours(-1),
             TimeRangeDay => now.AddDays(-1),
