@@ -108,6 +108,64 @@ public sealed class AccessControlLoadingTests
         });
     }
 
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task OldCommandCannotChangeReturnedResourceOrClearNewCommand(bool grant, bool fail)
+    {
+        var pending = new TaskCompletionSource();
+        var state = new Capture { Command = () => pending.Task };
+        await Render(state, async renderer =>
+        {
+            await renderer.RenderComponentAsync<CapturedAccess>(Parameters());
+            var component = state.Component!;
+            var oldCommand = component.RunCommand(grant);
+            Assert.Single(state.Targets);
+            await component.SetParametersAsync(Parameters("other"));
+            await component.SetParametersAsync(Parameters());
+            var newPending = new TaskCompletionSource();
+            state.Command = () => newPending.Task;
+            var newCommand = component.RunCommand(grant);
+            var reads = state.Reads;
+            if (fail) pending.SetException(new Exception("private details"));
+            else pending.SetResult();
+            await oldCommand;
+            Assert.Null(component.ReadProperty("ProcedureMessage"));
+            Assert.True(component.IsCommandBusy(grant));
+            Assert.Equal(reads, state.Reads);
+            newPending.SetResult();
+            await newCommand;
+            Assert.False(component.IsCommandBusy(grant));
+            Assert.Contains(grant ? "assigned" : "revoked", (string)component.ReadProperty("ProcedureMessage")!);
+            Assert.Equal(reads + 1, state.Reads);
+            Assert.All(state.Targets, target => Assert.Equal("store", target));
+        });
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CommandsAreSerializedAndDisposedCompletionsAreIgnored(bool grant)
+    {
+        var pending = new TaskCompletionSource();
+        var state = new Capture { Command = () => pending.Task };
+        await Render(state, async renderer =>
+        {
+            await renderer.RenderComponentAsync<CapturedAccess>(Parameters());
+            var component = state.Component!;
+            var command = component.RunCommand(grant);
+            await component.RunCommand(!grant);
+            Assert.Single(state.Targets);
+            component.Dispose();
+            pending.SetResult();
+            await command;
+            Assert.Null(component.ReadProperty("ProcedureMessage"));
+            Assert.Equal(1, state.Reads);
+        });
+    }
+
     private static ParameterView Parameters(string id = "store") => ParameterView.FromDictionary(new Dictionary<string, object?> { ["ResourceId"] = id });
     private static async Task Render(Capture state, Func<HtmlRenderer, Task> test)
     {
@@ -128,6 +186,21 @@ public sealed class AccessControlLoadingTests
     {
         [Inject] public Capture Capture { get; set; } = null!;
         protected override void OnInitialized() { base.OnInitialized(); Capture.Component = this; }
+        public object? ReadProperty(string name) => typeof(GeneratedResourceAccessControl).GetProperty(name, BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(this);
+        public bool IsCommandBusy(bool grant) => grant ? (bool)ReadProperty("GrantingPermission")! : ReadProperty("RevokingPermissionKey") is not null;
+        public Task RunCommand(bool grant)
+        {
+            var type = typeof(GeneratedResourceAccessControl);
+            if (grant)
+            {
+                var options = (System.Collections.IEnumerable)ReadProperty("PrincipalOptions")!;
+                var principal = options.Cast<object>().First();
+                type.GetProperty("SelectedPrincipal", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(this, principal);
+                type.GetProperty("SelectedPermission", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(this, "read-test");
+            }
+            return (Task)type.GetMethod(grant ? "GrantPermission" : "RevokePermission", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(this,
+                grant ? null : [new ResourcePrincipalReference(ResourcePrincipalKind.External, "test-user"), "read-test"])!;
+        }
         public object? GetResource() => typeof(GeneratedResourceAccessControl).GetProperty("Resource", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(this);
     }
     public sealed class Capture
@@ -135,6 +208,9 @@ public sealed class AccessControlLoadingTests
         public CapturedAccess? Component;
         public Func<Task> Read = () => Task.CompletedTask;
         public int Reads;
+        public Func<Task> Command = () => Task.CompletedTask;
+        public List<string> Targets = [];
+        public Task Execute(string target) { Targets.Add(target); return Command(); }
         public bool FailStatuses;
         public async Task<Resource?> Get(string id)
         {
@@ -148,9 +224,11 @@ public sealed class AccessControlLoadingTests
         public Capture State = null!;
         protected override object? Invoke(MethodInfo? method, object?[]? args) => method?.Name switch
         {
+            "GrantResourcePermissionAsync" => State.Execute(((GrantResourcePermissionCommand)args![0]!).TargetResourceId),
+            "RevokeResourcePermissionAsync" => State.Execute(((RevokeResourcePermissionCommand)args![0]!).TargetResourceId),
             "GetResourceAsync" => State.Get((string)args![0]!),
             "ListResourcesAsync" => Task.FromResult<IReadOnlyList<Resource>>([]),
-            "QueryResourcePrincipalsAsync" => Task.FromResult<IReadOnlyList<ResourcePrincipal>>([]),
+            "QueryResourcePrincipalsAsync" => Task.FromResult<IReadOnlyList<ResourcePrincipal>>([new(new(ResourcePrincipalKind.External, "test-user"), "Test user")]),
             "ListResourcePermissionGrantsAsync" => Task.FromResult<IReadOnlyList<ResourcePermissionGrant>>([new(new(ResourcePrincipalKind.External, "test-user"), "store", "read-test")]),
             "ListResourcePermissionGrantStatusesAsync" => State.FailStatuses
                 ? Task.FromException<IReadOnlyList<ResourcePermissionGrantStatus>>(new Exception("private details"))

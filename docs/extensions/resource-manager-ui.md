@@ -351,6 +351,11 @@ during refresh, with a local error and Retry action if a read fails. Assign and
 revoke actions are disabled while loading or after a failed read until a fresh
 snapshot is available. Repeated pending refreshes are coalesced, and responses
 for a previous resource or disposed view cannot replace the current snapshot.
+Access changes run one at a time, with the assignment inputs and other commands
+disabled until completion. Command feedback and busy state belong to the resource
+selection that started the command; switching away and back creates a new
+selection, so late successes or failures cannot reset the current form or a newer
+command. Successful current-selection commands refresh the grant snapshot.
 
 Use the constants instead of hard-coded string literals when registering tabs,
 building links, or contributing sections:

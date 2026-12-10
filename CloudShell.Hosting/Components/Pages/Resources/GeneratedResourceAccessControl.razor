@@ -118,6 +118,7 @@
             <FluentAutocomplete TOption="PrincipalOption"
                                 Id="access-control-principal-search"
                                 AriaLabel="@L["Search principals"].Value"
+                                Disabled="@CommandsDisabled"
                                 AutoComplete="off"
                                 MaximumSelectedOptions="1"
                                 MaximumOptionsSearch="12"
@@ -142,7 +143,7 @@
             }
 
             <label for="access-control-permission">@L["Permission"]</label>
-            <FluentSelect TOption="string" Id="access-control-permission" aria-label="@L["Permission"].Value" @bind-Value="SelectedPermission">
+            <FluentSelect TOption="string" Disabled="@CommandsDisabled" Id="access-control-permission" aria-label="@L["Permission"].Value" @bind-Value="SelectedPermission">
                 <FluentOption TOption="string" Value="">@L["Select a permission"]</FluentOption>
                 @foreach (var option in AvailablePermissionOptions)
                 {
@@ -155,13 +156,14 @@
                 <label for="access-control-custom-permission">@L["Custom permission"]</label>
                 <FluentTextField Id="access-control-custom-permission"
                                  AriaLabel="@L["Custom permission"].Value"
+                                 Disabled="@CommandsDisabled"
                                  @bind-Value="CustomPermission"
                                  Placeholder="Provider.Namespace/resources/action" />
             }
 
             <GeneratedRowActions>
                 <FluentButton Appearance="Appearance.Accent"
-                              Disabled="@(GrantingPermission || IsReadOnly || IsLoading || LoadError is not null)"
+                              Disabled="@CommandsDisabled"
                               OnClick="GrantPermission">
                     @GetGrantButtonLabel()
                 </FluentButton>
@@ -219,7 +221,7 @@
                                     }
                                 </span>
                                 <FluentButton Appearance="Appearance.Neutral"
-                                              Disabled="@(IsReadOnly || IsLoading || LoadError is not null || IsRevokingPermission(group.Principal, permission))"
+                                              Disabled="@CommandsDisabled"
                                               OnClick="() => RevokePermission(group.Principal, permission)">
                                     @GetRevokeButtonLabel(group.Principal, permission)
                                 </FluentButton>
@@ -243,6 +245,9 @@
     private bool IsLoading;
     private bool IsDisposed;
     private int LoadVersion;
+    private long SelectionVersion;
+    private bool CommandsDisabled => IsDisposed || GrantingPermission || RevokingPermissionKey is not null || IsReadOnly || IsLoading || LoadError is not null;
+    private bool IsCurrentSelection(long version) => !IsDisposed && version == SelectionVersion;
     private string? LoadingResourceId;
     private string? LoadedResourceId;
     private string? LoadError;
@@ -253,6 +258,9 @@
     {
         if (LoadedResourceId != ResourceId)
         {
+            SelectionVersion++;
+            GrantingPermission = false;
+            RevokingPermissionKey = null;
             Resource = null;
             SelectedPrincipal = null;
             SelectedPermission = CustomPermission = string.Empty;
@@ -376,7 +384,7 @@
 
     private async Task GrantPermission()
     {
-        if (GrantingPermission || Resource is null || IsLoading || LoadError is not null)
+        if (Resource is null || CommandsDisabled)
         {
             return;
         }
@@ -400,6 +408,8 @@
             return;
         }
 
+        var selection = SelectionVersion;
+        var resourceId = Resource.Id;
         GrantingPermission = true;
         ProcedureMessage = null;
         try
@@ -407,8 +417,9 @@
             await ResourceManager.GrantResourcePermissionAsync(
                 new GrantResourcePermissionCommand(
                     principal.Principal,
-                    Resource.Id,
+                    resourceId,
                     permission));
+            if (!IsCurrentSelection(selection)) return;
             ProcedureMessage = L["Access permission assigned. Provision or reconcile the principal to apply provider-side changes."].Value;
             SelectedPrincipal = null;
             SelectedPermission = string.Empty;
@@ -417,17 +428,18 @@
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            ProcedureMessage = FormatAccessControlFailure(exception, "assign access");
+            if (IsCurrentSelection(selection))
+                ProcedureMessage = FormatAccessControlFailure(exception, "assign access");
         }
         finally
         {
-            GrantingPermission = false;
+            if (IsCurrentSelection(selection)) GrantingPermission = false;
         }
     }
 
     private async Task RevokePermission(ResourcePrincipalReference principal, string permission)
     {
-        if (Resource is null || IsLoading || LoadError is not null)
+        if (Resource is null || CommandsDisabled)
         {
             return;
         }
@@ -438,6 +450,8 @@
             return;
         }
 
+        var selection = SelectionVersion;
+        var resourceId = Resource.Id;
         RevokingPermissionKey = GetPermissionKey(principal, permission);
         ProcedureMessage = null;
         try
@@ -445,18 +459,20 @@
             await ResourceManager.RevokeResourcePermissionAsync(
                 new RevokeResourcePermissionCommand(
                     principal,
-                    Resource.Id,
+                    resourceId,
                     permission));
+            if (!IsCurrentSelection(selection)) return;
             ProcedureMessage = L["Access permission revoked. Provision or reconcile the principal to apply provider-side changes."].Value;
             await LoadAsync();
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            ProcedureMessage = FormatAccessControlFailure(exception, "revoke access");
+            if (IsCurrentSelection(selection))
+                ProcedureMessage = FormatAccessControlFailure(exception, "revoke access");
         }
         finally
         {
-            RevokingPermissionKey = null;
+            if (IsCurrentSelection(selection)) RevokingPermissionKey = null;
         }
     }
 

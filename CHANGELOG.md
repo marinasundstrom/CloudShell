@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Access Control now serializes access changes, protects the assignment form during commands, and ignores late command feedback after resource navigation or disposal.
+
 - Usage now honors paused Auto-refresh during parent-page polling, still loads manual refreshes and changed filters, and shows pending refresh progress with a stable button label.
 
 - Activity filters now expose accessible control names and keep typed draft values current without applying them until Apply is selected.
