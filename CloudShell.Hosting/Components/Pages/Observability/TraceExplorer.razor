@@ -506,6 +506,7 @@ else if (ShowHeading)
     private bool HasLoadedSpans { get; set; }
     private bool HasRendered;
     private int SelectionVersion;
+    private (string? ResourceId, string? ScopeResourceId, string? TraceId, bool Inline)? LoadedSelection;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -528,6 +529,9 @@ else if (ShowHeading)
 
     protected override async Task OnParametersSetAsync()
     {
+        var selection = (ResourceId, ScopeResourceId, TraceId, Inline);
+        if (LoadedSelection == selection) return;
+        LoadedSelection = selection;
         SelectionVersion++;
         RecentSpans = [];
         SelectedSpanId = null;
@@ -537,10 +541,12 @@ else if (ShowHeading)
         if (HasRendered) await RefreshSpansAsync();
     }
 
-    private async Task LoadResourcesAsync()
+    private async Task LoadResourcesAsync(int version)
     {
-        DisplaySelection = await DisplaySettings.GetAsync();
+        var displaySelection = await DisplaySettings.GetAsync();
         var resources = ResourceCollectionProjection.DistinctById(await ResourceManager.ListResourcesAsync());
+        if (version != SelectionVersion || IsDisposed) return;
+        DisplaySelection = displaySelection;
         ResourcesById = ResourceCollectionProjection.ToDictionaryById(resources);
         UpdateTraceResources();
         ResourcesLoaded = true;
@@ -638,7 +644,7 @@ else if (ShowHeading)
         var version = SelectionVersion;
         try
         {
-            if (!ResourcesLoaded) await LoadResourcesAsync();
+            if (!ResourcesLoaded) await LoadResourcesAsync(version);
             // A navigation during inventory loading must use the new selection.
             if (version != SelectionVersion || IsDisposed) return;
             var selectionIssue = GetSelectionIssue(TraceResources);

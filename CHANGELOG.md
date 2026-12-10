@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Telemetry Traces preserves results and the inspected span across unchanged queries and presentation updates, while rejecting stale inventory reads after navigation or disposal.
+
 - Telemetry Metrics retains results when parent parameters or display mode change without changing the source, and ignores stale inventory reads after navigation or disposal.
 
 - Usage and Monitoring now share readable fallback labels for built-in metrics while preserving provider labels and unknown identifiers. Usage resolves display-name metadata per resource instead of borrowing labels from other resources.

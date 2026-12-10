@@ -314,6 +314,12 @@ the resource or telemetry scope clears the old selection's data before loading t
 new one. Inventory reads publish only while their selection remains current and
 the explorer is still mounted.
 
+The Traces explorer likewise preserves loaded spans, the inspected span, and
+retry feedback when the same query is reapplied or presentation options change.
+Resource, scope, trace ID, and inline query mode define its selection; changes to
+those values reset the previous spans before loading. Late inventory responses
+cannot publish into a newer selection or a disposed view.
+
 The shared Activity view uses the embedded panel header and local refresh progress.
 Initial loading and read failures are distinct from an empty event list; failures
 retain the last successful events and offer Retry. Resource and trace/span scope

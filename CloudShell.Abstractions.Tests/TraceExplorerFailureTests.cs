@@ -1,3 +1,8 @@
+using CloudShell.Abstractions.Authorization;
+using CloudShell.Abstractions.Shell;
+using CloudShell.Hosting.ResourceManager;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using System.Reflection;
 using CloudShell.Abstractions.ControlPlane;
 using CloudShell.Abstractions.Observability;
@@ -125,6 +130,90 @@ public sealed class TraceExplorerFailureTests
         Set(explorer, "ResourcesById", new Dictionary<string, Resource> { [api.Id] = api });
         update.Invoke(explorer, null);
         Assert.Equal(api.Id, Assert.Single(Assert.IsAssignableFrom<IReadOnlyList<Resource>>(Get(explorer, "TraceResources"))).Id);
+    }
+
+    [Fact]
+    public async Task ReapplyingQueryAndChangingPresentationKeepInspectedSpan()
+    {
+        using var explorer = Create(new RecordingTraceManager());
+        await ApplyParameters(explorer);
+        var spans = new TraceSpan[] { new("trace", "span", null, "Request", "api", "API", "Server", "Ok", DateTimeOffset.UtcNow, TimeSpan.FromMilliseconds(20)) };
+        Set(explorer, "RecentSpans", spans);
+        Set(explorer, "SelectedSpanId", "span");
+        Set(explorer, "HasLoadedSpans", true);
+        Set(explorer, "ResourcesLoaded", true);
+        Set(explorer, "LoadError", "Existing retry feedback");
+        await ApplyParameters(explorer);
+        explorer.ShowResourceDetails = false;
+        await ApplyParameters(explorer);
+        Assert.Same(spans, Get(explorer, "RecentSpans"));
+        Assert.Equal("span", Get(explorer, "SelectedSpanId"));
+        Assert.Equal(true, Get(explorer, "HasLoadedSpans"));
+        Assert.Equal(true, Get(explorer, "ResourcesLoaded"));
+        Assert.Equal("Existing retry feedback", Get(explorer, "LoadError"));
+    }
+
+    [Theory]
+    [InlineData("ResourceId")]
+    [InlineData("ScopeResourceId")]
+    [InlineData("TraceId")]
+    [InlineData("Inline")]
+    public async Task ChangedQueryClearsPreviousSpansAndSelection(string parameter)
+    {
+        using var explorer = Create(new RecordingTraceManager());
+        await ApplyParameters(explorer);
+        Set(explorer, "RecentSpans", new TraceSpan[] { new("trace", "span", null, "Request", "api", "API", "Server", "Ok", DateTimeOffset.UtcNow, TimeSpan.FromMilliseconds(20)) });
+        Set(explorer, "SelectedSpanId", "span");
+        Set(explorer, "HasLoadedSpans", true);
+        Set(explorer, "ResourcesLoaded", true);
+        Set(explorer, "LoadError", "Old failure");
+        typeof(TraceExplorer).GetProperty(parameter)!.SetValue(explorer, parameter == "Inline" ? true : "other");
+        await ApplyParameters(explorer);
+        Assert.Empty(Assert.IsAssignableFrom<IReadOnlyList<TraceSpan>>(Get(explorer, "RecentSpans")));
+        Assert.Null(Get(explorer, "SelectedSpanId"));
+        Assert.Equal(false, Get(explorer, "HasLoadedSpans"));
+        Assert.Equal(false, Get(explorer, "ResourcesLoaded"));
+        Assert.Null(Get(explorer, "LoadError"));
+    }
+
+    private static Task ApplyParameters(TraceExplorer explorer) => (Task)typeof(TraceExplorer)
+        .GetMethod("OnParametersSetAsync", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(explorer, null)!;
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LateInventoryDoesNotPublishAfterSelectionChangeOrDisposal(bool dispose)
+    {
+        using var services = new ServiceCollection().AddOptions().BuildServiceProvider();
+        using var explorer = Create(new RecordingTraceManager());
+        var pending = new TaskCompletionSource<IReadOnlyList<Resource>>();
+        Set(explorer, "DisplaySettings", new ResourceManagerDisplaySettings(
+            services.GetRequiredService<IOptionsMonitor<ResourceManagerUiOptions>>(),
+            Proxy<ICloudShellAuthorizationService>(() => true),
+            Proxy<ICloudShellUserSettingsProvider>(() => Task.FromResult<CloudShellUserSetting?>(null))));
+        Set(explorer, "ResourceManager", Proxy<IResourceManager>(() => pending.Task));
+        Set(explorer, "ResourcesLoaded", false);
+        var original = Get(explorer, "TraceResources");
+        var loading = (Task)typeof(TraceExplorer).GetMethod("LoadResourcesAsync", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(explorer, [0])!;
+        if (dispose) explorer.Dispose();
+        else typeof(TraceExplorer).GetField("SelectionVersion", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(explorer, 1);
+        pending.SetResult([]);
+        await loading;
+        Assert.Same(original, Get(explorer, "TraceResources"));
+        Assert.Equal(false, Get(explorer, "ResourcesLoaded"));
+    }
+
+    private static T Proxy<T>(Func<object?> action) where T : class
+    {
+        var proxy = DispatchProxy.Create<T, CallbackProxy>();
+        ((CallbackProxy)(object)proxy).Action = action;
+        return proxy;
+    }
+
+    public class CallbackProxy : DispatchProxy
+    {
+        public Func<object?> Action = null!;
+        protected override object? Invoke(MethodInfo? method, object?[]? args) => Action();
     }
 
     private static TraceExplorer Create(ITraceManager manager)
