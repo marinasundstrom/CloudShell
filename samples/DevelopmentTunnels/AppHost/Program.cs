@@ -8,6 +8,7 @@ app.DefineResources(resources =>
 {
     var website = resources.AddDotnetProject("website", websiteProject)
         .UseLaunchSettings(false)
+        .WithHotReload(false)
         .WithArguments("--urls http://localhost:5281")
         .WithHttpEndpoint(host: "localhost", port: 5281)
         .WithAutoStart(false);
@@ -17,6 +18,7 @@ app.DefineResources(resources =>
     var exposure = network.ExposeEndpoint(website, "http");
     resources.AddDotnetProject("consumer", websiteProject)
         .UseLaunchSettings(false)
+        .WithHotReload(false)
         .WithArguments("--urls http://localhost:5282")
         .WithHttpEndpoint(host: "localhost", port: 5282)
         .WithEndpointReference(exposure, "remote-website")

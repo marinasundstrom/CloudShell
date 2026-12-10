@@ -74,6 +74,9 @@ prefers the standard HTTPS hostname URL and excludes the traffic inspector.
 CLI stdout/stderr are drained but never forwarded into resource logs or
 exceptions. Only the expected HTTPS `*.devtunnels.ms` forwarding URL for the
 requested port is accepted. Secrets and tokens are not resource attributes.
+Both the older `Hosting port ... at ...` output and the newer separate
+`Connect via browser: ...` line are supported. The latter must contain the
+requested port in its hostname; inspector addresses are never selected.
 
 The adapter observes process liveness, not authoritative relay connection health.
 A live CLI process reconnecting after a network interruption may still have its
@@ -337,3 +340,35 @@ that provider explicitly. A future ngrok integration must register its runtime
 and provider-owned creation options; it must not be routed to Microsoft's CLI.
 Non-C# SDK helpers still author the compatible separate-provider/network form;
 standalone tunnel convenience helpers for those SDKs remain follow-up work.
+
+## Live sample verification
+
+The dedicated [DevelopmentTunnels sample](../../samples/DevelopmentTunnels/README.md)
+is the repeatable manual check for provider forwarding and endpoint presentation.
+On 2026-12-10, testing against Microsoft CLI `1.0.2214+1f0bfebb14` verified:
+
+- Export and template apply, website startup, and explicit tunnel reconciliation.
+- Restricted access: an unauthenticated HTTPS request received a sign-in redirect
+  (302); a request with a connect token received 200 and the website's exact hello
+  response. The token was held only in memory, never saved in a resource or log.
+- The observed HTTPS URL appeared alongside the local address in the expanded
+  resource list and website dashboard, with hyperlinks and copy actions, in light
+  and dark mode.
+- Removing the mapping stopped the owned CLI session, withdrew the public URL
+  from the API and refreshed resource list, and left the local website running.
+
+This verifies traffic through the real relay from the execution machine. It does
+not cover a separate device/network, interactive browser sign-in, reserved URL
+attachment, or tunneling CloudShell's own authenticated UI. Those remain explicit
+manual checks; they are not implied by the unit tests.
+
+The sample uses a target dependency so operation resolution includes the website
+when reconciling its mapping. Hand-authored templates must likewise include the
+target in `dependsOn`, as with other virtual-network mappings.
+
+During this run, macOS filesystem watcher registration stalled application and
+test-host startup. Running the isolated host with
+`DOTNET_USE_POLLING_FILE_WATCHER=1` avoided that local issue. This is a diagnostic
+workaround, not a tunnel requirement. Wait for the local hello response before
+testing forwarding; a running process or observed tunnel URL alone does not
+prove that the HTTP application is ready.

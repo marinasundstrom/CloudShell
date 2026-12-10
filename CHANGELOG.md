@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Live-tested the DevelopmentTunnels sample and fixed standalone tunnel target dependencies and URL detection for Microsoft CLI 1.0.2214. Verified restricted forwarding, list/dashboard links in both themes, and mapping-removal cleanup; added a repeatable sample walkthrough and documented verification limits.
+
 - Development tunnel creation now produces one provider-backed network resource, using shared virtual-network reconciliation and endpoint projection. Existing two-resource templates remain supported.
 
 - Resource lists and dashboard endpoint widgets show all observed addresses, including active development tunnels, with exposure labels, hyperlinks, and copy actions.

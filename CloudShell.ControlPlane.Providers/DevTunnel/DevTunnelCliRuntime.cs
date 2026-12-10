@@ -164,6 +164,17 @@ public sealed class DevTunnelCliRuntime(DevTunnelRuntimeOptions options) : IEndp
 
     public static Uri? ParsePublicAddress(string line, int targetPort)
     {
+        const string browserPrefix = "Connect via browser: ";
+        if (line.StartsWith(browserPrefix, StringComparison.Ordinal))
+        {
+            var candidate = line[browserPrefix.Length..].Trim();
+            if (!Uri.TryCreate(candidate, UriKind.Absolute, out var address) ||
+                !address.IsDefaultPort ||
+                !address.Host.Split('.')[0].EndsWith($"-{targetPort.ToString(CultureInfo.InvariantCulture)}", StringComparison.Ordinal))
+                return null;
+            // Reuse the same forwarding-address validation for the newer multiline CLI format.
+            return ParsePublicAddress($"Hosting port {targetPort} at {candidate}", targetPort);
+        }
         var match = Regex.Match(line, @"^Hosting port (\d+) at (.+)$",
             RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
         if (!match.Success || !int.TryParse(match.Groups[1].Value, out var port) || port != targetPort)

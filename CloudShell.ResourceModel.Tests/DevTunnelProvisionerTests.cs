@@ -63,6 +63,8 @@ public sealed class DevTunnelProvisionerTests
         var services = new ServiceCollection();
         services.AddInMemoryResourceModelGraph();
         services.AddJavaScriptAppResourceType();
+        var runtime = new FakeRuntime();
+        services.AddSingleton<IEndpointTunnelRuntime>(runtime);
         services.AddCloudShellControlPlane().UseDevTunnels();
         services.AddResourceModelGraphServices();
         services.AddResourceModelGraphProcedureProvider("resource-model", "Resource model");
@@ -81,6 +83,13 @@ public sealed class DevTunnelProvisionerTests
         Assert.Equal(CloudShell.Abstractions.ResourceManager.ResourceClass.Network, projected.ResourceClass);
         Assert.Equal(exposure.MappingId, Assert.Single(projected.ResourceEndpointMappings).Id);
         Assert.Contains(projected.ResourceActions, action => action.Id == "reconcileEndpointMappings");
+        var resolution = await container.GetRequiredService<ResourceModelGraphResourceResolver>()
+            .ResolveOperationAsync(tunnel.EffectiveResourceId, VirtualNetworkResourceTypeProvider.Operations.ReconcileEndpointMappings);
+        Assert.False(resolution.HasErrors);
+        var operation = Assert.IsAssignableFrom<IResourceOperationExecutorProjection>(resolution.Operation);
+        var execution = await operation.ExecuteAsync();
+        Assert.DoesNotContain(execution.Diagnostics, diagnostic => diagnostic.Severity == ResourceDefinitionDiagnosticSeverity.Error);
+        Assert.Equal(1, runtime.Starts);
     }
 
     [Fact]

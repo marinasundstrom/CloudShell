@@ -4,6 +4,19 @@ namespace CloudShell.ResourceModel.Tests;
 
 public sealed class DevTunnelRuntimeTests
 {
+    [Theory]
+    [InlineData("Connect via browser: https://abc-5000.eun1.devtunnels.ms", true)]
+    [InlineData("Connect via browser: https://abc-5001.eun1.devtunnels.ms", false)]
+    [InlineData("Connect via browser: https://abc-5000.eun1.devtunnels.ms:5000", false)]
+    [InlineData("Connect via browser: https://abc-5000.evil.example", false)]
+    [InlineData("Connect via browser: https://abc-5000-inspect.eun1.devtunnels.ms", false)]
+    [InlineData("Connect via browser: https://abc-5000.eun1.devtunnels.ms/?token=secret", false)]
+    [InlineData("Inspect network activity: https://abc-5000-inspect.eun1.devtunnels.ms", false)]
+    public void ParsesCurrentCliBrowserAddressOnlyForRequestedPort(string line, bool valid)
+    {
+        Assert.Equal(valid, DevTunnelCliRuntime.ParsePublicAddress(line, 5000) is not null);
+    }
+
     [Fact]
     public void ParsesOnlyExpectedForwardingOrigin()
     {

@@ -12,6 +12,9 @@ public sealed class DevTunnelResourceDefinitionBuilder(string name, string provi
         ArgumentException.ThrowIfNullOrWhiteSpace(endpointName);
         if (string.Equals(resourceId, EffectiveResourceId, StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("A tunnel must target another resource.", nameof(resourceId));
+        if (!Dependencies.Any(reference => reference.TryGetDependsOnResourceId(out var dependencyId) &&
+            string.Equals(dependencyId, resourceId, StringComparison.OrdinalIgnoreCase)))
+            DependsOn(resourceId);
         var network = ResourceReference.ReferenceResourceId(EffectiveResourceId, ResourceTypeId);
         SetObjectAttribute(VirtualNetworkResourceTypeProvider.Attributes.Endpoints,
             new[] { new NetworkingEndpointValue("public", "https", Exposure: "Public") });
