@@ -305,6 +305,12 @@ staleness context instead of clearing readings or failing the whole view. Resour
 selection changes discard the previous snapshot and ignore late responses from the
 previous selection.
 
+Container revision history distinguishes recorded deployment state from observed
+replica resources. Replica presence alone does not establish an active deployment;
+only explicit Running states contribute to the running count. Missing revision IDs
+and provisioning actors remain unrecorded. Initial loads and failed history reads
+show local loading/retry feedback rather than a misleading empty history.
+
 Event Broker Streams shows projected protocol names and mapped endpoint links;
 it does not infer event formats or capabilities from protocol names. Retained
 stream counters use culture-aware digit grouping. Tables wrap long names and

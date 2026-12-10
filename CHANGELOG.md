@@ -10,6 +10,13 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+### 2026-12-10 — Accurate container revision presentation
+
+- Distinguish observed replica resources from recorded active revisions; count only explicit Running states and show missing revision/provisioning information as unrecorded.
+- Prevent empty revision identifiers from selecting an unrelated failed deployment as current.
+- Add local loading and retry states, preserve completed snapshots, and ignore obsolete loads when selection changes or the pane is disposed.
+- Five component tests cover initial loading, failed history, empty history, mixed replica states, and empty revision identifiers.
+
 ### 2026-12-10 — Keyboard access to provider table columns
 
 - Make shared ResourceTable scroll regions named and keyboard-focusable, with a visible focus outline, so narrow-screen users can reveal off-screen columns with arrow keys.
