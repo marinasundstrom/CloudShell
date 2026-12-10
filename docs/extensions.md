@@ -71,7 +71,7 @@ the shell and should contain the summary directly. Inline metric grids wrap and
 avoid extra surfaces inside widgets. RabbitMQ and SQL Server widgets and container
 application monitoring demonstrate these patterns.
 
-Application environment, storage, and container deployment panes keep load failures
+Application configuration, environment, storage, and container deployment panes keep load failures
 local, offer retry,
 and retain their last successful snapshots during a failed refresh. Deployment
 also preserves the same-resource form draft. Editing is disabled until current

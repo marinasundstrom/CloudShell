@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Shared application resource properties now handle loading and dependency lookup
+  failures locally, retain successful details during refresh failures, and use
+  the non-shifting panel refresh indicator. Four component tests verify initial
+  loading, safe retry, dependency links, snapshot retention, and selection races.
 - `ResourcePanel.IsRefreshing` adds a Fluent progress strip and accessible busy
   state without shifting retained content. Deployment, revisions, monitoring,
   storage, and environment panes use it instead of inserting loading content

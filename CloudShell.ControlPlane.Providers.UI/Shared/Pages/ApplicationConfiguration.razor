@@ -1,14 +1,37 @@
+@implements IDisposable
 @using System.Text.Json
 @inject IResourceManager ResourceManager
 
-@if (Resource is null)
+@if ((!HasSnapshot && IsLoading) || LoadError is not null)
+{
+    <ResourcePanel Embedded="true" Title="Resource properties">
+        <Actions>
+            <FluentButton IconStart="@(new Icons.Regular.Size20.ArrowSync())" Disabled="@IsLoading" OnClick="LoadAsync">Retry</FluentButton>
+        </Actions>
+        <ChildContent>
+            @if (IsLoading)
+            {
+                <div role="status">Loading resource properties…</div>
+            }
+            else
+            {
+                <p role="alert">@LoadError @(HasSnapshot ? "Showing the last available configuration information." : null)</p>
+            }
+        </ChildContent>
+    </ResourcePanel>
+}
+
+@if (!HasSnapshot && (IsLoading || LoadError is not null))
+{
+}
+else if (Resource is null)
 {
     <EmptyState Title="Configuration is unavailable"
                 Message="The resource may have been removed or is no longer visible." />
 }
 else
 {
-    <ResourcePanel Embedded="true" Title="Resource properties">
+    <ResourcePanel Embedded="true" Title="Resource properties" IsRefreshing="@IsLoading">
         <ResourceDetails>
             <dt>Name</dt>
             <dd>@Resource.Name</dd>
@@ -114,14 +137,48 @@ else
         PythonAppResourceTypeProvider.Attributes.ServiceDiscoveryName.ToString()
     ];
 
-    protected override async Task OnParametersSetAsync()
+    private bool IsLoading;
+    private bool HasSnapshot;
+    private bool IsDisposed;
+    private string? LoadError;
+    private string? DisplayedResourceId;
+    private int LoadVersion;
+
+    public void Dispose() => IsDisposed = true;
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
     {
-        Resource = string.IsNullOrWhiteSpace(ResourceId)
-            ? null
-            : await ResourceManager.GetResourceAsync(ResourceId);
-        DependencyRows = Resource is null
-            ? []
-            : await CreateDependencyRowsAsync(Resource);
+        var resourceId = ResourceId;
+        if (IsDisposed || (IsLoading && DisplayedResourceId == resourceId)) return;
+        var version = ++LoadVersion;
+        if (DisplayedResourceId != resourceId)
+        {
+            Resource = null;
+            DependencyRows = [];
+            HasSnapshot = false;
+            DisplayedResourceId = resourceId;
+        }
+        IsLoading = true;
+        LoadError = null;
+        try
+        {
+            var resource = string.IsNullOrWhiteSpace(resourceId) ? null : await ResourceManager.GetResourceAsync(resourceId);
+            var resolvedRows = resource is null ? [] : await CreateDependencyRowsAsync(resource);
+            if (IsDisposed || version != LoadVersion) return;
+            Resource = resource;
+            DependencyRows = resolvedRows;
+            HasSnapshot = true;
+        }
+        catch (Exception)
+        {
+            if (!IsDisposed && version == LoadVersion)
+                LoadError = "Unable to load resource properties. Try again.";
+        }
+        finally
+        {
+            if (!IsDisposed && version == LoadVersion) IsLoading = false;
+        }
     }
 
     private string GetEnvironmentSummary()
