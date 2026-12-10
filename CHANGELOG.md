@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Application storage now distinguishes loading and failed reads from missing or
+  unconfigured storage, offers local retry, retains the last successful snapshot
+  after refresh failure, and ignores responses for old resource selections.
+  Four targeted component tests cover these states and recovery.
 - Shared resource details now stack labels above values in narrow containers,
   improving long image references and identifiers on phones while preserving
   two-column desktop layouts. Verified populated deployment panels at 390px in

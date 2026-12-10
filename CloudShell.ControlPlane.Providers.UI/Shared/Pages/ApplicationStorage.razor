@@ -1,7 +1,30 @@
+@implements IDisposable
 @inject IResourceManager ResourceManager
 @inject IResourceOrchestrationCatalog OrchestrationCatalog
 
-@if (Application is null)
+@if (IsLoading || LoadError is not null)
+{
+    <ResourcePanel Title="Storage">
+        <Actions>
+            <FluentButton IconStart="@(new Icons.Regular.Size20.ArrowSync())" Disabled="@IsLoading" OnClick="RefreshAsync">Retry</FluentButton>
+        </Actions>
+        <ChildContent>
+            @if (IsLoading)
+            {
+                <div role="status">Loading storage…</div>
+            }
+            else
+            {
+                <p role="alert">@LoadError @(HasSnapshot ? "Showing the last available storage information." : null)</p>
+            }
+        </ChildContent>
+    </ResourcePanel>
+}
+
+@if (!HasSnapshot && (IsLoading || LoadError is not null))
+{
+}
+else if (Application is null)
 {
     <EmptyState Title="Storage is unavailable"
                 Message="The resource may have been removed or is no longer visible." />
@@ -84,55 +107,63 @@ else
     private IReadOnlyList<Resource> VolumeDependencies { get; set; } = [];
     private bool IsLoading { get; set; }
 
+    private bool HasSnapshot;
+    private bool IsDisposed;
+    private string? LoadError;
+    private string? DisplayedResourceId;
+    private int LoadVersion;
+
+    public void Dispose() => IsDisposed = true;
     protected override Task OnParametersSetAsync() => RefreshAsync();
 
     private async Task RefreshAsync()
     {
-        if (IsLoading)
+        var resourceId = ResourceId;
+        if (IsDisposed || (IsLoading && DisplayedResourceId == resourceId)) return;
+        var version = ++LoadVersion;
+        if (DisplayedResourceId != resourceId)
         {
-            return;
+            Application = null;
+            StorageMounts = [];
+            VolumeDependencies = [];
+            ResourcesById = new Dictionary<string, Resource>(StringComparer.OrdinalIgnoreCase);
+            HasSnapshot = false;
+            DisplayedResourceId = resourceId;
         }
-
         IsLoading = true;
+        LoadError = null;
         try
         {
-            Application = string.IsNullOrWhiteSpace(ResourceId)
-                ? null
-                : await ResourceManager.GetResourceAsync(ResourceId);
-            if (Application is null ||
-                !BuiltInProviderResourceUiTypes.IsApplicationResource(Application.EffectiveTypeId))
-            {
-                StorageMounts = [];
-                VolumeDependencies = [];
-                ResourcesById = new Dictionary<string, Resource>(StringComparer.OrdinalIgnoreCase);
-                return;
-            }
-
-            var resources = await ResourceManager.ListResourcesAsync();
-            ResourcesById = resources.ToDictionary(
-                resource => resource.Id,
-                StringComparer.OrdinalIgnoreCase);
-
-            var orchestration = await OrchestrationCatalog.GetSnapshotAsync();
-            var volumeMounts = orchestration.Workloads.TryGetValue(Application.Id, out var workload)
-                ? workload.WorkloadVolumeMounts
-                    .OrderBy(mount => mount.NormalizedTargetPath, StringComparer.OrdinalIgnoreCase)
-                    .ToArray()
+            var application = string.IsNullOrWhiteSpace(resourceId) ? null : await ResourceManager.GetResourceAsync(resourceId);
+            var supported = application is not null && BuiltInProviderResourceUiTypes.IsApplicationResource(application.EffectiveTypeId);
+            var resources = supported ? await ResourceManager.ListResourcesAsync() : [];
+            var resourcesById = resources.ToDictionary(resource => resource.Id, StringComparer.OrdinalIgnoreCase);
+            var orchestration = supported ? await OrchestrationCatalog.GetSnapshotAsync() : ResourceOrchestrationCatalogSnapshot.Empty;
+            var volumeMounts = application is not null && orchestration.Workloads.TryGetValue(application.Id, out var workload)
+                ? workload.WorkloadVolumeMounts.OrderBy(mount => mount.NormalizedTargetPath, StringComparer.OrdinalIgnoreCase).ToArray()
                 : [];
-
-            VolumeDependencies = Application.DependsOn
-                .Select(dependency => ResourcesById.GetValueOrDefault(dependency))
+            var dependencies = supported ? application!.DependsOn
+                .Select(dependency => resourcesById.GetValueOrDefault(dependency))
                 .Where(resource => resource is not null)
                 .Cast<Resource>()
                 .Where(BuiltInProviderResourceUiTypes.IsVolumeResource)
                 .OrderBy(resource => ResourceDisplayLabels.GetQualifiedLabel(resource), StringComparer.OrdinalIgnoreCase)
-                .ToArray();
-
-            StorageMounts = CreateStorageMountRows(volumeMounts, VolumeDependencies);
+                .ToArray() : [];
+            if (IsDisposed || version != LoadVersion) return;
+            Application = application;
+            ResourcesById = resourcesById;
+            VolumeDependencies = dependencies;
+            StorageMounts = CreateStorageMountRows(volumeMounts, dependencies);
+            HasSnapshot = true;
+        }
+        catch (Exception)
+        {
+            if (!IsDisposed && version == LoadVersion)
+                LoadError = "Unable to load storage information. Try again.";
         }
         finally
         {
-            IsLoading = false;
+            if (!IsDisposed && version == LoadVersion) IsLoading = false;
         }
     }
 
