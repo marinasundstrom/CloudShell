@@ -284,13 +284,18 @@ investigation signals, while provider-owned resource monitoring belongs under
 Management.
 
 The generated Access Control tab appears under Management for every resource.
-When the current resource has no identity binding, the tab tells the user to
-set up an identity in the Identity tab before assigning access permissions.
-When the resource has an identity, the tab groups grants by the target resource
-being granted access, and lets users search target resources before assigning
-or revoking grant intent. CloudShell records the desired grant; applying or
-reconciling that grant against external identity systems remains the
-responsibility of the selected identity provider.
+It lists inbound grants grouped by principal and lets users search available
+principals before assigning permission to the current resource. The target
+resource does not need its own identity to receive a grant. CloudShell records
+the desired grant; applying or reconciling it against external systems remains
+the responsibility of the selected provider.
+
+The tab shows local loading feedback while fetching its initial snapshot. It
+retains the last complete resource, principal, grant, and effectiveness snapshot
+during refresh, with a local error and Retry action if a read fails. Assign and
+revoke actions are disabled while loading or after a failed read until a fresh
+snapshot is available. Repeated pending refreshes are coalesced, and responses
+for a previous resource or disposed view cannot replace the current snapshot.
 
 Use the constants instead of hard-coded string literals when registering tabs,
 building links, or contributing sections:

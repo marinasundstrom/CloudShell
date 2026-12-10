@@ -1,3 +1,4 @@
+@implements IDisposable
 @using CloudShell.Abstractions.Authorization
 @using CloudShell.Abstractions.ControlPlane
 @using CloudShell.Abstractions.ResourceManager
@@ -9,19 +10,37 @@
 @inject IStringLocalizer<SharedResource> L
 @inject ILogger<GeneratedResourceAccessControl> Logger
 
-    <div class="generated-resource-view">
+    <div class="generated-resource-view" style="position: relative" aria-busy="@(IsLoading ? "true" : null)">
         @if (!string.IsNullOrWhiteSpace(ProcedureMessage))
         {
             <ProcedureMessage Message="@ProcedureMessage" />
         }
 
-    @if (Resource is null)
+    @if (LoadError is not null)
+    {
+        <ProcedureMessage Message="@LoadError" Severity="ResourceSignalSeverity.Error" Role="alert" />
+        <FluentButton IconStart="@(new Icons.Regular.Size20.ArrowSync())" OnClick="LoadAsync" Disabled="@IsLoading">@L["Retry"]</FluentButton>
+    }
+    @if (IsLoading && Resource is null)
+    {
+        <ResourcePanel Title="@L["Access control"].Value" IsRefreshing="true">
+            <p role="status">@L["Loading access control…"]</p>
+        </ResourcePanel>
+    }
+    else if (Resource is null && LoadError is null)
     {
         <EmptyState Title="@L["Resource not found"].Value"
                     Message="@L["The resource may have been removed or is no longer visible."].Value" />
     }
-    else
+    else if (Resource is not null)
     {
+        @if (IsLoading)
+        {
+            <div role="status" aria-label="@L["Refreshing access control…"].Value"
+                 style="position: absolute; inset: 0 0 auto; height: 3px; overflow: hidden; pointer-events: none">
+                <FluentProgress aria-hidden="true" />
+            </div>
+        }
         <GeneratedResourceViewLayout ResourceType="ResourceType"
                                      ResourceId="@ResourceId"
                                      Resource="Resource"
@@ -140,7 +159,7 @@
 
             <GeneratedRowActions>
                 <FluentButton Appearance="Appearance.Accent"
-                              Disabled="@(GrantingPermission || IsReadOnly)"
+                              Disabled="@(GrantingPermission || IsReadOnly || IsLoading || LoadError is not null)"
                               OnClick="GrantPermission">
                     @GetGrantButtonLabel()
                 </FluentButton>
@@ -198,7 +217,7 @@
                                     }
                                 </span>
                                 <FluentButton Appearance="Appearance.Neutral"
-                                              Disabled="@(IsReadOnly || IsRevokingPermission(group.Principal, permission))"
+                                              Disabled="@(IsReadOnly || IsLoading || LoadError is not null || IsRevokingPermission(group.Principal, permission))"
                                               OnClick="() => RevokePermission(group.Principal, permission)">
                                     @GetRevokeButtonLabel(group.Principal, permission)
                                 </FluentButton>
@@ -219,30 +238,90 @@
                 .Where(option => option.IsAvailableFor(Resource))
                 .ToArray();
 
+    private bool IsLoading;
+    private bool IsDisposed;
+    private int LoadVersion;
+    private string? LoadingResourceId;
+    private string? LoadedResourceId;
+    private string? LoadError;
+
+    public void Dispose() => IsDisposed = true;
+
     protected override async Task OnParametersSetAsync()
     {
+        if (LoadedResourceId != ResourceId)
+        {
+            Resource = null;
+            SelectedPrincipal = null;
+            SelectedPermission = CustomPermission = string.Empty;
+            ProcedureMessage = null;
+            LoadedResourceId = ResourceId;
+        }
         await LoadAsync();
     }
 
     private async Task LoadAsync()
     {
-        Resource = string.IsNullOrWhiteSpace(ResourceId)
-            ? null
-            : await ResourceManager.GetResourceAsync(ResourceId);
-        if (Resource is null)
+        var resourceId = ResourceId;
+        if (IsDisposed || (IsLoading && LoadingResourceId == resourceId)) return;
+        var version = ++LoadVersion;
+        LoadingResourceId = resourceId;
+        IsLoading = true;
+        LoadError = null;
+        try
         {
-            PrincipalOptions = [];
-            InboundGrants = [];
-            GrantStatuses = new Dictionary<string, ResourcePermissionGrantStatus>(StringComparer.OrdinalIgnoreCase);
-            GrantGroups = [];
-            ResourcesById = new Dictionary<string, Resource>(StringComparer.OrdinalIgnoreCase);
-            SelectedPrincipal = null;
+            await LoadSnapshotAsync(resourceId, version);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            if (IsCurrentLoad(resourceId, version))
+                LoadError = L["Access control could not be loaded. Retry to refresh the principals and permissions."].Value;
+            Logger.LogWarning(exception, "Access-control snapshot failed for {ResourceId}", resourceId);
+        }
+        finally
+        {
+            if (IsCurrentLoad(resourceId, version)) IsLoading = false;
+        }
+    }
+
+    private bool IsCurrentLoad(string resourceId, int version) =>
+        !IsDisposed && version == LoadVersion && resourceId == ResourceId;
+
+    private async Task LoadSnapshotAsync(string resourceId, int version)
+    {
+        var resource = string.IsNullOrWhiteSpace(resourceId)
+            ? null
+            : await ResourceManager.GetResourceAsync(resourceId);
+        if (!IsCurrentLoad(resourceId, version)) return;
+        if (resource is not null)
+        {
+            var resources = await ResourceManager.ListResourcesAsync();
+            var principals = await ResourceManager.QueryResourcePrincipalsAsync();
+            var grants = await ResourceManager.ListResourcePermissionGrantsAsync(
+                new ResourcePermissionGrantQuery(TargetResourceId: resource.Id));
+            var statuses = await ResourceManager.ListResourcePermissionGrantStatusesAsync(
+                new ResourcePermissionGrantQuery(TargetResourceId: resource.Id));
+            if (!IsCurrentLoad(resourceId, version)) return;
+            Resource = resource;
+            ApplySnapshot(resources, principals, grants, statuses);
             return;
         }
+        Resource = null;
+        PrincipalOptions = [];
+        InboundGrants = [];
+        GrantStatuses = new Dictionary<string, ResourcePermissionGrantStatus>(StringComparer.OrdinalIgnoreCase);
+        GrantGroups = [];
+        ResourcesById = new Dictionary<string, Resource>(StringComparer.OrdinalIgnoreCase);
+        SelectedPrincipal = null;
+    }
 
-        var resources = await ResourceManager.ListResourcesAsync();
-        ResourcesById = ResourceCollectionProjection.ToDictionaryById(resources.Append(Resource));
-        var principals = await ResourceManager.QueryResourcePrincipalsAsync();
+    private void ApplySnapshot(
+        IReadOnlyList<Resource> resources,
+        IReadOnlyList<ResourcePrincipal> principals,
+        IReadOnlyList<ResourcePermissionGrant> grants,
+        IReadOnlyList<ResourcePermissionGrantStatus> statuses)
+    {
+        ResourcesById = ResourceCollectionProjection.ToDictionaryById(resources.Append(Resource!));
         PrincipalOptions = principals
             .Where(principal => !IsCurrentResourceIdentity(principal.Reference))
             .Select(principal =>
@@ -266,10 +345,8 @@
             SelectedPrincipal = null;
         }
 
-        InboundGrants = await ResourceManager.ListResourcePermissionGrantsAsync(
-            new ResourcePermissionGrantQuery(TargetResourceId: Resource.Id));
-        GrantStatuses = (await ResourceManager.ListResourcePermissionGrantStatusesAsync(
-                new ResourcePermissionGrantQuery(TargetResourceId: Resource.Id)))
+        InboundGrants = grants;
+        GrantStatuses = statuses
             .ToDictionary(
                 status => GetPermissionKey(status.Grant.Principal, status.Grant.Permission),
                 StringComparer.OrdinalIgnoreCase);
@@ -297,7 +374,7 @@
 
     private async Task GrantPermission()
     {
-        if (GrantingPermission || Resource is null)
+        if (GrantingPermission || Resource is null || IsLoading || LoadError is not null)
         {
             return;
         }
@@ -348,7 +425,7 @@
 
     private async Task RevokePermission(ResourcePrincipalReference principal, string permission)
     {
-        if (Resource is null)
+        if (Resource is null || IsLoading || LoadError is not null)
         {
             return;
         }
