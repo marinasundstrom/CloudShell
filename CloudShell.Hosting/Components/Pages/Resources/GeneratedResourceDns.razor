@@ -279,10 +279,12 @@
     }
 
     private RenderFragment ResourceLink(Resource resource) =>
-        @<ResourcePillLink Label="@GetResourceLabel(resource)"
-                           Href="@BuildResourceRoute(resource.Id)"
-                           Resource="@resource"
-                           Metadata="@resource.EffectiveTypeId" />;
+        @<FluentAnchor Appearance="Appearance.Hypertext"
+                       Href="@BuildResourceRoute(resource.Id)"
+                       IconStart="@(new Icons.Regular.Size20.ArrowRight())"
+                       aria-label="@L["Open name mapping {0}", GetResourceLabel(resource)].Value">
+            @L["Open name mapping"]
+        </FluentAnchor>;
 
     private Resource? FindRelatedResource(string resourceId)
     {

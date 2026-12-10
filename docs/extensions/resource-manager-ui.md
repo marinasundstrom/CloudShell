@@ -288,7 +288,9 @@ resources. Initial loading and retry feedback stay local; refreshes retain the
 last complete resource, mappings, and related-resource snapshot. Overlapping
 polls coalesce, and late responses cannot replace another resource's view or
 update a disposed view. Add name mapping is disabled during loading and after a
-read failure until a successful retry provides current networking state.
+read failure until a successful retry provides current networking state. Mapping
+cards distinguish the mapped endpoint link from a compact **Open name mapping**
+link to the resource, avoiding a full-width resource pill within each card.
 
 The shared Recovery view uses an embedded resource panel and responsive details.
 Initial loading, refresh progress, and retryable failures stay within the panel.
