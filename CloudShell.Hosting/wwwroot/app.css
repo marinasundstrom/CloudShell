@@ -889,9 +889,7 @@ h3 {
     font-weight: 600;
 }
 
-.resource-troubleshooting-details>p,
-.resource-troubleshooting-details>.detail-list,
-.resource-troubleshooting-details>.generated-list {
+.resource-troubleshooting-details > :not(summary) {
     margin: 0 .65rem .65rem;
 }
 

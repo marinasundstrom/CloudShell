@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Polished resource Configuration details: startup dependencies use inline hyperlinks, and expanded troubleshooting sections retain consistent inner spacing with shared detail components. Verified populated views at phone and desktop widths in light and dark themes.
+
 - Endpoint exposure actions load tunnel and load-balancer availability independently,
   keep DNS available during slow or failed lookups, and offer scoped retries.
   Failed balancer discovery no longer invents a fallback route action. In-flight

@@ -70,8 +70,8 @@ else
                         }
                         else
                         {
-                            <FluentAnchor Href="@ResourceManagerRoutes.ResourceDetails(dependency.ResourceId)">
-                                @dependency.Label
+                            <FluentAnchor Appearance="Appearance.Hypertext" Href="@ResourceManagerRoutes.ResourceDetails(dependency.ResourceId)">
+                                <span>@dependency.Label</span>
                             </FluentAnchor>
                         }
                     }
