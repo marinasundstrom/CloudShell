@@ -296,7 +296,8 @@ The shared Activity view uses the embedded panel header and local refresh progre
 Initial loading and read failures are distinct from an empty event list; failures
 retain the last successful events and offer Retry. Resource and trace/span scope
 changes invalidate pending reads. Filter inputs remain drafts until Apply, so
-parent-page polling and manual Refresh use only the applied filters.
+parent-page polling and manual Refresh use only the applied filters. Text fields
+update the draft on input and all filter controls expose accessible names.
 
 The shared Monitoring view uses the embedded panel header, responsive details,
 and local refresh progress. Loading, unavailable snapshots, empty metrics, and
