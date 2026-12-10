@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Configuration values and vault editors now present save and validation failures as accessible error alerts, distinct from success messages and removal warnings.
+
 - Vault certificate generation now identifies malformed subject names with actionable subject-format guidance instead of reporting a host cryptography failure; existing drafts remain intact.
 
 - Certificate generation now prepares material before updating the editor and marks unsaved changes only on success. Failed generation preserves existing draft values and prior dirty state. Thirty-seven targeted vault and navigation checks pass.

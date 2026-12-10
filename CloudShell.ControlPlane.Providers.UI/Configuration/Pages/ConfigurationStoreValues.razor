@@ -50,7 +50,7 @@ else
             <ChildContent>
                 @if (!string.IsNullOrWhiteSpace(ErrorMessage))
                 {
-                    <ProcedureMessage Message="@ErrorMessage" />
+                    <ProcedureMessage Message="@ErrorMessage" Severity="ResourceSignalSeverity.Error" Role="alert" />
                 }
                 @if (Saved)
                 {

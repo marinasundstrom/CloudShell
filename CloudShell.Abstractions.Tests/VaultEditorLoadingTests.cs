@@ -75,13 +75,16 @@ public sealed class VaultEditorLoadingTests
         var capture = new Capture { FailSave = true };
         await Render(capture, async renderer =>
         {
-            await renderer.RenderComponentAsync(panel, Parameters());
+            var rendered = await renderer.RenderComponentAsync(panel, Parameters());
             var entries = (System.Collections.IList)capture.Get(panel == typeof(CapturedSecrets) ? "Secrets" : "Certificates")!;
             var entry = entries[0]!;
             entry.GetType().GetProperty("Name")!.SetValue(entry, "test-artifact");
             entry.GetType().GetProperty("Value")!.SetValue(entry, "test-draft-content");
             capture.Component!.GetType().BaseType!.GetMethod("ClearSaved", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(capture.Component, null);
             await capture.Call("SaveAsync");
+            await capture.Component!.SetParametersAsync(Parameters());
+            Assert.Contains("class=\"procedure-message error\" role=\"alert\"", rendered.ToHtmlString());
+            Assert.DoesNotContain("private details", rendered.ToHtmlString());
             Assert.Equal(false, capture.Get("Saved"));
             Assert.True((bool)capture.Field("Dirty")!);
             Assert.Contains("changes are still available", (string)capture.Get("ErrorMessage")!);

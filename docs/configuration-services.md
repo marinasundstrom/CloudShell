@@ -459,3 +459,7 @@ marks the draft changed without persisting it automatically.
 The certificate editor validates the distinguished subject name before generation,
 so malformed subjects receive field-specific guidance (`CN=localhost`) instead of
 a host cryptography failure message. The draft remains unchanged on validation failure.
+
+Configuration values, secrets, and certificate editors present validation and save
+failures using the shared error message surface with an alert role. Successful saves
+remain status messages, distinct from failures and pending-removal warnings.
