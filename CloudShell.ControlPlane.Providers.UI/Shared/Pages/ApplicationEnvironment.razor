@@ -1,7 +1,30 @@
+@implements IDisposable
 @using System.Text.Json
 @inject IResourceManager ResourceManager
 
-@if (Resource is null)
+@if (IsLoading || LoadError is not null)
+{
+    <ResourcePanel Embedded="true" Title="Environment variables">
+        <Actions>
+            <FluentButton IconStart="@(new Icons.Regular.Size20.ArrowSync())" Disabled="@IsLoading" OnClick="LoadAsync">Retry</FluentButton>
+        </Actions>
+        <ChildContent>
+            @if (IsLoading)
+            {
+                <div role="status">Loading environment variables…</div>
+            }
+            else
+            {
+                <p role="alert">@LoadError @(HasSnapshot ? "Showing the last available environment information." : null)</p>
+            }
+        </ChildContent>
+    </ResourcePanel>
+}
+
+@if (!HasSnapshot && (IsLoading || LoadError is not null))
+{
+}
+else if (Resource is null)
 {
     <EmptyState Title="Environment is unavailable"
                 Message="The resource may have been removed or is no longer visible." />
@@ -63,17 +86,49 @@ else
         EnvironmentVariablesCapabilityProvider.AttributeId.ToString()
     ];
 
-    protected override async Task OnParametersSetAsync()
+    private bool IsLoading;
+    private bool HasSnapshot;
+    private bool IsDisposed;
+    private string? LoadError;
+    private string? DisplayedResourceId;
+    private int LoadVersion;
+
+    public void Dispose() => IsDisposed = true;
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
     {
-        Resource = string.IsNullOrWhiteSpace(ResourceId)
-            ? null
-            : await ResourceManager.GetResourceAsync(ResourceId);
-        var rows = Resource is null
-            ? []
-            : GetEnvironmentRows(Resource);
-        EnvironmentRows = rows.Count == 0
-            ? rows
-            : await ResolveReferenceRowsAsync(rows);
+        var resourceId = ResourceId;
+        if (IsDisposed || (IsLoading && DisplayedResourceId == resourceId)) return;
+        var version = ++LoadVersion;
+        if (DisplayedResourceId != resourceId)
+        {
+            Resource = null;
+            EnvironmentRows = [];
+            HasSnapshot = false;
+            DisplayedResourceId = resourceId;
+        }
+        IsLoading = true;
+        LoadError = null;
+        try
+        {
+            var resource = string.IsNullOrWhiteSpace(resourceId) ? null : await ResourceManager.GetResourceAsync(resourceId);
+            var rows = resource is null ? [] : GetEnvironmentRows(resource);
+            var resolvedRows = rows.Count == 0 ? rows : await ResolveReferenceRowsAsync(rows);
+            if (IsDisposed || version != LoadVersion) return;
+            Resource = resource;
+            EnvironmentRows = resolvedRows;
+            HasSnapshot = true;
+        }
+        catch (Exception)
+        {
+            if (!IsDisposed && version == LoadVersion)
+                LoadError = "Unable to load environment variables. Try again.";
+        }
+        finally
+        {
+            if (!IsDisposed && version == LoadVersion) IsLoading = false;
+        }
     }
 
     private string GetEnvironmentSummary() =>

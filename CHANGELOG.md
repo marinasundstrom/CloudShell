@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Application environment views now show local loading and retry states, preserve
+  their last successful variable/reference snapshot after failed refreshes, and
+  reject stale responses after resource navigation. Four component tests verify
+  recovery, reference links, sensitive-value redaction, and selection races.
 - Application storage now distinguishes loading and failed reads from missing or
   unconfigured storage, offers local retry, retains the last successful snapshot
   after refresh failure, and ignores responses for old resource selections.
