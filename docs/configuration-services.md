@@ -431,3 +431,10 @@ Configuration services support resource group templates. Export includes
 setting values because Configuration Store settings are not secret material.
 Secrets should be stored in Secrets Vault resources. Import creates a new
 configuration service and generates a fresh access token.
+
+Vault Secrets and Certificates panes use explicit loading and local retry states.
+Editors are enabled only after their complete snapshot loads. If a save succeeds
+but the subsequent reload fails, the pane confirms that changes were saved and
+offers Retry to reload without submitting the update again. Editing stays disabled
+until reload succeeds; failed saves retain the draft instead. Responses for a
+previous resource selection or a disposed pane are ignored.
