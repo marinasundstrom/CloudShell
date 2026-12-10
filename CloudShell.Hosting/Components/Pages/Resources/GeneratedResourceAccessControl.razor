@@ -117,6 +117,7 @@
             <label for="access-control-principal-search">@L["Principal"]</label>
             <FluentAutocomplete TOption="PrincipalOption"
                                 Id="access-control-principal-search"
+                                AriaLabel="@L["Search principals"].Value"
                                 AutoComplete="off"
                                 MaximumSelectedOptions="1"
                                 MaximumOptionsSearch="12"
@@ -141,7 +142,7 @@
             }
 
             <label for="access-control-permission">@L["Permission"]</label>
-            <FluentSelect TOption="string" Id="access-control-permission" @bind-Value="SelectedPermission">
+            <FluentSelect TOption="string" Id="access-control-permission" aria-label="@L["Permission"].Value" @bind-Value="SelectedPermission">
                 <FluentOption TOption="string" Value="">@L["Select a permission"]</FluentOption>
                 @foreach (var option in AvailablePermissionOptions)
                 {
@@ -153,6 +154,7 @@
             {
                 <label for="access-control-custom-permission">@L["Custom permission"]</label>
                 <FluentTextField Id="access-control-custom-permission"
+                                 AriaLabel="@L["Custom permission"].Value"
                                  @bind-Value="CustomPermission"
                                  Placeholder="Provider.Namespace/resources/action" />
             }

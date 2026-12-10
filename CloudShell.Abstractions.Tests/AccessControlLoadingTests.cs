@@ -33,6 +33,8 @@ public sealed class AccessControlLoadingTests
             state.Read = () => Task.CompletedTask;
             await state.Component!.SetParametersAsync(Parameters());
             Assert.Contains("Assigned principals", rendered.ToHtmlString());
+            Assert.Contains("aria-label=\"Permission\"", rendered.ToHtmlString());
+            Assert.Contains("aria-label=\"Search principals\"", rendered.ToHtmlString());
             Assert.DoesNotContain("could not be loaded", rendered.ToHtmlString());
         });
     }

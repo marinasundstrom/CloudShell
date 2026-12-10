@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Access Control inputs now expose explicit localized accessible names, including the permission selector and custom permission field.
+
 - Access Control now presents assigned principals as compact resource references with Fluent hyperlinks and separate identity metadata, replacing multi-line pills while retaining keyboard navigation and narrow-screen wrapping.
 
 - The shared Access Control view now loads locally, retains its last complete snapshot during refresh failures, offers Retry, and prevents access mutations until data is current. Pending polls coalesce and stale resource responses are ignored.
