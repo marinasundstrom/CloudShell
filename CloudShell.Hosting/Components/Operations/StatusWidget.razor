@@ -10,12 +10,26 @@
 }
 else
 {
-    <div class="status-counts">
-        <div><strong>@Context.Resources.Count</strong><span>@L["Resources"]</span></div>
-        @foreach (var group in Context.Resources.GroupBy(r => r.State).OrderBy(g => g.Key))
-        { <div><strong>@group.Count()</strong><span>@(group.Key?.ToString() ?? L["No lifecycle"].Value)</span></div> }
-    </div>
-    <p>@L["Lifecycle state is separate from health. Open a resource to investigate."]</p>
+    @if (Context.IsLoading)
+    {
+        <PanelLoadingIndicator Label="@L[Context.Resources.Count == 0 ? "Loading resource inventory…" : "Refreshing resource inventory…"].Value" />
+    }
+    @if (Context.Error is not null)
+    {
+        <p role="alert">@L["Resource inventory could not be refreshed. Use Refresh to try again."]</p>
+        @if (Context.Resources.Count > 0) { <p>@L["Showing the last available inventory."]</p> }
+    }
+    @if (Context.Resources.Count > 0 || !Context.IsLoading && Context.Error is null)
+    {
+        <SummaryMetricGrid Inline="true" AriaLabel="@L["Resource lifecycle summary"].Value">
+            <SummaryMetricCard Compact="true" Title="@L["Resources"].Value" Value="@Context.Resources.Count" />
+            @foreach (var group in Context.Resources.GroupBy(r => r.State).OrderBy(g => g.Key))
+            {
+                <SummaryMetricCard Compact="true" Title="@L[group.Key?.ToString() ?? "No lifecycle"].Value" Value="@group.Count()" />
+            }
+        </SummaryMetricGrid>
+        <p>@L["Lifecycle state is separate from health. Open a resource to investigate."]</p>
+    }
 }
 @code {
     [CascadingParameter] public OperationsWorkspaceContext Context { get; set; } = default!;

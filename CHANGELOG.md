@@ -10,6 +10,12 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+### 2026-12-10 — Consistent system lifecycle totals
+
+- Use shared inline summary metrics for system resource totals and lifecycle counts, retaining a distinct No lifecycle category.
+- Show loading/error feedback instead of a misleading zero when inventory is unavailable; retain existing counts with a stale-inventory notice on refresh failure.
+- Add rendering coverage for unavailable, empty, retained, and mixed lifecycle inventories. Live visual verification of the updated summary remains pending.
+
 ### 2026-12-10 — Verify recent trace previews end to end
 
 - Live-checked eight ingested synthetic spans on a stopped resource at 1600px and 390px in both themes, including long names, older dates, internal keyboard scrolling, and direct navigation to the exact trace details.

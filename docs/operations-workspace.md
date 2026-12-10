@@ -67,7 +67,10 @@ form fields with an apply handler prompts before leaving with unsaved changes.
 ## Dashboards
 
 Status widgets identify lifecycle and health separately, and use readable
-management labels. Resource type labels in dashboard status, relationship
+management labels. System totals use the shared inline metric summary pattern.
+Loading or failed inventory without a snapshot does not appear as a zero total;
+retained counts remain visible during refresh, with a stale-inventory notice if
+refresh fails. Resource type labels in dashboard status, relationship
 tooltips, inventory, and resource icons use the registered type display name,
 falling back to the resource kind when no display name is available.
 
