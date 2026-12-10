@@ -298,7 +298,12 @@ on narrow screens. These layouts use the shared light/dark surface tokens.
 Replica monitoring keeps lifecycle and collection status separate, labels received
 and sent traffic, and explicitly describes aggregate values as collected readings
 only. Missing readings remain unavailable rather than being presented as zero; the
-running count includes only replicas whose lifecycle state is Running.
+running count includes only replicas whose lifecycle state is Running. Container monitoring
+shows a local loading state during the initial lookup and retains the last complete
+snapshot while refreshing. A failed refresh displays a generic retry message with
+staleness context instead of clearing readings or failing the whole view. Resource
+selection changes discard the previous snapshot and ignore late responses from the
+previous selection.
 
 Event Broker Streams shows projected protocol names and mapped endpoint links;
 it does not infer event formats or capabilities from protocol names. Retained

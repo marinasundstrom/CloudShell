@@ -10,6 +10,12 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+### 2026-12-10 — Keep container monitoring stable during refresh
+
+- Container monitoring now displays initial loading and local retry states instead of briefly claiming the resource is unavailable or allowing provider failures to escape the pane.
+- Preserve the last complete set of readings during refresh and failed refresh, with explicit staleness feedback. Ignore late responses after resource navigation.
+- Added component tests for pending lookups, generic failure messages, retained snapshots, and selection races.
+
 ### 2026-12-10 — Verify lifecycle summary presentation
 
 - Live-reviewed loaded, refreshing, empty, loading, unavailable, and retained-snapshot status widgets in light/dark mode at desktop width, and checked responsive count wrapping at phone width using a temporary component fixture.

@@ -4,7 +4,25 @@
 @inject IResourceManager ResourceManager
 @inject IResourceMonitoringManager MonitoringManager
 
-@if (Application is null)
+@if (Application is null && (IsLoading || Error is not null))
+{
+    <ResourcePanel Title="Monitoring">
+        <Actions>
+            <FluentButton IconStart="@(new Icons.Regular.Size20.ArrowSync())" Disabled="@IsLoading" OnClick="RefreshAsync">Retry</FluentButton>
+        </Actions>
+        <ChildContent>
+            @if (IsLoading)
+            {
+                <div role="status">Loading monitoring…</div>
+            }
+            else
+            {
+                <p role="alert">@Error</p>
+            }
+        </ChildContent>
+    </ResourcePanel>
+}
+else if (Application is null)
 {
     <EmptyState Title="Monitoring is unavailable"
                 Message="The resource may have been removed or is no longer visible." />
@@ -19,7 +37,7 @@ else
     <ResourcePanel Title="Monitoring" Description="@GetStatusText()">
         <Actions>
             <FluentCheckbox @bind-Value="AutoRefresh">Auto-refresh</FluentCheckbox>
-            @if (!AutoRefresh)
+            @if (!AutoRefresh || Error is not null)
             {
                 <FluentButton Appearance="Appearance.Neutral" IconStart="@(new Icons.Regular.Size20.ArrowSync())"
                               Disabled="@IsLoading" OnClick="RefreshAsync">
@@ -28,6 +46,14 @@ else
             }
         </Actions>
         <ChildContent>
+            @if (IsLoading)
+            {
+                <div role="status">Refreshing monitoring…</div>
+            }
+            @if (Error is not null)
+            {
+                <p role="alert">@Error Showing the last available readings.</p>
+            }
             <ResourceDetails>
                 <dt>Mode</dt>
                 <dd>@(IsReplicaModeEnabled(Application) ? "Replicated" : "Single instance")</dd>
@@ -195,6 +221,10 @@ else
     private IReadOnlyList<Resource> Replicas { get; set; } = [];
     private IReadOnlyList<ReplicaMonitoringRow> Rows { get; set; } = [];
     private System.Threading.Timer? RefreshTimer { get; set; }
+    private string? Error { get; set; }
+    private string? LoadingResourceId;
+    private string? DisplayedResourceId;
+    private int LoadVersion;
     private bool IsLoading { get; set; }
     private bool IsDisposed { get; set; }
     private bool AutoRefresh { get; set; } = true;
@@ -232,53 +262,69 @@ else
 
     private async Task RefreshAsync()
     {
-        if (string.IsNullOrWhiteSpace(ResourceId) || IsLoading || IsDisposed)
-        {
-            return;
-        }
+        var resourceId = ResourceId;
+        if (IsDisposed || (IsLoading && LoadingResourceId == resourceId)) return;
 
-        IsLoading = true;
-        try
+        var version = ++LoadVersion;
+        LoadingResourceId = resourceId;
+        if (DisplayedResourceId != resourceId)
         {
-            Application = await ResourceManager.GetResourceAsync(ResourceId);
+            Application = null;
             ApplicationSnapshot = null;
             Replicas = [];
             Rows = [];
-
-            if (Application is null ||
-                !BuiltInProviderResourceUiTypes.IsContainerApplication(Application.EffectiveTypeId))
-            {
-                return;
-            }
-
-            if (!IsReplicaModeEnabled(Application))
-            {
-                ApplicationSnapshot = await MonitoringManager.GetResourceMonitoringAsync(Application.Id);
-                return;
-            }
-
-            Replicas = (await ResourceManager.ListResourceChildrenAsync(Application.Id))
-                .Where(IsReplicaResource)
-                .OrderBy(GetReplicaOrdinal)
-                .ThenBy(ResourceDisplayLabels.GetQualifiedLabel, StringComparer.OrdinalIgnoreCase)
-                .ToArray();
-
+            DisplayedResourceId = resourceId;
+        }
+        Error = null;
+        IsLoading = true;
+        await InvokeAsync(StateHasChanged);
+        try
+        {
+            var application = string.IsNullOrWhiteSpace(resourceId)
+                ? null
+                : await ResourceManager.GetResourceAsync(resourceId);
+            ResourceMonitoringSnapshot? applicationSnapshot = null;
+            IReadOnlyList<Resource> replicas = [];
             var rows = new List<ReplicaMonitoringRow>();
-            foreach (var replica in Replicas)
+            if (application is not null && BuiltInProviderResourceUiTypes.IsContainerApplication(application.EffectiveTypeId))
             {
-                var snapshot = replica.HasCapability(ResourceCapabilityIds.Monitoring)
-                    ? await MonitoringManager.GetResourceMonitoringAsync(replica.Id)
-                    : null;
-                rows.Add(new ReplicaMonitoringRow(replica, snapshot));
+                if (!IsReplicaModeEnabled(application))
+                {
+                    applicationSnapshot = await MonitoringManager.GetResourceMonitoringAsync(application.Id);
+                }
+                else
+                {
+                    replicas = (await ResourceManager.ListResourceChildrenAsync(application.Id))
+                        .Where(IsReplicaResource)
+                        .OrderBy(GetReplicaOrdinal)
+                        .ThenBy(ResourceDisplayLabels.GetQualifiedLabel, StringComparer.OrdinalIgnoreCase)
+                        .ToArray();
+                    foreach (var replica in replicas)
+                    {
+                        var snapshot = replica.HasCapability(ResourceCapabilityIds.Monitoring)
+                            ? await MonitoringManager.GetResourceMonitoringAsync(replica.Id)
+                            : null;
+                        rows.Add(new ReplicaMonitoringRow(replica, snapshot));
+                    }
+                }
             }
 
+            if (IsDisposed || version != LoadVersion) return;
+            Application = application;
+            ApplicationSnapshot = applicationSnapshot;
+            Replicas = replicas;
             Rows = rows;
+        }
+        catch (Exception)
+        {
+            if (!IsDisposed && version == LoadVersion)
+                Error = "Unable to load monitoring. Try again.";
         }
         finally
         {
-            IsLoading = false;
-            if (!IsDisposed)
+            if (!IsDisposed && version == LoadVersion)
             {
+                IsLoading = false;
                 await InvokeAsync(StateHasChanged);
             }
         }
