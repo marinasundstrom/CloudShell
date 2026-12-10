@@ -287,7 +287,8 @@ The generated Access Control tab appears under Management for every resource.
 Principal search, permission selection, and custom permission inputs expose
 explicit localized accessible names alongside their visible labels.
 Assigned principals use the shared resource-reference item with a navigational
-link, icon, and identity metadata rather than a multi-line pill.
+link, icon, and identity metadata rather than a multi-line pill. The Identity
+tab uses the same compact reference pattern for resources its identity can access.
 It lists inbound grants grouped by principal and lets users search available
 principals before assigning permission to the current resource. The target
 resource does not need its own identity to receive a grant. CloudShell records

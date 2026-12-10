@@ -203,12 +203,7 @@
             <div class="generated-list">
                 @foreach (var grant in OutboundPermissionGrants)
                 {
-                    var title = L["Can access"].Value;
-                    <GeneratedListItem Title="@title"
-                                       IconName="permissions"
-                                       Metadata="@grant.Permission">
-                        <SummaryContent>@ResourceLink(grant.TargetResourceId)</SummaryContent>
-                    </GeneratedListItem>
+                    @ResourceLink(grant)
                 }
             </div>
         }
@@ -415,14 +410,20 @@
         return RelatedResources.GetValueOrDefault(resourceId);
     }
 
-    private RenderFragment ResourceLink(string resourceId)
+    private RenderFragment ResourceLink(ResourcePermissionGrant grant)
     {
+        var resourceId = grant.TargetResourceId;
         var resource = FindRelatedResource(resourceId);
         var label = ResourceDisplayLabels.GetLabel(resource, resourceId);
-        return @<ResourcePillLink Label="@label"
-                                  Href="@BuildResourceRoute(resourceId)"
-                                  Resource="@resource"
-                                  Metadata="@resource?.EffectiveTypeId" />;
+        return @<ResourceReferenceListItem Resource="@resource"
+                                           Class="identity-resource-reference"
+                                           Summary="@L["Can access"].Value"
+                                           Metadata="@grant.Permission"
+                                           SecondaryMetadata="@resource?.EffectiveTypeId">
+            <TitleContent>
+                <FluentAnchor Appearance="Appearance.Hypertext" Href="@BuildResourceRoute(resourceId)"><span>@label</span></FluentAnchor>
+            </TitleContent>
+        </ResourceReferenceListItem>;
     }
 
     private string GetProvisionIdentityButtonLabel() =>
