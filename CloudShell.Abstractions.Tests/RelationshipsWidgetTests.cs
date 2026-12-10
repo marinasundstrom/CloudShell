@@ -17,11 +17,54 @@ public sealed class RelationshipsWidgetTests
     [Fact]
     public async Task SelectedResourceIsHighlightedAndBothDependenciesAreInTheOtherColumn()
     {
-        Resource Create(string id) => new(id, id, "Application", "Test", "local", ResourceState.Stopped,
-            [], "1", DateTimeOffset.UnixEpoch, []);
         var selected = Create("selected") with { DependsOn = ["first", "second"] };
         var context = new OperationsWorkspaceContext([selected, Create("first"), Create("second")], selected,
             selected.Id, false, null, null, resource => resource.Name);
+        var html = await RenderAsync(context);
+        Assert.Contains("resource-graph-node selected", html);
+        Assert.Contains("x=\"306\" y=\"24\"", html);
+        Assert.Contains("x=\"306\" y=\"128\"", html);
+        Assert.Contains("Scrollable resource relationships", html);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LargeNeighborhoodReportsPreviewLimit(bool system)
+    {
+        var peers = Enumerable.Range(1, 25).Select(i => Create($"peer-{i:00}")).ToArray();
+        var selected = Create("selected") with { DependsOn = peers.Select(r => r.Id).ToArray() };
+        var context = new OperationsWorkspaceContext([selected, .. peers], system ? null : selected,
+            system ? null : selected.Id, system, null, null, resource => resource.Name);
+        var html = await RenderAsync(context);
+        Assert.Contains("Showing 24 of 26 resources", html);
+        Assert.Contains("Open full graph", html);
+        Assert.DoesNotContain("href=\"/resources/peer-25\"", html);
+        Assert.Equal(24, System.Text.RegularExpressions.Regex.Matches(html, "<g class=\"resource-graph-node").Count);
+    }
+
+    [Fact]
+    public async Task NeighborhoodMatchesReferencesWithoutCaseSensitivity()
+    {
+        var selected = Create("selected") with { DependsOn = ["DEPENDENCY"], ParentResourceId = "PARENT", OwnerResourceId = "OWNER" };
+        var context = new OperationsWorkspaceContext([selected, Create("dependency"), Create("parent"), Create("owner"),
+            Create("dependent") with { DependsOn = ["SELECTED"] },
+            Create("child") with { ParentResourceId = "SELECTED" },
+            Create("owned") with { OwnerResourceId = "SELECTED" }, Create("unrelated")],
+            selected, "SELECTED", false, null, null, resource => resource.Name);
+        var html = await RenderAsync(context);
+        foreach (var name in new[] { "dependency", "parent", "owner", "dependent", "child", "owned" })
+            Assert.Contains($"href=\"/resources/{name}\"", html);
+        Assert.DoesNotContain("unrelated", html);
+        Assert.DoesNotContain("Showing 24", html);
+        Assert.Contains("resource-graph-node selected", html);
+    }
+
+    private static Resource Create(string id) => new(id, id, "Application", "Test", "local", ResourceState.Stopped,
+        [], "1", DateTimeOffset.UnixEpoch, []);
+
+    private static async Task<string> RenderAsync(OperationsWorkspaceContext context)
+    {
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddLocalization();
@@ -30,7 +73,7 @@ public sealed class RelationshipsWidgetTests
         services.AddSingleton<IJSRuntime, PrerenderJsRuntime>();
         await using var provider = services.BuildServiceProvider();
         await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
-        var html = await renderer.Dispatcher.InvokeAsync(async () =>
+        return await renderer.Dispatcher.InvokeAsync(async () =>
         {
             var rendered = await renderer.RenderComponentAsync<CascadingValue<OperationsWorkspaceContext>>(ParameterView.FromDictionary(
                 new Dictionary<string, object?>
@@ -40,10 +83,6 @@ public sealed class RelationshipsWidgetTests
                 }));
             return rendered.ToHtmlString();
         });
-        Assert.Contains("resource-graph-node selected", html);
-        Assert.Contains("x=\"306\" y=\"24\"", html);
-        Assert.Contains("x=\"306\" y=\"128\"", html);
-        Assert.Contains("Scrollable resource relationships", html);
     }
 
     private sealed class PrerenderJsRuntime : IJSRuntime

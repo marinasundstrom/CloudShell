@@ -1,15 +1,27 @@
 @inject IStringLocalizer<SharedResource> L
-@{ var nodes = Nodes; }
+@{ var neighborhood = Neighborhood; var nodes = neighborhood.Take(PreviewLimit).ToArray(); }
 <p class="graph-caption">@L["Declared relationships · lifecycle updates every 5 seconds"]</p>
-@if (nodes.Count > 0)
+@if (nodes.Length > 0)
 {
     <ResourceRelationshipDiagram Resources="nodes" GetLabel="Context.GetLabel" SelectedResourceId="@Context.ResourceId" />
 }
 <p class="graph-caption">@L["Solid: dependency · dashed: parent · dotted: owner. These are declared relationships, not observed traffic."]</p>
-@if (Context.Resources.Count > 24 && Context.IsSystem) { <p>@L["Showing the first 24 resources. Select a resource to inspect its neighborhood."]</p> }
-@if (nodes.Count == 0) { <p>@L["No visible relationships."]</p> }
+@if (neighborhood.Count > PreviewLimit)
+{
+    <p class="graph-caption">@L["Showing {0} of {1} resources. Open the full graph to explore all relationships.", nodes.Length, neighborhood.Count]</p>
+}
+@if (nodes.Length == 0) { <p>@L["No visible relationships."]</p> }
 <FluentAnchor Href="@ResourceManagerRoutes.ResourceGraph">@L["Open full graph"]</FluentAnchor>
 @code {
     [CascadingParameter] public OperationsWorkspaceContext Context { get; set; } = default!;
-    private IReadOnlyList<Resource> Nodes => (Context.Resource is not { } selected ? Context.Resources : Context.Resources.Where(r => r.Id == selected.Id || selected.DependsOn.Contains(r.Id) || r.DependsOn.Contains(selected.Id) || r.ParentResourceId == selected.Id || selected.ParentResourceId == r.Id || r.OwnerResourceId == selected.Id || selected.OwnerResourceId == r.Id)).OrderBy(r => r.Id == Context.ResourceId ? 0 : 1).ThenBy(r => r.Id, StringComparer.Ordinal).Take(24).ToArray();
+    private const int PreviewLimit = 24;
+    private static bool SameId(string? left, string? right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
+    private IReadOnlyList<Resource> Neighborhood => (Context.Resource is not { } selected ? Context.Resources : Context.Resources.Where(r =>
+        SameId(r.Id, selected.Id)
+        || selected.DependsOn.Contains(r.Id, StringComparer.OrdinalIgnoreCase)
+        || r.DependsOn.Contains(selected.Id, StringComparer.OrdinalIgnoreCase)
+        || SameId(r.ParentResourceId, selected.Id) || SameId(selected.ParentResourceId, r.Id)
+        || SameId(r.OwnerResourceId, selected.Id) || SameId(selected.OwnerResourceId, r.Id)))
+        .OrderBy(r => SameId(r.Id, Context.ResourceId) ? 0 : 1)
+        .ThenBy(r => r.Id, StringComparer.OrdinalIgnoreCase).ToArray();
 }

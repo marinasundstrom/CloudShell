@@ -10,6 +10,12 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+### 2026-12-10 — Relationship preview completeness
+
+- Resource and system dashboards now report the displayed/total resource count when their relationship preview exceeds 24 cards and direct users to the full graph.
+- Match dependency, parent, and owner references case-insensitively so valid neighbors are not silently omitted; keep the selected resource first.
+- Add rendering coverage for large resource/system previews and mixed-case relationship references.
+
 ### 2026-12-10 — Bounded dashboard relationship diagrams
 
 - Keep direct resource relationships visually separate: route connections through the gutter instead of behind unrelated cards, and correctly bind the selected resource in dashboard widgets.

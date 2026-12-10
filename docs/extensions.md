@@ -588,7 +588,11 @@ Dependency, parent, and owner edges retain distinct line styles. Connections rou
 between columns rather than behind unrelated cards. The region has a bounded
 height and supports keyboard scrolling; use the full resource graph for larger
 interactive exploration. The component renders supplied relationships and does
-not fetch resources or infer observed traffic.
+not fetch resources or infer observed traffic. The built-in Relationships widget
+shows up to 24 resources, keeps the selected resource first, and displays the
+visible/total count when the preview is truncated. Neighborhood membership matches
+resource IDs case-insensitively and only includes resources in the supplied,
+authorized inventory.
 
 ### Optional resource creation support
 
