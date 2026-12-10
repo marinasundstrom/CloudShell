@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Resource Health uses the shared panel header and refresh indicator, and turning off Auto-refresh now also stops reloads triggered by parent-page polling.
+
 - DNS mapping cards use compact Open name mapping links instead of full-width resource pills, distinguishing management navigation from mapped endpoint links.
 
 - DNS views now show local loading and retry feedback, preserve complete mapping snapshots during failed refreshes, and ignore stale responses when changing resources.

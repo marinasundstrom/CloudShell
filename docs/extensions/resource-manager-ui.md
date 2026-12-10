@@ -292,6 +292,12 @@ read failure until a successful retry provides current networking state. Mapping
 cards distinguish the mapped endpoint link from a compact **Open name mapping**
 link to the resource, avoiding a full-width resource pill within each card.
 
+The shared resource Health view uses the same embedded panel header, wrapping
+commands, and non-shifting refresh indicator as Recovery. Turning off
+Auto-refresh suppresses parent-page polling as well as the view's own timer;
+manual Refresh still runs health checks, and changing resources loads that
+resource's latest status. Existing results remain visible during refresh.
+
 The shared Recovery view uses an embedded resource panel and responsive details.
 Initial loading, refresh progress, and retryable failures stay within the panel.
 Refreshes retain the last complete resource/status snapshot; overlapping polls

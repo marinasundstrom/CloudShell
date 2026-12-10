@@ -41,6 +41,41 @@ public sealed class ResourceHealthLoadingTests
         Assert.False((bool)Get(view, "LoadFailed")!);
     }
 
+    [Fact]
+    public async Task PausedAutoRefreshIgnoresParentPollingButAllowsManualRefreshAndResourceChanges()
+    {
+        var reads = 0;
+        using var view = Create(id => { reads++; return Task.FromResult<Resource?>(Resource(id)); }, []);
+        Set(view, "ResourceId", "first");
+        await Load(view);
+        Set(view, "AutoRefresh", false);
+        await Load(view);
+        Assert.Equal(1, reads);
+        await (Task)view.GetType().GetMethod("RefreshHealthAsync", Flags)!.Invoke(view, null)!;
+        Assert.Equal(2, reads);
+        Set(view, "ResourceId", "second");
+        await Load(view);
+        Assert.Equal(3, reads);
+        Assert.Equal("second", ((Resource)Get(view, "Resource")!).Id);
+    }
+
+    [Fact]
+    public async Task PendingRefreshesCoalesceAndDisposalRejectsLateResults()
+    {
+        var pending = new TaskCompletionSource<Resource?>();
+        var reads = 0;
+        using var view = Create(_ => { reads++; return pending.Task; }, []);
+        Set(view, "ResourceId", "first");
+        var loading = Load(view);
+        await Load(view);
+        Assert.Equal(1, reads);
+        Assert.True((bool)Get(view, "IsLoading")!);
+        view.Dispose();
+        pending.SetResult(Resource("first"));
+        await loading;
+        Assert.Null(Get(view, "Resource"));
+    }
+
     private static GeneratedResourceHealth Create(Func<string, Task<Resource?>> lookup, List<string> ids)
     {
         var resources = DispatchProxy.Create<IResourceManager, ManagerProxy>();

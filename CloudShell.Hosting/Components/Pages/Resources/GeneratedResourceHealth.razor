@@ -50,7 +50,9 @@
                     {
                         _ = InvokeAsync(async () =>
                         {
-                            await LoadHealthAsync();
+                            var loading = LoadHealthAsync();
+                            if (!IsDisposed) StateHasChanged();
+                            await loading;
                             if (!IsDisposed) StateHasChanged();
                         });
                     }
@@ -60,7 +62,10 @@
         return Task.CompletedTask;
     }
 
-    protected override Task OnParametersSetAsync() => LoadHealthAsync();
+    protected override Task OnParametersSetAsync() =>
+        !AutoRefresh && string.Equals(LoadedResourceId, ResourceId, StringComparison.Ordinal)
+            ? Task.CompletedTask
+            : LoadHealthAsync();
 
     private Task LoadHealthAsync() => LoadHealthAsync(false);
 
@@ -130,9 +135,8 @@
     ];
 
     private RenderFragment RenderHealth() => @<text>
-        <ResourceActivityHeader Title="@L["Health"].Value"
-                                Subtitle="@GetStatusText()"
-                                ActionsClass="resource-monitoring-actions">
+        <ResourcePanel Title="@L["Health"].Value" Description="@GetStatusText()"
+                       Embedded="true" IsRefreshing="@IsLoading">
             <Actions>
                 <FluentCheckbox @bind-Value="AutoRefresh">
                     @L["Auto-refresh"]
@@ -141,7 +145,7 @@
                               Disabled="@(IsCheckingHealth || IsLoading)"
                               IconStart="@(new Icons.Regular.Size20.ArrowSync())"
                               OnClick="RefreshHealthAsync">
-                    @(IsCheckingHealth ? L["Checking"] : L["Refresh"])
+                    @L["Refresh"]
                 </FluentButton>
                 @if (ResourcePredefinedViewVisibility.HasRecoveryView(Resource))
                 {
@@ -160,8 +164,8 @@
                     </FluentAnchor>
                 }
             </Actions>
-        </ResourceActivityHeader>
-
+            <ChildContent>
+            <FluentStack Orientation="Orientation.Vertical" HorizontalAlignment="HorizontalAlignment.Stretch" VerticalGap="12">
         @if (LoadFailed)
         {
             <ResourceCallout Severity="ResourceSignalSeverity.Warning" Title="@L["Health checks could not be loaded"].Value">
@@ -216,6 +220,9 @@
             </FluentAccordion>
 
         }
+            </FluentStack>
+            </ChildContent>
+        </ResourcePanel>
     </text>;
 
     private string GetStatusText()
