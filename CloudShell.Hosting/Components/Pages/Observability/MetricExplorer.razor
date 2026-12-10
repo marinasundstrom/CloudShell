@@ -372,6 +372,7 @@ else if (ShowHeading)
     private string? LoadError { get; set; }
     private bool HasRendered;
     private int SelectionVersion;
+    private (string? ResourceId, string? ScopeResourceId)? LoadedSelection;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -394,6 +395,9 @@ else if (ShowHeading)
 
     protected override async Task OnParametersSetAsync()
     {
+        var selection = (ResourceId, ScopeResourceId);
+        if (LoadedSelection == selection) return;
+        LoadedSelection = selection;
         SelectionVersion++;
         RecentPoints = [];
         MonitoringSnapshotPoints = [];
@@ -403,10 +407,12 @@ else if (ShowHeading)
         if (HasRendered) await RefreshPointsAsync();
     }
 
-    private async Task LoadResourcesAsync()
+    private async Task LoadResourcesAsync(int version)
     {
-        DisplaySelection = await DisplaySettings.GetAsync();
+        var displaySelection = await DisplaySettings.GetAsync();
         var resources = ResourceCollectionProjection.DistinctById(await ResourceManager.ListResourcesAsync());
+        if (version != SelectionVersion || IsDisposed) return;
+        DisplaySelection = displaySelection;
         ResourcesById = ResourceCollectionProjection.ToDictionaryById(resources);
         MetricResources = resources
             .Where(resource => resource.EffectiveObservability.Metrics)
@@ -490,7 +496,7 @@ else if (ShowHeading)
         var version = SelectionVersion;
         try
         {
-            if (!ResourcesLoaded) await LoadResourcesAsync();
+            if (!ResourcesLoaded) await LoadResourcesAsync(version);
             if (version != SelectionVersion || IsDisposed) return;
             var selectionIssue = GetSelectionIssue(MetricResources);
             var selected = selectionIssue is null ? GetSelectedResource(MetricResources) : null;

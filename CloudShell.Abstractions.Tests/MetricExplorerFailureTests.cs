@@ -1,3 +1,7 @@
+using CloudShell.Abstractions.Authorization;
+using CloudShell.Abstractions.Shell;
+using CloudShell.Hosting.ResourceManager;
+using Microsoft.Extensions.DependencyInjection;
 using System.Reflection;
 using CloudShell.Abstractions.ControlPlane;
 using CloudShell.Abstractions.Observability;
@@ -85,6 +89,85 @@ public sealed class MetricExplorerFailureTests
         await (Task)typeof(MetricExplorer).GetMethod("OnParametersSetAsync", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(explorer, null)!;
         Assert.Equal(0, manager.Reads);
         Assert.Equal(false, Get(explorer, "HasLoadedPoints"));
+    }
+
+    [Fact]
+    public async Task ReapplyingSelectionAndChangingDisplayModePreserveResults()
+    {
+        using var explorer = Create(new RecordingMetricManager());
+        await ApplyParameters(explorer);
+        var points = new MetricPoint[] { new("requests", "api", "API", 20, DateTimeOffset.UtcNow) };
+        Set(explorer, "RecentPoints", points);
+        Set(explorer, "HasLoadedPoints", true);
+        Set(explorer, "ResourcesLoaded", true);
+        Set(explorer, "LoadError", "Existing retry feedback");
+        await ApplyParameters(explorer);
+        explorer.View = "graphs";
+        await ApplyParameters(explorer);
+        Assert.Same(points, Get(explorer, "RecentPoints"));
+        Assert.Equal(true, Get(explorer, "HasLoadedPoints"));
+        Assert.Equal(true, Get(explorer, "ResourcesLoaded"));
+        Assert.Equal("Existing retry feedback", Get(explorer, "LoadError"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ChangingResourceOrScopeClearsPreviousResults(bool resource)
+    {
+        using var explorer = Create(new RecordingMetricManager());
+        await ApplyParameters(explorer);
+        Set(explorer, "RecentPoints", new MetricPoint[] { new("requests", "api", "API", 20, DateTimeOffset.UtcNow) });
+        Set(explorer, "HasLoadedPoints", true);
+        Set(explorer, "ResourcesLoaded", true);
+        Set(explorer, "LoadError", "Old failure");
+        if (resource) explorer.ResourceId = "other";
+        else explorer.ScopeResourceId = "other-scope";
+        await ApplyParameters(explorer);
+        Assert.Empty(Assert.IsAssignableFrom<IReadOnlyList<MetricPoint>>(Get(explorer, "RecentPoints")));
+        Assert.Equal(false, Get(explorer, "HasLoadedPoints"));
+        Assert.Equal(false, Get(explorer, "ResourcesLoaded"));
+        Assert.Null(Get(explorer, "LoadError"));
+    }
+
+    private static Task ApplyParameters(MetricExplorer explorer) => (Task)typeof(MetricExplorer)
+        .GetMethod("OnParametersSetAsync", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(explorer, null)!;
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LateInventoryDoesNotPublishAfterSelectionChangeOrDisposal(bool dispose)
+    {
+        using var services = new ServiceCollection().AddOptions().BuildServiceProvider();
+        using var explorer = Create(new RecordingMetricManager());
+        var pending = new TaskCompletionSource<IReadOnlyList<Resource>>();
+        Set(explorer, "DisplaySettings", new ResourceManagerDisplaySettings(
+            services.GetRequiredService<IOptionsMonitor<ResourceManagerUiOptions>>(),
+            Proxy<ICloudShellAuthorizationService>(() => true),
+            Proxy<ICloudShellUserSettingsProvider>(() => Task.FromResult<CloudShellUserSetting?>(null))));
+        Set(explorer, "ResourceManager", Proxy<IResourceManager>(() => pending.Task));
+        Set(explorer, "ResourcesLoaded", false);
+        var original = Get(explorer, "MetricResources");
+        var loading = (Task)typeof(MetricExplorer).GetMethod("LoadResourcesAsync", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(explorer, [0])!;
+        if (dispose) explorer.Dispose();
+        else typeof(MetricExplorer).GetField("SelectionVersion", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(explorer, 1);
+        pending.SetResult([]);
+        await loading;
+        Assert.Same(original, Get(explorer, "MetricResources"));
+        Assert.Equal(false, Get(explorer, "ResourcesLoaded"));
+    }
+
+    private static T Proxy<T>(Func<object?> action) where T : class
+    {
+        var proxy = DispatchProxy.Create<T, CallbackProxy>();
+        ((CallbackProxy)(object)proxy).Action = action;
+        return proxy;
+    }
+
+    public class CallbackProxy : DispatchProxy
+    {
+        public Func<object?> Action = null!;
+        protected override object? Invoke(MethodInfo? method, object?[]? args) => Action();
     }
 
     private static MetricExplorer Create(IMetricManager manager)

@@ -308,6 +308,12 @@ resolves recorded display-name metadata per resource, so one provider's label
 cannot replace another resource's label for the same metric. Technical identifiers
 remain visible below friendly chart titles and in the detailed statistics.
 
+The telemetry Metrics explorer retains its successful results and retry feedback
+when parent parameters are reapplied or only the display mode changes. Changing
+the resource or telemetry scope clears the old selection's data before loading the
+new one. Inventory reads publish only while their selection remains current and
+the explorer is still mounted.
+
 The shared Activity view uses the embedded panel header and local refresh progress.
 Initial loading and read failures are distinct from an empty event list; failures
 retain the last successful events and offer Retry. Resource and trace/span scope
