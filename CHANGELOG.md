@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Recovery now uses the shared panel and responsive details layout, with local loading and Retry feedback, retained snapshots on refresh failure, and stale-response protection.
+
 - Resource graph header commands now align with the map by sharing its content width limit, including on large screens.
 
 - Identity panels now load locally, retain the previous snapshot on refresh failure, and offer Retry. Provisioning-status errors stay within their section, overlapping polls coalesce, and stale reads or commands cannot update another resource view.

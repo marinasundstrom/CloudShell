@@ -283,6 +283,13 @@ traces, and telemetry metrics belong under Telemetry because they are runtime
 investigation signals, while provider-owned resource monitoring belongs under
 Management.
 
+The shared Recovery view uses an embedded resource panel and responsive details.
+Initial loading, refresh progress, and retryable failures stay within the panel.
+Refreshes retain the last complete resource/status snapshot; overlapping polls
+coalesce and responses for another resource or a disposed view are ignored.
+Turning off Auto-refresh also suppresses reloads from parent-page polling; manual
+Refresh and selecting a different resource still load current data.
+
 The generated Access Control tab appears under Management for every resource.
 Principal search, permission selection, and custom permission inputs expose
 explicit localized accessible names alongside their visible labels.

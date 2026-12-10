@@ -1,5 +1,7 @@
 @using System.Globalization
+@using Microsoft.Extensions.Logging
 @implements IDisposable
+@inject ILogger<GeneratedResourceRecovery> Logger
 @inject IResourceManager ResourceManager
 @inject IResourceRecoveryManager RecoveryManager
 @inject IResourceOrchestrationSettings OrchestrationSettings
@@ -29,6 +31,10 @@
     private bool IsLoading { get; set; }
     private bool IsDisposed { get; set; }
     private bool AutoRefresh { get; set; } = true;
+    private long LoadVersion;
+    private string? SelectedResourceId;
+    private string? LoadingResourceId;
+    private string? LoadError;
 
     protected override void OnInitialized()
     {
@@ -45,32 +51,56 @@
             AutoRefreshInterval);
     }
 
-    protected override Task OnParametersSetAsync() => LoadRecoveryAsync();
+    protected override Task OnParametersSetAsync()
+    {
+        if (!string.Equals(SelectedResourceId, ResourceId, StringComparison.OrdinalIgnoreCase))
+        {
+            SelectedResourceId = ResourceId;
+            Resource = null;
+            Status = null;
+            LoadError = null;
+        }
+        else if (!AutoRefresh)
+        {
+            return Task.CompletedTask;
+        }
+        return LoadRecoveryAsync();
+    }
 
     private async Task LoadRecoveryAsync()
     {
-        if (string.IsNullOrWhiteSpace(ResourceId) || IsLoading || IsDisposed)
-        {
-            if (string.IsNullOrWhiteSpace(ResourceId))
-            {
-                Resource = null;
-                Status = null;
-            }
-
+        if (IsDisposed || (IsLoading && string.Equals(LoadingResourceId, ResourceId, StringComparison.OrdinalIgnoreCase)))
             return;
-        }
 
+        var resourceId = ResourceId;
+        var version = ++LoadVersion;
+        LoadingResourceId = resourceId;
         IsLoading = true;
+        LoadError = null;
+        await InvokeAsync(StateHasChanged);
         try
         {
-            Resource = await ResourceManager.GetResourceAsync(ResourceId);
-            Status = await RecoveryManager.GetResourceRecoveryStatusAsync(ResourceId);
+            var resource = string.IsNullOrWhiteSpace(resourceId) ? null : await ResourceManager.GetResourceAsync(resourceId);
+            var status = resource is null ? null : await RecoveryManager.GetResourceRecoveryStatusAsync(resourceId!);
+            if (!IsDisposed && version == LoadVersion)
+            {
+                Resource = resource;
+                Status = status;
+            }
+        }
+        catch (Exception exception)
+        {
+            if (!IsDisposed && version == LoadVersion)
+            {
+                Logger.LogWarning(exception, "Recovery status read failed for {ResourceId}", resourceId);
+                LoadError = L["Recovery status could not be loaded. Try again."].Value;
+            }
         }
         finally
         {
-            IsLoading = false;
-            if (!IsDisposed)
+            if (!IsDisposed && version == LoadVersion)
             {
+                IsLoading = false;
                 await InvokeAsync(StateHasChanged);
             }
         }
@@ -79,6 +109,7 @@
     public void Dispose()
     {
         IsDisposed = true;
+        LoadVersion++;
         RefreshTimer?.Dispose();
     }
 
@@ -88,9 +119,8 @@
     ];
 
     private RenderFragment RenderRecovery() => @<text>
-        <ResourceActivityHeader Title="@L["Recovery"].Value"
-                                Subtitle="@GetStatusText()"
-                                ActionsClass="resource-monitoring-actions">
+        <ResourcePanel Title="@L["Recovery"].Value" Description="@GetStatusText()"
+                       Embedded="true" IsRefreshing="@IsLoading">
             <Actions>
                 <FluentCheckbox @bind-Value="AutoRefresh">
                     @L["Auto-refresh"]
@@ -101,7 +131,7 @@
                                   Disabled="@IsLoading"
                                   IconStart="@(new Icons.Regular.Size20.ArrowSync())"
                                   OnClick="LoadRecoveryAsync">
-                        @(IsLoading ? L["Loading"] : L["Reload"])
+                        @L["Refresh"]
                     </FluentButton>
                 }
                 @if (Resource is not null && ResourcePredefinedViewVisibility.HasHealthView(Resource, ResourceType))
@@ -121,31 +151,40 @@
                     </FluentAnchor>
                 }
             </Actions>
-        </ResourceActivityHeader>
-
-        @if (Resource is null)
+            <ChildContent>
+        @if (LoadError is not null)
+        {
+            <ProcedureMessage Message="@LoadError" Severity="ResourceSignalSeverity.Error" Role="alert" />
+            <FluentButton IconStart="@(new Icons.Regular.Size20.ArrowSync())" Disabled="@IsLoading" OnClick="LoadRecoveryAsync">@L["Retry"]</FluentButton>
+        }
+        @if (IsLoading && Resource is null)
+        {
+            <p role="status">@L["Loading recovery status…"]</p>
+        }
+        else if (Resource is null && LoadError is null)
         {
             <EmptyState Title="@L["Resource unavailable"].Value"
                         Message="@L["The resource could not be loaded."].Value"
                         Compact="true" />
         }
-        else if (!ResourcePredefinedViewVisibility.HasRecoveryView(Resource))
+        else if (Resource is not null && !ResourcePredefinedViewVisibility.HasRecoveryView(Resource))
         {
             <ResourceCallout Severity="ResourceSignalSeverity.Warning"
                              Title="@L["Recovery unavailable"].Value">
                 <p>@L["This resource has no recovery policy configured and does not expose recovery operations."]</p>
             </ResourceCallout>
         }
-        else if (Status is null)
+        else if (Resource is not null && Status is null)
         {
             <EmptyState Title="@L["Recovery status unavailable"].Value"
                         Message="@L["No recovery status is available for this resource."]"
                         Compact="true" />
         }
-        else
+        else if (Resource is not null && Status is not null)
         {
             var policy = Status.Policy;
 
+            <FluentStack Orientation="Orientation.Vertical" HorizontalAlignment="HorizontalAlignment.Stretch" VerticalGap="12">
             <div class="resource-activity-groups" aria-label="@L["Recovery summary"]">
                 <span class="resource-activity-group">
                     <strong>@L["State"]</strong>
@@ -165,7 +204,7 @@
                 </span>
             </div>
 
-            <dl class="detail-list">
+            <ResourceDetails>
                 <dt>@L["Liveness signal"]</dt>
                 <dd>@FormatSignal(policy)</dd>
                 <dt>@L["Check interval"]</dt>
@@ -189,13 +228,16 @@
                     <dt>@L["Detail"]</dt>
                     <dd>@Status.LastDetail</dd>
                 }
-            </dl>
+            </ResourceDetails>
 
             <ResourceCallout Severity="ResourceSignalSeverity.Info"
                              Title="@L["Recovery uses liveness"].Value">
                 <p>@L["Recovery is evaluated from the configured liveness signal and uses the standard resource Restart lifecycle action when policy allows it."]</p>
             </ResourceCallout>
+            </FluentStack>
         }
+            </ChildContent>
+        </ResourcePanel>
     </text>;
 
     private string GetStatusText()
