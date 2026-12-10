@@ -228,7 +228,7 @@ public sealed class VaultEditorLoadingTests
             Assert.Equal(wasDirty, capture.Field("Dirty"));
             Assert.Equal("existing-draft-content", entry.GetType().GetProperty("Value")!.GetValue(entry));
             Assert.Equal("not-a-distinguished-name", entry.GetType().GetProperty("Subject")!.GetValue(entry));
-            Assert.Contains("Certificate generation failed", (string)capture.Get("ErrorMessage")!);
+            Assert.Equal("Certificate generation failed. Check that the subject is a valid certificate subject, such as CN=localhost.", (string)capture.Get("ErrorMessage")!);
             Assert.DoesNotContain("existing-draft-content", (string)capture.Get("ErrorMessage")!);
             Assert.Equal(0, capture.Saves);
         });

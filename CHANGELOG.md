@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Vault certificate generation now identifies malformed subject names with actionable subject-format guidance instead of reporting a host cryptography failure; existing drafts remain intact.
+
 - Certificate generation now prepares material before updating the editor and marks unsaved changes only on success. Failed generation preserves existing draft values and prior dirty state. Thirty-seven targeted vault and navigation checks pass.
 
 - Certificate uploads now show reading progress, disable edits while reading, preserve drafts on oversized or unreadable files, and mark changes only after a successful read. Late reads cannot modify a disposed pane. Thirty-four targeted vault and navigation checks pass.

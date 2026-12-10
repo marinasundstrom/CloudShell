@@ -455,3 +455,7 @@ Certificate generation likewise updates the editor only after certificate materi
 has been created and exported successfully. Failed generation leaves both the
 existing draft and its prior unsaved-change state intact; successful generation
 marks the draft changed without persisting it automatically.
+
+The certificate editor validates the distinguished subject name before generation,
+so malformed subjects receive field-specific guidance (`CN=localhost`) instead of
+a host cryptography failure message. The draft remains unchanged on validation failure.
