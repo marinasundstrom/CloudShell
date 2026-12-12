@@ -5,9 +5,9 @@
 {
     <ResourceStatusSummary Resource="resource" ResourceType="@ResourceTypeDisplay.Resolve(resource, Catalog)" HealthSummary="@Context.Health.GetValueOrDefault(resource.Id)" />
     <ResourceQuickActions Resource="resource" @key="resource.Id" />
-    <ResourceFailureSummary Resource="resource" />
+    <ResourceFailureSummary Resource="resource" Class="status-failure-preview" />
     <dl><dt>@L["Type"]</dt><dd>@ResourceTypeDisplay.GetName(resource, Catalog)</dd><dt>@L["Management"]</dt><dd>@ManagementLabel(resource.ManagementMode)</dd></dl>
-    <FluentAnchor Href="@OperationsNavigation.Pane(resource.Id, "overview")">@L["Resource actions and configuration"]</FluentAnchor>
+    <FluentAnchor Class="status-configuration" Appearance="Appearance.Hypertext" Href="@OperationsNavigation.Pane(resource.Id, "overview")">@L["Configuration"]</FluentAnchor>
 }
 else
 {

@@ -8,9 +8,11 @@
         {
             <div class="resource-status-row">
                 <span>@L["Lifecycle"]</span>
-                <ResourceStateIndicator State="Resource.State" ProgressLabel="@EffectiveProgressLabel" />
-                <strong>@GetLifecycleStatusLabel()</strong>
-                <span>@GetUpdatedLabel()</span>
+                <span class="status-value">
+                    <ResourceStateIndicator State="Resource.State" ProgressLabel="@EffectiveProgressLabel" />
+                    <strong>@GetLifecycleStatusLabel()</strong>
+                </span>
+                <span class="status-time">@GetUpdatedLabel()</span>
             </div>
         }
 
@@ -18,12 +20,14 @@
         {
             <div class="resource-status-row">
                 <span>@L["Health"]</span>
-                <span class="state-dot @GetHealthClass(HealthSummary?.Status)"></span>
-                <strong>@GetHealthLabel()</strong>
+                <span class="status-value">
+                    <span class="state-dot @GetHealthClass(HealthSummary?.Status)"></span>
+                    <strong>@GetHealthLabel()</strong>
+                </span>
                 <ResourceHealthLink Resource="Resource" Summary="HealthSummary" ResourceType="ResourceType" />
                 @if (HealthSummary is not null)
                 {
-                    <span>@L["Checked {0}", HealthSummary.CheckedAt.ToLocalTime().ToString("HH:mm:ss")]</span>
+                    <span class="status-time">@L["Checked {0}", HealthSummary.CheckedAt.ToLocalTime().ToString("HH:mm:ss")]</span>
                 }
             </div>
         }

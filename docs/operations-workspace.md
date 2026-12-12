@@ -128,7 +128,10 @@ form fields with an apply handler prompts before leaving with unsaved changes.
 ## Dashboards
 
 Status widgets identify lifecycle and health separately, and use readable
-management labels. System totals use the shared inline metric summary pattern.
+management labels. The resource Status widget keeps check links beside health
+on wide cards and below it on narrow cards. Active failures show a two-line
+preview with a link to Activity for investigation. Configuration retains the
+longer failure summary. System totals use the shared inline metric summary pattern.
 Below lifecycle totals, the system Status widget groups visible resources with
 configured or observed checks by health. Each nonempty count opens the shared
 Health page with an initial `status` filter (`unhealthy`, `unknown`, `pending`

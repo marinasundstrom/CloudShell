@@ -10,8 +10,8 @@
                      Title="@ResourceFailureSignalDisplay.GetTitle(Failure, L)"
                      Class="@CalloutClass"
                      Role="alert">
-        <span>@ResourceFailureSignalDisplay.GetMessage(Failure, L)</span>
-        <FluentAnchor Href="@BuildActivityRoute(Resource.Id)">
+        <span class="failure-message">@ResourceFailureSignalDisplay.GetMessage(Failure, L)</span>
+        <FluentAnchor Appearance="Appearance.Hypertext" Href="@BuildActivityRoute(Resource.Id)">
             @L["View activity"]
         </FluentAnchor>
     </ResourceCallout>
