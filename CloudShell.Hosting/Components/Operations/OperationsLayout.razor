@@ -63,7 +63,7 @@
             <p role="status">@L["Resource Manager is in read-only mode. Resource creation, lifecycle actions, updates, and deletes are disabled in this UI."]</p>
         }
         <div class="inventory-filter-bar">
-        <FluentSearch @bind-Value="Filter" Immediate="true" Placeholder="@(InventoryOnly ? L["Filter resources or tags"] : L["Filter resources"])" Title="Search names, tags such as production or team: payments, or system:key=value" aria-label="@L["Filter resources"]" />
+        <FluentSearch @bind-Value="Filter" Immediate="true" Placeholder="@(InventoryOnly ? L["Name or tag"] : L["Filter resources"])" Title="Search names, tags such as production or team: payments, or system:key=value" aria-label="@L["Filter resources"]" />
         <FluentButton Appearance="Appearance.Stealth" OnClick="() => FiltersOpen = !FiltersOpen" aria-expanded="@FiltersOpen" aria-controls="resource-inventory-filters" Title="Filters" aria-label="@($"Filters ({ActiveFilterCount} active)")" IconStart="@(new Icons.Regular.Size20.Filter().WithColor("currentColor"))">@(ActiveFilterCount == 0 ? "" : ActiveFilterCount.ToString())</FluentButton>
         <FluentSelect TOption="string" @bind-Value="Grouping" aria-label="@L["Resource list grouping"]" Title="@L["Resource list grouping"]">
             <FluentOption TOption="string" Value="hierarchy">@L["Resource hierarchy"]</FluentOption>
@@ -75,9 +75,10 @@
         {
             <div id="resource-inventory-filters" class="inventory-filter-panel" role="region" aria-label="Resource filters">
                 <div class="inventory-filter-field">
-                <FluentSelect TOption="string" Label="State" @bind-Value="StateFilter">
-                    <FluentOption Value="">All states</FluentOption>
-                    @foreach (var state in Enum.GetNames<ResourceState>()) { <FluentOption Value="@state">@state</FluentOption> }
+                <FluentSelect TOption="string" Label="@L["State"]" @bind-Value="StateFilter" @bind-Value:after="RemoveDashboardFilterQuery">
+                    <FluentOption Value="">@L["All states"]</FluentOption>
+                    <FluentOption Value="@OperationsNavigation.NoLifecycle">@L["No lifecycle"]</FluentOption>
+                    @foreach (var state in Enum.GetNames<ResourceState>()) { <FluentOption Value="@state">@L[state]</FluentOption> }
                 </FluentSelect>
                 </div>
                 <div class="inventory-filter-field">
@@ -473,20 +474,36 @@
     private bool FiltersOpen, MetadataOpen, MetadataInitialized;
     private int ActiveFilterCount => new[] { StateFilter, TypeFilter, ProviderFilter, GroupFilter }.Count(value => value.Length > 0) + (!string.IsNullOrWhiteSpace(Filter) ? 1 : 0);
     private string StateFilter = "", TypeFilter = "", ProviderFilter = "", GroupFilter = "";
-    private void ClearFilters() => Filter = StateFilter = TypeFilter = ProviderFilter = GroupFilter = string.Empty;
+    private void ClearFilters()
+    {
+        Filter = StateFilter = TypeFilter = ProviderFilter = GroupFilter = string.Empty;
+        RemoveDashboardFilterQuery();
+    }
+
+    private void RemoveDashboardFilterQuery()
+    {
+        if (!InventoryOnly) return;
+        var target = Navigation.GetUriWithQueryParameter("state", (string?)null);
+        if (target != Navigation.Uri) Navigation.NavigateTo(target, replace: true);
+    }
+
     private IEnumerable<(string Key, string Label, Action Clear)> ActiveFilters
     {
         get
         {
             if (!string.IsNullOrWhiteSpace(Filter)) yield return ("search", L["Search: {0}", Filter.Trim()].Value, () => Filter = "");
-            if (StateFilter.Length > 0) yield return ("state", L["State: {0}", StateFilter].Value, () => StateFilter = "");
+            if (StateFilter.Length > 0)
+            {
+                var label = L[StateFilter == OperationsNavigation.NoLifecycle ? "No lifecycle" : StateFilter].Value;
+                yield return ("state", L["State: {0}", label].Value, () => { StateFilter = ""; RemoveDashboardFilterQuery(); });
+            }
             if (TypeFilter.Length > 0) yield return ("type", L["Type: {0}", Resources.FirstOrDefault(r => string.Equals(r.EffectiveTypeId, TypeFilter, StringComparison.OrdinalIgnoreCase)) is { } resource ? ResourceTypeLabel(resource) : TypeFilter].Value, () => TypeFilter = "");
             if (ProviderFilter.Length > 0) yield return ("provider", L["Provider: {0}", ProviderFilter].Value, () => ProviderFilter = "");
             if (GroupFilter.Length > 0) yield return ("group", L["Group: {0}", GroupFilter == "__ungrouped" ? L["Ungrouped"].Value : Groups.Values.FirstOrDefault(g => g.Id == GroupFilter)?.Name ?? GroupFilter].Value, () => GroupFilter = "");
         }
     }
     private IReadOnlyList<Resource> FilteredResources => Resources.Where(r =>
-        (StateFilter.Length == 0 || r.State?.ToString() == StateFilter) &&
+        (StateFilter.Length == 0 || (r.State?.ToString() ?? OperationsNavigation.NoLifecycle) == StateFilter) &&
         (TypeFilter.Length == 0 || string.Equals(r.EffectiveTypeId, TypeFilter, StringComparison.OrdinalIgnoreCase)) &&
         (ProviderFilter.Length == 0 || r.Provider == ProviderFilter) &&
         (GroupFilter.Length == 0 || (Groups.GetValueOrDefault(r.Id)?.Id ?? "__ungrouped") == GroupFilter)).ToArray();
@@ -650,6 +667,14 @@
     {
         (ResourceId, Pane) = OperationsNavigation.Parse(Navigation.ToBaseRelativePath(Navigation.Uri));
         var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(Navigation.Uri).Query);
+        // Dashboard totals cover the complete inventory. Ordinary widening keeps the user's filters.
+        if (InventoryOnly && query.TryGetValue("state", out var state) &&
+            OperationsNavigation.InventoryStateFilter(state.ToString()) is { } filter)
+        {
+            Filter = TypeFilter = ProviderFilter = GroupFilter = "";
+            StateFilter = filter;
+            InventoryCollapsed.Clear();
+        }
         CustomPaneId = query.TryGetValue("pane", out var pane) ? pane.ToString() : null;
         RevealSelection();
         if (!InventoryOnly) InventoryReturnHref = "/" + Navigation.ToBaseRelativePath(Navigation.Uri);

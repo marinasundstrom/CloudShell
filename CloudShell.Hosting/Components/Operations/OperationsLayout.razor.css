@@ -109,6 +109,13 @@ h1 { font-size:1.2rem; margin:0; } .scope-label { font-size:.7rem; color:var(--c
 .inventory-filter-bar ::deep fluent-search { flex:1; min-width:8rem; }
 .inventory-filter-bar ::deep fluent-select { max-width:100%; }
 .operations-inventory ::deep .inventory-all::part(control) { justify-content:flex-start; gap:.5rem; }
+@media (max-width: 600px) {
+    .inventory-filter-bar ::deep fluent-select { flex: 1 0 100%; min-width: 0; }
+}
+@media (max-width: 600px), (pointer: coarse) {
+    .operations-inventory ::deep .inventory-all,
+    .operations-inventory ::deep .inventory-all::part(control) { min-height: var(--cloudshell-phone-row-height, 44px); }
+}
 .operations-inventory ::deep .inventory-all.active { background:var(--cloudshell-accent-subtle); border-radius:4px; box-shadow:inset 3px 0 var(--cloudshell-accent); }
 .resource-name-block { display:flex; flex-direction:column; min-width:0; flex:1; gap:.2rem; }
 .resource-summary { display:flex; align-items:center; gap:.3rem; min-width:0; font-size:.75rem; font-weight:400; color:var(--cloudshell-text-muted); }

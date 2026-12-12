@@ -45,6 +45,7 @@ public sealed class StatusWidgetTests
         Assert.Contains("Resource lifecycle summary", html);
         Assert.Matches("<strong[^>]*>0</strong>", html);
         Assert.Contains("No resources in this inventory.", html);
+        Assert.DoesNotContain("/resources?state=", html);
         Assert.DoesNotContain("Open a resource to investigate", html);
     }
 
@@ -53,9 +54,28 @@ public sealed class StatusWidgetTests
     {
         var resource = new Resource("network", "Network", "Network", "Test", "local", null, [], "1", DateTimeOffset.UtcNow, []);
         var html = await RenderAsync(new([resource, resource with { Id = "unknown", State = ResourceState.Unknown }], null, null, false, null, null, r => r.Name));
+        Assert.Contains("/resources?state=all", html);
+        Assert.Contains("/resources?state=none", html);
+        Assert.Contains("/resources?state=Unknown", html);
         Assert.Contains("No lifecycle", html);
         Assert.Contains("Unknown", html);
         Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(html, "<strong[^>]*>1</strong>").Count);
+    }
+
+    [Fact]
+    public void LifecycleLinksRoundTripOnlyNamedStatesAndExplicitScopes()
+    {
+        foreach (var state in Enum.GetValues<ResourceState>())
+        {
+            var href = OperationsNavigation.InventoryByState(state);
+            Assert.Equal((null, "resources"), OperationsNavigation.Parse(href));
+            Assert.Equal(state.ToString(), OperationsNavigation.InventoryStateFilter(href.Split('=').Last()));
+        }
+        Assert.Equal("", OperationsNavigation.InventoryStateFilter("all"));
+        Assert.Equal(OperationsNavigation.NoLifecycle, OperationsNavigation.InventoryStateFilter("none"));
+        Assert.Equal("Running", OperationsNavigation.InventoryStateFilter("running"));
+        Assert.Null(OperationsNavigation.InventoryStateFilter("0"));
+        Assert.Null(OperationsNavigation.InventoryStateFilter("Running,Stopped"));
     }
 
     [Fact]

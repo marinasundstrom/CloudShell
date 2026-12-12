@@ -22,11 +22,21 @@ else
     }
     @if (Context.Resources.Count > 0 || !Context.IsLoading && Context.Error is null)
     {
-        <SummaryMetricGrid Inline="true" AriaLabel="@L["Resource lifecycle summary"].Value">
-            <SummaryMetricCard Compact="true" Title="@L["Resources"].Value" Value="@Context.Resources.Count" />
+        <SummaryMetricGrid Inline="true" Compact="true" AriaLabel="@L["Resource lifecycle summary"].Value">
+            @if (Context.Resources.Count == 0)
+            {
+                <SummaryMetricCard Compact="true" Title="@L["Resources"].Value" Value="@(0)" />
+            }
+            else
+            {
+                <SummaryMetricLink Title="@L["Resources"].Value" Value="@Context.Resources.Count" Href="@OperationsNavigation.AllResources"
+                                   AriaLabel="@L["All resources ({0})", Context.Resources.Count].Value" />
+            }
             @foreach (var group in Context.Resources.GroupBy(r => r.State).OrderBy(g => g.Key))
             {
-                <SummaryMetricCard Compact="true" Title="@L[group.Key?.ToString() ?? "No lifecycle"].Value" Value="@group.Count()" />
+                var label = L[group.Key?.ToString() ?? "No lifecycle"].Value;
+                <SummaryMetricLink Title="@label" Value="@group.Count()" Href="@OperationsNavigation.InventoryByState(group.Key)"
+                                   AriaLabel="@L["{0} ({1})", label, group.Count()].Value" />
             }
         </SummaryMetricGrid>
         @if (Context.Resources.Count == 0)

@@ -41,6 +41,19 @@ public static class OperationsWorkspaceIds
 
 public static class OperationsNavigation
 {
+    internal const string NoLifecycle = "none";
+    public const string AllResources = "/resources?state=all";
+
+    /// <summary>Opens the inventory for a reported state, or resources without a lifecycle when null.</summary>
+    public static string InventoryByState(ResourceState? state) => $"/resources?state={state?.ToString() ?? NoLifecycle}";
+
+    internal static string? InventoryStateFilter(string value) => value switch
+    {
+        "all" => "",
+        NoLifecycle => NoLifecycle,
+        _ => Enum.GetNames<ResourceState>().FirstOrDefault(name => name.Equals(value, StringComparison.OrdinalIgnoreCase))
+    };
+
     public static string Dashboard(string? resourceId) => string.IsNullOrWhiteSpace(resourceId)
         ? "/resources?operation=dashboard" : $"/resources/{Uri.EscapeDataString(resourceId)}";
 
