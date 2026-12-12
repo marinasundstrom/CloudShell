@@ -159,8 +159,12 @@ unconfigured provider displays unavailable data rather than fabricated values.
 The generic relationship widget shows declared dependencies, parentage, and
 ownership, filtered to visible authorized resources. It refreshes lifecycle
 state with inventory, preserves positions on status-only updates, and uses
-clickable nodes to select resources. It is bounded to 24 nodes; selecting a
-resource narrows it to its neighborhood. It is not a traffic/service map.
+clickable nodes to select resources. The system preview includes up to 24
+connected resources. Both ends of a connection have to fit before either is
+added. The full graph also includes isolated resources. A resource dashboard
+pages through direct relationships in groups of three, keeping the selected
+resource on every page. The pager counts related resources only. Use the
+telemetry service map for observed traffic.
 
 ## Customization precedence and storage
 
@@ -328,8 +332,7 @@ provider-aware resource icons and lifecycle indicators. Dependencies, parent,
 and owner links retain distinct line patterns. At 540 CSS pixels of available space and above,
 the diagram uses fixed-size cards with two-line labels. Narrower widgets group
 links by relationship to keep names, icons and lifecycle indicators visible
-without horizontal scrolling. The full graph remains available for exploration. Selected resources are retained when a neighborhood
-is limited to 24 nodes.
+without horizontal scrolling. The full graph remains available for exploration.
 
 Opening a child resource reveals its visible ancestors. Collapsing a branch
 containing the selected resource retains an accent marker on that branch;

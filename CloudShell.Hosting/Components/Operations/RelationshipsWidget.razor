@@ -1,26 +1,62 @@
 @inject IStringLocalizer<SharedResource> L
-@{ var neighborhood = Neighborhood; var nodes = neighborhood.Take(PreviewLimit).ToArray(); }
-@if (nodes.Length > 0)
+
+@if (Context.IsLoading && Nodes.Length == 0)
 {
-    <p class="graph-caption">@L["Declared relationships · lifecycle updates every 5 seconds"]</p>
-    <ResourceRelationshipDiagram Resources="nodes" GetLabel="Context.GetLabel" SelectedResourceId="@Context.ResourceId" />
+    <PanelLoadingIndicator Label="@L["Loading resource inventory…"].Value" />
 }
-@if (neighborhood.Count > PreviewLimit)
+else if (Nodes.Length > 0)
 {
-    <p class="graph-caption">@L["Showing {0} of {1} resources. Open the full graph to explore all relationships.", nodes.Length, neighborhood.Count]</p>
+    <ResourceRelationshipDiagram @key="(Context.ResourceId, Start)" Resources="Nodes" GetLabel="Context.GetLabel" SelectedResourceId="@Context.ResourceId" />
 }
-@if (nodes.Length == 0) { <p>@L["No visible relationships."]</p> }
-<FluentAnchor Href="@ResourceManagerRoutes.ResourceGraph">@L["Open full graph"]</FluentAnchor>
+else if (Context.Error is null)
+{
+    <p class="graph-caption">@L["No visible relationships."]</p>
+}
+@if (Context.Error is not null)
+{
+    <p role="alert">@L["Resource inventory could not be refreshed. Use Refresh to try again."]</p>
+}
+<div class="relationship-footer">
+    <FluentAnchor Appearance="Appearance.Stealth" IconStart="@(new Icons.Regular.Size16.Branch())"
+                  Href="@ResourceManagerRoutes.ResourceGraph">@L["Open full graph"]</FluentAnchor>
+    @if (Context.IsSystem && Total > Nodes.Length)
+    {
+        <span class="graph-caption">@L["Showing {0} of {1} connected resources.", Nodes.Length, Total]</span>
+    }
+    else if (!Context.IsSystem && Total > ResourceRelationshipPreview.PageSize)
+    {
+        <ResourcePager Start="Start" PageSize="ResourceRelationshipPreview.PageSize" Count="Total" OnMove="Move"
+                       PreviousLabel="@L["Previous related resources"].Value" NextLabel="@L["Next related resources"].Value" />
+    }
+</div>
+
 @code {
     [CascadingParameter] public OperationsWorkspaceContext Context { get; set; } = default!;
-    private const int PreviewLimit = 24;
-    private static bool SameId(string? left, string? right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
-    private IReadOnlyList<Resource> Neighborhood => (Context.Resource is not { } selected ? Context.Resources : Context.Resources.Where(r =>
-        SameId(r.Id, selected.Id)
-        || selected.DependsOn.Contains(r.Id, StringComparer.OrdinalIgnoreCase)
-        || r.DependsOn.Contains(selected.Id, StringComparer.OrdinalIgnoreCase)
-        || SameId(r.ParentResourceId, selected.Id) || SameId(selected.ParentResourceId, r.Id)
-        || SameId(r.OwnerResourceId, selected.Id) || SameId(selected.OwnerResourceId, r.Id)))
-        .OrderBy(r => SameId(r.Id, Context.ResourceId) ? 0 : 1)
-        .ThenBy(r => r.Id, StringComparer.OrdinalIgnoreCase).ToArray();
+    private string? PreviousId;
+    private Resource[] Items = [];
+    private Resource[] Nodes = [];
+    private int Total;
+    private int Start;
+
+    protected override void OnParametersSet()
+    {
+        if (PreviousId != Context.ResourceId) Start = 0;
+        PreviousId = Context.ResourceId;
+        (Items, Total) = ResourceRelationshipPreview.Select(Context.Resources, Context.ResourceId);
+        Move(0);
+    }
+
+    private void Move(int direction)
+    {
+        if (Context.IsSystem || Items.Length == 0)
+        {
+            Start = 0;
+            Nodes = Items;
+            return;
+        }
+
+        const int size = ResourceRelationshipPreview.PageSize;
+        Start = Math.Clamp(Start / size + direction, 0, (Total - 1) / size) * size;
+        Nodes = Context.Resource is { } selected ? [selected, .. Items.Skip(Start).Take(size)] : [];
+    }
 }

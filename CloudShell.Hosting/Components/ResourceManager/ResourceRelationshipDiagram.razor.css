@@ -1,5 +1,5 @@
 .resource-relationship-diagram { container-type: inline-size; min-width: 0; max-width: 100%; max-height: 26rem; overflow: auto; padding: .25rem; }
-.resource-relationship-diagram svg { display: block; max-width: none; }
+.resource-relationship-diagram svg { display: block; max-width: none; margin-inline: auto; }
 .relationship-link { fill: none; }
 .relationship-link.parent { stroke-dasharray: 6 4; }
 .relationship-link.owner { stroke-dasharray: 2 4; }
@@ -13,6 +13,7 @@
 .resource-relationship-diagram:focus-visible { outline: 2px solid var(--accent-fill-rest); outline-offset: 2px; }
 
 .relationship-legend, .relationship-kind { color: var(--cloudshell-text-muted); font-size: .75rem; }
+.relationship-legend { position: sticky; top: 0; z-index: 1; background: var(--cloudshell-panel-background); text-align: center; }
 .relationship-stack { display: none; }
 
 /* Two fixed-size nodes, their connector and outer padding occupy 540px. */
@@ -23,6 +24,7 @@
     .relationship-target { margin-inline-start: .65rem; padding-inline-start: .875rem; border-inline-start: 1px solid var(--neutral-stroke-rest); }
     .relationship-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: .5rem; min-height: 2rem; }
     .relationship-row ::deep .resource-kind-icon { width: 22px; height: 22px; }
-    .relationship-row ::deep fluent-anchor, .relationship-row ::deep fluent-anchor::part(control) { white-space: normal; overflow-wrap: anywhere; }
+    .relationship-row ::deep fluent-anchor { min-width: 0; height: auto; }
+    .relationship-row ::deep fluent-anchor::part(control) { display: block; height: auto; white-space: normal; overflow-wrap: anywhere; text-align: start; line-height: 1.4; }
     .relationship-row ::deep fluent-anchor[aria-current="page"] { font-weight: 600; }
 }

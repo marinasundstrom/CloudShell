@@ -1,6 +1,7 @@
 using CloudShell.Abstractions.Extensions;
 using CloudShell.Abstractions.ResourceManager;
 using CloudShell.Hosting.Components.Operations;
+using CloudShell.Hosting.Components.ResourceManager;
 using CloudShell.Hosting.ResourceManager;
 using CloudShell.Hosting.Shell;
 using Microsoft.AspNetCore.Components;
@@ -37,7 +38,7 @@ public sealed class RelationshipsWidgetTests
             Create("worker") with { DependsOn = ["service"] },
             Create("owned") with { OwnerResourceId = "service" }],
             selected, selected.Id, false, null, null, resource => resource.Name);
-        var html = await RenderAsync(context);
+        var html = await RenderAsync(context, diagramOnly: true);
         var stack = html.Split("class=\"relationship-stack\"").Last();
         Assert.DoesNotContain("/resources/hidden", stack);
         Assert.Contains("aria-current=\"page\"", stack);
@@ -59,10 +60,20 @@ public sealed class RelationshipsWidgetTests
         var context = new OperationsWorkspaceContext([selected, .. peers], system ? null : selected,
             system ? null : selected.Id, system, null, null, resource => resource.Name);
         var html = await RenderAsync(context);
-        Assert.Contains("Showing 24 of 26 resources", html);
+        if (system)
+        {
+            Assert.Contains("Showing 24 of 26 connected resources", html);
+            Assert.Contains("href=\"/resources/selected\"", html);
+        }
+        else
+        {
+            Assert.Contains("Next related resources", html);
+            Assert.Contains("resource-graph-node selected", html);
+            Assert.DoesNotContain("href=\"/resources/peer-04\"", html);
+        }
         Assert.Contains("Open full graph", html);
         Assert.DoesNotContain("href=\"/resources/peer-25\"", html);
-        Assert.Equal(24, System.Text.RegularExpressions.Regex.Matches(html, "<g class=\"resource-graph-node").Count);
+        Assert.Equal(system ? 24 : 4, System.Text.RegularExpressions.Regex.Matches(html, "<g class=\"resource-graph-node").Count);
     }
 
     [Fact]
@@ -75,17 +86,45 @@ public sealed class RelationshipsWidgetTests
             Create("owned") with { OwnerResourceId = "SELECTED" }, Create("unrelated")],
             selected, "SELECTED", false, null, null, resource => resource.Name);
         var html = await RenderAsync(context);
-        foreach (var name in new[] { "dependency", "parent", "owner", "dependent", "child", "owned" })
-            Assert.Contains($"href=\"/resources/{name}\"", html);
+        var (peers, count) = ResourceRelationshipPreview.Select(context.Resources, context.ResourceId);
+        Assert.Equal(6, count);
+        Assert.Equal(["child", "dependency", "dependent", "owned", "owner", "parent"], peers.Select(r => r.Id));
+        Assert.Contains("Next related resources", html);
         Assert.DoesNotContain("unrelated", html);
         Assert.DoesNotContain("Showing 24", html);
         Assert.Contains("resource-graph-node selected", html);
     }
 
+    [Fact]
+    public async Task IsolatedAndHiddenTargetsDoNotCreateMisleadingNodes()
+    {
+        var selected = Create("app") with { DependsOn = ["hidden", "APP"] };
+        var context = new OperationsWorkspaceContext([selected, Create("isolated")], selected,
+            selected.Id, false, null, null, resource => resource.Name);
+        var html = await RenderAsync(context);
+        Assert.Contains("No visible relationships.", html);
+        Assert.DoesNotContain("resource-graph-node", html);
+        Assert.DoesNotContain("No visible relationships.", await RenderAsync(context with { IsLoading = true }));
+        Assert.DoesNotContain("No visible relationships.", await RenderAsync(context with { Error = "Unavailable" }));
+    }
+
+    [Fact]
+    public void SystemLimitNeverSplitsAPairOrCountsIsolatedResources()
+    {
+        var sources = Enumerable.Range(1, 13).Select(i => Create($"a{i:00}") with { DependsOn = [$"Z{i:00}"] });
+        var targets = Enumerable.Range(1, 13).Select(i => Create($"z{i:00}"));
+        var (nodes, count) = ResourceRelationshipPreview.Select([Create("aaa"), .. sources, .. targets], null);
+        Assert.Equal(26, count);
+        Assert.Equal(24, nodes.Length);
+        Assert.DoesNotContain(nodes, r => r.Id == "aaa");
+        Assert.All(nodes.Where(r => r.Id.StartsWith('a')), source =>
+            Assert.Contains(nodes, target => target.Id == "z" + source.Id[1..]));
+    }
+
     private static Resource Create(string id) => new(id, id, "Application", "Test", "local", ResourceState.Stopped,
         [], "1", DateTimeOffset.UnixEpoch, []);
 
-    private static async Task<string> RenderAsync(OperationsWorkspaceContext context)
+    private static async Task<string> RenderAsync(OperationsWorkspaceContext context, bool diagramOnly = false)
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -101,7 +140,18 @@ public sealed class RelationshipsWidgetTests
                 new Dictionary<string, object?>
                 {
                     ["Value"] = context,
-                    ["ChildContent"] = (RenderFragment)(builder => { builder.OpenComponent<RelationshipsWidget>(0); builder.CloseComponent(); })
+                    ["ChildContent"] = (RenderFragment)(builder =>
+                    {
+                        if (diagramOnly)
+                        {
+                            builder.OpenComponent<ResourceRelationshipDiagram>(0);
+                            builder.AddAttribute(1, "Resources", context.Resources);
+                            builder.AddAttribute(2, "GetLabel", context.GetLabel);
+                            builder.AddAttribute(3, "SelectedResourceId", context.ResourceId);
+                        }
+                        else builder.OpenComponent<RelationshipsWidget>(4);
+                        builder.CloseComponent();
+                    })
                 }));
             return rendered.ToHtmlString();
         });
