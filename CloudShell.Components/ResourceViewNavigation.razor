@@ -1,43 +1,59 @@
+@using Microsoft.JSInterop
+@inject IJSRuntime JS
 @inject NavigationManager Navigation
 
 <nav aria-label="@Label">
-    <div class="view-links">
-        @foreach (var item in Items)
-        {
-            <FluentAnchor Href="@item.Href" IconStart="@item.Icon"
-                          Appearance="@(item.IsCurrent ? Appearance.Accent : Appearance.Stealth)"
-                          aria-current="@(item.IsCurrent ? "page" : null)">@item.Title</FluentAnchor>
-        }
-    </div>
-    <div class="view-menu">
-        @if (Shortcut is not null)
-        {
-            <FluentAnchor Href="@Shortcut.Href" IconStart="@Shortcut.Icon"
-                          Appearance="@(Shortcut.IsCurrent ? Appearance.Accent : Appearance.Stealth)"
-                          Title="@Shortcut.Title" aria-label="@Shortcut.Title"
-                          aria-current="@(Shortcut.IsCurrent ? "page" : null)" />
-        }
-        <FluentMenuButton Text="@CurrentTitle" IconStart="@Items.FirstOrDefault(item => item.IsCurrent)?.Icon"
-                          ButtonAppearance="Appearance.Neutral" UseMenuService="true"
-                          aria-label="@($"{Label}: {CurrentTitle}")">
+    <cloudshell-view-strip>
+        <div class="view-links">
             @foreach (var item in Items)
             {
-                <FluentMenuItem OnClick="@(() => Navigation.NavigateTo(item.Href))"
-                                aria-current="@(item.IsCurrent ? "page" : null)">
-                    @if (item.Icon is not null)
-                    {
-                        <FluentIcon Value="@item.Icon" Slot="start" />
-                    }
-                    @item.Title
-                </FluentMenuItem>
+                <FluentAnchor @key="item.Href" Href="@item.Href" IconStart="@item.Icon"
+                              Appearance="@(item.IsCurrent ? Appearance.Accent : Appearance.Stealth)"
+                              aria-current="@(item.IsCurrent ? "page" : null)">@item.Title</FluentAnchor>
             }
-        </FluentMenuButton>
-    </div>
+        </div>
+        <div class="view-menu">
+            @if (Shortcut is not null)
+            {
+                <FluentAnchor Href="@Shortcut.Href" IconStart="@Shortcut.Icon"
+                              Appearance="@(Shortcut.IsCurrent ? Appearance.Accent : Appearance.Stealth)"
+                              Title="@Shortcut.Title" aria-label="@Shortcut.Title"
+                              aria-current="@(Shortcut.IsCurrent ? "page" : null)" />
+            }
+            <FluentMenuButton Text="@CurrentTitle" IconStart="@Items.FirstOrDefault(item => item.IsCurrent)?.Icon"
+                              ButtonAppearance="Appearance.Neutral" UseMenuService="true"
+                              aria-label="@($"{Label}: {CurrentTitle}")">
+                @foreach (var item in Items)
+                {
+                    <FluentMenuItem @key="item.Href" OnClick="@(() => Navigation.NavigateTo(item.Href))"
+                                    aria-current="@(item.IsCurrent ? "page" : null)">
+                        @if (item.Icon is not null)
+                        {
+                            <FluentIcon Value="@item.Icon" Slot="start" />
+                        }
+                        @item.Title
+                    </FluentMenuItem>
+                }
+            </FluentMenuButton>
+        </div>
+    </cloudshell-view-strip>
 </nav>
 
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<ResourceViewLink> Items { get; set; } = [];
     [Parameter] public ResourceViewLink? Shortcut { get; set; }
     [Parameter] public string Label { get; set; } = "Resource views";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            await JS.InvokeVoidAsync("import", "./_content/CloudShell.Components/resourceViewNavigation.js");
+        }
+        catch (JSDisconnectedException) { }
+        catch (JSException) { /* CSS still provides wrapped links and the phone menu. */ }
+    }
+
     private string CurrentTitle => Items.FirstOrDefault(item => item.IsCurrent)?.Title ?? Label;
 }

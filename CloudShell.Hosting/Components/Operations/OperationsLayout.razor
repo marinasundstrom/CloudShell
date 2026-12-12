@@ -244,7 +244,8 @@
                 <ResourceMetadataPanel @key="Selected.Id" Resource="Selected" ReadOnly="@UiOptions.Value.ReadOnly" OnSaved="TagsSaved" />
             </div>
         }
-        <ResourceViewNavigation Items="@ViewLinks" Shortcut="@ViewLinks.FirstOrDefault()" Label="@L["Resource views"].Value" />
+        @{ var viewLinks = ViewLinks; }
+        <ResourceViewNavigation Items="@viewLinks" Shortcut="@viewLinks.FirstOrDefault()" Label="@L["Resource views"].Value" />
         <div class="operations-freshness" role="status">
             @if (Error is not null) { <span>@L[Error]</span> }
             else if (Loading) { <span>@L["Loading resources…"]</span> }
@@ -479,7 +480,8 @@
             AddStandard(StandardPanes[0]);
             foreach (var tab in ProviderPanes.Where(tab => !OperationsNavigation.IsOperational(tab.Id))) AddProvider(tab);
             foreach (var pane in CustomPanes)
-                links.Add(new(L[pane.Section.Title].Value, CustomHref(pane.Section.Id.Value), CustomPaneId == pane.Section.Id.Value));
+                links.Add(new(L[pane.Section.Title].Value, CustomHref(pane.Section.Id.Value), CustomPaneId == pane.Section.Id.Value,
+                    ResourceViewIcons.FromName(pane.Section.Attributes.GetValueOrDefault(OperationsWorkspaceIds.Icon)).WithColor("currentColor")));
             foreach (var pane in StandardPanes.Skip(1)) AddStandard(pane);
             foreach (var tab in ProviderPanes.Where(tab => OperationsNavigation.IsOperational(tab.Id))) AddProvider(tab);
             if (Selected is not null)

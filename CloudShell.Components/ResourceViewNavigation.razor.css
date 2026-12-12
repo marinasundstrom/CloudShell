@@ -3,11 +3,18 @@ nav {
     padding: .25rem .65rem;
     border-block: 1px solid var(--cloudshell-divider, var(--neutral-stroke-rest));
 }
+cloudshell-view-strip { display: block; position: relative; }
 .view-links { display: flex; flex-wrap: wrap; gap: .2rem; }
-.view-menu { display: none; }
+.view-menu { display: none; align-items: center; gap: .25rem; }
+.view-menu ::deep fluent-button { min-width: 0; max-width: 100%; }
+.view-menu ::deep fluent-button::part(content) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* Keep the full row measurable while the menu is visible. */
+cloudshell-view-strip:defined { overflow: clip; overflow-clip-margin: .2rem; }
+cloudshell-view-strip:defined .view-links { flex-wrap: nowrap; width: max-content; }
+cloudshell-view-strip[compact] .view-links { position: absolute; visibility: hidden; }
+cloudshell-view-strip[compact] .view-menu { display: flex; }
 @media (max-width: 760px) {
     .view-links { display: none; }
-    .view-menu { display: flex; align-items: center; gap: .25rem; }
-    .view-menu ::deep fluent-button { max-width: 100%; }
-    .view-menu ::deep fluent-button::part(content) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .view-menu { display: flex; }
 }

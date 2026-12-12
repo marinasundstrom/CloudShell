@@ -377,9 +377,9 @@ cards, as RabbitMQ and SQL Server do, to avoid nesting decorative surfaces.
 The [extension authoring patterns](extensions.md#building-consistent-resource-views-without-custom-styling)
 show how to compose these with Fluent controls without custom CSS.
 
-Widget headers render a decorative Fluent icon before the title. Contributions
-choose a semantic icon name through `OperationsWorkspaceIds.Icon` (`operations.icon`);
-the shell uses a generic widget icon when omitted. Icons inherit the title color
+Widget headers render a decorative Fluent icon before the title. Widget and custom pane
+contributions choose a semantic icon name through `OperationsWorkspaceIds.Icon` (`operations.icon`);
+the shell supplies a fallback icon when omitted. Icons inherit the title color
 for light/dark contrast, do not imply a separate action, and are hidden from
 assistive technology because the adjacent title provides the accessible name.
 
@@ -408,8 +408,10 @@ controlled in Quick settings.
 
 ### Large-screen panel layout
 
-On screens up to 760px wide, resource-view links become a Fluent menu showing
-the current view instead of wrapping into several rows. Desktop links and the
+On screens up to 760px wide, a Fluent menu shows the current resource view.
+On larger screens, the same menu appears whenever the links exceed the width
+of the resource pane. The full row returns when it fits again, including after
+hiding the inventory. Resizing preserves the selected view. Desktop links and the
 compact menu use the same ordered list, including contributed views and
 Configuration. A Dashboard icon shortcut sits beside the menu, and menu items
 use the same icons as desktop links. Both navigate through the existing routes and unsaved-change

@@ -20,7 +20,7 @@ revealed by conditional options, and retain `Required` for mandatory values.
 | Need | Starting point |
 | --- | --- |
 | Operational panel with heading and commands | `ResourcePanel` with `Title`, optional `Description`, `Actions`, and `ChildContent` |
-| Responsive resource-view navigation | `ResourceViewNavigation` with `ResourceViewLink` items; visible links on desktop and a Fluent menu on phones |
+| Responsive resource-view navigation | `ResourceViewNavigation` with `ResourceViewLink` items; one row of links when space permits and a Fluent menu on phones or in narrow panes |
 | Glanceable widget counters | `SummaryMetricGrid Inline="true"` with `SummaryMetricCard Compact="true"` |
 | More detailed metrics in a tab | Default `SummaryMetricGrid` with compact metric cards and optional descriptions |
 | Graph navigation | `GraphControls` with zoom-in, zoom-out, and reset callbacks |
@@ -119,10 +119,14 @@ its `CloudShellCoreShellSectionTabbedLayout` wrapper for a deliberate wide data
 workspace; standard forms and detail pages should retain the default.
 
 Resource views contributed to the operations workspace receive responsive navigation
-automatically. Do not add a separate mobile menu inside each provider view. When
+automatically. Set `OperationsWorkspaceIds.Icon` on a custom pane to use the same
+icon in the row and menu. The shell measures localized links as the available
+width changes. Providers need no additional scripts or mobile menus. When
 using `ResourceViewNavigation` in another host, supply localized titles and label,
 derive `IsCurrent` from the actual route, and include a `FluentMenuProvider` in the
-host. Supply an optional `Shortcut` link for direct access beside the compact menu;
+host. Serve the standard `CloudShell.Components` static assets for automatic
+sizing. If the script is unavailable, desktop links wrap and phones retain
+the menu. Supply an optional `Shortcut` link for direct access beside the compact menu;
 the operations workspace uses Dashboard. Item icons appear in both layouts.
 Menu navigation uses `NavigationManager`, preserving registered navigation
 guards; selection changes only when the route changes, including after a cancelled
