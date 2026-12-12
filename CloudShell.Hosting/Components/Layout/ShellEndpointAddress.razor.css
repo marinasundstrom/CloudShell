@@ -1,0 +1,49 @@
+.endpoint-link-row {
+    display: flex;
+    align-items: center;
+    gap: .25rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.endpoint-link-row ::deep fluent-anchor,
+.endpoint-text {
+    min-width: 0;
+    height: auto;
+}
+
+.endpoint-link-row ::deep fluent-anchor::part(control) {
+    display: block;
+    height: auto;
+    padding: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: start;
+    line-height: 1.4;
+}
+
+.truncate ::deep fluent-anchor::part(control),
+.truncate .endpoint-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.endpoint-link-row ::deep fluent-button {
+    flex-shrink: 0;
+    color: var(--cloudshell-accent-foreground);
+}
+
+.endpoint-link-row ::deep fluent-button:not(:hover):not(:active)::part(control) {
+    background: transparent;
+}
+
+.copy-error {
+    color: var(--cloudshell-danger-text);
+    font-size: .85rem;
+    overflow-wrap: anywhere;
+}
+
+@media (pointer: coarse) {
+    .endpoint-link-row ::deep fluent-button { min-width: 44px; min-height: 44px; }
+}

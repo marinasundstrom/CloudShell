@@ -27,6 +27,26 @@ public sealed class ResourceEndpointLinksTests
         Assert.Contains("noopener noreferrer", html);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AddressesHaveIndividualCopyFeedbackAndOnlyWebAddressesNavigate(bool compact)
+    {
+        const string web = "https://warehouse.example.test/fulfillment/orders?region=west&mode=batch";
+        const string queue = "amqp://broker.example.test:5672/orders";
+        var html = await Render(CreateResource([
+            ResourceEndpointNetworkMapping.ForEndpoint("app", "http", web),
+            ResourceEndpointNetworkMapping.ForEndpoint("app", "messages", queue)
+        ]), compact);
+
+        Assert.Equal(2, html.Split("role=\"status\"").Length - 1);
+        Assert.Contains("Copy endpoint " + web.Replace("&", "&amp;"), html);
+        Assert.Contains("Copy endpoint " + queue, html);
+        Assert.DoesNotContain("href=\"amqp:", html);
+        Assert.Contains("target=\"_blank\"", html);
+        Assert.Equal(compact, html.Contains("endpoint-link-row truncate"));
+    }
+
     [Fact]
     public async Task WithdrawnTunnelIsNotDisplayedAndUnsafeSchemesAreNotLinks()
     {

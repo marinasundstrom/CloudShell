@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Resource inventory, dashboard and configuration share endpoint links and per-address copy feedback. Long addresses wrap in detail views. Clipboard errors reveal the complete address for manual copying.
+
 - Quick settings and Notifications keep their open state and keyboard focus when switching between compact and desktop layouts. Both flyouts share positioning and scroll within short screens.
 
 - The Recent traces widget shows distinct requests and links to the resource waterfall. Resource telemetry panes reuse the workspace heading. Quick settings uses a native color scheme selector to avoid a keyboard navigation failure.

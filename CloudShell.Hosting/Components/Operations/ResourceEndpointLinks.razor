@@ -1,5 +1,4 @@
 @inject IStringLocalizer<SharedResource> L
-@inject IJSRuntime JS
 
 <div class="endpoint-links @(Compact ? "compact" : null)">
     @foreach (var mapping in ResourceEndpointDisplay.GetDistinctMappings(Resource))
@@ -25,19 +24,7 @@
                     <span> · @AccessLabel(owner)</span>
                 }
             </div>
-            <div class="endpoint-link-row">
-                @if (EndpointLink.CanLink(mapping.Address))
-                {
-                    <FluentAnchor Class="inventory-endpoint-link" Appearance="Appearance.Hypertext" Href="@mapping.Address" Target="_blank" Rel="noopener noreferrer" Title="@mapping.Address">@mapping.Address</FluentAnchor>
-                }
-                else
-                {
-                    <span class="endpoint-text" title="@mapping.Address">@mapping.Address</span>
-                }
-                <FluentButton Appearance="Appearance.Stealth" IconStart="@(new Icons.Regular.Size16.Copy())"
-                              Title="@L["Copy endpoint"]" aria-label="@L["Copy endpoint {0}", mapping.Address]"
-                              OnClick="() => CopyAsync(mapping.Address)" />
-            </div>
+            <ShellEndpointAddress Address="@mapping.Address" Compact="Compact" />
         </div>
     }
     @if (!Compact)
@@ -63,14 +50,12 @@
     {
         <p class="endpoint-label">@L["Forwarding addresses reflect tunnel sessions, not target health. Temporary addresses may change when restarted."]</p>
     }
-    @if (CopyMessage is not null) { <span role="status">@CopyMessage</span> }
 </div>
 
 @code {
     [Parameter, EditorRequired] public Resource Resource { get; set; } = default!;
     [Parameter] public bool Compact { get; set; }
     [Parameter] public IReadOnlyList<Resource> Resources { get; set; } = [];
-    private string? CopyMessage;
     private string ResourceName(string id) => Resources.FirstOrDefault(resource => resource.Id == id)?.Name ?? id;
     private Resource? TunnelFor(ResourceEndpointNetworkMapping mapping) =>
         (mapping.NetworkResourceId == Resource.Id ? Resource : Resources.FirstOrDefault(resource => resource.Id == mapping.NetworkResourceId)) is { } network && network.HasCapability("networking.developmentTunnel") ? network : null;
@@ -84,10 +69,4 @@
         ResourceExposureScope.Public => "Public",
         _ => "Unknown"
     }].Value;
-    private async Task CopyAsync(string address)
-    {
-        try { await JS.InvokeVoidAsync("navigator.clipboard.writeText", address); CopyMessage = L["Endpoint copied."].Value; }
-        catch (JSDisconnectedException) { }
-        catch (JSException) { CopyMessage = L["Could not copy the endpoint. Select the address and copy it manually."].Value; }
-    }
 }

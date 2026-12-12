@@ -126,6 +126,13 @@ Within a resource, Logs, Traces and Metrics use the workspace heading and
 resource list for selection. Log source and telemetry scope controls remain
 available. Shared views retain the resource picker.
 
+The resource list, Endpoints widget and configuration views share
+`ShellEndpointAddress`. HTTP and HTTPS links open in a separate tab.
+Other protocols stay selectable as text. The list shortens long addresses
+while the dashboard and configuration wrap them. Copy uses the complete
+address and confirms on that row. If clipboard access fails, the row reveals
+the full address for manual copying.
+
 Recent traces uses the same grouping and newest-first ordering as the Traces
 pane. It shows up to eight distinct requests from the latest 200 spans in
 scope. Each row gives the operation, start time, visible span count and elapsed

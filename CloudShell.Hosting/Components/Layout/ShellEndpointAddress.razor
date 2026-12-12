@@ -1,0 +1,82 @@
+@inject IStringLocalizer<SharedResource> L
+@inject IJSRuntime JS
+@implements IDisposable
+
+@if (string.IsNullOrWhiteSpace(Address))
+{
+    <span>@L["None"]</span>
+}
+else
+{
+    <div class="endpoint-link-row @(Compact && !Failed ? "truncate" : null)">
+        @if (EndpointLink.CanLink(Address))
+        {
+            <FluentAnchor Class="inventory-endpoint-link" Appearance="Appearance.Hypertext"
+                          Href="@Address" Target="_blank" Rel="noopener noreferrer" Title="@Address">@DisplayText</FluentAnchor>
+        }
+        else
+        {
+            <span class="endpoint-text" title="@Address">@DisplayText</span>
+        }
+        <FluentButton Appearance="Appearance.Stealth"
+                      IconStart="@(Copied ? new Icons.Regular.Size16.Checkmark().WithColor("currentColor") : new Icons.Regular.Size16.Copy().WithColor("currentColor"))"
+                      Title="@(Copied ? L["Endpoint copied."] : L["Copy endpoint"])"
+                      aria-label="@L["Copy endpoint {0}", Address]" OnClick="CopyAsync" />
+    </div>
+    <div role="status" class="@(Failed ? "copy-error" : "visually-hidden")">@Message</div>
+}
+
+@code {
+    [Parameter, EditorRequired] public string? Address { get; set; }
+    [Parameter] public string? Text { get; set; }
+    [Parameter] public bool Compact { get; set; }
+
+    private string? DisplayText => Failed || string.IsNullOrWhiteSpace(Text) ? Address : Text;
+    private bool Copied;
+    private bool Failed;
+    private string? Message => Failed ? L["Could not copy the endpoint. Select the address and copy it manually."].Value
+        : Copied ? L["Endpoint copied."].Value : null;
+    private CancellationTokenSource? Feedback;
+    private string? LastAddress;
+
+    protected override void OnParametersSet()
+    {
+        if (LastAddress == Address) return;
+        LastAddress = Address;
+        ResetFeedback();
+    }
+
+    private async Task CopyAsync()
+    {
+        ResetFeedback();
+        using var request = new CancellationTokenSource();
+        Feedback = request;
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", request.Token, Address);
+            if (request.IsCancellationRequested) return;
+            Copied = true;
+            StateHasChanged();
+            await Task.Delay(TimeSpan.FromSeconds(2), request.Token);
+            Copied = false;
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch (JSDisconnectedException) { }
+        catch (JSException)
+        {
+            if (!request.IsCancellationRequested) Failed = true;
+        }
+        finally
+        {
+            if (Feedback == request) Feedback = null;
+        }
+    }
+
+    private void ResetFeedback()
+    {
+        Feedback?.Cancel();
+        Copied = Failed = false;
+    }
+
+    public void Dispose() => ResetFeedback();
+}

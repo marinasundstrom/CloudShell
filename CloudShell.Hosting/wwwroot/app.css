@@ -2374,8 +2374,8 @@ h3 {
 }
 
 .generated-endpoint {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
+    grid-template-columns: minmax(0, 1fr);
+    overflow-wrap: anywhere;
 }
 
 .generated-endpoint-main {

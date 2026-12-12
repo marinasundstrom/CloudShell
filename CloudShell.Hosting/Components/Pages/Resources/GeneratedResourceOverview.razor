@@ -8,8 +8,6 @@
 @inject ILogManager LogManager
 @inject IResourceHealthManager HealthManager
 @inject ICloudShellAuthorizationService Authorization
-@inject NavigationManager Navigation
-@inject IJSRuntime JS
 @inject ResourceManagerDisplaySettings DisplaySettings
 @inject ShellCatalog ShellCatalog
 @inject ICoreShellRouteService ShellRoutes
@@ -185,7 +183,7 @@
         {
             <dt>@L["Resolved target endpoint"]</dt>
             <dd>
-                <EndpointLink Address="@resolvedEndpoint" />
+                <ShellEndpointAddress Address="@resolvedEndpoint" />
                 <small class="muted">@L["Resolved from the target resource endpoint"]</small>
             </dd>
         }
@@ -211,7 +209,7 @@
         @if (Resource.Endpoints.Count > 0)
         {
             <dt>@L["Primary endpoint"]</dt>
-            <dd><EndpointLink Address="@Resource.PrimaryEndpoint" EmptyText="@L["None"].Value" /></dd>
+            <dd><ShellEndpointAddress Address="@Resource.PrimaryEndpoint" /></dd>
             <dt>@L["Endpoints"]</dt>
             <dd>
                 <a class="resource-link" href="@BuildResourceTabRoute(Resource.Id, ResourcePredefinedViewIds.Endpoints)">
@@ -231,9 +229,7 @@
                     {
                         <div>
                             <strong>@mapping.Name</strong>
-                            <EndpointLink Address="@mapping.Address"
-                                          Text="@mapping.Text"
-                                          EmptyText="@L["None"].Value" />
+                            <ShellEndpointAddress Address="@mapping.Address" Text="@mapping.Text" />
                             <small>@mapping.Metadata</small>
                         </div>
                     }
@@ -1103,17 +1099,6 @@
 
     private string BuildMetricRoute() =>
         BuildResourceTabRoute(Resource.Id, ResourcePredefinedViewIds.Metrics);
-
-    private async Task CopyEndpoint(string address)
-    {
-        if (!string.IsNullOrWhiteSpace(address))
-        {
-            await JS.InvokeVoidAsync("navigator.clipboard.writeText", address);
-        }
-    }
-
-    private void OpenEndpoint(string address) =>
-        Navigation.NavigateTo(address, forceLoad: true);
 
     private string FormatHealthCheckDetails(ResourceHealthCheck healthCheck)
     {
