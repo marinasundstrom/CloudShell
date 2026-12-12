@@ -52,28 +52,28 @@ else
         }
         else
         {
-            <ResourceTable AriaLabel="RabbitMQ broker endpoints">
+            <ResourceTable StackOnNarrow="true" AriaLabel="RabbitMQ broker endpoints">
                 <thead>
                     <tr>
-                        <th>Name</th>
-                        <th>Protocol</th>
-                        <th>Target port</th>
-                        <th>Exposure</th>
-                        <th>Resolved address</th>
+                        <th scope="col">Name</th>
+                        <th scope="col">Protocol</th>
+                        <th scope="col">Target port</th>
+                        <th scope="col">Exposure</th>
+                        <th scope="col">Resolved address</th>
                     </tr>
                 </thead>
                 <tbody>
                     @foreach (var endpoint in EndpointRows)
                     {
                         <tr>
-                            <td>@endpoint.Name</td>
-                            <td>@FormatProtocol(endpoint.Protocol)</td>
-                            <td>@endpoint.TargetPort</td>
-                            <td>@endpoint.Exposure</td>
-                            <td>
+                            <ResourceTableCell Label="Name">@endpoint.Name</ResourceTableCell>
+                            <ResourceTableCell Label="Protocol">@FormatProtocol(endpoint.Protocol)</ResourceTableCell>
+                            <ResourceTableCell Label="Target port">@endpoint.TargetPort</ResourceTableCell>
+                            <ResourceTableCell Label="Exposure">@endpoint.Exposure</ResourceTableCell>
+                            <ResourceTableCell Label="Resolved address">
                                 <EndpointLink Address="@endpoint.Address"
                                               EmptyText="Not mapped" />
-                            </td>
+                            </ResourceTableCell>
                         </tr>
                     }
                 </tbody>

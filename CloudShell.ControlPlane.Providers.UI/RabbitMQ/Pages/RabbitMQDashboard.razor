@@ -1,27 +1,21 @@
 <ProviderStyles />
 
 @using System.Globalization
+@using CloudShell.Hosting.Components.Layout
 @using Microsoft.JSInterop
 @implements IAsyncDisposable
 @inject IResourceManager ResourceManager
 @inject IRabbitMQBrokerDashboardProvider DashboardProvider
 @inject IJSRuntime JS
 
-@if (Broker is null)
-{
-    <EmptyState Title="RabbitMQ broker is unavailable"
-                Message="The resource may have been removed or is no longer visible." />
-}
-else if (!BuiltInProviderResourceUiTypes.IsRabbitMQ(Broker.EffectiveTypeId))
+@if (Panel.Unsupported)
 {
     <EmptyState Title="Dashboard is not supported"
                 Message="This resource type does not expose RabbitMQ dashboard data." />
 }
 else
 {
-
-
-    <ResourcePanel Embedded="true" Title="Broker status" Description="@GetDashboardSummary()">
+    <ResourcePanel Embedded="true" IsRefreshing="@(IsLoading && Panel.Data is not null)" Title="Broker status">
         <Actions>
             <FluentCheckbox Value="@AutoRefreshEnabled"
                             ValueChanged="OnAutoRefreshChanged">
@@ -36,19 +30,17 @@ else
         </Actions>
     </ResourcePanel>
 
-    @if (IsLoading)
+    @if (IsLoading && Panel.Data is null)
     {
-        <EmptyState Title="Loading dashboard"
-                    Message="CloudShell is reading RabbitMQ broker counters." />
+        <PanelLoadingIndicator Label="Loading broker counters…" />
     }
-    else if (Dashboard?.Succeeded == false)
+    @if (Panel.Failed)
     {
-        <EmptyState Title="Dashboard is unavailable"
-                    Message="@Dashboard.ErrorMessage" />
+        <p role="alert">Could not load broker counters. @(Panel.Data is null ? "Check broker availability and refresh." : "Showing the last successful results.")</p>
     }
-    else
+    @if (Dashboard is not null)
     {
-        <ResourcePanel Title="Broker summary" Description="@($"Observed broker-native counters for {FormatVirtualHost(Dashboard?.VirtualHost)} · {FormatTimestamp(Dashboard?.ObservedAt)}")">
+        <ResourcePanel Title="Broker summary" Description="@($"Virtual host {FormatVirtualHost(Dashboard.VirtualHost)} · {FormatTimestamp(Dashboard?.ObservedAt)}")">
             <SummaryMetricGrid AriaLabel="Broker counters">
                 <SummaryMetricCard Compact="true" Title="Ready messages" Value="@FormatNumber(Dashboard?.Totals.MessagesReady)" />
                 <SummaryMetricCard Compact="true" Title="Unacknowledged" Value="@FormatNumber(Dashboard?.Totals.MessagesUnacknowledged)" />
@@ -101,38 +93,38 @@ else
         <ResourcePanel Title="Queues" Description="Per-queue depth, consumers, and broker-reported rates.">
             @if (Dashboard?.Queues.Count > 0)
             {
-                <ResourceTable AriaLabel="RabbitMQ dashboard queues">
+                <ResourceTable StackOnNarrow="true" AriaLabel="RabbitMQ dashboard queues">
                     <thead>
                         <tr>
-                            <th>Name</th>
-                            <th>State</th>
-                            <th>Total</th>
-                            <th>Ready</th>
-                            <th>Unacknowledged</th>
-                            <th>Consumers</th>
-                            <th>Publish/s</th>
-                            <th>Deliver/Get/s</th>
-                            <th>Ack/s</th>
+                            <th scope="col">Name</th>
+                            <th scope="col">State</th>
+                            <th scope="col">Total</th>
+                            <th scope="col">Ready</th>
+                            <th scope="col">Unacknowledged</th>
+                            <th scope="col">Consumers</th>
+                            <th scope="col">Publish/s</th>
+                            <th scope="col">Deliver/Get/s</th>
+                            <th scope="col">Ack/s</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var queue in Dashboard.Queues)
                         {
                             <tr>
-                                <td>
+                                <ResourceTableCell Label="Name">
                                     <ResourceTableIdentity IconName="queue"
                                                            IconTitle="Queue"
                                                            Title="@FormatName(queue.Name)"
                                                            Summary="@FormatVirtualHost(queue.VirtualHost)" />
-                                </td>
-                                <td>@FormatQueueState(queue.State)</td>
-                                <td>@FormatNumber(queue.Messages)</td>
-                                <td>@FormatNumber(queue.MessagesReady)</td>
-                                <td>@FormatNumber(queue.MessagesUnacknowledged)</td>
-                                <td>@FormatNumber(queue.Consumers)</td>
-                                <td>@FormatRate(queue.IncomingRate)</td>
-                                <td>@FormatRate(queue.DeliverGetRate)</td>
-                                <td>@FormatRate(queue.AckRate)</td>
+                                </ResourceTableCell>
+                                <ResourceTableCell Label="State">@FormatQueueState(queue.State)</ResourceTableCell>
+                                <ResourceTableCell Label="Total">@FormatNumber(queue.Messages)</ResourceTableCell>
+                                <ResourceTableCell Label="Ready">@FormatNumber(queue.MessagesReady)</ResourceTableCell>
+                                <ResourceTableCell Label="Unacknowledged">@FormatNumber(queue.MessagesUnacknowledged)</ResourceTableCell>
+                                <ResourceTableCell Label="Consumers">@FormatNumber(queue.Consumers)</ResourceTableCell>
+                                <ResourceTableCell Label="Publish/s">@FormatRate(queue.IncomingRate)</ResourceTableCell>
+                                <ResourceTableCell Label="Deliver/Get/s">@FormatRate(queue.DeliverGetRate)</ResourceTableCell>
+                                <ResourceTableCell Label="Ack/s">@FormatRate(queue.AckRate)</ResourceTableCell>
                             </tr>
                         }
                     </tbody>
@@ -153,9 +145,9 @@ else
 
     private static readonly TimeSpan AutoRefreshInterval = TimeSpan.FromSeconds(10);
 
-    private Resource? Broker { get; set; }
-    private RabbitMQBrokerDashboardResult? Dashboard { get; set; }
-    private bool IsLoading { get; set; }
+    private readonly BrokerPanelSnapshot<RabbitMQBrokerDashboardResult> Panel = new();
+    private RabbitMQBrokerDashboardResult? Dashboard => Panel.Data;
+    private bool IsLoading => Panel.IsLoading;
     private bool AutoRefreshEnabled { get; set; } = true;
     private ElementReference QueueChartElement { get; set; }
     private ElementReference ThroughputChartElement { get; set; }
@@ -181,29 +173,8 @@ else
         await RenderChartAsync();
     }
 
-    private async Task RefreshDashboardAsync()
-    {
-        if (IsLoading)
-        {
-            return;
-        }
-
-        IsLoading = true;
-        try
-        {
-            Broker = string.IsNullOrWhiteSpace(ResourceId)
-                ? null
-                : await ResourceManager.GetResourceAsync(ResourceId);
-            Dashboard = Broker is null ||
-                !BuiltInProviderResourceUiTypes.IsRabbitMQ(Broker.EffectiveTypeId)
-                    ? null
-                    : await DashboardProvider.GetDashboardAsync(Broker);
-        }
-        finally
-        {
-            IsLoading = false;
-        }
-    }
+    private Task RefreshDashboardAsync() =>
+        Panel.LoadAsync(ResourceId, ResourceManager, DashboardProvider.GetDashboardAsync, result => result.Succeeded);
 
     private void OnAutoRefreshChanged(bool enabled)
     {
@@ -245,7 +216,9 @@ else
             {
                 await InvokeAsync(async () =>
                 {
-                    await RefreshDashboardAsync();
+                    var refresh = RefreshDashboardAsync();
+                    if (!refresh.IsCompleted) StateHasChanged();
+                    await refresh;
                     StateHasChanged();
                 });
             }
@@ -295,6 +268,7 @@ else
 
     private object[] GetQueueChartData() =>
         Dashboard?.Queues
+            .OrderByDescending(queue => queue.Messages)
             .Take(12)
             .Select(queue => new
             {
@@ -305,21 +279,6 @@ else
             })
             .ToArray<object>() ??
         [];
-
-    private string GetDashboardSummary()
-    {
-        if (Dashboard is null)
-        {
-            return "Read-only RabbitMQ broker counters from the management API.";
-        }
-
-        if (!Dashboard.Succeeded)
-        {
-            return $"CloudShell could not read RabbitMQ dashboard data for virtual host {FormatVirtualHost(Dashboard.VirtualHost)}.";
-        }
-
-        return $"Showing queue depth and broker counters for virtual host {FormatVirtualHost(Dashboard.VirtualHost)}.";
-    }
 
     private string GetQueueDepthSummary()
     {
@@ -363,6 +322,7 @@ else
     public async ValueTask DisposeAsync()
     {
         StopAutoRefresh();
+        Panel.Dispose();
 
         if (Module is not null)
         {

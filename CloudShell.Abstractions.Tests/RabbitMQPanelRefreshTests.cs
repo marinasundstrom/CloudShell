@@ -1,0 +1,95 @@
+using System.Reflection;
+using CloudShell.Abstractions.ControlPlane;
+using CloudShell.Abstractions.ResourceManager;
+using CloudShell.ControlPlane.Providers;
+using CloudShell.ControlPlane.Providers.UI.RabbitMQ.Pages;
+
+namespace CloudShell.Abstractions.Tests;
+
+public sealed class RabbitMQPanelRefreshTests
+{
+    [Fact]
+    public async Task BrokerStatusRetainsResultsOnlyForCurrentBroker()
+    {
+        await using var component = new RabbitMQDashboard();
+        await Verify<IRabbitMQBrokerDashboardProvider, RabbitMQBrokerDashboardResult>(component, "Dashboard",
+            () => new("/", RabbitMQBrokerDashboardTotals.Empty, [], [], DateTimeOffset.UtcNow),
+            RabbitMQBrokerDashboardResult.Unavailable("/", "private details"));
+    }
+
+    [Fact]
+    public async Task TopologyRetainsResultsOnlyForCurrentBroker()
+    {
+        using var component = new RabbitMQTopology();
+        await Verify<IRabbitMQBrokerTopologyProvider, RabbitMQBrokerTopologyResult>(component, "Topology",
+            () => new("/", [], [], [], DateTimeOffset.UtcNow),
+            RabbitMQBrokerTopologyResult.Unavailable("/", "private details"));
+    }
+
+    private static async Task Verify<TProvider, TResult>(object component, string name, Func<TResult> snapshot, TResult failure)
+        where TProvider : class where TResult : class
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var type = component.GetType();
+        var panel = type.GetField("Panel", flags)!.GetValue(component)!;
+        bool Failed() => (bool)panel.GetType().GetProperty("Failed")!.GetValue(panel)!;
+        object? Data() => type.GetProperty(name, flags)!.GetValue(component);
+        Task Load(string id)
+        {
+            type.GetProperty("ResourceId")!.SetValue(component, id);
+            return (Task)type.GetMethod($"Refresh{name}Async", flags)!.Invoke(component, null)!;
+        }
+
+        var manager = DispatchProxy.Create<IResourceManager, ResourceHealthLoadingTests.ManagerProxy>();
+        ((ResourceHealthLoadingTests.ManagerProxy)(object)manager).Handler = (_, args) =>
+        {
+            var id = (string)args![0]!;
+            return Task.FromResult<Resource?>(id == "missing" ? null :
+                new Resource(id, id, "test", "test", "local", ResourceState.Running, [], "1", DateTimeOffset.UtcNow, [])
+                { TypeId = RabbitMQResourceTypeProvider.ResourceTypeId.ToString() });
+        };
+        type.GetProperty("ResourceManager", flags)!.SetValue(component, manager);
+        var first = snapshot();
+        var response = Task.FromResult(first);
+        var calls = 0;
+        var provider = DispatchProxy.Create<TProvider, ResourceHealthLoadingTests.ManagerProxy>();
+        ((ResourceHealthLoadingTests.ManagerProxy)(object)provider).Handler = (_, _) => { calls++; return response; };
+        type.GetProperty(name + "Provider", flags)!.SetValue(component, provider);
+
+        await Load("first");
+        response = Task.FromResult(failure);
+        await Load("first");
+        Assert.True(Failed());
+        Assert.Same(first, Data());
+
+        var pending = new TaskCompletionSource<TResult>();
+        response = pending.Task;
+        var refresh = Load("first");
+        await Load("first");
+        Assert.Equal(3, calls);
+        Assert.Same(first, Data());
+
+        var next = new TaskCompletionSource<TResult>();
+        response = next.Task;
+        var switched = Load("second");
+        Assert.Null(Data());
+        Assert.False(Failed());
+        var second = snapshot();
+        next.SetResult(second);
+        await switched;
+        pending.SetResult(first);
+        await refresh;
+        Assert.Same(second, Data());
+
+        response = Task.FromException<TResult>(new InvalidOperationException("private details"));
+        await Load("second");
+        Assert.True(Failed());
+        Assert.Same(second, Data());
+        response = Task.FromResult(snapshot());
+        await Load("second");
+        Assert.False(Failed());
+        Assert.Same(await response, Data());
+        await Load("missing");
+        Assert.Null(Data());
+    }
+}

@@ -353,6 +353,15 @@ durability, auto-delete/internal flags, queue state, message counts, consumer
 counts, and binding source/destination relationships without creating
 CloudShell child resources for those broker objects.
 
+**Broker status** shows message counts, throughput, queue depth and per-queue
+rates. The depth chart shows up to 12 queues with the most messages. The
+table includes all reported queues. On narrow screens, endpoint and broker
+tables stack fields under each record.
+
+**Broker status** and **Topology** keep the last successful results visible
+during refresh and flag them if the provider read fails. Switching brokers
+clears the previous results and cancels pending reads.
+
 The dashboard and topology readers resolve the broker's private resource graph
 configuration inside the Control Plane. Both `.WithUser(username, password)`
 and `.WithCloudShellManagedUser()` supply management credentials through the

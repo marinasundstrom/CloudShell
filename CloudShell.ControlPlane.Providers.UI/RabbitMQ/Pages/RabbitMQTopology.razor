@@ -1,23 +1,19 @@
 <ProviderStyles />
 
 @using System.Globalization
+@using CloudShell.Hosting.Components.Layout
+@implements IDisposable
 @inject IResourceManager ResourceManager
 @inject IRabbitMQBrokerTopologyProvider TopologyProvider
 
-@if (Broker is null)
-{
-    <EmptyState Title="RabbitMQ broker is unavailable"
-                Message="The resource may have been removed or is no longer visible." />
-}
-else if (!BuiltInProviderResourceUiTypes.IsRabbitMQ(Broker.EffectiveTypeId))
+@if (Panel.Unsupported)
 {
     <EmptyState Title="Topology is not supported"
                 Message="This resource type does not expose RabbitMQ topology." />
 }
 else
 {
-    <div class="topology-content">
-    <ResourcePanel Embedded="true" Title="Topology" Description="@GetTopologySummary()">
+    <ResourcePanel Embedded="true" IsRefreshing="@(IsLoading && Panel.Data is not null)" Title="Topology">
         <Actions>
             <FluentButton Appearance="Appearance.Neutral"
                           IconStart="@(new Icons.Regular.Size20.ArrowSync())"
@@ -28,59 +24,57 @@ else
         </Actions>
     </ResourcePanel>
 
-    @if (IsLoading)
+    @if (IsLoading && Panel.Data is null)
     {
-        <EmptyState Title="Loading topology"
-                    Message="CloudShell is reading RabbitMQ queues and exchanges." />
+        <PanelLoadingIndicator Label="Loading topology…" />
     }
-    else if (Topology?.Succeeded == false)
+    @if (Panel.Failed)
     {
-        <EmptyState Title="Topology is unavailable"
-                    Message="@Topology.ErrorMessage" />
+        <p role="alert">Could not load topology. @(Panel.Data is null ? "Check broker availability and refresh." : "Showing the last successful results.")</p>
     }
-    else
+    @if (Topology is not null)
     {
-        <ResourcePanel Title="Virtual host summary" Description="@($"Observed broker-native topology for {FormatVirtualHost(Topology?.VirtualHost)} · {FormatTimestamp(Topology?.ObservedAt)}")">
-            <SummaryMetricGrid AriaLabel="Topology counters">
+        <ResourcePanel Title="Virtual host summary" Description="@($"Virtual host {FormatVirtualHost(Topology.VirtualHost)} · {FormatTimestamp(Topology?.ObservedAt)}")">
+            <SummaryMetricGrid Inline="true" AriaLabel="Topology counters">
                 <SummaryMetricCard Compact="true" Title="Queues" Value="@FormatNumber(Topology?.Queues.Count)" />
                 <SummaryMetricCard Compact="true" Title="Exchanges" Value="@FormatNumber(Topology?.Exchanges.Count)" />
                 <SummaryMetricCard Compact="true" Title="Bindings" Value="@FormatNumber(Topology?.Bindings.Count)" />
             </SummaryMetricGrid>
         </ResourcePanel>
 
-        <ResourcePanel Title="Queues" Description="@GetQueueSummary()">
+        <ResourcePanel Title="Queues">
             @if (Topology?.Queues.Count > 0)
             {
-                <ResourceTable AriaLabel="RabbitMQ queues">
+                <ResourceTable StackOnNarrow="true" AriaLabel="RabbitMQ queues">
                     <thead>
                         <tr>
-                            <th class="text-cell">Name</th>
-                            <th>Type</th>
-                            <th>State</th>
-                            <th>Messages</th>
-                            <th>Consumers</th>
-                            <th>Durable</th>
-                            <th>Auto delete</th>
-                            <th>Exclusive</th>
+                            <th scope="col" class="text-cell">Name</th>
+                            <th scope="col">Type</th>
+                            <th scope="col">State</th>
+                            <th scope="col">Messages</th>
+                            <th scope="col">Consumers</th>
+                            <th scope="col">Durable</th>
+                            <th scope="col">Auto delete</th>
+                            <th scope="col">Exclusive</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var queue in Topology.Queues)
                         {
                             <tr>
-                                <td class="text-cell">
+                                <ResourceTableCell Label="Name" class="text-cell">
                                     <ResourceTableIdentity IconName="queue"
                                                            IconTitle="Queue"
                                                            Title="@FormatName(queue.Name)"
                                                            Summary="@queue.VirtualHost" />
-                                </td>
-                                <td>@FormatQueueType(queue.Type)</td>
-                                <td>@FormatQueueState(queue.State)</td>
-                                <td class="numeric-value">@FormatNumber(queue.Messages)</td>
-                                <td class="numeric-value">@FormatNumber(queue.Consumers)</td>
-                                <td>@FormatBoolean(queue.Durable)</td>
-                                <td>@FormatBoolean(queue.AutoDelete)</td>
-                                <td>@FormatBoolean(queue.Exclusive)</td>
+                                </ResourceTableCell>
+                                <ResourceTableCell Label="Type">@FormatQueueType(queue.Type)</ResourceTableCell>
+                                <ResourceTableCell Label="State">@FormatQueueState(queue.State)</ResourceTableCell>
+                                <ResourceTableCell Label="Messages" class="numeric-value">@FormatNumber(queue.Messages)</ResourceTableCell>
+                                <ResourceTableCell Label="Consumers" class="numeric-value">@FormatNumber(queue.Consumers)</ResourceTableCell>
+                                <ResourceTableCell Label="Durable">@FormatBoolean(queue.Durable)</ResourceTableCell>
+                                <ResourceTableCell Label="Auto delete">@FormatBoolean(queue.AutoDelete)</ResourceTableCell>
+                                <ResourceTableCell Label="Exclusive">@FormatBoolean(queue.Exclusive)</ResourceTableCell>
                             </tr>
                         }
                     </tbody>
@@ -93,35 +87,35 @@ else
             }
         </ResourcePanel>
 
-        <ResourcePanel Title="Exchanges" Description="@GetExchangeSummary()">
+        <ResourcePanel Title="Exchanges">
             @if (Topology?.Exchanges.Count > 0)
             {
-                <ResourceTable AriaLabel="RabbitMQ exchanges">
+                <ResourceTable StackOnNarrow="true" AriaLabel="RabbitMQ exchanges">
                     <thead>
                         <tr>
-                            <th class="text-cell">Name</th>
-                            <th>Type</th>
-                            <th>Durable</th>
-                            <th>Auto delete</th>
-                            <th>Internal</th>
-                            <th>Virtual host</th>
+                            <th scope="col" class="text-cell">Name</th>
+                            <th scope="col">Type</th>
+                            <th scope="col">Durable</th>
+                            <th scope="col">Auto delete</th>
+                            <th scope="col">Internal</th>
+                            <th scope="col">Virtual host</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var exchange in Topology.Exchanges)
                         {
                             <tr>
-                                <td class="text-cell">
+                                <ResourceTableCell Label="Name" class="text-cell">
                                     <ResourceTableIdentity IconName="queue"
                                                            IconTitle="Exchange"
                                                            Title="@FormatName(exchange.Name)"
                                                            Summary="@exchange.VirtualHost" />
-                                </td>
-                                <td>@FormatExchangeType(exchange.Type)</td>
-                                <td>@FormatBoolean(exchange.Durable)</td>
-                                <td>@FormatBoolean(exchange.AutoDelete)</td>
-                                <td>@FormatBoolean(exchange.Internal)</td>
-                                <td>@FormatVirtualHost(exchange.VirtualHost)</td>
+                                </ResourceTableCell>
+                                <ResourceTableCell Label="Type">@FormatExchangeType(exchange.Type)</ResourceTableCell>
+                                <ResourceTableCell Label="Durable">@FormatBoolean(exchange.Durable)</ResourceTableCell>
+                                <ResourceTableCell Label="Auto delete">@FormatBoolean(exchange.AutoDelete)</ResourceTableCell>
+                                <ResourceTableCell Label="Internal">@FormatBoolean(exchange.Internal)</ResourceTableCell>
+                                <ResourceTableCell Label="Virtual host">@FormatVirtualHost(exchange.VirtualHost)</ResourceTableCell>
                             </tr>
                         }
                     </tbody>
@@ -134,34 +128,34 @@ else
             }
         </ResourcePanel>
 
-        <ResourcePanel Title="Bindings" Description="@GetBindingSummary()">
+        <ResourcePanel Title="Bindings">
             @if (Topology?.Bindings.Count > 0)
             {
-                <ResourceTable AriaLabel="RabbitMQ bindings">
+                <ResourceTable StackOnNarrow="true" AriaLabel="RabbitMQ bindings">
                     <thead>
                         <tr>
-                            <th class="text-cell">Source exchange</th>
-                            <th>Destination</th>
-                            <th>Destination type</th>
-                            <th class="text-cell">Routing key</th>
-                            <th>Virtual host</th>
-                            <th class="text-cell">Properties key</th>
+                            <th scope="col" class="text-cell">Source exchange</th>
+                            <th scope="col">Destination</th>
+                            <th scope="col">Destination type</th>
+                            <th scope="col" class="text-cell">Routing key</th>
+                            <th scope="col">Virtual host</th>
+                            <th scope="col" class="text-cell">Properties key</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var binding in Topology.Bindings)
                         {
                             <tr>
-                                <td class="text-cell">@FormatName(binding.Source)</td>
-                                <td class="text-cell">
+                                <ResourceTableCell Label="Source exchange" class="text-cell">@FormatName(binding.Source)</ResourceTableCell>
+                                <ResourceTableCell Label="Destination" class="text-cell">
                                     <ResourceTableIdentity IconName="queue"
                                                            IconTitle="Binding destination"
                                                            Title="@FormatName(binding.Destination)" />
-                                </td>
-                                <td>@FormatDestinationType(binding.DestinationType)</td>
-                                <td class="text-cell">@FormatRoutingKey(binding.RoutingKey)</td>
-                                <td>@FormatVirtualHost(binding.VirtualHost)</td>
-                                <td class="text-cell">@FormatNullable(binding.PropertiesKey)</td>
+                                </ResourceTableCell>
+                                <ResourceTableCell Label="Destination type">@FormatDestinationType(binding.DestinationType)</ResourceTableCell>
+                                <ResourceTableCell Label="Routing key" class="text-cell">@FormatRoutingKey(binding.RoutingKey)</ResourceTableCell>
+                                <ResourceTableCell Label="Virtual host">@FormatVirtualHost(binding.VirtualHost)</ResourceTableCell>
+                                <ResourceTableCell Label="Properties key" class="text-cell">@FormatNullable(binding.PropertiesKey)</ResourceTableCell>
                             </tr>
                         }
                     </tbody>
@@ -174,81 +168,22 @@ else
             }
         </ResourcePanel>
     }
-    </div>
 }
 
 @code {
     [Parameter]
     public string? ResourceId { get; set; }
 
-    private Resource? Broker { get; set; }
-    private RabbitMQBrokerTopologyResult? Topology { get; set; }
-    private bool IsLoading { get; set; }
+    private readonly BrokerPanelSnapshot<RabbitMQBrokerTopologyResult> Panel = new();
+    private RabbitMQBrokerTopologyResult? Topology => Panel.Data;
+    private bool IsLoading => Panel.IsLoading;
 
     protected override Task OnParametersSetAsync() => RefreshTopologyAsync();
 
-    private async Task RefreshTopologyAsync()
-    {
-        if (IsLoading)
-        {
-            return;
-        }
+    private Task RefreshTopologyAsync() =>
+        Panel.LoadAsync(ResourceId, ResourceManager, TopologyProvider.GetTopologyAsync, result => result.Succeeded);
 
-        IsLoading = true;
-        try
-        {
-            Broker = string.IsNullOrWhiteSpace(ResourceId)
-                ? null
-                : await ResourceManager.GetResourceAsync(ResourceId);
-            Topology = Broker is null ||
-                !BuiltInProviderResourceUiTypes.IsRabbitMQ(Broker.EffectiveTypeId)
-                    ? null
-                    : await TopologyProvider.GetTopologyAsync(Broker);
-        }
-        finally
-        {
-            IsLoading = false;
-        }
-    }
-
-    private string GetTopologySummary()
-    {
-        if (Topology is null)
-        {
-            return "Read-only RabbitMQ queues and exchanges from the broker management API.";
-        }
-
-        if (!Topology.Succeeded)
-        {
-            return $"CloudShell could not read RabbitMQ topology for virtual host {Topology.VirtualHost}.";
-        }
-
-        return $"Virtual host {FormatVirtualHost(Topology.VirtualHost)}: {Topology.Queues.Count.ToString(CultureInfo.InvariantCulture)} queue(s), {Topology.Exchanges.Count.ToString(CultureInfo.InvariantCulture)} exchange(s), {Topology.Bindings.Count.ToString(CultureInfo.InvariantCulture)} binding(s).";
-    }
-
-    private string GetQueueSummary()
-    {
-        var count = Topology?.Queues.Count ?? 0;
-        return count == 1
-            ? "1 queue was reported by RabbitMQ."
-            : $"{count.ToString(CultureInfo.InvariantCulture)} queues were reported by RabbitMQ.";
-    }
-
-    private string GetExchangeSummary()
-    {
-        var count = Topology?.Exchanges.Count ?? 0;
-        return count == 1
-            ? "1 exchange was reported by RabbitMQ."
-            : $"{count.ToString(CultureInfo.InvariantCulture)} exchanges were reported by RabbitMQ.";
-    }
-
-    private string GetBindingSummary()
-    {
-        var count = Topology?.Bindings.Count ?? 0;
-        return count == 1
-            ? "1 binding was reported by RabbitMQ."
-            : $"{count.ToString(CultureInfo.InvariantCulture)} bindings were reported by RabbitMQ.";
-    }
+    public void Dispose() => Panel.Dispose();
 
     private static string FormatVirtualHost(string? virtualHost) =>
         string.IsNullOrWhiteSpace(virtualHost) ? "(default)" : virtualHost;

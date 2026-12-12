@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- RabbitMQ endpoint, queue, exchange and binding tables adapt to narrow panels. Broker status and topology keep previous results visible during refresh and flag stale results after a failed provider read.
+
 - Environment deployment tables now show labeled fields in narrow panels. Resource links wrap without covering service IDs. Extensions can opt into this layout with ResourceTable and ResourceTableCell.
 
 - Environment activity loads independently from the map and deployment details. Panels can retry failed reads while preserving the previous results. The Environment page now uses a compact mobile summary, shared graph controls and expandable relationship details.
