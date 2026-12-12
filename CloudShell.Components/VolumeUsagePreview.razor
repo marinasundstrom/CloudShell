@@ -83,6 +83,7 @@
     private IReadOnlyList<UsageSample> UsageSamples { get; set; } = [];
     private bool IsLoading { get; set; }
     private bool IsDisposed { get; set; }
+    private string? LoadedResourceId;
     private CancellationTokenSource? LoadCancellation { get; set; }
 
     private VolumeUsage? CurrentUsage => CreateCurrentUsage(Snapshot);
@@ -112,18 +113,27 @@
 
     private async Task LoadAsync(CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(ResourceId))
+        if (LoadedResourceId != ResourceId)
         {
+            LoadedResourceId = ResourceId;
             Snapshot = null;
             UsageSamples = [];
+        }
+        if (string.IsNullOrWhiteSpace(ResourceId))
+        {
+            IsLoading = false;
             return;
         }
 
-        IsLoading = true;
+        IsLoading = Snapshot is null && UsageSamples.Count == 0;
         try
         {
-            Snapshot = await LoadMonitoringAsync(cancellationToken);
-            UsageSamples = await LoadUsageSamplesAsync(cancellationToken);
+            var snapshot = await LoadMonitoringAsync(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            var samples = await LoadUsageSamplesAsync(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            Snapshot = snapshot;
+            UsageSamples = samples;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

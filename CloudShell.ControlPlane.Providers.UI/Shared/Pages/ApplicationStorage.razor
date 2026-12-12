@@ -37,30 +37,48 @@ else if (!BuiltInProviderResourceUiTypes.IsApplicationResource(Application.Effec
 }
 else
 {
-    <ResourcePanel Title="Storage" IsRefreshing="@IsLoading" Description="@(StorageMounts.Count > 0 ? GetSummaryMessage() : null)">
+    var matches = FilterMounts();
+    var start = Math.Min(Page, Math.Max(0, matches.Count - 1) / PageSize) * PageSize;
+    <ResourcePanel Title="Storage" IsRefreshing="@IsLoading" Description="@GetSummaryMessage(matches.Count)">
         <Actions>
-            <FluentButton Appearance="Appearance.Neutral"
+            <FluentButton Appearance="Appearance.Neutral" Class="mobile-icon-only" Title="Refresh storage" aria-label="Refresh storage"
                           IconStart="@(new Icons.Regular.Size20.ArrowSync())"
                           Disabled="@IsLoading"
                           OnClick="RefreshAsync">
-                @(IsLoading ? "Refreshing" : "Refresh")
+                <span class="mobile-button-label">Refresh</span>
             </FluentButton>
+            @if (StorageMounts.Count > 1 || HasFilters)
+            {
+                <ResourceInventoryFilters @bind-Search="Search" @bind-Filter="AccessFilter"
+                                          SearchLabel="Filter storage" Placeholder="Filter storage"
+                                          FilterLabel="Storage access" AllLabel="All access"
+                                          Options="@StorageMounts.Select(row => row.Access)" />
+            }
+            @if (matches.Count > PageSize)
+            {
+                <ResourcePager Start="start" Count="matches.Count" PageSize="PageSize"
+                               PreviousLabel="Previous mounts" NextLabel="Next mounts"
+                               OnMove="@(direction => Page = start / PageSize + direction)" />
+            }
         </Actions>
         <ChildContent>
-            @if (StorageMounts.Count > 0)
+            @if (matches.Count > 0)
             {
                 <ResourceTable StackOnNarrow="true" AriaLabel="Application volume mounts">
+                    <colgroup>
+                        <col style="width: 24%" />
+                        <col span="3" />
+                    </colgroup>
                     <thead>
                         <tr>
                             <th scope="col">Volume</th>
-                            <th scope="col">Mount</th>
+                            <th scope="col" class="text-cell">Mount</th>
                             <th scope="col">Access</th>
-                            <th scope="col">Usage</th>
-                            <th scope="col" class="text-cell">Status</th>
+                            <th scope="col" class="text-cell">Usage</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var mount in StorageMounts)
+                        @foreach (var mount in matches.Skip(start).Take(PageSize))
                         {
                             <tr>
                                 <ResourceTableCell Label="Volume">
@@ -75,23 +93,34 @@ else
                                         @mount.VolumeReference
                                     }
                                 </ResourceTableCell>
-                                <ResourceTableCell Label="Mount">@mount.Mount</ResourceTableCell>
+                                <ResourceTableCell Label="Mount" class="text-cell">
+                                    @if (mount.Name is not null)
+                                    {
+                                        <strong>@mount.Name</strong>
+                                    }
+                                    @mount.Mount
+                                </ResourceTableCell>
                                 <ResourceTableCell Label="Access">@mount.Access</ResourceTableCell>
-                                <ResourceTableCell Label="Usage">
+                                <ResourceTableCell Label="Usage" class="text-cell">
                                     @if (mount.Volume is { } volume)
                                     {
-                                        <VolumeUsagePreview ResourceId="@volume.Id" />
+                                        <VolumeUsagePreview @key="volume.Id" ResourceId="@volume.Id" />
                                     }
                                     else
                                     {
                                         <span>Usage unavailable</span>
                                     }
                                 </ResourceTableCell>
-                                <ResourceTableCell Label="Status" class="text-cell">@mount.Status</ResourceTableCell>
                             </tr>
                         }
                     </tbody>
                 </ResourceTable>
+            }
+            else if (StorageMounts.Count > 0)
+            {
+                <EmptyState Title="No matching storage">
+                    <FluentButton OnClick="ClearFilters">Clear filters</FluentButton>
+                </EmptyState>
             }
             else
             {
@@ -128,6 +157,7 @@ else
         var version = ++LoadVersion;
         if (DisplayedResourceId != resourceId)
         {
+            ClearFilters();
             Application = null;
             StorageMounts = [];
             ResourcesById = new Dictionary<string, Resource>(StringComparer.OrdinalIgnoreCase);
@@ -170,15 +200,43 @@ else
         }
     }
 
-    private string GetSummaryMessage()
+    private const int PageSize = 5;
+    private int Page;
+    private string Search { get; set { field = value ?? ""; Page = 0; } } = "";
+    private string AccessFilter { get; set { field = value ?? "all"; Page = 0; } } = "all";
+    private bool HasFilters => AccessFilter != "all" || !string.IsNullOrWhiteSpace(Search);
+
+    private void ClearFilters()
     {
+        Search = "";
+        AccessFilter = "all";
+    }
+
+    private IReadOnlyList<ApplicationStorageMountView> FilterMounts()
+    {
+        if (!HasFilters) return StorageMounts;
+        var query = Search.Trim();
+        bool Contains(string? value) => value?.Contains(query, StringComparison.OrdinalIgnoreCase) == true;
+        return StorageMounts.Where(row =>
+            (AccessFilter == "all" || row.Access == AccessFilter) &&
+            (Contains(row.VolumeReference) || Contains(GetVolumeLabel(row.Volume, row.VolumeReference)) ||
+             Contains(row.Name) || (row.HasProjectedMount && Contains(row.Mount)))).ToArray();
+    }
+
+    private string? GetSummaryMessage(int matching)
+    {
+        if (StorageMounts.Count == 0) return null;
+        var prefix = HasFilters ? $"{matching:N0} of {StorageMounts.Count:N0} shown · " : "";
         var mounts = StorageMounts.Count(mount => mount.HasProjectedMount);
         var dependencies = StorageMounts.Count - mounts;
         var mountCount = mounts == 1 ? "1 mount" : $"{mounts:N0} mounts";
-        if (dependencies == 0) return mountCount;
+        var status = mounts > 0 && Application is not null
+            ? ResourceVolumeMountDisplay.GetMaterializationSummary(Application) : null;
+        if (status is not null) mountCount += $" · {status}";
+        if (dependencies == 0) return prefix + mountCount;
 
         var dependencyCount = dependencies == 1 ? "1 volume dependency" : $"{dependencies:N0} volume dependencies";
-        return mounts == 0 ? dependencyCount : $"{mountCount} · {dependencyCount}";
+        return prefix + (mounts == 0 ? dependencyCount : $"{mountCount} · {dependencyCount}");
     }
 
     private IReadOnlyList<ApplicationStorageMountView> CreateStorageMountRows(
@@ -187,7 +245,6 @@ else
     {
         var rows = new List<ApplicationStorageMountView>();
         var projectedVolumeReferences = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var materialization = GetMountMaterializationLabel();
 
         foreach (var mount in projectedMounts)
         {
@@ -197,7 +254,7 @@ else
                 ResourcesById.GetValueOrDefault(mount.NormalizedVolumeReference),
                 mount.NormalizedTargetPath,
                 mount.ReadOnly ? "Read-only" : "Read/write",
-                materialization,
+                mount.NormalizedName,
                 HasProjectedMount: true));
         }
 
@@ -212,8 +269,8 @@ else
                 volume.Id,
                 volume,
                 "Mount target unavailable",
-                "Unknown",
-                materialization,
+                "Dependency",
+                Name: null,
                 HasProjectedMount: false));
         }
 
@@ -228,17 +285,11 @@ else
             ? ResourceDisplayLabels.GetName(fallback)
             : ResourceDisplayLabels.GetQualifiedLabel(volume);
 
-    private string GetMountMaterializationLabel() =>
-        Application is not null &&
-        ResourceVolumeMountDisplay.GetMaterializationSummary(Application) is { } materialization
-            ? materialization
-            : "Configured";
-
     private sealed record ApplicationStorageMountView(
         string VolumeReference,
         Resource? Volume,
         string Mount,
         string Access,
-        string Status,
+        string? Name,
         bool HasProjectedMount);
 }

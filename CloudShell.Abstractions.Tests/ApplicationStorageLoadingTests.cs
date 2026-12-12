@@ -1,4 +1,7 @@
 using System.Reflection;
+using CloudShell.Abstractions.Observability;
+using CloudShell.Abstractions.Usage;
+using CloudShell.Components;
 using CloudShell.Abstractions.ControlPlane;
 using CloudShell.Abstractions.ResourceManager;
 using CloudShell.ControlPlane.Providers.UI.Shared.Pages;
@@ -77,6 +80,65 @@ public sealed class ApplicationStorageLoadingTests
         }, () => ++reads == 1 ? pending.Task : Task.FromResult<Resource?>(null));
     }
 
+    [Fact]
+    public async Task MountStatusAppearsOnceAndFiltersApplyBeforePaging()
+    {
+        var app = App() with
+        {
+            Attributes = new Dictionary<string, string>
+            {
+                [ResourceAttributeNames.VolumeMountMaterializationStatus] = "partial"
+            }
+        };
+        var state = new Capture
+        {
+            Catalog = ResourceOrchestrationCatalogSnapshot.Empty with
+            {
+                Workloads = new Dictionary<string, ResourceWorkloadConfiguration>
+                {
+                    ["app"] = new(ResourceWorkloadKind.ContainerImage, "app", VolumeMounts:
+                        Enumerable.Range(1, 7).Select(i => new ResourceVolumeMount(
+                            $"volume-{i}", $"/data/{i}", i % 2 == 1, $"Archive {i}")).ToArray())
+                }
+            }
+        };
+        await Render(async (renderer, capture) =>
+        {
+            var rendered = await renderer.RenderComponentAsync<CapturedStorage>(Parameters());
+            var html = rendered.ToHtmlString();
+            Assert.Equal(2, html.Split("Partially active").Length);
+            Assert.Contains("Next mounts", html);
+            Assert.DoesNotContain("Archive 7", html);
+            await capture.Component!.Filter(" archive 7 ", "Read-only");
+            Assert.Contains("/data/7", rendered.ToHtmlString());
+            Assert.DoesNotContain("Next mounts", rendered.ToHtmlString());
+            await capture.Component.Filter("/data/7", "Read/write");
+            Assert.Contains("No matching storage", rendered.ToHtmlString());
+        }, () => Task.FromResult<Resource?>(app), state);
+    }
+
+    [Fact]
+    public async Task LateMonitoringResultCannotReplaceNewVolumeUsage()
+    {
+        var pending = new TaskCompletionSource<ResourceMonitoringSnapshot?>();
+        ResourceMonitoringSnapshot Snapshot(string id, int bytes) =>
+            new(id, "preview", DateTimeOffset.UtcNow, [new("storage.volume.used", bytes, "bytes", DateTimeOffset.UtcNow)]);
+        var state = new Capture
+        {
+            Monitoring = id => id == "old" ? pending.Task : Task.FromResult<ResourceMonitoringSnapshot?>(Snapshot(id, 500))
+        };
+        await Render(async (renderer, capture) =>
+        {
+            var rendered = renderer.BeginRenderingComponent<CapturedUsage>(
+                ParameterView.FromDictionary(new Dictionary<string, object?> { ["ResourceId"] = "old" }));
+            await capture.Usage!.SwitchTo("new");
+            pending.SetResult(Snapshot("old", 100));
+            await rendered.QuiescenceTask;
+            Assert.Equal("new", ((ResourceMonitoringSnapshot)typeof(VolumeUsagePreview)
+                .GetProperty("Snapshot", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(capture.Usage)!).ResourceId);
+        }, () => Task.FromResult<Resource?>(App()), state);
+    }
+
     private static Resource App() => new("app", "App", "Container app", "test", "local", ResourceState.Running,
         [], "1", DateTimeOffset.UtcNow, [], TypeId: "application.container-app");
     private static object? Property(object component, string name) => typeof(ApplicationStorage).GetProperty(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(component);
@@ -92,6 +154,8 @@ public sealed class ApplicationStorageLoadingTests
         services.AddSingleton<IJSRuntime, NoJs>();
         services.AddSingleton(capture);
         services.AddSingleton(Create<IResourceManager>(capture));
+        services.AddSingleton(Create<IResourceMonitoringManager>(capture));
+        services.AddSingleton(Create<IUsageManager>(capture));
         services.AddSingleton(Create<IResourceOrchestrationCatalog>(capture));
         await using var provider = services.BuildServiceProvider();
         await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
@@ -106,13 +170,33 @@ public sealed class ApplicationStorageLoadingTests
     public sealed class Capture
     {
         public CapturedStorage? Component;
+        public CapturedUsage? Usage;
+        public ResourceOrchestrationCatalogSnapshot Catalog = ResourceOrchestrationCatalogSnapshot.Empty;
+        public Func<string, Task<ResourceMonitoringSnapshot?>> Monitoring = null!;
         public Func<Task<Resource?>> Lookup = null!;
         public bool Fail;
+    }
+    public sealed class CapturedUsage : VolumeUsagePreview
+    {
+        [Inject] public Capture Capture { get; set; } = null!;
+        protected override void OnInitialized() { base.OnInitialized(); Capture.Usage = this; }
+        public Task SwitchTo(string id)
+        {
+            ResourceId = id;
+            return OnParametersSetAsync();
+        }
     }
     public sealed class CapturedStorage : ApplicationStorage
     {
         [Inject] public Capture Capture { get; set; } = null!;
         protected override void OnInitialized() { base.OnInitialized(); Capture.Component = this; }
+        public Task Filter(string query, string access)
+        {
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            typeof(ApplicationStorage).GetProperty("Search", flags)!.SetValue(this, query);
+            typeof(ApplicationStorage).GetProperty("AccessFilter", flags)!.SetValue(this, access);
+            return InvokeAsync(StateHasChanged);
+        }
         public Task Refresh() => (Task)typeof(ApplicationStorage).GetMethod("RefreshAsync", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(this, null)!;
     }
     public class ManagerProxy : DispatchProxy
@@ -123,7 +207,9 @@ public sealed class ApplicationStorageLoadingTests
             "GetResourceAsync" => Capture.Lookup(),
             "GetSnapshotAsync" => Capture.Fail
                 ? Task.FromException<ResourceOrchestrationCatalogSnapshot>(new Exception("private diagnostics"))
-                : Task.FromResult(ResourceOrchestrationCatalogSnapshot.Empty),
+                : Task.FromResult(Capture.Catalog),
+            "GetResourceMonitoringAsync" => Capture.Monitoring((string)args![0]!),
+            "ListUsageSamplesAsync" => Task.FromResult<IReadOnlyList<UsageSample>>([]),
             "ListResourcesAsync" => Task.FromResult<IReadOnlyList<Resource>>([]),
             _ => throw new NotSupportedException(method?.Name)
         };

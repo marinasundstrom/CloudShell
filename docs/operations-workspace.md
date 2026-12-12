@@ -400,8 +400,8 @@ RabbitMQ Broker, Broker status and Topology, and SQL Server Databases are operat
 panes. Device Registry Devices (including identity operations and twin editing), Event
 Broker Streams, and Container Application Deployment, Revisions, Scale and replicas,
 and Monitoring also use operations panes. Their existing routes and provider manager
-contracts are preserved. Enrollment profiles, secrets, certificates, Configuration,
-Environment and Storage remain configuration views. Operational
+contracts are preserved. Secrets and certificates have dedicated operations panes.
+Enrollment profiles, Environment and storage setup remain configuration views. Operational
 commands belong in the relevant resource-specific operations pane; configuration
 tabs own setup and editing, while dashboard widgets summarize and link to panes.
 These UI commands invoke existing authorized domain actions rather than defining
@@ -498,6 +498,13 @@ category filter. The control keeps a selected option available when a refresh
 removes the last matching item. Apply both filters before using `ResourcePager`
 and reset the page when either changes. SQL Server and Device Registry use this
 pattern for database state, device presence and enrollment profile kind.
+
+The application Storage pane shows the workload-wide mount status once in
+the summary. Volume dependencies without a mount target are separate from
+read-only and read/write mounts. Search matches volume names and IDs, mount
+names and paths. Filtering precedes paging, with usage previews for up to five
+visible entries. Each preview retains its current reading during refresh and
+discards late results after a change of volume.
 
 The read-only Environment view uses the same filters for variable name and
 source. It searches names only, shows ten rows per page and resets filters when

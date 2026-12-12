@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Show application-wide mount status once, filter and page storage attachments, and prevent late volume readings from replacing newer usage previews.
+
 - Keep Configuration commands together on narrow screens, remove repeated resource headings and shorten the startup declaration notice.
 
 - Add name search, source filtering and paging to read-only Environment panels. Keep incomplete references from disrupting other rows and mask additional credential names.
