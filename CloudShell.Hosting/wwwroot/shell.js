@@ -100,6 +100,10 @@
             if (!row) return;
             const offset = row.getBoundingClientRect().top - waterfall.getBoundingClientRect().top;
             waterfall.scrollTop += offset - Math.max(0, (waterfall.clientHeight - row.offsetHeight) / 2);
+            // Keep the result visible outside the nested scroller without stealing typing focus.
+            if (waterfall.parentElement?.querySelector(".trace-tools:focus-within")) {
+                row.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+            }
         },
         scrollToTop: function () {
             // A returning list may have restored focus while the mobile drawer closed.

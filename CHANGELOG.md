@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Find operations, services and span IDs in large waterfalls and share keyboard and match navigation controls with graph search.
+
 - Preserve the trace source, scope and list filters when inspecting spans and restore focus to the opened trace on return.
 
 - Search loaded traces by operation, service or ID, filter for failures and open matching spans from a compact trace list.

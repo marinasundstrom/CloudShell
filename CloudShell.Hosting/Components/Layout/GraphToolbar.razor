@@ -4,7 +4,7 @@
     @Stats
     @if (ShowSearch)
     {
-        <FluentSearch Value="@Finder.Search" ValueChanged="FindAsync" Immediate="true"
+        <FluentSearch Value="@Finder.Search" ValueChanged="FindAsync" Immediate="true" @onkeydown="FindKeyDown"
                       Placeholder="@SearchLabel" aria-label="@SearchLabel"
                       Style="flex: 1 1 12rem; min-width: 0; max-width: 22rem" />
     }
@@ -18,7 +18,9 @@
 @if (!string.IsNullOrWhiteSpace(Finder.Search))
 {
     <div class="resource-graph-match">
-        <div role="status">
+        <MatchNavigation Count="Finder.Count" Index="Finder.MatchIndex" OnMove="MoveAsync"
+                         PreviousLabel="@L["Previous match"].Value" NextLabel="@L["Next match"].Value"
+                         EmptyLabel="@EmptyLabel" PositionFormat="@L["{0} of {1}"].Value">
             @if (Finder.Match is { } node)
             {
                 @if (node.DetailUrl is { Length: > 0 } href)
@@ -30,24 +32,8 @@
                     <strong>@node.Label</strong>
                 }
                 <span>@node.Type</span>
-                <span>@L["{0} of {1}", Finder.MatchIndex + 1, Finder.Count]</span>
             }
-            else
-            {
-                @EmptyLabel
-            }
-        </div>
-        @if (Finder.Count > 1)
-        {
-            <FluentButton Appearance="Appearance.Stealth" Title="@L["Previous match"]" aria-label="@L["Previous match"]"
-                          OnClick="@(() => MoveAsync(-1))">
-                <FluentIcon Value="@(new Icons.Regular.Size20.ChevronLeft())" />
-            </FluentButton>
-            <FluentButton Appearance="Appearance.Stealth" Title="@L["Next match"]" aria-label="@L["Next match"]"
-                          OnClick="@(() => MoveAsync(1))">
-                <FluentIcon Value="@(new Icons.Regular.Size20.ChevronRight())" />
-            </FluentButton>
-        }
+        </MatchNavigation>
     </div>
 }
 
@@ -60,6 +46,9 @@
     [Parameter] public RenderFragment? Layers { get; set; }
     [Parameter] public bool ShowSearch { get; set; } = true;
     [Parameter] public EventCallback FocusMatch { get; set; }
+
+    private Task FindKeyDown(KeyboardEventArgs args) =>
+        args.Key == "Enter" && Finder.Count > 0 ? MoveAsync(args.ShiftKey ? -1 : 1) : Task.CompletedTask;
 
     private Task FindAsync(string? query)
     {

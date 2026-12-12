@@ -286,6 +286,24 @@ else if (ShowHeading)
                         <div class="trace-detail-grid">
                             <div class="trace-waterfall-panel">
                                 <div class="trace-tools">
+                                    @if (trace.Rows.Count > 8 || !string.IsNullOrEmpty(SpanSearch))
+                                    {
+                                        var matches = FindSpans(trace, SpanSearch);
+                                        <div class="trace-find">
+                                            <FluentSearch Value="@SpanSearch" Immediate="true"
+                                                          ValueChanged="@((string? term) => SearchSpans(trace, term))"
+                                                          @onkeydown="@((KeyboardEventArgs args) => FindKeyDown(args, matches))"
+                                                          Placeholder="@L["Find span"].Value" aria-label="@L["Find span"].Value"
+                                                          Style="flex: 1 1 7rem; min-width: 0; max-width: 22rem" />
+                                            @if (!string.IsNullOrWhiteSpace(SpanSearch))
+                                            {
+                                                <MatchNavigation Count="matches.Length" Index="@MatchIndex(matches)"
+                                                                 PreviousLabel="@L["Previous match"].Value" NextLabel="@L["Next match"].Value"
+                                                                 PositionFormat="@L["{0} of {1}"].Value" EmptyLabel="@L["No matches"].Value"
+                                                                 OnMove="@((int step) => MoveMatch(matches, step))" />
+                                            }
+                                        </div>
+                                    }
                                     @if (trace.ErrorSpanCount > 0)
                                     {
                                         var failures = trace.Rows.Where(row => row.HasError).ToArray();
@@ -299,14 +317,14 @@ else if (ShowHeading)
                                             {
                                                 <FluentButton Appearance="Appearance.Stealth" Title="@L["Previous error"]" aria-label="@L["Previous error"]"
                                                               IconStart="@(new Icons.Regular.Size16.ChevronUp())"
-                                                              OnClick="@(() => RevealError(failures[index <= 0 ? failures.Length - 1 : index - 1].Span))" />
+                                                              OnClick="@(() => RevealSpan(failures[index <= 0 ? failures.Length - 1 : index - 1].Span))" />
                                             }
                                             @if (index < 0 || failures.Length > 1)
                                             {
                                                 <FluentButton Appearance="Appearance.Stealth" IconEnd="@(new Icons.Regular.Size16.ChevronDown())"
                                                               Title="@(index < 0 ? L["Show error"].Value : L["Next error"].Value)"
                                                               aria-label="@(index < 0 ? L["Show error"].Value : L["Next error"].Value)"
-                                                              OnClick="@(() => RevealError(failures[(index + 1) % failures.Length].Span))">
+                                                              OnClick="@(() => RevealSpan(failures[(index + 1) % failures.Length].Span))">
                                                     <span class="trace-error-label">@(index < 0 ? L["Show error"] : L["Next error"])</span>
                                                 </FluentButton>
                                             }
@@ -339,7 +357,7 @@ else if (ShowHeading)
                                                     @onclick="() => SelectSpan(row.Span)">
                                                 <span class="trace-span-label" style="@GetTraceRowIndentStyle(row.Depth)">
                                                     <span class="trace-span-title">
-                                                        <strong>@row.Span.Name</strong>
+                                                        <strong><HighlightedText Text="@row.Span.Name" Search="@SpanSearch" /></strong>
                                                         @if (row.HasError)
                                                         {
                                                             <mark class="trace-error-pill">
@@ -354,11 +372,17 @@ else if (ShowHeading)
                                                             </mark>
                                                         }
                                                     </span>
-                                                    <small>@row.Span.Kind</small>
+                                                    <small>
+                                                        @row.Span.Kind
+                                                        @if (!string.IsNullOrWhiteSpace(SpanSearch) && row.Span.SpanId.Contains(SpanSearch.Trim(), StringComparison.OrdinalIgnoreCase))
+                                                        {
+                                                            <HighlightedText Text="@row.Span.SpanId" Search="@SpanSearch" />
+                                                        }
+                                                    </small>
                                                 </span>
                                                 <span class="trace-span-service">
                                                     <span class="trace-service-color" style="@GetServiceColorStyle(row.Color)"></span>
-                                                    <span>@row.Span.ServiceName</span>
+                                                    <span><HighlightedText Text="@row.Span.ServiceName" Search="@SpanSearch" /></span>
                                                 </span>
                                                 <span class="trace-span-track">
                                                     <span class="@GetTraceSpanBarClass(row)" style="@GetTraceSpanBarStyle(row)"></span>
@@ -658,6 +682,7 @@ else if (ShowHeading)
             ClearTraceSearch();
         else if (string.IsNullOrWhiteSpace(TraceId))
             ReturnTraceId = NormalizeFilter(previous.TraceId);
+        SpanSearch = null;
         LoadedSelection = selection;
         refresh.Cancel();
         RecentSpans = [];
@@ -863,7 +888,42 @@ else if (ShowHeading)
         catch (JSDisconnectedException) { }
     }
 
-    private void RevealError(TraceSpan span)
+    private string? SpanSearch;
+
+    private static TraceSpan[] FindSpans(TraceViewModel trace, string? search)
+    {
+        if (string.IsNullOrWhiteSpace(search)) return [];
+        var term = search.Trim();
+        return trace.Rows.Select(row => row.Span).Where(span =>
+            span.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+            span.ServiceName.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+            span.SpanId.Contains(term, StringComparison.OrdinalIgnoreCase)).ToArray();
+    }
+
+    private void SearchSpans(TraceViewModel trace, string? search)
+    {
+        SpanSearch = search;
+        var matches = FindSpans(trace, search);
+        if (matches.Length > 0) RevealSpan(matches[0]);
+    }
+
+    private int MatchIndex(TraceSpan[] matches) => Array.FindIndex(matches, span =>
+        string.Equals(span.SpanId, SelectedSpanId, StringComparison.OrdinalIgnoreCase));
+
+    private void FindKeyDown(KeyboardEventArgs args, TraceSpan[] matches)
+    {
+        if (args.Key == "Enter") MoveMatch(matches, args.ShiftKey ? -1 : 1);
+    }
+
+    private void MoveMatch(TraceSpan[] matches, int step)
+    {
+        if (matches.Length == 0) return;
+        var index = MatchIndex(matches);
+        if (index < 0 && step < 0) index = 0;
+        RevealSpan(matches[(index + step + matches.Length) % matches.Length]);
+    }
+
+    private void RevealSpan(TraceSpan span)
     {
         SelectedSpanId = span.SpanId;
         RevealSelection = true;

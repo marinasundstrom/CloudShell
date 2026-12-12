@@ -270,6 +270,13 @@ when its ID is available. Resource log links stay in that resource's Traces
 pane. On stacked layouts, **Details** jumps below the waterfall and
 **Back to waterfall** returns keyboard focus to the selected span.
 
+For more than eight spans, **Find span** searches operation names, service
+names and span IDs in waterfall order. Matches are case-insensitive and can
+be partial. Enter and Shift+Enter move forward and backward with wraparound,
+as in graph search. The waterfall keeps all rows and timing bars visible in
+context. Clearing the finder or typing a term with no matches keeps the last
+selection. Opening another trace resets the finder.
+
 The trace waterfall adapts to the width of its panel. Narrow rows display the
 operation and service above a full-width timing bar. The service legend, rows
 and selected span share a color per service. The legend shows each service's

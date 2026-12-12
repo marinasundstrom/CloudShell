@@ -22,6 +22,28 @@ namespace CloudShell.Abstractions.Tests;
 
 public sealed class PanelLoadingPresentationTests
 {
+    [Theory]
+    [InlineData(0, -1, "No matches", false, false)]
+    [InlineData(1, 0, "1 of 1", false, false)]
+    [InlineData(1, -1, "1", false, true)]
+    [InlineData(4, 2, "3 of 4", true, true)]
+    public async Task MatchControlsReflectCurrentSelection(int count, int index, string status, bool previous, bool next)
+    {
+        await Render(async renderer =>
+        {
+            var rendered = await renderer.RenderComponentAsync<MatchNavigation>(
+                ParameterView.FromDictionary(new Dictionary<string, object?>
+                {
+                    [nameof(MatchNavigation.Count)] = count,
+                    [nameof(MatchNavigation.Index)] = index
+                }));
+            var html = rendered.ToHtmlString();
+            Assert.Contains($">{status}</span>", html);
+            Assert.Equal(previous, html.Contains("Previous match"));
+            Assert.Equal(next, html.Contains("Next match"));
+        });
+    }
+
     [Fact]
     public async Task MessageHighlightPreservesCaseAndEncodesProviderText()
     {
