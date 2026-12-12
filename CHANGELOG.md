@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Environment activity loads independently from the map and deployment details. Panels can retry failed reads while preserving the previous results. The Environment page now uses a compact mobile summary, shared graph controls and expandable relationship details.
+
 - The resource graph fits short phone screens more closely and keeps its filters available in empty scopes. Loading and empty views no longer show an unused canvas and zoom controls.
 
 - Narrow Relationships widgets group linked resources by relationship so dependencies and replicas fit on phones. Wide diagrams now give long names two lines.

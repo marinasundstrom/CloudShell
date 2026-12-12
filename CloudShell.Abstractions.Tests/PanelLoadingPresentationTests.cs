@@ -19,6 +19,52 @@ namespace CloudShell.Abstractions.Tests;
 public sealed class PanelLoadingPresentationTests
 {
     [Fact]
+    public async Task DeferredContentLoadsOnceAndRetainsLastSuccessOnRefreshFailure()
+    {
+        await Render(async renderer =>
+        {
+            DeferredPanelContent? panel = null;
+            var calls = 0;
+            var pending = new TaskCompletionSource();
+            Task Load(CancellationToken token) => ++calls switch
+            {
+                1 => pending.Task.WaitAsync(token),
+                2 or 4 => Task.CompletedTask,
+                _ => Task.FromException(new InvalidOperationException("private data"))
+            };
+            RenderFragment content = builder =>
+            {
+                builder.OpenComponent<DeferredPanelContent>(0);
+                builder.AddAttribute(1, "LoadAsync", (Func<CancellationToken, Task>)Load);
+                builder.AddAttribute(2, "LoadingLabel", "Pending");
+                builder.AddAttribute(3, "FailureLabel", "Unavailable");
+                builder.AddAttribute(4, "ChildContent", (RenderFragment)(child => child.AddContent(0, "Results")));
+                builder.AddComponentReferenceCapture(5, instance => panel = (DeferredPanelContent)instance);
+                builder.CloseComponent();
+            };
+            var rendered = await renderer.RenderComponentAsync<ShellPanel>(
+                ParameterView.FromDictionary(new Dictionary<string, object?> { ["ChildContent"] = content }));
+            Assert.Equal(0, calls);
+            Assert.Contains("Pending", rendered.ToHtmlString());
+            var loading = panel!.RefreshAsync();
+            await panel.RefreshAsync();
+            Assert.Equal(1, calls);
+            pending.SetException(new InvalidOperationException("private data"));
+            await loading;
+            Assert.Contains("Unavailable", rendered.ToHtmlString());
+            Assert.DoesNotContain("Results", rendered.ToHtmlString());
+            Assert.DoesNotContain("private data", rendered.ToHtmlString());
+            await panel.RefreshAsync();
+            Assert.Contains("Results", rendered.ToHtmlString());
+            await panel.RefreshAsync();
+            Assert.Contains("Showing the last successful results", rendered.ToHtmlString());
+            Assert.Contains("Results", rendered.ToHtmlString());
+            await panel.RefreshAsync();
+            Assert.DoesNotContain("Unavailable", rendered.ToHtmlString());
+        });
+    }
+
+    [Fact]
     public async Task GraphNodesPreserveDistinctSuffixesAndFullAccessibleNames()
     {
         await Render(async renderer =>

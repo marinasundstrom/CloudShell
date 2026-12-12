@@ -1,0 +1,94 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
+@inject IStringLocalizer<SharedResource> L
+
+<div class="resource-graph-shell environment-state-map-shell">
+    <svg class="environment-state-map-canvas" role="img" aria-label="@L["Environment state map"]"></svg>
+    <GraphControls SelectorPrefix="environment-map" />
+</div>
+
+@code {
+    [Parameter, EditorRequired] public EnvironmentRuntimeMap Map { get; set; } = EnvironmentRuntimeMap.Empty;
+    [Parameter] public bool ShowLinkLabels { get; set; }
+
+    private IJSObjectReference? EnvironmentMapModule { get; set; }
+    private DotNetObjectReference<EnvironmentMapCanvas>? EnvironmentMapReference { get; set; }
+    private EnvironmentRuntimeMap? RenderedMap;
+    private bool RenderedLabels;
+    private bool Initialized;
+    private bool Disposed;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            if (firstRender)
+            {
+                var module = await JS.InvokeAsync<IJSObjectReference>(
+                    "import", "./_content/CloudShell.Hosting/environment-state-map.js");
+                if (Disposed)
+                {
+                    await module.DisposeAsync();
+                    return;
+                }
+                EnvironmentMapModule = module;
+                EnvironmentMapReference = DotNetObjectReference.Create(this);
+                await module.InvokeVoidAsync("initializeEnvironmentStateMap",
+                    ".environment-state-map-canvas", EnvironmentMapReference);
+                Initialized = true;
+            }
+
+            if (!Initialized || EnvironmentMapModule is null ||
+                (ReferenceEquals(RenderedMap, Map) && RenderedLabels == ShowLinkLabels)) return;
+            RenderedMap = Map;
+            RenderedLabels = ShowLinkLabels;
+            await EnvironmentMapModule.InvokeVoidAsync("updateEnvironmentStateMap", Map, new { ShowLinkLabels });
+        }
+        catch (Exception exception) when (Disposed && IsRecoverableJsInteropException(exception))
+        {
+            // Navigation can dispose the canvas while an interop call is pending.
+        }
+    }
+
+    [JSInvokable]
+    public void OpenEnvironmentMapNode(string? detailUrl)
+    {
+        if (!string.IsNullOrWhiteSpace(detailUrl))
+        {
+            Navigation.NavigateTo(detailUrl);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Disposed = true;
+        var module = EnvironmentMapModule;
+        EnvironmentMapModule = null;
+
+        if (module is not null)
+        {
+            try
+            {
+                await module.InvokeVoidAsync("disposeEnvironmentStateMap");
+            }
+            catch (Exception exception) when (IsRecoverableJsInteropException(exception))
+            {
+            }
+
+            try
+            {
+                await module.DisposeAsync();
+            }
+            catch (Exception exception) when (IsRecoverableJsInteropException(exception))
+            {
+            }
+        }
+
+        EnvironmentMapReference?.Dispose();
+        EnvironmentMapReference = null;
+    }
+
+    private static bool IsRecoverableJsInteropException(Exception exception) =>
+        exception is JSException or JSDisconnectedException or ObjectDisposedException;
+}

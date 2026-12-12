@@ -13,6 +13,12 @@ visible canvas on resize until a manual zoom or pan. Reset restores automatic
 fitting. An empty scope keeps the implicit resource and topology options
 available while hiding the canvas and zoom controls.
 
+On `/environment`, the map, counts and deployment details refresh together.
+Recent activity loads independently. Each section can retry a failed load
+without clearing the other. The map uses the resource graph toolbar pattern,
+with up to twelve significant relationships available on demand. On phones
+the summary uses compact rows and deployment tables scroll within their panel.
+
 In the full inventory, resolved addresses and copy commands sit beside the
 resource identity. When the list has 48rem or less available, addresses move
 below the identity and long names wrap. Child connectors stay aligned with

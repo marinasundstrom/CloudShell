@@ -1,25 +1,21 @@
 @page "/environment"
 @rendermode InteractiveServer
-@implements IAsyncDisposable
 @using System.Globalization
 @inject IResourceManager ResourceManager
 @inject IResourceEventManager ResourceEvents
 @inject IResourceDeploymentManager Deployments
 @inject IResourceReplicaSlotStateManager ReplicaSlots
 @inject IStringLocalizer<SharedResource> L
-@inject IJSRuntime JS
-@inject NavigationManager Navigation
 @inject ICoreShellRouteService ShellRoutes
 @inject ShellCatalog ShellCatalog
 
 <PageTitle>@L["Environment"]</PageTitle>
 
 <div class="environment-page">
-<PageHeading Eyebrow="@L["Workspace"].Value"
+<PageHeading CompactOnMobile="true" Eyebrow="@L["Workspace"].Value"
              Title="@L["Current environment"].Value"
              Description="@L["Inspect environment revisions, deployment records, and running resource state for the current host."].Value">
     <Actions>
-        <span class="toolbar-meta">@L["Current host"]</span>
         <FluentButton Appearance="Appearance.Neutral"
                       Class="mobile-icon-only"
                       IconStart="@(new Icons.Regular.Size20.ArrowSync())"
@@ -30,6 +26,9 @@
     </Actions>
 </PageHeading>
 
+<DeferredPanelContent @ref="StatePanel" LoadAsync="LoadStateAsync"
+                      LoadingLabel="@L["Loading environment…"].Value"
+                      FailureLabel="@L["Environment state could not be loaded."].Value">
 <SummaryMetricGrid AriaLabel="@L["Environment summary"].Value">
     <SummaryMetricCard Title="@L["Resources"].Value"
                        Value="@Resources.Count"
@@ -55,10 +54,9 @@
 
 <section class="environment-page-grid">
     <ShellPanel Wide="true" Class="environment-panel-full environment-map-panel">
-        <ShellPanelHeader Title="@L["Environment map"].Value"
-                          Description="@L["Significant resource, orchestration, and routing relationships for the active host environment."].Value">
+        <ShellPanelHeader Title="@L["Environment map"].Value">
             <Actions>
-                <span class="toolbar-meta">@L["{0} relationship(s)", EnvironmentMap.Links.Count]</span>
+                <span class="toolbar-meta">@L["Relationships"] @EnvironmentMap.Links.Count</span>
             </Actions>
         </ShellPanelHeader>
 
@@ -70,41 +68,36 @@
         }
         else
         {
-            <div class="environment-map-summary" aria-label="@L["Environment map summary"].Value">
-                <span><strong>@EnvironmentMap.ResourceCount</strong> @L["resources"]</span>
-                <span><strong>@EnvironmentMap.ServiceCount</strong> @L["orchestrator service(s)"]</span>
-                <span><strong>@EnvironmentMap.RoutingCount</strong> @L["routing relationship(s)"]</span>
+            <div class="resource-graph-summary" role="group" aria-label="@L["Environment map summary"].Value">
+                <div class="resource-graph-stat"><span>@L["Resources"]</span><strong>@EnvironmentMap.ResourceCount</strong></div>
+                <div class="resource-graph-stat"><span>@L["Services"]</span><strong>@EnvironmentMap.ServiceCount</strong></div>
+                <div class="resource-graph-stat"><span>@L["Routes"]</span><strong>@EnvironmentMap.RoutingCount</strong></div>
                 @if (IncludeNetworkTopologyOverlay)
                 {
-                    <span><strong>@EnvironmentMap.NetworkTopologyCount</strong> @L["topology relationship(s)"]</span>
+                    <div class="resource-graph-stat"><span>@L["Topology"]</span><strong>@EnvironmentMap.NetworkTopologyCount</strong></div>
                 }
-                <span class="environment-map-layer-label">@L["Layers"]</span>
-                <FluentCheckbox Class="environment-map-layer-toggle"
-                                Value="@IncludeNetworkTopologyOverlay"
-                                ValueChanged="OnNetworkTopologyOverlayChanged">
-                    @L["Network topology"]
-                </FluentCheckbox>
-                <FluentCheckbox Class="environment-map-layer-toggle"
-                                Value="@IncludeDependencyRelationships"
-                                ValueChanged="OnDependencyRelationshipsChanged">
-                    @L["Dependencies"]
-                </FluentCheckbox>
-                <FluentCheckbox Class="environment-map-layer-toggle"
-                                Value="@ShowEnvironmentMapLinkLabels"
-                                ValueChanged="OnLinkLabelsChanged">
-                    @L["Relationship labels"]
-                </FluentCheckbox>
+                <div class="resource-graph-options" role="group" aria-label="@L["Layers"]">
+                    <FluentCheckbox Value="@IncludeNetworkTopologyOverlay"
+                                    ValueChanged="OnNetworkTopologyOverlayChanged">
+                        @L["Network topology"]
+                    </FluentCheckbox>
+                    <FluentCheckbox Value="@IncludeDependencyRelationships"
+                                    ValueChanged="OnDependencyRelationshipsChanged">
+                        @L["Dependencies"]
+                    </FluentCheckbox>
+                    <FluentCheckbox Value="@ShowEnvironmentMapLinkLabels"
+                                    ValueChanged="OnLinkLabelsChanged">
+                        @L["Relationship labels"]
+                    </FluentCheckbox>
+                </div>
             </div>
 
-            <div class="resource-graph-shell environment-state-map-shell">
-                <svg class="environment-state-map-canvas" role="img" aria-label="@L["Environment state map"]"></svg>
-                <GraphControls SelectorPrefix="environment-map" />
-            </div>
+            <EnvironmentMapCanvas Map="EnvironmentMap" ShowLinkLabels="ShowEnvironmentMapLinkLabels" />
 
             @if (SignificantEnvironmentMapLinks.Count > 0)
             {
-                <section class="environment-relationship-strip" aria-label="@L["Significant relationships"].Value">
-                    <h3>@L["Significant relationships"]</h3>
+                <details class="environment-relationship-strip">
+                    <summary>@L["Significant relationships"]</summary>
                     <div class="environment-relationship-list">
                         @foreach (var relationship in SignificantEnvironmentMapLinks)
                         {
@@ -115,15 +108,13 @@
                             </div>
                         }
                     </div>
-                </section>
+                </details>
             }
         }
     </ShellPanel>
 
     <ShellPanel Class="environment-panel-full">
-        <ShellPanelHeader Title="@L["Deployment details"].Value" Description="@L["Expand a section to inspect revisions, deployments, and replica state."].Value">
-            <Actions><span class="toolbar-meta">@GetLoadedAtLabel()</span></Actions>
-        </ShellPanelHeader>
+        <ShellPanelHeader Title="@L["Deployment details"].Value" Description="@GetLoadedAtLabel()" />
         <FluentAccordion>
             <FluentAccordionItem Heading="@L["Environment revisions ({0})", EnvironmentRevisionRows.Count].Value">
                 <p class="environment-detail-description">@L["Revisions for deployment-produced environment state, plus the current declared resource graph baseline."]</p>
@@ -429,10 +420,16 @@
         </FluentAccordion>
     </ShellPanel>
 
-    <ShellPanel Class="environment-panel-full">
-        <ShellPanelHeader Title="@L["Recent environment activity"].Value"
-                          Description="@L["Latest deployment and runtime-capacity events emitted by resources in this environment."].Value" />
+</section>
+</DeferredPanelContent>
 
+<ShellPanel Class="environment-activity">
+    <ShellPanelHeader Title="@L["Recent environment activity"].Value"
+                      Description="@L["Latest deployment and runtime-capacity events emitted by resources in this environment."].Value" />
+
+    <DeferredPanelContent @ref="ActivityPanel" LoadAsync="LoadActivityAsync"
+                          LoadingLabel="@L["Loading environment activity…"].Value"
+                          FailureLabel="@L["Environment activity could not be loaded."].Value">
         @if (DeploymentEvents.Count == 0)
         {
             <EmptyState Title="@L["No environment activity"].Value"
@@ -451,9 +448,8 @@
                 }
             </ShellActivityList>
         }
-    </ShellPanel>
-
-</section>
+    </DeferredPanelContent>
+</ShellPanel>
 </div>
 
 @code {
@@ -465,8 +461,6 @@
     private IReadOnlyList<ResourceReplicaSlotState> ReplicaSlotStates { get; set; } = [];
     private IReadOnlyList<ResourceEvent> DeploymentEvents { get; set; } = [];
     private EnvironmentRuntimeMap EnvironmentMap { get; set; } = EnvironmentRuntimeMap.Empty;
-    private IJSObjectReference? EnvironmentMapModule { get; set; }
-    private DotNetObjectReference<EnvironmentPage>? EnvironmentMapReference { get; set; }
     private DateTimeOffset LoadedAt { get; set; }
     private bool IncludeNetworkTopologyOverlay { get; set; } = true;
     private bool IncludeDependencyRelationships { get; set; }
@@ -489,96 +483,69 @@
             .Take(12)
             .ToArray();
 
-    protected override async Task OnInitializedAsync() =>
-        await RefreshAsync();
+    private DeferredPanelContent? StatePanel;
+    private DeferredPanelContent? ActivityPanel;
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    private Task RefreshAsync() => Task.WhenAll(
+        StatePanel?.RefreshAsync() ?? Task.CompletedTask,
+        ActivityPanel?.RefreshAsync() ?? Task.CompletedTask);
+
+    private async Task LoadStateAsync(CancellationToken cancellationToken)
     {
-        if (!firstRender)
-        {
-            return;
-        }
+        var resources = await ResourceManager.ListResourcesAsync(cancellationToken: cancellationToken);
+        var records = await Deployments.ListResourceDeploymentsAsync(new ResourceDeploymentQuery(MaxRecords: 100), cancellationToken);
+        var slots = await ReplicaSlots.ListReplicaSlotStatesAsync(new ResourceReplicaSlotStateQuery(MaxRecords: 100), cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
 
-        EnvironmentMapReference = DotNetObjectReference.Create(this);
-        EnvironmentMapModule = await JS.InvokeAsync<IJSObjectReference>(
-            "import",
-            "./_content/CloudShell.Hosting/environment-state-map.js");
-        await EnvironmentMapModule.InvokeVoidAsync(
-            "initializeEnvironmentStateMap",
-            ".environment-state-map-canvas",
-            EnvironmentMapReference);
-        await UpdateEnvironmentMapAsync();
-    }
-
-    [JSInvokable]
-    public void OpenEnvironmentMapNode(string? detailUrl)
-    {
-        if (!string.IsNullOrWhiteSpace(detailUrl))
-        {
-            Navigation.NavigateTo(detailUrl);
-        }
-    }
-
-    private async Task RefreshAsync()
-    {
-        Resources = await ResourceManager.ListResourcesAsync();
-        DeploymentRows = Resources
+        var deploymentRows = resources
             .Where(resource => resource.ResourceAttributes.ContainsKey(ResourceAttributeNames.DeploymentId))
             .Select(EnvironmentDeploymentRow.Create)
             .OrderBy(row => ResourceDisplayLabels.GetQualifiedLabel(row.Resource), StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(row => row.Resource.Id, StringComparer.OrdinalIgnoreCase)
             .ToArray();
-        DeploymentRecords = await Deployments.ListResourceDeploymentsAsync(new ResourceDeploymentQuery(MaxRecords: 100));
-        EnvironmentRevisionRows = EnvironmentRevisionProjection.CreateRows(Resources, DeploymentRecords);
-        ReplicaSlotStates = (await ReplicaSlots.ListReplicaSlotStatesAsync(new ResourceReplicaSlotStateQuery(MaxRecords: 100)))
-            .OrderBy(
-                state => GetResourceDisplayLabel(GetResource(state.ResourceId), state.ResourceId),
+        var revisions = EnvironmentRevisionProjection.CreateRows(resources, records);
+        var byId = resources.ToDictionary(resource => resource.Id, StringComparer.OrdinalIgnoreCase);
+        var states = slots
+            .OrderBy(state => GetResourceDisplayLabel(byId.GetValueOrDefault(state.ResourceId), state.ResourceId),
                 StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(state => state.SlotOrdinal)
             .ThenBy(state => state.Status)
             .ToArray();
-        ReplicaGroupRows = CreateReplicaGroupRows(DeploymentRecords, ReplicaSlotStates, Resources);
-        EnvironmentMap = CreateEnvironmentMap(Resources, DeploymentRecords, ReplicaGroupRows);
-        DeploymentEvents = (await ResourceEvents.ListResourceEventsAsync(new ResourceEventQuery(MaxEvents: 100)))
-            .Where(IsEnvironmentActivityEvent)
-            .Take(15)
-            .ToArray();
+        var groups = CreateReplicaGroupRows(records, states, resources);
+
+        // Publish the related counts, tables and map together after every projection succeeds.
+        EnvironmentMap = CreateEnvironmentMap(resources, records, groups);
+        Resources = resources;
+        DeploymentRows = deploymentRows;
+        DeploymentRecords = records;
+        EnvironmentRevisionRows = revisions;
+        ReplicaSlotStates = states;
+        ReplicaGroupRows = groups;
         LoadedAt = DateTimeOffset.UtcNow;
-        await UpdateEnvironmentMapAsync();
     }
 
-    private async Task UpdateEnvironmentMapAsync()
+    private async Task LoadActivityAsync(CancellationToken cancellationToken)
     {
-        if (EnvironmentMapModule is not null)
-        {
-            await EnvironmentMapModule.InvokeVoidAsync(
-                "updateEnvironmentStateMap",
-                EnvironmentMap,
-                new
-                {
-                    ShowLinkLabels = ShowEnvironmentMapLinkLabels
-                });
-        }
+        var events = await ResourceEvents.ListResourceEventsAsync(new ResourceEventQuery(MaxEvents: 100), cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        DeploymentEvents = events.Where(IsEnvironmentActivityEvent).Take(15).ToArray();
     }
 
-    private async Task OnNetworkTopologyOverlayChanged(bool enabled)
+    private void OnNetworkTopologyOverlayChanged(bool enabled)
     {
         IncludeNetworkTopologyOverlay = enabled;
         EnvironmentMap = CreateEnvironmentMap(Resources, DeploymentRecords, ReplicaGroupRows);
-        await UpdateEnvironmentMapAsync();
     }
 
-    private async Task OnDependencyRelationshipsChanged(bool enabled)
+    private void OnDependencyRelationshipsChanged(bool enabled)
     {
         IncludeDependencyRelationships = enabled;
         EnvironmentMap = CreateEnvironmentMap(Resources, DeploymentRecords, ReplicaGroupRows);
-        await UpdateEnvironmentMapAsync();
     }
 
-    private async Task OnLinkLabelsChanged(bool enabled)
+    private void OnLinkLabelsChanged(bool enabled)
     {
         ShowEnvironmentMapLinkLabels = enabled;
-        await UpdateEnvironmentMapAsync();
     }
 
     private string GetLoadedAtLabel() =>
@@ -900,35 +867,4 @@
                 RepairingCount,
                 RepairFailedCount);
     }
-
-    public async ValueTask DisposeAsync()
-    {
-        var module = EnvironmentMapModule;
-        EnvironmentMapModule = null;
-
-        if (module is not null)
-        {
-            try
-            {
-                await module.InvokeVoidAsync("disposeEnvironmentStateMap");
-            }
-            catch (Exception exception) when (IsRecoverableJsInteropException(exception))
-            {
-            }
-
-            try
-            {
-                await module.DisposeAsync();
-            }
-            catch (Exception exception) when (IsRecoverableJsInteropException(exception))
-            {
-            }
-        }
-
-        EnvironmentMapReference?.Dispose();
-        EnvironmentMapReference = null;
-    }
-
-    private static bool IsRecoverableJsInteropException(Exception exception) =>
-        exception is JSException or JSDisconnectedException or ObjectDisposedException;
 }

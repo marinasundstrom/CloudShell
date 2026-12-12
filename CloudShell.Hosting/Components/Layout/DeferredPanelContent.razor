@@ -1,0 +1,67 @@
+@implements IDisposable
+@inject IStringLocalizer<SharedResource> L
+
+@if (Failed)
+{
+    <div role="alert">
+        <p>@FailureLabel</p>
+        @if (Loaded)
+        {
+            <p>@L["Showing the last successful results."]</p>
+        }
+        <FluentButton OnClick="RetryAsync">@L["Retry"]</FluentButton>
+    </div>
+}
+else if (!Loaded || IsLoading)
+{
+    <PanelLoadingIndicator Label="@LoadingLabel" />
+}
+@if (Loaded)
+{
+    @ChildContent
+}
+
+@code {
+    [Parameter, EditorRequired] public Func<CancellationToken, Task> LoadAsync { get; set; } = default!;
+    [Parameter, EditorRequired] public string LoadingLabel { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string FailureLabel { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+
+    private readonly CancellationTokenSource Lifetime = new();
+    private bool Loaded;
+    private bool Failed;
+    public bool IsLoading { get; private set; }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) =>
+        firstRender ? RefreshAsync() : Task.CompletedTask;
+
+    private Task RetryAsync() => RefreshAsync();
+
+    public async Task RefreshAsync()
+    {
+        if (IsLoading || Lifetime.IsCancellationRequested) return;
+        IsLoading = true;
+        Failed = false;
+        StateHasChanged();
+        try
+        {
+            await LoadAsync(Lifetime.Token);
+            Loaded = true;
+        }
+        catch (Exception)
+        {
+            Failed = true;
+        }
+        finally
+        {
+            IsLoading = false;
+            if (!Lifetime.IsCancellationRequested) StateHasChanged();
+        }
+    }
+
+    public void Dispose()
+    {
+        Lifetime.Cancel();
+        Lifetime.Dispose();
+    }
+}

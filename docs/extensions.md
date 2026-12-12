@@ -604,6 +604,25 @@ fallback remains available if browser assets fail to load. Resource Templates
 uses this component for import editing and read-only export previews; server-side
 template diagnostics remain authoritative (YAML highlighting is not schema validation).
 
+### Independent panel loading
+
+In `CloudShell.Hosting.Components.Layout`, set `PageHeading.CompactOnMobile` for
+views where the title and commands are sufficient on phones. Keep essential
+instructions in the panel because the compact heading hides its eyebrow and
+description on small screens.
+
+Use `DeferredPanelContent` inside an interactive view for each independently
+loaded section. Supply localized `LoadingLabel` and `FailureLabel` strings and a
+`LoadAsync(CancellationToken)` callback. The component starts after interactive
+render, skips overlapping refreshes, cancels on disposal and offers local retry.
+Use `@ref` to call `RefreshAsync()` from a page command. The component keeps
+successful content mounted during refresh and shows a stale-data notice if
+refresh fails. The callback owns its data, so publish related results together
+only after successful reads and a cancellation check. Key the component by
+resource or environment when scope can change. Keep authorization checks in
+the owning view and use the domain managers for data access. Use `ShellPanel`
+for a render error boundary around each independently rendered panel.
+
 ### Graph controls
 
 `CloudShell.Hosting.Components.Layout.GraphControls` supplies the common Fluent
