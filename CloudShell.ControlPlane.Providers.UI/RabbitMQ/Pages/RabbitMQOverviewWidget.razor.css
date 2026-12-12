@@ -1,22 +1,31 @@
-.legend { font-size: .75rem; }
+.legend { font-size: .75rem; margin: .55rem 0 0; }
 
 .broker-charts {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+    gap: .85rem 1.4rem;
+    margin-top: .6rem;
 }
 
 h3 {
-    font-size: .85rem;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: .25rem;
+    font-size: .9rem;
+    margin: 0 0 .25rem;
 }
 
-svg {
-    width: 100%;
-}
+h3 small { font-weight: normal; color: var(--cloudshell-text-muted); }
 
-polyline {
+svg { width: 100%; display: block; height: 6px; }
+.rate-chart { height: 7rem; }
+.rate-chart path {
     fill: none;
     stroke-width: 2;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
 }
 
 .publish {
@@ -37,10 +46,37 @@ polyline {
     stroke: var(--cloudshell-stroke);
 }
 
+.broker-charts ::deep .queue-link,
+.broker-charts ::deep .queue-link::part(control) {
+    display: block;
+    height: auto;
+    width: 100%;
+    box-sizing: border-box;
+    white-space: normal;
+    text-align: start;
+    text-decoration: none;
+}
+
+.broker-charts ::deep .queue-link::part(control) {
+    padding-block: .35rem;
+    line-height: 1.4;
+}
+
+.broker-charts ::deep .queue-link:hover .queue-heading span { text-decoration: underline; }
+
 .queue-heading {
     display: flex;
     justify-content: space-between;
-    font-size: .75rem;
+    gap: .65rem;
+    align-items: baseline;
+    margin-bottom: .2rem;
+    font-size: .82rem;
+}
+.queue-heading span { min-width: 0; overflow-wrap: anywhere; }
+.queue-heading strong { color: var(--cloudshell-text); font-variant-numeric: tabular-nums; }
+
+@media (pointer: coarse) {
+    .broker-charts ::deep .queue-link::part(control) { min-height: 44px; }
 }
 
 .ready {
@@ -55,21 +91,9 @@ polyline {
     fill: var(--neutral-fill-secondary-rest);
 }
 
-@media (max-width: 900px) {
-    .broker-charts {
-        grid-template-columns: 1fr;
-    }
-}
-
-.broker-charts section {
-    min-width: 0;
-    padding: 0;
-}
-
-.queue-heading { gap: .75rem; align-items: baseline; margin-top: .6rem; }
-.queue-heading span:first-child { min-width: 0; overflow-wrap: anywhere; }
-.queue-heading span:last-child { flex-shrink: 0; font-variant-numeric: tabular-nums; }
-.chart-scale, .chart-legend, .widget-links { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
+.broker-charts section { min-width: 0; }
+.chart-legend { margin-top: .35rem; }
+.chart-scale, .chart-legend, .widget-links { display: flex; flex-wrap: wrap; gap: .3rem .7rem; }
 .chart-scale { justify-content: space-between; }
 .chart-scale, .chart-legend { font-size: .75rem; }
 .chart-scale, .legend { color: var(--cloudshell-text-muted); }

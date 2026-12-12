@@ -360,6 +360,13 @@ key or properties key. For example, enter a queue name and select Bindings
 to find routes to that queue. Refresh keeps the view and search. Changing
 brokers resets both.
 
+The RabbitMQ dashboard widget shows the three deepest queues. Selecting a
+queue opens **Broker status → Queues** with its name in the search field
+(`?queue=<encoded name>`). An exact name match appears first, followed by
+other matching queues by depth. Clear the search to see the full inventory.
+The message-rate chart shows up to 100 recent samples. A gap means a rate
+was unreported. A measured zero appears on the baseline.
+
 In **Broker status**, **Overview** shows message counts, throughput and the
 12 deepest queues. **Queues** lists all reported queues and their rates,
 five per page, deepest first. Search by name across the loaded snapshot.

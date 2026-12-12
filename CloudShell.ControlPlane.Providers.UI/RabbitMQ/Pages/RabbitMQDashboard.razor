@@ -194,7 +194,8 @@ else
     private string Search { get; set { field = value; Page = 0; } } = "";
     private bool WaitingOnly { get; set { field = value; Page = 0; } }
     [SupplyParameterFromQuery(Name = "queues")] private string? QueueFilter { get; set; }
-    private (string? Broker, string? Filter) Scope;
+    [SupplyParameterFromQuery(Name = "queue")] private string? QueueName { get; set; }
+    private (string? Broker, string? Filter, string? Queue) Scope;
 
     private void ClearFilters()
     {
@@ -211,12 +212,17 @@ else
 
     protected override Task OnParametersSetAsync()
     {
-        if (Scope != (ResourceId, QueueFilter))
+        if (Scope != (ResourceId, QueueFilter, QueueName))
         {
-            Scope = (ResourceId, QueueFilter);
+            Scope = (ResourceId, QueueFilter, QueueName);
             ClearFilters();
             View = BrokerView.Overview;
             if (QueueFilter == BrokerQueues.WithoutConsumers) ShowWaiting();
+            if (!string.IsNullOrEmpty(QueueName))
+            {
+                Search = QueueName;
+                View = BrokerView.Queues;
+            }
         }
         return RefreshDashboardAsync();
     }

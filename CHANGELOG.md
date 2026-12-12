@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Compact the RabbitMQ dashboard charts, distinguish missing rates from zero, and link queue depth rows to filtered Broker status.
+
 - Allow slow dashboard signal and RabbitMQ reads to finish across polls and share PanelRefresh with extension authors.
 
 - Page recent logs, activity and traces in groups of three to keep complete dashboard entries visible during refreshes.

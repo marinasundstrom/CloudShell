@@ -9,6 +9,36 @@ namespace CloudShell.Abstractions.Tests;
 public sealed class RabbitMQPanelRefreshTests
 {
     [Fact]
+    public void QueueLinkEscapesBrokerAndQueueNamesIndependently()
+    {
+        var href = typeof(RabbitMQDashboard).Assembly
+            .GetType("CloudShell.ControlPlane.Providers.UI.RabbitMQ.Pages.BrokerQueues")!
+            .GetMethod("DetailsHref", BindingFlags.Static | BindingFlags.NonPublic)!;
+        Assert.Equal("/resources/broker%3Aone/broker-status?queue=jobs%2Fwest%26east%23urgent",
+            href.Invoke(null, ["broker:one", "jobs/west&east#urgent"]));
+    }
+
+    [Fact]
+    public void RatePreviewBreaksAtMissingReadingsAndRetainsReportedZero()
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var type = typeof(RabbitMQDashboard).Assembly
+            .GetType("CloudShell.ControlPlane.Providers.UI.RabbitMQ.Pages.BrokerRatePreview")!;
+        var start = DateTimeOffset.UtcNow;
+        RabbitMQBrokerThroughputSample[] samples =
+        [
+            new(start, 0, null, null),
+            new(start.AddSeconds(5), null, 2, null),
+            new(start.AddSeconds(10), 4, 3, null)
+        ];
+        var preview = Activator.CreateInstance(type, flags, null, [samples], null)!;
+        string Path(string property) => (string)type.GetProperty(property, flags)!.GetValue(preview)!;
+        Assert.Equal("M4 96h0M396 4h0", Path("Publish"));
+        Assert.Equal("M200 50L396 27", Path("Delivery"));
+        Assert.Empty(Path("Acknowledgement"));
+    }
+
+    [Fact]
     public void WaitingQueuesRequireReportedReadyMessagesAndZeroConsumers()
     {
         var queue = new RabbitMQQueueDashboardInfo("orders", "/", "running", 5, 5, 0, 0, null, null, null);
@@ -30,6 +60,7 @@ public sealed class RabbitMQPanelRefreshTests
 
         Assert.Equal(["orders.archive", "billing", "orders"], Names("", true));
         Assert.Equal(["orders.archive", "orders"], Names("  ORDERS ", true));
+        Assert.Equal(["orders", "orders.archive"], Names("orders", false));
         Assert.Equal(["unknown-consumers", "unknown-ready"], Names("unknown", false));
     }
 
