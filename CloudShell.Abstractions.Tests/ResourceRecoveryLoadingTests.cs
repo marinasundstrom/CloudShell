@@ -125,6 +125,26 @@ public sealed class ResourceRecoveryLoadingTests
         });
     }
 
+    [Theory]
+    [InlineData(ResourceRecoveryState.Scheduled, "Next attempt")]
+    [InlineData(ResourceRecoveryState.Exhausted, "Restart limit reached")]
+    [InlineData(ResourceRecoveryState.Disabled, "Disabled")]
+    public async Task CurrentStateIsVisibleBeforePolicyDetails(ResourceRecoveryState status, string label)
+    {
+        var state = new Capture { Status = status };
+        await Render(state, async renderer =>
+        {
+            var rendered = await renderer.RenderComponentAsync<CapturedRecovery>(Parameters());
+            var html = rendered.ToHtmlString();
+            Assert.Contains(label, html);
+            Assert.Contains("Automatic restart policy", html);
+            Assert.True(html.IndexOf(label, StringComparison.Ordinal) < html.IndexOf("Automatic restart policy", StringComparison.Ordinal));
+            Assert.Equal(status == ResourceRecoveryState.Scheduled, html.Contains("Next attempt"));
+            Assert.Equal(status != ResourceRecoveryState.Disabled, html.Contains("Attempts"));
+            Assert.DoesNotContain("Not recorded", html);
+        });
+    }
+
     private static ParameterView Parameters(string id = "store") => ParameterView.FromDictionary(new Dictionary<string, object?> { ["ResourceId"] = id });
     private static async Task Render(Capture state, Func<HtmlRenderer, Task> test)
     {
@@ -158,6 +178,7 @@ public sealed class ResourceRecoveryLoadingTests
         public Func<Task> Read = () => Task.CompletedTask;
         public int Reads;
         public bool FailStatuses;
+        public ResourceRecoveryState Status = ResourceRecoveryState.Healthy;
         public async Task<Resource?> Get(string id)
         {
             Reads++;
@@ -188,7 +209,9 @@ public sealed class ResourceRecoveryLoadingTests
         public Capture State = null!;
         protected override object? Invoke(MethodInfo? method, object?[]? args) => State.FailStatuses
             ? Task.FromException<ResourceRecoveryStatus?>(new Exception("private details"))
-            : Task.FromResult<ResourceRecoveryStatus?>(new((string)args![0]!, new(Enabled: true), ResourceRecoveryState.Healthy, LastDetail: "read-test"));
+            : Task.FromResult<ResourceRecoveryStatus?>(new((string)args![0]!, new(Enabled: State.Status != ResourceRecoveryState.Disabled),
+                State.Status, NextAttemptAt: State.Status == ResourceRecoveryState.Scheduled ? DateTimeOffset.UtcNow : null,
+                LastDetail: "read-test"));
     }
     private sealed class NoJs : IJSRuntime
     {

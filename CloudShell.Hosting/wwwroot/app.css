@@ -5418,12 +5418,17 @@ input.application-package-file::file-selector-button:hover,
     overflow-wrap: anywhere;
 }
 
+.recovery-detail {
+    max-width: 70ch;
+    overflow-wrap: anywhere;
+}
+
 .resource-alert {
     grid-column: 1 / -1;
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     align-items: start;
-    gap: .25rem;
+    column-gap: .5rem;
     padding: .7rem .8rem;
     border: 1px solid var(--cloudshell-stroke);
     border-left-width: 4px;
@@ -5443,9 +5448,9 @@ input.application-package-file::file-selector-button:hover,
 .resource-severity-icon {
     display: inline-grid;
     place-items: center;
-    width: 1.2rem;
-    height: 1.2rem;
-    flex: 0 0 1.2rem;
+    width: 20px;
+    height: 20px;
+    flex: 0 0 20px;
 }
 
 .resource-severity-icon.success {

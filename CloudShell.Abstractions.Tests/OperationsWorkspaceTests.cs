@@ -95,6 +95,7 @@ public sealed class OperationsWorkspaceTests
         Assert.True(OperationsNavigation.IsOperational(custom));
         Assert.False(OperationsNavigation.IsOperational(custom with { IsOperational = false }));
         Assert.True(OperationsNavigation.IsOperational(ResourcePredefinedViewIds.Logs));
+        Assert.True(OperationsNavigation.IsOperational(ResourcePredefinedViewIds.Recovery));
         Assert.False(OperationsNavigation.IsOperational(ResourcePredefinedViewIds.Configuration));
         Assert.False(OperationsNavigation.IsOperational(ResourcePredefinedViewIds.Environment));
     }

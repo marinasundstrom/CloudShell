@@ -53,7 +53,8 @@ public static class OperationsNavigation
     public static bool IsOperational(ResourceViewId id) =>
         id == ResourcePredefinedViewIds.Logs || id == ResourcePredefinedViewIds.Traces ||
         id == ResourcePredefinedViewIds.Metrics || id == ResourcePredefinedViewIds.Monitoring ||
-        id == ResourcePredefinedViewIds.Health || id == ResourcePredefinedViewIds.Activity ||
+        id == ResourcePredefinedViewIds.Health || id == ResourcePredefinedViewIds.Recovery ||
+        id == ResourcePredefinedViewIds.Activity ||
         id == ResourcePredefinedViewIds.Usage;
 
     public static string Pane(string? resourceId, string pane) => pane switch

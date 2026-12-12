@@ -359,7 +359,11 @@ from `IResourceHealthManager`. Only open histories refresh after a successful
 status read. Closing a history cancels its request. Snapshot failures show a
 local retry action and retain the last chart without hiding current checks.
 
-The shared Recovery view uses an embedded resource panel and responsive details.
+Resources with recovery support or a configured policy expose Recovery alongside
+Health in the operations workspace. The existing Recovery route and provider
+section contracts remain unchanged. The shared panel shows current state, the
+latest observation and scheduled attempts first. Expand Automatic restart policy
+for the failure threshold, startup grace, backoff, reset interval and retry limit.
 Initial loading, refresh progress, and retryable failures stay within the panel.
 Refreshes retain the last complete resource/status snapshot; overlapping polls
 coalesce and responses for another resource or a disposed view are ignored.

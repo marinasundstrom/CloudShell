@@ -81,6 +81,7 @@
         try
         {
             var resource = string.IsNullOrWhiteSpace(resourceId) ? null : await ResourceManager.GetResourceAsync(resourceId);
+            if (IsDisposed || version != LoadVersion) return;
             var status = resource is null ? null : await RecoveryManager.GetResourceRecoveryStatusAsync(resourceId!);
             if (!IsDisposed && version == LoadVersion)
             {
@@ -119,21 +120,18 @@
     ];
 
     private RenderFragment RenderRecovery() => @<text>
-        <ResourcePanel Title="@L["Recovery"].Value" Description="@GetStatusText()"
+        <ResourcePanel Title="@L["Recovery"].Value"
                        Embedded="true" IsRefreshing="@IsLoading">
             <Actions>
                 <FluentCheckbox @bind-Value="AutoRefresh">
                     @L["Auto-refresh"]
                 </FluentCheckbox>
-                @if (!AutoRefresh)
-                {
-                    <FluentButton Appearance="Appearance.Neutral"
-                                  Disabled="@IsLoading"
-                                  IconStart="@(new Icons.Regular.Size20.ArrowSync())"
-                                  OnClick="LoadRecoveryAsync">
-                        @L["Refresh"]
-                    </FluentButton>
-                }
+                <FluentButton Appearance="Appearance.Neutral" Class="mobile-icon-only"
+                              Disabled="@IsLoading" Title="@L["Refresh"]" aria-label="@L["Refresh"]"
+                              IconStart="@(new Icons.Regular.Size20.ArrowSync())"
+                              OnClick="LoadRecoveryAsync">
+                    <span class="mobile-button-label">@L["Refresh"]</span>
+                </FluentButton>
                 @if (Resource is not null && ResourcePredefinedViewVisibility.HasHealthView(Resource, ResourceType))
                 {
                     <FluentAnchor Appearance="Appearance.Neutral"
@@ -154,12 +152,17 @@
             <ChildContent>
         @if (LoadError is not null)
         {
-            <ProcedureMessage Message="@LoadError" Severity="ResourceSignalSeverity.Error" Role="alert" />
-            <FluentButton IconStart="@(new Icons.Regular.Size20.ArrowSync())" Disabled="@IsLoading" OnClick="LoadRecoveryAsync">@L["Retry"]</FluentButton>
+            <ResourceCallout Severity="ResourceSignalSeverity.Warning" Title="@LoadError" Role="alert">
+                @if (Status is not null)
+                {
+                    <p>@L["Showing the last successful results. They may be out of date."]</p>
+                }
+                <FluentButton Disabled="@IsLoading" OnClick="LoadRecoveryAsync">@L["Retry"]</FluentButton>
+            </ResourceCallout>
         }
         @if (IsLoading && Resource is null)
         {
-            <p role="status">@L["Loading recovery status…"]</p>
+            <PanelLoadingIndicator Label="@L["Loading recovery status…"].Value" />
         }
         else if (Resource is null && LoadError is null)
         {
@@ -190,79 +193,90 @@
                     <strong>@L["State"]</strong>
                     <span>@GetStateLabel(Status.State)</span>
                 </span>
-                <span class="resource-activity-group">
-                    <strong>@L["Policy"]</strong>
-                    <span>@(policy.Enabled ? L["Enabled"] : L["Disabled"])</span>
-                </span>
-                <span class="resource-activity-group">
-                    <strong>@L["Failures"]</strong>
-                    <span>@L["{0} of {1}", Status.ConsecutiveFailures, policy.FailureThreshold]</span>
-                </span>
-                <span class="resource-activity-group">
-                    <strong>@L["Attempts"]</strong>
-                    <span>@L["{0} of {1}", Status.AttemptCount, policy.MaxAttempts]</span>
-                </span>
+                @if (policy.Enabled)
+                {
+                    <span class="resource-activity-group">
+                        <strong>@L["Failures"]</strong>
+                        <span>@L["{0} of {1}", Status.ConsecutiveFailures, policy.FailureThreshold]</span>
+                    </span>
+                    <span class="resource-activity-group">
+                        <strong>@L["Attempts"]</strong>
+                        <span>@L["{0} of {1}", Status.AttemptCount, policy.MaxAttempts]</span>
+                    </span>
+                }
             </div>
 
+            @if (Status.State is ResourceRecoveryState.Exhausted or ResourceRecoveryState.Unavailable or ResourceRecoveryState.Failing)
+            {
+                <ResourceCallout Severity="ResourceSignalSeverity.Warning" Title="@GetWarningTitle(Status.State)">
+                    @if (!string.IsNullOrWhiteSpace(Status.LastDetail))
+                    {
+                        <p>@Status.LastDetail</p>
+                    }
+                </ResourceCallout>
+            }
+            else if (!string.IsNullOrWhiteSpace(Status.LastDetail))
+            {
+                <p class="recovery-detail">@Status.LastDetail</p>
+            }
+
             <ResourceDetails>
+                @if (Status.NextAttemptAt is not null)
+                {
+                    <dt>@L["Next attempt"]</dt>
+                    <dd>@FormatTimestamp(Status.NextAttemptAt.Value)</dd>
+                }
+                @if (Status.LastAttemptAt is not null)
+                {
+                    <dt>@L["Last attempt"]</dt>
+                    <dd>@FormatTimestamp(Status.LastAttemptAt.Value)</dd>
+                }
+                @if (Status.LastCheckedAt is not null)
+                {
+                    <dt>@L["Last checked"]</dt>
+                    <dd>@FormatTimestamp(Status.LastCheckedAt.Value)</dd>
+                }
                 <dt>@L["Liveness signal"]</dt>
                 <dd>@FormatSignal(policy)</dd>
+            </ResourceDetails>
+
+            <ResourceDetailsDisclosure Title="@L["Automatic restart policy"].Value">
+                <dt>@L["Policy"]</dt>
+                <dd>@(policy.Enabled ? L["Enabled"] : L["Disabled"])</dd>
                 <dt>@L["Check interval"]</dt>
                 <dd>@FormatInterval(FindRecoveryCheck(policy))</dd>
                 <dt>@L["Failure threshold"]</dt>
-                <dd>@L["{0} consecutive failed observation(s)", policy.FailureThreshold]</dd>
+                <dd>@L[policy.FailureThreshold == 1 ? "{0} consecutive failure" : "{0} consecutive failures", policy.FailureThreshold]</dd>
                 <dt>@L["Startup grace"]</dt>
                 <dd>@FormatSeconds(policy.StartupGracePeriodSeconds)</dd>
                 <dt>@L["Backoff"]</dt>
                 <dd>@FormatBackoff(policy)</dd>
                 <dt>@L["Reset after healthy"]</dt>
                 <dd>@FormatSeconds(policy.ResetAfterHealthySeconds)</dd>
-                <dt>@L["Last checked"]</dt>
-                <dd>@FormatTimestamp(Status.LastCheckedAt)</dd>
-                <dt>@L["Last attempt"]</dt>
-                <dd>@FormatTimestamp(Status.LastAttemptAt)</dd>
-                <dt>@L["Next attempt"]</dt>
-                <dd>@FormatTimestamp(Status.NextAttemptAt)</dd>
-                @if (!string.IsNullOrWhiteSpace(Status.LastDetail))
-                {
-                    <dt>@L["Detail"]</dt>
-                    <dd>@Status.LastDetail</dd>
-                }
-            </ResourceDetails>
-
-            <ResourceCallout Severity="ResourceSignalSeverity.Info"
-                             Title="@L["Recovery uses liveness"].Value">
-                <p>@L["Recovery is evaluated from the configured liveness signal and uses the standard resource Restart lifecycle action when policy allows it."]</p>
-            </ResourceCallout>
+                <dt>@L["Maximum attempts"]</dt>
+                <dd>@policy.MaxAttempts</dd>
+            </ResourceDetailsDisclosure>
             </FluentStack>
         }
             </ChildContent>
         </ResourcePanel>
     </text>;
 
-    private string GetStatusText()
+    private string GetWarningTitle(ResourceRecoveryState state) => state switch
     {
-        if (Status is null)
-        {
-            return L["Automatic restart policy and runtime state"].Value;
-        }
-
-        return Status.Policy.Enabled
-            ? L["{0} / {1} attempt(s)", GetStateLabel(Status.State), Status.AttemptCount].Value
-            : L["Disabled"].Value;
-    }
+        ResourceRecoveryState.Exhausted => L["Restart limit reached"].Value,
+        ResourceRecoveryState.Unavailable => L["Recovery unavailable"].Value,
+        _ => L["Liveness check failing"].Value
+    };
 
     private string FormatSignal(ResourceRecoveryPolicy policy)
     {
-        if (!string.IsNullOrWhiteSpace(policy.ProbeName))
-        {
-            return L["{0} ({1})", policy.ProbeName, policy.ProbeType].Value;
-        }
-
-        var check = FindRecoveryCheck(policy);
-        return check is null
-            ? policy.ProbeType.ToString()
-            : L["{0} ({1})", check.Name, check.Type].Value;
+        var name = string.IsNullOrWhiteSpace(policy.ProbeName) ? FindRecoveryCheck(policy)?.Name : policy.ProbeName;
+        var type = policy.ProbeType.ToString();
+        if (string.IsNullOrWhiteSpace(name)) return type;
+        return name.Contains(type, StringComparison.OrdinalIgnoreCase)
+            ? name
+            : L["{0} ({1})", name, type].Value;
     }
 
     private ResourceHealthCheck? FindRecoveryCheck(ResourceRecoveryPolicy policy)
@@ -296,10 +310,8 @@
     private string FormatSeconds(int seconds) =>
         L["{0}s", seconds].Value;
 
-    private string FormatTimestamp(DateTimeOffset? timestamp) =>
-        timestamp is null
-            ? L["Not recorded"].Value
-            : timestamp.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.CurrentCulture);
+    private static string FormatTimestamp(DateTimeOffset timestamp) =>
+        timestamp.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.CurrentCulture);
 
     private string GetStateLabel(ResourceRecoveryState state) =>
         state switch

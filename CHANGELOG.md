@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Recovery now opens alongside Health. The panel prioritizes restart status, failures and upcoming attempts, with automatic restart settings available on demand.
+
 - Health supports search by check name and separate unhealthy and unknown filters. Mobile summaries use two columns. Polling history loads on expansion with local retry and readable timestamps.
 
 - Usage keeps filters visible as options load, lets users clear a metric without losing the resource, and avoids repeated resource labels in inline summaries and trends.
