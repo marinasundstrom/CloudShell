@@ -3,6 +3,7 @@
 @using System.Globalization
 @using Microsoft.Extensions.Logging
 @inject ITraceManager TraceManager
+@inject IJSRuntime JS
 @inject Microsoft.Extensions.Logging.ILogger<TraceExplorer> Logger
 @inject IResourceManager ResourceManager
 @inject ResourceManagerDisplaySettings DisplaySettings
@@ -213,7 +214,12 @@ else if (ShowHeading)
                 </TelemetryExplorerHeader>
             }
 
-            @if (spans.Count == 0)
+            @if (spans.Count == 0 && !string.IsNullOrWhiteSpace(TraceId))
+            {
+                <EmptyState Title="@L["Trace unavailable"].Value"
+                            Message="@L["No spans for this trace are available in the current selection."].Value" Compact="true" />
+            }
+            else if (spans.Count == 0)
             {
                 <EmptyState Title="@L["No spans received"].Value"
                             Message="@(selected is null
@@ -249,6 +255,10 @@ else if (ShowHeading)
                             </div>
                         </div>
 
+                        @if (!string.IsNullOrWhiteSpace(SpanId) && !trace.Rows.Any(row => string.Equals(row.Span.SpanId, SpanId.Trim(), StringComparison.OrdinalIgnoreCase)))
+                        {
+                            <p class="muted">@L["The linked span is unavailable. Showing the available spans in this trace."]</p>
+                        }
                         <details class="trace-services">
                             <summary>@L["Services"] (@trace.Services.Count)</summary>
                             <p>@L["Share of total span duration. Overlapping spans are counted separately."]</p>
@@ -269,7 +279,31 @@ else if (ShowHeading)
 
                         <div class="trace-detail-grid">
                             <div class="trace-waterfall-panel">
-                                <div class="trace-waterfall">
+                                @if (trace.ErrorSpanCount > 0)
+                                {
+                                    var failures = trace.Rows.Where(row => row.HasError).ToArray();
+                                    var index = Array.IndexOf(failures, selectedRow);
+                                    <div class="trace-error-nav" role="group" aria-label="@L["Error spans"]">
+                                        @if (index >= 0)
+                                        {
+                                            <span role="status">@L["Error {0} of {1}", index + 1, failures.Length]</span>
+                                        }
+                                        @if (failures.Length > 1)
+                                        {
+                                            <FluentButton Appearance="Appearance.Stealth" Title="@L["Previous error"]" aria-label="@L["Previous error"]"
+                                                          IconStart="@(new Icons.Regular.Size16.ChevronUp())"
+                                                          OnClick="@(() => RevealError(failures[index <= 0 ? failures.Length - 1 : index - 1].Span))" />
+                                        }
+                                        @if (index < 0 || failures.Length > 1)
+                                        {
+                                            <FluentButton Appearance="Appearance.Stealth" IconEnd="@(new Icons.Regular.Size16.ChevronDown())"
+                                                          OnClick="@(() => RevealError(failures[(index + 1) % failures.Length].Span))">
+                                                @(index < 0 ? L["Show error"] : L["Next error"])
+                                            </FluentButton>
+                                        }
+                                    </div>
+                                }
+                                <div class="trace-waterfall" @ref="Waterfall">
                                     <div class="trace-waterfall-header">
                                         <span>@L["Operation"]</span>
                                         <span>@L["Service"]</span>
@@ -451,6 +485,9 @@ else if (ShowHeading)
     public string? TraceId { get; set; }
 
     [Parameter]
+    public string? SpanId { get; set; }
+
+    [Parameter]
     public string? ScopeResourceId { get; set; }
 
     [Parameter]
@@ -500,12 +537,24 @@ else if (ShowHeading)
     private bool ResourcesLoaded { get; set; }
     private bool HasLoadedSpans { get; set; }
     private bool HasRendered;
+    private ElementReference Waterfall;
+    private bool RevealSelection;
     private readonly TelemetryRefresh refresh = new();
-    private (string? ResourceId, string? ScopeResourceId, string? TraceId, bool Inline)? LoadedSelection;
+    private (string? ResourceId, string? ScopeResourceId, string? TraceId, string? SpanId, bool Inline)? LoadedSelection;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender || IsDisposed) return;
+        if (IsDisposed) return;
+        if (RevealSelection && HasLoadedSpans && RecentSpans.Count > 0)
+        {
+            RevealSelection = false;
+            try
+            {
+                await JS.InvokeVoidAsync("cloudShellLayout.revealTraceSpan", Waterfall);
+            }
+            catch (JSDisconnectedException) { }
+        }
+        if (!firstRender) return;
         HasRendered = true;
         refreshTimer = new System.Threading.Timer(
             _ =>
@@ -523,13 +572,14 @@ else if (ShowHeading)
 
     protected override async Task OnParametersSetAsync()
     {
-        var selection = (ResourceId, ScopeResourceId, TraceId, Inline);
+        var selection = (ResourceId, ScopeResourceId, TraceId, SpanId, Inline);
         if (LoadedSelection == selection) return;
         LoadedSelection = selection;
         refresh.Cancel();
         TraceStart = 0;
         RecentSpans = [];
-        SelectedSpanId = null;
+        SelectedSpanId = string.IsNullOrWhiteSpace(TraceId) ? null : NormalizeFilter(SpanId);
+        RevealSelection = SelectedSpanId is not null;
         ResourcesLoaded = false;
         HasLoadedSpans = false;
         LoadError = null;
@@ -727,6 +777,12 @@ else if (ShowHeading)
 
     private bool IsAllSourcesSelected() =>
         !Inline && string.IsNullOrWhiteSpace(ResourceId);
+
+    private void RevealError(TraceSpan span)
+    {
+        SelectedSpanId = span.SpanId;
+        RevealSelection = true;
+    }
 
     private void SelectSpan(TraceSpan span)
     {

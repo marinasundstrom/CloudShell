@@ -295,6 +295,13 @@ They leave the map and service totals unchanged. Declared-only mode hides
 traffic controls. The map's View connections action clears the errors filter
 so all paths for the selected service are available.
 
+On observed paths, **Latest error** opens the most recent failed child span
+in the trace waterfall. **Latest call** opens the newest call when it differs.
+Links include the trace and span IDs and, for registered targets, the resource
+ID. The waterfall retains the surrounding trace. Use the error controls to
+step through failures. Refresh keeps your selection while the span is available.
+If a linked span is missing, Traces explains why it shows the remaining spans.
+
 ### Observed service discovery
 
 The service map includes services observed in trace spans even when they have no

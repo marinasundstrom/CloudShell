@@ -4931,6 +4931,31 @@ input.application-package-file::file-selector-button:hover,
     font-variant-numeric: tabular-nums;
 }
 
+.trace-error-nav,
+.service-trace-links {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .35rem .65rem;
+    font-size: .82rem;
+}
+
+.dependency-map-link .service-trace-links {
+    justify-content: center;
+}
+
+.trace-error-nav {
+    justify-content: flex-end;
+    padding: .25rem .55rem;
+    border-bottom: 1px solid var(--cloudshell-divider);
+}
+
+.trace-error-nav > span {
+    margin-right: auto;
+    font-weight: 600;
+    color: var(--cloudshell-danger-text);
+}
+
 .trace-waterfall-panel {
     container: waterfall / inline-size;
     min-height: 0;

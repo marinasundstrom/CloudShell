@@ -9,11 +9,45 @@ using CloudShell.Abstractions.Observability;
 using CloudShell.Abstractions.ResourceManager;
 using CloudShell.Hosting.Components.Pages.Observability;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.AspNetCore.Components;
 
 namespace CloudShell.Abstractions.Tests;
 
 public sealed class TraceExplorerFailureTests
 {
+    [Fact]
+    public async Task LinkedSpanIsSelectedOnceAndMissingLinksFallBackToRoot()
+    {
+        var root = new TraceSpan("trace", "root", null, "Request", "api", "API", "Server", "Ok", DateTimeOffset.UtcNow, TimeSpan.Zero);
+        var child = root with { SpanId = "child", ParentSpanId = "root", Status = "Error" };
+        using var explorer = Create(new RecordingTraceManager
+        {
+            Pending = Task.FromResult<IReadOnlyList<TraceSpan>>([root, child])
+        });
+        void LinkTo(string id) => ParameterView.FromDictionary(new Dictionary<string, object?>
+        {
+            [nameof(TraceExplorer.TraceId)] = "trace",
+            [nameof(TraceExplorer.SpanId)] = id
+        }).SetParameterProperties(explorer);
+
+        LinkTo("child");
+        await ApplyParameters(explorer);
+        Set(explorer, "ResourcesLoaded", true);
+        await Load(explorer);
+        Assert.Equal("child", Get(explorer, "SelectedSpanId"));
+
+        Set(explorer, "SelectedSpanId", "root");
+        await ApplyParameters(explorer);
+        await Load(explorer);
+        Assert.Equal("root", Get(explorer, "SelectedSpanId"));
+
+        LinkTo("missing");
+        await ApplyParameters(explorer);
+        Set(explorer, "ResourcesLoaded", true);
+        await Load(explorer);
+        Assert.Equal("root", Get(explorer, "SelectedSpanId"));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

@@ -10,6 +10,23 @@ namespace CloudShell.Abstractions.Tests;
 public sealed class ServiceMapObservationTests
 {
     [Fact]
+    public void PathLinksSeparateLatestCallFromLatestFailedChild()
+    {
+        var root = Span("root", null, "client", "Client");
+        var failed = Span("failed/1", "root", "api", "API") with { Status = "Error" };
+        var graph = Build(root,
+            failed with { SpanId = "ok", Status = "Ok", StartTime = failed.StartTime.AddSeconds(1) },
+            failed,
+            failed with { SpanId = "old", StartTime = failed.StartTime.AddSeconds(-1) });
+        var edge = Assert.Single(Items(graph, "Edges"));
+        Assert.Equal("ok", Value(Value(edge, "LatestCall")!, "SpanId"));
+        var route = typeof(ServiceDependencyGraph)
+            .GetMethod("BuildTraceRoute", BindingFlags.NonPublic | BindingFlags.Static)!
+            .Invoke(null, [Value(edge, "LatestError")]);
+        Assert.Equal("/telemetry/traces?traceId=trace&spanId=failed%2F1", route);
+    }
+
+    [Fact]
     public void PathRankingSeparatesVolumeLatencyAndFailures()
     {
         var graph = Build(

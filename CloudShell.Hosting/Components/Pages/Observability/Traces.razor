@@ -16,6 +16,7 @@ else
 {
     <TraceExplorer ResourceId="@ResourceId"
                    TraceId="@TraceId"
+                   SpanId="@SpanId"
                    ScopeResourceId="@ScopeResourceId" />
 }
 
@@ -27,6 +28,10 @@ else
     [Parameter]
     [SupplyParameterFromQuery]
     public string? TraceId { get; set; }
+
+    [Parameter]
+    [SupplyParameterFromQuery]
+    public string? SpanId { get; set; }
 
     [Parameter]
     [SupplyParameterFromQuery]

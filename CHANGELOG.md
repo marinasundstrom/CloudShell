@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Link Service map and Dependencies paths to the latest failing span and latest call, and let users step through errors in the trace waterfall.
+
 - Page service connections and service cards independently in Telemetry. Rank dependencies by calls, p95 latency or failed calls and isolate paths with errors.
 
 - Find services and follow direct connections across the Service map and Dependencies tabs. Expand compact ranked paths to inspect full names, latency and errors.

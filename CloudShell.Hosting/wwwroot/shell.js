@@ -89,6 +89,12 @@
     };
 
     window.cloudShellLayout = {
+        revealTraceSpan: function (waterfall) {
+            const row = waterfall?.querySelector('.trace-span-row[aria-pressed="true"]');
+            if (!row) return;
+            const offset = row.getBoundingClientRect().top - waterfall.getBoundingClientRect().top;
+            waterfall.scrollTop += offset - Math.max(0, (waterfall.clientHeight - row.offsetHeight) / 2);
+        },
         scrollToTop: function () {
             window.scrollTo({ top: 0, left: 0, behavior: "instant" });
             document.documentElement.scrollTop = 0;
