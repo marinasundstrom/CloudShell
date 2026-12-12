@@ -110,7 +110,10 @@ else
 
         @if (Rows.Count > 0)
         {
-            <ResourcePanel Title="Replicas">
+            <ResourceInventory @key="Application.Id" TItem="ReplicaMonitoringRow" Title="Replicas" Items="@Rows"
+                               SearchText="MonitoringSearchText" FilterValue="MonitoringStatus"
+                               SearchLabel="Search replicas" FilterLabel="Monitoring status" AllLabel="All statuses"
+                               NoMatchLabel="No matching replicas" Context="page">
                 <ResourceTable StackOnNarrow="true" AriaLabel="Replica monitoring">
                     <thead>
                         <tr>
@@ -124,9 +127,9 @@ else
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var row in Rows)
+                        @foreach (var row in page)
                         {
-                            <tr>
+                            <tr @key="row.Resource.Id">
                                 <ResourceTableCell Label="Replica">
                                     <ResourceTableIdentity IconName="replica"
                                                            IconTitle="Replica"
@@ -145,7 +148,7 @@ else
                                     </span>
                                 </ResourceTableCell>
                                 <ResourceTableCell Label="Monitoring">
-                                    <strong>@(row.ReadFailed ? "Read failed" : FormatMonitoringStatus(row.Snapshot))</strong>
+                                    <strong>@MonitoringStatus(row)</strong>
                                     <div class="table-subtext">@GetMonitoringMessage(row)</div>
                                 </ResourceTableCell>
                                 <ResourceTableCell Label="CPU" class="numeric-value">@CpuUsage.Format(row)</ResourceTableCell>
@@ -159,7 +162,7 @@ else
                         }
                     </tbody>
                 </ResourceTable>
-            </ResourcePanel>
+            </ResourceInventory>
         }
     }
 }
@@ -350,6 +353,12 @@ else
         public string Format(ReplicaMonitoringRow row) =>
             Read(row) is double value ? MonitoringMetrics.FormatValue(value, Unit) : NotCollected;
     }
+
+    private static string MonitoringStatus(ReplicaMonitoringRow row) =>
+        row.ReadFailed ? "Read failed" : FormatMonitoringStatus(row.Snapshot);
+
+    private static string MonitoringSearchText(ReplicaMonitoringRow row) =>
+        $"{ResourceDisplayLabels.GetQualifiedLabel(row.Resource)} {FormatReplicaOrdinal(row.Resource)} {row.Resource.State} {MonitoringStatus(row)} {GetMonitoringMessage(row)}";
 
     private static string GetMonitoringMessage(ReplicaMonitoringRow row)
     {

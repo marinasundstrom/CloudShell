@@ -134,6 +134,36 @@ public sealed class ApplicationMonitoringLoadingTests
             monitoring, [Replica("broken"), Replica("good"), Replica("other")]);
     }
 
+    [Fact]
+    public async Task PagedReplicaMonitoringSummarizesAllReadingsIncludingLaterPages()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var children = Enumerable.Range(1, 7).Select(i => new Resource($"child-{i}", $"Worker {i}", "Replica",
+            "test", "local", ResourceState.Running, [], "1", now, [], TypeId: "runtime.container",
+            Attributes: new Dictionary<string, string> { [ResourceAttributeNames.RuntimeKind] = "containerReplica" },
+            Capabilities: [new(ResourceCapabilityIds.Monitoring)])).ToArray();
+        var monitoring = new MonitoringManager
+        {
+            ReadReplica = id => id == "child-7" ? null : new(id, "Test", now, [new("resource.cpu.usage", 5, "%", now)])
+        };
+
+        await Render(async (renderer, _) =>
+        {
+            var rendered = await renderer.RenderComponentAsync<CapturedMonitoring>(Parameters());
+            var html = rendered.ToHtmlString();
+            Assert.Contains("6 of 7 replicas observed", html);
+            Assert.Contains("30%", html);
+            Assert.Contains("Search replicas", html);
+            Assert.Contains("Monitoring status", html);
+            Assert.Contains("Unavailable", html);
+            Assert.Contains("Worker 5", html);
+            Assert.DoesNotContain("Worker 6", html);
+        }, () => Task.FromResult<Resource?>(new("app", "App", "Container app", "test", "local", ResourceState.Running,
+            [], "1", now, [], TypeId: "application.container-app",
+            Attributes: new Dictionary<string, string> { [ResourceAttributeNames.ContainerReplicasEnabled] = "true" })),
+            monitoring, children);
+    }
+
     private static object? Property(object component, string name) => typeof(ApplicationMonitoring)
         .GetProperty(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(component);
     private static ParameterView Parameters() => ParameterView.FromDictionary(new Dictionary<string, object?> { ["ResourceId"] = "app" });

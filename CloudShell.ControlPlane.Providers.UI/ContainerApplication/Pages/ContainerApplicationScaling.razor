@@ -148,7 +148,11 @@ else
 
     @if (IsReplicated)
     {
-        <ResourcePanel Title="Replica entries">
+        <ResourceInventory @key="ResourceId" TItem="ReplicaSlotView" Title="Replica entries" Items="@ReplicaSlots"
+                           SearchText="SlotSearchText" FilterValue="SlotState"
+                           SearchLabel="Search replicas" SearchPlaceholder="Replica, host or revision"
+                           FilterLabel="Replica state" AllLabel="All states"
+                           NoMatchLabel="No matching replicas" Context="page">
             <ResourceTable StackOnNarrow="true" AriaLabel="Replica entries">
                 <thead>
                     <tr>
@@ -158,7 +162,7 @@ else
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var slot in ReplicaSlots)
+                    @foreach (var slot in page)
                     {
                         var replica = slot.Occupant;
                         var slotState = ReplicaSlotStates.GetValueOrDefault(slot.Ordinal);
@@ -202,7 +206,7 @@ else
                                 }
                                 else
                                 {
-                                    <span class="table-subtext">@(replica is null ? "Vacant" : "Not reported")</span>
+                                    <span class="table-subtext">@SlotState(slot)</span>
                                 }
                             </ResourceTableCell>
                             <ResourceTableCell Label="Reconciliation" class="text-cell">
@@ -223,7 +227,7 @@ else
                     }
                 </tbody>
             </ResourceTable>
-        </ResourcePanel>
+        </ResourceInventory>
     }
 }
 
@@ -648,6 +652,22 @@ else
                 return new ReplicaSlotView(ordinal, occupant);
             })
             .ToArray();
+    }
+
+    private static string SlotState(ReplicaSlotView slot) =>
+        slot.Occupant is null ? "Vacant" : slot.Occupant.State?.ToString() ?? "Not reported";
+
+    private string SlotSearchText(ReplicaSlotView slot)
+    {
+        var state = ReplicaSlotStates.GetValueOrDefault(slot.Ordinal);
+        var text = $"{slot.Label} {SlotState(slot)} {GetReplicaSlotStatusLabel(state)}";
+        if (state is not null) text += $" {GetReplicaSlotStateDetail(state)}";
+        if (slot.Occupant is not { } replica) return text;
+
+        return $"{text} {ResourceDisplayLabels.GetQualifiedLabel(replica)} {GetMaterializationLabel(replica)} " +
+            $"{GetAttribute(replica, ResourceAttributeNames.RuntimeRevision, replica.Version)} " +
+            $"{GetAttribute(replica, ResourceAttributeNames.RuntimeContainerName, replica.Name)} " +
+            GetAttribute(replica, ResourceAttributeNames.ContainerHostId, "Default host");
     }
 
     private static string GetMaterializationLabel(Resource resource) =>

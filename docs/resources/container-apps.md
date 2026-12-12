@@ -675,6 +675,12 @@ read. The replica and monitoring tables stack labeled fields under each
 replica link in narrow panels. Storage uses the same layout for mounts and
 volume dependencies, showing unknown access when no mount was reported.
 
+With more than five entries, both tables offer search and paging. Scale and
+replicas filters by replica state, including vacant slots, and searches runtime
+details such as container name, host and revision. Monitoring filters by
+collection status so missing readings and read failures are easy to find.
+Filters only affect the rows. Summaries cover the whole application.
+
 ## Monitoring
 
 Container apps use a provider-owned Monitoring tab alongside Scale and replicas. The tab summarizes single-instance

@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Add search, state filters and paging to large container replica lists in Scale and replicas and Monitoring while preserving application totals and draft edits.
+
 - Share linked RabbitMQ queue depth rows across the dashboard and Broker status, distinguish missing counts from zero and fit throughput charts to narrow panels.
 
 - Compact the RabbitMQ dashboard charts, distinguish missing rates from zero, and link queue depth rows to filtered Broker status.
