@@ -52,8 +52,63 @@ public sealed class AttentionWidgetTests
     public async Task HealthyRunningResourceDoesNotNeedAttention()
     {
         var html = await RenderAsync(Context(Create("worker", ResourceState.Running)));
-        Assert.Contains("No unhealthy, degraded, or unknown resource states reported.", html);
+        Assert.Contains("No resources need attention.", html);
         Assert.DoesNotContain("href=\"/resources/worker\"", html);
+    }
+
+    [Fact]
+    public async Task ActiveFailureLinksToActivityWithoutPublishingTheEventMessage()
+    {
+        var resource = Create("worker:1", ResourceState.Stopped);
+        var context = Context(resource) with { Failures = new Dictionary<string, ResourceFailureSignal>
+        {
+            [resource.Id] = new(ResourceFailureKind.Start, ResourceSignalSeverity.Error, "Diagnostic details", "start.failed", DateTimeOffset.UtcNow)
+        } };
+        var html = await RenderAsync(context);
+        Assert.Contains("Failed to start", html);
+        Assert.Contains("href=\"/resources/worker%3A1/activity\"", html);
+        Assert.DoesNotContain("Diagnostic details", html);
+    }
+
+    [Fact]
+    public async Task PassingProbeOnStoppedResourceExplainsTheMismatch()
+    {
+        var resource = Create("worker", ResourceState.Stopped) with { HealthChecks = [new("/health")] };
+        var context = Context(resource) with { Health = new Dictionary<string, ResourceHealthSummary>
+        { [resource.Id] = new(resource.Id, ResourceHealthStatus.Healthy, DateTimeOffset.UtcNow, []) } };
+        var html = await RenderAsync(context);
+        Assert.Contains("Health checks still passing", html);
+        Assert.Contains("State: Stopped", html);
+    }
+
+    [Fact]
+    public async Task IncompleteReadsNeverShowAnAllClear()
+    {
+        var context = Context(Create("worker", ResourceState.Running));
+        foreach (var pending in new[] { context with { IsLoading = true }, context with { Error = "Internal details" },
+                     context with { FailureHistoryUnavailable = true } })
+        {
+            var html = await RenderAsync(pending);
+            Assert.DoesNotContain("No resources need attention.", html);
+            Assert.DoesNotContain("Internal details", html);
+            Assert.False(string.IsNullOrWhiteSpace(html));
+        }
+    }
+
+    [Fact]
+    public async Task UnhealthyResourcesComeBeforeWarningsAndOverflowIsPaged()
+    {
+        var api = Create("api", ResourceState.Running);
+        var context = Context(api) with
+        {
+            Resources = [.. Enumerable.Range(1, 13).Select(i => Create($"worker-{i}", ResourceState.Degraded)), api],
+            Health = new Dictionary<string, ResourceHealthSummary>
+            { [api.Id] = new(api.Id, ResourceHealthStatus.Unhealthy, DateTimeOffset.UtcNow, []) }
+        };
+        var html = await RenderAsync(context);
+        Assert.Contains("href=\"/resources/api\"", html);
+        Assert.Contains("Next page", html);
+        Assert.DoesNotContain("href=\"/resources/worker-6\"", html);
     }
 
     private static Resource Create(string id, ResourceState? state) => new(id, id, "Application", "Test", "local", state,

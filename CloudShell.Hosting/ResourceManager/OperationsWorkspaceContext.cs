@@ -14,6 +14,8 @@ public sealed record OperationsWorkspaceContext(
     Func<Resource, string> GetLabel)
 {
     public IReadOnlyDictionary<string, ResourceHealthSummary> Health { get; init; } = new Dictionary<string, ResourceHealthSummary>();
+    internal IReadOnlyDictionary<string, ResourceFailureSignal> Failures { get; init; } = new Dictionary<string, ResourceFailureSignal>();
+    internal bool FailureHistoryUnavailable { get; init; }
     public string Pane { get; init; } = "dashboard";
     /// <summary>Requests a resource action through the shell's shared confirmation and preference flow.</summary>
     public Func<Resource, ResourceAction, Task>? RequestActionAsync { get; init; }

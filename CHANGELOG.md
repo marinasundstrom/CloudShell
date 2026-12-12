@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Needs attention follows the inventory alert rules, links failed operations to Activity, puts errors first and pages through all affected resources. Incomplete reads no longer show an all-clear.
+
 - Resource inventory, dashboard and configuration share endpoint links and per-address copy feedback. Long addresses wrap in detail views. Clipboard errors reveal the complete address for manual copying.
 
 - Quick settings and Notifications keep their open state and keyboard focus when switching between compact and desktop layouts. Both flyouts share positioning and scroll within short screens.

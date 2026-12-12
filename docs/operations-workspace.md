@@ -100,10 +100,17 @@ refresh fails. Resource type labels in dashboard status, relationship
 tooltips, inventory, and resource icons use the registered type display name,
 falling back to the resource kind when no display name is available.
 
-The attention widget uses shared resource rows and shows the reason for inclusion:
-unhealthy health is displayed separately from lifecycle state, including when a
-resource is still Running. Resources without lifecycle state do not receive a
-placeholder state. The list is height-bounded and keyboard-scrollable.
+Needs attention uses the inventory's alert rules and its bounded recent event
+history. It includes active operation failures, unhealthy resources, passing
+checks on non-running resources, and degraded or unknown lifecycle states.
+The failure title links to Activity. The resource name opens its dashboard.
+Health and lifecycle are separate, so a running resource can be unhealthy.
+Resources without lifecycle state have no placeholder state.
+
+Errors precede warnings. The widget shows six resources per page in a bounded,
+keyboard-scrollable list. It reports loading or unavailable data before
+showing an empty result. If recent events are unavailable, known health and
+lifecycle issues remain visible.
 
 There is one system dashboard and one dashboard for each resource. The overview
 provides information at a glance. Specialized panes retain larger tables,

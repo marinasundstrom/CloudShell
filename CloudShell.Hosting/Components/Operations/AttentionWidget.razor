@@ -1,31 +1,84 @@
 @inject IStringLocalizer<SharedResource> L
-@{
-    var attention = Context.Resources.Where(r => r.State is ResourceState.Degraded or ResourceState.Unknown || Context.Health.GetValueOrDefault(r.Id)?.Status == ResourceHealthStatus.Unhealthy).ToArray();
-}
-@if (attention.Length == 0) { <p>@L["No unhealthy, degraded, or unknown resource states reported."]</p> }
-else
+
+@if (Context.IsLoading)
 {
-    <div class="generated-list attention-list" role="region" tabindex="0" aria-label="@L["Resources needing attention"]">
-        @foreach (var resource in attention.Take(12))
+    <PanelLoadingIndicator Label="@L["Loading resource inventory…"].Value" />
+}
+@if (Context.Error is not null)
+{
+    <p role="alert">@L["Resource inventory could not be refreshed. Use Refresh to try again."]</p>
+}
+else if (Context.FailureHistoryUnavailable)
+{
+    <p role="status">@L["Recent resource failures could not be checked."]</p>
+}
+@if (Items.Length > 0)
+{
+    <div @key="Start" class="generated-list attention-list" role="region" tabindex="0" aria-label="@L["Resources needing attention"]">
+        @foreach (var item in Items.Skip(Start).Take(PageSize))
         {
-            var unhealthy = Context.Health.GetValueOrDefault(resource.Id)?.Status == ResourceHealthStatus.Unhealthy;
-            <ResourceListItem Resource="resource">
-                <TitleContent><FluentAnchor Appearance="Appearance.Hypertext" Class="attention-resource-link" Href="@Context.DashboardHref(resource.Id)">@Context.GetLabel(resource)</FluentAnchor></TitleContent>
+            var resource = item.Resource;
+            var progress = Context.GetLifecycleProgressLabel(resource);
+            <ResourceListItem Resource="resource" @key="resource.Id">
+                <TitleContent>
+                    <FluentAnchor Appearance="Appearance.Hypertext" Class="attention-resource-link" Href="@Context.DashboardHref(resource.Id)">@Context.GetLabel(resource)</FluentAnchor>
+                </TitleContent>
                 <MetadataContent>
                     <div class="attention-status">
-                        @if (unhealthy)
+                        @if (item.Failure is not null)
+                        {
+                            <FluentAnchor Appearance="Appearance.Hypertext" Class="attention-resource-link"
+                                          Href="@OperationsNavigation.Pane(resource.Id, "activity")">@ResourceFailureSignalDisplay.GetTitle(item.Failure, L)</FluentAnchor>
+                        }
+                        @if (item.Health?.Status == ResourceHealthStatus.Unhealthy)
                         {
                             <HealthPill Status="ResourceHealthStatus.Unhealthy" Label="@L["Unhealthy"].Value" Title="@L["Health: Unhealthy"].Value" />
                         }
+                        @if (ResourceLifecycleDisplay.HasStateHealthIncongruity(resource, item.Health))
+                        {
+                            <span class="attention-mismatch">@L["Health checks still passing"]</span>
+                        }
                         @if (resource.State is not null)
                         {
-                            <span class="attention-lifecycle"><ResourceStateIndicator State="resource.State" />@L[resource.State.ToString()!]</span>
+                            <span class="attention-lifecycle"><ResourceStateIndicator State="resource.State" ProgressLabel="@progress" />@(progress ?? L[resource.State.ToString()!].Value)</span>
                         }
                     </div>
                 </MetadataContent>
             </ResourceListItem>
         }
     </div>
-    @if (attention.Length > 12) { <p>@L["{0} more resources need attention.", attention.Length - 12]</p> }
+    @if (Items.Length > PageSize)
+    {
+        <ResourcePager Start="Start" PageSize="PageSize" Count="Items.Length" OnMove="Move"
+                       PreviousLabel="@L["Previous page"].Value" NextLabel="@L["Next page"].Value" />
+    }
 }
-@code { [CascadingParameter] public OperationsWorkspaceContext Context { get; set; } = default!; }
+else if (!Context.IsLoading && Context.Error is null && !Context.FailureHistoryUnavailable)
+{
+    <p>@L[Context.Resources.Count == 0 ? "No resources in this inventory." : "No resources need attention."]</p>
+}
+
+@code {
+    [CascadingParameter] public OperationsWorkspaceContext Context { get; set; } = default!;
+
+    private const int PageSize = 6;
+    private int Start;
+    private AttentionItem[] Items = [];
+    private sealed record AttentionItem(Resource Resource, ResourceHealthSummary? Health, ResourceFailureSignal? Failure);
+
+    protected override void OnParametersSet()
+    {
+        Items = Context.Resources
+            .Select(r => new AttentionItem(r, Context.Health.GetValueOrDefault(r.Id), Context.Failures.GetValueOrDefault(r.Id)))
+            .Where(item => ResourceAttentionSignalResolver.Resolve(item.Resource, item.Health, item.Failure, L) is not null)
+            .OrderByDescending(item => item.Failure?.Severity == ResourceSignalSeverity.Error || item.Health?.Status == ResourceHealthStatus.Unhealthy)
+            .ToArray();
+        Move(0);
+    }
+
+    private void Move(int direction)
+    {
+        var lastPage = Math.Max(0, Items.Length - 1) / PageSize;
+        Start = Math.Clamp(Start / PageSize + direction, 0, lastPage) * PageSize;
+    }
+}
