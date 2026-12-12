@@ -11,7 +11,13 @@
 .resource-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:10rem; font-size:.8rem; }
 .row-state { display:flex; align-items:center; gap:.25rem; font-size:.65rem; padding-right:.25rem; }
 .operations-main { flex:1; min-width:0; display:flex; flex-direction:column; }
-.operations-heading { padding:.65rem .8rem; } h1 { font-size:1.2rem; margin:0; } .scope-label { font-size:.7rem; color:var(--cloudshell-text-muted); }
+.operations-heading {
+    container-type: inline-size;
+    flex-wrap: wrap;
+    padding: .65rem .8rem;
+}
+.operations-tools { margin-inline-start: auto; justify-content: flex-end; flex-wrap: wrap; }
+h1 { font-size:1.2rem; margin:0; } .scope-label { font-size:.7rem; color:var(--cloudshell-text-muted); }
 .operations-freshness { font-size:.7rem; color:var(--cloudshell-text-muted); padding:.3rem .8rem; display:flex; gap:1rem; }
 .operations-content { overflow:auto; flex:1; min-height:0; padding:var(--operation-gap); }
 .comfortable { --operation-gap:1.2rem; } .comfortable .resource-row { min-height:44px; } .comfortable .resource-name { font-size:.9rem; }
@@ -27,7 +33,7 @@
  .operations-inventory { display:none; }
  .show-resources .operations-inventory { display:flex; position:absolute; inset:0 auto 0 0; z-index:5; background:var(--cloudshell-surface); max-width:85%; width:18rem; box-shadow:4px 0 16px #0003; }
  .operations-tools ::deep .resource-toggle { display:inline-flex; }
- .operations-heading { align-items:flex-start; } .operations-tools { flex-wrap:wrap; justify-content:flex-end; }
+ .operations-heading { padding: .5rem .65rem; row-gap: .35rem; }
 }
 
 .inventory-only .operations-main { display:none; }
@@ -72,15 +78,10 @@
     .inventory-only .resource-row { gap: .25rem; }
 }
 
-.operations-identity { display:flex; align-items:center; gap:.65rem; min-width:0; }
+.operations-identity { max-width:100%; display:flex; align-items:center; gap:.65rem; min-width:0; }
 .operations-identity-text { display:flex; flex-direction:column; gap:.15rem; min-width:0; }
 .operations-identity h1 { margin:0; line-height:1.25; overflow-wrap:anywhere; }
-.resource-type-subtitle { margin:0; font-size:.875rem; line-height:1.25; color:var(--cloudshell-text-muted); }
-
-@media(max-width:480px) {
-    .operations-heading { flex-direction:column; align-items:stretch; }
-    .operations-tools { justify-content:flex-start; }
-}
+.resource-type-subtitle { overflow-wrap:anywhere; margin:0; font-size:.875rem; line-height:1.25; color:var(--cloudshell-text-muted); }
 
 /* Inventory rows share their identity and actions between the full list and sidebar. */
 .inventory-filter-bar { display:flex; gap:.4rem; flex-wrap:wrap; }
@@ -151,7 +152,7 @@
 .resource-tags { display:block; font-size:.75rem; color:var(--neutral-foreground-hint); overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
 @media(max-width:600px) { .inventory-filter-panel { max-height:24vh;grid-template-columns:minmax(0,1fr); } }
 
-.resource-metadata { padding:.5rem .8rem;max-height:45vh;overflow:auto;flex-shrink:0; }
+.resource-metadata { padding:.5rem var(--operation-gap); max-height:45vh; overflow:auto; flex-shrink:0; }
 .operations-identity-text ::deep .tag-pills { margin-top:.3rem; }
 .resource-name-block ::deep .tag-pills { margin-top:.2rem;flex-wrap:nowrap; }
 .resource-row > ::deep fluent-anchor { height:auto; }
@@ -172,11 +173,21 @@
 .operations-provider-pane,
 .operations-content ::deep .operations-content-only { width:100%; max-width:var(--cloudshell-tab-content-width); min-width:0; box-sizing:border-box; }
 
-@media (max-width: 760px) {
-    .operations-heading { flex-direction: column; align-items: stretch; gap: .35rem; }
-    .operations-tools { justify-content: flex-end; flex-wrap: nowrap; }
-    .operations-tools .action-label { display: none; }
-    .operations-tools ::deep .compact-icon-action { min-width: 2.5rem; height: 2.5rem; }
+.tag-count { display: none; }
+.operations-tools ::deep [aria-expanded="true"]::part(control) { background:var(--cloudshell-selected); }
+
+/* Keep the resource name intact and let the command group wrap as a unit. */
+@container (max-width: 54rem) {
+    .operations-tools { gap: .3rem; }
+    .operations-tools .action-label,
+    .operations-identity-text ::deep .tag-pills { display: none; }
+    .tag-count { display: inline; font-variant-numeric: tabular-nums; }
+    .operations-tools ::deep .compact-icon-action { min-width: 2.5rem; min-height: 2.5rem; }
+    .operations-tools ::deep .compact-icon-action::part(control) { width: 100%; min-height: 2.5rem; }
+}
+@media (pointer: coarse) {
+    .operations-tools ::deep .compact-icon-action,
+    .operations-tools ::deep .compact-icon-action::part(control) { min-width: 44px; min-height: 44px; }
 }
 
 /* Density changes spacing, not which information is available. */

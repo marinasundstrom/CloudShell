@@ -217,14 +217,22 @@
                     @if (Selected is not null)
                     {
                         <p class="resource-type-subtitle">@ResourceTypeLabel(Selected)</p>
-                        @if (Selected.ResourceTags.Count > 0) { <ResourceTagPills Tags="Selected.ResourceTags" MaxTags="3" /> }
+                        @if (!MetadataOpen && Selected.ResourceTags.Count > 0) { <ResourceTagPills Tags="Selected.ResourceTags" MaxTags="3" /> }
                     }
                 </div>
             </div>
             <div class="operations-tools">
                 @if (Selected is not null)
                 {
-                    <FluentButton Class="compact-icon-action" Title="@L["Tags and labels"]" aria-label="@L["Tags and labels"]" Appearance="Appearance.Stealth" OnClick="() => { MetadataInitialized = true; MetadataOpen = !MetadataOpen; }" aria-expanded="@MetadataOpen" aria-controls="resource-metadata" IconStart="@(new Icons.Regular.Size16.Tag().WithColor("currentColor"))"><span class="action-label">@L["Tags and labels"]</span></FluentButton>
+                    var count = Selected.ResourceTags.Count;
+                    var tagsLabel = count == 0 ? L["Tags and labels"].Value : L["Tags and labels ({0})", count].Value;
+                    <FluentButton Class="compact-icon-action" Title="@tagsLabel" aria-label="@tagsLabel" Appearance="Appearance.Stealth"
+                                  OnClick="() => { MetadataInitialized = true; MetadataOpen = !MetadataOpen; }"
+                                  aria-expanded="@(MetadataOpen ? "true" : "false")" aria-controls="resource-metadata"
+                                  IconStart="@(new Icons.Regular.Size16.Tag().WithColor("currentColor"))">
+                        <span class="action-label">@L["Tags and labels"]</span>
+                        @if (count > 0) { <span class="tag-count" aria-hidden="true">@count</span> }
+                    </FluentButton>
                 }
                 <FluentButton Class="resource-toggle compact-icon-action" Title="@L["Show resources"]" aria-label="@L["Show resources"]" OnClick="() => { InventoryHidden = false; ShowResources = !ShowResources; }" IconStart="@(new Icons.Regular.Size16.PanelLeftExpand().WithColor("currentColor"))" aria-controls="resource-inventory"><span class="action-label">@L["Show resources"]</span></FluentButton>
                 <FluentButton Class="compact-icon-action" Title="@L["Refresh"]" aria-label="@L["Refresh"]" OnClick="RefreshAsync" Disabled="@Loading" IconStart="@(new Icons.Regular.Size16.ArrowSync())"><span class="action-label">@L["Refresh"]</span></FluentButton>
@@ -233,7 +241,7 @@
         @if ((MetadataOpen || MetadataInitialized) && Selected is not null)
         {
             <div id="resource-metadata" class="resource-metadata" hidden="@(!MetadataOpen)" role="region" aria-label="Tags and labels">
-                <ResourceMetadataPanel @key="Selected.Id" Resource="Selected" OnSaved="RefreshAsync" />
+                <ResourceMetadataPanel @key="Selected.Id" Resource="Selected" ReadOnly="@UiOptions.Value.ReadOnly" OnSaved="TagsSaved" />
             </div>
         }
         <ResourceViewNavigation Items="@ViewLinks" Shortcut="@ViewLinks.FirstOrDefault()" Label="@L["Resource views"].Value" />
@@ -564,6 +572,18 @@
 
     private void DensityChanged() => _ = InvokeAsync(StateHasChanged);
 
+    private int TagRevision;
+
+    private void TagsSaved(SetResourceTagsCommand change)
+    {
+        Resource Update(Resource resource) => string.Equals(resource.Id, change.ResourceId, StringComparison.OrdinalIgnoreCase)
+            ? resource with { Tags = change.Tags } : resource;
+
+        TagRevision++;
+        ReadableResources = ReadableResources.Select(Update).ToArray();
+        Resources = Resources.Select(Update).ToArray();
+    }
+
     private async Task RefreshAsync()
     {
         if (Refreshing || Lifetime.IsCancellationRequested) return;
@@ -571,8 +591,11 @@
         try
         {
             var display = await DisplaySettings.GetAsync(Lifetime.Token);
+            var tagRevision = TagRevision;
             var inventory = await ResourceManager.ListResourcesAsync(cancellationToken: Lifetime.Token);
             var groups = await ResourceManagerUiAccess.CreateGroupLookupAsync(ResourceManager, inventory);
+            // The next poll will include tags saved while this older read was in flight.
+            if (tagRevision != TagRevision) return;
             ReadableResources = inventory.Where(r => ResourceManagerUiAccess.CanReadResource(Authorization, r, groups)).ToArray();
             Resources = ReadableResources.Where(display.ShowsResource)
                 .OrderBy(display.GetResourceSortLabel, StringComparer.OrdinalIgnoreCase).ToArray();

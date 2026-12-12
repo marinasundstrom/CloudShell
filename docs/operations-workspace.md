@@ -398,10 +398,13 @@ Both dismiss on outside click or completed navigation. Explicit close and Escape
 return focus to the owning trigger; switching flyouts or navigating does not
 return focus to the dismissed panel's trigger.
 
-At phone widths (up to 760px), the resource identity uses its own row. Tags,
-resource-list visibility, and refresh use icon controls with accessible names and
-hints. Density is omitted from this compact command row pending a clearer density
-experience. This does not change dashboard or tab content density preferences.
+The resource header keeps the identity and actions together when they fit.
+Long names wrap and can move the action group onto a second row. When the
+header has at most 54rem of usable width, tags, inventory visibility and
+refresh use icons with accessible names and hints. The tag count replaces
+inline pills, which remain available in the [tags panel](resource-metadata.md).
+The inventory drawer still uses the 760px viewport breakpoint. Density is
+controlled in Quick settings.
 
 ### Large-screen panel layout
 

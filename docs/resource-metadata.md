@@ -86,9 +86,16 @@ participate in browser-tab draft caching and the common wizard review step.
 ## UI
 
 The shared resource header displays tag pills and a Tags and labels control.
+Narrow headers show the count on the tag button. Expanding the panel shows
+the full set of pills and hides any duplicate pills in the header. The panel
+uses the shared detail width limit and stacks label keys above their values
+when space is limited.
 The control reveals tag editing and an expandable, read-only system label list
 with copy actions without displacing dashboard widgets by default. Registered
-and declared resources with manage permission can edit tags. Resource list rows
+and declared resources with manage permission can edit tags unless the
+workspace is read-only. Read-only mode still allows inspecting and copying labels.
+After a successful save, the header and inventory show the committed tags
+together. A pending inventory read cannot overwrite them. Resource list rows
 display the same pills in the expanded list, and include tags in compact-row
 hover hints to preserve density; search supports
 tag and system-label selectors. The filter button reveals state, type, provider

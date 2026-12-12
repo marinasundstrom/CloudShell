@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Resource headers keep short names and commands on one row and show the tag count on narrow screens. The tags panel limits its width on large displays and respects read-only workspaces.
+
 - Dashboard editing separates personal saves from organization publishing. Preview shared defaults before removing a personal override, cancel to keep your layout, and add or reorder widgets without shifting nearby controls.
 
 - Dashboard previews flag warnings and errors and keep entries in place during refresh. Recent activity links to the affected resource’s Activity tab, and Recent logs links to the selected source. Panel backgrounds follow the Fluent palette during theme changes.

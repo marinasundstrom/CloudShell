@@ -1,3 +1,7 @@
+using System.Reflection;
+using CloudShell.Abstractions.ControlPlane;
+using CloudShell.Hosting.Components.Operations;
+using Microsoft.AspNetCore.Components;
 using CloudShell.Abstractions.ResourceManager;
 using CloudShell.Hosting.ResourceManager;
 using CloudShell.ResourceModel;
@@ -87,6 +91,51 @@ public sealed class ResourceTagsTests
         Assert.True(ResourceSystemLabels.Matches(child, "system:cloudshell.resource.id=child"));
         Assert.False(ResourceSystemLabels.Matches(child, "tag:cloudshell.resource.id=child"));
         Assert.False(ResourceSystemLabels.Matches(parent, "tag:team"));
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task MetadataPanelOnlyProjectsCommittedTags(bool readOnly, bool fail)
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var manager = DispatchProxy.Create<IResourceManager, ResourceHealthLoadingTests.ManagerProxy>();
+        var pending = new TaskCompletionSource();
+        var writes = 0;
+        ((ResourceHealthLoadingTests.ManagerProxy)(object)manager).Handler = (_, _) =>
+        {
+            writes++;
+            return pending.Task;
+        };
+        SetResourceTagsCommand? projected = null;
+        using var panel = new ResourceMetadataPanel
+        {
+            Resource = Make("worker"),
+            ReadOnly = readOnly,
+            OnSaved = EventCallback.Factory.Create<SetResourceTagsCommand>(this, change => { projected = change; })
+        };
+        var type = typeof(ResourceMetadataPanel);
+        type.GetProperty("Manager", flags)!.SetValue(panel, manager);
+        type.GetField("CanEdit", flags)!.SetValue(panel, true);
+        type.GetMethod("Edit", flags)!.Invoke(panel, null);
+        var draft = (Dictionary<string, string>)type.GetField("Draft", flags)!.GetValue(panel)!;
+        draft.Add("team", "payments");
+        var save = (Task)type.GetMethod("Save", flags)!.Invoke(panel, null)!;
+        Assert.Null(projected);
+        Assert.Equal(readOnly ? 0 : 1, writes);
+        if (fail) pending.SetException(new IOException("internal details"));
+        else pending.SetResult();
+        await save;
+        if (readOnly || fail)
+        {
+            Assert.Null(projected);
+            return;
+        }
+
+        Assert.NotNull(projected);
+        Assert.Equal("worker", projected.ResourceId);
+        Assert.Equal("payments", projected.Tags["team"]);
     }
 
     private static Resource Make(string id) => new(id, id, "application", "test", "local", ResourceState.Stopped, [], "1", DateTimeOffset.UtcNow, []);
