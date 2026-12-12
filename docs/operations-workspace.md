@@ -491,6 +491,14 @@ cards, as RabbitMQ and SQL Server do, to avoid nesting decorative surfaces.
 The [extension authoring patterns](extensions.md#building-consistent-resource-views-without-custom-styling)
 show how to compose these with Fluent controls without custom CSS.
 
+For searchable lists, place `ResourceInventoryFilters` in the actions of a
+`ResourcePanel`. Bind `Search` and `Filter`, supply accessible labels and pass
+the available display strings through `Options`. The value `all` clears the
+category filter. The control keeps a selected option available when a refresh
+removes the last matching item. Apply both filters before using `ResourcePager`
+and reset the page when either changes. SQL Server and Device Registry use this
+pattern for database state and device presence.
+
 Use `ResourceViewSelector` for a small set of related views within one pane.
 Bind `@bind-Value` to an enum and supply an `AriaLabel` for the group. Optional
 `Label` and `Count` functions provide display names and counts per choice.

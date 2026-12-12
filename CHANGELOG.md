@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Show Device Registry presence counts and link to stale devices, prioritize device status in details, and share searchable inventory filters across Devices and SQL Server.
+
 - Prioritize degraded, unknown and transitioning databases in SQL Server dashboard previews. Search the Databases pane by name or ID, filter by state and page through results without losing filters on refresh.
 
 - Link RabbitMQ dashboard queue backlogs without consumers to searchable, paged Broker status results. Share responsive view controls with Topology and handle disconnected browsers during chart cleanup.

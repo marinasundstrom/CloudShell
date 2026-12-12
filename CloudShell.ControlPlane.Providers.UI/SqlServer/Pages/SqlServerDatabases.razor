@@ -34,15 +34,10 @@ else
     <Actions>
         @if (DatabaseRows.Count > 1 || HasFilters)
         {
-            <FluentSearch @bind-Value="Search" Immediate="true" Placeholder="Database name or ID" aria-label="Filter databases" Style="flex: 1 1 12rem; min-width: 0" />
-            <FluentSelect TOption="string" @bind-Value="StateFilter" aria-label="Database state" Style="width: 9rem; min-width: 0">
-                <FluentOption Value="all">All states</FluentOption>
-                @foreach (var state in DatabaseRows.Select(row => FormatState(row.Resource.State)).Append(StateFilter)
-                    .Where(state => state != "all").Distinct().Order(StringComparer.Ordinal))
-                {
-                    <FluentOption Value="@state">@state</FluentOption>
-                }
-            </FluentSelect>
+            <ResourceInventoryFilters @bind-Search="Search" @bind-Filter="StateFilter"
+                                      SearchLabel="Filter databases" Placeholder="Database name or ID"
+                                      FilterLabel="Database state" AllLabel="All states"
+                                      Options="@DatabaseRows.Select(row => FormatState(row.Resource.State))" />
         }
         <FluentButton Appearance="Appearance.Neutral"
                       IconStart="@(new Icons.Regular.Size20.ArrowSync())"

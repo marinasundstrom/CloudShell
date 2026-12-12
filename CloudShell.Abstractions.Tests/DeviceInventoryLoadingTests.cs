@@ -4,6 +4,7 @@ using CloudShell.ControlPlane.Providers;
 using CloudShell.Abstractions.ControlPlane;
 using CloudShell.Abstractions.ResourceManager;
 using CloudShell.ControlPlane.Providers.UI.DeviceRegistry.Pages;
+using CloudShell.Hosting.ResourceManager;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,6 +16,67 @@ namespace CloudShell.Abstractions.Tests;
 
 public sealed class DeviceInventoryLoadingTests
 {
+    [Theory]
+    [InlineData(" STALE ", true)]
+    [InlineData("disabled", false)]
+    [InlineData("revoked", false)]
+    [InlineData(null, false)]
+    public async Task DashboardOnlyLinksToReportedStaleDevicesAndOmitsIdentityDetails(string? presence, bool stale)
+    {
+        var state = new Capture
+        {
+            Devices = () => ValueTask.FromResult<IReadOnlyList<DeviceRegistryRuntimeDevice>>(
+                [Device() with { Presence = presence }])
+        };
+        await Render(async (renderer, _) =>
+        {
+            var context = new OperationsWorkspaceContext([], Registry(), "app", false, null, DateTimeOffset.UtcNow, r => r.Name);
+            RenderFragment widget = builder =>
+            {
+                builder.OpenComponent<DeviceRegistryOverviewWidget>(0);
+                builder.CloseComponent();
+            };
+            var rendered = await renderer.RenderComponentAsync<CascadingValue<OperationsWorkspaceContext>>(
+                ParameterView.FromDictionary(new Dictionary<string, object?> { ["Value"] = context, ["ChildContent"] = widget }));
+            var html = rendered.ToHtmlString();
+            Assert.Contains("Enrolled", html);
+            Assert.Contains("View all devices", html);
+            Assert.Equal(stale, html.Contains("enrolled-devices?presence=stale"));
+            Assert.DoesNotContain("Factory sensor", html);
+        }, () => Task.FromResult<Resource?>(Registry()), state);
+    }
+
+    [Fact]
+    public async Task PresenceAndProfileFiltersReachLaterPagesAndSurviveRefresh()
+    {
+        var state = new Capture
+        {
+            Devices = () => ValueTask.FromResult<IReadOnlyList<DeviceRegistryRuntimeDevice>>(
+                [.. Enumerable.Range(1, 7).Select(i => Device() with
+                {
+                    Id = $"unit-{i}", Subject = $"Device {i}", Presence = i == 6 ? "stale" : "online",
+                    EnrollmentProfileName = i >= 5 ? "North" : "South"
+                })])
+        };
+        await Render(async (renderer, capture) =>
+        {
+            var rendered = await renderer.RenderComponentAsync<CapturedDevices>(Parameters());
+            Assert.Contains("Next devices", rendered.ToHtmlString());
+            Assert.DoesNotContain("unit-6", rendered.ToHtmlString());
+            void Set(string name, string value) =>
+                typeof(DeviceRegistryDevices).GetProperty(name, BindingFlags.Instance | BindingFlags.NonPublic)!
+                    .SetValue(capture.Component, value);
+            Set("Search", " NORTH ");
+            Set("Presence", "Stale");
+            await capture.Component!.Refresh();
+            Assert.Contains("unit-6", rendered.ToHtmlString());
+            Assert.Contains("1 of 7 devices", rendered.ToHtmlString());
+            Set("Search", "south");
+            await capture.Component.Refresh();
+            Assert.Contains("No matching devices", rendered.ToHtmlString());
+        }, () => Task.FromResult<Resource?>(Registry()), state);
+    }
+
     [Fact]
     public async Task InitialLookupShowsLoadingInsteadOfUnavailable()
     {

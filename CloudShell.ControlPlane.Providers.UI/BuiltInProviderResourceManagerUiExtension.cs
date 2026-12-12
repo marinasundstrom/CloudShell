@@ -94,6 +94,18 @@ public sealed class BuiltInProviderResourceManagerUiExtension(
                         [OperationsWorkspaceIds.DefaultWidget] = "true"
                     }));
 
+        builder.AddCoreShellModule(CoreShellModuleId.Create("cloudshell.device-registry.operations"), module =>
+            module.ExtendSections(OperationsWorkspaceIds.Page, OperationsWorkspaceIds.Widgets)
+                .AddSection<DeviceRegistryPages.DeviceRegistryOverviewWidget>(
+                    CoreShellSectionId.Create(OperationsWorkspaceIds.Widgets, "registry-devices"), "Devices", 25,
+                    new Dictionary<string, string>
+                    {
+                        [OperationsWorkspaceIds.Icon] = "devices",
+                        [OperationsWorkspaceIds.Scope] = "resource",
+                        [OperationsWorkspaceIds.ResourceType] = DeviceRegistryResourceTypeProvider.ResourceTypeId.ToString(),
+                        [OperationsWorkspaceIds.DefaultWidget] = "true"
+                    }));
+
         var resourceTypes = builder;
         if (_options.EnableHostRunApplicationResourceTypes)
         {

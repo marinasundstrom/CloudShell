@@ -217,11 +217,20 @@ General section:
 - Standard Resource Manager endpoint surfaces show the HTTP registry endpoint
   and, when configured, the MQTT endpoint as separate local endpoints so
   operators can tell which device transports are available.
+- The **Devices** dashboard widget counts enrolled devices and groups them
+  by presence. A stale heartbeat is distinct from an unknown, disabled or
+  revoked device. **View stale devices** opens the inventory with
+  `?presence=stale`. The widget uses `IDeviceRegistryRuntimeDeviceManager`
+  and retains only counts. Hosts without that manager show an unavailable
+  state. The provider reads the full registry for these counts.
 - **Devices** lists enrolled devices and shows device status, presence, last
   seen, last transport, identity metadata, enrollment claims, and non-secret
   device properties reported by the client. Narrow panels stack the same
   inventory fields under each device name, including the device ID, enrollment
-  profile, architecture and last transport. Presence uses a colored indicator
+  profile, architecture and last transport. Search by subject, ID or enrollment
+  profile name and filter by presence across the full snapshot. The list shows
+  five devices per page. Opening a device and returning preserves the filters
+  and page. Switching registries clears them. Presence uses a colored indicator
   dot in both the list and device details so online, stale, disabled, revoked,
   and unknown devices are easy to scan. Registry operators can disable, enable,
   revoke access for the selected device, or remove the device record from the

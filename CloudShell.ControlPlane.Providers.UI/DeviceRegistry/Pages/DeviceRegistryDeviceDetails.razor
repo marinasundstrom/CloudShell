@@ -1,3 +1,4 @@
+@using static CloudShell.ControlPlane.Providers.UI.DeviceRegistry.Pages.DeviceDisplay
 @implements IDisposable
 
 <ProviderStyles />
@@ -16,24 +17,33 @@
                           Disabled="@IsUpdatingTwin" OnClick="BackAsync">
                 Devices
             </FluentButton>
-            <FluentButton Appearance="Appearance.Neutral"
-                          Disabled="@(!CanDisableDevice || IsMutatingDevice)"
-                          IconStart="@(new Icons.Regular.Size20.DismissCircle())"
-                          OnClick="DisableDevice">
-                Disable
-            </FluentButton>
-            <FluentButton Appearance="Appearance.Neutral"
-                          Disabled="@(!CanEnableDevice || IsMutatingDevice)"
-                          IconStart="@(new Icons.Regular.Size20.CheckmarkCircle())"
-                          OnClick="EnableDevice">
-                Enable
-            </FluentButton>
-            <FluentButton Appearance="Appearance.Neutral"
-                          Disabled="@(!CanRevokeDevice || IsMutatingDevice)"
-                          IconStart="@(new Icons.Regular.Size20.ErrorCircle())"
-                          OnClick="RevokeDevice">
-                Revoke access
-            </FluentButton>
+            @if (CanDisableDevice)
+            {
+                <FluentButton Appearance="Appearance.Neutral"
+                              Disabled="@IsMutatingDevice"
+                              IconStart="@(new Icons.Regular.Size20.DismissCircle())"
+                              OnClick="DisableDevice">
+                    Disable
+                </FluentButton>
+            }
+            @if (CanEnableDevice)
+            {
+                <FluentButton Appearance="Appearance.Neutral"
+                              Disabled="@IsMutatingDevice"
+                              IconStart="@(new Icons.Regular.Size20.CheckmarkCircle())"
+                              OnClick="EnableDevice">
+                    Enable
+                </FluentButton>
+            }
+            @if (CanRevokeDevice)
+            {
+                <FluentButton Appearance="Appearance.Neutral"
+                              Disabled="@IsMutatingDevice"
+                              IconStart="@(new Icons.Regular.Size20.ErrorCircle())"
+                              OnClick="RevokeDevice">
+                    Revoke access
+                </FluentButton>
+            }
             <FluentButton Appearance="Appearance.Neutral"
                           Disabled="@IsMutatingDevice"
                           IconStart="@(new Icons.Regular.Size20.Delete())"
@@ -48,6 +58,34 @@
             }
 
             <ResourceDetails>
+                <dt>Status</dt>
+                <dd>@FormatStatus(Device)</dd>
+                <dt>Presence</dt>
+                <dd>
+                    <DevicePresence Device="Device" />
+                </dd>
+                <dt>Enrollment profile</dt>
+                <dd>@FormatEnrollmentProfile(Device)</dd>
+                <dt>Last seen</dt>
+                <dd>@FormatOptionalTimestamp(Device.LastSeenAt)</dd>
+                <dt>Last seen source</dt>
+                <dd>@FormatOptionalValue(Device.LastSeenSource)</dd>
+                <dt>Last seen transport</dt>
+                <dd>@FormatLastSeenTransport(Device)</dd>
+                @if (IsDisabled(Device) || !string.IsNullOrWhiteSpace(Device.DisabledReason))
+                {
+                    <dt>Disabled</dt>
+                    <dd>@FormatOptionalTimestamp(Device.DisabledAt)</dd>
+                    <dt>Disabled reason</dt>
+                    <dd>@FormatOptionalValue(Device.DisabledReason)</dd>
+                }
+                @if (IsRevoked(Device) || !string.IsNullOrWhiteSpace(Device.RevokedReason))
+                {
+                    <dt>Revoked</dt>
+                    <dd>@FormatOptionalTimestamp(Device.RevokedAt)</dd>
+                    <dt>Revocation reason</dt>
+                    <dd>@FormatOptionalValue(Device.RevokedReason)</dd>
+                }
                 <dt>Identity category</dt>
                 <dd>@Device.IdentityCategory</dd>
                 <dt>Identity provider</dt>
@@ -80,31 +118,6 @@
                 <dd>@Device.IdentityName</dd>
                 <dt>Enrolled</dt>
                 <dd>@FormatTimestamp(Device.EnrolledAt)</dd>
-                <dt>Status</dt>
-                <dd>@FormatStatus(Device)</dd>
-                <dt>Presence</dt>
-                <dd>
-                    <span class="resource-table-state">
-                        <span class="state-dot @GetPresenceClass(Device)"></span>
-                        <span>@FormatPresence(Device)</span>
-                    </span>
-                </dd>
-                <dt>Enrollment profile</dt>
-                <dd>@FormatEnrollmentProfile(Device)</dd>
-                <dt>Last seen</dt>
-                <dd>@FormatOptionalTimestamp(Device.LastSeenAt)</dd>
-                <dt>Last seen source</dt>
-                <dd>@FormatOptionalValue(Device.LastSeenSource)</dd>
-                <dt>Last seen transport</dt>
-                <dd>@FormatLastSeenTransport(Device)</dd>
-                <dt>Disabled</dt>
-                <dd>@FormatOptionalTimestamp(Device.DisabledAt)</dd>
-                <dt>Disabled reason</dt>
-                <dd>@FormatOptionalValue(Device.DisabledReason)</dd>
-                <dt>Revoked</dt>
-                <dd>@FormatOptionalTimestamp(Device.RevokedAt)</dd>
-                <dt>Revocation reason</dt>
-                <dd>@FormatOptionalValue(Device.RevokedReason)</dd>
             </ResourceDetails>
         </ChildContent>
     </ResourcePanel>
@@ -205,7 +218,6 @@
 }
 
 @code {
-    private const string NotReported = "Not reported";
     private string? CopyReportedStateMessage;
 
     private async Task CopyReportedStateAsync()
@@ -524,72 +536,6 @@
             {
                 WriteIndented = true
             });
-
-    private static string FormatTimestamp(DateTimeOffset timestamp) =>
-        timestamp.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
-
-    private static string FormatOptionalTimestamp(DateTimeOffset? timestamp) =>
-        timestamp is null
-            ? "Never"
-            : FormatTimestamp(timestamp.Value);
-
-    private static string FormatOptionalValue(string? value) =>
-        string.IsNullOrWhiteSpace(value)
-            ? NotReported
-            : value;
-
-    private static string FormatStatus(DeviceRegistryRuntimeDevice device) =>
-        device.Status?.Trim().ToLowerInvariant() switch
-        {
-            null or "" => "Active",
-            "active" => "Active",
-            "disabled" => "Disabled",
-            "revoked" => "Revoked",
-            _ => "Unknown"
-        };
-
-    private static string FormatPresence(DeviceRegistryRuntimeDevice device) =>
-        device.Presence?.Trim().ToLowerInvariant() switch
-        {
-            "online" => "Online",
-            "stale" => "Stale",
-            "disabled" => "Disabled",
-            "revoked" => "Revoked",
-            _ => "Unknown"
-        };
-
-    private static string GetPresenceClass(DeviceRegistryRuntimeDevice device) =>
-        FormatPresence(device).ToLowerInvariant() switch
-        {
-            "online" => "health-healthy",
-            "stale" or "disabled" or "revoked" => "health-unhealthy",
-            _ => "health-unknown"
-        };
-
-    private static string FormatLastSeenTransport(DeviceRegistryRuntimeDevice device) =>
-        string.IsNullOrWhiteSpace(device.LastSeenTransport)
-            ? NotReported
-            : device.LastSeenTransport.ToUpperInvariant();
-
-    private static string FormatEnrollmentProfile(DeviceRegistryRuntimeDevice device)
-    {
-        if (string.IsNullOrWhiteSpace(device.EnrollmentProfileName))
-        {
-            return "No profile";
-        }
-
-        return string.IsNullOrWhiteSpace(device.EnrollmentProfileKind)
-            ? device.EnrollmentProfileName
-            : $"{device.EnrollmentProfileName} ({FormatEnrollmentProfileKind(device.EnrollmentProfileKind)})";
-    }
-
-    private static string FormatEnrollmentProfileKind(string kind) =>
-        kind.Trim().ToLowerInvariant() switch
-        {
-            "group" => "Group",
-            "individual" => "Individual",
-            _ => "Custom"
-        };
 
     private static bool IsRevoked(DeviceRegistryRuntimeDevice device) =>
         string.Equals(device.Status, "revoked", StringComparison.OrdinalIgnoreCase) ||
