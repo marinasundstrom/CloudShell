@@ -84,7 +84,7 @@ public sealed class EventBrokerStreamLoadingTests
             proxy.Lookup = () => { reads++; return pending.Task; };
             var refresh = component.SetParametersAsync(Parameters());
             var during = rendered.ToHtmlString();
-            Assert.Contains("1 retained stream is available", during);
+            Assert.Contains("1 retained stream", during);
             Assert.Contains("orders", during);
             Assert.Contains("Refreshing Streams", during);
             Assert.Contains("Refreshing Protocols", during);
@@ -96,7 +96,7 @@ public sealed class EventBrokerStreamLoadingTests
             var failed = rendered.ToHtmlString();
             Assert.Contains("Showing previously loaded streams", failed);
             Assert.Contains("orders", failed);
-            Assert.Contains("1 retained stream is available", failed);
+            Assert.Contains("1 retained stream", failed);
             Assert.DoesNotContain("private provider diagnostics", failed);
             Assert.DoesNotContain("aria-busy=\"true\"", failed);
         }, () => Task.FromResult<Resource?>(Broker("events:broker")), capture => proxy = capture);

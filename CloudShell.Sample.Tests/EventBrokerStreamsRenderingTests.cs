@@ -102,6 +102,12 @@ public sealed class EventBrokerStreamsRenderingTests
             Assert.Contains("aria-label=\"Protocols\"", html);
             Assert.Contains("aria-label=\"Streams\"", html);
             Assert.Contains($"href=\"{address}\"", html);
+            Assert.Equal(2, html.Split("data-stack=\"narrow\"").Length - 1);
+            foreach (var label in new[] { "Name", "Protocol", "Endpoint", "Stream", "Events", "Last sequence", "Last event" })
+            {
+                Assert.Matches($"<th scope=\"col\"[^>]*>{label}</th>", html);
+                Assert.Contains($"aria-hidden=\"true\">{label}</div>", html);
+            }
             Assert.Contains(longName, html);
             Assert.Contains("device-checkins", html);
             Assert.Contains("2 retained streams", html);

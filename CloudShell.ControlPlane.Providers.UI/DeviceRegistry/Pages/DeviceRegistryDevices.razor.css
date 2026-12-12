@@ -1,19 +1,4 @@
-.device-inventory ::deep .resource-table {
-    min-width: 54rem;
-    table-layout: fixed;
-}
-
-.device-inventory ::deep th,
-.device-inventory ::deep td {
-    overflow-wrap: anywhere;
-}
-
-.device-inventory ::deep .device-subject {
-    width: 25%;
-}
-
 .device-inventory { container-type: inline-size; }
-.device-summaries { display: none; list-style: none; padding: 0; margin: 0; }
 .device-inventory ::deep .device-open::part(control) {
     background: transparent;
     height: auto;
@@ -28,14 +13,8 @@
 }
 .device-inventory ::deep .device-open { max-width: 100%; height: auto; }
 .device-inventory ::deep .device-open::part(content) { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
-.device-summaries ::deep .device-open { display: flex; width: fit-content; }
-.device-summary-status { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
 @container (max-width: 42rem) {
-    .device-table { display: none; }
-    .device-summaries { display: grid; }
-    .device-summaries li { padding-block: .75rem; min-width: 0; overflow-wrap: anywhere; }
-    .device-summaries li + li { border-top: 1px solid var(--cloudshell-divider, var(--neutral-stroke-divider-rest)); }
-    .device-summaries ::deep .device-open::part(control) { min-height: 44px; }
+    .device-inventory ::deep .device-open::part(control) { min-height: 44px; }
 }
 
 .device-inventory ::deep .device-open:hover::part(control) {

@@ -188,7 +188,7 @@
 }
 
 @container (max-width: 24rem) {
-    .table-wrap[data-stack="narrow"] ::deep tbody td:has(.resource-table-identity) {
+    .table-wrap[data-stack="narrow"] ::deep tbody td:is(:first-child, :has(.resource-table-identity)) {
         grid-template-columns: minmax(0, 1fr);
         gap: .25rem;
     }

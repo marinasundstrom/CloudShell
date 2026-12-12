@@ -82,6 +82,12 @@ public sealed class SqlDatabaseLoadingTests
             var rendered = await renderer.RenderComponentAsync<CapturedDatabases>(Parameters());
             var before = rendered.ToHtmlString();
             Assert.Contains("1 database is attached", before);
+            Assert.Contains("data-stack=\"narrow\"", before);
+            foreach (var label in new[] { "Database", "Provisioning", "State" })
+            {
+                Assert.Matches($"<th scope=\"col\"[^>]*>{label}</th>", before);
+                Assert.Contains($"aria-hidden=\"true\">{label}</div>", before);
+            }
             var reads = 0;
             proxy.Lookup = () => { reads++; return pending.Task; };
             var refresh = proxy.Component!.SetParametersAsync(Parameters());

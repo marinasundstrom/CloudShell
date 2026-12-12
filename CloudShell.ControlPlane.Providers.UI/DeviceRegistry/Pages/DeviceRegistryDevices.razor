@@ -1,3 +1,4 @@
+@using CloudShell.Hosting.Components.Layout
 @implements IDisposable
 
 <ProviderStyles />
@@ -14,7 +15,7 @@
         <ChildContent>
             @if (IsLoading)
             {
-                <div role="status">Loading devices…</div>
+                <PanelLoadingIndicator Label="Loading devices…" />
             }
             else
             {
@@ -51,63 +52,46 @@ else
             }
             else
             {
-                <div class="device-table">
-                <ResourceTable AriaLabel="Enrolled devices">
+                <ResourceTable StackOnNarrow="true" AriaLabel="Enrolled devices">
                     <thead>
                         <tr>
-                            <th class="device-subject">Device</th>
-                            <th>Enrollment profile</th>
-                            <th>Platform</th>
-                            <th>Presence</th>
-                            <th>Status</th>
-                            <th>Last seen</th>
+                            <th scope="col">Device</th>
+                            <th scope="col">Enrollment profile</th>
+                            <th scope="col">Platform</th>
+                            <th scope="col">Presence</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Last seen</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var device in Devices)
                         {
                             <tr>
-                                <td class="device-subject">
+                                <ResourceTableCell Label="Device">
                                     <FluentButton Appearance="Appearance.Stealth" Class="device-open" OnClick="() => SelectDevice(device)">@device.Subject</FluentButton>
                                     <div class="table-subtext">@device.Id</div>
-                                </td>
-                                <td>@FormatEnrollmentProfile(device)</td>
-                                <td>
+                                </ResourceTableCell>
+                                <ResourceTableCell Label="Enrollment profile">@FormatEnrollmentProfile(device)</ResourceTableCell>
+                                <ResourceTableCell Label="Platform">
                                     @GetProperty(device, "platform")
                                     <div class="table-subtext">@GetOperatingSystem(device)</div>
                                     <div class="table-subtext">@GetArchitecture(device)</div>
-                                </td>
-                                <td>
+                                </ResourceTableCell>
+                                <ResourceTableCell Label="Presence">
                                     <span class="resource-table-state">
                                         <span class="state-dot @GetPresenceClass(device)"></span>
                                         <span>@FormatPresence(device)</span>
                                     </span>
-                                </td>
-                                <td>@FormatStatus(device)</td>
-                                <td>
+                                </ResourceTableCell>
+                                <ResourceTableCell Label="Status">@FormatStatus(device)</ResourceTableCell>
+                                <ResourceTableCell Label="Last seen">
                                     @FormatOptionalTimestamp(device.LastSeenAt)
                                     <div class="table-subtext">@FormatLastSeenTransport(device)</div>
-                                </td>
-
+                                </ResourceTableCell>
                             </tr>
                         }
                     </tbody>
                 </ResourceTable>
-                </div>
-                <ul class="device-summaries" aria-label="Enrolled devices">
-                    @foreach (var device in Devices)
-                    {
-                        <li>
-                            <FluentButton Appearance="Appearance.Stealth" Class="device-open" OnClick="() => SelectDevice(device)">@device.Subject</FluentButton>
-                            <div class="device-summary-status">
-                                <span class="resource-table-state"><span class="state-dot @GetPresenceClass(device)"></span>@FormatPresence(device)</span>
-                                <span>@FormatStatus(device)</span>
-                            </div>
-                            <div class="table-subtext">@GetProperty(device, "platform") · @GetOperatingSystem(device)</div>
-                            <div class="table-subtext">Last seen: @FormatOptionalTimestamp(device.LastSeenAt)</div>
-                        </li>
-                    }
-                </ul>
             }
         </ResourcePanel>
         </div>

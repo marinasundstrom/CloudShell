@@ -62,6 +62,8 @@ For tables where users need to read one record at a time on phones, use
 body cell. Set each cell's `Label` to the same localized string as its header.
 At 64rem of available table width or less, each row becomes a group of
 labeled fields. Its first field spans the row, so put the record identity first.
+At 24rem or less, the first label sits above its value to give long names
+and links the full available width.
 The original headers remain available to assistive technology and the visible
 field labels are excluded from screen reader output. Values and controls render
 once across both layouts. See the Environment page for examples.

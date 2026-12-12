@@ -26,7 +26,14 @@ public sealed class DeviceInventoryLoadingTests
             Assert.DoesNotContain("Device Registry is unavailable", rendered.ToHtmlString());
             pending.SetResult(Registry());
             await rendered.QuiescenceTask;
-            Assert.Contains("Factory sensor", rendered.ToHtmlString());
+            var html = rendered.ToHtmlString();
+            Assert.Single(Regex.Matches(html, "Factory sensor"));
+            Assert.Contains("data-stack=\"narrow\"", html);
+            foreach (var label in new[] { "Device", "Enrollment profile", "Platform", "Presence", "Status", "Last seen" })
+            {
+                Assert.Matches($"<th scope=\"col\"[^>]*>{label}</th>", html);
+                Assert.Contains($"aria-hidden=\"true\">{label}</div>", html);
+            }
         }, () => pending.Task);
     }
 

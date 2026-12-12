@@ -136,10 +136,10 @@ scope before calling the protected HTTP service.
 ## Resource Manager
 
 The built-in Resource Manager UI contributes an Event Broker resource type and
-a read-only **Streams** tab under the General section. The tab shows declared
-protocol endpoints and retained stream summaries from the running HTTP broker
-service. The stream table adapts to narrow panels by wrapping stream names
-and timestamps while keeping event counts and sequence numbers visible.
+a read-only **Streams** operational tab. The tab shows declared protocol
+endpoints and retained stream summaries from the running HTTP broker service.
+In narrow panels both tables switch to labeled fields, keeping endpoint links,
+event counts, sequence numbers and timestamps available.
 Populated refreshes retain stream rows and their count while the Protocols and
 Streams panels show the shared progress indicator. Repeated polls do not replace
 an in-flight load. Read failures keep previously loaded streams with an inline

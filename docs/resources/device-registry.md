@@ -219,7 +219,9 @@ General section:
   operators can tell which device transports are available.
 - **Devices** lists enrolled devices and shows device status, presence, last
   seen, last transport, identity metadata, enrollment claims, and non-secret
-  device properties reported by the client. Presence uses a colored indicator
+  device properties reported by the client. Narrow panels stack the same
+  inventory fields under each device name, including the device ID, enrollment
+  profile, architecture and last transport. Presence uses a colored indicator
   dot in both the list and device details so online, stale, disabled, revoked,
   and unknown devices are easy to scan. Registry operators can disable, enable,
   revoke access for the selected device, or remove the device record from the

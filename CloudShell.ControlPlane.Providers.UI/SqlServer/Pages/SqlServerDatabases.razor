@@ -1,5 +1,6 @@
 @implements IDisposable
 @using System.Globalization
+@using CloudShell.Hosting.Components.Layout
 @using Microsoft.Extensions.Logging
 @using CloudShell.Hosting.ResourceManager
 @inject IResourceManager ResourceManager
@@ -7,7 +8,7 @@
 
 @if (IsLoading && Server is null)
 {
-    <div role="status">Loading databases…</div>
+    <PanelLoadingIndicator Label="Loading databases…" />
 }
 else if (Error is not null && Server is null)
 {
@@ -43,8 +44,7 @@ else
     }
     @if (IsLoading && DatabaseRows.Count == 0)
     {
-        <EmptyState Title="Loading databases"
-                    Message="CloudShell is loading databases attached to this SQL Server resource." />
+        <PanelLoadingIndicator Label="Loading databases…" />
     }
     else if (DatabaseRows.Count == 0 && Error is null)
     {
@@ -53,19 +53,19 @@ else
     }
     else if (DatabaseRows.Count > 0)
     {
-        <ResourceTable AriaLabel="SQL Server databases" style="min-width: 40rem;">
+        <ResourceTable AriaLabel="SQL Server databases" StackOnNarrow="true">
             <thead>
                 <tr>
-                    <th>Database</th>
-                    <th>Provisioning</th>
-                    <th>State</th>
+                    <th scope="col">Database</th>
+                    <th scope="col">Provisioning</th>
+                    <th scope="col">State</th>
                 </tr>
             </thead>
             <tbody>
                 @foreach (var database in DatabaseRows)
                 {
                     <tr>
-                        <td>
+                        <ResourceTableCell Label="Database">
                             <ResourceTableIdentity IconName="database-item"
                                                    IconTitle="Database"
                                                    Summary="@database.ResourceId">
@@ -75,9 +75,9 @@ else
                                     </FluentAnchor>
                                 </TitleContent>
                             </ResourceTableIdentity>
-                        </td>
-                        <td>@FormatProvisioning(database.Source, database.EnsureCreated)</td>
-                        <td><span class="resource-table-state"><ResourceStateIndicator State="database.Resource.State" /> @FormatState(database.Resource.State)</span></td>
+                        </ResourceTableCell>
+                        <ResourceTableCell Label="Provisioning">@FormatProvisioning(database.Source, database.EnsureCreated)</ResourceTableCell>
+                        <ResourceTableCell Label="State"><span class="resource-table-state"><ResourceStateIndicator State="database.Resource.State" /> @FormatState(database.Resource.State)</span></ResourceTableCell>
                     </tr>
                 }
             </tbody>

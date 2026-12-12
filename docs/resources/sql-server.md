@@ -111,9 +111,9 @@ the provider uses the configured instance password to connect to SQL Server,
 inspect `sys.databases`, and report whether each declaration exists on the
 server.
 
-The database inventory keeps a readable minimum column width. On narrow screens,
-its labeled, keyboard-focusable table scrolls within the panel so long database
-names and provisioning details remain readable without widening the page.
+The database inventory uses a keyboard-focusable table. In narrow panels,
+each database link and ID appear above labeled provisioning and state fields.
+Long names wrap within the panel.
 Refreshes retain the count and rows, using the shared panel progress indicator
 without shifting the table. Repeated polls share an in-flight load; completed
 responses cannot update a disposed panel. Refresh failures retain the last
