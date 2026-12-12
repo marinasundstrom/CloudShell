@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Trace waterfalls adapt to narrow panels, align the timeline with span bars and use consistent service colors in the inspector. Duplicate span IDs, cyclic parents and sub-millisecond spans are handled in the explorer.
+
 - Traces pages through every trace in the loaded span window using the shared ResourcePager. Switching telemetry sources cancels obsolete reads. Service dependencies adapt to panel width and keep directional arrows visible.
 
 - Metrics switches sources without waiting on earlier reads. Narrow summary cards give values more room, metric cells wrap large readings, and the Logs inventory wraps long names and distinguishes selection from hover.

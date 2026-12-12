@@ -222,7 +222,8 @@ else if (ShowHeading)
                 @if (!string.IsNullOrWhiteSpace(TraceId))
                 {
                     var trace = BuildTraceView(spans);
-                    var selectedSpan = GetSelectedSpan(trace);
+                    var selectedRow = GetSelectedRow(trace);
+                    var selectedSpan = selectedRow?.Span;
 
                     <section class="trace-detail">
                         <div class="trace-summary-grid">
@@ -264,28 +265,24 @@ else if (ShowHeading)
                                     }
                                 </div>
 
-                                <div class="trace-waterfall-header">
-                                    <span>@L["Operation"]</span>
-                                    <span>@L["Service"]</span>
-                                    <div class="trace-waterfall-axis">
-                                        <span>0ms</span>
-                                        <span>@FormatDuration(trace.Duration / 2)</span>
-                                        <span>@FormatDuration(trace.Duration)</span>
+                                <div class="trace-waterfall">
+                                    <div class="trace-waterfall-header">
+                                        <span>@L["Operation"]</span>
+                                        <span>@L["Service"]</span>
+                                        <div class="trace-waterfall-axis">
+                                            <span>0ms</span>
+                                            <span>@FormatDuration(trace.Duration / 2)</span>
+                                            <span>@FormatDuration(trace.Duration)</span>
+                                        </div>
+                                        <span>@L["Duration"]</span>
                                     </div>
-                                    <span>@L["Duration"]</span>
-                                </div>
 
-                                <div class="trace-waterfall" role="tree" aria-label="@L["Trace spans"]">
-                                    <div class="trace-waterfall-ticks" aria-hidden="true">
-                                        <span></span>
-                                        <span></span>
-                                        <span></span>
-                                    </div>
-                                    <div class="trace-waterfall-rows">
+                                    <div class="trace-waterfall-rows" role="group" aria-label="@L["Trace spans"]">
                                         @foreach (var row in trace.Rows)
                                         {
                                             var isSelected = selectedSpan?.SpanId == row.Span.SpanId;
-                                            <button class="@GetTraceSpanRowClass(row, isSelected)" role="treeitem"
+                                            <button @key="row.Span.SpanId" type="button" class="@GetTraceSpanRowClass(row, isSelected)"
+                                                    aria-pressed="@(isSelected ? "true" : "false")"
                                                     @onclick="() => SelectSpan(row.Span)">
                                                 <span class="trace-span-label" style="@GetTraceRowIndentStyle(row.Depth)">
                                                     <span class="trace-span-title">
@@ -331,7 +328,7 @@ else if (ShowHeading)
                                 {
                                     <div class="trace-detail-header">
                                         <span class="trace-service-color"
-                                              style="@GetServiceColorStyle(GetServiceColor(selectedSpan.ServiceName))"></span>
+                                              style="@GetServiceColorStyle(selectedRow!.Color)"></span>
                                         <div>
                                             <h3>@selectedSpan.Name</h3>
                                             <p>@selectedSpan.ServiceName</p>
@@ -342,7 +339,7 @@ else if (ShowHeading)
                                                     @L["Error"]
                                                 </mark>
                                             }
-                                            else if (trace.Rows.FirstOrDefault(row => row.Span.SpanId == selectedSpan.SpanId)?.NeedsAttention == true)
+                                            else if (selectedRow!.NeedsAttention)
                                             {
                                                 <mark class="trace-attention-pill">
                                                     @L["Needs attention"]
@@ -663,6 +660,10 @@ else if (ShowHeading)
                     MaxSpans: 200,
                     Scope: selected is null ? null : GetSelectedScope(selected)?.ToQueryScope()), token);
             token.ThrowIfCancellationRequested();
+            // A re-export can repeat a span. Span IDs are unique only within a trace.
+            spans = spans.GroupBy(span => span.TraceId, StringComparer.OrdinalIgnoreCase)
+                .SelectMany(group => group.DistinctBy(span => span.SpanId, StringComparer.OrdinalIgnoreCase))
+                .ToArray();
             RecentSpans = spans;
             if (TraceStart > 0)
             {
@@ -871,46 +872,28 @@ else if (ShowHeading)
             })
             .ToDictionary(item => item.Service, item => item.Color, StringComparer.OrdinalIgnoreCase);
 
-        var depthBySpan = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var spanById = ordered.ToDictionary(span => span.SpanId, StringComparer.OrdinalIgnoreCase);
-        int GetDepth(TraceSpan span)
+        var depths = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var errorAncestors = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var span in ordered)
         {
-            if (depthBySpan.TryGetValue(span.SpanId, out var depth))
+            // Incomplete or cyclic provider data must not prevent inspection of the other spans.
+            visited.Clear();
+            visited.Add(span.SpanId);
+            var parentId = span.ParentSpanId;
+            var failed = IsErrorSpan(span);
+            while (!string.IsNullOrWhiteSpace(parentId) &&
+                   spanById.TryGetValue(parentId, out var parent) && visited.Add(parentId))
             {
-                return depth;
+                if (failed) errorAncestors.Add(parentId);
+                parentId = parent.ParentSpanId;
             }
 
-            if (string.IsNullOrWhiteSpace(span.ParentSpanId) ||
-                !spanById.TryGetValue(span.ParentSpanId, out var parent))
-            {
-                depthBySpan[span.SpanId] = 0;
-                return 0;
-            }
-
-            depth = Math.Min(GetDepth(parent) + 1, 12);
-            depthBySpan[span.SpanId] = depth;
-            return depth;
+            depths[span.SpanId] = Math.Min(visited.Count - 1, 12);
         }
 
-        var traceDurationMilliseconds = Math.Max(traceDuration.TotalMilliseconds, 1);
-        var childrenByParentSpanId = ordered
-            .Where(span => !string.IsNullOrWhiteSpace(span.ParentSpanId))
-            .GroupBy(span => span.ParentSpanId!, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(group => group.Key, group => group.ToArray(), StringComparer.OrdinalIgnoreCase);
-        var hasErrorDescendantBySpanId = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
-        bool HasErrorDescendant(TraceSpan span)
-        {
-            if (hasErrorDescendantBySpanId.TryGetValue(span.SpanId, out var hasErrorDescendant))
-            {
-                return hasErrorDescendant;
-            }
-
-            hasErrorDescendant = childrenByParentSpanId.TryGetValue(span.SpanId, out var children) &&
-                children.Any(child => IsErrorSpan(child) || HasErrorDescendant(child));
-            hasErrorDescendantBySpanId[span.SpanId] = hasErrorDescendant;
-            return hasErrorDescendant;
-        }
-
+        var traceDurationMilliseconds = traceDuration.TotalMilliseconds;
         var rows = ordered
             .Select(span =>
             {
@@ -918,16 +901,16 @@ else if (ShowHeading)
                 var width = Math.Max(.6, span.Duration.TotalMilliseconds / traceDurationMilliseconds * 100);
                 return new TraceSpanRow(
                     span,
-                    GetDepth(span),
+                    depths[span.SpanId],
                     Math.Min(offset, 99.4),
                     Math.Min(width, 100 - Math.Min(offset, 99.4)),
                     serviceColors.TryGetValue(span.ServiceName, out var color) ? color : ServicePalette[0],
                     IsErrorSpan(span),
-                    HasErrorDescendant(span));
+                    errorAncestors.Contains(span.SpanId));
             })
             .ToArray();
 
-        var totalServiceDuration = Math.Max(ordered.Sum(span => span.Duration.TotalMilliseconds), 1);
+        var totalServiceDuration = Math.Max(ordered.Sum(span => span.Duration.TotalMilliseconds), double.Epsilon);
         var services = ordered
             .GroupBy(span => span.ServiceName, StringComparer.OrdinalIgnoreCase)
             .Select(group =>
@@ -989,10 +972,9 @@ else if (ShowHeading)
             TraceSortMode)
             .ToArray();
 
-    private TraceSpan? GetSelectedSpan(TraceViewModel trace) =>
-        trace.Rows.FirstOrDefault(row => string.Equals(row.Span.SpanId, SelectedSpanId,
-StringComparison.OrdinalIgnoreCase))?.Span
-        ?? trace.Rows.FirstOrDefault()?.Span;
+    private TraceSpanRow? GetSelectedRow(TraceViewModel trace) =>
+        trace.Rows.FirstOrDefault(row => string.Equals(row.Span.SpanId, SelectedSpanId, StringComparison.OrdinalIgnoreCase))
+        ?? trace.Rows.FirstOrDefault();
 
     // OpenTelemetry span status uses Unset, Ok, and Error. Treat any status
     // outside Unset/Ok as an error signal without HTTP-specific assumptions.
@@ -1092,13 +1074,6 @@ StringComparison.OrdinalIgnoreCase))?.Span
         string.Create(
             CultureInfo.InvariantCulture,
             $"width: {Math.Clamp(percent, 0, 100):0.###}%; background: {color};");
-
-    private static string GetServiceColor(string serviceName)
-    {
-        var hash = StringComparer.OrdinalIgnoreCase.GetHashCode(serviceName);
-        var index = Math.Abs(hash % ServicePalette.Length);
-        return ServicePalette[index];
-    }
 
     private string BuildTraceRoute(
         string? resourceId,

@@ -70,6 +70,37 @@ public sealed class TraceExplorerFailureTests
     }
 
     [Fact]
+    public async Task RepeatedSpanIdsAreDeduplicatedOnlyWithinTheirTrace()
+    {
+        var span = new TraceSpan("first", "id", null, "Operation", "api", "API", "Server", "Ok", DateTimeOffset.UtcNow, TimeSpan.FromMilliseconds(1));
+        var manager = new RecordingTraceManager
+        {
+            Pending = Task.FromResult<IReadOnlyList<TraceSpan>>([span, span with { SpanId = "ID" }, span with { TraceId = "second" }])
+        };
+        using var explorer = Create(manager);
+        await Load(explorer);
+        var spans = Assert.IsAssignableFrom<IReadOnlyList<TraceSpan>>(Get(explorer, "RecentSpans"));
+        Assert.Equal(["first", "second"], spans.Select(item => item.TraceId));
+    }
+
+    [Fact]
+    public void WaterfallHandlesCyclicParentsAndScalesShortSpansToTheTraceDuration()
+    {
+        var api = new TraceSpan("trace", "a", "b", "Operation", "api", "API", "Server", "Ok", DateTimeOffset.UtcNow, TimeSpan.FromTicks(4000));
+        var child = api with { SpanId = "b", ParentSpanId = "a", Duration = TimeSpan.FromTicks(2000), Status = "Error" };
+        var build = typeof(TraceExplorer).GetMethod("BuildTraceView", BindingFlags.Static | BindingFlags.NonPublic)!;
+        var view = build.Invoke(null, [new[] { api, child }])!;
+        var rows = Assert.IsAssignableFrom<Array>(view.GetType().GetProperty("Rows")!.GetValue(view));
+        Assert.Equal(2, rows.Length);
+        var parent = rows.GetValue(1)!;
+        Assert.Equal(true, parent.GetType().GetProperty("NeedsAttention")!.GetValue(parent));
+        Assert.Equal(100d, parent.GetType().GetProperty("WidthPercent")!.GetValue(parent));
+        var services = Assert.IsAssignableFrom<Array>(view.GetType().GetProperty("Services")!.GetValue(view));
+        var service = services.GetValue(0)!;
+        Assert.Equal(100d, service.GetType().GetProperty("Percent")!.GetValue(service));
+    }
+
+    [Fact]
     public async Task RecentTracePagesKeepEveryTraceAndClampWhenTheWindowShrinks()
     {
         var spans = Enumerable.Range(1, 21).Select(i => new TraceSpan(

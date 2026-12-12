@@ -222,6 +222,15 @@ result before paging through eight traces at a time. Duration bars use the same
 scale across pages. Changing the sort order or source returns to the first page.
 Recent trace rows wrap operation names and keep the service preview to two
 lines. Narrow lists pair the span count and duration below the operation.
+
+The trace waterfall adapts to the width of its panel. Narrow rows display the
+operation and service above a full-width timing bar. The service legend, rows
+and selected span share a color per service. The legend shows each service's
+share of summed span durations, which can include overlapping work. Bar widths
+use the elapsed time of the trace, including for sub-millisecond traces.
+The explorer keeps the first copy of each span ID per trace. Parent traversal
+stops at missing or repeated IDs so partial or cyclic traces remain inspectable.
+
 Registered resources represented in received spans also appear as
 trace sources, even without an explicit trace capability declaration. Explicit
 resource links can query any visible registered resource; unavailable resources
