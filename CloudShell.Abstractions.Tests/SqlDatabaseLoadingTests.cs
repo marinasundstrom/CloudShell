@@ -52,6 +52,41 @@ public sealed class SqlDatabaseLoadingTests
         });
     }
 
+    [Theory]
+    [InlineData("unknown", true, false)]
+    [InlineData("unreported", false, true)]
+    [InlineData("invalid", true, true)]
+    public async Task DashboardFilterDistinguishesMissingStateFromUnknownAndCanBeCleared(
+        string query, bool showUnknown, bool showMissing)
+    {
+        var server = Server();
+        ManagerProxy proxy = null!;
+        await Render(async renderer =>
+        {
+            var rendered = await renderer.RenderComponentAsync<CapturedDatabases>(Parameters());
+            var component = proxy.Component!;
+            var type = typeof(SqlServerDatabases);
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            type.GetProperty("StateQuery", flags)!.SetValue(component, query);
+            await component.SetParametersAsync(Parameters());
+            var html = rendered.ToHtmlString();
+            Assert.Equal(showUnknown, html.Contains("Analytics"));
+            Assert.Equal(showMissing, html.Contains("Reporting"));
+
+            type.GetMethod("ClearFilters", flags)!.Invoke(component, null);
+            await component.SetParametersAsync(Parameters());
+            Assert.Contains("Analytics", rendered.ToHtmlString());
+            Assert.Contains("Reporting", rendered.ToHtmlString());
+        }, () => Task.FromResult<Resource?>(server), configured =>
+        {
+            proxy = configured;
+            proxy.Children = [
+                Database(server.Id) with { Id = "db:1", Name = "Analytics", State = ResourceState.Unknown },
+                Database(server.Id) with { Id = "db:2", Name = "Reporting", State = null }
+            ];
+        });
+    }
+
     [Fact]
     public async Task PendingLookupDoesNotClaimResourceIsUnavailable()
     {

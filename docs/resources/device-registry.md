@@ -219,8 +219,9 @@ General section:
   operators can tell which device transports are available.
 - The **Devices** dashboard widget counts enrolled devices and groups them
   by presence. A stale heartbeat is distinct from an unknown, disabled or
-  revoked device. **View stale devices** opens the inventory with
-  `?presence=stale`. The widget uses `IDeviceRegistryRuntimeDeviceManager`
+  revoked device. Each nonzero presence count opens the filtered inventory
+  (`?presence=online`, `stale`, `unknown`, `disabled` or `revoked`). Choose
+  **View all devices** for the complete list. The widget uses `IDeviceRegistryRuntimeDeviceManager`
   and retains only counts. Hosts without that manager show an unavailable
   state. The provider reads the full registry for these counts.
 - **Devices** lists enrolled devices and shows device status, presence, last

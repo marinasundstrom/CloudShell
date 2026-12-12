@@ -112,7 +112,9 @@ inspect `sys.databases`, and report whether each declaration exists on the
 server.
 
 The dashboard previews up to five databases, prioritizing degraded, unknown
-and transitioning registrations. Open a database directly or use **View all**
+and transitioning registrations. Select a state count to open the matching
+databases. The tab distinguishes **Unknown** (`?state=unknown`) from a
+missing report (`?state=unreported`). Open a database directly or use **View all**
 to browse the alphabetical inventory. With multiple databases, search by name
 or resource ID and filter by state. Filters apply across the entire inventory
 before paging in groups of five. Refresh preserves the filters. Switching to

@@ -26,26 +26,23 @@
         }
         @if (Counts is { } counts)
         {
-            <div class="presence-summary">
-                <SummaryMetricGrid Inline="true" AriaLabel="Device presence">
-                    <SummaryMetricCard Compact="true" Title="Enrolled" Value="@counts.Values.Sum()" />
-                    <SummaryMetricCard Compact="true" Title="Online" Value="@counts.GetValueOrDefault("Online")" />
-                    @foreach (var label in OtherStates)
+            <SummaryMetricGrid Inline="true" Compact="true" AriaLabel="Device presence">
+                <SummaryMetricCard Compact="true" Title="Enrolled" Value="@counts.Values.Sum()" />
+                @foreach (var label in PresenceLabels)
+                {
+                    if (counts.TryGetValue(label, out var count))
                     {
-                        if (counts.TryGetValue(label, out var count))
-                        {
-                            <SummaryMetricCard Compact="true" Title="@label" Value="@count" />
-                        }
+                        <SummaryMetricLink Title="@label" Value="@count" Href="@($"{href}?presence={label.ToLowerInvariant()}")"
+                                           AriaLabel="@($"Devices · {label} · {count}")" />
                     }
-                </SummaryMetricGrid>
-            </div>
+                    else if (label == "Online")
+                    {
+                        <SummaryMetricCard Compact="true" Title="Online" Value="0" />
+                    }
+                }
+            </SummaryMetricGrid>
         }
         <div class="device-links">
-            @if (Counts?.ContainsKey("Stale") == true)
-            {
-                <FluentAnchor Appearance="Appearance.Hypertext" IconStart="@(new Icons.Regular.Size16.Warning())"
-                                 Href="@($"{href}?presence=stale")">View stale devices</FluentAnchor>
-            }
             <FluentAnchor Href="@href" IconEnd="@(new Icons.Regular.Size20.ArrowRight())">View all devices</FluentAnchor>
         </div>
     }
@@ -53,7 +50,7 @@
 
 @code {
     [CascadingParameter] public OperationsWorkspaceContext Context { get; set; } = default!;
-    private static readonly string[] OtherStates = ["Stale", "Unknown", "Disabled", "Revoked"];
+    private static readonly string[] PresenceLabels = ["Online", "Stale", "Unknown", "Disabled", "Revoked"];
     private IDeviceRegistryRuntimeDeviceManager? Manager;
     private Dictionary<string, int>? Counts;
     private bool Failed;

@@ -168,7 +168,7 @@ else
         {
             PreviousQuery = PresenceQuery;
             ClearFilters();
-            if (PresenceQuery == "stale") Presence = "Stale";
+            Presence = DevicePresence.FilterLabel(PresenceQuery) ?? "all";
         }
         return LoadAsync();
     }

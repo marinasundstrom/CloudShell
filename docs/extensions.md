@@ -22,6 +22,7 @@ revealed by conditional options, and retain `Required` for mandatory values.
 | Operational panel with heading and commands | `ResourcePanel` with `Title`, optional `Description`, `Actions`, and `ChildContent` |
 | Independently loaded resource data | `ResourceDataPanel<TData>` for read-only snapshots, or `ResourceLoadingIndicator` for a custom loading flow |
 | Responsive resource-view navigation | `ResourceViewNavigation` with `ResourceViewLink` items; one row of links when space permits and a compact view picker on phones or in narrow panes |
+| Counts that open a filtered inventory | `SummaryMetricLink` inside `SummaryMetricGrid Inline="true" Compact="true"` |
 | Glanceable widget counters | `SummaryMetricGrid Inline="true"` with `SummaryMetricCard Compact="true"` |
 | Long diagnostic messages in widgets | `ResourceMessagePreview` with display-safe plain `Text` and localized `FullMessageLabel` and `CloseLabel`. The shell provides the Fluent dialog service. The preview limits layout space and does not redact sensitive values. |
 | Match navigation | `MatchNavigation` shows an accessible position and previous/next commands. Supply `Count`, a zero-based `Index` (−1 for a selection outside the matches), and an `OnMove` callback accepting −1 or 1. The caller owns selection and wraparound. Optional child content describes the match. Localize `PositionFormat`, `EmptyLabel`, `PreviousLabel` and `NextLabel`. |
@@ -130,6 +131,13 @@ Set `PageSize` to adjust the threshold, or `Embedded` to place the list in an
 existing detail pane. Use `@key` on the list or its parent to reset search and
 paging when the user selects another record. Omit sensitive data before passing
 the dictionary to the component. Search and paging operate on all supplied values.
+
+For a dashboard count that opens matching rows, give `SummaryMetricLink`
+the visible `Title` and `Value`, the filtered pane's `Href` and an `AriaLabel`
+that includes the collection, category and count. Keep totals or zero counts
+as plain `SummaryMetricCard Compact="true"` readings. The inline compact
+grid aligns the readings in equal columns and wraps them as space permits.
+Provide a separate link to the complete inventory.
 
 Use `ResourceInventory<TItem>` for collections already loaded by the view.
 Omit `FilterValue` when text search alone is sufficient.

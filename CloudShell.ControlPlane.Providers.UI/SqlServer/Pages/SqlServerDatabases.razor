@@ -37,7 +37,7 @@ else
             <ResourceInventoryFilters @bind-Search="Search" @bind-Filter="StateFilter"
                                       SearchLabel="Filter databases" Placeholder="Database name or ID"
                                       FilterLabel="Database state" AllLabel="All states"
-                                      Options="@DatabaseRows.Select(row => FormatState(row.Resource.State))" />
+                                      Options="@DatabaseRows.Select(row => SqlServerDatabaseInventory.StateLabel(row.Resource.State))" />
         }
         <FluentButton Appearance="Appearance.Neutral"
                       IconStart="@(new Icons.Regular.Size20.ArrowSync())"
@@ -98,7 +98,7 @@ else
                             </ResourceTableIdentity>
                         </ResourceTableCell>
                         <ResourceTableCell Label="Provisioning">@FormatProvisioning(database.Source, database.EnsureCreated)</ResourceTableCell>
-                        <ResourceTableCell Label="State"><span class="resource-table-state"><ResourceStateIndicator State="database.Resource.State" /> @FormatState(database.Resource.State)</span></ResourceTableCell>
+                        <ResourceTableCell Label="State"><span class="resource-table-state"><ResourceStateIndicator State="database.Resource.State" /> @SqlServerDatabaseInventory.StateLabel(database.Resource.State)</span></ResourceTableCell>
                     </tr>
                 }
             </tbody>
@@ -121,7 +121,19 @@ else
     private bool IsDisposed;
     public void Dispose() => IsDisposed = true;
 
-    protected override Task OnParametersSetAsync() => RefreshDatabasesAsync();
+    [SupplyParameterFromQuery(Name = "state")] private string? StateQuery { get; set; }
+    private (string? Server, string? State) Scope;
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (Scope != (ResourceId, StateQuery))
+        {
+            Scope = (ResourceId, StateQuery);
+            Search = "";
+            StateFilter = SqlServerDatabaseInventory.StateFilter(StateQuery);
+        }
+        return RefreshDatabasesAsync();
+    }
 
     private async Task RefreshDatabasesAsync()
     {
@@ -130,7 +142,6 @@ else
         var version = ++LoadVersion;
         if (!string.Equals(LoadingResourceId, resourceId, StringComparison.Ordinal))
         {
-            ClearFilters();
             Server = null;
             DatabaseRows = [];
             LoadingResourceId = resourceId;
@@ -201,7 +212,7 @@ else
         if (!HasFilters) return DatabaseRows;
         var query = Search.Trim();
         return DatabaseRows.Where(row =>
-            (StateFilter == "all" || FormatState(row.Resource.State) == StateFilter) &&
+            (StateFilter == "all" || SqlServerDatabaseInventory.StateLabel(row.Resource.State) == StateFilter) &&
             (row.Label.Contains(query, StringComparison.OrdinalIgnoreCase) ||
              row.ResourceId.Contains(query, StringComparison.OrdinalIgnoreCase))).ToArray();
     }
@@ -269,20 +280,6 @@ else
             _ => "Creation policy not configured"
         };
     }
-
-    private static string FormatState(Abstractions.ResourceManager.ResourceState? state) =>
-        state switch
-        {
-            Abstractions.ResourceManager.ResourceState.Running => "Running",
-            Abstractions.ResourceManager.ResourceState.Starting => "Starting",
-            Abstractions.ResourceManager.ResourceState.Stopping => "Stopping",
-            Abstractions.ResourceManager.ResourceState.Paused => "Paused",
-            Abstractions.ResourceManager.ResourceState.Degraded => "Degraded",
-            Abstractions.ResourceManager.ResourceState.Stopped => "Stopped",
-            Abstractions.ResourceManager.ResourceState.Unknown => "Unknown",
-            null => "Not reported",
-            _ => "Unknown"
-        };
 
     private sealed record SqlDatabaseRow(
         Resource Resource,

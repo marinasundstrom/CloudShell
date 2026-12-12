@@ -17,11 +17,12 @@ namespace CloudShell.Abstractions.Tests;
 public sealed class DeviceInventoryLoadingTests
 {
     [Theory]
-    [InlineData(" STALE ", true)]
-    [InlineData("disabled", false)]
-    [InlineData("revoked", false)]
-    [InlineData(null, false)]
-    public async Task DashboardOnlyLinksToReportedStaleDevicesAndOmitsIdentityDetails(string? presence, bool stale)
+    [InlineData(" STALE ", "stale")]
+    [InlineData("disabled", "disabled")]
+    [InlineData("revoked", "revoked")]
+    [InlineData("online", "online")]
+    [InlineData(null, "unknown")]
+    public async Task DashboardLinksOnlyToPopulatedPresenceGroupsAndOmitsIdentityDetails(string? presence, string category)
     {
         var state = new Capture
         {
@@ -41,7 +42,8 @@ public sealed class DeviceInventoryLoadingTests
             var html = rendered.ToHtmlString();
             Assert.Contains("Enrolled", html);
             Assert.Contains("View all devices", html);
-            Assert.Equal(stale, html.Contains("enrolled-devices?presence=stale"));
+            Assert.Single(Regex.Matches(html, @"enrolled-devices\?presence="));
+            Assert.Contains($"enrolled-devices?presence={category}", html);
             Assert.DoesNotContain("Factory sensor", html);
         }, () => Task.FromResult<Resource?>(Registry()), state);
     }

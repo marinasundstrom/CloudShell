@@ -5,6 +5,12 @@ namespace CloudShell.ControlPlane.Providers.UI.SqlServer;
 /// <summary>Matches visible database registrations to their server, without querying SQL.</summary>
 public static class SqlServerDatabaseInventory
 {
+    internal static string StateLabel(ResourceState? state) => state?.ToString() ?? "Not reported";
+
+    internal static string StateFilter(string? query) =>
+        string.Equals(query, "unreported", StringComparison.OrdinalIgnoreCase) ? StateLabel(null) :
+        Enum.GetNames<ResourceState>().FirstOrDefault(name => string.Equals(name, query, StringComparison.OrdinalIgnoreCase)) ?? "all";
+
     internal static int PreviewPriority(ResourceState? state) => state switch
     {
         ResourceState.Degraded => 0,

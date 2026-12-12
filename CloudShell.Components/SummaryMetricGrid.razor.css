@@ -35,6 +35,12 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
 }
 
+.metric-summary-inline.metric-summary-compact {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr));
+    gap: .5rem;
+}
+
 .metric-summary-compact ::deep .metric-summary-card span,
 .metric-summary-compact ::deep .metric-summary-card strong {
     white-space: normal;

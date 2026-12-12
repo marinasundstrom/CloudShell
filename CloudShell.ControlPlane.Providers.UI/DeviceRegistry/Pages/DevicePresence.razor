@@ -7,13 +7,17 @@
     [Parameter, EditorRequired] public DeviceRegistryRuntimeDevice Device { get; set; } = default!;
 
     internal static string Label(DeviceRegistryRuntimeDevice device) =>
-        device.Presence?.Trim().ToLowerInvariant() switch
+        FilterLabel(device.Presence) ?? "Unknown";
+
+    internal static string? FilterLabel(string? presence) =>
+        presence?.Trim().ToLowerInvariant() switch
         {
             "online" => "Online",
             "stale" => "Stale",
             "disabled" => "Disabled",
             "revoked" => "Revoked",
-            _ => "Unknown"
+            "unknown" => "Unknown",
+            _ => null
         };
 
     private static string GetPresenceClass(DeviceRegistryRuntimeDevice device) =>

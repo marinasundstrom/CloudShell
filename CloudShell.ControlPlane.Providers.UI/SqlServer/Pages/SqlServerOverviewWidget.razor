@@ -11,13 +11,17 @@ else if (Context.IsLoading)
 {
     <PanelLoadingIndicator Label="Loading database inventory…" />
 }
-else
+else if (Context.Resource is { } resource)
 {
-    <SummaryMetricGrid Inline="true" AriaLabel="Database summary">
+    var href = OperationsNavigation.Pane(resource.Id, "databases");
+    <SummaryMetricGrid Inline="true" Compact="true" AriaLabel="Database summary">
         <SummaryMetricCard Compact="true" Title="Registered" Value="@Databases.Count" />
         @foreach (var group in Databases.GroupBy(database => database.State).OrderBy(group => group.Key))
         {
-            <SummaryMetricCard Compact="true" Title="@(group.Key?.ToString() ?? "Not reported")" Value="@group.Count()" />
+            var state = SqlServerDatabaseInventory.StateLabel(group.Key);
+            var key = group.Key?.ToString().ToLowerInvariant() ?? "unreported";
+            <SummaryMetricLink Title="@state" Value="@group.Count()" Href="@($"{href}?state={key}")"
+                               AriaLabel="@($"Databases · {state} · {group.Count()}")" />
         }
     </SummaryMetricGrid>
     @if (Databases.Count == 0)
