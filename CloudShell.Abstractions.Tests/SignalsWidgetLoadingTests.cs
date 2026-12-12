@@ -161,6 +161,33 @@ public sealed class SignalsWidgetLoadingTests
         Assert.Equal(ResourceSignalSeverity.Error, SingleEntryProperty(widget, "Severity"));
     }
 
+    [Theory]
+    [InlineData("api", true)]
+    [InlineData("worker", false)]
+    public async Task RepeatedSourceLinksCollapseOnlyForTheSameStream(string secondId, bool shared)
+    {
+        using var widget = Create(() => Task.FromResult<IReadOnlyList<TraceSpan>>([]));
+        widget.Kind = "logs";
+        var logs = DispatchProxy.Create<ILogManager, ResourceHealthLoadingTests.ManagerProxy>();
+        var session = DispatchProxy.Create<ILogSession, ResourceHealthLoadingTests.ManagerProxy>();
+        var source = new LogSource("api", "Output", "Provider", "API", LogSourceKind.Resource);
+        ((ResourceHealthLoadingTests.ManagerProxy)(object)logs).Handler = (method, _) =>
+            method.Name == nameof(ILogManager.ListLogSourcesAsync)
+                ? Task.FromResult<IReadOnlyList<LogSource>>([source, source with { Id = "worker" }])
+                : ValueTask.FromResult<ILogSession?>(session);
+        ((ResourceHealthLoadingTests.ManagerProxy)(object)session).Handler = (method, _) =>
+            method.Name == nameof(ILogSession.ReadAsync)
+                ? Task.FromResult<IReadOnlyList<LogSessionEntry>>([
+                    new(source.Id, new(DateTimeOffset.UtcNow, "First", "Info")),
+                    new(secondId, new(DateTimeOffset.UtcNow, "Second", "Info"))])
+                : ValueTask.CompletedTask;
+        typeof(SignalsWidget).GetProperty("Logs", Flags)!.SetValue(widget, logs);
+        await Load(widget);
+        Assert.Equal(2, Get<System.Collections.IList>(widget, "Items").Count);
+        var common = typeof(SignalsWidget).GetProperty("SharedLogSource", Flags)!.GetValue(widget);
+        Assert.Equal(shared, common is not null);
+    }
+
     private static object? SingleEntryProperty(SignalsWidget widget, string name)
     {
         var entry = Assert.Single(Get<System.Collections.IList>(widget, "Items").Cast<object>());

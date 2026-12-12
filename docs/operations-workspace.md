@@ -127,7 +127,10 @@ from earlier days, and expose a full local timestamp on hover. Warning and error
 entries include a severity icon and label. System activity links the resource
 name to its Activity pane. Resource activity omits the repeated name. The Recent
 logs widget reads up to eight distinct sources with read support and links each source
-name to its Logs pane with that source selected.
+name to its Logs pane with that source selected. When several entries share one
+source, its link appears once above the scrollable messages. Mixed results keep
+a link on each entry, even when different streams share a display name.
+Preview footer links name the destination pane and retain the current scope.
 
 Within a resource, Logs, Traces and Metrics use the workspace heading and
 resource list for selection. Log source and telemetry scope controls remain

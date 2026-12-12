@@ -4,6 +4,10 @@
 @inject ILogManager Logs
 @inject ICloudShellAuthorizationService Authorization
 @inject IStringLocalizer<SharedResource> L
+@{
+    var destination = Kind switch { "logs" => "Open logs", "traces" => "Open traces", _ => "View activity" };
+    var heading = Kind switch { "logs" => "Recent logs", "traces" => "Recent traces", _ => "Recent activity" };
+}
 @if (IsLoading && !HasLoaded) { <PanelLoadingIndicator Label="@L["Loading…"].Value" /> }
 @if (Message is not null)
 {
@@ -12,7 +16,14 @@
 }
 @if (HasLoaded && Items.Count > 0)
 {
-    <div class="signal-preview" role="region" aria-busy="@(IsLoading ? "true" : "false")" tabindex="0" aria-label="@L["Recent entries"]">
+    var sharedSource = SharedLogSource;
+    @if (sharedSource is not null)
+    {
+        <div class="signal-source">
+            <FluentAnchor Appearance="Appearance.Hypertext" Class="signal-entry-link" Href="@sharedSource.SourceHref">@sharedSource.Source</FluentAnchor>
+        </div>
+    }
+    <div class="signal-preview" role="region" aria-busy="@(IsLoading ? "true" : "false")" tabindex="0" aria-label="@L[heading]">
         @foreach (var item in Items)
         {
             <div class="signal-entry">
@@ -34,7 +45,7 @@
                         <span class="signal-status">@L[trace.SpanCount == 1 ? "{0} span" : "{0} spans", trace.SpanCount]</span>
                         <strong class="trace-duration">@RecentTraceSummary.FormatDuration(trace.Duration)</strong>
                     }
-                    @if (item.SourceHref is not null)
+                    @if (sharedSource is null && item.SourceHref is not null)
                     {
                         <FluentAnchor Appearance="Appearance.Hypertext" Class="signal-entry-link" Href="@item.SourceHref">@item.Source</FluentAnchor>
                     }
@@ -55,8 +66,11 @@ else if (HasLoaded)
 {
     <p>@L["No recent entries."]</p>
 }
-@if (Kind is "logs" or "traces") { <FluentAnchor Href="@OperationsNavigation.Pane(Context.ResourceId, Kind)">@L["View all"]</FluentAnchor> }
-else if (Context.ResourceId is not null) { <FluentAnchor Href="@OperationsNavigation.Pane(Context.ResourceId, "activity")">@L["View all"]</FluentAnchor> }
+@if ((Kind is "logs" or "traces" || !Context.IsSystem) && (IsLoading || HasLoaded || Failed))
+{
+    <FluentAnchor Appearance="Appearance.Stealth" IconEnd="@(new Icons.Regular.Size16.ArrowRight())"
+                  Href="@OperationsNavigation.Pane(Context.ResourceId, Kind)">@L[destination]</FluentAnchor>
+}
 @code {
     [Parameter] public string Kind { get; set; } = "activity";
     [CascadingParameter] public OperationsWorkspaceContext Context { get; set; } = default!;
@@ -72,6 +86,9 @@ else if (Context.ResourceId is not null) { <FluentAnchor Href="@OperationsNaviga
     };
 
     private List<PreviewEntry> Items = [];
+    private PreviewEntry? SharedLogSource => Kind == "logs" && Items.Count > 1 &&
+        Items.All(item => item.SourceHref == Items[0].SourceHref) ? Items[0] : null;
+
     private static string FormatTime(DateTimeOffset time) => time.ToLocalTime().ToString(time.ToLocalTime().Date == DateTimeOffset.Now.Date ? "HH:mm:ss" : "g");
     private CancellationTokenSource? Request;
     private string? Message;

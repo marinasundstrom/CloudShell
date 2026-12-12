@@ -5,8 +5,8 @@
 p { font-size: .8rem; margin: .4rem 0; overflow-wrap: anywhere; }
 time, .signal-status { color: var(--cloudshell-text-muted); font-size: .75rem; font-variant-numeric: tabular-nums; }
 .signal-entry > span { white-space: pre-wrap; }
-.signal-preview ::deep .signal-entry-link,
-.signal-preview ::deep .signal-entry-link::part(control) { white-space: normal; overflow-wrap: anywhere; }
+:is(.signal-preview, .signal-source) ::deep .signal-entry-link,
+:is(.signal-preview, .signal-source) ::deep .signal-entry-link::part(control) { white-space: normal; overflow-wrap: anywhere; }
 .signal-meta {
     display: flex;
     flex-wrap: wrap;
@@ -15,6 +15,7 @@ time, .signal-status { color: var(--cloudshell-text-muted); font-size: .75rem; f
     font-size: .75rem;
 }
 .signal-alert { display: inline-flex; align-items: center; gap: .2rem; font-weight: 600; }
-.signal-preview ::deep .signal-entry-link { min-width: 0; max-width: 100%; width: fit-content; text-align: start; }
-.signal-meta ::deep .signal-entry-link::part(control) { font-size: inherit; }
+:is(.signal-preview, .signal-source) ::deep .signal-entry-link { min-width: 0; max-width: 100%; width: fit-content; text-align: start; }
+.signal-source { font-size: .8rem; margin-bottom: .25rem; }
+:is(.signal-meta, .signal-source) ::deep .signal-entry-link::part(control) { font-size: inherit; line-height: 1.4; }
 .trace-duration { margin-inline-start: auto; font-variant-numeric: tabular-nums; }

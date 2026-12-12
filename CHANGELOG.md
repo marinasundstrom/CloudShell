@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Dashboard previews name their destination panes and show a shared log source once, keeping individual links for mixed streams.
+
 - System and resource dashboards show compact layout cards while editing, with larger touch controls and room to reorder widgets on small screens.
 
 - System dashboard relationships now group sources by target and relationship type, with labeled arrows and paging through all visible connections. Resource dashboards retain their focused diagrams.

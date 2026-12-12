@@ -68,3 +68,14 @@ h2 { font-size:.9rem; margin:0; } .widget-tools,.widget-catalog { display:flex; 
     .widget-drag-handle { grid-row: span 2; align-self: stretch; }
     .editing .widget-tools { gap: .5rem; }
 }
+
+/* Quiet navigation links share the card surface until targeted. */
+.dashboard-widget ::deep fluent-anchor[appearance="stealth"]:not(:hover):not(:active)::part(control) {
+    background: transparent;
+}
+.dashboard-widget ::deep fluent-anchor[appearance="stealth"]:hover::part(control) {
+    background: color-mix(in srgb, var(--cloudshell-text) 8%, var(--cloudshell-hover));
+}
+@media (pointer: coarse) {
+    .dashboard-widget ::deep fluent-anchor[appearance="stealth"]::part(control) { min-height: 44px; }
+}
