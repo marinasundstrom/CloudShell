@@ -47,6 +47,32 @@ public sealed class ResourceEndpointLinksTests
         Assert.Equal(compact, html.Contains("endpoint-link-row truncate"));
     }
 
+    [Theory]
+    [InlineData("https://warehouse.example.test:443", true)]
+    [InlineData("amqp://[::1]:5672", false)]
+    public async Task WidgetShortensOnlyThePathAndPreservesTheFullTarget(string authority, bool navigates)
+    {
+        var address = authority + "/orders/fulfillment/international/awaiting-dispatch?region=east";
+        var resource = CreateResource([ResourceEndpointNetworkMapping.ForEndpoint("app", "http", address)]);
+        var html = System.Net.WebUtility.HtmlDecode(await Render(resource, false));
+        Assert.Contains(authority + "/…", html);
+        Assert.Contains("Show full address", html);
+        Assert.Contains("Copy endpoint " + address, html);
+        Assert.Equal(navigates, html.Contains($"href=\"{address}\""));
+        var inventory = await Render(resource, true);
+        Assert.DoesNotContain("Show full address", inventory);
+        Assert.Contains(address, inventory);
+    }
+
+    [Fact]
+    public async Task WidgetKeepsAnEntireLongHostVisibleWithoutAPathToggle()
+    {
+        const string address = "https://international-warehouse-fulfillment.region.example.test:8443";
+        var html = await Render(CreateResource([ResourceEndpointNetworkMapping.ForEndpoint("app", "http", address)]), false);
+        Assert.Contains(address, html);
+        Assert.DoesNotContain("Show full address", html);
+    }
+
     [Fact]
     public async Task CompactRowsKeepEachMappingLabelWithItsOwnAddressAndCopyAction()
     {

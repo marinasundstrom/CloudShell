@@ -227,9 +227,11 @@ The widget links to Configuration → Endpoints when available. Overview links
 to the full endpoint, exposure and DNS inventories.
 HTTP and HTTPS links open in a separate tab.
 Other protocols stay selectable as text. The list shortens long addresses
-while the dashboard and configuration wrap them. Copy uses the complete
-address and confirms on that row. If clipboard access fails, the row reveals
-the full address for manual copying.
+and Configuration wraps them. The dashboard previews long addresses with
+their scheme, host and explicit port. Use **Show full address** to reveal
+the path and query in place. Opening a web link or copying any address
+always uses the complete target. The row confirms a successful copy or
+reveals the full address for manual copying if clipboard access fails.
 
 Configuration → Endpoints shows mapped addresses first, including the target
 endpoint, exposure, topology and provider. A separate inventory lists all

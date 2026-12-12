@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Preview long endpoint paths in dashboard widgets with inline expansion and full link and copy targets.
+
 - Page through loaded Usage trends in both views and avoid showing flat charts or estimates for a single reading.
 
 - Adapt summary cards to expandable phone rows and apply Compact and Comfortable spacing to workspace and resource panels.

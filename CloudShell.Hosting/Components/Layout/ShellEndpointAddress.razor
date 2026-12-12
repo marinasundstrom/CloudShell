@@ -21,6 +21,15 @@ else
                 <span class="endpoint-text" title="@Address">@DisplayText</span>
             }
         </div>
+        @if (Preview is not null && !Failed)
+        {
+            var label = Expanded ? L["Collapse address"] : L["Show full address"];
+            <FluentButton Appearance="Appearance.Stealth" Title="@label"
+                          aria-label="@L["{0} {1}", label.Value, Address].Value"
+                          aria-expanded="@(Expanded ? "true" : "false")"
+                          IconStart="@(Expanded ? new Icons.Regular.Size16.ChevronUp() : new Icons.Regular.Size16.ChevronDown())"
+                          OnClick="@(() => Expanded = !Expanded)" />
+        }
         <FluentButton Appearance="Appearance.Stealth"
                       IconStart="@(Copied ? new Icons.Regular.Size16.Checkmark().WithColor("currentColor") : new Icons.Regular.Size16.Copy().WithColor("currentColor"))"
                       Title="@(Copied ? L["Endpoint copied."] : L["Copy endpoint"])"
@@ -35,7 +44,27 @@ else
     [Parameter] public RenderFragment? LabelContent { get; set; }
     [Parameter] public bool Compact { get; set; }
 
-    private string? DisplayText => Failed || string.IsNullOrWhiteSpace(Text) ? Address : Text;
+    [Parameter] public bool PreviewPath { get; set; }
+
+    private bool Expanded;
+    private string? Preview;
+    private string? DisplayText => Failed ? Address :
+        !string.IsNullOrWhiteSpace(Text) ? Text : Expanded ? Address : Preview ?? Address;
+
+    private static string? PreviewAddress(string? address)
+    {
+        if (address is not { Length: > 56 } || !Uri.TryCreate(address, UriKind.Absolute, out var uri)
+            || string.IsNullOrEmpty(uri.Host) || !string.IsNullOrEmpty(uri.UserInfo)) return null;
+
+        // Preserve the advertised authority verbatim, including an explicit default port.
+        var separator = address.IndexOf("://", StringComparison.Ordinal);
+        if (separator != uri.Scheme.Length) return null;
+        var start = separator + 3;
+        var path = address.IndexOfAny(['/', '?', '#', '\\'], start);
+        if (path <= start || address[path] == '\\' || address.Length - path < 12) return null;
+        return address[..(path + 1)] + "…";
+    }
+
     private bool Copied;
     private bool Failed;
     private string? Message => Failed ? L["Could not copy the endpoint. Select the address and copy it manually."].Value
@@ -45,7 +74,9 @@ else
 
     protected override void OnParametersSet()
     {
+        Preview = PreviewPath && string.IsNullOrWhiteSpace(Text) ? PreviewAddress(Address) : null;
         if (LastAddress == Address) return;
+        Expanded = false;
         LastAddress = Address;
         ResetFeedback();
     }

@@ -30,7 +30,7 @@
     line-height: 1.4;
 }
 
-.truncate .endpoint-value { flex-grow:1; }
+.endpoint-link-row .endpoint-value { flex-grow: 1; }
 .truncate ::deep fluent-anchor.inventory-endpoint-link::part(control),
 .truncate .endpoint-text {
     overflow: hidden;

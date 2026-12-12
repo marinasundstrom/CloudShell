@@ -4,7 +4,7 @@
     @foreach (var mapping in Mappings.Skip(Start).Take(Limit))
     {
         <div class="endpoint-address">
-            <ShellEndpointAddress Address="@mapping.Address" Compact="@(Compact && !Wrap)">
+            <ShellEndpointAddress Address="@mapping.Address" Compact="@(Compact && !Wrap)" PreviewPath="@(!Compact)">
                 <LabelContent>
                     <div class="endpoint-label">
                         @if (mapping.Target.ResourceId != Resource.Id)
