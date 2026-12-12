@@ -251,7 +251,7 @@
                     @if (Selected is not null)
                     {
                         <p class="resource-type-subtitle">@ResourceTypeLabel(Selected)</p>
-                        @if (!MetadataOpen && Selected.ResourceTags.Count > 0) { <ResourceTagPills Tags="Selected.ResourceTags" MaxTags="3" /> }
+                        @if (!MetadataOpen && Selected.ResourceTags.Count > 0) { <ResourceTagPills Tags="Selected.ResourceTags" MaxTags="3" FitWidth="true" /> }
                     }
                 </div>
             </div>

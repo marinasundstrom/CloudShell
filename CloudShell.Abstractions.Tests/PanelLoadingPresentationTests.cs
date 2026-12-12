@@ -23,10 +23,11 @@ namespace CloudShell.Abstractions.Tests;
 public sealed class PanelLoadingPresentationTests
 {
     [Theory]
-    [InlineData(1)]
-    [InlineData(2)]
-    [InlineData(3)]
-    public async Task FittedTagPreviewCountsOnlyTheRemainingSortedTags(int count)
+    [InlineData(1, 2)]
+    [InlineData(2, 2)]
+    [InlineData(3, 2)]
+    [InlineData(4, 3)]
+    public async Task FittedTagPreviewCountsOnlyTheRemainingSortedTags(int count, int limit)
     {
         await Render(async renderer =>
         {
@@ -34,17 +35,17 @@ public sealed class PanelLoadingPresentationTests
             var rendered = await renderer.RenderComponentAsync<ResourceTagPills>(
                 ParameterView.FromDictionary(new Dictionary<string, object?>
                 {
-                    ["Tags"] = tags, ["MaxTags"] = 2, ["FitWidth"] = true
+                    ["Tags"] = tags, ["MaxTags"] = limit, ["FitWidth"] = true
                 }));
             var html = System.Net.WebUtility.HtmlDecode(rendered.ToHtmlString());
             Assert.Contains("tag-pills-fit", html);
             Assert.Contains("title=\"owner-1: team-1\"", html);
             Assert.Equal(count > 1, html.Contains("tag-more-single"));
-            if (count == 2) Assert.Matches("title=\"owner-2: team-2\"[^>]*>\\+1<", html);
-            if (count == 3)
+            foreach (var shown in new[] { 1, limit }.Where(shown => shown < count))
             {
-                Assert.Matches("title=\"owner-3: team-3\"[^>]*>\\+1<", html);
-                Assert.Matches("title=\"owner-2: team-2, owner-3: team-3\"[^>]*>\\+2<", html);
+                var remaining = string.Join(", ", Enumerable.Range(shown + 1, count - shown)
+                    .Select(i => $"owner-{i}: team-{i}"));
+                Assert.Matches($"title=\"{remaining}\"[^>]*>\\+{count - shown}<", html);
             }
         });
     }

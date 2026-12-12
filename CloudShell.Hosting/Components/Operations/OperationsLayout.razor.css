@@ -218,7 +218,11 @@ h1 { font-size:1.2rem; margin:0; } .scope-label { font-size:.7rem; color:var(--c
 }
 
 .resource-metadata { padding:.5rem var(--operation-gap); max-height:45vh; overflow:auto; flex-shrink:0; }
-.operations-identity-text ::deep .tag-pills { margin-top:.3rem; }
+.operations-identity-text ::deep .tag-pills { margin-top:.3rem; max-width:32rem; }
+@container (min-width: 30rem) {
+    .operations-identity { flex:1 1 16rem; }
+    .operations-identity-text { flex:1; }
+}
 .inventory-only .resource-name-block:has(> .tag-pills-fit) { flex:1; }
 .resource-name-block ::deep .tag-pills { margin-top:.2rem; }
 .resource-row > ::deep fluent-anchor { height:auto; }
@@ -249,7 +253,7 @@ h1 { font-size:1.2rem; margin:0; } .scope-label { font-size:.7rem; color:var(--c
     .operations-identity-text ::deep .tag-pills { display: none; }
     .tag-count { display: inline; font-variant-numeric: tabular-nums; }
     .operations-tools ::deep .compact-icon-action { min-width: 2.5rem; min-height: 2.5rem; }
-    .operations-tools ::deep .compact-icon-action::part(control) { width: 100%; min-height: 2.5rem; }
+    .operations-tools ::deep .compact-icon-action::part(control) { width: 100%; min-height: 2.5rem; padding-inline: .35rem; }
 }
 @media (pointer: coarse) {
     .operations-tools ::deep .compact-icon-action,

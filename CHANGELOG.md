@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Kept resource header tags on one line and made room for toolbar actions alongside long names and on small touch screens.
+
 - Fixed overlapping resource inventory tag previews and adjusted the hidden tag count to the available row width.
 
 - Reduced resource inventory refresh work by batching direct group lookups, skipping capability checks for rows without actions, and merging startup declarations with a single persisted registration read.

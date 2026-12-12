@@ -85,7 +85,9 @@ participate in browser-tab draft caching and the common wizard review step.
 
 ## UI
 
-The shared resource header displays tag pills and a Tags and labels control.
+The shared resource header displays up to three tag pills in one row beside
+the Tags and labels control. Longer values truncate in the preview. A count
+shows how many additional tags are available.
 Narrow headers show the count on the tag button. Expanding the panel shows
 the full set of pills and hides any duplicate pills in the header. The panel
 uses the shared detail width limit and stacks label keys above their values
