@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Find services and follow direct connections across the Service map and Dependencies tabs. Expand compact ranked paths to inspect full names, latency and errors.
+
 - Search the Environment map for resources, services, replicas and routes with the shared graph toolbar. Keep matches in focus across layer changes and reserve room for zoom controls.
 
 - Find resources in dense dependency graphs, step through matches and keep their connections in view as network topology changes.

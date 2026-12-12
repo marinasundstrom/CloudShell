@@ -3159,6 +3159,40 @@ input.application-package-file::file-selector-button:hover,
     }
 }
 
+.service-graph-workspace .resource-graph-summary,
+.service-graph-workspace .resource-graph-match {
+    margin-bottom: .75rem;
+}
+
+.service-graph-workspace .resource-graph-match {
+    max-width: 46rem;
+}
+
+.service-graph-workspace .resource-graph-summary fluent-search {
+    order: -1;
+}
+
+.service-path summary {
+    cursor: pointer;
+    font-size: .9rem;
+}
+
+.service-path summary strong + strong,
+.service-path[open] small {
+    display: block;
+}
+
+.service-path[open] + small {
+    display: none;
+}
+
+.service-graph-workspace .resource-graph-summary {
+    background: transparent;
+    border: 0;
+    padding: 0;
+    min-height: 0;
+}
+
 .dependency-map-layout,
 .dependency-map-list-layout {
     display: grid;

@@ -6,6 +6,12 @@ export function createServiceMap(element) {
     let svg, stage, canvas, zoom, simulation, resizeObserver;
     let structure = "";
     let manual = false;
+    let matchId = null, followMatch = false;
+
+    function useManualView() {
+        manual = true;
+        followMatch = false;
+    }
     let vertical = false;
     let hoveredId = null, focusedId = null;
     const handlers = [];
@@ -58,14 +64,16 @@ export function createServiceMap(element) {
 
     function highlight() {
         if (!stage) return;
-        const selected = focusedId || hoveredId;
+        const selected = focusedId || hoveredId || matchId;
         const related = new Set(selected ? [selected] : []);
         stage.selectAll('.dependency-map-svg-edge').each(function () {
             const connected = !selected || this.dataset.source === selected || this.dataset.target === selected;
             d3.select(this).classed('is-muted', !connected);
             if (selected && connected) { related.add(this.dataset.source); related.add(this.dataset.target); }
         });
-        stage.selectAll('[data-node-id]').classed('is-muted', function () {
+        stage.selectAll('[data-node-id]').classed('selected', function () {
+            return this.dataset.nodeId === matchId;
+        }).classed('is-muted', function () {
             return !!selected && !related.has(this.dataset.nodeId);
         });
     }
@@ -85,6 +93,24 @@ export function createServiceMap(element) {
         const scale = Math.min(1, box.width / (maxX - minX), box.height / (maxY - minY));
         svg.call(zoom.transform, d3.zoomIdentity.translate(box.width / 2, box.height / 2)
             .scale(scale).translate(-(minX + maxX) / 2, -(minY + maxY) / 2));
+    }
+
+    function frameMatch(node, box) {
+        const adjacent = [node];
+        stage.selectAll('.dependency-map-svg-edge').each(function () {
+            const { source, target } = this.dataset;
+            if (source === node.id) adjacent.push(positions.get(target));
+            if (target === node.id) adjacent.push(positions.get(source));
+        });
+        // Keep cards readable. Shift the center just enough to include direct peers when they fit.
+        function offset(axis, size, padding) {
+            const values = adjacent.map(peer => peer[axis]);
+            const min = padding - Math.min(...values);
+            const max = size - padding - Math.max(...values);
+            const centered = size / 2 - node[axis];
+            return min > max ? centered : Math.min(max, Math.max(min, centered));
+        }
+        svg.call(zoom.transform, d3.zoomIdentity.translate(offset('x', box.width, 110), offset('y', box.height, 44)));
     }
 
     function tick() {
@@ -116,7 +142,7 @@ export function createServiceMap(element) {
                 .on('focusin.highlight', event => { focusedId = eventNode(event)?.dataset.nodeId; highlight(); })
                 .on('focusout.highlight', () => { focusedId = null; highlight(); });
             zoom = d3.zoom().scaleExtent([.1, 4]).on('zoom', event => {
-                if (event.sourceEvent) manual = true;
+                if (event.sourceEvent) useManualView();
                 stage.attr('transform', event.transform);
             });
             svg.call(zoom);
@@ -125,13 +151,23 @@ export function createServiceMap(element) {
             resizeObserver.observe(canvas);
             const container = canvas.closest('.dependency-map-canvas');
             for (const [selector, action] of [
-                ['.service-map-zoom-in', () => { manual = true; svg.call(zoom.scaleBy, 1.35); }],
-                ['.service-map-zoom-out', () => { manual = true; svg.call(zoom.scaleBy, 1 / 1.35); }],
+                ['.service-map-zoom-in', () => { useManualView(); svg.call(zoom.scaleBy, 1.35); }],
+                ['.service-map-zoom-out', () => { useManualView(); svg.call(zoom.scaleBy, 1 / 1.35); }],
                 ['.service-map-reset', () => { manual = false; positions.clear(); simulation?.stop(); simulation = null; update(canvas); }]
             ]) {
                 const button = container?.querySelector(selector);
                 if (button) { button.addEventListener('click', action); handlers.push([button, action]); }
             }
+        }
+        const match = canvas.dataset.matchId || null;
+        if (match !== matchId) {
+            matchId = match;
+            followMatch = !!match;
+            manual = false;
+            hoveredId = null;
+            focusedId = null;
+            const sidebar = canvas.closest('.dependency-map-layout')?.querySelector('.dependency-map-sidebar');
+            if (sidebar) sidebar.scrollTop = 0;
         }
         const bounds = canvas.getBoundingClientRect();
         canvas.setAttribute('viewBox', `0 0 ${Math.max(bounds.width, 1)} ${Math.max(bounds.height, 1)}`);
@@ -145,7 +181,7 @@ export function createServiceMap(element) {
             d3.select(this).attr('transform', `translate(${position.x},${position.y})`)
                 .call(d3.drag().container(stage.node()).subject(() => position)
                     .on('start', event => {
-                        event.sourceEvent.stopPropagation(); manual = true;
+                        event.sourceEvent.stopPropagation(); useManualView();
                         if (!event.active) simulation.alphaTarget(.15).restart();
                         position.fx = position.x; position.fy = position.y;
                     })
@@ -196,7 +232,10 @@ export function createServiceMap(element) {
         if (hoveredId && !visible.has(hoveredId)) hoveredId = null;
         tick();
         highlight();
-        if (!manual) fit();
+        const matchNode = followMatch && positions.get(matchId);
+        if (matchNode) {
+            frameMatch(matchNode, box);
+        } else if (!manual) fit();
     }
     update(element);
     return { update, dispose: detach };

@@ -278,6 +278,13 @@ linear chains of up to four services vertically. Longer or branching paths retai
 the force layout. Rate labels move around cards and other labels. When no clear
 position is available, the edge title and Dependencies list retain the rate.
 Long graph names preserve the suffix and keep the full name in the accessible label and tooltip.
+The shared graph finder searches service names, subtitles and registered resource
+IDs. A match highlights direct callers and callees and scopes the ranked paths
+and Dependencies list to those connections. The summary and per-service totals
+still describe the full graph. Step through matches or clear the search to
+restore the full list. Switching tabs and refreshing preserve the current match
+while it remains available. Expand a ranked path to read both full names and
+its detailed timing and error metrics. Declared-only mode omits trace rankings.
 
 ### Observed service discovery
 

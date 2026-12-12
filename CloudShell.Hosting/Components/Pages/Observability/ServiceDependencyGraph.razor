@@ -9,8 +9,8 @@
 @inject IStringLocalizer<SharedResource> L
 
 @{
-    var graph = BuildGraph(Resources, Spans, GraphMode, DisplaySelection);
-    var layout = BuildGraphLayout(graph);
+    var graph = Graph;
+    var layout = Layout;
     var errorCount = Spans.Count(IsErrorSpan);
 }
 
@@ -148,6 +148,24 @@ else
     <ShellPanelHeader Title="@(ShowWorkspaceTabs ? L[showMap ? "Live request flow" : "Dependencies"].Value : PanelTitle)"
                       Description="@(GraphMode == GraphModeAll ? GetGraphSummary(graph) : null)" />
 
+    @{
+        var connected = ConnectedServices(graph, Finder.Match?.Id);
+    }
+    @if (graph.Nodes.Count > 0)
+    {
+        <GraphToolbar Finder="Finder" FocusMatch="StateHasChanged"
+                      SummaryLabel="@L["Service connections"].Value"
+                      SearchLabel="@(GraphMode == GraphModeDeclarations ? L["Find resource"].Value : L["Find service"].Value)"
+                      EmptyLabel="@L["No matching nodes"].Value">
+            <Stats>
+                @if (Finder.Match is { } match)
+                {
+                    <div class="resource-graph-stat"><span>@L["Incoming"]</span><strong>@connected.Edges.Count(edge => edge.Target.Id == match.Id)</strong></div>
+                    <div class="resource-graph-stat"><span>@L["Outgoing"]</span><strong>@connected.Edges.Count(edge => edge.Source.Id == match.Id)</strong></div>
+                }
+            </Stats>
+        </GraphToolbar>
+    }
     @if (showMap ? graph.Nodes.Count == 0 : graph.Edges.Count == 0)
     {
         <EmptyState Title="@L["No service edges"].Value"
@@ -162,7 +180,7 @@ else
             <div class="dependency-map-layout">
                 <div class="dependency-map-canvas">
                     <div class="dependency-map-scroll" role="region" aria-label="@L["Service dependency map"]" tabindex="0">
-                    <svg @ref="MapCanvas" class="dependency-map-visual"
+                    <svg @ref="MapCanvas" class="dependency-map-visual" data-match-id="@Finder.Match?.Id"
                          viewBox="@GetViewBox(layout)"
                          preserveAspectRatio="xMidYMid meet">
                         <defs>
@@ -210,26 +228,42 @@ else
                     </svg>
                     </div>
 
-                    <GraphControls SelectorPrefix="service-map" />
+                    <GraphControls SelectorPrefix="service-map" Reset="@(() => Finder.SetSearch(string.Empty))" />
                     <div class="dependency-map-legend" aria-label="@L["Graph legend"]">
-                        <span><i class="success"></i>@L["Traces observed"]</span>
-                        <span><i class="error"></i>@L["Error spans"]</span>
-                        <span><i class="topology"></i>@L["Topology overlay"]</span>
+                        @if (GraphMode != GraphModeDeclarations)
+                        {
+                            <span><i class="success"></i>@L["Traces observed"]</span>
+                            <span><i class="error"></i>@L["Error spans"]</span>
+                        }
+                        @if (GraphMode != GraphModeTraces)
+                        {
+                            <span><i class="topology"></i>@L["Topology overlay"]</span>
+                        }
                     </div>
                 </div>
 
                 <aside class="dependency-map-sidebar" aria-label="@L["Service nodes"]">
-                    @RenderEdgeList(graph, compact: true)
-                    @RenderNodeList(graph)
+                    @if (GraphMode != GraphModeDeclarations)
+                    {
+                        @RenderEdgeList(connected, compact: true)
+                    }
+                    @RenderNodeList(connected)
                 </aside>
             </div>
         }
         else
         {
             <div class="dependency-map-list-layout">
-                @RenderEdgeList(graph)
+                @if (connected.Edges.Count == 0)
+                {
+                    <p class="muted">@L["No connections for this service."]</p>
+                }
+                else
+                {
+                    @RenderEdgeList(connected)
+                }
                 <aside class="dependency-map-sidebar" aria-label="@L["Service nodes"]">
-                    @RenderNodeList(graph)
+                    @RenderNodeList(connected)
                 </aside>
             </div>
         }
@@ -264,6 +298,45 @@ else
     private ResourceManagerDisplaySelection DisplaySelection { get; set; } =
         ResourceManagerDisplaySelection.Default;
     private string GraphMode { get; set; } = GraphModeTraces;
+
+    private DependencyGraphViewModel Graph = new([], []);
+    private DependencyGraphLayout Layout = new(600, 360, [], []);
+    private readonly GraphFinder Finder = new();
+
+    private void RebuildGraph()
+    {
+        Graph = BuildGraph(Resources, Spans, GraphMode, DisplaySelection);
+        Layout = BuildGraphLayout(Graph);
+        Finder.Refresh(FindServices, Graph.Nodes.Count == 0);
+    }
+
+    private sealed record ServiceMatch(string Id, string Label, string Type, string? DetailUrl) : IGraphNode;
+
+    private IReadOnlyList<IGraphNode> FindServices(string query)
+    {
+        var term = query.Trim();
+        return Graph.Nodes.Where(node =>
+                node.Label.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                node.Subtitle.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                node.Resource?.Id.Contains(term, StringComparison.OrdinalIgnoreCase) == true)
+            .OrderByDescending(node => node.Label.Equals(term, StringComparison.OrdinalIgnoreCase))
+            .Select(node => new ServiceMatch(node.Id, node.Label, node.StatusLabel,
+                node.Resource is null ? null : BuildResourceRoute(node.Resource.Id)))
+            .ToArray();
+    }
+
+    private static DependencyGraphViewModel ConnectedServices(DependencyGraphViewModel graph, string? id)
+    {
+        if (id is null) return graph;
+        var related = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { id };
+        var connections = graph.Edges.Where(edge => edge.Source.Id == id || edge.Target.Id == id).ToArray();
+        foreach (var edge in connections)
+        {
+            related.Add(edge.Source.Id);
+            related.Add(edge.Target.Id);
+        }
+        return new(graph.Nodes.Where(node => related.Contains(node.Id)).ToArray(), connections);
+    }
 
     private bool IsLoading { get; set; }
     private bool HasLoaded { get; set; }
@@ -329,6 +402,7 @@ else
             Spans = SelectWindowSpans(spansTask.Result, observedAt);
             ObservedAt = observedAt;
             ReachedSpanLimit = spansTask.Result.Count >= 1000;
+            RebuildGraph();
             HasLoaded = true;
         }
         catch
@@ -414,6 +488,7 @@ else
             GraphModeDeclarations => GraphModeDeclarations,
             _ => GraphModeAll
         };
+        RebuildGraph();
     }
 
     private RenderFragment RenderMapNode(DependencyGraphNodeLayout node) => @<GraphNodeCard
@@ -442,10 +517,13 @@ else
         @if (compact)
         {
             <h3>@L["Top request paths"]</h3>
-            <p class="muted">@L["Up to 10 paths ranked by observed calls in the last 5 minutes."]</p>
+            @if (graph.Edges.Count(edge => edge.HasTrace) > 10)
+            {
+                <p class="muted">@L["Up to 10 paths ranked by observed calls in the last 5 minutes."]</p>
+            }
             @if (ShowWorkspaceTabs)
             {
-                <FluentButton Appearance="Appearance.Stealth" OnClick='() => SelectedView = "dependencies"'>@L["View all dependencies"]</FluentButton>
+                <FluentButton Appearance="Appearance.Stealth" OnClick='() => SelectedView = "dependencies"'>@(Finder.Match is null ? L["View all dependencies"] : L["View connections"])</FluentButton>
             }
             else
             {
@@ -461,10 +539,26 @@ else
             {
                 @if (compact)
                 {
-                    <div class="dependency-map-edge-row @(edge.ErrorSpanCount > 0 ? "has-errors" : null)" role="listitem">
-                        <strong>@edge.Source.Label → @edge.Target.Label</strong>
-                        <span>@FormatEdgeKind(edge)</span>
-                        <small>@FormatEdgeMetric(edge)</small>
+                    <div @key="(edge.Source.Id, edge.Target.Id)" class="dependency-map-edge-row @(edge.ErrorSpanCount > 0 ? "has-errors" : null)" role="listitem">
+                        <details class="service-path">
+                            <summary aria-label="@FormatEdgeLabel(edge)">
+                                <strong>@GraphNodeCard.CompactLabel(edge.Source.Label, 31)</strong>
+                                <strong>→ @GraphNodeCard.CompactLabel(edge.Target.Label, 31)</strong>
+                            </summary>
+                            <span>@edge.Source.Label → @edge.Target.Label</span>
+                            <small>@FormatEdgeMetric(edge)</small>
+                        </details>
+                        <small>
+                            @FormatEdgeActivity(edge)
+                            @if (edge.P95Duration is { } p95)
+                            {
+                                <span> · @L["p95 {0}", FormatDuration(p95)]</span>
+                            }
+                            @if (edge.ErrorSpanCount > 0)
+                            {
+                                <span> · @L["{0}% errors", (100d * edge.ErrorSpanCount / edge.TraceSpanCount).ToString("0.#", CultureInfo.CurrentCulture)]</span>
+                            }
+                        </small>
                         @if (BuildTraceRoute(edge) is { } traceRoute)
                         {
                             <a class="resource-link" href="@traceRoute">@GetTraceLinkLabel(edge)</a>
@@ -509,7 +603,7 @@ else
                 <span class="dependency-map-node-placeholder"></span>
                 <span>
                     <strong>@node.Label</strong>
-                    <small>@L["Unavailable resource"]</small>
+                    <small>@(node.Id.StartsWith("service:", StringComparison.Ordinal) ? node.Subtitle : L["Unavailable resource"].Value)</small>
                     <em class="dependency-map-status @node.StatusKind">@node.StatusLabel</em>
                 </span>
             </span>
@@ -517,14 +611,14 @@ else
     </text>;
 
     private RenderFragment RenderNodeList(DependencyGraphViewModel graph) => @<section class="dependency-map-node-list" aria-label="@L["Service nodes"]">
-        <h3>@L["Services"]</h3>
+        <h3>@(Finder.Match is null ? L["Services"] : L["Connected services"])</h3>
         @foreach (var node in graph.Nodes)
         {
             <div class="dependency-map-node-summary @(node.IsMissing ? "missing" : null)">
                 <strong>@node.Label</strong>
                 <span>@node.Subtitle</span>
                 <em class="dependency-map-status @node.StatusKind">@node.StatusLabel</em>
-                <small>@GetNodeSummary(node, graph)</small>
+                <small>@GetNodeSummary(node, Graph)</small>
             </div>
         }
     </section>;

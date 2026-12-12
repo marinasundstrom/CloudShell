@@ -8,9 +8,12 @@
                       Placeholder="@SearchLabel" aria-label="@SearchLabel"
                       Style="flex: 1 1 12rem; min-width: 0; max-width: 22rem" />
     }
-    <div class="resource-graph-options" role="group" aria-label="@L["Layers"]">
-        @Layers
-    </div>
+    @if (Layers is not null)
+    {
+        <div class="resource-graph-options" role="group" aria-label="@L["Layers"]">
+            @Layers
+        </div>
+    }
 </div>
 @if (!string.IsNullOrWhiteSpace(Finder.Search))
 {
@@ -54,7 +57,7 @@
     [Parameter, EditorRequired] public string SearchLabel { get; set; } = string.Empty;
     [Parameter, EditorRequired] public string EmptyLabel { get; set; } = string.Empty;
     [Parameter, EditorRequired] public RenderFragment Stats { get; set; } = default!;
-    [Parameter, EditorRequired] public RenderFragment Layers { get; set; } = default!;
+    [Parameter] public RenderFragment? Layers { get; set; }
     [Parameter] public bool ShowSearch { get; set; } = true;
     [Parameter] public EventCallback FocusMatch { get; set; }
 

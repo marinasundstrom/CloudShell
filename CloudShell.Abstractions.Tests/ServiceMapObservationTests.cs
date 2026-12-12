@@ -10,6 +10,22 @@ namespace CloudShell.Abstractions.Tests;
 public sealed class ServiceMapObservationTests
 {
     [Fact]
+    public void FocusedServiceIncludesDirectCallersAndCalleesWithoutUnrelatedTraffic()
+    {
+        var graph = Build(
+            Span("root", null, "client", "Client"),
+            Span("api", "root", "api", "API"),
+            Span("worker", "api", "worker", "Worker"),
+            Span("db", "worker", "db", "Database"));
+        var focus = typeof(ServiceDependencyGraph)
+            .GetMethod("ConnectedServices", BindingFlags.NonPublic | BindingFlags.Static)!;
+        var scoped = focus.Invoke(null, [graph, "service:API"])!;
+        Assert.Equal(2, Items(scoped, "Edges").Length);
+        Assert.Equal(["API", "Client", "Worker"], Items(scoped, "Nodes").Select(node => (string)Value(node, "Label")!));
+        Assert.Same(graph, focus.Invoke(null, [graph, null]));
+    }
+
+    [Fact]
     public void StandaloneObservedServiceRemainsVisibleWithoutRegistration()
     {
         var graph = Build(Span("root", null, "external", "External API"));
