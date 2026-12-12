@@ -8,6 +8,16 @@ namespace CloudShell.Abstractions.Tests;
 public sealed class OperationsInventoryTreeTests
 {
     [Fact]
+    public void LongIdentifiersCanWrapBetweenWordsWithoutChangingTheirText()
+    {
+        const string name = "InternationalFulfillmentWarehouseReservationServiceEuropeWest-01";
+        var parts = OperationsInventoryTree.NameParts(name).ToArray();
+        Assert.Equal(["International", "Fulfillment", "Warehouse", "Reservation", "Service", "Europe", "West-01"], parts);
+        Assert.Equal(name, string.Concat(parts));
+        Assert.Single(OperationsInventoryTree.NameParts("SQL Server"));
+    }
+
+    [Fact]
     public async Task InventoryBatchesDirectMembershipAndAsksManagerForInheritedAndConflictingGroups()
     {
         using var lifetime = new CancellationTokenSource();

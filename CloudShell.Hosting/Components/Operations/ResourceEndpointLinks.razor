@@ -1,10 +1,10 @@
 @inject IStringLocalizer<SharedResource> L
 
 <div class="endpoint-links @(Compact ? "compact" : null)">
-    @foreach (var mapping in Mappings.Skip(Start).Take(Limit))
+    @foreach (var mapping in Mappings.Skip(Start).Take(PageSize))
     {
         <div class="endpoint-address">
-            <ShellEndpointAddress Address="@mapping.Address" Compact="@(Compact && !Wrap)"
+            <ShellEndpointAddress Address="@mapping.Address"
                                   PreviewText="@Previews?.GetValueOrDefault(mapping.Address)">
                 <LabelContent>
                     <div class="endpoint-label">
@@ -50,14 +50,7 @@
             <p>@L["No endpoints advertised."]</p>
         }
     }
-    @if (Compact && Count > PreviewSize)
-    {
-        <FluentButton Appearance="Appearance.Stealth" aria-expanded="@(Expanded ? "true" : "false")"
-                      OnClick="@(() => Expanded = !Expanded)">
-            @(Expanded ? L["Show fewer addresses"] : L[Count - PreviewSize == 1 ? "Show 1 more address" : "Show {0} more addresses", Count - PreviewSize])
-        </FluentButton>
-    }
-    @if (!Compact && (ChildContent is not null || Count > PageSize))
+    @if (ChildContent is not null || Count > PageSize)
     {
         <div class="endpoint-footer">
             @ChildContent
@@ -81,9 +74,7 @@
     [Parameter] public bool Compact { get; set; }
     [Parameter] public IReadOnlyList<Resource> Resources { get; set; } = [];
 
-    private const int PreviewSize = 2;
-    private const int PageSize = 3;
-    private bool Expanded;
+    private int PageSize => Compact ? 2 : 3;
     private int Start;
     private string? PreviousId;
     private IReadOnlyList<ResourceEndpointNetworkMapping> Mappings = [];
@@ -92,17 +83,14 @@
     private IEnumerable<ResourceEndpoint> VisibleUnresolved =>
         Unresolved.Skip(Math.Max(0, Start - Mappings.Count)).Take(PageSize - Math.Clamp(Mappings.Count - Start, 0, PageSize));
     private int Count => Mappings.Count + Unresolved.Count;
-    private int Limit => Compact ? (Expanded ? Count : PreviewSize) : PageSize;
 
     protected override void OnParametersSet()
     {
         Mappings = ResourceEndpointDisplay.GetDistinctMappings(Resource);
-        Previews = Compact ? null : ResourceEndpointDisplay.GetAddressPreviews(Mappings);
+        Previews = Wrap ? null : ResourceEndpointDisplay.GetAddressPreviews(Mappings);
         Unresolved = Compact ? [] : Resource.Endpoints
             .Where(endpoint => !Mappings.Any(mapping => Resolves(mapping, endpoint.Name))).ToArray();
-        if (PreviousId != Resource.Id || Count <= PreviewSize)
-            Expanded = false;
-        Start = Compact || PreviousId != Resource.Id ? 0 : Math.Min(Start, Math.Max(0, Count - 1) / PageSize * PageSize);
+        Start = PreviousId != Resource.Id ? 0 : Math.Min(Start, Math.Max(0, Count - 1)) / PageSize * PageSize;
         PreviousId = Resource.Id;
     }
 

@@ -166,6 +166,13 @@
                         {
                             <span class="resource-name numbered"><span>@name[..split]</span><span>@name[split..]</span></span>
                         }
+                        else if (InventoryOnly && name.Length > 16)
+                        {
+                            <span class="resource-name">@foreach (var part in OperationsInventoryTree.NameParts(name))
+                                {
+                                    @part<wbr />
+                                }</span>
+                        }
                         else
                         {
                             <span class="resource-name">@name</span>

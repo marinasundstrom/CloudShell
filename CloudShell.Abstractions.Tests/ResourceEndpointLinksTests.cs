@@ -44,7 +44,7 @@ public sealed class ResourceEndpointLinksTests
         Assert.Contains("Copy endpoint " + queue, html);
         Assert.DoesNotContain("href=\"amqp:", html);
         Assert.Contains("target=\"_blank\"", html);
-        Assert.Equal(compact, html.Contains("endpoint-link-row truncate"));
+        Assert.DoesNotContain("endpoint-link-row truncate", html);
     }
 
     [Theory]
@@ -60,7 +60,7 @@ public sealed class ResourceEndpointLinksTests
         Assert.Contains("Copy endpoint " + address, html);
         Assert.Equal(navigates, html.Contains($"href=\"{address}\""));
         var inventory = await Render(resource, true);
-        Assert.DoesNotContain("Show full address", inventory);
+        Assert.Contains("Show full address", inventory);
         Assert.Contains(address, inventory);
     }
 
@@ -83,6 +83,24 @@ public sealed class ResourceEndpointLinksTests
     }
 
     [Fact]
+    public async Task InventoryDistinguishesRoutesOnDifferentPagesAndPreservesFullTargets()
+    {
+        const string prefix = "https://routes.example.test/api/warehouse/international/fulfillment/";
+        var paths = new[] { "orders", "returns", "shipments" };
+        var resource = CreateResource(paths.Select(path =>
+            ResourceEndpointNetworkMapping.ForEndpoint("app", "http", prefix + path)).ToArray());
+        var html = System.Net.WebUtility.HtmlDecode(await Render(resource, true));
+        foreach (var path in paths.Take(2))
+        {
+            Assert.Contains("https://routes.example.test/…/" + path, html);
+            Assert.Contains($"href=\"{prefix}{path}\"", html);
+            Assert.Contains("Copy endpoint " + prefix + path, html);
+        }
+        Assert.DoesNotContain("shipments", html);
+        Assert.Contains("Next endpoints", html);
+    }
+
+    [Fact]
     public async Task WidgetKeepsAnEntireLongHostVisibleWithoutAPathToggle()
     {
         const string address = "https://international-warehouse-fulfillment.region.example.test:8443";
@@ -98,7 +116,7 @@ public sealed class ResourceEndpointLinksTests
             ResourceEndpointNetworkMapping.ForEndpoint("app", "orders", "https://orders.example.test", ResourceExposureScope.Public),
             ResourceEndpointNetworkMapping.ForEndpoint("app", "events", "amqp://events.example.test", ResourceExposureScope.Private)
         ]);
-        var rows = (await Render(resource, true)).Split("class=\"endpoint-link-row truncate\"").Skip(1).ToArray();
+        var rows = (await Render(resource, true)).Split("class=\"endpoint-link-row").Skip(1).ToArray();
         Assert.Equal(2, rows.Length);
         Assert.Contains("orders", rows[0]);
         Assert.Contains("Public", rows[0]);
@@ -143,13 +161,13 @@ public sealed class ResourceEndpointLinksTests
     }
 
     [Fact]
-    public async Task LargeAddressSetsOfferExpansionInInventoryAndPagingInWidgets()
+    public async Task LargeAddressSetsPageInPairsInInventoryAndThreesInWidgets()
     {
         var addresses = Enumerable.Range(1, 7).Select(i =>
             ResourceEndpointNetworkMapping.ForEndpoint("app", "http", $"https://entry-{i}.example.test")).ToArray();
         var resource = CreateResource(addresses);
         var inventory = await Render(resource, true);
-        Assert.Contains("Show 5 more addresses", inventory);
+        Assert.Contains("Next endpoints", inventory);
         Assert.Contains("entry-2.example.test", inventory);
         Assert.DoesNotContain("entry-3.example.test", inventory);
         var widget = await Render(resource, false);

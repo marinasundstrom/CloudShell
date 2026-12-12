@@ -228,8 +228,7 @@ for its five-database preview, ordered by which databases need attention.
 The resource list, Endpoints widget and configuration views share
 `ShellEndpointAddress`. Its optional `LabelContent` groups an endpoint name,
 exposure and tunnel details above the address beside a single copy button.
-The inventory and Configuration → Overview preview two observed addresses.
-Expand the preview to see the rest. On narrow screens inventory addresses move
+The inventory and Configuration → Overview show two observed addresses per page. On narrow screens inventory addresses move
 below the resource name, and the state and type can wrap independently.
 The dashboard widget pages through three entries at a time, including
 unresolved endpoints after observed addresses. Separate forwarding sources
@@ -237,11 +236,11 @@ remain distinct even when they share an address and target.
 The widget links to Configuration → Endpoints when available. Overview links
 to the full endpoint, exposure and DNS inventories.
 HTTP and HTTPS links open in a separate tab.
-Other protocols stay selectable as text. The list shortens long addresses
-and Configuration wraps them. The dashboard previews long addresses with
+Other protocols stay selectable as text. Configuration wraps full addresses.
+The inventory and dashboard preview long addresses with
 their scheme, host and explicit port. When several destinations would have
-the same preview, the widget includes a distinguishing final path segment
-or shows the full address. This comparison covers all pages of the widget.
+the same preview, both views include a distinguishing final path segment
+or show the full address. This comparison covers all pages for the resource.
 Use **Show full address** to reveal
 the path and query in place. Opening a web link or copying any address
 always uses the complete target. The row confirms a successful copy or

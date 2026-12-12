@@ -159,6 +159,16 @@ h1 { font-size:1.2rem; margin:0; } .scope-label { font-size:.7rem; color:var(--c
     .inventory-only .summary-separator { display:none; }
     .inventory-only .resource-type { max-width:100%; }
 }
+
+@container inventory (max-width: 26rem) {
+    .inventory-only .inventory-endpoint {
+        grid-column:1 / -1;
+        padding-inline-start:var(--tree-anchor-padding);
+    }
+    .inventory-only .resource-label { gap:.35rem; }
+    .inventory-only .resource-row { --tree-indent:1rem; --tree-icon-size:20px; }
+    .inventory-only .resource-row ::deep .resource-kind-icon { width:var(--tree-icon-size); height:var(--tree-icon-size); }
+}
 .inventory-only .resource-row > ::deep fluent-anchor { height:auto; }
 .inventory-only .resource-row > ::deep fluent-anchor::part(control) { height:auto; min-height:48px; }
 

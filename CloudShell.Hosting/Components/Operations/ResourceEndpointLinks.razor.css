@@ -8,7 +8,8 @@
     overflow-wrap:anywhere;
     text-align:start;
 }
-.compact { gap:.25rem; width:fit-content; max-width:100%; }
+.compact { gap:.25rem; width:fit-content; max-width:100%; grid-template-columns:minmax(0, 1fr); }
+.compact ::deep .page-controls { margin-inline-start:0; }
 
 .endpoint-footer {
     display: flex;
@@ -21,4 +22,15 @@
     height: auto;
     white-space: normal;
     text-align: start;
+}
+
+/* A forwarded address can have both a resource link and a URL in the same cell. */
+@media (pointer: coarse), (max-width: 600px) {
+    .endpoint-label ::deep fluent-anchor::part(control),
+    .endpoint-address ::deep .endpoint-label:has(fluent-anchor) + fluent-anchor.inventory-endpoint-link::part(control) {
+        display: flex;
+        align-items: center;
+        justify-content: flex-start;
+        min-height: var(--cloudshell-phone-row-height, 44px);
+    }
 }

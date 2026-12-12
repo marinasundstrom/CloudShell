@@ -7,6 +7,19 @@ public sealed record OperationsInventoryRow(Resource Resource, int Depth, int Ch
 /// <summary>Projects visible resources into a parent/child inventory without exposing hidden parents.</summary>
 public static class OperationsInventoryTree
 {
+    // Suggest breaks in long identifiers without inserting characters into copied names.
+    internal static IEnumerable<string> NameParts(string name)
+    {
+        var start = 0;
+        for (var i = 1; i < name.Length; i++)
+        {
+            if (!char.IsUpper(name[i]) || !char.IsLower(name[i - 1])) continue;
+            yield return name[start..i];
+            start = i;
+        }
+        yield return name[start..];
+    }
+
     internal static int NumberSuffixStart(string name)
     {
         var index = name.Length;
