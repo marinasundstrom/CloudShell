@@ -12,6 +12,7 @@
 @inject ICloudShellAuthorizationService Authorization
 @inject ICloudShellUserSettingsProvider Settings
 @inject NavigationManager Navigation
+@inject IJSRuntime JS
 @inject ShellCatalog Catalog
 @inject ICoreShellBlazorSectionOutletProjectionService Outlets
 @inject IStringLocalizer<SharedResource> L
@@ -20,6 +21,11 @@
 <FluentMenuProvider />
 <CascadingValue Value="Context">
 <div class="operations-workspace @(Comfortable ? "comfortable" : "compact") @(ShowResources ? "show-resources" : null) @(InventoryOnly ? "inventory-only" : null) @(InventoryHidden ? "inventory-hidden" : null)">
+    @if (ShowResources)
+    {
+        <button type="button" class="inventory-backdrop" tabindex="-1" aria-hidden="true"
+                @onclick="HideInventory"></button>
+    }
     <aside id="resource-inventory" class="operations-inventory" aria-label="@L["Resources"]">
         <div class="inventory-heading"><h1>@L["Resources"]</h1><span>@Resources.Count</span>
         @if (InventoryOnly)
@@ -41,9 +47,9 @@
             <FluentAnchor Href="/resources" Appearance="Appearance.Stealth"
                           IconStart="@(new Icons.Regular.Size20.ArrowExpand().WithColor("currentColor"))"
                           Title="@L["Widen resource list"]" aria-label="@L["Widen resource list"]" />
-            <FluentButton Appearance="Appearance.Stealth" IconStart="@(new Icons.Regular.Size20.PanelLeftContract().WithColor("currentColor"))"
+            <FluentButton Id="inventory-close" Appearance="Appearance.Stealth" IconStart="@(new Icons.Regular.Size20.PanelLeftContract().WithColor("currentColor"))"
                           Title="@L["Hide resources"]" aria-label="@L["Hide resources"]"
-                          OnClick="() => { InventoryHidden = true; ShowResources = false; }" />
+                          OnClick="HideInventory" />
         }
         </div>
         @if (UiOptions.Value.ReadOnly)
@@ -201,7 +207,7 @@
             <FluentAnchor Href="/resources/templates" Appearance="Appearance.Stealth">@L["Templates"]</FluentAnchor>
         </div>
     </aside>
-    <section class="operations-main">
+    <section class="operations-main" inert="@ShowResources">
         <header class="operations-heading">
             <div class="operations-identity">
                 @if (Selected is not null)
@@ -234,7 +240,7 @@
                         @if (count > 0) { <span class="tag-count" aria-hidden="true">@count</span> }
                     </FluentButton>
                 }
-                <FluentButton Class="resource-toggle compact-icon-action" Title="@L["Show resources"]" aria-label="@L["Show resources"]" OnClick="() => { InventoryHidden = false; ShowResources = !ShowResources; }" IconStart="@(new Icons.Regular.Size16.PanelLeftExpand().WithColor("currentColor"))" aria-controls="resource-inventory"><span class="action-label">@L["Show resources"]</span></FluentButton>
+                <FluentButton Class="resource-toggle compact-icon-action" Title="@L["Show resources"]" aria-label="@L["Show resources"]" Id="inventory-open" OnClick="ShowInventoryAsync" aria-expanded="@(ShowResources ? "true" : "false")" IconStart="@(new Icons.Regular.Size16.PanelLeftExpand().WithColor("currentColor"))" aria-controls="resource-inventory"><span class="action-label">@L["Show resources"]</span></FluentButton>
                 <FluentButton Class="compact-icon-action" Title="@L["Refresh"]" aria-label="@L["Refresh"]" OnClick="RefreshAsync" Disabled="@Loading" IconStart="@(new Icons.Regular.Size16.ArrowSync())"><span class="action-label">@L["Refresh"]</span></FluentButton>
             </div>
         </header>
@@ -545,10 +551,38 @@
         await RefreshAsync();
     }
 
-    protected override void OnAfterRender(bool firstRender)
+    private string? InventoryFocus;
+
+    private async Task ShowInventoryAsync()
+    {
+        if (await JS.InvokeAsync<bool>("cloudShellNav.isInventoryDrawer"))
+            ShowResources = true;
+        else
+            InventoryHidden = false;
+
+        InventoryFocus = "inventory-close";
+    }
+
+    private void HideInventory()
+    {
+        if (ShowResources)
+            ShowResources = false;
+        else
+            InventoryHidden = true;
+
+        InventoryFocus = "inventory-open";
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         // Prerendering must reach quiescence before periodic inventory refreshes begin.
         if (firstRender) Polling = PollAsync();
+        if (InventoryFocus is { } target)
+        {
+            InventoryFocus = null;
+            try { await JS.InvokeVoidAsync("cloudShellFocus.focusById", target); }
+            catch (JSDisconnectedException) { }
+        }
     }
 
     private void ReadLocation()
@@ -569,6 +603,7 @@
         PendingAction = null;
         ActionMessage = null;
         ShowResources = false;
+        InventoryFocus = null;
         StateHasChanged();
     });
 

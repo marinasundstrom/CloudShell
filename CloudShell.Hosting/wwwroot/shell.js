@@ -11,6 +11,15 @@
         compactViewportQuery.addEventListener("change", syncDrawerAccessibility);
     }
 
+    // A mobile inventory overlays only the resource workspace. Keep shell
+    // navigation and provider dialogs available outside that workspace.
+    var inventoryViewport = window.matchMedia("(max-width: 760px)");
+    inventoryViewport.addEventListener("change", function () {
+        if (!inventoryViewport.matches) {
+            document.querySelector(".inventory-backdrop")?.click();
+        }
+    });
+
     var viewportObserver;
     function notifyViewportChanged() {
         if (viewportObserver) {
@@ -19,6 +28,9 @@
     }
 
     window.cloudShellNav = {
+        isInventoryDrawer: function () {
+            return inventoryViewport.matches;
+        },
         observeViewport: function (observer) {
             viewportObserver = observer;
             if (compactViewportQuery) {
@@ -347,6 +359,10 @@
         trapDrawerFocus(event);
 
         if (event.key === "Escape") {
+            var inventory = event.target.closest("#resource-inventory");
+            if (inventory && !inventory.querySelector('fluent-select[open], [aria-haspopup="true"][aria-expanded="true"]')) {
+                inventory.parentElement.querySelector(".inventory-backdrop")?.click();
+            }
             closeOpenFluentMenus(null);
         }
     }, true);

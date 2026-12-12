@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- The mobile resource drawer gives names more room, shields the underlying pane from taps, and closes on Escape or a tap outside. It keeps filters and the desktop sidebar preference.
+
 - Resource tabs switch to a menu when they no longer fit on one row. The Dashboard shortcut stays beside the menu, and custom panes show their icons in both layouts.
 
 - Resource headers keep short names and commands on one row and show the tag count on narrow screens. The tags panel limits its width on large displays and respects read-only workspaces.

@@ -403,8 +403,14 @@ Long names wrap and can move the action group onto a second row. When the
 header has at most 54rem of usable width, tags, inventory visibility and
 refresh use icons with accessible names and hints. The tag count replaces
 inline pills, which remain available in the [tags panel](resource-metadata.md).
-The inventory drawer still uses the 760px viewport breakpoint. Density is
-controlled in Quick settings.
+Density is controlled in Quick settings.
+
+At viewport widths up to 760px, Show resources opens a drawer and disables
+interaction with the resource pane behind it. Tap the shaded area, choose
+Hide resources, or press Escape to return focus to Show resources. An open
+grouping dropdown handles Escape first. Selecting a resource closes the drawer
+after navigation succeeds and keeps the inventory filters. Returning to a
+wider window restores the previous desktop sidebar visibility.
 
 ### Large-screen panel layout
 
