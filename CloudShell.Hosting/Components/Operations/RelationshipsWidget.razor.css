@@ -1,5 +1,5 @@
 .graph-caption { font-size: .75rem; color: var(--cloudshell-text-muted); }
-.relationship-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .5rem; }
+.relationship-footer { container: relationship-footer / inline-size; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .5rem; }
 
 .relationship-pairs {
     container: relationships / inline-size;
@@ -66,4 +66,9 @@
 
 @media (pointer: coarse) {
     .relationship-end ::deep fluent-anchor::part(control) { display: flex; min-height: 44px; justify-content: flex-start; }
+}
+
+@container relationship-footer (max-width: 21rem) {
+    .relationship-footer:has(.page-controls) .graph-link-label { display: none; }
+    .relationship-footer ::deep fluent-anchor::part(control) { min-width: 44px; }
 }

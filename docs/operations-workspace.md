@@ -146,7 +146,9 @@ falling back to the resource kind when no display name is available.
 Needs attention uses the inventory's alert rules and its bounded recent event
 history. It includes active operation failures, unhealthy resources, passing
 checks on non-running resources, and degraded or unknown lifecycle states.
-The failure title links to Activity. The resource name opens its dashboard.
+The resource name opens its dashboard. The shared resource list keeps the
+lifecycle state alongside the name and puts health and failure details on a
+separate line. The failure title opens Activity.
 Health and lifecycle are separate, so a running resource can be unhealthy.
 Needs attention and resource status use `ResourceHealthLink` to open the
 resource Health pane when available. They name a single failing check and
@@ -154,7 +156,7 @@ summarize multiple failures by count. Probe URLs and response details stay
 out of the link. A normal status links the check count to the same pane.
 Resources without lifecycle state have no placeholder state.
 
-Errors precede warnings. The widget shows six resources per page in a bounded,
+Errors precede warnings. The widget shows four resources per page in a bounded,
 keyboard-scrollable list. It reports loading or unavailable data before
 showing an empty result. If recent events are unavailable, known health and
 lifecycle issues remain visible.
@@ -315,7 +317,8 @@ relationships at a time, grouped by target and kind within each page. The
 pager counts relationships, including distinct kinds between the same two
 resources. Each group links its sources to one target with a labeled arrow
 that points down in narrow widgets. Isolated resources remain available in
-the full graph. A resource dashboard
+the full graph. In narrow widgets with paging, the graph icon opens the full
+graph alongside the page controls. A resource dashboard
 pages through direct relationships in groups of three, keeping the selected
 resource on every page. The pager counts related resources only. Use the
 telemetry service map for observed traffic.

@@ -20,8 +20,12 @@
             {
                 <span class="resource-link-state">
                     <ResourceStateIndicator State="@resource.State" ProgressLabel="@progress" />
-                    @(progress ?? resource.State?.ToString())
+                    @(progress ?? GetStateLabel?.Invoke(resource) ?? resource.State?.ToString())
                 </span>
+            }
+            @if (Details is not null)
+            {
+                <div class="resource-link-details">@Details(resource)</div>
             }
         </li>
     }
@@ -40,5 +44,7 @@
     [Parameter] public IEnumerable<string> UnavailableLabels { get; set; } = [];
     [Parameter] public Func<Resource, string?>? GetSummary { get; set; }
     [Parameter] public Func<Resource, string?>? GetIconName { get; set; }
+    [Parameter] public RenderFragment<Resource>? Details { get; set; }
+    [Parameter] public Func<Resource, string?>? GetStateLabel { get; set; }
     [Parameter] public Func<Resource, string?>? GetProgressLabel { get; set; }
 }

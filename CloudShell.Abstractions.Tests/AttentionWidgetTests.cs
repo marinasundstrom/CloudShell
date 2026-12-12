@@ -24,7 +24,8 @@ public sealed class AttentionWidgetTests
         Assert.Contains("Health: Unhealthy", html);
         Assert.Contains("State: Running", html);
         Assert.Contains("href=\"/resources/worker\"", html);
-        Assert.Contains("resource-list-item", html);
+        Assert.Contains("resource-links", html);
+        Assert.Contains("resource-link-details", html);
     }
 
     [Theory]
@@ -128,7 +129,8 @@ public sealed class AttentionWidgetTests
         var html = await RenderAsync(context);
         Assert.Contains("href=\"/resources/api\"", html);
         Assert.Contains("Next page", html);
-        Assert.DoesNotContain("href=\"/resources/worker-6\"", html);
+        Assert.Contains("href=\"/resources/worker-3\"", html);
+        Assert.DoesNotContain("href=\"/resources/worker-4\"", html);
     }
 
     private static Resource Create(string id, ResourceState? state) => new(id, id, "Application", "Test", "local", state,

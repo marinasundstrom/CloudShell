@@ -1,30 +1,18 @@
-.attention-list { container: attention / inline-size; max-height: 32rem; overflow: auto; }
-.attention-list:has(+ .page-controls) { margin-block-end: .55rem; }
+.attention-list { max-height: 32rem; overflow: auto; }
 .attention-list:focus-visible { outline: 2px solid var(--cloudshell-focus-ring); outline-offset: 2px; }
-.attention-status { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; font-size: .8rem; }
-.attention-lifecycle { display: inline-flex; align-items: center; gap: .35rem; color: var(--cloudshell-text-muted); }
+.attention-list ::deep .resource-links { margin: 0; }
+.attention-status { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .65rem; }
 .attention-mismatch { color: var(--cloudshell-warning-text); }
-
-.attention-list ::deep .attention-resource-link {
-    min-width: 0;
-    max-width: 100%;
-    height: auto;
-}
-
-.attention-list ::deep .attention-resource-link::part(control) {
-    display: block;
+.attention-status ::deep fluent-anchor { min-width: 0; max-width: 100%; height: auto; }
+.attention-status ::deep fluent-anchor::part(control) {
+    display: flex;
+    align-items: center;
     text-align: start;
     height: auto;
+    font-size: inherit;
     white-space: normal;
     overflow-wrap: anywhere;
 }
-
-@container attention (min-width: 30rem) {
-    .attention-list ::deep .resource-list-item-content {
-        grid-template-columns: minmax(0, 1fr) fit-content(55%);
-        align-items: center;
-        gap: .65rem;
-    }
-
-    .attention-status { justify-content: flex-end; }
+@media (pointer: coarse) {
+    .attention-status ::deep fluent-anchor::part(control) { min-height: 44px; }
 }

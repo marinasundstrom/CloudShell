@@ -103,7 +103,11 @@ Use `ResourceLinkList` for a short set of related resources. Supply visible
 resources in display order, with a unique ID per row. The list wraps long
 names and shows lifecycle state when available. `GetSummary` can add a
 resource type, `GetIconName` selects a provider icon, and `GetProgressLabel`
-can describe an action in progress. If a visible resource references a
+can describe an action in progress. Use `GetStateLabel` to localize the
+observed state. An active progress label takes precedence. The optional
+`Details` fragment receives the row resource and can add related actions
+below the name and state. Keep links to diagnostics in this fragment so
+they are separate from the dashboard link. If a visible resource references a
 dependency the user cannot open, pass its already visible label through
 `UnavailableLabels`. These entries follow the links as plain text, without
 an icon or lifecycle state. Include them in the page and filter counts.

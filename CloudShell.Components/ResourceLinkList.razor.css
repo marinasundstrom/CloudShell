@@ -36,6 +36,9 @@ li + li { border-block-start: 1px solid var(--cloudshell-divider); }
 .resource-link-name small { display: block; font-size: .78rem; color: var(--cloudshell-text-muted); }
 .resource-link-name ::deep fluent-anchor { min-width: 0; max-width: 100%; height: auto; }
 .resource-link-name ::deep fluent-anchor::part(control) {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
     white-space: normal;
     height: auto;
     text-align: start;
@@ -62,3 +65,11 @@ li + li { border-block-start: 1px solid var(--cloudshell-divider); }
     .resource-link-name ::deep fluent-anchor::part(control) { min-height: 44px; }
     li { padding-block: .2rem; }
 }
+
+.resource-link-details {
+    flex: 1 1 100%;
+    min-width: 0;
+    font-size: .8rem;
+    overflow-wrap: anywhere;
+}
+.resource-link-details:empty { display: none; }

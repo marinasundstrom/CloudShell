@@ -15,24 +15,26 @@ else if (Context.FailureHistoryUnavailable)
 }
 @if (Items.Length > 0)
 {
-    <div @key="Start" class="generated-list attention-list" role="region" tabindex="0" aria-label="@L["Resources needing attention"]">
-        @foreach (var item in Items.Skip(Start).Take(PageSize))
-        {
-            var resource = item.Resource;
-            var mismatch = ResourceLifecycleDisplay.HasStateHealthIncongruity(resource, item.Health);
-            var progress = Context.GetLifecycleProgressLabel(resource);
-            <ResourceListItem Resource="resource" @key="resource.Id">
-                <TitleContent>
-                    <FluentAnchor Appearance="Appearance.Hypertext" Class="attention-resource-link" Href="@Context.DashboardHref(resource.Id)">@Context.GetLabel(resource)</FluentAnchor>
-                </TitleContent>
-                <MetadataContent>
+    <div @key="Start" class="attention-list" role="region" tabindex="0" aria-label="@L["Resources needing attention"]">
+        <ResourceLinkList AriaLabel="@L["Resources needing attention"].Value" Items="@Items.Skip(Start).Take(PageSize)"
+                          GetLabel="Context.GetLabel" GetHref="@(r => Context.DashboardHref(r.Id))"
+                          GetIconName="@(r => ResourceTypeDisplay.Resolve(r, Catalog)?.Icon)"
+                          GetStateLabel="@(r => L[r.State.ToString()!].Value)" GetProgressLabel="Context.GetLifecycleProgressLabel">
+            <Details Context="resource">
+                @{
+                    var health = Context.Health.GetValueOrDefault(resource.Id);
+                    var failure = Context.Failures.GetValueOrDefault(resource.Id);
+                    var mismatch = ResourceLifecycleDisplay.HasStateHealthIncongruity(resource, health);
+                }
+                @if (failure is not null || health?.Status == ResourceHealthStatus.Unhealthy || mismatch)
+                {
                     <div class="attention-status">
-                        @if (item.Failure is not null)
+                        @if (failure is not null)
                         {
-                            <FluentAnchor Appearance="Appearance.Hypertext" Class="attention-resource-link"
-                                          Href="@OperationsNavigation.Pane(resource.Id, "activity")">@ResourceFailureSignalDisplay.GetTitle(item.Failure, L)</FluentAnchor>
+                            <FluentAnchor Appearance="Appearance.Hypertext"
+                                          Href="@OperationsNavigation.Pane(resource.Id, "activity")">@ResourceFailureSignalDisplay.GetTitle(failure, L)</FluentAnchor>
                         }
-                        @if (item.Health?.Status == ResourceHealthStatus.Unhealthy)
+                        @if (health?.Status == ResourceHealthStatus.Unhealthy)
                         {
                             <HealthPill Status="ResourceHealthStatus.Unhealthy" Label="@L["Unhealthy"].Value" Title="@L["Health: Unhealthy"].Value" />
                         }
@@ -40,18 +42,14 @@ else if (Context.FailureHistoryUnavailable)
                         {
                             <span class="attention-mismatch">@L["Health checks still passing"]</span>
                         }
-                        @if (item.Health?.Status == ResourceHealthStatus.Unhealthy || mismatch)
+                        @if (health?.Status == ResourceHealthStatus.Unhealthy || mismatch)
                         {
-                            <ResourceHealthLink Resource="resource" Summary="item.Health" ResourceType="@ResourceTypeDisplay.Resolve(resource, Catalog)" />
-                        }
-                        @if (resource.State is not null)
-                        {
-                            <span class="attention-lifecycle"><ResourceStateIndicator State="resource.State" ProgressLabel="@progress" />@(progress ?? L[resource.State.ToString()!].Value)</span>
+                            <ResourceHealthLink Resource="resource" Summary="health" ResourceType="@ResourceTypeDisplay.Resolve(resource, Catalog)" />
                         }
                     </div>
-                </MetadataContent>
-            </ResourceListItem>
-        }
+                }
+            </Details>
+        </ResourceLinkList>
     </div>
     @if (Items.Length > PageSize)
     {
@@ -67,9 +65,9 @@ else if (!Context.IsLoading && Context.Error is null && !Context.FailureHistoryU
 @code {
     [CascadingParameter] public OperationsWorkspaceContext Context { get; set; } = default!;
 
-    private const int PageSize = 6;
+    private const int PageSize = 4;
     private int Start;
-    private AttentionItem[] Items = [];
+    private Resource[] Items = [];
     private sealed record AttentionItem(Resource Resource, ResourceHealthSummary? Health, ResourceFailureSignal? Failure);
 
     protected override void OnParametersSet()
@@ -78,6 +76,7 @@ else if (!Context.IsLoading && Context.Error is null && !Context.FailureHistoryU
             .Select(r => new AttentionItem(r, Context.Health.GetValueOrDefault(r.Id), Context.Failures.GetValueOrDefault(r.Id)))
             .Where(item => ResourceAttentionSignalResolver.Resolve(item.Resource, item.Health, item.Failure, L) is not null)
             .OrderByDescending(item => item.Failure?.Severity == ResourceSignalSeverity.Error || item.Health?.Status == ResourceHealthStatus.Unhealthy)
+            .Select(item => item.Resource)
             .ToArray();
         Move(0);
     }
