@@ -9,15 +9,18 @@
 else
 {
     <div class="endpoint-link-row @(Compact && !Failed ? "truncate" : null)">
-        @if (EndpointLink.CanLink(Address))
-        {
-            <FluentAnchor Class="inventory-endpoint-link" Appearance="Appearance.Hypertext"
-                          Href="@Address" Target="_blank" Rel="noopener noreferrer" Title="@Address">@DisplayText</FluentAnchor>
-        }
-        else
-        {
-            <span class="endpoint-text" title="@Address">@DisplayText</span>
-        }
+        <div class="endpoint-value">
+            @LabelContent
+            @if (EndpointLink.CanLink(Address))
+            {
+                <FluentAnchor Class="inventory-endpoint-link" Appearance="Appearance.Hypertext"
+                              Href="@Address" Target="_blank" Rel="noopener noreferrer" Title="@Address">@DisplayText</FluentAnchor>
+            }
+            else
+            {
+                <span class="endpoint-text" title="@Address">@DisplayText</span>
+            }
+        </div>
         <FluentButton Appearance="Appearance.Stealth"
                       IconStart="@(Copied ? new Icons.Regular.Size16.Checkmark().WithColor("currentColor") : new Icons.Regular.Size16.Copy().WithColor("currentColor"))"
                       Title="@(Copied ? L["Endpoint copied."] : L["Copy endpoint"])"
@@ -29,6 +32,7 @@ else
 @code {
     [Parameter, EditorRequired] public string? Address { get; set; }
     [Parameter] public string? Text { get; set; }
+    [Parameter] public RenderFragment? LabelContent { get; set; }
     [Parameter] public bool Compact { get; set; }
 
     private string? DisplayText => Failed || string.IsNullOrWhiteSpace(Text) ? Address : Text;

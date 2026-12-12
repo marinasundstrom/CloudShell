@@ -151,9 +151,11 @@
                             <span class="resource-summary">
                                 @if (resource.State is not null || progressLabel is not null)
                                 {
-                                    <ResourceStateIndicator State="resource.State" ProgressLabel="@progressLabel" />
-                                    <span aria-hidden="true">@(progressLabel ?? resource.State?.ToString())</span>
-                                    <span aria-hidden="true">·</span>
+                                    <span class="summary-state">
+                                        <ResourceStateIndicator State="resource.State" ProgressLabel="@progressLabel" />
+                                        <span aria-hidden="true">@(progressLabel ?? resource.State?.ToString())</span>
+                                    </span>
+                                    <span class="summary-separator" aria-hidden="true">·</span>
                                 }
                                 <span class="resource-type">@ResourceTypeLabel(resource)</span>
                             </span>

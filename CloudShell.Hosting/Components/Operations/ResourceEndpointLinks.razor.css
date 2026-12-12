@@ -1,4 +1,11 @@
 .endpoint-links { display:grid; gap:.75rem; min-width:0; width:100%; }
 .endpoint-address { min-width:0; }
-.endpoint-label { overflow-wrap:anywhere; color:var(--cloudshell-text-muted); font-size:.8rem; }
-.compact { gap:.25rem; }
+.endpoint-label { max-width:100%; overflow-wrap:anywhere; color:var(--cloudshell-text-muted); font-size:.8rem; }
+.endpoint-label ::deep fluent-anchor { max-width:100%; height:auto; }
+.endpoint-label ::deep fluent-anchor::part(control) {
+    height:auto;
+    white-space:normal;
+    overflow-wrap:anywhere;
+    text-align:start;
+}
+.compact { gap:.25rem; width:fit-content; max-width:100%; }

@@ -48,6 +48,24 @@ public sealed class ResourceEndpointLinksTests
     }
 
     [Fact]
+    public async Task CompactRowsKeepEachMappingLabelWithItsOwnAddressAndCopyAction()
+    {
+        var resource = CreateResource([
+            ResourceEndpointNetworkMapping.ForEndpoint("app", "orders", "https://orders.example.test", ResourceExposureScope.Public),
+            ResourceEndpointNetworkMapping.ForEndpoint("app", "events", "amqp://events.example.test", ResourceExposureScope.Private)
+        ]);
+        var rows = (await Render(resource, true)).Split("class=\"endpoint-link-row truncate\"").Skip(1).ToArray();
+        Assert.Equal(2, rows.Length);
+        Assert.Contains("orders", rows[0]);
+        Assert.Contains("Public", rows[0]);
+        Assert.Contains("Copy endpoint https://orders.example.test", rows[0]);
+        Assert.DoesNotContain("Private", rows[0]);
+        Assert.Contains("events", rows[1]);
+        Assert.Contains("Private", rows[1]);
+        Assert.Contains("Copy endpoint amqp://events.example.test", rows[1]);
+    }
+
+    [Fact]
     public async Task WithdrawnTunnelIsNotDisplayedAndUnsafeSchemesAreNotLinks()
     {
         var mapping = ResourceEndpointNetworkMapping.ForEndpoint("app", "http", "javascript:alert(1)");

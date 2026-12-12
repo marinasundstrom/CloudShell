@@ -6,13 +6,21 @@
     overflow-wrap: anywhere;
 }
 
-.endpoint-link-row ::deep fluent-anchor,
+.endpoint-value {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+}
+
+.endpoint-value > ::deep fluent-anchor.inventory-endpoint-link,
 .endpoint-text {
+    max-width: 100%;
     min-width: 0;
     height: auto;
 }
 
-.endpoint-link-row ::deep fluent-anchor::part(control) {
+.endpoint-value ::deep fluent-anchor.inventory-endpoint-link::part(control) {
     display: block;
     height: auto;
     padding: 0;
@@ -22,7 +30,8 @@
     line-height: 1.4;
 }
 
-.truncate ::deep fluent-anchor::part(control),
+.truncate .endpoint-value { flex-grow:1; }
+.truncate ::deep fluent-anchor.inventory-endpoint-link::part(control),
 .truncate .endpoint-text {
     overflow: hidden;
     text-overflow: ellipsis;
