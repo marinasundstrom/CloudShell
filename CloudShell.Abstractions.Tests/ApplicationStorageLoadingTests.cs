@@ -1,4 +1,7 @@
 using System.Reflection;
+using CloudShell.Abstractions.Authorization;
+using CloudShell.Hosting.Components.Pages.Resources;
+using CoreShell;
 using CloudShell.Abstractions.Observability;
 using CloudShell.Abstractions.Usage;
 using CloudShell.Components;
@@ -139,6 +142,60 @@ public sealed class ApplicationStorageLoadingTests
         }, () => Task.FromResult<Resource?>(App()), state);
     }
 
+    [Fact]
+    public async Task OwnedVolumesSeparateMountsFromDependenciesAndPageUsageReads()
+    {
+        var reads = new List<string>();
+        var state = new Capture
+        {
+            Children = Enumerable.Range(1, 7).Select(i => App() with
+            {
+                Id = $"disk-{i}", Name = $"Disk {i}", ParentResourceId = "app", TypeId = "cloudshell.volume"
+            }).ToArray(),
+            Resources = [App() with { Id = "worker", Name = "Worker", DependsOn = ["disk-1", "disk-2"] }],
+            Monitoring = id => { reads.Add(id); return Task.FromResult<ResourceMonitoringSnapshot?>(null); },
+            Catalog = ResourceOrchestrationCatalogSnapshot.Empty with
+            {
+                Workloads = new Dictionary<string, ResourceWorkloadConfiguration>
+                {
+                    ["worker"] = new(ResourceWorkloadKind.ContainerImage, "worker",
+                        VolumeMounts: [new ResourceVolumeMount("disk-1", "/archive", true)])
+                }
+            }
+        };
+        await Render(async (renderer, _) =>
+        {
+            var rendered = await renderer.RenderComponentAsync<StorageVolumes>(Parameters());
+            var html = rendered.ToHtmlString();
+            Assert.Contains("7 total", html);
+            Assert.Contains("1 with mounts", html);
+            Assert.Contains("1 dependency only", html);
+            Assert.Contains("5 unused", html);
+            Assert.Contains("/archive", html);
+            Assert.Contains("Worker", html);
+            Assert.Contains("Next volumes", html);
+            Assert.DoesNotContain("Configure", html);
+            Assert.DoesNotContain("Add volume", html);
+            Assert.Equal(5, reads.Count);
+        }, () => Task.FromResult<Resource?>(App()), state);
+    }
+
+    [Fact]
+    public async Task VolumeInventoryShowsProgressThenLocalFailureWithoutDiagnostics()
+    {
+        var pending = new TaskCompletionSource<Resource?>();
+        await Render(async (renderer, _) =>
+        {
+            var rendered = renderer.BeginRenderingComponent<StorageVolumes>(Parameters());
+            Assert.Contains("Loading volumes", rendered.ToHtmlString());
+            Assert.DoesNotContain("Storage unavailable", rendered.ToHtmlString());
+            pending.SetException(new Exception("private diagnostics"));
+            await rendered.QuiescenceTask;
+            Assert.Contains("Retry", rendered.ToHtmlString());
+            Assert.DoesNotContain("private diagnostics", rendered.ToHtmlString());
+        }, () => pending.Task);
+    }
+
     private static Resource App() => new("app", "App", "Container app", "test", "local", ResourceState.Running,
         [], "1", DateTimeOffset.UtcNow, [], TypeId: "application.container-app");
     private static object? Property(object component, string name) => typeof(ApplicationStorage).GetProperty(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(component);
@@ -153,6 +210,8 @@ public sealed class ApplicationStorageLoadingTests
         services.AddLogging(); services.AddLocalization(); services.AddFluentUIComponents();
         services.AddSingleton<IJSRuntime, NoJs>();
         services.AddSingleton(capture);
+        services.AddSingleton(Create<ICloudShellAuthorizationService>(capture));
+        services.AddSingleton(Create<ICoreShellRouteService>(capture));
         services.AddSingleton(Create<IResourceManager>(capture));
         services.AddSingleton(Create<IResourceMonitoringManager>(capture));
         services.AddSingleton(Create<IUsageManager>(capture));
@@ -174,6 +233,8 @@ public sealed class ApplicationStorageLoadingTests
         public ResourceOrchestrationCatalogSnapshot Catalog = ResourceOrchestrationCatalogSnapshot.Empty;
         public Func<string, Task<ResourceMonitoringSnapshot?>> Monitoring = null!;
         public Func<Task<Resource?>> Lookup = null!;
+        public IReadOnlyList<Resource> Children = [];
+        public IReadOnlyList<Resource> Resources = [];
         public bool Fail;
     }
     public sealed class CapturedUsage : VolumeUsagePreview
@@ -210,7 +271,12 @@ public sealed class ApplicationStorageLoadingTests
                 : Task.FromResult(Capture.Catalog),
             "GetResourceMonitoringAsync" => Capture.Monitoring((string)args![0]!),
             "ListUsageSamplesAsync" => Task.FromResult<IReadOnlyList<UsageSample>>([]),
-            "ListResourcesAsync" => Task.FromResult<IReadOnlyList<Resource>>([]),
+            "ListResourcesAsync" => Task.FromResult(Capture.Resources),
+            "ListResourceChildrenAsync" => Task.FromResult(Capture.Children),
+            "GetResourceGroupForResourceAsync" => Task.FromResult<ResourceGroup?>(null),
+            "ListResourceGroupsAsync" => Task.FromResult<IReadOnlyList<ResourceGroup>>([]),
+            "HasPermission" or "CanAccessResource" => false,
+            "ResolveTargetAsync" => Task.FromResult(new CoreShellResolvedTarget((CoreShellTarget)args![0]!, "#")),
             _ => throw new NotSupportedException(method?.Name)
         };
     }

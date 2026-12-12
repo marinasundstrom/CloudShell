@@ -4,19 +4,33 @@
 @inject IStringLocalizer<SharedResource> L
 @using System.Globalization
 
-@if (Storage is null)
-{
-    <EmptyState Title="Storage unavailable"
-                Message="The storage resource may have been removed or is no longer visible." />
+@using CloudShell.Hosting.Components.Layout
+@implements IDisposable
+
+@{
+    var matches = FilterVolumes();
+    var start = Math.Min(Page, Math.Max(0, matches.Count - 1) / PageSize) * PageSize;
 }
-else
-{
-    <section class="blade-section">
-        <div class="blade-section-header">
-            <div>
-                <h3>Volumes</h3>
-                <p>Manage volumes owned by this Storage resource.</p>
-            </div>
+<ResourcePanel Title="Volumes" Description="@Summary(matches.Count)" IsRefreshing="@(IsLoading && Storage is not null)">
+    <Actions>
+        @if (LoadFailed)
+        {
+            <FluentButton IconStart="@(new Icons.Regular.Size20.ArrowSync())" OnClick="RefreshAsync">Retry</FluentButton>
+        }
+        @if (Storage is not null)
+        {
+            @if (Volumes.Count > 1 || HasFilters)
+            {
+                <ResourceInventoryFilters @bind-Search="Search" @bind-Filter="UseFilter"
+                                          SearchLabel="Filter volumes or consumers" Placeholder="Filter volumes"
+                                          FilterLabel="Volume use" AllLabel="All volumes" Options="@Volumes.Select(row => row.Use)" />
+            }
+            @if (matches.Count > PageSize)
+            {
+                <ResourcePager Start="start" Count="matches.Count" PageSize="PageSize"
+                               PreviousLabel="Previous volumes" NextLabel="Next volumes"
+                               OnMove="@(direction => Page = start / PageSize + direction)" />
+            }
             <ResourcePermissionBoundary Resource="Storage"
                                         ResourceGroupId="@StorageGroup?.Id"
                                         Permission="@CloudShellPermissions.Resources.Manage"
@@ -28,51 +42,127 @@ else
                     Add volume
                 </FluentAnchor>
             </ResourcePermissionBoundary>
-        </div>
-        @if (Volumes.Count == 0)
+        }
+    </Actions>
+    <ChildContent>
+        @if (LoadFailed)
         {
-            <EmptyState Title="No volumes"
-                        Message="No volumes are owned by this Storage resource." />
+            <p role="alert">Unable to load volumes. @(Storage is not null ? "Showing the last available volumes." : null)</p>
+        }
+        @if (Storage is null)
+        {
+            @if (IsLoading)
+            {
+                <PanelLoadingIndicator Label="Loading volumes…" />
+            }
+            else if (!LoadFailed)
+            {
+                <EmptyState Title="Storage unavailable" Message="The storage resource may have been removed or is no longer visible." />
+            }
+        }
+        else if (Volumes.Count == 0 && !HasFilters)
+        {
+            <EmptyState Title="No volumes" Message="This storage resource has no volumes." />
+        }
+        else if (matches.Count == 0)
+        {
+            <EmptyState Title="No matching volumes">
+                <FluentButton OnClick="ClearFilters">Clear filters</FluentButton>
+            </EmptyState>
         }
         else
         {
-            <ProcedureMessage Compact="true">
-                This Storage resource cannot be deleted while it owns volumes.
-            </ProcedureMessage>
-            <div class="generated-list">
-                @foreach (var volume in Volumes)
-                {
-                    <ResourceListItem Resource="volume.Volume"
-                                      Summary="@GetVolumeSummary(volume)"
-                                      Metadata="@GetVolumeMetadata(volume)">
-                        <TitleContent>
-                            <FluentAnchor Class="resource-link" Appearance="Appearance.Hypertext" Href="@BuildResourceRoute(volume.Volume.Id)">
-                                @ResourceDisplayLabels.GetQualifiedLabel(volume.Volume)
-                            </FluentAnchor>
-                        </TitleContent>
-                        <ChildContent>
-                            <VolumeUsagePreview ResourceId="@volume.Volume.Id" />
-                            <ResourcePermissionBoundary Resource="volume.Volume"
-                                                        ResourceGroupsByResourceId="ResourceGroupsByResourceId"
-                                                        Permission="@CloudShellPermissions.Resources.Manage"
-                                                        RequireWritableResourceManager="true">
-                                <span class="inline-actions">
-                                    <FluentAnchor Appearance="Appearance.Neutral"
-                                                  IconStart="@(new Icons.Regular.Size20.Settings())"
-                                                  Href="@BuildManageResourceRoute(volume.Volume.Id)">
-                                        Configure
-                                    </FluentAnchor>
-                                </span>
-                            </ResourcePermissionBoundary>
-                        </ChildContent>
-                    </ResourceListItem>
-                }
-            </div>
+            <ResourceTable StackOnNarrow="true" AriaLabel="Storage volumes">
+                <colgroup>
+                    <col style="width: 25%" />
+                    <col style="width: 27%" />
+                    <col />
+                    <col style="width: 10rem" />
+                </colgroup>
+                <thead>
+                    <tr>
+                        <th scope="col">Volume</th>
+                        <th scope="col" class="text-cell">Usage</th>
+                        <th scope="col" class="text-cell">Consumers</th>
+                        <th scope="col">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in matches.Skip(start).Take(PageSize))
+                    {
+                        var volume = row.Volume;
+                        <tr @key="volume.Id">
+                            <ResourceTableCell Label="Volume">
+                                <FluentAnchor Appearance="Appearance.Hypertext" Href="@BuildResourceRoute(volume.Id)">
+                                    @ResourceDisplayLabels.GetQualifiedLabel(volume)
+                                </FluentAnchor>
+                                <span>@GetVolumeSubPath(volume)</span>
+                                @if (FormatMaxSize(volume) is { } limit)
+                                {
+                                    <span>Configured limit @limit</span>
+                                }
+                            </ResourceTableCell>
+                            <ResourceTableCell Label="Usage" class="text-cell">
+                                <VolumeUsagePreview ResourceId="@volume.Id" />
+                            </ResourceTableCell>
+                            <ResourceTableCell Label="Consumers" class="text-cell">
+                                @if (row.Consumers.Count == 0)
+                                {
+                                    <span>Unused</span>
+                                }
+                                else
+                                {
+                                    @ConsumerDetails(row.Consumers[0])
+                                    @if (row.Consumers.Count > 1)
+                                    {
+                                        <details>
+                                            <summary>@(row.Consumers.Count - 1) more</summary>
+                                            @foreach (var consumer in row.Consumers.Skip(1))
+                                            {
+                                                @ConsumerDetails(consumer)
+                                            }
+                                        </details>
+                                    }
+                                }
+                            </ResourceTableCell>
+                            <ResourceTableCell Label="Actions">
+                                <ResourcePermissionBoundary Resource="volume" ResourceGroupsByResourceId="ResourceGroupsByResourceId"
+                                                            Permission="@CloudShellPermissions.Resources.Manage" RequireWritableResourceManager="true">
+                                    <FluentAnchor Appearance="Appearance.Neutral" IconStart="@(new Icons.Regular.Size20.Settings())"
+                                                  Href="@BuildManageResourceRoute(volume.Id)">Configure</FluentAnchor>
+                                </ResourcePermissionBoundary>
+                            </ResourceTableCell>
+                        </tr>
+                    }
+                </tbody>
+            </ResourceTable>
+            <small>Remove all volumes before deleting this storage resource.</small>
         }
-    </section>
-}
+    </ChildContent>
+</ResourcePanel>
 
 @code {
+    private RenderFragment ConsumerDetails(StorageVolumeConsumerView consumer) => @<div>
+        <FluentAnchor Appearance="Appearance.Hypertext" Href="@BuildResourceRoute(consumer.Resource.Id)">
+            @ResourceDisplayLabels.GetQualifiedLabel(consumer.Resource)
+        </FluentAnchor>
+        @if (consumer.Mounts.Count == 0)
+        {
+            <span>Dependency only</span>
+        }
+        else
+        {
+            @foreach (var mount in consumer.Mounts)
+            {
+                <span>@ResourceVolumeMountDisplay.GetMountSummary(mount, Localize)</span>
+            }
+            @if (ResourceVolumeMountDisplay.GetMaterializationSummary(consumer.Resource, Localize) is { } status)
+            {
+                <span>Workload mounts · @status</span>
+            }
+        }
+    </div>;
+
     [Parameter]
     public string? ResourceId { get; set; }
 
@@ -82,38 +172,106 @@ else
         ResourceManagerUiAccess.EmptyGroupLookup;
     private IReadOnlyList<StorageVolumeView> Volumes { get; set; } = [];
 
-    protected override async Task OnParametersSetAsync()
-    {
-        Storage = string.IsNullOrWhiteSpace(ResourceId)
-            ? null
-            : await ResourceManager.GetResourceAsync(ResourceId);
-        if (Storage is null)
-        {
-            StorageGroup = null;
-            Volumes = [];
-            return;
-        }
+    private const int PageSize = 5;
+    private int Page;
+    private string Search { get; set { if (field != value) { field = value; Page = 0; } } } = "";
+    private string UseFilter { get; set { if (field != value) { field = value; Page = 0; } } } = "all";
+    private bool HasFilters => !string.IsNullOrWhiteSpace(Search) || UseFilter != "all";
+    private bool IsLoading;
+    private bool LoadFailed;
+    private bool IsDisposed;
+    private string? DisplayedResourceId;
+    private int LoadVersion;
 
-        StorageGroup = await ResourceManager.GetResourceGroupForResourceAsync(Storage.Id);
-        ResourceGroupsByResourceId = ResourceManagerUiAccess.CreateGroupLookup(
-            await ResourceManager.ListResourceGroupsAsync());
-        var resources = await ResourceManager.ListResourcesAsync();
-        var children = await ResourceManager.ListResourceChildrenAsync(Storage.Id);
-        var orchestrationSnapshot = await OrchestrationCatalog.GetSnapshotAsync();
-        Volumes = children
-            .Where(IsOwnedVolume)
-            .Select(volume => new StorageVolumeView(
-                volume,
-                GetConsumersForVolume(volume, resources, orchestrationSnapshot)))
-            .OrderBy(volume => ResourceDisplayLabels.GetQualifiedLabel(volume.Volume), StringComparer.OrdinalIgnoreCase)
-            .ToArray();
+    private void ClearFilters()
+    {
+        Search = "";
+        UseFilter = "all";
     }
 
-    private bool IsOwnedVolume(Resource resource) =>
+    private string? Summary(int count) => Volumes.Count == 0 ? null
+        : HasFilters ? $"{count} of {Volumes.Count} volumes"
+        : $"{Volumes.Count} total · {Volumes.Count(row => row.Use == "With mounts")} with mounts · {Volumes.Count(row => row.Use == "Dependency only")} dependency only · {Volumes.Count(row => row.Use == "Unused")} unused";
+
+    private IReadOnlyList<StorageVolumeView> FilterVolumes()
+    {
+        if (!HasFilters) return Volumes;
+        var query = Search.Trim();
+        bool Matches(Resource resource) => resource.Id.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            ResourceDisplayLabels.GetQualifiedLabel(resource).Contains(query, StringComparison.OrdinalIgnoreCase);
+        return Volumes.Where(row => (UseFilter == "all" || row.Use == UseFilter) &&
+            (Matches(row.Volume) || GetVolumeSubPath(row.Volume).Contains(query, StringComparison.OrdinalIgnoreCase) ||
+             row.Consumers.Any(consumer => Matches(consumer.Resource) || consumer.Mounts.Any(mount =>
+                 ResourceVolumeMountDisplay.GetMountSummary(mount, Localize).Contains(query, StringComparison.OrdinalIgnoreCase))))).ToArray();
+    }
+
+    public void Dispose() => IsDisposed = true;
+    protected override Task OnParametersSetAsync() => RefreshAsync();
+
+    private async Task RefreshAsync()
+    {
+        var id = ResourceId;
+        if (DisplayedResourceId != id)
+        {
+            DisplayedResourceId = id;
+            Storage = null;
+            Volumes = [];
+            ClearFilters();
+        }
+        else if (IsLoading) return;
+
+        var version = ++LoadVersion;
+        IsLoading = true;
+        LoadFailed = false;
+        try
+        {
+            var storage = string.IsNullOrWhiteSpace(id) ? null : await ResourceManager.GetResourceAsync(id);
+            if (IsDisposed || version != LoadVersion) return;
+            if (storage is null)
+            {
+                Storage = null;
+                Volumes = [];
+                return;
+            }
+
+            var group = await ResourceManager.GetResourceGroupForResourceAsync(storage.Id);
+            var groups = ResourceManagerUiAccess.CreateGroupLookup(await ResourceManager.ListResourceGroupsAsync());
+            var children = await ResourceManager.ListResourceChildrenAsync(storage.Id);
+            var volumes = children.Where(child => IsOwnedVolume(child, storage.Id)).ToArray();
+            var rows = new List<StorageVolumeView>();
+            if (volumes.Length > 0)
+            {
+                var resources = await ResourceManager.ListResourcesAsync();
+                var catalog = await OrchestrationCatalog.GetSnapshotAsync();
+                if (IsDisposed || version != LoadVersion) return;
+                var consumers = IndexConsumers(volumes, resources, catalog);
+                foreach (var volume in volumes.OrderBy(v => ResourceDisplayLabels.GetQualifiedLabel(v), StringComparer.OrdinalIgnoreCase))
+                {
+                    rows.Add(new(volume, consumers[volume.Id]));
+                }
+            }
+
+            if (IsDisposed || version != LoadVersion) return;
+            Storage = storage;
+            StorageGroup = group;
+            ResourceGroupsByResourceId = groups;
+            Volumes = rows;
+        }
+        catch (Exception)
+        {
+            if (!IsDisposed && version == LoadVersion) LoadFailed = true;
+        }
+        finally
+        {
+            if (version == LoadVersion) IsLoading = false;
+        }
+    }
+
+    private static bool IsOwnedVolume(Resource resource, string storageId) =>
         string.Equals(resource.EffectiveTypeId, "cloudshell.volume", StringComparison.OrdinalIgnoreCase) &&
-        (string.Equals(resource.ParentResourceId, Storage?.Id, StringComparison.OrdinalIgnoreCase) ||
+        (string.Equals(resource.ParentResourceId, storageId, StringComparison.OrdinalIgnoreCase) ||
             resource.ResourceAttributes.TryGetValue(ResourceAttributeNames.VolumeStorageResourceId, out var storageResourceId) &&
-            string.Equals(storageResourceId, Storage?.Id, StringComparison.OrdinalIgnoreCase));
+            string.Equals(storageResourceId, storageId, StringComparison.OrdinalIgnoreCase));
 
     private static string GetVolumeSubPath(Resource volume) =>
         volume.ResourceAttributes.TryGetValue(ResourceAttributeNames.VolumeSubPath, out var subPath) &&
@@ -121,67 +279,26 @@ else
             ? subPath
             : "provider default";
 
-    private static IReadOnlyList<StorageVolumeConsumerView> GetConsumersForVolume(
-        Resource volume,
-        IReadOnlyList<Resource> resources,
-        ResourceOrchestrationCatalogSnapshot orchestrationSnapshot) =>
-        resources
-            .Where(resource => !string.Equals(resource.Id, volume.Id, StringComparison.OrdinalIgnoreCase))
-            .Select(resource => new StorageVolumeConsumerView(
-                resource,
-                GetMountsForVolume(resource, volume.Id, orchestrationSnapshot)))
-            .Where(consumer =>
-                consumer.Mounts.Count > 0 ||
-                consumer.Resource.DependsOn.Any(dependency =>
-                    string.Equals(dependency, volume.Id, StringComparison.OrdinalIgnoreCase)))
-            .OrderBy(consumer => ResourceDisplayLabels.GetQualifiedLabel(consumer.Resource), StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-
-    private static IReadOnlyList<ResourceVolumeMount> GetMountsForVolume(
-        Resource resource,
-        string volumeId,
-        ResourceOrchestrationCatalogSnapshot orchestrationSnapshot) =>
-        orchestrationSnapshot.Workloads.TryGetValue(resource.Id, out var workload)
-            ? workload.WorkloadVolumeMounts
-                .Where(mount => string.Equals(
-                    mount.NormalizedVolumeReference,
-                    volumeId,
-                    StringComparison.OrdinalIgnoreCase))
-                .OrderBy(mount => mount.NormalizedTargetPath, StringComparer.OrdinalIgnoreCase)
-                .ToArray()
-            : [];
-
-    private static string GetVolumeSummary(StorageVolumeView volume)
+    private static Dictionary<string, List<StorageVolumeConsumerView>> IndexConsumers(
+        Resource[] volumes, IReadOnlyList<Resource> resources, ResourceOrchestrationCatalogSnapshot catalog)
     {
-        var subPath = GetVolumeSubPath(volume.Volume);
-        return volume.Consumers.Count == 0
-            ? $"{subPath} - No consumers"
-            : $"{subPath} - {volume.Consumers.Count} consumer{Pluralize(volume.Consumers.Count)}";
-    }
-
-    private string GetVolumeMetadata(StorageVolumeView volume)
-    {
-        var parts = new List<string>
+        var comparer = StringComparer.OrdinalIgnoreCase;
+        var index = volumes.ToDictionary(volume => volume.Id, _ => new List<StorageVolumeConsumerView>(), comparer);
+        foreach (var resource in resources.OrderBy(r => ResourceDisplayLabels.GetQualifiedLabel(r), comparer))
         {
-            "Volume"
-        };
-
-        var materializationSummaries = volume.Consumers
-            .Select(GetConsumerMountMaterialization)
-            .Where(summary => !string.IsNullOrWhiteSpace(summary))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-        if (materializationSummaries.Length > 0)
-        {
-            parts.Add($"Storage: {string.Join(", ", materializationSummaries)}");
+            var mounts = catalog.Workloads.TryGetValue(resource.Id, out var workload)
+                ? workload.WorkloadVolumeMounts : [];
+            var byVolume = mounts.ToLookup(mount => mount.NormalizedVolumeReference, comparer);
+            foreach (var id in resource.DependsOn.Union(byVolume.Select(group => group.Key), comparer))
+            {
+                if (!comparer.Equals(resource.Id, id) && index.TryGetValue(id, out var consumers))
+                {
+                    consumers.Add(new(resource, byVolume[id].OrderBy(mount => mount.NormalizedTargetPath, comparer).ToArray()));
+                }
+            }
         }
 
-        if (FormatMaxSize(volume.Volume) is { } maxSize)
-        {
-            parts.Add($"Max size: {maxSize}");
-        }
-
-        return string.Join(" - ", parts);
+        return index;
     }
 
     private static string? FormatMaxSize(Resource volume)
@@ -193,7 +310,7 @@ else
             return null;
         }
 
-        return $"{FormatBytes(maxSizeBytes)} ({maxSizeBytes.ToString(CultureInfo.InvariantCulture)} bytes)";
+        return FormatBytes(maxSizeBytes);
     }
 
     private static string FormatBytes(double value)
@@ -208,17 +325,6 @@ else
 
         return $"{value.ToString(unitIndex == 0 ? "0" : "0.##", CultureInfo.InvariantCulture)} {units[unitIndex]}";
     }
-
-    private string? GetConsumerMountMaterialization(StorageVolumeConsumerView consumer)
-    {
-        var label = ResourceVolumeMountDisplay.GetMaterializationSummary(consumer.Resource, Localize);
-        return label is null
-            ? null
-            : $"{ResourceDisplayLabels.GetQualifiedLabel(consumer.Resource)}: {label}";
-    }
-
-    private static string Pluralize(int count) =>
-        count == 1 ? string.Empty : "s";
 
     private string BuildResourceRoute(string resourceId) =>
         ResourceManagerShellLinks.ResourceDetails(ShellRoutes, resourceId);
@@ -244,7 +350,11 @@ else
 
     private sealed record StorageVolumeView(
         Resource Volume,
-        IReadOnlyList<StorageVolumeConsumerView> Consumers);
+        IReadOnlyList<StorageVolumeConsumerView> Consumers)
+    {
+        public string Use => Consumers.Count == 0 ? "Unused"
+            : Consumers.Any(consumer => consumer.Mounts.Count > 0) ? "With mounts" : "Dependency only";
+    }
 
     private sealed record StorageVolumeConsumerView(
         Resource Resource,

@@ -506,6 +506,16 @@ names and paths. Filtering precedes paging, with usage previews for up to five
 visible entries. Each preview retains its current reading during refresh and
 discards late results after a change of volume.
 
+The storage provider's Volumes pane lists owned volumes and links to visible
+consumers. **With mounts** means at least one configured mount references the
+volume. The activity summary applies to the whole workload. **Dependency only**
+means a resource references the volume without a configured mount. **Unused**
+means no consumer was found in the visible inventory. Search covers volume
+names, IDs, subpaths, consumers and mount details. The pane loads usage for
+the five visible rows at most and keeps the configured limit visible even
+when monitoring is unavailable. A failed refresh offers a local retry and
+keeps the previous inventory only for the same storage resource.
+
 The read-only Environment view uses the same filters for variable name and
 source. It searches names only, shows ten rows per page and resets filters when
 the resource changes. The value column links resolved references to their
