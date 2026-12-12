@@ -58,7 +58,7 @@
             <p role="status">@L["Resource Manager is in read-only mode. Resource creation, lifecycle actions, updates, and deletes are disabled in this UI."]</p>
         }
         <div class="inventory-filter-bar">
-        <FluentSearch @bind-Value="Filter" Immediate="true" Placeholder="@L["Filter resources or tags"]" Title="Search names, tags such as production or team: payments, or system:key=value" aria-label="@L["Filter resources"]" />
+        <FluentSearch @bind-Value="Filter" Immediate="true" Placeholder="@(InventoryOnly ? L["Filter resources or tags"] : L["Filter resources"])" Title="Search names, tags such as production or team: payments, or system:key=value" aria-label="@L["Filter resources"]" />
         <FluentButton Appearance="Appearance.Stealth" OnClick="() => FiltersOpen = !FiltersOpen" aria-expanded="@FiltersOpen" aria-controls="resource-inventory-filters" Title="Filters" aria-label="@($"Filters ({ActiveFilterCount} active)")" IconStart="@(new Icons.Regular.Size20.Filter().WithColor("currentColor"))">@(ActiveFilterCount == 0 ? "" : ActiveFilterCount.ToString())</FluentButton>
         <FluentSelect TOption="string" @bind-Value="Grouping" aria-label="@L["Resource list grouping"]" Title="@L["Resource list grouping"]">
             <FluentOption TOption="string" Value="hierarchy">@L["Resource hierarchy"]</FluentOption>
@@ -122,6 +122,8 @@
             {
                 var resource = row.Resource;
                 var progressLabel = GetProgressLabel(resource);
+                var name = Display.GetResourceLabel(resource);
+                var split = InventoryOnly ? name.Length : OperationsInventoryTree.NumberSuffixStart(name);
                 <div @key="resource.Id" class="resource-row @(progressLabel is not null ? "transitioning" : null) @(row.Depth > 0 ? "child-resource" : null) @(resource.Id == ResourceId ? "selected" : null) @(CollapsedResources.Contains(resource.Id) && SelectedAncestorIds.Contains(resource.Id) ? "contains-selection" : null)" style="--resource-depth:@row.Depth">
                     @if (row.ChildCount > 0)
                     {
@@ -135,7 +137,15 @@
                     <FluentAnchor Href="@ScopeHref(resource.Id)" Appearance="Appearance.Stealth" Title="@ResourceHoverLabel(resource)" aria-current="@(resource.Id == ResourceId ? "page" : null)">
                         <span class="resource-label">
                         <span class="resource-icon-slot" aria-hidden="true"><ResourceKindIcon Resource="resource" /></span>
-                        <span class="resource-name-block"><span class="resource-name">@Display.GetResourceLabel(resource)</span>
+                        <span class="resource-name-block">
+                        @if (split < name.Length)
+                        {
+                            <span class="resource-name numbered"><span>@name[..split]</span><span>@name[split..]</span></span>
+                        }
+                        else
+                        {
+                            <span class="resource-name">@name</span>
+                        }
                         @if (InventoryOnly)
                         {
                             <span class="resource-summary">

@@ -5,6 +5,19 @@ namespace CloudShell.Abstractions.Tests;
 
 public sealed class OperationsInventoryTreeTests
 {
+    [Theory]
+    [InlineData("Fulfillment API / replica 3", " 3")]
+    [InlineData("Warehouse-01", "-01")]
+    [InlineData("Orders_23", "_23")]
+    [InlineData("worker4", "4")]
+    [InlineData("node.123456", ".123456")]
+    [InlineData("123", "")]
+    [InlineData("warehouse-1234567", "")]
+    [InlineData("worker4-stage", "")]
+    [InlineData("", "")]
+    public void CompactNamesPreserveShortNumericSuffixes(string name, string suffix) =>
+        Assert.Equal(suffix, name[OperationsInventoryTree.NumberSuffixStart(name)..]);
+
     [Fact]
     public void ChildrenFollowParentAndCollapseDoesNotHideUnrelatedResources()
     {

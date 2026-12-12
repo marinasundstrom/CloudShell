@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Keep numeric suffixes, warning icons and child counts visible in compact resource lists. Simplify touch commands and remove redundant single-action menus.
+
 - Pair single-column dashboard widgets before full-width cards in extension defaults while preserving explicit host and saved layout order.
 
 - Show container app capacity, replica repair issues and affected replica links on the dashboard using the same readings as Scale and replicas.

@@ -8,12 +8,12 @@
 @if (primary is not null)
 {
     var state = State(primary);
-    <FluentButton Appearance="Appearance.Stealth" Disabled="@(!state.IsEnabled)" Title="@state.Title"
+    <FluentButton Class="row-primary-action" Appearance="Appearance.Stealth" Disabled="@(!state.IsEnabled)" Title="@state.Title"
                   aria-label="@L["{0} {1}", primary.DisplayName, Resource.EffectiveDisplayName]"
                   IconStart="@(primary.Kind == ResourceActionKind.Stop ? new Icons.Regular.Size16.Stop() : new Icons.Regular.Size16.Play())"
                   OnClick="() => Requested.InvokeAsync((Resource, primary))" />
 }
-@if (Resource.ResourceActions.Count > 0)
+@if (Resource.ResourceActions.Any(action => action.Id != primary?.Id))
 {
     <FluentMenuButton UseMenuService="true" ButtonAppearance="Appearance.Stealth" aria-label="@L["More actions for {0}", Resource.EffectiveDisplayName]">
         <ButtonContent><FluentIcon Value="@(new Icons.Regular.Size16.MoreHorizontal())" /><span class="visually-hidden">@L["More actions for {0}", Resource.EffectiveDisplayName]</span></ButtonContent>

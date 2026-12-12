@@ -60,6 +60,11 @@ Inventory search filters the list without changing the selected resource or
 signal scope. Active search and filter criteria remain visible as individually
 removable summaries when the filter area is closed, in both the full inventory
 and compact side list. Empty search results offer a direct Clear filters action.
+The side list keeps short numeric suffixes visible when a name is truncated,
+so numbered replicas remain distinguishable. Hover or keyboard focus reveals
+actions alongside the status. On touch screens a single Start or Stop action
+stays visible. When multiple commands are available the side list groups
+them under More actions, keeping the primary command visible during transitions.
 Display preferences can hide a resource from the list without
 blocking its authorized detail links; a directly selected hidden resource stays
 in its dashboard relationship diagram and is labeled as outside the list filter. The list and content scroll independently. On narrow screens,

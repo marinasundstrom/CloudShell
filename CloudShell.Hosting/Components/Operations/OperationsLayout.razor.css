@@ -35,7 +35,6 @@ h1 { font-size:1.2rem; margin:0; } .scope-label { font-size:.7rem; color:var(--c
 .compact .operations-content ::deep .panel { padding:.7rem; }
 .compact .operations-content { --cloudshell-section-gap: .6rem; }
 .inventory-backdrop { display:none; }
-@media(max-width:1050px) { .row-state > span { display:none; } .operations-inventory { width:14rem; } }
 @media(max-width:760px) {
  .operations-workspace { position:relative; }
  .operations-inventory { display:none; }
@@ -55,11 +54,14 @@ h1 { font-size:1.2rem; margin:0; } .scope-label { font-size:.7rem; color:var(--c
 
 .resource-row { position:relative; }
 .row-actions { position:absolute; right:0; display:flex; gap:0; opacity:0; pointer-events:none; background:var(--cloudshell-surface); border-radius:4px; }
-.resource-row:hover .row-actions,.resource-row:focus-within .row-actions { opacity:1; pointer-events:auto; }
-.resource-row:hover .row-state,.resource-row:focus-within .row-state { opacity:0; }
-.inventory-only .resource-row .row-state { opacity:1; }
+.resource-row:is(:hover, :focus-within) .row-actions { position:static; flex-shrink:0; opacity:1; pointer-events:auto; }
 .operation-confirmation { padding:.5rem .8rem; display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; }
-@media(hover:none) { .row-actions { position:static; opacity:1; pointer-events:auto; } .row-state > span { display:none; } }
+@media(hover:none) {
+    .row-actions { position:static; opacity:1; pointer-events:auto; }
+    .row-actions ::deep fluent-button { min-width:44px; min-height:44px; }
+    /* The menu also contains the primary action. Keep abort directly available during transitions. */
+    .operations-workspace:not(.inventory-only) .resource-row:not(.transitioning) .row-actions ::deep .row-primary-action:not(:only-child) { display:none; }
+}
 
 .resource-icon-slot { display:contents; }
 .resource-label { display:flex; align-items:center; gap:.45rem; min-width:0; }
@@ -75,8 +77,12 @@ h1 { font-size:1.2rem; margin:0; } .scope-label { font-size:.7rem; color:var(--c
 .inventory-section-heading { display: flex; align-items: center; gap: .4rem; padding: .65rem .3rem .3rem; font-size: .75rem; font-weight: 600; color: var(--cloudshell-text-muted); }
 .resource-row > ::deep fluent-anchor { overflow: hidden; }
 .resource-row > ::deep fluent-anchor::part(control) { box-sizing: border-box; overflow: hidden; }
+.resource-row > ::deep fluent-anchor::part(content) { min-width:0; width:100%; }
 .resource-label { width: 100%; overflow: hidden; }
 .resource-name { min-width: 0; flex: 1; }
+.resource-name.numbered { display:flex; text-align:start; }
+.resource-name.numbered > :first-child { overflow:hidden; text-overflow:ellipsis; }
+.resource-name.numbered > :last-child { flex:none; white-space:pre; }
 .resource-child-count, .row-state { flex-shrink: 0; }
 
 .resource-row.contains-selection { box-shadow: inset 2px 0 var(--cloudshell-accent); background: var(--cloudshell-accent-subtle); }
@@ -169,12 +175,8 @@ h1 { font-size:1.2rem; margin:0; } .scope-label { font-size:.7rem; color:var(--c
 .resource-row ::deep fluent-button:hover::part(control) { background:color-mix(in srgb, var(--cloudshell-text) 8%, var(--cloudshell-hover)); }
 
 /* Keep lifecycle progress visible while the pointer remains on the row. */
-.resource-row.transitioning .row-state { opacity:1; }
 .resource-row.transitioning .row-actions { position:static; opacity:1; pointer-events:auto; flex-shrink:0; background:transparent; }
 .resource-row.transitioning .row-state { flex-wrap:wrap; }
-@media(max-width:1050px) {
-    .resource-row.transitioning .row-state > span { display:inline; }
-}
 
 .resource-row ::deep .resource-kind-icon { box-sizing:border-box; flex-basis:var(--tree-icon-size); }
 

@@ -7,6 +7,14 @@ public sealed record OperationsInventoryRow(Resource Resource, int Depth, int Ch
 /// <summary>Projects visible resources into a parent/child inventory without exposing hidden parents.</summary>
 public static class OperationsInventoryTree
 {
+    internal static int NumberSuffixStart(string name)
+    {
+        var index = name.Length;
+        while (index > 0 && char.IsDigit(name[index - 1])) index--;
+        if (index == 0 || index == name.Length || name.Length - index > 6) return name.Length;
+        return index > 1 && name[index - 1] is ' ' or '-' or '_' or '.' ? index - 1 : index;
+    }
+
     public static IReadOnlySet<string> Ancestors(IReadOnlyList<Resource> resources, string? resourceId)
     {
         var byId = resources.ToDictionary(resource => resource.Id, StringComparer.OrdinalIgnoreCase);
