@@ -4907,7 +4907,7 @@ input.application-package-file::file-selector-button:hover,
 
 .trace-summary-grid {
     display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) repeat(3, minmax(6rem, 1fr));
+    grid-template-columns: minmax(0, 4fr) repeat(3, minmax(6rem, 1fr));
     gap: .5rem;
 }
 
@@ -4950,21 +4950,50 @@ input.application-package-file::file-selector-button:hover,
     background: var(--cloudshell-inset-background);
 }
 
+.trace-identity h2 {
+    margin: 0 0 .2rem;
+    font-size: .95rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.trace-identity code {
+    color: inherit;
+    font-size: .82rem;
+    user-select: all;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+}
+
 .trace-waterfall-panel {
-    display: grid;
     container: waterfall / inline-size;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-    align-content: start;
     min-height: 0;
     overflow: hidden;
 }
 
+.trace-services summary {
+    cursor: pointer;
+    font-size: .85rem;
+    font-weight: 600;
+    padding: .5rem;
+    border-radius: var(--cloudshell-control-radius);
+}
+
+.trace-services summary:hover { background: var(--cloudshell-hover); }
+
+.trace-services > p {
+    margin: .25rem .5rem;
+    color: var(--cloudshell-text-muted);
+    font-size: .8rem;
+}
+
 .trace-service-legend {
     display: grid;
-    gap: .35rem;
-    padding: .7rem;
-    border-bottom: 1px solid var(--cloudshell-divider);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+    gap: .5rem 1.5rem;
+    max-height: 25dvh;
+    overflow: auto;
+    padding: .5rem;
 }
 
 .trace-service-row {
@@ -5023,6 +5052,7 @@ input.application-package-file::file-selector-button:hover,
 }
 
 .trace-waterfall-axis {
+    text-transform: none;
     display: grid;
     grid-template-columns: repeat(3, 1fr);
 }
@@ -5211,7 +5241,7 @@ input.application-package-file::file-selector-button:hover,
 }
 
 .trace-detail-header>.trace-service-color {
-    margin-top: .85rem;
+    margin-top: .35rem;
 }
 
 .trace-detail-header h3,
@@ -5222,6 +5252,7 @@ input.application-package-file::file-selector-button:hover,
 }
 
 .trace-detail-header h3 {
+    line-height: 1.35;
     overflow-wrap: anywhere;
     font-size: .95rem;
 }
@@ -5234,10 +5265,25 @@ input.application-package-file::file-selector-button:hover,
     overflow-wrap: anywhere;
 }
 
+.trace-span-detail-list fluent-anchor,
+.trace-span-detail-list fluent-anchor::part(control) {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: start;
+}
+
 .trace-related-actions {
     display: flex;
     flex-wrap: wrap;
     gap: .45rem;
+}
+
+@media (pointer: coarse) {
+    .trace-services summary,
+    .trace-related-actions fluent-anchor,
+    .trace-related-actions fluent-anchor::part(control) { min-height: 44px; box-sizing: border-box; }
+    .trace-services summary { padding-block: .85rem; }
 }
 
 .trace-attributes {
@@ -5274,7 +5320,7 @@ input.application-package-file::file-selector-button:hover,
         overflow-wrap: anywhere;
     }
 
-    .trace-summary-grid > div:nth-child(-n+2) {
+    .trace-summary-grid > .trace-identity {
         grid-column: 1 / -1;
     }
 

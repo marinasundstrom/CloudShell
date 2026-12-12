@@ -223,6 +223,12 @@ scale across pages. Changing the sort order or source returns to the first page.
 Recent trace rows wrap operation names and keep the service preview to two
 lines. Narrow lists pair the span count and duration below the operation.
 
+The trace summary pairs the entry operation with its selectable full trace ID,
+duration, span count and error count. Expand **Services** to inspect the
+service breakdown. The legend scrolls independently for large traces.
+Select a span to open its resource or follow **Related logs** for the trace
+and **Related activity** for the trace and span.
+
 The trace waterfall adapts to the width of its panel. Narrow rows display the
 operation and service above a full-width timing bar. The service legend, rows
 and selected span share a color per service. The legend shows each service's

@@ -110,7 +110,7 @@ else if (ShowHeading)
 
             @if (ShouldShowSourceHeader(scopes))
             {
-                <TelemetryExplorerHeader ShowSummary="@ShowSourceSummary">
+                <TelemetryExplorerHeader ShowSummary="@(ShowSourceSummary && (!ShowResourceSelector || string.IsNullOrWhiteSpace(TraceId)))">
                     <SummaryContent>
                         <div>
                             @if (selected is null)
@@ -192,23 +192,26 @@ else if (ShowHeading)
                 </ResourceDetailsDisclosure>
             }
 
-            <TelemetryExplorerHeader Title="@(string.IsNullOrWhiteSpace(TraceId) ? L["Recent traces"].Value : L["Trace chart"].Value)"
-                                     Description="@GetSpanSummary(spans.Count)"
-                                     ShowActions="@string.IsNullOrWhiteSpace(TraceId)">
-                <Actions>
-                    <label class="trace-source-filter compact" for="trace-sort-mode">
-                        <span>@L["Sort"]</span>
-                        <select id="trace-sort-mode"
-                                class="trace-source-select compact"
-                                value="@TraceSortMode"
-                                @onchange="SelectTraceSortMode">
-                            <option value="@TraceSortModes.Newest">@L["Newest"]</option>
-                            <option value="@TraceSortModes.LongestDuration">@L["Longest duration"]</option>
-                            <option value="@TraceSortModes.ErrorsFirst">@L["Errors first"]</option>
-                        </select>
-                    </label>
-                </Actions>
-            </TelemetryExplorerHeader>
+            @if (string.IsNullOrWhiteSpace(TraceId) || spans.Count == 0)
+            {
+                <TelemetryExplorerHeader Title="@(string.IsNullOrWhiteSpace(TraceId) ? L["Recent traces"].Value : L["Trace chart"].Value)"
+                                         Description="@GetSpanSummary(spans.Count)"
+                                         ShowActions="@string.IsNullOrWhiteSpace(TraceId)">
+                    <Actions>
+                        <label class="trace-source-filter compact" for="trace-sort-mode">
+                            <span>@L["Sort"]</span>
+                            <select id="trace-sort-mode"
+                                    class="trace-source-select compact"
+                                    value="@TraceSortMode"
+                                    @onchange="SelectTraceSortMode">
+                                <option value="@TraceSortModes.Newest">@L["Newest"]</option>
+                                <option value="@TraceSortModes.LongestDuration">@L["Longest duration"]</option>
+                                <option value="@TraceSortModes.ErrorsFirst">@L["Errors first"]</option>
+                            </select>
+                        </label>
+                    </Actions>
+                </TelemetryExplorerHeader>
+            }
 
             @if (spans.Count == 0)
             {
@@ -226,15 +229,11 @@ else if (ShowHeading)
                     var selectedRow = GetSelectedRow(trace);
                     var selectedSpan = selectedRow?.Span;
 
-                    <section class="trace-detail">
+                    <section class="trace-detail" @key="trace.TraceId" aria-label="@L["Trace chart"]">
                         <div class="trace-summary-grid">
-                            <div>
-                                <span>@L["Trace ID"]</span>
-                                <strong>@trace.TraceId</strong>
-                            </div>
-                            <div>
-                                <span>@L["Entry operation"]</span>
-                                <strong>@trace.EntryOperation</strong>
+                            <div class="trace-identity">
+                                <h2>@trace.EntryOperation</h2>
+                                <span>@L["Trace ID"] <code>@trace.TraceId</code></span>
                             </div>
                             <div>
                                 <span>@L["Duration"]</span>
@@ -250,22 +249,26 @@ else if (ShowHeading)
                             </div>
                         </div>
 
+                        <details class="trace-services">
+                            <summary>@L["Services"] (@trace.Services.Count)</summary>
+                            <p>@L["Share of total span duration. Overlapping spans are counted separately."]</p>
+                            <div class="trace-service-legend" tabindex="0" role="region" aria-label="@L["Services"]">
+                                @foreach (var service in trace.Services)
+                                {
+                                    <div class="trace-service-row">
+                                        <span class="trace-service-color" style="@GetServiceColorStyle(service.Color)"></span>
+                                        <span>@service.Name</span>
+                                        <div class="trace-service-meter">
+                                            <span style="@GetServiceMeterStyle(service.Percent, service.Color)"></span>
+                                        </div>
+                                        <strong>@service.Percent.ToString("0.#", CultureInfo.InvariantCulture)%</strong>
+                                    </div>
+                                }
+                            </div>
+                        </details>
+
                         <div class="trace-detail-grid">
                             <div class="trace-waterfall-panel">
-                                <div class="trace-service-legend" aria-label="@L["Services"]">
-                                    @foreach (var service in trace.Services)
-                                    {
-                                        <div class="trace-service-row">
-                                            <span class="trace-service-color" style="@GetServiceColorStyle(service.Color)"></span>
-                                            <span>@service.Name</span>
-                                            <div class="trace-service-meter">
-                                                <span style="@GetServiceMeterStyle(service.Percent, service.Color)"></span>
-                                            </div>
-                                            <strong>@service.Percent.ToString("0.#", CultureInfo.InvariantCulture)%</strong>
-                                        </div>
-                                    }
-                                </div>
-
                                 <div class="trace-waterfall">
                                     <div class="trace-waterfall-header">
                                         <span>@L["Operation"]</span>
@@ -291,7 +294,7 @@ else if (ShowHeading)
                                                         @if (row.HasError)
                                                         {
                                                             <mark class="trace-error-pill">
-                                                                <FluentIcon Value="@(new Icons.Regular.Size16.ErrorCircle())" />
+                                                                <FluentIcon Value="@(new Icons.Regular.Size16.ErrorCircle().WithColor("currentColor"))" />
                                                                 @L["Error"]
                                                             </mark>
                                                         }
@@ -336,7 +339,7 @@ else if (ShowHeading)
                                             @if (IsErrorSpan(selectedSpan))
                                             {
                                                 <mark class="trace-error-pill">
-                                                    <FluentIcon Value="@(new Icons.Regular.Size16.ErrorCircle())" />
+                                                    <FluentIcon Value="@(new Icons.Regular.Size16.ErrorCircle().WithColor("currentColor"))" />
                                                     @L["Error"]
                                                 </mark>
                                             }
@@ -356,16 +359,16 @@ else if (ShowHeading)
                                         <dd>@(selectedSpan.ParentSpanId ?? L["none"].Value)</dd>
                                         <dt>@L["Resource"]</dt>
                                         <dd>
-                                            <a class="resource-link" href="@BuildResourceRoute(selectedSpan.ResourceId)">
+                                            <FluentAnchor Appearance="Appearance.Hypertext" Href="@BuildResourceRoute(selectedSpan.ResourceId)">
                                                 @GetResourceLabel(selectedSpan.ResourceId)
-                                            </a>
+                                            </FluentAnchor>
                                         </dd>
                                         <dt>@L["Kind"]</dt>
                                         <dd>@selectedSpan.Kind</dd>
                                         <dt>@L["Status"]</dt>
                                         <dd>@selectedSpan.Status</dd>
                                         <dt>@L["Started"]</dt>
-                                        <dd>@selectedSpan.StartTime.ToLocalTime().ToString("g")</dd>
+                                        <dd>@selectedSpan.StartTime.ToLocalTime().ToString("G")</dd>
                                         <dt>@L["Duration"]</dt>
                                         <dd>@FormatDuration(selectedSpan.Duration)</dd>
                                     </dl>
@@ -378,10 +381,6 @@ else if (ShowHeading)
                                         <FluentAnchor Appearance="Appearance.Neutral"
                                                       Href="@BuildActivityRoute(selectedSpan.ResourceId, selectedSpan.TraceId, selectedSpan.SpanId)">
                                             @L["Related activity"]
-                                        </FluentAnchor>
-                                        <FluentAnchor Appearance="Appearance.Neutral"
-                                                      Href="@BuildResourceRoute(selectedSpan.ResourceId)">
-                                            @L["Open resource"]
                                         </FluentAnchor>
                                     </div>
 
@@ -430,7 +429,7 @@ else if (ShowHeading)
                                         @if (trace.EntryHasError)
                                         {
                                             <mark class="trace-error-pill">
-                                                <FluentIcon Value="@(new Icons.Regular.Size16.ErrorCircle())" />
+                                                <FluentIcon Value="@(new Icons.Regular.Size16.ErrorCircle().WithColor("currentColor"))" />
                                                 @L[trace.ErrorSpanCount == 1 ? "{0} error span" : "{0} error spans", trace.ErrorSpanCount]
                                             </mark>
                                         }

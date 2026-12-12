@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Trace details bring the waterfall closer to the top with a single summary, an expandable service breakdown and larger touch targets for related logs and activity.
+
 - Resource Activity keeps filters collapsible and wraps long actor names, severity and trace links on narrow screens. Event timestamps now include seconds.
 
 - Dashboard previews name their destination panes and show a shared log source once, keeping individual links for mixed streams.
