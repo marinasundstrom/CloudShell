@@ -16,6 +16,21 @@ namespace CloudShell.Abstractions.Tests;
 public sealed class MetricExplorerFailureTests
 {
     [Theory]
+    [InlineData("graphs")]
+    [InlineData("stream")]
+    public void SwitchingMetricViewsPreservesWorkspaceAndScope(string view)
+    {
+        using var explorer = Create(new RecordingMetricManager());
+        string Route() => (string)typeof(MetricExplorer)
+            .GetMethod("BuildMetricRoute", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(explorer, ["sample:api", "replica:1", view])!;
+
+        Assert.Equal($"/telemetry/metrics?scopeResourceId=replica%3A1&view={view}&resourceId=sample%3Aapi", Route());
+        explorer.Workspace = new([], null, "sample:api", false, null, null, resource => resource.Name);
+        Assert.Equal($"/resources/sample%3Aapi/metrics?scopeResourceId=replica%3A1&view={view}", Route());
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task FailedQueryIsSafeAndCanBeRetried(bool forbidden)

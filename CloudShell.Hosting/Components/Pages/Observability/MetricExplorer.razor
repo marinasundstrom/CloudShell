@@ -227,7 +227,10 @@ else if (ShowHeading)
                                             <p>@panel.Description</p>
                                         }
                                     </div>
-                                    <span>@panel.MetricName</span>
+                                    @if (panel.Title != panel.MetricName)
+                                    {
+                                        <span>@panel.MetricName</span>
+                                    }
                                 </header>
 
                                 @if (!panel.HasData)
@@ -240,8 +243,14 @@ else if (ShowHeading)
                                 else if (panel.Kind == MetricPanelKind.Indicator)
                                 {
                                     <div class="metric-indicator">
-                                        <strong>@FormatMetricValue(panel.DisplayValue, panel.Unit)</strong>
-                                        <span>@panel.AggregationLabel / @L["latest {0}", FormatTimestamp(panel.LatestTimestamp)]</span>
+                                        <strong>@FormatMetricValue(panel.DisplayValue, panel.DisplayUnit)</strong>
+                                        <span>
+                                            @if (panel.Aggregation != MetricPanelAggregation.Latest)
+                                            {
+                                                @panel.AggregationLabel<text> · </text>
+                                            }
+                                            @L["latest {0}", FormatTimestamp(panel.LatestTimestamp)]
+                                        </span>
                                     </div>
                                 }
                                 else
@@ -249,7 +258,11 @@ else if (ShowHeading)
                                     <CloudShellLineChart Values="@panel.Values"
                                                          AriaLabel="@L["{0} line chart", panel.Title].Value" />
                                     <div class="metric-panel-stats">
-                                        <span>@L["latest {0}", FormatMetricValue(panel.DisplayValue, panel.Unit)]</span>
+                                        @if (panel.Aggregation is MetricPanelAggregation.Average or MetricPanelAggregation.Sum)
+                                        {
+                                            <span>@panel.AggregationLabel @FormatMetricValue(panel.DisplayValue, panel.Unit)</span>
+                                        }
+                                        <span>@L["latest {0}", FormatMetricValue(panel.Values[^1], panel.Unit)]</span>
                                         <span>@L["min {0}", FormatMetricValue(panel.MinValue, panel.Unit)]</span>
                                         <span>@L["max {0}", FormatMetricValue(panel.MaxValue, panel.Unit)]</span>
                                         <span>@L[panel.PointCount == 1 ? "{0} point" : "{0} points", panel.PointCount]</span>
@@ -299,6 +312,17 @@ else if (ShowHeading)
                                             {
                                                 <span class="metric-point-empty">@L["None"]</span>
                                             }
+                                            else if (point.MetricAttributes.Count > 2)
+                                            {
+                                                <ResourceDetailsDisclosure @key="(point.Timestamp, point.Name, point.ServiceName)"
+                                                                           Title="@L["{0} attributes", point.MetricAttributes.Count].Value">
+                                                    @foreach (var attribute in point.MetricAttributes.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase))
+                                                    {
+                                                        <dt>@(attribute.Key)</dt>
+                                                        <dd>@(attribute.Value)</dd>
+                                                    }
+                                                </ResourceDetailsDisclosure>
+                                            }
                                             else
                                             {
                                                 <div class="metric-point-attributes">
@@ -324,6 +348,9 @@ else if (ShowHeading)
 </section>
 
 @code {
+    [CascadingParameter] public OperationsWorkspaceContext? Workspace { get; set; }
+    private string MetricsHome => Workspace is null ? "/telemetry/metrics" : OperationsNavigation.Pane(null, "metrics");
+
     [Parameter]
     public string? ResourceId { get; set; }
 
@@ -493,7 +520,7 @@ else if (ShowHeading)
                 L["Metric resource not found"].Value,
                 L["Resource '{0}' does not expose metrics or is not available.", GetResourceLabel(resourceId)].Value,
                 Inline ? L["Open Resources"].Value : L["All metric resources"].Value,
-                Inline ? GetResourcesRoute() : "/telemetry/metrics");
+                Inline ? GetResourcesRoute() : MetricsHome);
         }
 
         var selected = GetSelectedResource(resources);
@@ -572,7 +599,7 @@ else if (ShowHeading)
         Navigation.NavigateTo(BuildMetricRoute(selected.Id, args.Value?.ToString(), GetRequestedMetricView()));
     }
 
-    private void ShowAllResources() => Navigation.NavigateTo("/telemetry/metrics");
+    private void ShowAllResources() => Navigation.NavigateTo(MetricsHome);
 
     private string GetResourcesRoute() =>
         ResourceManagerShellLinks.ResourceManagerPage(ShellRoutes,
@@ -603,9 +630,15 @@ else if (ShowHeading)
                 query);
         }
 
+        if (Workspace is not null)
+        {
+            return Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(
+                OperationsNavigation.Pane(resourceId, "metrics"), query);
+        }
+
         query["resourceId"] = resourceId;
         return Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(
-            "/telemetry/metrics",
+            MetricsHome,
             query);
     }
 
@@ -1016,7 +1049,10 @@ else if (ShowHeading)
         double MaxValue,
         int PointCount,
         DateTimeOffset? LatestTimestamp,
-        IReadOnlyList<double> Values);
+        IReadOnlyList<double> Values)
+    {
+        public string? DisplayUnit => Aggregation == MetricPanelAggregation.Count ? null : Unit;
+    }
 
     private sealed record TelemetrySelectionIssue(
         string Title,

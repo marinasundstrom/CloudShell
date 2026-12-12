@@ -4289,6 +4289,8 @@ input.application-package-file::file-selector-button:hover,
 
 .metric-panel {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    overflow-wrap: anywhere;
     align-content: start;
     gap: .65rem;
     min-width: 0;
@@ -4301,17 +4303,11 @@ input.application-package-file::file-selector-button:hover,
 }
 
 .metric-panel.indicator {
+    container-type: inline-size;
     min-height: 9rem;
 }
 
-.metric-panel header {
-    display: flex;
-    align-items: start;
-    justify-content: space-between;
-    gap: .75rem;
-    min-width: 0;
-}
-
+.metric-panel header,
 .metric-panel header div {
     display: grid;
     gap: .16rem;
@@ -4324,11 +4320,9 @@ input.application-package-file::file-selector-button:hover,
 }
 
 .metric-panel h3 {
-    overflow: hidden;
     color: var(--cloudshell-text);
     font-size: .9rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.35;
 }
 
 .metric-panel p,
@@ -4340,15 +4334,6 @@ input.application-package-file::file-selector-button:hover,
     font-size: .72rem;
 }
 
-.metric-panel header span {
-    flex: 0 1 auto;
-    max-width: 45%;
-    overflow: hidden;
-    text-align: right;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
 .metric-indicator {
     display: grid;
     align-self: end;
@@ -4356,7 +4341,7 @@ input.application-package-file::file-selector-button:hover,
 }
 
 .metric-indicator strong {
-    font-size: 2rem;
+    font-size: clamp(1.25rem, 9cqi, 2rem);
     line-height: 1;
 }
 
@@ -4538,11 +4523,11 @@ input.application-package-file::file-selector-button:hover,
 }
 
 .metric-point-source {
-    width: 17rem;
+    width: 24%;
 }
 
 .metric-point-name {
-    width: 18rem;
+    width: 27%;
 }
 
 .metric-point-value {
@@ -4553,11 +4538,16 @@ input.application-package-file::file-selector-button:hover,
 
 .metric-point-source span,
 .metric-point-name span {
-    display: block;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+}
+
+.metric-point-table .resource-details-disclosure {
+    margin: 0;
+    font-size: inherit;
+}
+
+.metric-point-table .resource-details-disclosure summary {
+    padding: .2rem 0;
 }
 
 .metric-point-attributes {
@@ -4616,10 +4606,6 @@ input.application-package-file::file-selector-button:hover,
         border: 0;
         min-width: 0;
         overflow-wrap: anywhere;
-        white-space: normal;
-    }
-
-    .metric-point-table td span {
         white-space: normal;
     }
 

@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Metrics keeps Graphs and Stream in the active workspace, distinguishes the latest sample from aggregates, and shows counts without measurement units. Long names wrap and larger attribute sets expand on demand.
+
 - Log details now adapt to available space, share responsive attributes with traces and keep resource navigation scoped. Leaving the view during log loading releases late sessions without reporting a read failure.
 
 - Trace details bring the waterfall closer to the top with a single summary, an expandable service breakdown and larger touch targets for related logs and activity.

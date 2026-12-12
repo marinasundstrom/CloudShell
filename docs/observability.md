@@ -187,7 +187,11 @@ same selection. Late responses from providers that ignore cancellation cannot
 replace the current results or clear the current refresh indicator.
 Metric charts flow vertically within the standard bounded panel width. The stream
 keeps the available workspace width and has a keyboard-focusable scrolling table.
-Summary values use the shared cards and metric icons.
+Summary values use the shared cards and metric icons. Switching between Graphs
+and Stream preserves the resource and scope within the current workspace.
+Line charts show the newest point, minimum, maximum and point count. Configured
+averages and sums appear separately. Count indicators omit the measurement unit.
+Stream rows show up to two attributes inline. Larger sets expand on demand.
 
 Traces and telemetry metrics are application/runtime signals retained for
 investigation. They are resource-scoped but not embedded in `Resource`.
