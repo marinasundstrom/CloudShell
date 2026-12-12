@@ -16,6 +16,30 @@ namespace CloudShell.Abstractions.Tests;
 public sealed class DeviceIdentityLoadingTests
 {
     [Fact]
+    public async Task PropertiesAndClaimsHaveSeparateSearchAndPageControls()
+    {
+        var device = Device() with
+        {
+            Properties = Enumerable.Range(1, 7).ToDictionary(i => $"property-{i}", i => $"value-{i}"),
+            Claims = Enumerable.Range(1, 8).ToDictionary(i => $"claim-{i}", i => $"region-{i}")
+        };
+        await Render(async (renderer, _) =>
+        {
+            var rendered = await renderer.RenderComponentAsync<CapturedDetails>(Parameters(device));
+            var html = rendered.ToHtmlString();
+            Assert.Contains("Search properties", html);
+            Assert.Contains("Next properties", html);
+            Assert.Contains("Search claims", html);
+            Assert.Contains("Next claims", html);
+            Assert.Contains("property-6", html);
+            Assert.Contains("claim-6", html);
+            Assert.DoesNotContain("property-7", html);
+            Assert.DoesNotContain("claim-7", html);
+            Assert.Contains("Reported state", html);
+        }, () => Task.FromResult<Resource?>(Identity()));
+    }
+
+    [Fact]
     public async Task PendingIdentityLeavesDeviceAndEditorVisible()
     {
         var pending = new TaskCompletionSource<Resource?>();
@@ -110,7 +134,7 @@ public sealed class DeviceIdentityLoadingTests
     private static DeviceRegistryRuntimeDevice Device() => new("sensor", "app", "Factory sensor", "device", "test", "identity", "sensor", "client", new Dictionary<string, string>(), new Dictionary<string, string>(), DateTimeOffset.UtcNow);
     private static object? Property(object component, string name) => typeof(DeviceRegistryDeviceDetails).GetProperty(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(component);
     private static object? Field(object component, string name) => typeof(DeviceRegistryDeviceDetails).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(component);
-    private static ParameterView Parameters() => ParameterView.FromDictionary(new Dictionary<string, object?> { ["Resource"] = Registry(), ["Device"] = Device(), ["DeviceManager"] = Create<IDeviceRegistryRuntimeDeviceManager>(new()) });
+    private static ParameterView Parameters(DeviceRegistryRuntimeDevice? device = null) => ParameterView.FromDictionary(new Dictionary<string, object?> { ["Resource"] = Registry(), ["Device"] = device ?? Device(), ["DeviceManager"] = Create<IDeviceRegistryRuntimeDeviceManager>(new()) });
 
     private static async Task Render(Func<HtmlRenderer, Capture, Task> test, Func<Task<Resource?>> lookup, Capture? capture = null)
     {

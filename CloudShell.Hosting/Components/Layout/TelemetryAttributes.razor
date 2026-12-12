@@ -1,21 +1,18 @@
 @inject IStringLocalizer<SharedResource> L
 
 @{
-    var items = Attributes?.Where(pair => !HideBlankValues || !string.IsNullOrWhiteSpace(pair.Value))
-        .OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase).ToArray();
+    var items = HideBlankValues
+        ? Attributes?.Where(pair => !string.IsNullOrWhiteSpace(pair.Value)).ToDictionary()
+        : Attributes;
 }
-@if (items is { Length: > 0 })
+@if (items is { Count: > 0 })
 {
-    <section class="telemetry-attributes">
-        <h3>@L["Attributes"]</h3>
-        <ResourceDetails>
-            @foreach (var item in items)
-            {
-                <dt>@item.Key</dt>
-                <dd>@item.Value</dd>
-            }
-        </ResourceDetails>
-    </section>
+    <div class="telemetry-attributes">
+        <ResourceAttributeList Embedded="true" Title="@L["Attributes"].Value" Items="items"
+                               SearchLabel="@L["Search attributes"].Value" SearchPlaceholder="@L["Search"].Value"
+                               PreviousLabel="@L["Previous attributes"].Value" NextLabel="@L["Next attributes"].Value"
+                               NoMatchLabel="@L["No matching attributes"].Value" ClearLabel="@L["Clear filters"].Value" />
+    </div>
 }
 
 @code {

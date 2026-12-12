@@ -1,0 +1,34 @@
+<ResourceInventory TItem="KeyValuePair<string, string>" Title="@Title" Items="Entries"
+                   Embedded="@Embedded" PageSize="@PageSize" SearchText="PairText"
+                   SearchPlaceholder="@SearchPlaceholder" SearchLabel="@SearchLabel"
+                   PreviousLabel="@PreviousLabel" NextLabel="@NextLabel" NoMatchLabel="@NoMatchLabel"
+                   ClearLabel="@ClearLabel" EmptyLabel="@EmptyLabel" Context="page">
+    <ResourceDetails>
+        @foreach (var entry in page)
+        {
+            <dt>@entry.Key</dt>
+            <dd>@entry.Value</dd>
+        }
+    </ResourceDetails>
+</ResourceInventory>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyDictionary<string, string> Items { get; set; } = default!;
+    [Parameter] public bool Embedded { get; set; }
+    [Parameter] public int PageSize { get; set; } = 6;
+    [Parameter] public string SearchPlaceholder { get; set; } = "Search";
+    [Parameter] public string SearchLabel { get; set; } = "Search names and values";
+    [Parameter] public string PreviousLabel { get; set; } = "Previous attributes";
+    [Parameter] public string NextLabel { get; set; } = "Next attributes";
+    [Parameter] public string NoMatchLabel { get; set; } = "No matching attributes";
+    [Parameter] public string ClearLabel { get; set; } = "Clear filters";
+    [Parameter] public string EmptyLabel { get; set; } = "No attributes";
+
+    private KeyValuePair<string, string>[] Entries = [];
+
+    protected override void OnParametersSet() =>
+        Entries = Items.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase).ToArray();
+
+    private static string PairText(KeyValuePair<string, string> pair) => $"{pair.Key} {pair.Value}";
+}

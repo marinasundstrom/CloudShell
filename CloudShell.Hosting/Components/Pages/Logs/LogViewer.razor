@@ -14,7 +14,7 @@
 
     @if (selectedEntry is not null)
     {
-        <LogDetailsBlade Entry="selectedEntry"
+        <LogDetailsBlade @key="SelectedEntryKey" Entry="selectedEntry"
                          TraceRoute="@GetTraceRoute(selectedEntry)"
                          Dismissed="DismissDetails" />
     }

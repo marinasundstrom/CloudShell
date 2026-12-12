@@ -384,7 +384,7 @@ else if (ShowHeading)
                                         </FluentAnchor>
                                     </div>
 
-                                    <TelemetryAttributes Attributes="selectedSpan.SpanAttributes" />
+                                    <TelemetryAttributes @key="selectedSpan.SpanId" Attributes="selectedSpan.SpanAttributes" />
                                 }
                             </aside>
                         </div>

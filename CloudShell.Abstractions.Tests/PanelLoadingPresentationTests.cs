@@ -185,6 +185,30 @@ public sealed class PanelLoadingPresentationTests
         });
     }
 
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task TelemetryAttributesFilterBlankValuesBeforePaging(bool hideBlank, bool hasNextPage)
+    {
+        await Render(async renderer =>
+        {
+            var entries = Enumerable.Range(1, 6).Reverse().ToDictionary(i => $"field-{i}", i => $"value-{i}");
+            entries["blank"] = " ";
+            var rendered = await renderer.RenderComponentAsync<TelemetryAttributes>(
+                ParameterView.FromDictionary(new Dictionary<string, object?>
+                {
+                    ["Attributes"] = entries,
+                    ["HideBlankValues"] = hideBlank
+                }));
+            var html = rendered.ToHtmlString();
+            Assert.Equal(hasNextPage, html.Contains("Next attributes"));
+            Assert.Equal(hasNextPage, html.Contains("Search attributes"));
+            Assert.Equal(hideBlank, html.Contains("field-6"));
+            Assert.True(html.IndexOf("field-1", StringComparison.Ordinal) < html.IndexOf("field-2", StringComparison.Ordinal));
+            Assert.DoesNotContain("fluent-select", html);
+        });
+    }
+
     [Fact]
     public async Task TableDisclosureDefersRowsAndClampsThePageWhenDataShrinks()
     {

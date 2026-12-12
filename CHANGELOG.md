@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Shared searchable, paged attributes across Device Registry properties and claims, Logs and Traces, and improved narrow detail layouts.
+
 - Updated shared application configuration to show properties before dependency resolution, with searchable startup dependencies, lifecycle indicators and compact troubleshooting details.
 
 - Made RabbitMQ Broker endpoint contracts searchable and copyable, included alternate mappings and AMQPS, and kept loading and retry feedback local to the pane.

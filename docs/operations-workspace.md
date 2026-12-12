@@ -162,7 +162,10 @@ a trace link when available.
 Within a resource, Logs, Traces and Metrics use the workspace heading and
 resource list for selection, including links that specify the resource in the
 query string. Log source and telemetry scope controls remain
-available. Shared views retain the resource picker.
+available. Shared views retain the resource picker. Log and trace details
+sort attributes by name. Above six entries, search names or values and page
+through matches. Choosing a different log entry or span resets the search.
+Log details skip blank values before counting and paging.
 
 The shared application Configuration view shows resource properties as soon
 as the resource loads. Startup dependencies resolve separately. Each visible
@@ -731,5 +734,7 @@ when the configuration pane has room. Changing registries resets the filters.
 
 Device inventory groups operating system and architecture under Platform and keeps
 enrollment time in device details. Dense columns scroll within their card at narrow
-widths. Device details use the shared 72rem form limit; twin editors stack according
-to the card width, including space occupied by the shell and resource navigation.
+widths. Device details use the shared 72rem form limit. Desired and reported
+state stack when the details area is 56rem wide or narrower. Properties and
+Claims follow the same layout. Each has independent search and paging above
+six entries. Filtering leaves the desired-state editor in place.

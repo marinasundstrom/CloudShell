@@ -176,28 +176,19 @@
     </ResourcePanel>
 </div>
 
-<div class="device-details-section">
-    <ResourcePanel Title="Properties" Description='@GetPairSummary(Device.Properties, "property", "properties")'>
-        <ResourceDetails>
-            @foreach (var property in GetPairs(Device.Properties))
-            {
-                <dt>@property.Key</dt>
-                <dd>@property.Value</dd>
-            }
-        </ResourceDetails>
-    </ResourcePanel>
-</div>
-
-<div class="device-details-section">
-    <ResourcePanel Title="Claims" Description='@GetPairSummary(Device.Claims, "claim", "claims")'>
-        <ResourceDetails>
-            @foreach (var claim in GetPairs(Device.Claims))
-            {
-                <dt>@claim.Key</dt>
-                <dd>@claim.Value</dd>
-            }
-        </ResourceDetails>
-    </ResourcePanel>
+<div class="device-details-section" @key="(Resource.Id, Device.Id)">
+    <div class="device-metadata">
+        <div>
+            <ResourceAttributeList Title="Properties" Items="Device.Properties" SearchLabel="Search properties"
+                                   PreviousLabel="Previous properties" NextLabel="Next properties"
+                                   EmptyLabel="No properties" NoMatchLabel="No matching properties" />
+        </div>
+        <div>
+            <ResourceAttributeList Title="Claims" Items="Device.Claims" SearchLabel="Search claims"
+                                   PreviousLabel="Previous claims" NextLabel="Next claims"
+                                   EmptyLabel="No claims" NoMatchLabel="No matching claims" />
+        </div>
+    </div>
 </div>
 
 @if (ConfirmDiscard)
@@ -472,18 +463,6 @@
         TwinEditorDeviceId = Device.Id;
         TwinOperationMessage = null;
     }
-
-    private static IEnumerable<KeyValuePair<string, string>> GetPairs(
-        IReadOnlyDictionary<string, string> values) =>
-        values.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase);
-
-    private static string GetPairSummary(
-        IReadOnlyDictionary<string, string> values,
-        string singular,
-        string plural) =>
-        values.Count == 1
-            ? $"1 {singular}"
-            : $"{values.Count} {plural}";
 
     private static string GetTwinSummary(DeviceRegistryRuntimeDevice device) =>
         device.Twin.LastSyncedAt is null

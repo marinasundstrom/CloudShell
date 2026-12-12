@@ -11,7 +11,7 @@
             <ResourceInventoryFilters @bind-Search="Search" @bind-Filter="Filter"
                                       SearchLabel="@SearchLabel" Placeholder="@(SearchPlaceholder ?? SearchLabel)"
                                       FilterLabel="@FilterLabel" AllLabel="@AllLabel"
-                                      Options="@Items.Select(FilterValue)" />
+                                      Options="@(FilterValue is null ? [] : Items.Select(FilterValue))" />
         }
         @if (matches.Count > PageSize)
         {
@@ -42,7 +42,7 @@
     [Parameter, EditorRequired] public string Title { get; set; } = "";
     [Parameter, EditorRequired] public IReadOnlyList<TItem> Items { get; set; } = [];
     [Parameter, EditorRequired] public Func<TItem, string> SearchText { get; set; } = default!;
-    [Parameter, EditorRequired] public Func<TItem, string> FilterValue { get; set; } = default!;
+    [Parameter] public Func<TItem, string>? FilterValue { get; set; }
     [Parameter, EditorRequired] public RenderFragment<IReadOnlyList<TItem>> ChildContent { get; set; } = default!;
     [Parameter] public bool Embedded { get; set; }
     [Parameter] public int PageSize { get; set; } = 5;
@@ -61,7 +61,11 @@
     private string Filter { get; set { if (field != value) { field = value; Page = 0; } } } = "all";
     private bool HasFilters => !string.IsNullOrWhiteSpace(Search) || Filter != "all";
 
-    protected override void OnParametersSet() => ArgumentOutOfRangeException.ThrowIfNegativeOrZero(PageSize);
+    protected override void OnParametersSet()
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(PageSize);
+        if (FilterValue is null) Filter = "all";
+    }
 
     private void Clear()
     {
@@ -73,7 +77,7 @@
     {
         if (!HasFilters) return Items;
         var query = Search.Trim();
-        return Items.Where(item => (Filter == "all" || FilterValue(item) == Filter) &&
+        return Items.Where(item => (FilterValue is null || Filter == "all" || FilterValue(item) == Filter) &&
             SearchText(item).Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
     }
 }

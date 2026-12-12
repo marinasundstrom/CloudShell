@@ -29,7 +29,8 @@ revealed by conditional options, and retain `Required` for mandatory values.
 | Read-only property labels and values | `ResourceDetails` with semantic `dt`/`dd` pairs; long values wrap within the panel; narrow containers stack each label above its value |
 | Secondary metadata | `ResourceDetailsDisclosure` with a localized `Title` and the same `dt`/`dd` pairs as `ResourceDetails`. A native disclosure starts collapsed and supports keyboard and touch input. |
 | Linked resources with optional status | `ResourceLinkList` with `Items`, `AriaLabel`, `GetLabel` and `GetHref` |
-| Searchable, paged list or cards | `ResourceInventory<TItem>` with `Items`, `SearchText`, `FilterValue` and a page template |
+| Read-only names and values | `ResourceAttributeList` with `Title`, `Items` and a descriptive `SearchLabel` |
+| Searchable, paged list or cards | `ResourceInventory<TItem>` with `Items`, `SearchText`, an optional `FilterValue` and a page template |
 | Searchable, paged table | `ResourceInventoryTable<TItem>` with `Items`, `SearchText`, `FilterValue`, `Columns` and `Cells` |
 | Resource inventory inside a panel | `ResourceTable` and `ResourceTableIdentity`; keep links and commands as Fluent controls |
 | No data or unavailable data | `EmptyState` with a specific title and explanation; do not substitute zero for missing values |
@@ -107,7 +108,15 @@ For a dashboard preview, pass a limited selection and link to the full pane.
 For a longer list, render it inside
 `ResourceInventory<Resource>` as in Configuration → Overview.
 
+Use `ResourceAttributeList` for a dictionary of displayable strings. It sorts
+keys alphabetically and adds search across names and values above six entries.
+Set `PageSize` to adjust the threshold, or `Embedded` to place the list in an
+existing detail pane. Use `@key` on the list or its parent to reset search and
+paging when the user selects another record. Omit sensitive data before passing
+the dictionary to the component. Search and paging operate on all supplied values.
+
 Use `ResourceInventory<TItem>` for collections already loaded by the view.
+Omit `FilterValue` when text search alone is sufficient.
 Set `SearchPlaceholder` for a short visible prompt when the full accessible
 `SearchLabel` would be clipped in a narrow toolbar.
 The child template receives the current page of matching items. For example,

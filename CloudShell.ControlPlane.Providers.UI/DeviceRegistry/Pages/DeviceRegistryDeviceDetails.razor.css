@@ -1,8 +1,9 @@
 .device-details-section { container: device-details / inline-size; max-width: 72rem; width: 100%; box-sizing: border-box; }
 .device-details-section + .device-details-section { margin-top: var(--cloudshell-space-md, .75rem); }
-.device-twin-state-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
+.device-metadata, .device-twin-state-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.device-twin-state-grid { margin-top: 1rem; }
 .device-twin-state { min-width: 0; }
-@container device-details (max-width: 56rem) { .device-twin-state-grid { grid-template-columns: minmax(0, 1fr); } }
+@container device-details (max-width: 56rem) { .device-metadata, .device-twin-state-grid { grid-template-columns: minmax(0, 1fr); } }
 
 .reported-state-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .4rem; }
 .reported-state-heading h4 { margin: 0; font-size: .84rem; font-weight: 600; }
