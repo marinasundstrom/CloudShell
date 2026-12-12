@@ -1,2 +1,2 @@
 .settings-summary { display:grid; gap:.5rem; }
-@media(max-width:760px) { .settings-summary { display:none; } }
+@container section-layout (max-width: 56.25rem) { .settings-summary { display:none; } }

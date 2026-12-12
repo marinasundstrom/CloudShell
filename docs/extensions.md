@@ -116,7 +116,14 @@ Settings, resource Configuration, and other `CloudShellTabbedLayout` consumers
 share a bounded content panel beside their navigation. The default content cap is
 `--cloudshell-tab-content-width` (72rem). Use `FullWidth="true"` on the layout or
 its `CloudShellCoreShellSectionTabbedLayout` wrapper for a deliberate wide data
-workspace; standard forms and detail pages should retain the default.
+workspace. Standard forms and detail pages should retain the default.
+
+At 56.25rem of available layout width or less, a grouped selector replaces the
+section list. For route-backed sections, request navigation in
+`SelectedItemChanged` and derive `SelectedItemId` from the confirmed route.
+Updating the selected item before navigation completes can dispose a form
+while the user is still deciding whether to discard edits. The CoreShell
+section wrapper handles this for Settings contributions.
 
 Resource views contributed to the operations workspace receive responsive navigation
 automatically. Set `OperationsWorkspaceIds.Icon` on a custom pane to use the same

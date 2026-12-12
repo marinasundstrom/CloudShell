@@ -11,8 +11,12 @@
             <label class="cloudshell-tabbed-select">
                 <span class="visually-hidden">@AriaLabel</span>
                 <select aria-label="@AriaLabel"
-                        value="@SelectedItem?.Id"
-                        @onchange="SelectCompactItemAsync">
+                        @bind:get="SelectedItem?.Id"
+                        @bind:set="SelectCompactItemAsync">
+                    @if (SelectedItem is null)
+                    {
+                        <option value="" disabled>@AriaLabel</option>
+                    }
                     @foreach (var group in OrderedItems.GroupBy(GetGroupKey))
                     {
                         var firstItem = group.First();
@@ -42,7 +46,7 @@
                                 <a class="@GetTabButtonClass(item)"
                                    href="@item.Href"
                                    role="tab"
-                                   aria-selected="@(item.Id == SelectedItem?.Id)"
+                                   aria-selected="@(item.Id == SelectedItem?.Id ? "true" : "false")"
                                    data-composition-module="@item.ModuleId">
                                     @RenderTabContent(item)
                                 </a>
@@ -52,7 +56,7 @@
                                 <button class="@GetTabButtonClass(item)"
                                         type="button"
                                         role="tab"
-                                        aria-selected="@(item.Id == SelectedItem?.Id)"
+                                        aria-selected="@(item.Id == SelectedItem?.Id ? "true" : "false")"
                                         data-composition-module="@item.ModuleId"
                                         @onclick="() => SelectItemAsync(item)">
                                     @RenderTabContent(item)
@@ -161,9 +165,9 @@
         }
     }
 
-    private async Task SelectCompactItemAsync(ChangeEventArgs args)
+    // Keep the control bound to the committed selection while navigation is guarded.
+    private async Task SelectCompactItemAsync(string? selectedId)
     {
-        var selectedId = args.Value?.ToString();
         var item = OrderedItems.FirstOrDefault(item =>
             string.Equals(item.Id, selectedId, StringComparison.OrdinalIgnoreCase));
         if (item is not null)

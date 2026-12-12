@@ -14,6 +14,39 @@ namespace CloudShell.Abstractions.Tests;
 
 public sealed class ShellNavigationTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void CompactSectionSwitchKeepsCurrentEditorUntilNavigationCompletes(bool settings)
+    {
+        // This navigator records the request without committing it, as happens
+        // while the user is reviewing a draft or chooses to stay.
+        var navigator = new TestNavigationManager();
+        object page = settings
+            ? new CloudShell.Hosting.Components.Layout.CloudShellCoreShellSectionTabbedLayout()
+            : new CloudShell.Hosting.Components.Pages.Shell.CustomShellView();
+        const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.NonPublic |
+            System.Reflection.BindingFlags.Instance;
+        var type = page.GetType();
+        type.GetProperty("Navigation", flags)!.SetValue(page, navigator);
+        var selected = type.GetProperty(settings ? "SelectedSectionId" : "SelectedMenuItemId", flags)!;
+        selected.SetValue(page, "editor");
+
+        if (settings)
+        {
+            var next = new CloudShell.Hosting.Components.Layout.CloudShellTabbedLayoutItem(
+                "overview", "Overview", 0, Href: "/settings");
+            type.GetMethod("SelectSection", flags)!.Invoke(page, [next]);
+        }
+        else
+        {
+            type.GetMethod("SelectMenuItem", flags)!.Invoke(page, ["/custom", "overview"]);
+        }
+
+        Assert.Equal(settings ? "/settings" : "/custom#overview", navigator.NavigatedTo);
+        Assert.Equal("editor", selected.GetValue(page));
+    }
+
     [Fact]
     public void GetHref_UsesComponentTypeAndValidatesRouteValues()
     {

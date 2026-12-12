@@ -1,1 +1,14 @@
-.resource-configuration-commands { margin-bottom: .75rem; }
+.resource-configuration {
+    max-width: calc(var(--cloudshell-section-nav-width) + var(--cloudshell-section-gap) + var(--cloudshell-tab-content-width));
+}
+
+.resource-configuration-commands {
+    container-type: inline-size;
+    margin-bottom: .75rem;
+}
+
+@container (max-width: 32rem) {
+    .resource-detail-actions { gap: .3rem; }
+    .command-label { display: none; }
+    .resource-detail-actions ::deep fluent-button:has(.command-label) { min-width: 2.5rem; }
+}

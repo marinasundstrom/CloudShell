@@ -201,16 +201,13 @@
 
     private void SelectSection(CloudShellTabbedLayoutItem item)
     {
-        SelectedSectionId = item.Id;
-
-        var href = Sections
-            .FirstOrDefault(section =>
-                string.Equals(section.BlazorSection.Section.Id.Value, item.Id, StringComparison.OrdinalIgnoreCase))
-            ?.Href;
-
-        if (!string.IsNullOrWhiteSpace(href))
+        if (!string.IsNullOrWhiteSpace(item.Href))
         {
-            Navigation.NavigateTo(href, replace: true);
+            Navigation.NavigateTo(item.Href, replace: true);
+        }
+        else
+        {
+            SelectedSectionId = item.Id;
         }
     }
 

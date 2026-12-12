@@ -26,7 +26,7 @@ h1 { font-size:1.2rem; margin:0; } .scope-label { font-size:.7rem; color:var(--c
 .operations-content ::deep .page-heading { margin-bottom:.6rem; }
 .operations-content ::deep .page-heading h1 { font-size:1.1rem; }
 .compact .operations-content ::deep .panel { padding:.7rem; }
-.compact .operations-content ::deep .registration-layout { gap:.6rem; }
+.compact .operations-content { --cloudshell-section-gap: .6rem; }
 .inventory-backdrop { display:none; }
 @media(max-width:1050px) { .row-state > span { display:none; } .operations-inventory { width:14rem; } }
 @media(max-width:760px) {

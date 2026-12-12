@@ -70,6 +70,7 @@
 }
 else
 {
+<div class="@(operational ? null : "resource-configuration")">
 @if (!operational)
 {
     <section class="resource-configuration-commands" aria-label="@L["Configuration commands"]">
@@ -80,8 +81,9 @@ else
                 @if (ResourceLogSources.Count > 0)
                 {
                     <FluentButton Appearance="Appearance.Neutral" Title="@GetLogsActionLabel(ResourceLogSources.Count)"
+                                  aria-label="@GetLogsActionLabel(ResourceLogSources.Count)"
                                   IconStart="new Icons.Regular.Size20.DocumentText()" OnClick="OpenLogs">
-                        @GetLogsActionLabel(ResourceLogSources.Count)
+                        <span class="command-label">@GetLogsActionLabel(ResourceLogSources.Count)</span>
                     </FluentButton>
                 }
                 @if (CanDeleteResource(resource))
@@ -92,8 +94,9 @@ else
                     </FluentButton>
                 }
             }
-            <FluentButton Appearance="Appearance.Neutral" IconStart="new Icons.Regular.Size20.Dismiss()" OnClick="Cancel">
-                @L["Close"]
+            <FluentButton Appearance="Appearance.Neutral" IconStart="new Icons.Regular.Size20.Dismiss()" OnClick="Cancel"
+                          Title="@L["Close"]" aria-label="@L["Close"]">
+                <span class="command-label">@L["Close"]</span>
             </FluentButton>
             @if (canApplyResourceChanges)
             {
@@ -230,7 +233,7 @@ else
             }
         </ChildContent>
     </CloudShellTabbedLayout>
-
+</div>
 }
 
 @code {

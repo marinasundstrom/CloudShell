@@ -423,6 +423,13 @@ Configuration. A Dashboard icon shortcut sits beside the menu, and menu items
 use the same icons as desktop links. Both navigate through the existing routes and unsaved-change
 guards; cancelling navigation retains the current view label and form data.
 
+Configuration commands and startup notices align with the combined width of
+the section navigation and content panel. At command widths up to 32rem,
+Logs and Close use icons with accessible names and tooltips. Delete and Apply
+keep their labels. The section list uses the same [responsive selector as
+Settings](extensions.md#building-consistent-resource-views-without-custom-styling)
+when space is limited.
+
 Dashboards remain left-aligned and bounded by `--cloudshell-panel-content-width`
 (90rem). Resource tab panels use the separate `--cloudshell-tab-content-width`
 token (72rem), keeping summaries, charts, and controls closer together on large
