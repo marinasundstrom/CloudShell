@@ -260,3 +260,19 @@
     flex: 1;
     min-height: 0;
 }
+
+@media (max-width: 600px) {
+    .shell-content {
+        --cloudshell-phone-gutter: 6px;
+        --cloudshell-phone-panel-padding: 8px;
+        --cloudshell-phone-row-height: 44px;
+        --cloudshell-panel-padding: var(--cloudshell-phone-panel-padding);
+        padding-inline: var(--cloudshell-phone-gutter);
+    }
+
+    .shell-content[data-density="comfortable"] {
+        --cloudshell-phone-gutter: 8px;
+        --cloudshell-phone-panel-padding: 12px;
+        --cloudshell-phone-row-height: 52px;
+    }
+}

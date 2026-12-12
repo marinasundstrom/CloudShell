@@ -341,6 +341,32 @@ public sealed class PanelLoadingPresentationTests
         });
     }
 
+    [Theory]
+    [InlineData(false, "Total across two series", true)]
+    [InlineData(false, null, false)]
+    [InlineData(true, "Total across two series", false)]
+    public async Task MetricDisclosureOnlyTargetsFullCardExplanations(bool compact, string? summary, bool disclosure)
+    {
+        await Render(async renderer =>
+        {
+            var rendered = await renderer.RenderComponentAsync<SummaryMetricCard>(
+                ParameterView.FromDictionary(new Dictionary<string, object?>
+                {
+                    ["Title"] = "Memory", ["Value"] = "42 MB", ["Summary"] = summary, ["Compact"] = compact
+                }));
+            var html = rendered.ToHtmlString();
+            Assert.Contains("42 MB", html);
+            Assert.Equal(disclosure, html.Contains("metric-disclosure"));
+            if (summary is not null) Assert.Contains(summary, html);
+            if (!disclosure) return;
+
+            Assert.Contains("aria-label=\"Memory 42 MB\"", html);
+            Assert.Contains("aria-expanded=\"false\"", html);
+            var target = html.Split("aria-controls=\"")[1].Split('"')[0];
+            Assert.Contains($"<small id=\"{target}\"", html);
+        });
+    }
+
     [Fact]
     public async Task TableDisclosureDefersRowsAndClampsThePageWhenDataShrinks()
     {

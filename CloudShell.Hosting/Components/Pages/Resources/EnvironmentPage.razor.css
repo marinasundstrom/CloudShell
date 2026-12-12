@@ -43,18 +43,6 @@
         grid-column: 1 / -1;
         width: 100%;
     }
-    .environment-page ::deep .metric-summary-grid { grid-template-columns: minmax(0, 1fr); gap: .25rem; }
-    .environment-page ::deep .metric-card.has-icon {
-        grid-template-columns: auto minmax(0, 1fr) auto;
-        grid-template-rows: auto;
-        min-height: 0;
-        align-items: center;
-        padding: .35rem .65rem;
-    }
-    .environment-page ::deep .metric-card .metric-card-icon-shell { grid-area: 1 / 1; width: 1.65rem; height: 1.65rem; }
-    .environment-page ::deep .metric-card.has-icon span { grid-area: 1 / 2; }
-    .environment-page ::deep .metric-card.has-icon strong { grid-area: 1 / 3; font-size: 1.1rem; }
-    .environment-page ::deep .metric-card small { display: none; }
 }
 
 .environment-relationship-strip {

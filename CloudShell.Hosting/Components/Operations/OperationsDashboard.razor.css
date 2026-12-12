@@ -79,3 +79,8 @@ h2 { font-size:.9rem; margin:0; } .widget-tools,.widget-catalog { display:flex; 
 @media (pointer: coarse) {
     .dashboard-widget ::deep fluent-anchor[appearance="stealth"]::part(control) { min-height: 44px; }
 }
+
+@media (max-width: 600px) {
+    .dashboard-widget { padding-inline: var(--cloudshell-panel-padding); }
+    .dashboard-widget header { padding-bottom: 0; }
+}

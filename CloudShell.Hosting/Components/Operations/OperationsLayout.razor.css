@@ -312,3 +312,17 @@ h1 { font-size:1.2rem; margin:0; } .scope-label { font-size:.7rem; color:var(--c
         min-width:0;
     }
 }
+
+@media (max-width: 600px) {
+    .operations-workspace {
+        --cloudshell-panel-padding: var(--cloudshell-phone-panel-padding, 8px);
+        border-inline: 0;
+        border-radius: 0;
+    }
+
+    .operations-content,
+    .operations-heading,
+    .operations-freshness {
+        padding-inline: var(--cloudshell-phone-gutter, 8px);
+    }
+}

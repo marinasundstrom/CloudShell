@@ -292,6 +292,17 @@ read failure until a successful retry provides current networking state. Mapping
 cards distinguish the mapped endpoint link from a compact **Open name mapping**
 link to the resource, avoiding a full-width resource pill within each card.
 
+At widths up to 600px the shell supplies a 6px page gutter, 8px panel
+padding and 44px minimum summary rows in Compact mode. Comfortable uses
+8px, 12px and 52px respectively. Use `--cloudshell-panel-padding` or an
+embedded panel inside a widget so page and card insets do not accumulate.
+
+Use `SummaryMetricGrid` and `SummaryMetricCard` for workspace totals. At
+viewport widths up to 600px full cards become rows with the icon, title and
+value visible. A chevron reveals the optional `Summary` on demand. Put units
+and essential status in the visible fields. Wider screens show the summary
+directly. Compact readings and inline widget summaries keep their own layout.
+
 The shared Usage view uses the common panel header for resource-scoped titles
 and commands, with a separate unshaded filter row. Header commands align with
 the bounded content on wide screens and wrap below the heading on narrow screens.

@@ -40,3 +40,10 @@
     white-space: normal;
     overflow-wrap: anywhere;
 }
+
+@media (max-width: 600px) {
+    .metric-summary-grid:not(.metric-summary-inline):has(> .metric-card) {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+    }
+}

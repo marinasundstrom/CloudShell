@@ -30,10 +30,3 @@
     .health-resource-heading ::deep .health-pill { grid-column: 3; justify-self: start; }
     .health-toolbar { gap: .35rem; }
 }
-
-@media (max-width: 600px) {
-    .health-page ::deep .metric-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .health-page ::deep .metric-card { min-height: 0; }
-    .health-page ::deep .metric-card small { display: none; }
-    .health-page ::deep .metric-card strong { font-size: 1.35rem; margin: 0; }
-}

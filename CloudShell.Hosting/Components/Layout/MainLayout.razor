@@ -1,5 +1,7 @@
 ﻿@inherits LayoutComponentBase
 @inject ICloudShellUserSettingsProvider Settings
+@inject CloudShell.Hosting.ResourceManager.ResourceDensityPreferences Density
+@inject Microsoft.Extensions.Logging.ILogger<MainLayout> Logger
 @inject IJSRuntime JSRuntime
 @inject NavigationManager Navigation
 @inject IStringLocalizer<SharedResource> L
@@ -11,7 +13,7 @@
 <div class="shell @CollapsedClass" data-drawer-open="@(IsCompact && !IsNavCollapsed ? "true" : null)"
      @onkeydown="HandleShellKeyDownAsync">
     <aside class="shell-sidebar" aria-label="@L["Primary navigation"]">
-        <NavMenu IsCompact="IsCompact" IsCollapsed="IsNavCollapsed"
+        <NavMenu Comfortable="Density.Comfortable" IsCompact="IsCompact" IsCollapsed="IsNavCollapsed"
                  IsCollapsedChanged="SetCollapsedStateAsync"
                  NavigationRequested="CollapseNavigationForCompactViewportAsync" />
     </aside>
@@ -22,7 +24,7 @@
     <main id="main-content" class="shell-main" tabindex="-1">
         <ShellTopbar />
 
-        <article class="shell-content">
+        <article class="shell-content" data-density="@(Density.Comfortable ? "comfortable" : "compact")">
             <CoreShellBlazorHost RequireRegisteredPage="false">
                 @Body
             </CoreShellBlazorHost>
@@ -59,6 +61,14 @@
         CurrentLocation = Navigation.Uri;
         Navigation.LocationChanged += HandleLocationChanged;
     }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Density.Changed += DensityChanged;
+        try { await Density.InitializeAsync(); }
+        catch (Exception ex) { Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(Logger, ex, "Could not load shell density"); }
+    }
+    private void DensityChanged() => _ = InvokeAsync(StateHasChanged);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -184,6 +194,7 @@
     public async ValueTask DisposeAsync()
     {
         IsDisposed = true;
+        Density.Changed -= DensityChanged;
         Navigation.LocationChanged -= HandleLocationChanged;
         if (ViewportReference is null) return;
         try { await JSRuntime.InvokeVoidAsync("cloudShellNav.stopObservingViewport"); }

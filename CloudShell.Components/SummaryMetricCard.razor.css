@@ -114,3 +114,47 @@
         grid-column: 1 / -1;
     }
 }
+
+.metric-disclosure { display: none; }
+
+@media (max-width: 600px) {
+    .metric-card,
+    .metric-card.has-icon {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) fit-content(47%) auto;
+        grid-template-rows: auto;
+        align-items: center;
+        column-gap: .4rem;
+        min-height: var(--cloudshell-phone-row-height, 44px);
+        padding: 0 .25rem;
+        border: 0;
+        border-bottom: 1px solid var(--cloudshell-divider);
+        border-radius: 0;
+        box-shadow: none;
+    }
+
+    .metric-card:not(.metric-card-warning) { background: transparent; }
+    .metric-card .metric-card-icon-shell {
+        grid-area: 1 / 1;
+        align-self: center;
+        width: 1.5rem;
+        height: 1.5rem;
+        background: transparent;
+    }
+    .metric-card > span, .metric-card.has-icon > span { grid-area: 1 / 2; font-size: .9rem; }
+    .metric-card > strong, .metric-card.has-icon > strong {
+        grid-area: 1 / 3;
+        font-size: 1.05rem;
+        font-variant-numeric: tabular-nums;
+        text-align: end;
+    }
+    .metric-disclosure { display: flex; grid-area: 1 / 4; }
+    .metric-disclosure ::deep fluent-button { width: 44px; height: 44px; }
+    .metric-disclosure ::deep fluent-button:not(:hover):not(:active)::part(control) { background: transparent; }
+    .metric-card > small { display: none; }
+    .metric-card > small.expanded {
+        display: block;
+        grid-column: 2 / -1;
+        padding-bottom: .6rem;
+    }
+}

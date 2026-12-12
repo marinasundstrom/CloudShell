@@ -1,3 +1,5 @@
+@using Icons = Microsoft.FluentUI.AspNetCore.Components.Icons
+
 <article class="@CssClass">
     @if (ShouldShowIcon)
     {
@@ -11,7 +13,17 @@
     <strong>@Value</strong>
     @if (!string.IsNullOrWhiteSpace(Summary))
     {
-        <small>@Summary</small>
+        @if (!Compact)
+        {
+            <div class="metric-disclosure">
+                <FluentButton Appearance="Appearance.Stealth" aria-label="@($"{Title} {Value}")"
+                              aria-controls="@summaryId"
+                              aria-expanded="@(expanded ? "true" : "false")"
+                              IconStart="@(expanded ? new Icons.Regular.Size16.ChevronUp() : new Icons.Regular.Size16.ChevronDown())"
+                              OnClick="@(() => expanded = !expanded)" />
+            </div>
+        }
+        <small id="@summaryId" class="@(expanded ? "expanded" : null)">@Summary</small>
     }
     @if (ChildContent is not null)
     {
@@ -20,6 +32,16 @@
 </article>
 
 @code {
+    private readonly string summaryId = $"metric-summary-{Guid.NewGuid():N}";
+    private bool expanded;
+    private string? previousTitle;
+
+    protected override void OnParametersSet()
+    {
+        if (previousTitle != Title) expanded = false;
+        previousTitle = Title;
+    }
+
     [Parameter, EditorRequired]
     public string Title { get; set; } = string.Empty;
 

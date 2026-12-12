@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Adapt summary cards to expandable phone rows and apply Compact and Comfortable spacing to workspace and resource panels.
+
 - Open a single failed check when entering resource Health and show affected scopes before probe settings.
 
 - Summarize health check observations by status and show failures first in searchable, paged lists across both Health views.

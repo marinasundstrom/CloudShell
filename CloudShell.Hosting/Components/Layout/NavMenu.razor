@@ -1,7 +1,4 @@
-@implements IDisposable
 @inject IOptions<CloudShell.Configuration.CloudShellEnvironmentOptions> EnvironmentOptions
-@inject CloudShell.Hosting.ResourceManager.ResourceDensityPreferences Density
-@inject Microsoft.Extensions.Logging.ILogger<NavMenu> Logger
 @inject Microsoft.Extensions.Options.IOptionsMonitor<CloudShellDisplayOptions> DisplayOptions
 @inject IStringLocalizer<SharedResource> L
 @inject Microsoft.Extensions.Hosting.IHostEnvironment HostEnvironment
@@ -28,7 +25,7 @@
     </div>
 </div>
 
-<nav class="nav-shell @(Density.Comfortable ? "density-comfortable" : "density-compact")" aria-label="@L["Primary"]">
+<nav class="nav-shell @(Comfortable ? "density-comfortable" : "density-compact")" aria-label="@L["Primary"]">
     @if (IsCompact)
     {
         <div class="menu-environment"><span class="eyebrow">@L["Environment"]</span><strong>@GetEnvironmentName()</strong></div>
@@ -45,15 +42,7 @@
 </div>
 
 @code {
-    protected override async Task OnInitializedAsync()
-    {
-        Density.Changed += DensityChanged;
-        try { await Density.InitializeAsync(); }
-        catch (Exception ex) { Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(Logger, ex, "Could not load navigation density"); }
-    }
-    private void DensityChanged() => _ = InvokeAsync(StateHasChanged);
-    public void Dispose() => Density.Changed -= DensityChanged;
-
+    [Parameter] public bool Comfortable { get; set; }
     [Parameter] public bool IsCompact { get; set; }
     [Parameter]
     public bool IsCollapsed { get; set; }
