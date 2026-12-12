@@ -26,18 +26,9 @@ else
     }
     else
     {
-        <ul class="database-list" aria-label="Registered databases">
-            @foreach (var database in Databases.Take(5))
-            {
-                <li>
-                    <div class="database-name">
-                        <FluentIcon Value="@(new Icons.Regular.Size20.Database())" />
-                        <FluentAnchor Href="@Context.DashboardHref(database.Id)" Appearance="Appearance.Hypertext"><span>@Context.GetLabel(database)</span></FluentAnchor>
-                    </div>
-                    <span class="database-state"><ResourceStateIndicator State="database.State" />@(database.State?.ToString() ?? "Not reported")</span>
-                </li>
-            }
-        </ul>
+        <ResourceLinkList AriaLabel="Registered databases" Items="@Databases.Take(5)"
+                          GetLabel="@Context.GetLabel" GetHref="@(item => Context.DashboardHref(item.Id))"
+                          GetIconName='@(item => "database-item")' GetProgressLabel="@Context.GetLifecycleProgressLabel" />
     }
 }
 @if (Context.Resource is { } server)

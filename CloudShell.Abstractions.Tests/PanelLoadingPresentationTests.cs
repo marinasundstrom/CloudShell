@@ -2,6 +2,7 @@ using System.Reflection;
 using CloudShell.Abstractions.Authorization;
 using CloudShell.Abstractions.ControlPlane;
 using CloudShell.Abstractions.Logs;
+using CloudShell.Abstractions.ResourceManager;
 using CloudShell.Components;
 using CloudShell.Hosting.Components.Pages.Logs;
 using CloudShell.Hosting.Components.Layout;
@@ -20,6 +21,64 @@ namespace CloudShell.Abstractions.Tests;
 
 public sealed class PanelLoadingPresentationTests
 {
+    [Theory]
+    [InlineData("all", false)]
+    [InlineData("Stopped", true)]
+    [InlineData("Running", true)]
+    public async Task SingleCategoryInventoryKeepsSearchAndAnyActiveFilter(string filter, bool showSelector)
+    {
+        await Render(async renderer =>
+        {
+            var rendered = await renderer.RenderComponentAsync<ResourceInventoryFilters>(
+                ParameterView.FromDictionary(new Dictionary<string, object?>
+                {
+                    ["SearchLabel"] = "Find children",
+                    ["Placeholder"] = "Filter children",
+                    ["FilterLabel"] = "Child state",
+                    ["AllLabel"] = "All states",
+                    ["Options"] = new[] { "Stopped", "Stopped" },
+                    ["Filter"] = filter
+                }));
+            var html = rendered.ToHtmlString();
+            Assert.Contains("Find children", html);
+            Assert.Equal(showSelector, html.Contains("Child state", StringComparison.Ordinal));
+            if (showSelector) Assert.Contains("All states", html);
+        });
+    }
+
+    [Fact]
+    public async Task ResourceLinksShowLabelsAndProgressAndOmitAbsentState()
+    {
+        var network = new Resource("network", "Host network", "Network", "test", "local", null,
+            [], "1", DateTimeOffset.UtcNow, []);
+        Resource[] items =
+        [
+            network,
+            network with { Id = "db", Name = "Orders", State = ResourceState.Running },
+            network with { Id = "worker", Name = "Processor", State = ResourceState.Starting }
+        ];
+        await Render(async renderer =>
+        {
+            var rendered = await renderer.RenderComponentAsync<ResourceLinkList>(
+                ParameterView.FromDictionary(new Dictionary<string, object?>
+                {
+                    ["Items"] = items,
+                    ["AriaLabel"] = "Child resources",
+                    ["GetHref"] = (Func<Resource, string>)(item => $"/resources/{item.Id}"),
+                    ["GetLabel"] = (Func<Resource, string>)(item => item.Name),
+                    ["GetSummary"] = (Func<Resource, string>)(item => item.Kind),
+                    ["GetProgressLabel"] = (Func<Resource, string?>)(item => item.Id == "worker" ? "Starting dependencies" : null)
+                }));
+            var rows = rendered.ToHtmlString().Split("</li>");
+            Assert.Contains("Host network", rows[0]);
+            Assert.DoesNotContain("resource-link-state", rows[0]);
+            Assert.Contains("/resources/db", rows[1]);
+            Assert.Contains("Running", rows[1]);
+            Assert.Contains("Starting dependencies", rows[2]);
+            Assert.Contains("state-progress", rows[2]);
+        });
+    }
+
     [Fact]
     public async Task ResourcePanelRetainsSameResourceOnFailureAndDiscardsOldSelection()
     {

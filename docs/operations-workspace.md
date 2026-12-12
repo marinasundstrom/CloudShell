@@ -164,6 +164,12 @@ resource list for selection, including links that specify the resource in the
 query string. Log source and telemetry scope controls remain
 available. Shared views retain the resource picker.
 
+Configuration → Overview separates child resources from the dependency
+diagram. The child list follows resource visibility settings and links to
+each child. Above five children, search by name, ID or resource type and
+filter by lifecycle state. The SQL Server dashboard uses the same rows
+for its five-database preview, ordered by which databases need attention.
+
 The resource list, Endpoints widget and configuration views share
 `ShellEndpointAddress`. Its optional `LabelContent` groups an endpoint name,
 exposure and tunnel details above the address beside a single copy button.

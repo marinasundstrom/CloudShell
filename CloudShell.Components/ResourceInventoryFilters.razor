@@ -1,13 +1,19 @@
 <FluentSearch Value="@Search" ValueChanged="@SearchChanged" Immediate="true"
               Placeholder="@Placeholder" aria-label="@SearchLabel" Style="flex: 1 1 12rem; min-width: 0" />
-<FluentSelect TOption="string" Value="@Filter" ValueChanged="@FilterChanged"
-              aria-label="@FilterLabel" Style="flex: 1 1 9rem; max-width: 12rem; min-width: 0">
-    <FluentOption Value="all">@AllLabel</FluentOption>
-    @foreach (var option in Options.Append(Filter).Where(value => value != "all").Distinct().Order(StringComparer.Ordinal))
-    {
-        <FluentOption Value="@option">@option</FluentOption>
-    }
-</FluentSelect>
+@{
+    var choices = Options.Append(Filter).Where(value => value != "all").Distinct().Order(StringComparer.Ordinal).ToArray();
+}
+@if (Filter != "all" || choices.Length > 1)
+{
+    <FluentSelect TOption="string" Value="@Filter" ValueChanged="@FilterChanged"
+                  aria-label="@FilterLabel" Style="flex: 1 1 9rem; max-width: 12rem; min-width: 0">
+        <FluentOption Value="all">@AllLabel</FluentOption>
+        @foreach (var option in choices)
+        {
+            <FluentOption Value="@option">@option</FluentOption>
+        }
+    </FluentSelect>
+}
 
 @code {
     [Parameter, EditorRequired] public string SearchLabel { get; set; } = "";

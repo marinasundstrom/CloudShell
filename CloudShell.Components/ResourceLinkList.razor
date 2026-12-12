@@ -1,0 +1,38 @@
+<ul class="resource-links" aria-label="@AriaLabel">
+    @foreach (var resource in Items)
+    {
+        var progress = GetProgressLabel?.Invoke(resource);
+        var summary = GetSummary?.Invoke(resource);
+        <li @key="resource.Id">
+            <div class="resource-link-name">
+                <ResourceIcon Resource="@resource" IconName="@GetIconName?.Invoke(resource)" Class="link-icon" />
+                <FluentAnchor Href="@GetHref(resource)" Appearance="Appearance.Hypertext">
+                    <span>
+                        @GetLabel(resource)
+                        @if (!string.IsNullOrWhiteSpace(summary))
+                        {
+                            <small>@summary</small>
+                        }
+                    </span>
+                </FluentAnchor>
+            </div>
+            @if (resource.State.HasValue || !string.IsNullOrWhiteSpace(progress))
+            {
+                <span class="resource-link-state">
+                    <ResourceStateIndicator State="@resource.State" ProgressLabel="@progress" />
+                    @(progress ?? resource.State?.ToString())
+                </span>
+            }
+        </li>
+    }
+</ul>
+
+@code {
+    [Parameter, EditorRequired] public string AriaLabel { get; set; } = "";
+    [Parameter, EditorRequired] public IEnumerable<Resource> Items { get; set; } = [];
+    [Parameter, EditorRequired] public Func<Resource, string> GetHref { get; set; } = default!;
+    [Parameter, EditorRequired] public Func<Resource, string> GetLabel { get; set; } = default!;
+    [Parameter] public Func<Resource, string?>? GetSummary { get; set; }
+    [Parameter] public Func<Resource, string?>? GetIconName { get; set; }
+    [Parameter] public Func<Resource, string?>? GetProgressLabel { get; set; }
+}

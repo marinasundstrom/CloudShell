@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Separate searchable child resources from the Overview dependency graph, share responsive resource links with the SQL Server widget, and hide single-choice filters until needed.
+
 - Preview expandable addresses in the resource inventory and Overview, page the Endpoints widget, and preserve distinct tunnel sources and unresolved ports.
 
 - Group and page resource diagnostics with reusable inventory controls, show errors first, and derive load-balancer protocol counts from complete route inventories.
