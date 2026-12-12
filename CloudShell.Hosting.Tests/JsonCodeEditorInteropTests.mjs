@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const source = await readFile(new URL('../CloudShell.Components/wwwroot/jsonCodeEditor.js', import.meta.url), 'utf8');
+const source = await readFile(new URL('../CloudShell.Components/wwwroot/codeEditor.js', import.meta.url), 'utf8');
 
 test('shared JSON assets, theme observation, and cleanup across multiple editors', async () => {
     const scripts = [];

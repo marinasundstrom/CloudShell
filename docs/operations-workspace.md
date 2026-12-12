@@ -10,6 +10,9 @@ Resource graph in the inventory footer, or Open full graph in the Relationships
 widget, opens the existing interactive graph at `/resources/graph`.
 Compact rows reveal the primary start/stop command and an overflow action menu
 on hover or keyboard focus; touch layouts expose those controls directly.
+Escape dismisses the active menu first. The shell delegates menu dismissal
+and focus handling to Fluent so the next row or Configuration menu can open
+without losing the Blazor session.
 Capabilities are fetched in a batch, not once per rendered row.
 
 The ordinary shell navigation remains intact. Observability, Logs, Traces,

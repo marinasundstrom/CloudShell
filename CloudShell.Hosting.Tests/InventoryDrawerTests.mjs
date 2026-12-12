@@ -37,3 +37,22 @@ test('inventory dismissal respects nested controls and the independent shell bre
     viewport.change();
     assert.equal(dismissed, 2);
 });
+
+test('dismissing a Fluent menu leaves its render tree and trigger under component control', async () => {
+    const source = await readFile(new URL('../CloudShell.Hosting/wwwroot/shell.js', import.meta.url), 'utf8');
+    const events = {};
+    const control = {
+        remove: () => assert.fail('removed a Blazor-managed overlay'),
+        removeAttribute: () => assert.fail('changed a Fluent trigger')
+    };
+    const document = {
+        addEventListener: (name, callback) => events[name] = callback,
+        querySelectorAll: selector => selector.includes('fluent-') ? [control] : []
+    };
+    const window = { matchMedia: () => ({ addEventListener() {} }) };
+    runInNewContext(source, { window, document });
+    const target = { closest: () => null };
+    events.pointerdown?.({ target });
+    events.focusin?.({ target });
+    events.keydown({ key: 'Escape', target });
+});
