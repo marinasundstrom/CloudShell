@@ -36,8 +36,11 @@ else if (Resource is null)
 }
 else
 {
+    var profiles = Profiles;
+    var matches = FilterProfiles(profiles);
+    var start = Math.Min(Page, Math.Max(0, matches.Count - 1) / PageSize) * PageSize;
     <div class="enrollment-content">
-        <ResourcePanel Title="Enrollment policy" Description="@GetPolicySummary()" Embedded="true" IsRefreshing="@Loading">
+        <ResourcePanel Title="Enrollment policy" Embedded="true" IsRefreshing="@Loading">
             <ResourceDetails>
                 <dt>Trusted certificates</dt>
                 <dd>
@@ -65,51 +68,74 @@ else
             </ResourceDetails>
         </ResourcePanel>
 
-        <ResourcePanel Title="Enrollment profiles" Description="@(Profiles.Count > 0 ? GetProfileSummary(Profiles) : null)" Embedded="true">
-            @if (Profiles.Count == 0)
-            {
-                <EmptyState Title="No enrollment profiles"
-                            Message="This registry uses the base enrollment policy without profile-specific grants." />
-            }
-            else
-            {
-                <div class="enrollment-profiles">
-                    @foreach (var profile in Profiles)
-                    {
-                        <section class="enrollment-profile" aria-label="@profile.Name">
-                            <header>
-                                <h4>@profile.Name</h4>
-                                <span>@FormatProfileKind(profile.Kind)</span>
-                            </header>
-                            <ResourceDetails>
-                                <dt>Subjects</dt>
-                                <dd>@RenderValues(GetPolicySubjects(profile.Policy))</dd>
-                                <dt>Required claims</dt>
-                                <dd>@RenderValues(GetRequiredClaims(profile.Policy.RequiredClaims))</dd>
-                                <dt>Grants</dt>
-                                <dd>
-                                    @if (profile.PermissionGrants.Count == 0)
-                                    {
-                                        <span>None</span>
-                                    }
-                                    else
-                                    {
-                                        <ul class="enrollment-values">
-                                            @foreach (var grant in profile.PermissionGrants)
-                                            {
-                                                <li class="enrollment-reference">
-                                                    <FluentAnchor Appearance="Appearance.Hypertext" Href="@ResourceUrl(grant.TargetResourceId)"><span>@GetResourceLabel(grant.TargetResourceId)</span></FluentAnchor>
-                                                    <span class="reference-detail">@grant.Permission</span>
-                                                </li>
-                                            }
-                                        </ul>
-                                    }
-                                </dd>
-                            </ResourceDetails>
-                        </section>
-                    }
-                </div>
-            }
+        <ResourcePanel Title="Enrollment profiles" Description="@GetProfileSummary(matches.Count, profiles.Count)" Embedded="true">
+            <Actions>
+                @if (profiles.Count > 1 || HasFilters)
+                {
+                    <ResourceInventoryFilters @bind-Search="Search" @bind-Filter="KindFilter"
+                                              SearchLabel="Filter enrollment profiles" Placeholder="Name, subject or grant"
+                                              FilterLabel="Profile kind" AllLabel="All kinds"
+                                              Options="@profiles.Select(profile => FormatProfileKind(profile.Kind))" />
+                }
+                @if (matches.Count > PageSize)
+                {
+                    <ResourcePager Start="start" Count="matches.Count" PageSize="PageSize"
+                                   PreviousLabel="Previous profiles" NextLabel="Next profiles"
+                                   OnMove="@(direction => Page = start / PageSize + direction)" />
+                }
+            </Actions>
+            <ChildContent>
+                @if (profiles.Count == 0)
+                {
+                    <EmptyState Title="No enrollment profiles"
+                                Message="This registry uses the base enrollment policy without profile-specific grants." />
+                }
+                else if (matches.Count == 0)
+                {
+                    <EmptyState Title="No matching profiles">
+                        <FluentButton OnClick="ClearFilters">Clear filters</FluentButton>
+                    </EmptyState>
+                }
+                else
+                {
+                    <div class="enrollment-profiles">
+                        @foreach (var profile in matches.Skip(start).Take(PageSize))
+                        {
+                            <section class="enrollment-profile" aria-label="@profile.Name">
+                                <header>
+                                    <h4>@profile.Name</h4>
+                                    <span>@FormatProfileKind(profile.Kind)</span>
+                                </header>
+                                <ResourceDetails>
+                                    <dt>Subjects</dt>
+                                    <dd>@RenderValues(GetPolicySubjects(profile.Policy))</dd>
+                                    <dt>Required claims</dt>
+                                    <dd>@RenderValues(GetRequiredClaims(profile.Policy.RequiredClaims))</dd>
+                                    <dt>Grants</dt>
+                                    <dd>
+                                        @if (profile.PermissionGrants.Count == 0)
+                                        {
+                                            <span>None</span>
+                                        }
+                                        else
+                                        {
+                                            <ul class="enrollment-values">
+                                                @foreach (var grant in profile.PermissionGrants)
+                                                {
+                                                    <li class="enrollment-reference">
+                                                        <FluentAnchor Appearance="Appearance.Hypertext" Href="@ResourceUrl(grant.TargetResourceId)"><span>@GetResourceLabel(grant.TargetResourceId)</span></FluentAnchor>
+                                                        <span class="reference-detail">@grant.Permission</span>
+                                                    </li>
+                                                }
+                                            </ul>
+                                        }
+                                    </dd>
+                                </ResourceDetails>
+                            </section>
+                        }
+                    </div>
+                }
+            </ChildContent>
         </ResourcePanel>
     </div>
 }
@@ -159,6 +185,7 @@ else
         var version = ++LoadVersion;
         if (DisplayedResourceId != resourceId)
         {
+            ClearFilters();
             Resource = null;
             ResourcesById = new Dictionary<string, CloudShell.Abstractions.ResourceManager.Resource>(StringComparer.OrdinalIgnoreCase);
             HasSnapshot = false;
@@ -199,17 +226,33 @@ else
 
     private static string ResourceUrl(string resourceId) => $"/resources/{Uri.EscapeDataString(resourceId)}";
 
-    private string GetPolicySummary()
+    private const int PageSize = 4;
+    private int Page;
+    private string Search { get; set { field = value ?? ""; Page = 0; } } = "";
+    private string KindFilter { get; set { field = value ?? "all"; Page = 0; } } = "all";
+    private bool HasFilters => KindFilter != "all" || !string.IsNullOrWhiteSpace(Search);
+
+    private void ClearFilters()
     {
-        var certificateCount = TrustedCertificates.Count;
-        var claimCount = RequiredClaims.Count;
-        return $"{certificateCount} trusted certificate{Plural(certificateCount)} and {claimCount} required claim{Plural(claimCount)} configured.";
+        Search = "";
+        KindFilter = "all";
     }
 
-    private static string GetProfileSummary(IReadOnlyList<DeviceEnrollmentProfile> profiles) =>
-        profiles.Count == 1
-            ? "1 enrollment profile is configured for this registry."
-            : $"{profiles.Count} enrollment profiles are configured for this registry.";
+    private IReadOnlyList<DeviceEnrollmentProfile> FilterProfiles(IReadOnlyList<DeviceEnrollmentProfile> profiles)
+    {
+        if (!HasFilters) return profiles;
+        var query = Search.Trim();
+        bool Contains(string? value) => value?.Contains(query, StringComparison.OrdinalIgnoreCase) == true;
+        return profiles.Where(profile =>
+            (KindFilter == "all" || FormatProfileKind(profile.Kind) == KindFilter) &&
+            (query.Length == 0 || Contains(profile.Name) || profile.Policy.Subjects.Any(Contains) ||
+             profile.Policy.SubjectPrefixes.Any(Contains) || profile.PermissionGrants.Any(grant =>
+                 Contains(grant.Permission) || Contains(grant.TargetResourceId) || Contains(GetResourceLabel(grant.TargetResourceId)))))
+            .ToArray();
+    }
+
+    private string? GetProfileSummary(int count, int total) =>
+        total == 0 ? null : HasFilters ? $"{count} of {total} profiles" : $"{total} profile{Plural(total)}";
 
     private static string FormatProfileKind(string? kind) =>
         kind?.Trim().ToLowerInvariant() switch

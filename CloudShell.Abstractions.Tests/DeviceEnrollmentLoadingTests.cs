@@ -85,6 +85,39 @@ public sealed class DeviceEnrollmentLoadingTests
         }, () => ++reads == 1 ? pending.Task : Task.FromResult<Resource?>(null));
     }
 
+    [Fact]
+    public async Task ProfileFiltersApplyBeforePagingAndSurviveRefresh()
+    {
+        var registry = Registry() with
+        {
+            Attributes = new Dictionary<string, string>
+            {
+                [CloudShell.ControlPlane.Providers.DeviceRegistryResourceTypeProvider.Attributes.EnrollmentProfiles.ToString()] =
+                    System.Text.Json.JsonSerializer.Serialize(Enumerable.Range(1, 6).Select(i => new
+                    {
+                        Name = $"Factory {i}",
+                        Kind = i == 6 ? "individual" : "group",
+                        Policy = new { SubjectPrefixes = new[] { $"gateway-{i}" } },
+                        PermissionGrants = new[] { new { TargetResourceId = "app", Permission = "events.publish" } }
+                    }))
+            }
+        };
+        await Render(async (renderer, capture) =>
+        {
+            var rendered = await renderer.RenderComponentAsync<CapturedEnrollment>(Parameters());
+            Assert.Contains("Next profiles", rendered.ToHtmlString());
+            Assert.DoesNotContain("Factory 6", rendered.ToHtmlString());
+            var component = capture.Component!;
+            await component.Filter(" GaTEway-6 ", "Group");
+            Assert.Contains("No matching profiles", rendered.ToHtmlString());
+            await component.Filter("publish", "Individual");
+            await component.Refresh();
+            Assert.Contains("Factory 6", rendered.ToHtmlString());
+            Assert.DoesNotContain("Next profiles", rendered.ToHtmlString());
+            Assert.Contains("1 of 6 profiles", rendered.ToHtmlString());
+        }, () => Task.FromResult<Resource?>(registry));
+    }
+
     private static Resource Registry() => new("app", "Registry", "Device Registry", "test", "local", ResourceState.Running,
         [], "1", DateTimeOffset.UtcNow, [], TypeId: "devices.registry",
         Attributes: new Dictionary<string, string>
@@ -124,6 +157,14 @@ public sealed class DeviceEnrollmentLoadingTests
     {
         [Inject] public Capture Capture { get; set; } = null!;
         protected override void OnInitialized() { base.OnInitialized(); Capture.Component = this; }
+        public Task Filter(string query, string kind)
+        {
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            typeof(DeviceRegistryEnrollmentProfiles).GetProperty("Search", flags)!.SetValue(this, query);
+            typeof(DeviceRegistryEnrollmentProfiles).GetProperty("KindFilter", flags)!.SetValue(this, kind);
+            return InvokeAsync(StateHasChanged);
+        }
+
         public async Task Refresh()
         {
             var task = (Task)typeof(DeviceRegistryEnrollmentProfiles).GetMethod("LoadAsync", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(this, null)!;

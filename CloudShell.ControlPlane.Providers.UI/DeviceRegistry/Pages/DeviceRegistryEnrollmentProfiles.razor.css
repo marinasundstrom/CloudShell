@@ -6,11 +6,12 @@
 
 .enrollment-profiles {
     display: grid;
-    gap: 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
+    gap: var(--cloudshell-space-md, .75rem);
 }
 
 .enrollment-profile {
-    padding: 1rem;
+    padding: var(--cloudshell-panel-padding, .9rem);
     border-radius: .65rem;
     background: var(--cloudshell-inset-background);
     min-width: 0;

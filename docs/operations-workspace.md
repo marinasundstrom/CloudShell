@@ -497,7 +497,7 @@ the available display strings through `Options`. The value `all` clears the
 category filter. The control keeps a selected option available when a refresh
 removes the last matching item. Apply both filters before using `ResourcePager`
 and reset the page when either changes. SQL Server and Device Registry use this
-pattern for database state and device presence.
+pattern for database state, device presence and enrollment profile kind.
 
 Use `ResourceViewSelector` for a small set of related views within one pane.
 Bind `@bind-Value` to an enum and supply an `AriaLabel` for the group. Optional
@@ -612,6 +612,11 @@ properties. Short counters and flags keep side-by-side labels and values.
 The shared `ResourcePager` provides larger previous and next targets for touch.
 The resource-host design preview supplies matching dashboard and topology data
 for UI verification without connecting to a broker.
+
+Device Registry keeps the base enrollment policy visible while operators search
+profile names, subjects, prefixes, granted permissions and target resources.
+Profiles retain their configured order, four per page, with two cards per row
+when the configuration pane has room. Changing registries resets the filters.
 
 Device inventory groups operating system and architecture under Platform and keeps
 enrollment time in device details. Dense columns scroll within their card at narrow
