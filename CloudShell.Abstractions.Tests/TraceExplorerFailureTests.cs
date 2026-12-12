@@ -33,19 +33,68 @@ public sealed class TraceExplorerFailureTests
         Assert.Equal(2, manager.Reads);
     }
 
-    [Fact]
-    public async Task SourceChangeDiscardsOldFailureAndLoadsNewSelection()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TraceChangeStartsImmediatelyAndIgnoresLateResponse(bool failed)
     {
         var pending = new TaskCompletionSource<IReadOnlyList<TraceSpan>>();
         var manager = new RecordingTraceManager { Pending = pending.Task };
         using var explorer = Create(manager);
+        await ApplyParameters(explorer);
+        Set(explorer, "ResourcesLoaded", true);
         var load = Load(explorer);
-        typeof(TraceExplorer).GetField("SelectionVersion", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(explorer, 1);
-        manager.Pending = null;
-        pending.SetException(new HttpRequestException("old source failed"));
+        var token = manager.LastToken;
+        explorer.TraceId = "new";
+        await ApplyParameters(explorer);
+        Assert.True(token.IsCancellationRequested);
+
+        Set(explorer, "ResourcesLoaded", true);
+        var next = new TaskCompletionSource<IReadOnlyList<TraceSpan>>();
+        manager.Pending = next.Task;
+        var current = Load(explorer);
+        Assert.Equal("new", manager.LastQuery?.TraceId);
+        Assert.False(manager.LastToken.IsCancellationRequested);
+        if (failed) pending.SetException(new HttpRequestException("old source failed"));
+        else pending.SetResult([new("old", "old-span", null, "Old", "api", "API", "Server", "Ok", DateTimeOffset.UtcNow, TimeSpan.Zero)]);
         await load;
         Assert.Null(Get(explorer, "LoadError"));
+        Assert.Null(Get(explorer, "SelectedSpanId"));
+        Assert.Equal(true, Get(explorer, "IsRefreshingSpans"));
+        await Load(explorer);
         Assert.Equal(2, manager.Reads);
+        next.SetResult([new("new", "new-span", null, "Request", "api", "API", "Server", "Ok", DateTimeOffset.UtcNow, TimeSpan.Zero)]);
+        await current;
+        Assert.Equal("new-span", Get(explorer, "SelectedSpanId"));
+        Assert.Equal(false, Get(explorer, "IsRefreshingSpans"));
+    }
+
+    [Fact]
+    public async Task RecentTracePagesKeepEveryTraceAndClampWhenTheWindowShrinks()
+    {
+        var spans = Enumerable.Range(1, 21).Select(i => new TraceSpan(
+            $"trace-{i}", $"span-{i}", null, "Request", "api", "API", "Server", "Ok",
+            DateTimeOffset.UtcNow, TimeSpan.FromMilliseconds(i))).ToArray();
+        var manager = new RecordingTraceManager { Pending = Task.FromResult<IReadOnlyList<TraceSpan>>(spans) };
+        using var explorer = Create(manager);
+        await Load(explorer);
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var type = typeof(TraceExplorer);
+        var summaries = type.GetMethod("BuildRecentTraceSummaries", flags)!.Invoke(explorer, [spans]);
+        Assert.Equal(21, Assert.IsAssignableFrom<Array>(summaries).Length);
+        var move = type.GetMethod("MoveTracePage", flags)!;
+        var start = type.GetField("TraceStart", flags)!;
+        move.Invoke(explorer, [1, 21]);
+        move.Invoke(explorer, [1, 21]);
+        Assert.Equal(16, start.GetValue(explorer));
+        await Load(explorer);
+        Assert.Equal(16, start.GetValue(explorer));
+        manager.Pending = Task.FromResult<IReadOnlyList<TraceSpan>>(spans[..10]);
+        await Load(explorer);
+        Assert.Equal(8, start.GetValue(explorer));
+        type.GetMethod("SelectTraceSortMode", flags)!.Invoke(explorer,
+            [new Microsoft.AspNetCore.Components.ChangeEventArgs { Value = "newest" }]);
+        Assert.Equal(0, start.GetValue(explorer));
     }
 
     [Fact]
@@ -56,6 +105,7 @@ public sealed class TraceExplorerFailureTests
         var explorer = Create(manager);
         var load = Load(explorer);
         explorer.Dispose();
+        Assert.True(manager.LastToken.IsCancellationRequested);
         pending.SetException(new HttpRequestException("late failure"));
         await load;
         Assert.Null(Get(explorer, "LoadError"));
@@ -194,9 +244,14 @@ public sealed class TraceExplorerFailureTests
         Set(explorer, "ResourceManager", Proxy<IResourceManager>(() => pending.Task));
         Set(explorer, "ResourcesLoaded", false);
         var original = Get(explorer, "TraceResources");
-        var loading = (Task)typeof(TraceExplorer).GetMethod("LoadResourcesAsync", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(explorer, [0])!;
+        await ApplyParameters(explorer);
+        var loading = Load(explorer);
         if (dispose) explorer.Dispose();
-        else typeof(TraceExplorer).GetField("SelectionVersion", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(explorer, 1);
+        else
+        {
+            explorer.ResourceId = "worker";
+            await ApplyParameters(explorer);
+        }
         pending.SetResult([]);
         await loading;
         Assert.Same(original, Get(explorer, "TraceResources"));
@@ -235,8 +290,12 @@ public sealed class TraceExplorerFailureTests
         public Exception? Failure;
         public Task<IReadOnlyList<TraceSpan>>? Pending;
         public int Reads;
+        public CancellationToken LastToken;
+        public TraceQuery? LastQuery;
         public Task<IReadOnlyList<TraceSpan>> ListTraceSpansAsync(TraceQuery? query = null, CancellationToken cancellationToken = default)
         {
+            LastToken = cancellationToken;
+            LastQuery = query;
             Reads++;
             return Pending ?? (Failure is null ? Task.FromResult<IReadOnlyList<TraceSpan>>([]) : Task.FromException<IReadOnlyList<TraceSpan>>(Failure));
         }

@@ -1,0 +1,10 @@
+.page-controls {
+    display: flex;
+    margin-inline-start: auto;
+    width: fit-content;
+    align-items: center;
+    gap: .5rem;
+    font-size: .8rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--cloudshell-text-muted);
+}

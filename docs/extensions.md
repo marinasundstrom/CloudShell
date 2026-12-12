@@ -68,6 +68,12 @@ The original headers remain available to assistive technology and the visible
 field labels are excluded from screen reader output. Values and controls render
 once across both layouts. See the Environment page for examples.
 
+Use `ResourcePager` for custom lists. Supply the zero-based `Start` offset,
+`PageSize`, total item `Count` and localized `PreviousLabel` and `NextLabel`.
+Show the pager when the list spans multiple pages. `OnMove` passes a page
+direction (-1 or +1). The owner slices the data, clamps the offset on refresh
+and resets it when the selection or sort order changes.
+
 For optional detail tables, use `ResourceTableDisclosure` with a localized
 `Title`, `PreviousLabel` and `NextLabel`. Pass the current list as `Items`,
 put column headers in `Columns` and render one item's `ResourceTableCell`

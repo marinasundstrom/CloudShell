@@ -3177,6 +3177,7 @@ input.application-package-file::file-selector-button:hover,
 }
 
 .service-graph-workspace {
+    container: service-graph / inline-size;
     width: 100%;
     max-width: var(--cloudshell-panel-content-width, 90rem);
     min-width: 0;
@@ -3226,13 +3227,7 @@ input.application-package-file::file-selector-button:hover,
     }
 }
 
-.dependency-map-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
-    gap: 1rem;
-    align-items: start;
-}
-
+.dependency-map-layout,
 .dependency-map-list-layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
@@ -3350,6 +3345,7 @@ input.application-package-file::file-selector-button:hover,
 }
 
 .dependency-map-edge-list {
+    container: request-paths / inline-size;
     display: grid;
     gap: .45rem;
     min-width: 0;
@@ -3395,15 +3391,6 @@ input.application-package-file::file-selector-button:hover,
 .dependency-map-edge-row small,
 .dependency-map-edge-row a {
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.dependency-map-edge-row > strong,
-.dependency-map-edge-row .dependency-map-node strong,
-.dependency-map-edge-row small {
-    white-space: normal;
     overflow-wrap: anywhere;
 }
 
@@ -3412,7 +3399,7 @@ input.application-package-file::file-selector-button:hover,
     color: var(--cloudshell-text-muted);
 }
 
-.dependency-map-edge-row a {
+.dependency-map-edge-row a:not(.dependency-map-node) {
     width: fit-content;
     font-size: .78rem;
 }
@@ -3450,9 +3437,7 @@ input.application-package-file::file-selector-button:hover,
 .dependency-map-node em {
     display: block;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 
 .dependency-map-node small {
@@ -3461,6 +3446,7 @@ input.application-package-file::file-selector-button:hover,
 
 .dependency-map-status {
     width: fit-content;
+    max-width: 100%;
     margin-top: .2rem;
     padding: .08rem .42rem;
     border-radius: 999px;
@@ -3567,17 +3553,9 @@ input.application-package-file::file-selector-button:hover,
     border-style: dashed;
 }
 
-.dependency-map-node-summary strong {
-    overflow-wrap: anywhere;
-}
-
-.dependency-map-node-summary span,
-.dependency-map-node-summary em,
-.dependency-map-node-summary small {
+.dependency-map-node-summary > * {
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 
 .dependency-map-node-summary span,
@@ -3585,19 +3563,22 @@ input.application-package-file::file-selector-button:hover,
     color: var(--cloudshell-text-muted);
 }
 
-@media (max-width: 980px) {
-    .dependency-map-layout {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
+@container service-graph (width < 66rem) {
+    .dependency-map-layout,
     .dependency-map-list-layout {
         grid-template-columns: minmax(0, 1fr);
     }
 
-    .dependency-map-edge-row {
-        grid-template-columns: minmax(0, 1fr);
+    .dependency-map-node-list {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
     }
 
+    .dependency-map-node-list h3 {
+        grid-column: 1 / -1;
+    }
+}
+
+@container request-paths (width < 40rem) {
     .dependency-map-edge-row.boxed {
         grid-template-columns: minmax(0, 1fr);
     }
@@ -4244,6 +4225,7 @@ input.application-package-file::file-selector-button:hover,
 }
 
 .recent-trace-list {
+    container: recent-traces / inline-size;
     display: grid;
     gap: .35rem;
     margin-bottom: .75rem;
@@ -4856,9 +4838,14 @@ input.application-package-file::file-selector-button:hover,
 
 .recent-trace-item strong,
 .recent-trace-item small {
+    overflow-wrap: anywhere;
+}
+
+.recent-trace-item small {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
 .recent-trace-item small,
@@ -4877,6 +4864,17 @@ input.application-package-file::file-selector-button:hover,
     grid-template-columns: minmax(3rem, 1fr) auto;
     align-items: center;
     gap: .45rem;
+}
+
+@container recent-traces (width < 38rem) {
+    .recent-trace-item {
+        grid-template-columns: auto minmax(0, 1fr);
+        row-gap: .3rem;
+    }
+
+    .recent-trace-item > span:first-child {
+        grid-column: 1 / -1;
+    }
 }
 
 .recent-trace-duration-track {
@@ -5672,14 +5670,6 @@ input.application-package-file::file-selector-button:hover,
         margin-left: 0;
         padding-top: .4rem;
         border-top: 1px solid var(--cloudshell-divider);
-    }
-
-    .recent-trace-item {
-        grid-template-columns: minmax(0, 1fr) auto;
-    }
-
-    .recent-trace-item .recent-trace-duration {
-        grid-column: 1 / -1;
     }
 
     .extension-grid,

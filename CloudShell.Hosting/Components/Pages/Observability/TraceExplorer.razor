@@ -191,7 +191,7 @@ else if (ShowHeading)
                 </ResourceDetailsDisclosure>
             }
 
-            <TelemetryExplorerHeader Title="@(string.IsNullOrWhiteSpace(TraceId) ? L["Recent spans"].Value : L["Trace chart"].Value)"
+            <TelemetryExplorerHeader Title="@(string.IsNullOrWhiteSpace(TraceId) ? L["Recent traces"].Value : L["Trace chart"].Value)"
                                      Description="@GetSpanSummary(spans.Count)"
                                      ShowActions="@string.IsNullOrWhiteSpace(TraceId)">
                 <Actions>
@@ -416,13 +416,19 @@ else if (ShowHeading)
                     @if (traceSummaries.Count > 0)
                     {
                         var longestTraceDuration = traceSummaries.Max(trace => trace.Duration.TotalMilliseconds);
+                        @if (traceSummaries.Count > TracePageSize)
+                        {
+                            <ResourcePager Start="TraceStart" PageSize="TracePageSize" Count="traceSummaries.Count"
+                                           PreviousLabel="@L["Previous page"].Value" NextLabel="@L["Next page"].Value"
+                                           OnMove="direction => MoveTracePage(direction, traceSummaries.Count)" />
+                        }
                         <div class="recent-trace-list" aria-label="@L["Recent traces"]">
-                            @foreach (var trace in traceSummaries)
+                            @foreach (var trace in traceSummaries.Skip(TraceStart).Take(TracePageSize))
                             {
-                                <a class="@GetRecentTraceItemClass(trace)" href="@BuildTraceRoute(trace.RouteResourceId, trace.TraceId)">
+                                <a @key="trace.TraceId" class="@GetRecentTraceItemClass(trace)" href="@BuildTraceRoute(trace.RouteResourceId, trace.TraceId)">
                                     <span>
                                         <strong>@trace.EntryOperation</strong>
-                                        <small>@FormatTraceId(trace.TraceId) / @trace.Services</small>
+                                        <small title="@trace.Services">@FormatTraceId(trace.TraceId) / @trace.Services</small>
                                         @if (trace.EntryHasError)
                                         {
                                             <mark class="trace-error-pill">
@@ -497,23 +503,30 @@ else if (ShowHeading)
     private ResourceManagerDisplaySelection DisplaySelection { get; set; } =
         ResourceManagerDisplaySelection.Default;
     private string? SelectedSpanId { get; set; }
+    private const int TracePageSize = 8;
+    private int TraceStart;
+
+    private void MoveTracePage(int direction, int count)
+    {
+        var lastStart = Math.Max(0, count - 1) / TracePageSize * TracePageSize;
+        TraceStart = Math.Clamp(TraceStart + direction * TracePageSize, 0, lastStart);
+    }
+
     private string TraceSortMode { get; set; } = TraceSortModes.Newest;
     private bool IsDisposed { get; set; }
-    private bool IsRefreshingSpans { get; set; }
+    private bool IsRefreshingSpans => refresh.IsLoading;
 
     private string? LoadError { get; set; }
     private bool ResourcesLoaded { get; set; }
     private bool HasLoadedSpans { get; set; }
     private bool HasRendered;
-    private int SelectionVersion;
+    private readonly TelemetryRefresh refresh = new();
     private (string? ResourceId, string? ScopeResourceId, string? TraceId, bool Inline)? LoadedSelection;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender) return;
+        if (!firstRender || IsDisposed) return;
         HasRendered = true;
-        await RefreshSpansAsync();
-        if (IsDisposed) return;
         refreshTimer = new System.Threading.Timer(
             _ =>
             {
@@ -525,6 +538,7 @@ else if (ShowHeading)
             null,
             TimeSpan.FromSeconds(2),
             TimeSpan.FromSeconds(2));
+        await RefreshSpansAsync();
     }
 
     protected override async Task OnParametersSetAsync()
@@ -532,7 +546,8 @@ else if (ShowHeading)
         var selection = (ResourceId, ScopeResourceId, TraceId, Inline);
         if (LoadedSelection == selection) return;
         LoadedSelection = selection;
-        SelectionVersion++;
+        refresh.Cancel();
+        TraceStart = 0;
         RecentSpans = [];
         SelectedSpanId = null;
         ResourcesLoaded = false;
@@ -541,11 +556,11 @@ else if (ShowHeading)
         if (HasRendered) await RefreshSpansAsync();
     }
 
-    private async Task LoadResourcesAsync(int version)
+    private async Task LoadResourcesAsync(CancellationToken token)
     {
         var displaySelection = await DisplaySettings.GetAsync();
-        var resources = ResourceCollectionProjection.DistinctById(await ResourceManager.ListResourcesAsync());
-        if (version != SelectionVersion || IsDisposed) return;
+        var resources = ResourceCollectionProjection.DistinctById(await ResourceManager.ListResourcesAsync(cancellationToken: token));
+        token.ThrowIfCancellationRequested();
         DisplaySelection = displaySelection;
         ResourcesById = ResourceCollectionProjection.ToDictionaryById(resources);
         UpdateTraceResources();
@@ -568,6 +583,7 @@ else if (ShowHeading)
     {
         IsDisposed = true;
         refreshTimer?.Dispose();
+        refresh.Dispose();
     }
 
     private Resource? GetSelectedResource(IReadOnlyList<Resource> resources)
@@ -626,27 +642,16 @@ else if (ShowHeading)
 
     private async Task RefreshSpansAsync()
     {
-        if (IsRefreshingSpans || IsDisposed) return;
-        IsRefreshingSpans = true;
-        try
-        {
-            await LoadSpansAsync();
-        }
-        finally
-        {
-            IsRefreshingSpans = false;
-            if (!IsDisposed) await InvokeAsync(StateHasChanged);
-        }
+        if (await LoadSpansAsync() && !IsDisposed) await InvokeAsync(StateHasChanged);
     }
 
-    private async Task LoadSpansAsync()
+    private Task<bool> LoadSpansAsync() => refresh.TryLoadAsync(async token =>
     {
-        var version = SelectionVersion;
         try
         {
-            if (!ResourcesLoaded) await LoadResourcesAsync(version);
+            if (!ResourcesLoaded) await LoadResourcesAsync(token);
             // A navigation during inventory loading must use the new selection.
-            if (version != SelectionVersion || IsDisposed) return;
+            token.ThrowIfCancellationRequested();
             var selectionIssue = GetSelectionIssue(TraceResources);
             var allSourcesSelected = selectionIssue is null && IsAllSourcesSelected();
             var selected = selectionIssue is null && !allSourcesSelected ? GetSelectedResource(TraceResources) : null;
@@ -656,9 +661,13 @@ else if (ShowHeading)
                     ResourceId: selected is not null && string.IsNullOrWhiteSpace(TraceId) ? selected.Id : null,
                     TraceId: NormalizeFilter(TraceId),
                     MaxSpans: 200,
-                    Scope: selected is null ? null : GetSelectedScope(selected)?.ToQueryScope()));
-            if (version != SelectionVersion || IsDisposed) return;
+                    Scope: selected is null ? null : GetSelectedScope(selected)?.ToQueryScope()), token);
+            token.ThrowIfCancellationRequested();
             RecentSpans = spans;
+            if (TraceStart > 0)
+            {
+                MoveTracePage(0, spans.Select(span => span.TraceId).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+            }
             UpdateTraceResources();
             HasLoadedSpans = true;
             LoadError = null;
@@ -669,20 +678,14 @@ else if (ShowHeading)
                     ?? RecentSpans.OrderBy(span => span.StartTime).FirstOrDefault()?.SpanId;
             }
         }
-        catch (Exception exception)
+        catch (Exception exception) when (!token.IsCancellationRequested)
         {
-            if (version != SelectionVersion || IsDisposed) return;
             LoadError = exception is UnauthorizedAccessException
                 ? "Unable to load traces. Check your permissions and retry."
                 : "Unable to load traces. Check that the Control Plane and trace source are available, then retry.";
             Logger.LogWarning(exception, "Unable to load traces.");
         }
-        finally
-        {
-            // Finish a source change immediately instead of waiting for the polling interval.
-            if (version != SelectionVersion && !IsDisposed) await LoadSpansAsync();
-        }
-    }
+    });
 
     private void SelectResource(string? resourceId)
     {
@@ -719,6 +722,7 @@ else if (ShowHeading)
     private void SelectTraceSortMode(ChangeEventArgs args)
     {
         var value = args.Value?.ToString();
+        TraceStart = 0;
         TraceSortMode = TraceSortModes.IsSupported(value)
             ? value!
             : TraceSortModes.Newest;
@@ -983,7 +987,6 @@ else if (ShowHeading)
                         string.Join(", ", services));
                 }),
             TraceSortMode)
-            .Take(8)
             .ToArray();
 
     private TraceSpan? GetSelectedSpan(TraceViewModel trace) =>

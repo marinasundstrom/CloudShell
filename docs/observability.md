@@ -214,8 +214,15 @@ use those scopes for trace and metric filtering.
 The Traces explorer renders a shared loading indicator before its initial query.
 A failed refresh retains the last successful spans and selected span, with a local
 retry warning that identifies the displayed results as potentially stale. Changing
-the selected source clears the old snapshot so results from different sources are
-not mixed. Registered resources represented in received spans also appear as
+source, scope or trace clears the snapshot, cancels the previous read and
+starts the new query immediately. Traces and Metrics share the same refresh
+logic. Late responses cannot change the active view or its loading state.
+Recent traces groups up to 200 loaded spans by trace ID and sorts the entire
+result before paging through eight traces at a time. Duration bars use the same
+scale across pages. Changing the sort order or source returns to the first page.
+Recent trace rows wrap operation names and keep the service preview to two
+lines. Narrow lists pair the span count and duration below the operation.
+Registered resources represented in received spans also appear as
 trace sources, even without an explicit trace capability declaration. Explicit
 resource links can query any visible registered resource; unavailable resources
 retain the selection error rather than falling back to another source.
@@ -242,7 +249,11 @@ refresh clicks are ignored, and leaving the view prevents pending responses from
 updating it. Declared-dependency empty states direct users to resource dependency
 setup rather than requesting trace traffic. On narrow screens the map scrolls
 within a keyboard-focusable region so service labels remain readable; request
-path cards stack with a vertical connector confined to each row. The workspace
+path cards stack with a vertical connector confined to each row. The Services
+list moves below Dependencies when the workspace cannot fit both columns.
+Each request path uses its own available width to choose between horizontal
+and vertical layouts. Service names and subtitles wrap within the cards.
+The workspace
 uses the shared panel-content width limit on large screens. Narrow maps stack
 linear chains of up to four services vertically. Longer or branching paths retain
 the force layout. Rate labels move around cards and other labels. When no clear

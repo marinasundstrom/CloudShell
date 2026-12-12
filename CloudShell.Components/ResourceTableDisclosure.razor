@@ -13,15 +13,8 @@
         </FluentButton>
         @if (Expanded && Items.Count > PageSize)
         {
-            <div class="page-controls">
-                <FluentButton Appearance="Appearance.Stealth" Title="@PreviousLabel" aria-label="@PreviousLabel"
-                              IconStart="@(new Icons.Regular.Size16.ChevronLeft())"
-                              Disabled="@(Page == 0)" OnClick="@(() => MovePage(-1))" />
-                <span aria-live="polite" aria-atomic="true">@(Start + 1)–@Math.Min(Start + PageSize, Items.Count) / @Items.Count</span>
-                <FluentButton Appearance="Appearance.Stealth" Title="@NextLabel" aria-label="@NextLabel"
-                              IconStart="@(new Icons.Regular.Size16.ChevronRight())"
-                              Disabled="@(Page >= LastPage)" OnClick="@(() => MovePage(1))" />
-            </div>
+            <ResourcePager Start="Start" PageSize="PageSize" Count="Items.Count" OnMove="MovePage"
+                           PreviousLabel="@PreviousLabel" NextLabel="@NextLabel" />
         }
         else
         {

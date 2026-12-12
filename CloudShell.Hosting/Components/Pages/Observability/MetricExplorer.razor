@@ -365,13 +365,13 @@ else if (ShowHeading)
     private ResourceManagerDisplaySelection DisplaySelection { get; set; } =
         ResourceManagerDisplaySelection.Default;
     private bool IsDisposed { get; set; }
-    private bool IsRefreshingPoints => pendingRefresh is not null;
+    private bool IsRefreshingPoints => refresh.IsLoading;
 
     private bool HasLoadedPoints { get; set; }
     private bool ResourcesLoaded { get; set; }
     private string? LoadError { get; set; }
     private bool HasRendered;
-    private CancellationTokenSource? pendingRefresh;
+    private readonly TelemetryRefresh refresh = new();
     private (string? ResourceId, string? ScopeResourceId)? LoadedSelection;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -397,7 +397,7 @@ else if (ShowHeading)
         var selection = (ResourceId, ScopeResourceId);
         if (LoadedSelection == selection) return;
         LoadedSelection = selection;
-        CancelRefresh();
+        refresh.Cancel();
         RecentPoints = [];
         MonitoringSnapshotPoints = [];
         ResourcesLoaded = false;
@@ -464,7 +464,7 @@ else if (ShowHeading)
     {
         IsDisposed = true;
         refreshTimer?.Dispose();
-        CancelRefresh();
+        refresh.Dispose();
     }
 
     private Resource? GetSelectedResource(IReadOnlyList<Resource> resources)
@@ -512,25 +512,13 @@ else if (ShowHeading)
         return null;
     }
 
-    private void CancelRefresh()
-    {
-        var previous = pendingRefresh;
-        pendingRefresh = null;
-        previous?.Cancel();
-    }
-
     private async Task RefreshPointsAsync()
     {
         if (await LoadPointsAsync() && !IsDisposed) await InvokeAsync(StateHasChanged);
     }
 
-    private async Task<bool> LoadPointsAsync()
+    private Task<bool> LoadPointsAsync() => refresh.TryLoadAsync(async token =>
     {
-        if (IsRefreshingPoints || IsDisposed) return false;
-
-        using var request = new CancellationTokenSource();
-        pendingRefresh = request;
-        var token = request.Token;
         try
         {
             if (!ResourcesLoaded) await LoadResourcesAsync(token);
@@ -553,21 +541,14 @@ else if (ShowHeading)
             HasLoadedPoints = true;
             LoadError = null;
         }
-        catch (Exception exception)
+        catch (Exception exception) when (!token.IsCancellationRequested)
         {
-            if (token.IsCancellationRequested) return false;
             LoadError = exception is UnauthorizedAccessException
                 ? "Unable to load metrics. Check your permissions and retry."
                 : "Unable to load metrics. Check that the Control Plane and metric source are available, then retry.";
             Logger.LogWarning(exception, "Unable to load metrics.");
         }
-        finally
-        {
-            if (ReferenceEquals(pendingRefresh, request)) pendingRefresh = null;
-        }
-
-        return true;
-    }
+    });
 
     private void SelectResource(string? resourceId)
     {
