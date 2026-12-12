@@ -30,3 +30,13 @@
     font-size: 1.4rem;
     font-variant-numeric: tabular-nums;
 }
+
+.metric-summary-grid.metric-summary-compact {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+}
+
+.metric-summary-compact ::deep .metric-summary-card span,
+.metric-summary-compact ::deep .metric-summary-card strong {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}

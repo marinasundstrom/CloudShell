@@ -82,14 +82,67 @@ public sealed class ApplicationMonitoringLoadingTests
         }, () => ++reads == 1 ? pending.Task : Task.FromResult<Resource?>(null));
     }
 
+    [Fact]
+    public async Task PausedPanelSkipsParentUpdatesButAllowsRefreshAndSelectionChanges()
+    {
+        var reads = 0;
+        await Render(async (renderer, capture) =>
+        {
+            await renderer.RenderComponentAsync<CapturedMonitoring>(Parameters());
+            var component = capture.Component!;
+            component.Pause();
+            await component.SetParametersAsync(Parameters());
+            Assert.Equal(1, reads);
+            await component.Refresh();
+            Assert.Equal(2, reads);
+            await component.SetParametersAsync(ParameterView.FromDictionary(new Dictionary<string, object?> { ["ResourceId"] = "other" }));
+            Assert.Equal(3, reads);
+        }, () => { reads++; return Task.FromResult<Resource?>(null); });
+    }
+
+    [Fact]
+    public async Task ReplicaFailureAndIncompatibleUnitsDoNotCorruptAvailableReadings()
+    {
+        var now = DateTimeOffset.UtcNow;
+        Resource Replica(string id) => new(id, id, "Replica", "test", "local", ResourceState.Running,
+            [], "1", now, [], TypeId: "runtime.container",
+            Attributes: new Dictionary<string, string> { [ResourceAttributeNames.RuntimeKind] = "containerReplica" },
+            Capabilities: [new(ResourceCapabilityIds.Monitoring)]);
+        var monitoring = new MonitoringManager
+        {
+            ReadReplica = id => id == "broken"
+                ? throw new Exception("private diagnostics")
+                : new(id, "Test", now, [
+                    new("resource.cpu.usage", 12.5, "%", now),
+                    new("resource.memory.usage", 512, id == "other" ? "pages" : "bytes", now)
+                ])
+        };
+        await Render(async (renderer, _) =>
+        {
+            var rendered = await renderer.RenderComponentAsync<CapturedMonitoring>(Parameters());
+            var html = rendered.ToHtmlString();
+            Assert.Contains("Read failed", html);
+            Assert.DoesNotContain("private diagnostics", html);
+            Assert.Contains("2 of 3 replicas observed", html);
+            Assert.Contains("25%", html);
+            Assert.Contains("1 of 3 replicas", html);
+            Assert.Contains("512 B", html);
+            Assert.DoesNotContain("1 KB", html);
+        }, () => Task.FromResult<Resource?>(new("app", "App", "Container app", "test", "local", ResourceState.Running,
+            [], "1", now, [], TypeId: "application.container-app",
+            Attributes: new Dictionary<string, string> { [ResourceAttributeNames.ContainerReplicasEnabled] = "true" })),
+            monitoring, [Replica("broken"), Replica("good"), Replica("other")]);
+    }
+
     private static object? Property(object component, string name) => typeof(ApplicationMonitoring)
         .GetProperty(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(component);
     private static ParameterView Parameters() => ParameterView.FromDictionary(new Dictionary<string, object?> { ["ResourceId"] = "app" });
 
-    private static async Task Render(Func<HtmlRenderer, Capture, Task> test, Func<Task<Resource?>> lookup, MonitoringManager? monitoring = null)
+    private static async Task Render(Func<HtmlRenderer, Capture, Task> test, Func<Task<Resource?>> lookup, MonitoringManager? monitoring = null, IReadOnlyList<Resource>? children = null)
     {
-        var resources = DispatchProxy.Create<IResourceManager, EventBrokerStreamLoadingTests.ManagerProxy>();
-        ((EventBrokerStreamLoadingTests.ManagerProxy)(object)resources).Lookup = lookup;
+        var resources = DispatchProxy.Create<IResourceManager, ResourceHealthLoadingTests.ManagerProxy>();
+        ((ResourceHealthLoadingTests.ManagerProxy)(object)resources).Handler = (method, _) =>
+            method.Name == nameof(IResourceManager.ListResourceChildrenAsync) ? Task.FromResult(children!) : lookup();
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddLocalization();
@@ -109,13 +162,15 @@ public sealed class ApplicationMonitoringLoadingTests
     {
         [Inject] public Capture Capture { get; set; } = null!;
         protected override void OnInitialized() { base.OnInitialized(); Capture.Component = this; }
+        public void Pause() => typeof(ApplicationMonitoring).GetProperty("AutoRefresh", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(this, false);
         public Task Refresh() => (Task)typeof(ApplicationMonitoring).GetMethod("RefreshAsync", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(this, null)!;
     }
     private sealed class MonitoringManager : IResourceMonitoringManager
     {
+        public Func<string, ResourceMonitoringSnapshot?>? ReadReplica;
         public Func<Task<ResourceMonitoringSnapshot?>> Read = () => Task.FromResult<ResourceMonitoringSnapshot?>(null);
         public Task<bool> HasResourceMonitoringAsync(string resourceId, CancellationToken cancellationToken = default) => Task.FromResult(true);
-        public Task<ResourceMonitoringSnapshot?> GetResourceMonitoringAsync(string resourceId, CancellationToken cancellationToken = default) => Read();
+        public Task<ResourceMonitoringSnapshot?> GetResourceMonitoringAsync(string resourceId, CancellationToken cancellationToken = default) => ReadReplica is null ? Read() : Task.FromResult(ReadReplica(resourceId));
     }
     private sealed class NoJs : IJSRuntime
     {

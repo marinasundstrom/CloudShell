@@ -53,8 +53,16 @@ provider-owned process is running.
 
 Container apps use a provider-owned Monitoring tab. The tab summarizes
 single-instance app metrics or replicated app metrics by materialized runtime
-replica/container. Missing CPU, memory, network, process, or provider counters
-are displayed as not collected rather than mixed with zero values.
+replica/container. Each total sums available readings in the expected unit.
+A failed read affects only that replica. The summary shows how many replicas
+reported data and flags counters with fewer contributing replicas. Missing
+counters show as "Not collected". Expand Deployment details for the revision.
+
+In both the shared and container Monitoring tabs, turning off auto-refresh
+pauses polling and parent-page updates for the selected resource. Refresh
+still fetches readings manually. Selecting another resource loads its own
+data. For individual snapshots, expand Source details for the provider,
+timestamp, metric identifiers and descriptions.
 
 Storage and volume providers can report used bytes, configured max size,
 remaining bytes, utilization, and max-size-reached observations. A volume max

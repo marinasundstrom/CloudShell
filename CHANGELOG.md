@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Shared and container Monitoring tabs now show compact readings with source details on demand. Replica summaries isolate failed reads and show partial coverage. Pausing auto-refresh also pauses updates from the parent page.
+
 - Recovery now opens alongside Health. The panel prioritizes restart status, failures and upcoming attempts, with automatic restart settings available on demand.
 
 - Health supports search by check name and separate unhealthy and unknown filters. Mobile summaries use two columns. Polling history loads on expansion with local retry and readable timestamps.
