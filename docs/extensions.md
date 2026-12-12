@@ -56,6 +56,16 @@ When a view is already hosted inside a shell panel (such as Configuration), use
 heading, description, and action layout without nesting another background,
 border, shadow, or padding. Standalone operational panes use the default surface.
 
+For tables where users need to read one record at a time on phones, use
+`ResourceTable StackOnNarrow="true"` with an `AriaLabel`. Supply a normal
+`thead` with `th scope="col"` headers and use `ResourceTableCell` for each
+body cell. Set each cell's `Label` to the same localized string as its header.
+At 64rem of available table width or less, each row becomes a group of
+labeled fields. Its first field spans the row, so put the record identity first.
+The original headers remain available to assistive technology and the visible
+field labels are excluded from screen reader output. Values and controls render
+once across both layouts. See the Environment page for examples.
+
 Use `ResourceTableIdentity` for linked resource names in inventories. It allows
 long FluentAnchor text to wrap within its column; dense tables keep their local
 scroll region rather than stretching the page on small screens. The shared table

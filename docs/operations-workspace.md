@@ -17,7 +17,9 @@ On `/environment`, the map, counts and deployment details refresh together.
 Recent activity loads independently. Each section can retry a failed load
 without clearing the other. The map uses the resource graph toolbar pattern,
 with up to twelve significant relationships available on demand. On phones
-the summary uses compact rows and deployment tables scroll within their panel.
+the summary uses compact rows. Revisions, deployment history, replica groups,
+current deployments and reconciliation records switch to labeled fields in
+narrow panels and retain comparison columns when space permits.
 
 In the full inventory, resolved addresses and copy commands sit beside the
 resource identity. When the list has 48rem or less available, addresses move

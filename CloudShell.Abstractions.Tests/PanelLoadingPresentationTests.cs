@@ -18,6 +18,41 @@ namespace CloudShell.Abstractions.Tests;
 
 public sealed class PanelLoadingPresentationTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ResourceTableStackingIsOptInAndKeepsOneAccessibleCopyOfEachValue(bool stack)
+    {
+        await Render(async renderer =>
+        {
+            RenderFragment rows = builder =>
+            {
+                builder.AddMarkupContent(0, "<thead><tr><th scope=\"col\">Revision</th></tr></thead>");
+                builder.OpenElement(1, "tbody");
+                builder.OpenElement(2, "tr");
+                builder.OpenComponent<ResourceTableCell>(3);
+                builder.AddAttribute(4, "Label", "Revision");
+                builder.AddAttribute(5, "ChildContent", (RenderFragment)(child => child.AddContent(0, "deployment-001")));
+                builder.CloseComponent();
+                builder.CloseElement();
+                builder.CloseElement();
+            };
+            var rendered = await renderer.RenderComponentAsync<ResourceTable>(
+                ParameterView.FromDictionary(new Dictionary<string, object?>
+                {
+                    ["StackOnNarrow"] = stack,
+                    ["AriaLabel"] = "History",
+                    ["ChildContent"] = rows
+                }));
+            var html = rendered.ToHtmlString();
+            Assert.Equal(stack, html.Contains("data-stack=\"narrow\""));
+            Assert.Contains("aria-label=\"History\"", html);
+            Assert.Contains("<th scope=\"col\">Revision</th>", html);
+            Assert.Contains("aria-hidden=\"true\">Revision</div>", html);
+            Assert.Equal(2, html.Split("deployment-001").Length);
+        });
+    }
+
     [Fact]
     public async Task DeferredContentLoadsOnceAndRetainsLastSuccessOnRefreshFailure()
     {

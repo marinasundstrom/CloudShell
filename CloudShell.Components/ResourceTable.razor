@@ -1,10 +1,14 @@
-<div class="table-wrap" role="region" aria-label="@AriaLabel" tabindex="0">
+<div class="table-wrap" data-stack="@(StackOnNarrow ? "narrow" : null)" role="region" aria-label="@AriaLabel" tabindex="0">
     <table class="resource-table" aria-label="@AriaLabel" @attributes="AdditionalAttributes">
         @ChildContent
     </table>
 </div>
 
 @code {
+    /// <summary>Stack rows of ResourceTableCell fields in narrow containers.</summary>
+    [Parameter]
+    public bool StackOnNarrow { get; set; }
+
     [Parameter]
     public string? AriaLabel { get; set; }
 

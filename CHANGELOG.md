@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Environment deployment tables now show labeled fields in narrow panels. Resource links wrap without covering service IDs. Extensions can opt into this layout with ResourceTable and ResourceTableCell.
+
 - Environment activity loads independently from the map and deployment details. Panels can retry failed reads while preserving the previous results. The Environment page now uses a compact mobile summary, shared graph controls and expandable relationship details.
 
 - The resource graph fits short phone screens more closely and keeps its filters available in empty scopes. Loading and empty views no longer show an unused canvas and zoom controls.

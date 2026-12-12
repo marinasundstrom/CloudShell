@@ -128,39 +128,42 @@
                 else
                 {
                     <div class="environment-revision-table">
-                        <ResourceTable>
+                        <ResourceTable StackOnNarrow="true" AriaLabel="@L["Environment revisions"].Value">
                         <thead>
                             <tr>
-                                <th>@L["Environment revision"]</th>
-                                <th>@L["Resources"]</th>
-                                <th>@L["Deployments"]</th>
-                                <th>@L["Services"]</th>
-                                <th>@L["Replica groups"]</th>
-                                <th>@L["Latest status"]</th>
-                                <th>@L["Based on"]</th>
-                                <th>@L["Provisioned by"]</th>
-                                <th>@L["Created"]</th>
+                                <th scope="col">@L["Environment revision"]</th>
+                                <th scope="col">@L["Resources"]</th>
+                                <th scope="col">@L["Deployments"]</th>
+                                <th scope="col">@L["Services"]</th>
+                                <th scope="col">@L["Replica groups"]</th>
+                                <th scope="col">@L["Latest status"]</th>
+                                <th scope="col">@L["Based on"]</th>
+                                <th scope="col">@L["Provisioned by"]</th>
+                                <th scope="col">@L["Created"]</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach (var revision in EnvironmentRevisionRows)
                             {
                                 <tr>
-                                    <td>
+                                    <ResourceTableCell Label="@L["Environment revision"].Value">
                                         <strong>@GetEnvironmentRevisionLabel(revision)</strong>
-                                        <div class="table-subtext">@revision.EnvironmentRevisionId</div>
-                                    </td>
-                                    <td>@revision.ResourceCount</td>
-                                    <td>@revision.DeploymentCount</td>
-                                    <td>@revision.ServiceCount</td>
-                                    <td>@revision.ReplicaGroupCount</td>
-                                    <td>
+                                        @if (GetEnvironmentRevisionLabel(revision) != revision.EnvironmentRevisionId)
+                                        {
+                                            <div class="table-subtext">@revision.EnvironmentRevisionId</div>
+                                        }
+                                    </ResourceTableCell>
+                                    <ResourceTableCell Label="@L["Resources"].Value">@revision.ResourceCount</ResourceTableCell>
+                                    <ResourceTableCell Label="@L["Deployments"].Value">@revision.DeploymentCount</ResourceTableCell>
+                                    <ResourceTableCell Label="@L["Services"].Value">@revision.ServiceCount</ResourceTableCell>
+                                    <ResourceTableCell Label="@L["Replica groups"].Value">@revision.ReplicaGroupCount</ResourceTableCell>
+                                    <ResourceTableCell Label="@L["Latest status"].Value">
                                         @revision.LatestStatus
                                         <div class="table-subtext">@revision.Description</div>
-                                    </td>
-                                    <td><span class="environment-identifier">@GetOptional(revision.BasedOnEnvironmentRevisionId)</span></td>
-                                    <td>@GetOptional(revision.ProvisionedBy)</td>
-                                    <td>@GetOptionalTimestamp(revision.CreatedAt)</td>
+                                    </ResourceTableCell>
+                                    <ResourceTableCell Label="@L["Based on"].Value"><span class="environment-identifier">@GetOptional(revision.BasedOnEnvironmentRevisionId)</span></ResourceTableCell>
+                                    <ResourceTableCell Label="@L["Provisioned by"].Value">@GetOptional(revision.ProvisionedBy)</ResourceTableCell>
+                                    <ResourceTableCell Label="@L["Created"].Value">@GetOptionalTimestamp(revision.CreatedAt)</ResourceTableCell>
                                 </tr>
                             }
                         </tbody>
@@ -181,19 +184,19 @@
                 else
                 {
                     <div class="environment-history-table">
-                        <ResourceTable>
+                        <ResourceTable StackOnNarrow="true" AriaLabel="@L["Deployment history"].Value">
                         <thead>
                             <tr>
-                                <th>@L["Deployment"]</th>
-                                <th>@L["Source resource"]</th>
-                                <th>@L["App revision"]</th>
-                                <th>@L["Replica group"]</th>
-                                <th>@L["Replicas"]</th>
-                                <th>@L["Status"]</th>
-                                <th>@L["Environment revision"]</th>
-                                <th>@L["Based on"]</th>
-                                <th>@L["Provisioned by"]</th>
-                                <th>@L["Completed"]</th>
+                                <th scope="col">@L["Deployment"]</th>
+                                <th scope="col">@L["Source resource"]</th>
+                                <th scope="col">@L["App revision"]</th>
+                                <th scope="col">@L["Replica group"]</th>
+                                <th scope="col">@L["Replicas"]</th>
+                                <th scope="col">@L["Status"]</th>
+                                <th scope="col">@L["Environment revision"]</th>
+                                <th scope="col">@L["Based on"]</th>
+                                <th scope="col">@L["Provisioned by"]</th>
+                                <th scope="col">@L["Completed"]</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -201,35 +204,35 @@
                             {
                                 var sourceResource = GetResource(record.SourceResourceId);
                                 <tr>
-                                    <td>
+                                    <ResourceTableCell Label="@L["Deployment"].Value">
                                         <strong class="environment-identifier">@record.DeploymentId</strong>
                                         <div class="table-subtext">@GetOptional(record.Cause)</div>
-                                    </td>
-                                    <td>
+                                    </ResourceTableCell>
+                                    <ResourceTableCell Label="@L["Source resource"].Value">
                                         <ResourceTableIdentity IconName="@GetResourceIconName(sourceResource, record.SourceResourceId)"
                                                                IconTitle="@GetResourceIconTitle(sourceResource)"
                                                                Summary="@record.ServiceId">
                                             <TitleContent>
-                                                <FluentAnchor Href="@ResourceManagerShellLinks.ResourceDetails(ShellRoutes, record.SourceResourceId)">
+                                                <FluentAnchor Appearance="Appearance.Hypertext" Href="@ResourceManagerShellLinks.ResourceDetails(ShellRoutes, record.SourceResourceId)">
                                                     @GetResourceDisplayLabel(sourceResource, record.SourceResourceId)
                                                 </FluentAnchor>
                                             </TitleContent>
                                         </ResourceTableIdentity>
-                                    </td>
-                                    <td><span class="environment-identifier">@GetRuntimeRevisionLabel(record)</span></td>
-                                    <td><span class="environment-identifier">@GetReplicaGroupLabel(record)</span></td>
-                                    <td>@GetDeploymentReplicaSummary(record)</td>
-                                    <td>
+                                    </ResourceTableCell>
+                                    <ResourceTableCell Label="@L["App revision"].Value"><span class="environment-identifier">@GetRuntimeRevisionLabel(record)</span></ResourceTableCell>
+                                    <ResourceTableCell Label="@L["Replica group"].Value"><span class="environment-identifier">@GetReplicaGroupLabel(record)</span></ResourceTableCell>
+                                    <ResourceTableCell Label="@L["Replicas"].Value">@GetDeploymentReplicaSummary(record)</ResourceTableCell>
+                                    <ResourceTableCell Label="@L["Status"].Value">
                                         @record.Status
                                         <div class="table-subtext">@GetDeploymentRecordMessage(record)</div>
-                                    </td>
-                                    <td>
+                                    </ResourceTableCell>
+                                    <ResourceTableCell Label="@L["Environment revision"].Value">
                                         <span class="environment-identifier">@GetEnvironmentRevisionLabel(record)</span>
                                         <div class="table-subtext">@GetEnvironmentRevisionStatus(record)</div>
-                                    </td>
-                                    <td><span class="environment-identifier">@GetOptional(record.BasedOnEnvironmentRevisionId)</span></td>
-                                    <td>@GetOptional(record.ProvisionedBy ?? record.TriggeredBy)</td>
-                                    <td>@GetCompletionLabel(record)</td>
+                                    </ResourceTableCell>
+                                    <ResourceTableCell Label="@L["Based on"].Value"><span class="environment-identifier">@GetOptional(record.BasedOnEnvironmentRevisionId)</span></ResourceTableCell>
+                                    <ResourceTableCell Label="@L["Provisioned by"].Value">@GetOptional(record.ProvisionedBy ?? record.TriggeredBy)</ResourceTableCell>
+                                    <ResourceTableCell Label="@L["Completed"].Value">@GetCompletionLabel(record)</ResourceTableCell>
                                 </tr>
                             }
                         </tbody>
@@ -250,16 +253,16 @@
                 else
                 {
                     <div class="environment-replica-group-table">
-                        <ResourceTable>
+                        <ResourceTable StackOnNarrow="true" AriaLabel="@L["Active replica groups"].Value">
                         <thead>
                             <tr>
-                                <th>@L["Source resource"]</th>
-                                <th>@L["Service"]</th>
-                                <th>@L["Replica group"]</th>
-                                <th>@L["App revision"]</th>
-                                <th>@L["Requested replicas"]</th>
-                                <th>@L["Running replicas"]</th>
-                                <th>@L["Reconciliation"]</th>
+                                <th scope="col">@L["Source resource"]</th>
+                                <th scope="col">@L["Service"]</th>
+                                <th scope="col">@L["Replica group"]</th>
+                                <th scope="col">@L["App revision"]</th>
+                                <th scope="col">@L["Requested replicas"]</th>
+                                <th scope="col">@L["Running replicas"]</th>
+                                <th scope="col">@L["Reconciliation"]</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -267,32 +270,32 @@
                             {
                                 var sourceResource = GetResource(row.SourceResourceId);
                                 <tr>
-                                    <td>
+                                    <ResourceTableCell Label="@L["Source resource"].Value">
                                         <ResourceTableIdentity IconName="@GetResourceIconName(sourceResource, row.SourceResourceId)"
                                                                IconTitle="@GetResourceIconTitle(sourceResource)"
                                                                Summary="@row.DeploymentId">
                                             <TitleContent>
-                                                <FluentAnchor Href="@ResourceManagerShellLinks.ResourceDetails(ShellRoutes, row.SourceResourceId)">
+                                                <FluentAnchor Appearance="Appearance.Hypertext" Href="@ResourceManagerShellLinks.ResourceDetails(ShellRoutes, row.SourceResourceId)">
                                                     @GetResourceDisplayLabel(sourceResource, row.SourceResourceId)
                                                 </FluentAnchor>
                                             </TitleContent>
                                         </ResourceTableIdentity>
-                                    </td>
-                                    <td><span class="environment-identifier">@row.ServiceId</span></td>
-                                    <td>
+                                    </ResourceTableCell>
+                                    <ResourceTableCell Label="@L["Service"].Value"><span class="environment-identifier">@row.ServiceId</span></ResourceTableCell>
+                                    <ResourceTableCell Label="@L["Replica group"].Value">
                                         <span class="environment-identifier">@row.ReplicaGroupId</span>
                                         <div class="table-subtext">@GetEnvironmentRevisionLabel(row.Deployment)</div>
-                                    </td>
-                                    <td><span class="environment-identifier">@GetOptional(row.RuntimeRevisionId)</span></td>
-                                    <td>@row.RequestedSlots.ToString(CultureInfo.InvariantCulture)</td>
-                                    <td>
+                                    </ResourceTableCell>
+                                    <ResourceTableCell Label="@L["App revision"].Value"><span class="environment-identifier">@GetOptional(row.RuntimeRevisionId)</span></ResourceTableCell>
+                                    <ResourceTableCell Label="@L["Requested replicas"].Value">@row.RequestedSlots.ToString(CultureInfo.InvariantCulture)</ResourceTableCell>
+                                    <ResourceTableCell Label="@L["Running replicas"].Value">
                                         @row.OccupiedSlots.ToString(CultureInfo.InvariantCulture)
                                         <div class="table-subtext">@L["{0} running", row.MaterializedReplicas]</div>
-                                    </td>
-                                    <td>
+                                    </ResourceTableCell>
+                                    <ResourceTableCell Label="@L["Reconciliation"].Value">
                                         @GetReplicaGroupReconciliationSummary(row)
                                         <div class="table-subtext">@GetLatestReplicaGroupReconciliationResult(row)</div>
-                                    </td>
+                                    </ResourceTableCell>
                                 </tr>
                             }
                         </tbody>
@@ -313,42 +316,42 @@
                 else
                 {
                     <div class="environment-deployment-table">
-                        <ResourceTable>
+                        <ResourceTable StackOnNarrow="true" AriaLabel="@L["Current deployment state"].Value">
                         <thead>
                             <tr>
-                                <th>@L["Resource"]</th>
-                                <th>@L["Deployment"]</th>
-                                <th>@L["App revision"]</th>
-                                <th>@L["Environment revision"]</th>
-                                <th>@L["Service"]</th>
-                                <th>@L["Replica group"]</th>
-                                <th>@L["Replicas"]</th>
+                                <th scope="col">@L["Resource"]</th>
+                                <th scope="col">@L["Deployment"]</th>
+                                <th scope="col">@L["App revision"]</th>
+                                <th scope="col">@L["Environment revision"]</th>
+                                <th scope="col">@L["Service"]</th>
+                                <th scope="col">@L["Replica group"]</th>
+                                <th scope="col">@L["Replicas"]</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach (var row in DeploymentRows)
                             {
                                 <tr>
-                                    <td>
+                                    <ResourceTableCell Label="@L["Resource"].Value">
                                         <ResourceTableIdentity IconName="@GetResourceIconName(row.Resource, row.Resource.Id)"
                                                                IconTitle="@GetResourceIconTitle(row.Resource)"
                                                                Summary="@row.Resource.Id">
                                             <TitleContent>
-                                                <FluentAnchor Href="@ResourceManagerShellLinks.ResourceDetails(ShellRoutes, row.Resource.Id)">
+                                                <FluentAnchor Appearance="Appearance.Hypertext" Href="@ResourceManagerShellLinks.ResourceDetails(ShellRoutes, row.Resource.Id)">
                                                     @ResourceDisplayLabels.GetQualifiedLabel(row.Resource)
                                                 </FluentAnchor>
                                             </TitleContent>
                                         </ResourceTableIdentity>
-                                    </td>
-                                    <td>
+                                    </ResourceTableCell>
+                                    <ResourceTableCell Label="@L["Deployment"].Value">
                                         <strong class="environment-identifier">@row.DeploymentId</strong>
                                         <div class="table-subtext">@row.Status</div>
-                                    </td>
-                                    <td><span class="environment-identifier">@row.RuntimeRevision</span></td>
-                                    <td><span class="environment-identifier">@row.EnvironmentRevisionId</span></td>
-                                    <td><span class="environment-identifier">@row.ServiceId</span></td>
-                                    <td><span class="environment-identifier">@row.ReplicaGroupId</span></td>
-                                    <td>@row.ReplicaSummary</td>
+                                    </ResourceTableCell>
+                                    <ResourceTableCell Label="@L["App revision"].Value"><span class="environment-identifier">@row.RuntimeRevision</span></ResourceTableCell>
+                                    <ResourceTableCell Label="@L["Environment revision"].Value"><span class="environment-identifier">@row.EnvironmentRevisionId</span></ResourceTableCell>
+                                    <ResourceTableCell Label="@L["Service"].Value"><span class="environment-identifier">@row.ServiceId</span></ResourceTableCell>
+                                    <ResourceTableCell Label="@L["Replica group"].Value"><span class="environment-identifier">@row.ReplicaGroupId</span></ResourceTableCell>
+                                    <ResourceTableCell Label="@L["Replicas"].Value">@row.ReplicaSummary</ResourceTableCell>
                                 </tr>
                             }
                         </tbody>
@@ -369,16 +372,16 @@
                 else
                 {
                     <div class="environment-replica-slot-table">
-                        <ResourceTable>
+                        <ResourceTable StackOnNarrow="true" AriaLabel="@L["Replica reconciliation"].Value">
                         <thead>
                             <tr>
-                                <th>@L["Resource"]</th>
-                                <th>@L["Replica"]</th>
-                                <th>@L["Status"]</th>
-                                <th>@L["Attempts"]</th>
-                                <th>@L["Observed"]</th>
-                                <th>@L["Last attempt"]</th>
-                                <th>@L["Result"]</th>
+                                <th scope="col">@L["Resource"]</th>
+                                <th scope="col">@L["Replica"]</th>
+                                <th scope="col">@L["Status"]</th>
+                                <th scope="col">@L["Attempts"]</th>
+                                <th scope="col">@L["Observed"]</th>
+                                <th scope="col">@L["Last attempt"]</th>
+                                <th scope="col">@L["Result"]</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -386,29 +389,29 @@
                             {
                                 var resource = GetResource(state.ResourceId);
                                 <tr>
-                                    <td>
+                                    <ResourceTableCell Label="@L["Resource"].Value">
                                         <ResourceTableIdentity IconName="@GetResourceIconName(resource, state.ResourceId)"
                                                                IconTitle="@GetResourceIconTitle(resource)"
                                                                Summary="@state.ResourceId">
                                             <TitleContent>
-                                                <FluentAnchor Href="@ResourceManagerShellLinks.ResourceDetails(ShellRoutes, state.ResourceId)">
+                                                <FluentAnchor Appearance="Appearance.Hypertext" Href="@ResourceManagerShellLinks.ResourceDetails(ShellRoutes, state.ResourceId)">
                                                     @GetResourceDisplayLabel(resource, state.ResourceId)
                                                 </FluentAnchor>
                                             </TitleContent>
                                         </ResourceTableIdentity>
-                                    </td>
-                                    <td>@state.SlotOrdinal.ToString(CultureInfo.InvariantCulture)</td>
-                                    <td>
+                                    </ResourceTableCell>
+                                    <ResourceTableCell Label="@L["Replica"].Value">@state.SlotOrdinal.ToString(CultureInfo.InvariantCulture)</ResourceTableCell>
+                                    <ResourceTableCell Label="@L["Status"].Value">
                                         @GetReplicaSlotStatusLabel(state.Status)
                                         <div class="table-subtext">@GetOptional(state.Detail)</div>
-                                    </td>
-                                    <td>@state.AttemptCount.ToString(CultureInfo.InvariantCulture)</td>
-                                    <td>@state.ObservedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)</td>
-                                    <td>@GetOptionalTimestamp(state.LastAttemptedAt)</td>
-                                    <td>
+                                    </ResourceTableCell>
+                                    <ResourceTableCell Label="@L["Attempts"].Value">@state.AttemptCount.ToString(CultureInfo.InvariantCulture)</ResourceTableCell>
+                                    <ResourceTableCell Label="@L["Observed"].Value">@state.ObservedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)</ResourceTableCell>
+                                    <ResourceTableCell Label="@L["Last attempt"].Value">@GetOptionalTimestamp(state.LastAttemptedAt)</ResourceTableCell>
+                                    <ResourceTableCell Label="@L["Result"].Value">
                                         @GetOptional(state.LastResult)
                                         <div class="table-subtext">@GetOptional(state.TriggeredBy)</div>
-                                    </td>
+                                    </ResourceTableCell>
                                 </tr>
                             }
                         </tbody>
