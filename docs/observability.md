@@ -226,15 +226,24 @@ without widening their containing panels.
 
 ### Service graph loading
 
-Dependencies and Service map share summary metric cards and load resource inventory
-and trace spans after their initial render. A refresh publishes both sets together;
+Dependencies and Service map share a source selector, refresh controls and inline
+summary counts. Trace views show services, connections, received spans and error
+spans in the observation window. The error count includes failed root spans
+even when they have no request path. Declared dependencies show resource and
+dependency totals without the trace window or traffic rates.
+
+Both views load resource inventory and trace spans after their initial render. A refresh publishes both sets together;
 a failure retains the previous graph and displays a local Retry action. Concurrent
 refresh clicks are ignored, and leaving the view prevents pending responses from
 updating it. Declared-dependency empty states direct users to resource dependency
 setup rather than requesting trace traffic. On narrow screens the map scrolls
 within a keyboard-focusable region so service labels remain readable; request
 path cards stack with a vertical connector confined to each row. The workspace
-uses the shared panel-content width limit on large screens.
+uses the shared panel-content width limit on large screens. Narrow maps stack
+linear chains of up to four services vertically. Longer or branching paths retain
+the force layout. Rate labels move around cards and other labels. When no clear
+position is available, the edge title and Dependencies list retain the rate.
+Long graph names preserve the suffix and keep the full name in the accessible label and tooltip.
 
 ### Observed service discovery
 

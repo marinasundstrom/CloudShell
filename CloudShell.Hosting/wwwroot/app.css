@@ -3169,6 +3169,50 @@ input.application-package-file::file-selector-button:hover,
     min-width: 0;
 }
 
+.service-graph-controls {
+    display: flex;
+    align-items: end;
+    gap: .5rem;
+    min-width: 0;
+    width: 100%;
+}
+
+.service-graph-controls .trace-source-filter {
+    min-width: 0;
+    flex: 1;
+}
+
+.service-graph-counts {
+    margin-top: .65rem;
+}
+
+.service-graph-counts .metric-summary-grid.metric-summary-inline {
+    gap: .5rem clamp(.75rem, 3vw, 2rem);
+    align-items: start;
+}
+
+.service-graph-counts .metric-summary-card.metric-card-warning {
+    background: transparent;
+}
+
+.service-graph-counts .metric-card-warning strong {
+    color: var(--cloudshell-danger-text);
+}
+
+@media (max-width: 700px) {
+    .service-graph-workspace .page-heading > div:first-child p {
+        display: none;
+    }
+
+    .service-graph-workspace .heading-actions {
+        width: 100%;
+    }
+
+    .service-graph-workspace .service-map-observation-controls {
+        margin-top: .5rem;
+    }
+}
+
 .dependency-map-layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
@@ -3343,6 +3387,8 @@ input.application-package-file::file-selector-button:hover,
     white-space: nowrap;
 }
 
+.dependency-map-edge-row > strong,
+.dependency-map-edge-row .dependency-map-node strong,
 .dependency-map-edge-row small {
     white-space: normal;
     overflow-wrap: anywhere;
@@ -3508,7 +3554,10 @@ input.application-package-file::file-selector-button:hover,
     border-style: dashed;
 }
 
-.dependency-map-node-summary strong,
+.dependency-map-node-summary strong {
+    overflow-wrap: anywhere;
+}
+
 .dependency-map-node-summary span,
 .dependency-map-node-summary em,
 .dependency-map-node-summary small {

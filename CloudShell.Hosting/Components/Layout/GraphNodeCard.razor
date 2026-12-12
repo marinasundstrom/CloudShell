@@ -25,7 +25,15 @@
     [Parameter] public RenderFragment? Icon { get; set; }
     private string Transform => FormattableString.Invariant($"translate({X},{Y})");
     private string AccessibleLabel => string.Join(" / ", new[] { Label, Subtitle, StatusLabel }.Where(value => !string.IsNullOrWhiteSpace(value)).Distinct());
-    private string ShortLabel => Shorten(Label, 19);
+    private string ShortLabel
+    {
+        get
+        {
+            if (Label.Length <= 19) return Label;
+            var elements = StringInfo.ParseCombiningCharacters(Label);
+            return elements.Length <= 19 ? Label : Label[..elements[12]] + "…" + Label[elements[^6]..];
+        }
+    }
     private string ShortSubtitle => Shorten(Subtitle, 22);
     private static string Shorten(string? value, int length) => string.IsNullOrWhiteSpace(value) ? string.Empty : value.Length <= length ? value : value[..(length - 1)] + "…";
 }

@@ -148,6 +148,19 @@ public sealed class ServiceMapObservationTests
         Assert.Equal("info", Value(node, "StatusKind"));
     }
 
+    [Theory]
+    [InlineData(1, "1 error span")]
+    [InlineData(3, "3 error spans")]
+    public void NodeStatusCountsOnlyFailedSpans(int errors, string label)
+    {
+        var spans = Enumerable.Range(0, errors + 1)
+            .Select(i => Span($"span-{i}", null, "api", "API") with { Status = i == 0 ? "Ok" : "Error" })
+            .ToArray();
+        var node = Assert.Single(Items(Build(spans), "Nodes"));
+        Assert.Equal(label, Value(node, "StatusLabel"));
+        Assert.Equal("error", Value(node, "StatusKind"));
+    }
+
     private static TraceSpan Span(string id, string? parent, string resource, string service) =>
         new("trace", id, parent, "Operation", resource, service, "Server", "Ok", DateTimeOffset.UtcNow, TimeSpan.FromMilliseconds(20));
 

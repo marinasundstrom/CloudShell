@@ -11,6 +11,7 @@
 @{
     var graph = BuildGraph(Resources, Spans, GraphMode, DisplaySelection);
     var layout = BuildGraphLayout(graph);
+    var errorCount = Spans.Count(IsErrorSpan);
 }
 
 <div class="service-graph-workspace">
@@ -19,26 +20,7 @@
     <PageHeading Eyebrow="@L["Telemetry"].Value"
                  Title="@HeadingTitle"
                  Description="@HeadingDescription">
-        <Actions>
-            <label class="trace-source-filter" for="@GraphModeSelectId">
-                <span>@L["Graph source"]</span>
-                <select id="@GraphModeSelectId"
-                        class="trace-source-select"
-                        value="@GraphMode"
-                        @onchange="SelectGraphMode">
-                    <option value="@GraphModeTraces">@L["Trace calls"]</option>
-                    <option value="@GraphModeAll">@L["Trace calls + topology"]</option>
-                    <option value="@GraphModeDeclarations">@L["Declared dependencies"]</option>
-                </select>
-            </label>
-            <FluentButton Appearance="Appearance.Neutral" Class="mobile-icon-only"
-                          IconStart="@(new Icons.Regular.Size20.ArrowSync())"
-                          Title="@L["Refresh"]" aria-label="@L["Refresh"]"
-                          Disabled="@(IsLoading || (!HasLoaded && !LoadFailed))"
-                          OnClick="RefreshAsync">
-                <span class="mobile-button-label">@L["Refresh"]</span>
-            </FluentButton>
-        </Actions>
+        <Actions>@SourceControls</Actions>
     </PageHeading>
 }
 else
@@ -46,26 +28,7 @@ else
     <ResourceActivityHeader Title="@HeadingTitle"
                             Subtitle="@L["OpenTelemetry service requests"].Value"
                             ActionsClass="heading-actions">
-        <Actions>
-            <label class="trace-source-filter" for="@GraphModeSelectId">
-                <span>@L["Graph source"]</span>
-                <select id="@GraphModeSelectId"
-                        class="trace-source-select"
-                        value="@GraphMode"
-                        @onchange="SelectGraphMode">
-                    <option value="@GraphModeTraces">@L["Trace calls"]</option>
-                    <option value="@GraphModeAll">@L["Trace calls + topology"]</option>
-                    <option value="@GraphModeDeclarations">@L["Declared dependencies"]</option>
-                </select>
-            </label>
-            <FluentButton Appearance="Appearance.Neutral" Class="mobile-icon-only"
-                          IconStart="@(new Icons.Regular.Size20.ArrowSync())"
-                          Title="@L["Refresh"]" aria-label="@L["Refresh"]"
-                          Disabled="@(IsLoading || (!HasLoaded && !LoadFailed))"
-                          OnClick="RefreshAsync">
-                <span class="mobile-button-label">@L["Refresh"]</span>
-            </FluentButton>
-        </Actions>
+        <Actions>@SourceControls</Actions>
     </ResourceActivityHeader>
 }
 
@@ -73,12 +36,18 @@ else
     <FluentCheckbox @bind-Value="AutoRefresh">@L["Auto refresh"]</FluentCheckbox>
     @if (ObservedAt is { } observedAt)
     {
-        <span class="muted">@L["Last 5 minutes"] · @L["Updated {0}", observedAt.ToLocalTime().ToString("T")]</span>
+        <span class="muted">
+            @if (GraphMode != GraphModeDeclarations)
+            {
+                <span>@L["Last 5 minutes"] · </span>
+            }
+            @L["Updated {0}", observedAt.ToLocalTime().ToString("T")]
+        </span>
     }
 </div>
 @if (HasLoaded && GraphMode != GraphModeDeclarations)
 {
-    <p class="muted">@L["Observed calls/s are derived from received traces. Sampling or missing spans can undercount actual traffic."]</p>
+    <p class="muted">@L["Sampling and missing spans can lower observed rates."]</p>
     @if (ReachedSpanLimit)
     {
         <ResourceCallout Severity="ResourceSignalSeverity.Warning" Title="@L["Trace limit reached"].Value">
@@ -106,12 +75,22 @@ else
 }
 else
 {
-<SummaryMetricGrid AriaLabel="@L["Service graph summary"].Value">
-    <SummaryMetricCard Title="@L["CloudShell resources"].Value" Value="@Resources.Count" IconName="resources" />
-    <SummaryMetricCard Title="@L["Services"].Value" Value="@graph.Nodes.Count" IconName="service" />
-    <SummaryMetricCard Title="@L["Connections"].Value" Value="@graph.Edges.Count" IconName="network" />
-    <SummaryMetricCard Title="@L["Trace spans"].Value" Value="@Spans.Count" IconName="traces" />
-</SummaryMetricGrid>
+<div class="service-graph-counts">
+    <SummaryMetricGrid Inline="true" AriaLabel="@L["Service graph summary"].Value">
+        @if (GraphMode == GraphModeDeclarations)
+        {
+            <SummaryMetricCard Compact="true" Title="@L["Resources"].Value" Value="@Resources.Count" />
+            <SummaryMetricCard Compact="true" Title="@L["Dependencies"].Value" Value="@graph.Edges.Count" />
+        }
+        else
+        {
+            <SummaryMetricCard Compact="true" Title="@L["Services"].Value" Value="@graph.Nodes.Count" />
+            <SummaryMetricCard Compact="true" Title="@L["Connections"].Value" Value="@graph.Edges.Count" />
+            <SummaryMetricCard Compact="true" Title="@L["Spans"].Value" Value="@Spans.Count" />
+            <SummaryMetricCard Compact="true" Title="@L["Error spans"].Value" Value="@errorCount" Warning="@(errorCount > 0)" />
+        }
+    </SummaryMetricGrid>
+</div>
 
 @if (ShowWorkspaceTabs)
 {
@@ -140,13 +119,34 @@ else
     private string SelectedView { get => selectedView ?? (ShowMap ? "map" : "dependencies"); set => selectedView = value; }
     private bool IsMapVisible => ShowWorkspaceTabs ? SelectedView == "map" : ShowMap;
 
+    private RenderFragment SourceControls => @<div class="service-graph-controls">
+        <label class="trace-source-filter" for="@GraphModeSelectId">
+            <span>@L["Graph source"]</span>
+            <select id="@GraphModeSelectId"
+                    class="trace-source-select"
+                    value="@GraphMode"
+                    @onchange="SelectGraphMode">
+                <option value="@GraphModeTraces">@L["Trace calls"]</option>
+                <option value="@GraphModeAll">@L["Trace calls + topology"]</option>
+                <option value="@GraphModeDeclarations">@L["Declared dependencies"]</option>
+            </select>
+        </label>
+        <FluentButton Appearance="Appearance.Neutral" Class="mobile-icon-only"
+                      IconStart="@(new Icons.Regular.Size20.ArrowSync())"
+                      Title="@L["Refresh"]" aria-label="@L["Refresh"]"
+                      Disabled="@(IsLoading || (!HasLoaded && !LoadFailed))"
+                      OnClick="RefreshAsync">
+            <span class="mobile-button-label">@L["Refresh"]</span>
+        </FluentButton>
+    </div>;
+
     private RenderFragment RenderGraphPanel(DependencyGraphViewModel graph, DependencyGraphLayout layout, bool showMap) => @<section class="panel panel-wide" aria-busy="@IsLoading">
     @if (IsLoading)
     {
         <PanelLoadingIndicator Label="@L["Refreshing service graph…"].Value" />
     }
     <ShellPanelHeader Title="@(ShowWorkspaceTabs ? L[showMap ? "Live request flow" : "Dependencies"].Value : PanelTitle)"
-                      Description="@GetGraphSummary(graph)" />
+                      Description="@(GraphMode == GraphModeAll ? GetGraphSummary(graph) : null)" />
 
     @if (showMap ? graph.Nodes.Count == 0 : graph.Edges.Count == 0)
     {
@@ -462,7 +462,7 @@ else
                 @if (compact)
                 {
                     <div class="dependency-map-edge-row @(edge.ErrorSpanCount > 0 ? "has-errors" : null)" role="listitem">
-                        <strong>@edge.Source.Label -> @edge.Target.Label</strong>
+                        <strong>@edge.Source.Label → @edge.Target.Label</strong>
                         <span>@FormatEdgeKind(edge)</span>
                         <small>@FormatEdgeMetric(edge)</small>
                         @if (BuildTraceRoute(edge) is { } traceRoute)
@@ -534,7 +534,7 @@ else
         var traceEdges = graph.Edges.Count(edge => edge.HasTrace);
         var declaredEdges = graph.Edges.Count(edge => edge.HasDeclaredDependency);
 
-        return L["{0} service request edge(s), {1} topology edge(s)", traceEdges, declaredEdges].Value;
+        return L["Observed connections · {0} / Declared dependencies · {1}", traceEdges, declaredEdges].Value;
     }
 
     private string GetNodeSummary(DependencyNode node, DependencyGraphViewModel graph)
@@ -979,7 +979,7 @@ else
         var errorCount = spans.Count(IsErrorSpan);
         if (errorCount > 0)
         {
-            return new NodeStatus($"{errorCount} error span(s)", "error");
+            return new NodeStatus(errorCount == 1 ? "1 error span" : $"{errorCount} error spans", "error");
         }
 
         if (spans.Count > 0)

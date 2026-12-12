@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Service map and Dependencies share a compact toolbar and summary. Trace views show failed span counts, while declared dependencies show resource and connection totals.
+
 - Metrics pairs values with their metric names on narrow screens. Metrics and Traces put source metadata in a shared, expandable Source details section.
 
 - Telemetry Metrics now lists visible resources with recent metric points even when their provider omits metric support. Refresh discovers new sources without switching the selected resource. Metrics and Traces use singular and plural counts in summary text.

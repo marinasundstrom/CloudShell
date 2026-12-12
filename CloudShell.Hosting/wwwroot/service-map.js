@@ -6,11 +6,40 @@ export function createServiceMap(element) {
     let svg, stage, canvas, zoom, simulation, resizeObserver;
     let structure = "";
     let manual = false;
+    let vertical = false;
     let hoveredId = null, focusedId = null;
     const handlers = [];
 
+    const labelWidths = new WeakMap();
+
+    function placeRate(label, x1, y1, x2, y2, occupied) {
+        if (!label) return;
+        let size = labelWidths.get(label);
+        if (!size || size.text !== label.textContent) {
+            size = { text: label.textContent, halfWidth: label.getComputedTextLength() / 2 + 4 };
+            labelWidths.set(label, size);
+        }
+
+        // Try the midpoint first, then move along or beside the connection.
+        const midX = (x1 + x2) / 2, midY = (y1 + y2) / 2;
+        for (const [offset, lift] of [[0, -6], [-.2, -6], [.2, -6], [0, 17], [0, -41], [0, 48]]) {
+            const x = midX + offset * (x2 - x1), y = midY + offset * (y2 - y1) + lift;
+            if (occupied.some(box => Math.abs(x - box.x) < size.halfWidth + box.halfWidth &&
+                Math.abs(y - 4 - box.y) < 9 + box.halfHeight)) continue;
+
+            occupied.push({ x, y: y - 4, halfWidth: size.halfWidth, halfHeight: 9 });
+            label.setAttribute('x', x);
+            label.setAttribute('y', y);
+            label.removeAttribute('visibility');
+            return;
+        }
+        // The edge title and dependencies list retain the full metrics.
+        label.setAttribute('visibility', 'hidden');
+    }
+
     function links() {
         if (!stage) return;
+        const occupied = Array.from(positions.values(), ({ x, y }) => ({ x, y, halfWidth: 102, halfHeight: 34 }));
         stage.selectAll('.dependency-map-svg-edge').each(function () {
             const source = positions.get(this.dataset.source);
             const target = positions.get(this.dataset.target);
@@ -23,8 +52,7 @@ export function createServiceMap(element) {
             const x2 = target.x - ux * boundary, y2 = target.y - uy * boundary;
             const edge = d3.select(this);
             edge.select('line').attr('x1', x1).attr('y1', y1).attr('x2', x2).attr('y2', y2);
-            edge.select('.dependency-map-rate').attr('x', (x1 + x2) / 2).attr('y', (y1 + y2) / 2 - 9);
-
+            placeRate(this.querySelector('.dependency-map-rate'), x1, y1, x2, y2, occupied);
         });
     }
 
@@ -131,16 +159,36 @@ export function createServiceMap(element) {
         const edges = stage.selectAll('.dependency-map-svg-edge').nodes()
             .map(edge => ({ source: edge.dataset.source, target: edge.dataset.target }));
         const signature = JSON.stringify([[...visible], edges]);
-        if (!simulation || signature !== structure) {
+        // Keep short paths legible on phones. Branching graphs still need the force layout.
+        const nodes = [...visible].map(id => positions.get(id));
+        const box = canvas.viewBox.baseVal;
+        const stack = box.width < 560 && nodes.length <= 4 && edges.length === nodes.length - 1 &&
+            nodes.slice(1).every((node, i) => edges.some(edge =>
+                edge.source === nodes[i].id && edge.target === node.id));
+        if (!simulation || signature !== structure || (!manual && stack !== vertical)) {
             simulation?.stop();
             structure = signature;
-            const box = canvas.viewBox.baseVal;
-            simulation = d3.forceSimulation([...positions.values()])
-                .force('link', d3.forceLink(edges).id(node => node.id).distance(270).strength(.9))
-                .force('charge', d3.forceManyBody().strength(-920))
-                .force('collide', d3.forceCollide(125).iterations(8))
-                .force('x', d3.forceX(box.width / 2).strength(.18))
-                .force('y', d3.forceY(box.height / 2).strength(.28))
+            vertical = stack;
+            if (vertical) {
+                nodes.forEach((node, i) => {
+                    node.x = box.width / 2;
+                    node.y = 52 + i * 120;
+                    node.vx = node.vy = 0;
+                });
+            } else if (!manual) {
+                stage.selectAll('[data-node-id]').each(function () {
+                    const node = positions.get(this.dataset.nodeId);
+                    node.x = Number(this.dataset.x);
+                    node.y = Number(this.dataset.y);
+                    node.vx = node.vy = 0;
+                });
+            }
+            simulation = d3.forceSimulation(nodes)
+                .force('link', d3.forceLink(edges).id(node => node.id).distance(vertical ? 120 : 380).strength(.9))
+                .force('charge', d3.forceManyBody().strength(vertical ? 0 : -920))
+                .force('collide', d3.forceCollide(vertical ? 54 : 125).iterations(8))
+                .force('x', d3.forceX(box.width / 2).strength(vertical ? .55 : .18))
+                .force('y', d3.forceY(box.height / 2).strength(vertical ? .04 : .28))
                 .on('tick', tick).stop();
             for (let i = 0; i < 220; i++) simulation.tick();
         }

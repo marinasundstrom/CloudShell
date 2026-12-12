@@ -19,6 +19,20 @@ namespace CloudShell.Abstractions.Tests;
 public sealed class PanelLoadingPresentationTests
 {
     [Fact]
+    public async Task GraphNodesPreserveDistinctSuffixesAndFullAccessibleNames()
+    {
+        await Render(async renderer =>
+        {
+            const string label = "regional-fulfillment-processor-26";
+            var rendered = await renderer.RenderComponentAsync<GraphNodeCard>(
+                ParameterView.FromDictionary(new Dictionary<string, object?> { ["Label"] = label }));
+            var html = System.Net.WebUtility.HtmlDecode(rendered.ToHtmlString());
+            Assert.Contains($"aria-label=\"{label}\"", html);
+            Assert.Contains("regional-ful…sor-26", html);
+        });
+    }
+
+    [Fact]
     public async Task SourceDetailsStartCollapsedWithAccessibleLabelAndDefinitionList()
     {
         await Render(async renderer =>
