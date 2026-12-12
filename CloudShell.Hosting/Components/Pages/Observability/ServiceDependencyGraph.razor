@@ -813,13 +813,7 @@ else
         ResourceManagerShellLinks.ResourceDetails(ShellRoutes, resourceId);
 
     private static string BuildTraceRoute(ObservedCall call) =>
-        Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(
-            "/telemetry/traces", new Dictionary<string, string?>
-            {
-                ["resourceId"] = call.ResourceId,
-                ["traceId"] = call.TraceId,
-                ["spanId"] = call.SpanId
-            });
+        ResourceManagerShellLinks.TraceDetails("/telemetry/traces", call.ResourceId, call.TraceId, call.SpanId);
 
     private static DependencyGraphLayout BuildGraphLayout(DependencyGraphViewModel graph)
     {

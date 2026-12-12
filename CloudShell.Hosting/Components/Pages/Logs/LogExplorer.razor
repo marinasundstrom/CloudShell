@@ -338,7 +338,7 @@ else if (ShowHeading)
                                        Entries="visibleEntries"
                                        WrapMessages="WrapLogMessages"
                                        AriaLabel="@selected.Name"
-                                       TraceRouteFactory="entry => BuildTraceRoute(selected.ResourceId, entry.TraceId!)" />
+                                       TraceRouteFactory="entry => BuildTraceRoute(selected.ResourceId, entry)" />
                         }
                     }
                 }
@@ -1633,28 +1633,17 @@ else if (ShowHeading)
             ? L["Select at least one source to read merged log entries."].Value
             : L["This log source did not return recent entries."].Value;
 
-    private string BuildTraceRoute(string? resourceId, string traceId)
+    private string BuildTraceRoute(string? resourceId, LogEntry entry)
     {
-        var query = new Dictionary<string, string?>
+        if ((Inline || Workspace is { IsSystem: false }) && !string.IsNullOrWhiteSpace(resourceId))
         {
-            ["traceId"] = traceId
-        };
-
-        if (Inline && !string.IsNullOrWhiteSpace(resourceId))
-        {
-            return Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(
-                ResourceManagerShellLinks.ResourceDetails(ShellRoutes, resourceId, ResourcePredefinedViewIds.Traces),
-                query);
+            var path = ResourceManagerShellLinks.ResourceDetails(ShellRoutes, resourceId, ResourcePredefinedViewIds.Traces);
+            return ResourceManagerShellLinks.TraceDetails(path, null, entry.TraceId!, entry.SpanId);
         }
 
-        if (!string.IsNullOrWhiteSpace(resourceId))
-        {
-            query["resourceId"] = resourceId;
-        }
-
-        return Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(
+        return ResourceManagerShellLinks.TraceDetails(
             Workspace is null ? "/telemetry/traces" : OperationsNavigation.Pane(null, "traces"),
-            query);
+            resourceId, entry.TraceId!, entry.SpanId);
     }
 
     private static string FormatTraceId(string traceId) =>

@@ -4944,10 +4944,17 @@ input.application-package-file::file-selector-button:hover,
     justify-content: center;
 }
 
+.trace-tools {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+}
+
 .trace-error-nav {
+    flex: 1 1 auto;
     justify-content: flex-end;
     padding: .25rem .55rem;
-    border-bottom: 1px solid var(--cloudshell-divider);
 }
 
 .trace-error-nav > span {
@@ -5288,7 +5295,29 @@ input.application-package-file::file-selector-button:hover,
     .trace-services summary { padding-block: .85rem; }
 }
 
+.trace-jump { display: none; }
+
+@container waterfall (width < 27rem) {
+    .trace-error-nav { gap: 0; padding-inline: .35rem 0; }
+    .trace-error-nav:has([role="status"]) .trace-error-label { display: none; }
+}
+
 @container trace-viewer (width < 74rem) {
+    .trace-jump {
+        display: flex;
+        justify-content: flex-end;
+    }
+
+    .trace-tools fluent-button,
+    .trace-jump fluent-button,
+    .trace-jump fluent-button::part(control),
+    .trace-error-nav fluent-button::part(control) {
+        min-height: 44px;
+        min-width: 44px;
+    }
+
+    .trace-span-details { scroll-margin-block-start: .5rem; }
+
     .trace-detail-grid {
         grid-template-columns: minmax(0, 1fr);
     }

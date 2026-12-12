@@ -279,30 +279,39 @@ else if (ShowHeading)
 
                         <div class="trace-detail-grid">
                             <div class="trace-waterfall-panel">
-                                @if (trace.ErrorSpanCount > 0)
-                                {
-                                    var failures = trace.Rows.Where(row => row.HasError).ToArray();
-                                    var index = Array.IndexOf(failures, selectedRow);
-                                    <div class="trace-error-nav" role="group" aria-label="@L["Error spans"]">
-                                        @if (index >= 0)
-                                        {
-                                            <span role="status">@L["Error {0} of {1}", index + 1, failures.Length]</span>
-                                        }
-                                        @if (failures.Length > 1)
-                                        {
-                                            <FluentButton Appearance="Appearance.Stealth" Title="@L["Previous error"]" aria-label="@L["Previous error"]"
-                                                          IconStart="@(new Icons.Regular.Size16.ChevronUp())"
-                                                          OnClick="@(() => RevealError(failures[index <= 0 ? failures.Length - 1 : index - 1].Span))" />
-                                        }
-                                        @if (index < 0 || failures.Length > 1)
-                                        {
-                                            <FluentButton Appearance="Appearance.Stealth" IconEnd="@(new Icons.Regular.Size16.ChevronDown())"
-                                                          OnClick="@(() => RevealError(failures[(index + 1) % failures.Length].Span))">
-                                                @(index < 0 ? L["Show error"] : L["Next error"])
-                                            </FluentButton>
-                                        }
+                                <div class="trace-tools">
+                                    @if (trace.ErrorSpanCount > 0)
+                                    {
+                                        var failures = trace.Rows.Where(row => row.HasError).ToArray();
+                                        var index = Array.IndexOf(failures, selectedRow);
+                                        <div class="trace-error-nav" role="group" aria-label="@L["Error spans"]">
+                                            @if (index >= 0)
+                                            {
+                                                <span role="status">@L["Error {0} of {1}", index + 1, failures.Length]</span>
+                                            }
+                                            @if (failures.Length > 1)
+                                            {
+                                                <FluentButton Appearance="Appearance.Stealth" Title="@L["Previous error"]" aria-label="@L["Previous error"]"
+                                                              IconStart="@(new Icons.Regular.Size16.ChevronUp())"
+                                                              OnClick="@(() => RevealError(failures[index <= 0 ? failures.Length - 1 : index - 1].Span))" />
+                                            }
+                                            @if (index < 0 || failures.Length > 1)
+                                            {
+                                                <FluentButton Appearance="Appearance.Stealth" IconEnd="@(new Icons.Regular.Size16.ChevronDown())"
+                                                              Title="@(index < 0 ? L["Show error"].Value : L["Next error"].Value)"
+                                                              aria-label="@(index < 0 ? L["Show error"].Value : L["Next error"].Value)"
+                                                              OnClick="@(() => RevealError(failures[(index + 1) % failures.Length].Span))">
+                                                    <span class="trace-error-label">@(index < 0 ? L["Show error"] : L["Next error"])</span>
+                                                </FluentButton>
+                                            }
+                                        </div>
+                                    }
+                                    <div class="trace-jump">
+                                        <FluentButton Appearance="Appearance.Stealth" IconEnd="@(new Icons.Regular.Size16.ArrowDown())"
+                                                      Title="@L["Span details"]" aria-label="@L["Span details"]"
+                                                      OnClick="@(() => JumpToSpanAsync(true))">@L["Details"]</FluentButton>
                                     </div>
-                                }
+                                </div>
                                 <div class="trace-waterfall" @ref="Waterfall">
                                     <div class="trace-waterfall-header">
                                         <span>@L["Operation"]</span>
@@ -355,7 +364,7 @@ else if (ShowHeading)
                                 </div>
                             </div>
 
-                            <aside class="trace-span-details">
+                            <aside class="trace-span-details" @ref="SpanDetails" tabindex="-1" aria-label="@L["Span details"]">
                                 @if (selectedSpan is null)
                                 {
                                     <EmptyState Title="@L["No span selected"].Value"
@@ -364,6 +373,10 @@ else if (ShowHeading)
                                 }
                                 else
                                 {
+                                    <div class="trace-jump">
+                                        <FluentButton Appearance="Appearance.Stealth" IconStart="@(new Icons.Regular.Size16.ArrowUp())"
+                                                      OnClick="@(() => JumpToSpanAsync(false))">@L["Back to waterfall"]</FluentButton>
+                                    </div>
                                     <div class="trace-detail-header">
                                         <span class="trace-service-color"
                                               style="@GetServiceColorStyle(selectedRow!.Color)"></span>
@@ -386,6 +399,7 @@ else if (ShowHeading)
                                         </div>
                                     </div>
 
+                                    var registered = ResourcesById.ContainsKey(selectedSpan.ResourceId);
                                     <dl class="detail-list compact trace-span-detail-list">
                                         <dt>@L["Span ID"]</dt>
                                         <dd>@selectedSpan.SpanId</dd>
@@ -393,9 +407,16 @@ else if (ShowHeading)
                                         <dd>@(selectedSpan.ParentSpanId ?? L["none"].Value)</dd>
                                         <dt>@L["Resource"]</dt>
                                         <dd>
-                                            <FluentAnchor Appearance="Appearance.Hypertext" Href="@BuildResourceRoute(selectedSpan.ResourceId)">
+                                            @if (registered)
+                                            {
+                                                <FluentAnchor Appearance="Appearance.Hypertext" Href="@BuildResourceRoute(selectedSpan.ResourceId)">
+                                                    @GetResourceLabel(selectedSpan.ResourceId)
+                                                </FluentAnchor>
+                                            }
+                                            else
+                                            {
                                                 @GetResourceLabel(selectedSpan.ResourceId)
-                                            </FluentAnchor>
+                                            }
                                         </dd>
                                         <dt>@L["Kind"]</dt>
                                         <dd>@selectedSpan.Kind</dd>
@@ -407,16 +428,19 @@ else if (ShowHeading)
                                         <dd>@FormatDuration(selectedSpan.Duration)</dd>
                                     </dl>
 
-                                    <div class="trace-related-actions">
-                                        <FluentAnchor Appearance="Appearance.Neutral"
-                                                      Href="@BuildLogsRoute(selectedSpan.ResourceId, selectedSpan.TraceId)">
-                                            @L["Related logs"]
-                                        </FluentAnchor>
-                                        <FluentAnchor Appearance="Appearance.Neutral"
-                                                      Href="@BuildActivityRoute(selectedSpan.ResourceId, selectedSpan.TraceId, selectedSpan.SpanId)">
-                                            @L["Related activity"]
-                                        </FluentAnchor>
-                                    </div>
+                                    @if (registered)
+                                    {
+                                        <div class="trace-related-actions">
+                                            <FluentAnchor Appearance="Appearance.Neutral"
+                                                          Href="@BuildLogsRoute(selectedSpan.ResourceId, selectedSpan.TraceId)">
+                                                @L["Related logs"]
+                                            </FluentAnchor>
+                                            <FluentAnchor Appearance="Appearance.Neutral"
+                                                          Href="@BuildActivityRoute(selectedSpan.ResourceId, selectedSpan.TraceId, selectedSpan.SpanId)">
+                                                @L["Related activity"]
+                                            </FluentAnchor>
+                                        </div>
+                                    }
 
                                     <TelemetryAttributes @key="selectedSpan.SpanId" Attributes="selectedSpan.SpanAttributes" />
                                 }
@@ -439,7 +463,7 @@ else if (ShowHeading)
                         <div class="recent-trace-list" aria-label="@L["Recent traces"]">
                             @foreach (var trace in traceSummaries.Skip(TraceStart).Take(TracePageSize))
                             {
-                                <a @key="trace.TraceId" class="@GetRecentTraceItemClass(trace)" href="@BuildTraceRoute(trace.RouteResourceId, trace.TraceId)">
+                                <a @key="trace.TraceId" class="@GetRecentTraceItemClass(trace)" href="@BuildTraceRoute(selected?.Id ?? (ResourcesById.ContainsKey(trace.RouteResourceId) ? trace.RouteResourceId : null), trace.TraceId)">
                                     <span>
                                         <strong>@trace.EntryOperation</strong>
                                         <small title="@trace.Services">@FormatTraceId(trace.TraceId) / @trace.Services</small>
@@ -538,6 +562,8 @@ else if (ShowHeading)
     private bool HasLoadedSpans { get; set; }
     private bool HasRendered;
     private ElementReference Waterfall;
+    private ElementReference SpanDetails;
+
     private bool RevealSelection;
     private readonly TelemetryRefresh refresh = new();
     private (string? ResourceId, string? ScopeResourceId, string? TraceId, string? SpanId, bool Inline)? LoadedSelection;
@@ -777,6 +803,15 @@ else if (ShowHeading)
 
     private bool IsAllSourcesSelected() =>
         !Inline && string.IsNullOrWhiteSpace(ResourceId);
+
+    private async Task JumpToSpanAsync(bool details)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("cloudShellLayout.focusTraceSection", details ? SpanDetails : Waterfall, details);
+        }
+        catch (JSDisconnectedException) { }
+    }
 
     private void RevealError(TraceSpan span)
     {
@@ -1072,7 +1107,7 @@ else if (ShowHeading)
         string? traceId = null,
         string? scopeResourceId = null)
     {
-        if (Inline)
+        if (Inline || (Workspace is { IsSystem: false } && !ShowResourceSelector))
         {
             resourceId ??= ResourceId;
             if (string.IsNullOrWhiteSpace(resourceId))

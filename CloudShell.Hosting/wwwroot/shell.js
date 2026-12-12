@@ -89,6 +89,12 @@
     };
 
     window.cloudShellLayout = {
+        focusTraceSection: function (section, details) {
+            const target = details ? section : section?.querySelector('.trace-span-row[aria-pressed="true"]');
+            if (!target) return;
+            target.focus({ preventScroll: true });
+            target.scrollIntoView({ block: details ? "start" : "center", behavior: "instant" });
+        },
         revealTraceSpan: function (waterfall) {
             const row = waterfall?.querySelector('.trace-span-row[aria-pressed="true"]');
             if (!row) return;

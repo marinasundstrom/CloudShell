@@ -6,6 +6,14 @@ namespace CloudShell.Hosting.ResourceManager;
 
 internal static class ResourceManagerShellLinks
 {
+    internal static string TraceDetails(string path, string? resourceId, string traceId, string? spanId) =>
+        QueryHelpers.AddQueryString(path, new Dictionary<string, string?>
+        {
+            ["resourceId"] = string.IsNullOrWhiteSpace(resourceId) ? null : resourceId,
+            ["traceId"] = traceId,
+            ["spanId"] = string.IsNullOrWhiteSpace(spanId) ? null : spanId.Trim()
+        });
+
     public static string ResourceManagerPage(
         ICoreShellRouteService routes,
         CoreShellPageId pageId,

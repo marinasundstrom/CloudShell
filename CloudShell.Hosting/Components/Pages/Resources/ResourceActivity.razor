@@ -307,18 +307,9 @@
             ? L["Triggered by system"].Value
             : L["Triggered by {0}", resourceEvent.TriggeredBy].Value;
 
-    private static string BuildTraceRoute(ResourceEvent resourceEvent)
-    {
-        var query = new Dictionary<string, string?>
-        {
-            ["resourceId"] = resourceEvent.ResourceId,
-            ["traceId"] = resourceEvent.TraceId
-        };
-
-        return Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(
-            "/telemetry/traces",
-            query);
-    }
+    private static string BuildTraceRoute(ResourceEvent resourceEvent) =>
+        ResourceManagerShellLinks.TraceDetails("/telemetry/traces", resourceEvent.ResourceId,
+            resourceEvent.TraceId!, resourceEvent.SpanId);
 
     private string BuildActivityRoute(string resourceId) =>
         ResourceManagerShellLinks.ResourceDetails(ShellRoutes, resourceId, ResourcePredefinedViewIds.Activity);

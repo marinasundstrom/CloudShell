@@ -26,7 +26,7 @@ else if (ActiveOperation == "traces")
 {
     @if (Authorization.CanReadTraces())
     {
-        <TraceExplorer ResourceId="@(ResourceId ?? QueryResourceId)" TraceId="@TraceId" ScopeResourceId="@ScopeResourceId"
+        <TraceExplorer ResourceId="@(ResourceId ?? QueryResourceId)" TraceId="@TraceId" SpanId="@SpanId" ScopeResourceId="@ScopeResourceId"
                        ShowHeading="false" ShowSourceSummary="@ShowResourcePicker" ShowResourceSelector="@ShowResourcePicker"
                        ShowResourceLink="@ShowResourcePicker" />
     }
@@ -54,6 +54,7 @@ else { <OperationsDashboard /> }
     [SupplyParameterFromQuery(Name = "operation")] public string? Operation { get; set; }
     [SupplyParameterFromQuery(Name = "logSourceId")] public string? LogSourceId { get; set; }
     [SupplyParameterFromQuery(Name = "traceId")] public string? TraceId { get; set; }
+    [SupplyParameterFromQuery(Name = "spanId")] public string? SpanId { get; set; }
     [SupplyParameterFromQuery(Name = "view")] public string? LogView { get; set; }
     [SupplyParameterFromQuery(Name = "sourceIds")] public string? SourceIds { get; set; }
     [SupplyParameterFromQuery(Name = "scopeResourceId")] public string? ScopeResourceId { get; set; }

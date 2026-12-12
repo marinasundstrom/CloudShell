@@ -7,6 +7,34 @@ namespace CloudShell.Abstractions.Tests;
 public sealed class ResourceTabComponentParameterResolverTests
 {
     [Fact]
+    public void GeneratedTracesReceiveSpanAndScope()
+    {
+        var resource = CreateResource() with { Observability = ResourceObservability.Default };
+        var resolution = ResourceTabResolver.Resolve(resource, resourceType: null,
+            hasResourceLogs: true, hasResourceMonitoring: false, canReadUsage: false,
+            hasDefaultIdentityProvider: false);
+        var tab = resolution.Tabs.Single(tab => tab.Id == ResourcePredefinedViewIds.Traces);
+        var parameters = ResourceTabComponentParameterResolver.Resolve(
+            new ResourceTabComponentContext(resource, null, tab, resolution,
+                TraceId: "trace-1", SpanId: "span-2", ScopeResourceId: "replica"));
+
+        Assert.Equal("trace-1", parameters["TraceId"]);
+        Assert.Equal("span-2", parameters["SpanId"]);
+        Assert.Equal("replica", parameters["ScopeResourceId"]);
+    }
+
+    [Theory]
+    [InlineData(null, "")]
+    [InlineData(" ", "")]
+    [InlineData("child/2", "&spanId=child%2F2")]
+    public void TraceLinkPreservesWorkspaceAndOptionalSpan(string? span, string expected)
+    {
+        var path = ResourceManagerShellLinks.TraceDetails("/resources?operation=traces",
+            "sample:api", "trace-1", span);
+        Assert.Equal("/resources?operation=traces&resourceId=sample%3Aapi&traceId=trace-1" + expected, path);
+    }
+
+    [Fact]
     public void Resolve_ProjectsGeneratedLogViewContext()
     {
         var resource = CreateResource() with { Observability = ResourceObservability.Default };

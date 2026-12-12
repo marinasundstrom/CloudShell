@@ -230,8 +230,15 @@ lines. Narrow lists pair the span count and duration below the operation.
 The trace summary pairs the entry operation with its selectable full trace ID,
 duration, span count and error count. Expand **Services** to inspect the
 service breakdown. The legend scrolls independently for large traces.
-Select a span to open its resource or follow **Related logs** for the trace
-and **Related activity** for the trace and span.
+For registered resources, select a span to open its resource or follow
+**Related logs** for the trace and **Related activity** for the trace and
+span. If a trace provider returns a span without a matching resource in the
+UI inventory, the details omit resource links. The built-in Control Plane
+only returns spans whose resource IDs are in the caller's readable inventory.
+Trace links from structured logs and activity select the originating span
+when its ID is available. Resource log links stay in that resource's Traces
+pane. On stacked layouts, **Details** jumps below the waterfall and
+**Back to waterfall** returns keyboard focus to the selected span.
 
 The trace waterfall adapts to the width of its panel. Narrow rows display the
 operation and service above a full-width timing bar. The service legend, rows
