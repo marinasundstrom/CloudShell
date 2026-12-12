@@ -74,6 +74,18 @@ public sealed class OperationsWorkspaceTests
     }
 
     [Fact]
+    public void ExtensionDefaultsPairCardsAcrossWideWidgetsWithoutReorderingSavedLayouts()
+    {
+        var defaults = OperationsDashboardLayout.ArrangeDefaults([
+            ("status", false), ("capacity", false), ("endpoints", false),
+            ("relationships", true), ("traffic", true), ("activity", false), ("logs", false)]);
+        Assert.Equal(new[] { "status", "capacity", "endpoints", "activity", "relationships", "traffic", "logs" }, defaults);
+
+        const string saved = """{"Version":1,"Widgets":["endpoints","relationships","activity"]}""";
+        Assert.Equal(new[] { "endpoints", "relationships", "activity" }, OperationsDashboardLayout.Parse(saved, defaults).Widgets);
+    }
+
+    [Fact]
     public void LayoutRetainsMissingWidgetsAndExplicitEmptyDashboard()
     {
         Assert.Equal(new[] { "missing-extension" }, OperationsDashboardLayout.Parse("{\"Version\":1,\"Widgets\":[\"missing-extension\"]}", ["default"]).Widgets);

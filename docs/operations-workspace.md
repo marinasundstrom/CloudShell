@@ -188,6 +188,12 @@ Effective layout precedence is:
 2. Organization's saved layout for this resource (or the system dashboard).
 3. Resource-type/host defaults, falling back to applicable extension defaults.
 
+For extension defaults, the next single-column widget fills an open spot
+before a full-width widget. For example, on a container app, Recent activity
+sits beside Endpoints above Relationships. The same reading order applies
+when the cards stack. Explicit host, organization and personal layouts keep
+their specified order, including intentional gaps.
+
 Choose **Edit dashboard** to add, remove, drag or reorder widgets with the
 arrow buttons. While editing, compact cards show widget icons, names and
 column spans. Live content returns on Save or Cancel. Added widgets stay checked in the catalog until editing ends

@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Pair single-column dashboard widgets before full-width cards in extension defaults while preserving explicit host and saved layout order.
+
 - Show container app capacity, replica repair issues and affected replica links on the dashboard using the same readings as Scale and replicas.
 
 - Scale and replicas now separates assigned and running counts, highlights failed repairs, and puts runtime identifiers in expandable rows. Scaling and routing use the responsive InlineFormRow component and disable unchanged or conflicting updates.

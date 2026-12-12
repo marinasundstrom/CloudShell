@@ -80,7 +80,7 @@ else
         {
             var section = Available.FirstOrDefault(s => s.Section.Id.Value == id);
             var title = section is null ? L["Unavailable widget"].Value : L[section.Section.Title].Value;
-            <section @key="id" data-widget-id="@id" class="dashboard-widget @(section?.Section.Attributes.GetValueOrDefault("operations.wide") == "true" ? "wide" : null)">
+            <section @key="id" data-widget-id="@id" class="dashboard-widget @(IsWide(section) ? "wide" : null)">
                 <header>
                     @if (Editing)
                     {
@@ -187,7 +187,10 @@ else
     }
     private IEnumerable<string> Defaults =>
         (Context.Resource is { } resource && DashboardOptions.Value.ResourceTypes.TryGetValue(resource.EffectiveTypeId, out var typeDefaults) ? typeDefaults : Context.IsSystem ? DashboardOptions.Value.System : null)
-        ?? Available.Where(IsDefault).Select(s => s.Section.Id.Value).ToArray();
+        ?? OperationsDashboardLayout.ArrangeDefaults(Available.Where(IsDefault).Select(s => (s.Section.Id.Value, IsWide(s))));
+
+    private static bool IsWide(CoreShellBlazorSection? section) =>
+        section?.Section.Attributes.GetValueOrDefault("operations.wide") == "true";
 
     private bool IsDefault(CoreShellBlazorSection section) => section.Section.Attributes.GetValueOrDefault(OperationsWorkspaceIds.DefaultWidget) == "true" &&
         (section.Section.Attributes.GetValueOrDefault("operations.signal") switch
