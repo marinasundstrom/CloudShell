@@ -4,7 +4,7 @@
 @inject ILogManager Logs
 @inject ICloudShellAuthorizationService Authorization
 @inject IStringLocalizer<SharedResource> L
-@if (IsLoading) { <PanelLoadingIndicator Label="@L[HasLoaded ? "Refreshing…" : "Loading…"].Value" /> }
+@if (IsLoading && !HasLoaded) { <PanelLoadingIndicator Label="@L["Loading…"].Value" /> }
 @if (Message is not null)
 {
     <p role="alert">@L[Message]</p>
@@ -12,11 +12,28 @@
 }
 @if (HasLoaded && Items.Count > 0)
 {
-    <div class="signal-preview" role="region" tabindex="0" aria-label="@L["Recent entries"]">
+    <div class="signal-preview" role="region" aria-busy="@(IsLoading ? "true" : "false")" tabindex="0" aria-label="@L["Recent entries"]">
         @foreach (var item in Items)
         {
             <div class="signal-entry">
-                <time datetime="@item.Time.ToString("O")" title="@item.Time.ToLocalTime().ToString("F")">@FormatTime(item.Time)</time>
+                <div class="signal-meta">
+                    <time datetime="@item.Time.ToString("O")" title="@item.Time.ToLocalTime().ToString("F")">@FormatTime(item.Time)</time>
+                    @if (item.Severity is ResourceSignalSeverity.Error or ResourceSignalSeverity.Warning)
+                    {
+                        <span class="signal-alert">
+                            <ResourceSeverityIcon Severity="@item.Severity" />
+                            @L[item.Severity.ToString()]
+                        </span>
+                    }
+                    else if (!string.IsNullOrWhiteSpace(item.Status))
+                    {
+                        <span class="signal-status">@item.Status</span>
+                    }
+                    @if (item.SourceHref is not null)
+                    {
+                        <FluentAnchor Appearance="Appearance.Hypertext" Class="signal-entry-link" Href="@item.SourceHref">@item.Source</FluentAnchor>
+                    }
+                </div>
                 @if (item.Href is not null)
                 {
                     <FluentAnchor Appearance="Appearance.Hypertext" Class="signal-entry-link" Href="@item.Href">@item.Text</FluentAnchor>
@@ -38,7 +55,16 @@ else if (Context.ResourceId is not null) { <FluentAnchor Href="@OperationsNaviga
 @code {
     [Parameter] public string Kind { get; set; } = "activity";
     [CascadingParameter] public OperationsWorkspaceContext Context { get; set; } = default!;
-    private sealed record PreviewEntry(DateTimeOffset Time, string Text, string? Href = null);
+    private sealed record PreviewEntry(DateTimeOffset Time, string Text, string? Href = null,
+        string? Source = null, string? SourceHref = null, ResourceSignalSeverity Severity = ResourceSignalSeverity.Info, string? Status = null);
+
+    private static ResourceSignalSeverity PreviewSeverity(string? level) => level?.Trim().ToLowerInvariant() switch
+    {
+        "error" or "err" or "critical" or "fatal" => ResourceSignalSeverity.Error,
+        "warning" or "warn" => ResourceSignalSeverity.Warning,
+        _ => ResourceSignalSeverity.Info
+    };
+
     private List<PreviewEntry> Items = [];
     private static string FormatTime(DateTimeOffset time) => time.ToLocalTime().ToString(time.ToLocalTime().Date == DateTimeOffset.Now.Date ? "HH:mm:ss" : "g");
     private CancellationTokenSource? Request;
@@ -53,6 +79,7 @@ else if (Context.ResourceId is not null) { <FluentAnchor Href="@OperationsNaviga
     {
         Request?.Cancel(); Request?.Dispose();
         var request = Request = new CancellationTokenSource();
+        var token = request.Token;
         var scope = (Context.ResourceId, Kind);
         if (LoadedScope != scope) { Items = []; HasLoaded = false; LoadedScope = scope; }
         IsLoading = true;
@@ -64,20 +91,44 @@ else if (Context.ResourceId is not null) { <FluentAnchor Href="@OperationsNaviga
             List<PreviewEntry> items;
             if (Kind == "traces")
             {
-                var spans = await Traces.ListTraceSpansAsync(new TraceQuery(ResourceId: Context.ResourceId, MaxSpans: 8), request.Token);
-                items = spans.Where(s => Context.Resources.Any(r => string.Equals(r.Id, s.ResourceId, StringComparison.OrdinalIgnoreCase))).Select(s => new PreviewEntry(s.StartTime, $"{s.Name} · {s.Status} · {s.Duration.TotalMilliseconds:0.#} ms", $"/telemetry/traces?traceId={Uri.EscapeDataString(s.TraceId)}")).ToList();
+                var spans = await Traces.ListTraceSpansAsync(new TraceQuery(ResourceId: Context.ResourceId, MaxSpans: 8), token);
+                items = spans.Where(s => Context.Resources.Any(r => string.Equals(r.Id, s.ResourceId, StringComparison.OrdinalIgnoreCase)))
+                    .Select(s => new PreviewEntry(s.StartTime,
+                        $"{s.Name} · {s.Duration.TotalMilliseconds:0.#} ms",
+                        $"/telemetry/traces?traceId={Uri.EscapeDataString(s.TraceId)}",
+                        Severity: PreviewSeverity(s.Status), Status: s.Status)).ToList();
             }
             else if (Kind == "logs")
             {
-                var sources = await Logs.ListLogSourcesAsync(new LogQuery(ResourceId: Context.ResourceId), request.Token);
-                await using var session = sources.Count == 0 ? null : await Logs.OpenLogSessionAsync(new LogSessionOptions(sources.Take(8).Select(s => s.Id).ToArray()), request.Token);
-                var entries = session is null ? [] : await session.ReadAsync(8, cancellationToken: request.Token);
-                items = entries.Select(e => new PreviewEntry(e.Entry.Timestamp, e.Entry.Message)).ToList();
+                var sources = await Logs.ListLogSourcesAsync(new LogQuery(ResourceId: scope.ResourceId), token);
+                token.ThrowIfCancellationRequested();
+                var readable = sources.Where(s => s.SupportsReading).DistinctBy(s => s.Id, StringComparer.OrdinalIgnoreCase)
+                    .Take(8).ToDictionary(s => s.Id, StringComparer.OrdinalIgnoreCase);
+                await using var session = readable.Count == 0 ? null
+                    : await Logs.OpenLogSessionAsync(new LogSessionOptions(readable.Keys.ToArray()), token);
+                var entries = session is null ? [] : await session.ReadAsync(8, cancellationToken: token);
+                items = entries.Where(e => readable.ContainsKey(e.SourceId)).Select(e =>
+                {
+                    var source = readable[e.SourceId];
+                    var href = Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(
+                        OperationsNavigation.Pane(scope.ResourceId, "logs"), "logSourceId", source.Id);
+                    return new PreviewEntry(e.Entry.Timestamp, e.Entry.Message,
+                        Source: source.Name, SourceHref: href, Severity: PreviewSeverity(e.Entry.Severity));
+                }).ToList();
             }
             else
             {
-                var events = await Events.ListResourceEventsAsync(new ResourceEventQuery(ResourceId: Context.ResourceId, MaxEvents: 8), request.Token);
-                items = events.Where(e => Context.Resources.Any(r => string.Equals(r.Id, e.ResourceId, StringComparison.OrdinalIgnoreCase))).Select(e => new PreviewEntry(e.Timestamp, e.Message)).ToList();
+                var events = await Events.ListResourceEventsAsync(new ResourceEventQuery(ResourceId: Context.ResourceId, MaxEvents: 8), token);
+                items = [];
+                foreach (var entry in events)
+                {
+                    var resource = Context.Resources.FirstOrDefault(r => string.Equals(r.Id, entry.ResourceId, StringComparison.OrdinalIgnoreCase));
+                    if (resource is null) continue;
+                    items.Add(new PreviewEntry(entry.Timestamp, entry.Message,
+                        Source: Context.IsSystem ? Context.GetLabel(resource) : null,
+                        SourceHref: Context.IsSystem ? OperationsNavigation.Pane(resource.Id, "activity") : null,
+                        Severity: entry.Severity));
+                }
             }
             if (request.IsCancellationRequested) return;
             Items = items.OrderByDescending(item => item.Time).Take(8).ToList(); HasLoaded = true; Message = null;

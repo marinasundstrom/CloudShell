@@ -1,9 +1,19 @@
-.signal-preview { max-height: 14rem; overflow: auto; }
+.signal-preview { max-height: 14rem; overflow: auto; margin-bottom: .4rem; }
 .signal-preview:focus-visible { outline: 2px solid var(--accent-fill-rest); outline-offset: 2px; }
 .signal-entry { display: grid; gap: .15rem; padding: .4rem 0; font-size: .8rem; overflow-wrap: anywhere; }
 .signal-entry + .signal-entry { border-top: 1px solid var(--cloudshell-stroke); }
 p { font-size: .8rem; margin: .4rem 0; overflow-wrap: anywhere; }
-time { color: var(--cloudshell-text-muted); font-size: .75rem; font-variant-numeric: tabular-nums; }
+time, .signal-status { color: var(--cloudshell-text-muted); font-size: .75rem; font-variant-numeric: tabular-nums; }
 .signal-entry > span { white-space: pre-wrap; }
 .signal-preview ::deep .signal-entry-link,
 .signal-preview ::deep .signal-entry-link::part(control) { white-space: normal; overflow-wrap: anywhere; }
+.signal-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .15rem .5rem;
+    font-size: .75rem;
+}
+.signal-alert { display: inline-flex; align-items: center; gap: .2rem; font-weight: 600; }
+.signal-meta ::deep .signal-entry-link { min-width: 0; max-width: 100%; }
+.signal-meta ::deep .signal-entry-link::part(control) { font-size: inherit; }

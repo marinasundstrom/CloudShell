@@ -88,8 +88,13 @@ resource relationships, and recent activity. Resource log/trace previews are
 included by default when their projected signal metadata supports them.
 Users can still add available signal widgets explicitly. Previews are bounded
 snapshots, not streaming log readers. Full Logs supports its existing live
-sessions. Recent signal entries are ordered newest first, show dates for entries
-from earlier days, and expose a full local timestamp on hover. Trace entries link
+sessions. Initial loads show a spinner. Background refreshes keep the last
+snapshot in place and mark the preview busy. Recent signal entries are ordered newest first, show dates for entries
+from earlier days, and expose a full local timestamp on hover. Warning and error
+entries include a severity icon and label. System activity links the resource
+name to its Activity pane. Resource activity omits the repeated name. The Recent
+logs widget reads up to eight distinct sources with read support and links each source
+name to its Logs pane with that source selected. Trace entries link
 to the exact trace in the telemetry explorer. The preview has bounded,
 keyboard-accessible scrolling and wraps long messages and trace names.
 

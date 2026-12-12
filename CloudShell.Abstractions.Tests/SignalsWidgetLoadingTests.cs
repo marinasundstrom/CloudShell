@@ -1,6 +1,7 @@
 using System.Reflection;
 using CloudShell.Abstractions.Authorization;
 using CloudShell.Abstractions.ControlPlane;
+using CloudShell.Abstractions.Logs;
 using CloudShell.Abstractions.Observability;
 using CloudShell.Abstractions.ResourceManager;
 using CloudShell.Hosting.Components.Operations;
@@ -52,13 +53,15 @@ public sealed class SignalsWidgetLoadingTests
     public async Task TracePreviewOrdersNewestFirstAndLinksToExactTrace()
     {
         var older = new TraceSpan("trace/old", "old", null, "Older", "test", "Test", "Server", "Ok", DateTimeOffset.UtcNow.AddDays(-1), TimeSpan.FromMilliseconds(20));
-        var newer = older with { TraceId = "trace/new?value=1", SpanId = "new", Name = "Newer", ResourceId = "TEST", StartTime = DateTimeOffset.UtcNow };
+        var newer = older with { TraceId = "trace/new?value=1", SpanId = "new", Name = "Newer", Status = "Error", ResourceId = "TEST", StartTime = DateTimeOffset.UtcNow };
         using var widget = Create(() => Task.FromResult<IReadOnlyList<TraceSpan>>([older, newer, newer with { ResourceId = "invisible" }]));
         await Load(widget);
         var items = Get<System.Collections.IList>(widget, "Items");
         Assert.Equal(2, items.Count);
         Assert.StartsWith("Newer", items[0]!.GetType().GetProperty("Text")!.GetValue(items[0]) as string);
         Assert.Equal("/telemetry/traces?traceId=trace%2Fnew%3Fvalue%3D1", items[0]!.GetType().GetProperty("Href")!.GetValue(items[0]));
+        Assert.Equal(ResourceSignalSeverity.Error, items[0]!.GetType().GetProperty("Severity")!.GetValue(items[0]));
+        Assert.Equal("Ok", items[1]!.GetType().GetProperty("Status")!.GetValue(items[1]));
         Assert.Equal(older.StartTime, items[1]!.GetType().GetProperty("Time")!.GetValue(items[1]));
     }
 
@@ -70,6 +73,64 @@ public sealed class SignalsWidgetLoadingTests
         var yesterday = today.AddDays(-1);
         Assert.Equal(today.ToLocalTime().ToString("HH:mm:ss"), format.Invoke(null, [today]));
         Assert.Equal(yesterday.ToLocalTime().ToString("g"), format.Invoke(null, [yesterday]));
+    }
+
+    [Fact]
+    public async Task SystemActivityLinksOnlyVisibleResourcesAndOmitsRedundantResourceLinksInDetail()
+    {
+        using var widget = Create(() => Task.FromResult<IReadOnlyList<TraceSpan>>([]));
+        widget.Kind = "activity";
+        var events = DispatchProxy.Create<IResourceEventManager, ResourceHealthLoadingTests.ManagerProxy>();
+        ((ResourceHealthLoadingTests.ManagerProxy)(object)events).Handler = (_, _) =>
+            Task.FromResult<IReadOnlyList<ResourceEvent>>([
+                new("TEST", "start", "Delayed", DateTimeOffset.UtcNow, Severity: ResourceSignalSeverity.Warning),
+                new("hidden", "start", "Private", DateTimeOffset.UtcNow)]);
+        typeof(SignalsWidget).GetProperty("Events", Flags)!.SetValue(widget, events);
+        await Load(widget);
+        Assert.Equal("Test", SingleEntryProperty(widget, "Source"));
+        Assert.Equal("/resources/test/activity", SingleEntryProperty(widget, "SourceHref"));
+        Assert.Equal(ResourceSignalSeverity.Warning, SingleEntryProperty(widget, "Severity"));
+        widget.Context = widget.Context with { ResourceId = "test" };
+        await Load(widget);
+        Assert.Null(SingleEntryProperty(widget, "SourceHref"));
+    }
+
+    [Fact]
+    public async Task LogPreviewOpensReadableSourcesAndLinksToSelectedStream()
+    {
+        using var widget = Create(() => Task.FromResult<IReadOnlyList<TraceSpan>>([]));
+        widget.Kind = "logs";
+        widget.Context = widget.Context with { ResourceId = "test" };
+        var logs = DispatchProxy.Create<ILogManager, ResourceHealthLoadingTests.ManagerProxy>();
+        var session = DispatchProxy.Create<ILogSession, ResourceHealthLoadingTests.ManagerProxy>();
+        var source = new LogSource("api/1&2", "Orders", "Provider", "API", LogSourceKind.Resource);
+        ((ResourceHealthLoadingTests.ManagerProxy)(object)session).Handler = (method, _) =>
+            method.Name == nameof(ILogSession.ReadAsync)
+                ? Task.FromResult<IReadOnlyList<LogSessionEntry>>([
+                    new(source.Id, new(DateTimeOffset.UtcNow, "Failed", "Critical")),
+                    new("other", new(DateTimeOffset.UtcNow, "Unrelated"))])
+                : ValueTask.CompletedTask;
+        LogSessionOptions? options = null;
+        ((ResourceHealthLoadingTests.ManagerProxy)(object)logs).Handler = (method, args) =>
+        {
+            if (method.Name == nameof(ILogManager.ListLogSourcesAsync))
+                return Task.FromResult<IReadOnlyList<LogSource>>([
+                    source with { Id = "live", Capabilities = LogSourceCapabilities.Stream }, source]);
+            options = (LogSessionOptions)args![0]!;
+            return ValueTask.FromResult<ILogSession?>(session);
+        };
+        typeof(SignalsWidget).GetProperty("Logs", Flags)!.SetValue(widget, logs);
+        await Load(widget);
+        Assert.Equal(source.Id, Assert.Single(options!.SourceIds));
+        Assert.Equal("Orders", SingleEntryProperty(widget, "Source"));
+        Assert.Equal("/resources/test/logs?logSourceId=api%2F1%262", SingleEntryProperty(widget, "SourceHref"));
+        Assert.Equal(ResourceSignalSeverity.Error, SingleEntryProperty(widget, "Severity"));
+    }
+
+    private static object? SingleEntryProperty(SignalsWidget widget, string name)
+    {
+        var entry = Assert.Single(Get<System.Collections.IList>(widget, "Items").Cast<object>());
+        return entry.GetType().GetProperty(name)!.GetValue(entry);
     }
 
     private static SignalsWidget Create(Func<Task<IReadOnlyList<TraceSpan>>> lookup)

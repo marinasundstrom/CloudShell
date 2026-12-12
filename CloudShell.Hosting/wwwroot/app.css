@@ -38,7 +38,8 @@ body {
     --cloudshell-warning-text: light-dark(#854500, #f5cf77);
     --cloudshell-danger-fill: color-mix(in srgb, #d13438 12%, var(--cloudshell-surface));
     --cloudshell-danger-text: light-dark(#b4232c, #ff9da2);
-    --cloudshell-panel-background: light-dark(#ffffff, color-mix(in srgb, var(--cloudshell-text) 5%, var(--cloudshell-surface)));
+    /* Keep the card and its foreground on the same Fluent palette during theme changes. */
+    --cloudshell-panel-background: light-dark(var(--neutral-layer-card, var(--cloudshell-surface)), color-mix(in srgb, var(--cloudshell-text) 5%, var(--cloudshell-surface)));
     --cloudshell-inset-background: light-dark(#f5f6f8, var(--cloudshell-surface));
     --cloudshell-category-violet: light-dark(#6840a5, #c5a7f0);
     --cloudshell-chart-delivery: light-dark(#0f766e, #6ed6c6);
