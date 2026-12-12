@@ -140,6 +140,7 @@ public sealed class ResourceDnsLoadingTests
             var rendered = await renderer.RenderComponentAsync<CapturedDns>(Parameters());
             Assert.Contains("app.example.test", rendered.ToHtmlString());
             Assert.DoesNotContain("No name mappings", rendered.ToHtmlString());
+            Assert.Equal(2, state.Reads); // Current resource plus the associated target or zone.
             var original = state.Component!.GetResource();
             state.FailRelated = true;
             await state.Component.Refresh();
@@ -158,6 +159,51 @@ public sealed class ResourceDnsLoadingTests
             var rendered = await renderer.RenderComponentAsync<CapturedDns>(Parameters());
             Assert.Contains("Resource not found", rendered.ToHtmlString());
             Assert.DoesNotContain("could not be loaded", rendered.ToHtmlString());
+        });
+    }
+
+    [Fact]
+    public async Task ZoneInventoryScopesAndPagesMappingsWithBothConflictAndPublicationState()
+    {
+        var state = new Capture();
+        var zone = (await state.Get("store"))!;
+        var mappings = Enumerable.Range(1, 7).Select(i => state.Mapping with
+        {
+            Id = $"mapping-{i}",
+            Attributes = new Dictionary<string, string>
+            {
+                [ResourceAttributeNames.NameMappingHostName] = $"api-{i}.example.test",
+                [ResourceAttributeNames.NameMappingTargetResourceId] = "target",
+                [ResourceAttributeNames.NameMappingStatus] = i == 1 ? "Conflict" : "Ready",
+                [ResourceAttributeNames.NameMappingMaterializationStatus] = "PublishFailed"
+            }
+        });
+        state.Inventory = [zone, state.Mapping with { ParentResourceId = "other" }, .. mappings];
+        await Render(state, async renderer =>
+        {
+            var rendered = await renderer.RenderComponentAsync<DnsZoneOverview>(Parameters());
+            var html = rendered.ToHtmlString();
+            Assert.Contains("api-5.example.test", html);
+            Assert.DoesNotContain("api-6.example.test", html);
+            Assert.DoesNotContain("app.example.test", html);
+            Assert.Contains("Next mappings", html);
+            Assert.Contains("Conflicts: 1", html);
+            Assert.Contains("Conflict ", html);
+            Assert.Contains("publish failed", html);
+            Assert.DoesNotContain("href=\"https://", html);
+        });
+    }
+
+    [Fact]
+    public async Task ZoneInventoryOffersRetryWhenTheInventoryFails()
+    {
+        await Render(new Capture { FailMappings = true }, async renderer =>
+        {
+            var rendered = await renderer.RenderComponentAsync<DnsZoneOverview>(Parameters());
+            var html = rendered.ToHtmlString();
+            Assert.Contains("Retry", html);
+            Assert.DoesNotContain("private details", html);
+            Assert.DoesNotContain("No name mappings", html);
         });
     }
 
@@ -195,6 +241,7 @@ public sealed class ResourceDnsLoadingTests
         public Func<Task> Read = () => Task.CompletedTask;
         public int Reads;
         public bool FailMappings;
+        public IReadOnlyList<Resource>? Inventory;
         public bool IsZone = true;
         public bool Populated;
         public bool FailRelated;
@@ -211,7 +258,7 @@ public sealed class ResourceDnsLoadingTests
             Reads++;
             await Read();
             if (Missing) return null;
-            if (FailRelated && id == "mapping") throw new Exception("private details");
+            if (FailRelated && id == (IsZone ? "target" : "zone")) throw new Exception("private details");
             if (id == "mapping") return Mapping;
             return new Resource(id, id, "DNS Zone", "test", "local", ResourceState.Stopped, [], "1", DateTimeOffset.UtcNow, [], TypeId: IsZone ? "cloudshell.dnsZone" : "test.app");
         }
@@ -224,7 +271,7 @@ public sealed class ResourceDnsLoadingTests
             "GetResourceAsync" => State.Get((string)args![0]!),
             "ListResourceChildrenAsync" or "ListResourcesAsync" => State.FailMappings
                 ? Task.FromException<IReadOnlyList<Resource>>(new Exception("private details"))
-                : Task.FromResult<IReadOnlyList<Resource>>(State.Populated ? [State.Mapping] : []),
+                : Task.FromResult<IReadOnlyList<Resource>>(State.Inventory ?? (State.Populated ? [State.Mapping] : [])),
             _ => throw new NotSupportedException(method?.Name)
         };
     }

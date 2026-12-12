@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- DNS zone and Configuration views share a responsive, searchable mapping inventory with status filters, linked resources and mapped addresses.
+
 - Storage and volume status use responsive detail panels and shared consumer data. UI extensions can use ResourceDataPanel for asynchronous reads, cancellation and local retry.
 
 - Storage Volumes now links consumers and mount details in a searchable, responsive inventory with five usage previews per page and local retry.

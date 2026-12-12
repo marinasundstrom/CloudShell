@@ -55,6 +55,16 @@ and DNS name mappings are operational panes. Storage setup editors remain in
 Configuration. Configuration Store Values and Secrets Vault Secrets/Certificates
 use pane-local Save commands rather than the configuration Apply workflow.
 
+The DNS zone's Name mappings pane and Configuration DNS share the same
+responsive inventory. A zone lists its own mappings. A target resource lists
+only names directed to it. Search covers hosts, resources, endpoints,
+exposure and providers. The status filter matches both mapping conflicts and
+publication state, since a published name can also have a conflict. Filtering
+precedes paging. The hostname opens the mapping resource, the target links to
+its resource when available from the zone, and the mapped HTTP or HTTPS address
+opens separately. A computed address does not establish that DNS publication
+succeeded. Add name mapping stays in Configuration.
+
 Compact density is the default; Comfortable is a persisted user preference.
 Inventory search filters the list without changing the selected resource or
 signal scope. Active search and filter criteria remain visible as individually

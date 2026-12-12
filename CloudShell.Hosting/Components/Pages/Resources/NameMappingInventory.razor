@@ -1,0 +1,181 @@
+@using static CloudShell.Components.ResourceNameMappingDisplay
+@inject ICoreShellRouteService ShellRoutes
+@inject IStringLocalizer<SharedResource> L
+
+@{
+    var matches = FilterRows();
+    var summary = HasFilters ? L["{0} of {1} mappings", matches.Count, Rows.Count].Value :
+        ConflictCount is { } count ? L["Total: {0} · Conflicts: {1}", Rows.Count, count].Value : null;
+    var start = Math.Min(Page, Math.Max(0, matches.Count - 1) / PageSize) * PageSize;
+}
+<ResourcePanel Embedded="true" Title="@Title" Description="@summary">
+    <Actions>
+        @if (Rows.Count > 1 || HasFilters)
+        {
+            <ResourceInventoryFilters @bind-Search="Search" @bind-Filter="Status"
+                                      SearchLabel="@L["Filter names, targets or providers"].Value" Placeholder="@L["Filter mappings"].Value"
+                                      FilterLabel="@L["Mapping status"].Value" AllLabel="@L["All statuses"].Value"
+                                      Options="@Rows.SelectMany(row => row.Statuses)" />
+        }
+        @if (matches.Count > PageSize)
+        {
+            <ResourcePager Start="start" Count="matches.Count" PageSize="PageSize"
+                           PreviousLabel="@L["Previous mappings"].Value" NextLabel="@L["Next mappings"].Value"
+                           OnMove="@(direction => Page = start / PageSize + direction)" />
+        }
+    </Actions>
+    <ChildContent>
+        @if (matches.Count == 0)
+        {
+            @if (HasFilters)
+            {
+                <EmptyState Title="@L["No matching mappings"].Value" Compact="true">
+                    <FluentButton OnClick="ClearFilters">@L["Clear filters"]</FluentButton>
+                </EmptyState>
+            }
+            else
+            {
+                <EmptyState Title="@L["No name mappings"].Value" Message="@EmptyMessage" Compact="true" />
+            }
+        }
+        else
+        {
+            <ResourceTable StackOnNarrow="true" AriaLabel="@Title">
+                <colgroup>
+                    <col style="width: 27%" />
+                    <col style="width: 32%" />
+                    <col style="width: 20%" />
+                    <col />
+                </colgroup>
+                <thead>
+                    <tr>
+                        <th scope="col">@L["Name mapping"]</th>
+                        <th scope="col" class="text-cell">@L["Target"]</th>
+                        <th scope="col" class="text-cell">@L["Provider"]</th>
+                        <th scope="col" class="text-cell">@L["Routing status"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in matches.Skip(start).Take(PageSize))
+                    {
+                        <tr @key="row.Mapping.Id">
+                            <ResourceTableCell Label="@L["Name mapping"].Value">
+                                <FluentAnchor Appearance="Appearance.Hypertext" Href="@Route(row.Mapping)"
+                                              aria-label="@L["Open name mapping {0}", row.Host].Value">@row.Host</FluentAnchor>
+                                @if (row.Zone is not null)
+                                {
+                                    <span>@L["Zone: {0}", row.Zone]</span>
+                                }
+                                <span>@GetExposureLabel(row.Mapping)</span>
+                            </ResourceTableCell>
+                            <ResourceTableCell Label="@L["Target"].Value" class="text-cell">
+                                @if (row.Target is not null && !ShowZone)
+                                {
+                                    <FluentAnchor Appearance="Appearance.Hypertext" Href="@Route(row.Target)">@row.TargetLabel</FluentAnchor>
+                                }
+                                else
+                                {
+                                    @row.TargetLabel
+                                }
+                                <span>@GetTargetEndpointName(row.Mapping)</span>
+                                @if (row.Address is not null)
+                                {
+                                    <EndpointLink Address="@row.Address" />
+                                }
+                            </ResourceTableCell>
+                            <ResourceTableCell Label="@L["Provider"].Value" class="text-cell">
+                                @row.Provider
+                                @foreach (var detail in GetLocalHostNamePublishingMetadata(row.Mapping, Localize))
+                                {
+                                    <span>@detail</span>
+                                }
+                            </ResourceTableCell>
+                            <ResourceTableCell Label="@L["Routing status"].Value" class="text-cell">
+                                @if (row.Attention)
+                                {
+                                    <FluentStack Orientation="Orientation.Horizontal" VerticalAlignment="VerticalAlignment.Center" HorizontalGap="6">
+                                        <ResourceSeverityIcon Severity="ResourceSignalSeverity.Warning" />
+                                        <div>@string.Join(" · ", row.Statuses)</div>
+                                    </FluentStack>
+                                }
+                                else
+                                {
+                                    @string.Join(" · ", row.Statuses)
+                                }
+                            </ResourceTableCell>
+                        </tr>
+                    }
+                </tbody>
+            </ResourceTable>
+        }
+    </ChildContent>
+</ResourcePanel>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public string EmptyMessage { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<Resource> Mappings { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyDictionary<string, Resource> Resources { get; set; } = default!;
+    [Parameter, EditorRequired] public Func<Resource, string> ResourceLabel { get; set; } = default!;
+    [Parameter] public int? ConflictCount { get; set; }
+    [Parameter] public bool ShowZone { get; set; }
+
+    private const int PageSize = 5;
+    private int Page;
+    private string Search { get; set { if (field != value) { field = value; Page = 0; } } } = "";
+    private string Status { get; set { if (field != value) { field = value; Page = 0; } } } = "all";
+    private bool HasFilters => !string.IsNullOrWhiteSpace(Search) || Status != "all";
+    private IReadOnlyList<MappingRow> Rows = [];
+
+    protected override void OnParametersSet() =>
+        Rows = Mappings.Select(CreateRow).OrderBy(row => row.Host, StringComparer.OrdinalIgnoreCase).ToArray();
+
+    private void ClearFilters()
+    {
+        Search = "";
+        Status = "all";
+    }
+
+    private IReadOnlyList<MappingRow> FilterRows()
+    {
+        if (!HasFilters) return Rows;
+        var query = Search.Trim();
+        return Rows.Where(row => (Status == "all" || row.Statuses.Contains(Status)) &&
+            row.SearchText.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
+    }
+
+    internal static bool HasConflict(Resource mapping) =>
+        string.Equals(mapping.ResourceAttributes.GetValueOrDefault(ResourceAttributeNames.NameMappingStatus), "Conflict", StringComparison.OrdinalIgnoreCase);
+
+    private MappingRow CreateRow(Resource mapping)
+    {
+        var host = GetHostName(mapping);
+        var targetId = GetTargetResourceId(mapping);
+        var target = Resources.GetValueOrDefault(targetId);
+        var label = target is not null ? ResourceLabel(target) :
+            string.IsNullOrWhiteSpace(targetId) ? L["Target unavailable"].Value : ResourceDisplayLabels.GetName(targetId);
+        var zone = ShowZone && mapping.ParentResourceId is { } id && Resources.TryGetValue(id, out var owner)
+            ? ResourceLabel(owner) : null;
+        var providerId = GetProviderResourceId(mapping);
+        var provider = Resources.TryGetValue(providerId, out var linked) ? ResourceLabel(linked) :
+            providerId.Length > 0 ? ResourceDisplayLabels.GetName(providerId) : GetProviderLabel(mapping);
+        if (provider == "logical") provider = L["Logical"].Value;
+        var statuses = new List<string>();
+        var status = mapping.ResourceAttributes.GetValueOrDefault(ResourceAttributeNames.NameMappingStatus);
+        if (!string.IsNullOrWhiteSpace(status) && !string.Equals(status, "Ready", StringComparison.OrdinalIgnoreCase))
+            statuses.Add(status);
+        statuses.Add(GetMaterializationLabel(mapping, Localize));
+        var publication = mapping.ResourceAttributes.GetValueOrDefault(ResourceAttributeNames.NameMappingMaterializationStatus);
+        var attention = HasConflict(mapping) || publication is "PublishFailed" or "LogicalOnly";
+        var address = GetMappedEndpointAddress(mapping, target);
+        var search = string.Join("\n", host, mapping.Id, mapping.Name, zone, label, targetId, GetTargetEndpointName(mapping),
+            provider, providerId, GetExposureLabel(mapping), address);
+        return new(mapping, host, zone, target, label, provider, address, statuses, attention, search);
+    }
+
+    private string Route(Resource resource) => ResourceManagerShellLinks.ResourceDetails(ShellRoutes, resource.Id);
+    private string Localize(string value) => L[value].Value;
+
+    private sealed record MappingRow(Resource Mapping, string Host, string? Zone, Resource? Target, string TargetLabel,
+        string Provider, string? Address, IReadOnlyList<string> Statuses, bool Attention, string SearchText);
+}
