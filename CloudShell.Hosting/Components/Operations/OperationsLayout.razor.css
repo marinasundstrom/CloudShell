@@ -219,7 +219,8 @@ h1 { font-size:1.2rem; margin:0; } .scope-label { font-size:.7rem; color:var(--c
 
 .resource-metadata { padding:.5rem var(--operation-gap); max-height:45vh; overflow:auto; flex-shrink:0; }
 .operations-identity-text ::deep .tag-pills { margin-top:.3rem; }
-.resource-name-block ::deep .tag-pills { margin-top:.2rem;flex-wrap:nowrap; }
+.inventory-only .resource-name-block:has(> .tag-pills-fit) { flex:1; }
+.resource-name-block ::deep .tag-pills { margin-top:.2rem; }
 .resource-row > ::deep fluent-anchor { height:auto; }
 .resource-row > ::deep fluent-anchor::part(control) { height:auto;min-height:32px; }
 

@@ -175,7 +175,7 @@
                         }
                         @if (InventoryOnly && resource.ResourceTags.Count > 0)
                         {
-                            <ResourceTagPills Tags="resource.ResourceTags" MaxTags="2" />
+                            <ResourceTagPills Tags="resource.ResourceTags" MaxTags="2" FitWidth="true" />
                         }</span>
                         <ResourceAttentionIndicator Signal="@ResourceAttentionSignalResolver.Resolve(resource, Health.GetValueOrDefault(resource.Id), Failures.GetValueOrDefault(resource.Id), L)" />
                         @if (row.ChildCount > 0) { <span class="resource-child-count" title="@L["{0} child resources", row.ChildCount]">@row.ChildCount</span> }</span>

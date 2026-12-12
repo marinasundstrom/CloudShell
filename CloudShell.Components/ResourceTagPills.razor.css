@@ -27,3 +27,19 @@ strong { font-weight:500; }
 .tag-pills-full ::deep fluent-button:last-child:not(:first-child) { flex-shrink: 0; }
 .tag-pills-full ::deep fluent-button::part(control) { white-space: normal; min-height: 28px; }
 .tag-pills-full ::deep fluent-button::part(content) { min-width: 0; }
+
+.tag-pills-fit {
+    container: tag-preview / inline-size;
+    flex-wrap: nowrap;
+}
+.tag-pills-fit .tag-pill:not(.tag-more) {
+    flex: 1 1 0;
+    max-width: max-content;
+    box-sizing: border-box;
+    overflow: hidden;
+}
+.tag-more-single { display: none; }
+@container tag-preview (max-width: 15rem) {
+    .tag-pill:not(:first-child) { display: none; }
+    .tag-pill.tag-more-single { display: inline-flex; }
+}

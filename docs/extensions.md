@@ -112,6 +112,9 @@ Use `ResourceTagList` for full tag collections, optionally passing `OnEdit`
 and `OnRemove` to receive the original tag key. It adds search and paging above
 eight tags by default. Keep the complete dictionary as the source for edits.
 For a short preview, use `ResourceTagPills` with a positive `MaxTags`.
+When a parent supplies the width, set `FitWidth="true"` for a single row of
+read-only pills. At 15rem or narrower it shows one pill and counts the rest.
+Editable lists keep their normal wrapping behavior.
 
 Use `ResourceAttributeList` for a dictionary of displayable strings. It sorts
 keys alphabetically and adds search across names and values above six entries.

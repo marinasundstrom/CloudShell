@@ -75,6 +75,9 @@ inventory. Group counts include only direct matches. A search reveals matching
 descendants and keeps their parents visible for context. Collapsing a branch
 during search affects only that query. Clearing the search restores the
 previous tree expansion. The All resources link shows the inventory total.
+Full inventory rows preview two tags, or one when the name column is narrow.
+The count shows how many tags are hidden. The resource header opens
+the full Tags and labels panel.
 The side list keeps short numeric suffixes visible when a name is truncated,
 so numbered replicas remain distinguishable. Hover or keyboard focus reveals
 actions alongside the status. On touch screens a single Start or Stop action

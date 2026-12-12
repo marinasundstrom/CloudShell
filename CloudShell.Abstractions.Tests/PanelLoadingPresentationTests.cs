@@ -23,6 +23,33 @@ namespace CloudShell.Abstractions.Tests;
 public sealed class PanelLoadingPresentationTests
 {
     [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task FittedTagPreviewCountsOnlyTheRemainingSortedTags(int count)
+    {
+        await Render(async renderer =>
+        {
+            var tags = Enumerable.Range(1, count).Reverse().ToDictionary(i => $"owner-{i}", i => $"team-{i}");
+            var rendered = await renderer.RenderComponentAsync<ResourceTagPills>(
+                ParameterView.FromDictionary(new Dictionary<string, object?>
+                {
+                    ["Tags"] = tags, ["MaxTags"] = 2, ["FitWidth"] = true
+                }));
+            var html = System.Net.WebUtility.HtmlDecode(rendered.ToHtmlString());
+            Assert.Contains("tag-pills-fit", html);
+            Assert.Contains("title=\"owner-1: team-1\"", html);
+            Assert.Equal(count > 1, html.Contains("tag-more-single"));
+            if (count == 2) Assert.Matches("title=\"owner-2: team-2\"[^>]*>\\+1<", html);
+            if (count == 3)
+            {
+                Assert.Matches("title=\"owner-3: team-3\"[^>]*>\\+1<", html);
+                Assert.Matches("title=\"owner-2: team-2, owner-3: team-3\"[^>]*>\\+2<", html);
+            }
+        });
+    }
+
+    [Theory]
     [InlineData(8, false)]
     [InlineData(9, true)]
     public async Task TagInventoryKeepsSmallSetsInlineAndPagesLongLists(int count, bool paged)
