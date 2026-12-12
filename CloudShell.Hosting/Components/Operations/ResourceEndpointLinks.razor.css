@@ -9,3 +9,16 @@
     text-align:start;
 }
 .compact { gap:.25rem; width:fit-content; max-width:100%; }
+
+.endpoint-footer {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .25rem .5rem;
+}
+
+.endpoint-footer ::deep fluent-anchor::part(control) {
+    height: auto;
+    white-space: normal;
+    text-align: start;
+}

@@ -228,7 +228,10 @@ to the full endpoint, exposure and DNS inventories.
 HTTP and HTTPS links open in a separate tab.
 Other protocols stay selectable as text. The list shortens long addresses
 and Configuration wraps them. The dashboard previews long addresses with
-their scheme, host and explicit port. Use **Show full address** to reveal
+their scheme, host and explicit port. When several destinations would have
+the same preview, the widget includes a distinguishing final path segment
+or shows the full address. This comparison covers all pages of the widget.
+Use **Show full address** to reveal
 the path and query in place. Opening a web link or copying any address
 always uses the complete target. The row confirms a successful copy or
 reveals the full address for manual copying if clipboard access fails.

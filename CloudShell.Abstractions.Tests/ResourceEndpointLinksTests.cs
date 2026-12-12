@@ -65,6 +65,24 @@ public sealed class ResourceEndpointLinksTests
     }
 
     [Fact]
+    public async Task WidgetDistinguishesRoutesAcrossPagesAndKeepsAmbiguousQueriesVisible()
+    {
+        const string prefix = "https://routes.example.test/api/warehouse/international/fulfillment/";
+        var paths = new[] { "orders", "returns", "report?region=west", "report?region=east" };
+        var resource = CreateResource(paths.Select(path =>
+            ResourceEndpointNetworkMapping.ForEndpoint("app", "http", prefix + path)).ToArray());
+        var html = System.Net.WebUtility.HtmlDecode(await Render(resource, false));
+        Assert.Contains("https://routes.example.test/…/orders", html);
+        Assert.Contains("https://routes.example.test/…/returns", html);
+        Assert.Contains($"href=\"{prefix}orders\"", html);
+        Assert.Contains("Copy endpoint " + prefix + "returns", html);
+        Assert.Contains($">{prefix}report?region=west<", html);
+        Assert.DoesNotContain("…/report", html);
+        Assert.DoesNotContain("region=east", html);
+        Assert.Contains("Next endpoints", html);
+    }
+
+    [Fact]
     public async Task WidgetKeepsAnEntireLongHostVisibleWithoutAPathToggle()
     {
         const string address = "https://international-warehouse-fulfillment.region.example.test:8443";

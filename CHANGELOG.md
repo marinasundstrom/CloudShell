@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Distinguish same-host dashboard endpoint previews across pages and align paging with endpoint details.
+
 - Preview long endpoint paths in dashboard widgets with inline expansion and full link and copy targets.
 
 - Page through loaded Usage trends in both views and avoid showing flat charts or estimates for a single reading.

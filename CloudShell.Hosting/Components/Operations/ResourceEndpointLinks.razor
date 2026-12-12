@@ -4,7 +4,8 @@
     @foreach (var mapping in Mappings.Skip(Start).Take(Limit))
     {
         <div class="endpoint-address">
-            <ShellEndpointAddress Address="@mapping.Address" Compact="@(Compact && !Wrap)" PreviewPath="@(!Compact)">
+            <ShellEndpointAddress Address="@mapping.Address" Compact="@(Compact && !Wrap)"
+                                  PreviewText="@Previews?.GetValueOrDefault(mapping.Address)">
                 <LabelContent>
                     <div class="endpoint-label">
                         @if (mapping.Target.ResourceId != Resource.Id)
@@ -56,10 +57,16 @@
             @(Expanded ? L["Show fewer addresses"] : L[Count - PreviewSize == 1 ? "Show 1 more address" : "Show {0} more addresses", Count - PreviewSize])
         </FluentButton>
     }
-    @if (!Compact && Count > PageSize)
+    @if (!Compact && (ChildContent is not null || Count > PageSize))
     {
-        <ResourcePager Start="@Start" Count="@Count" PageSize="@PageSize" OnMove="Move"
-                       PreviousLabel="@L["Previous endpoints"].Value" NextLabel="@L["Next endpoints"].Value" />
+        <div class="endpoint-footer">
+            @ChildContent
+            @if (Count > PageSize)
+            {
+                <ResourcePager Start="@Start" Count="@Count" PageSize="@PageSize" OnMove="Move"
+                               PreviousLabel="@L["Previous endpoints"].Value" NextLabel="@L["Next endpoints"].Value" />
+            }
+        </div>
     }
     @if (!Compact && Resource.HasCapability("networking.developmentTunnel"))
     {
@@ -69,6 +76,7 @@
 
 @code {
     [Parameter, EditorRequired] public Resource Resource { get; set; } = default!;
+    [Parameter] public RenderFragment? ChildContent { get; set; }
     [Parameter] public bool Wrap { get; set; }
     [Parameter] public bool Compact { get; set; }
     [Parameter] public IReadOnlyList<Resource> Resources { get; set; } = [];
@@ -79,6 +87,7 @@
     private int Start;
     private string? PreviousId;
     private IReadOnlyList<ResourceEndpointNetworkMapping> Mappings = [];
+    private IReadOnlyDictionary<string, string>? Previews;
     private IReadOnlyList<ResourceEndpoint> Unresolved = [];
     private IEnumerable<ResourceEndpoint> VisibleUnresolved =>
         Unresolved.Skip(Math.Max(0, Start - Mappings.Count)).Take(PageSize - Math.Clamp(Mappings.Count - Start, 0, PageSize));
@@ -88,6 +97,7 @@
     protected override void OnParametersSet()
     {
         Mappings = ResourceEndpointDisplay.GetDistinctMappings(Resource);
+        Previews = Compact ? null : ResourceEndpointDisplay.GetAddressPreviews(Mappings);
         Unresolved = Compact ? [] : Resource.Endpoints
             .Where(endpoint => !Mappings.Any(mapping => Resolves(mapping, endpoint.Name))).ToArray();
         if (PreviousId != Resource.Id || Count <= PreviewSize)
