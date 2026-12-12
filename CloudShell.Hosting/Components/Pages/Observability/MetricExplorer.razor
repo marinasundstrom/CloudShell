@@ -365,21 +365,19 @@ else if (ShowHeading)
     private ResourceManagerDisplaySelection DisplaySelection { get; set; } =
         ResourceManagerDisplaySelection.Default;
     private bool IsDisposed { get; set; }
-    private bool IsRefreshingPoints { get; set; }
+    private bool IsRefreshingPoints => pendingRefresh is not null;
 
     private bool HasLoadedPoints { get; set; }
     private bool ResourcesLoaded { get; set; }
     private string? LoadError { get; set; }
     private bool HasRendered;
-    private int SelectionVersion;
+    private CancellationTokenSource? pendingRefresh;
     private (string? ResourceId, string? ScopeResourceId)? LoadedSelection;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender) return;
+        if (!firstRender || IsDisposed) return;
         HasRendered = true;
-        await RefreshPointsAsync();
-        if (IsDisposed) return;
         refreshTimer = new System.Threading.Timer(
             _ =>
             {
@@ -391,6 +389,7 @@ else if (ShowHeading)
             null,
             TimeSpan.FromSeconds(5),
             TimeSpan.FromSeconds(5));
+        await RefreshPointsAsync();
     }
 
     protected override async Task OnParametersSetAsync()
@@ -398,7 +397,7 @@ else if (ShowHeading)
         var selection = (ResourceId, ScopeResourceId);
         if (LoadedSelection == selection) return;
         LoadedSelection = selection;
-        SelectionVersion++;
+        CancelRefresh();
         RecentPoints = [];
         MonitoringSnapshotPoints = [];
         ResourcesLoaded = false;
@@ -415,27 +414,27 @@ else if (ShowHeading)
 
     private string? DefaultResourceId { get; set; }
 
-    private async Task LoadResourcesAsync(int version)
+    private async Task LoadResourcesAsync(CancellationToken token)
     {
         var displaySelection = await DisplaySettings.GetAsync();
-        var resources = ResourceCollectionProjection.DistinctById(await ResourceManager.ListResourcesAsync());
-        if (version != SelectionVersion || IsDisposed) return;
+        var resources = ResourceCollectionProjection.DistinctById(await ResourceManager.ListResourcesAsync(cancellationToken: token));
+        token.ThrowIfCancellationRequested();
         var observed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (ShowResourceSelector && resources.Any(resource => !resource.EffectiveObservability.Metrics))
         {
             try
             {
-                var recent = await MetricManager.ListMetricPointsAsync(new MetricQuery(MaxPoints: 200));
+                var recent = await MetricManager.ListMetricPointsAsync(new MetricQuery(MaxPoints: 200), token);
                 observed.UnionWith(recent.Select(point => point.ResourceId));
             }
-            catch (Exception exception) when (resources.Any(resource =>
+            catch (Exception exception) when (!token.IsCancellationRequested && resources.Any(resource =>
                 resource.EffectiveObservability.Metrics || resource.Id.Equals(ResourceId, StringComparison.OrdinalIgnoreCase)))
             {
                 // A scoped read can still succeed when workspace discovery is unavailable.
                 Logger.LogWarning(exception, "Unable to discover recent metric sources.");
             }
 
-            if (version != SelectionVersion || IsDisposed) return;
+            token.ThrowIfCancellationRequested();
         }
 
         var previousId = GetSelectedResource(MetricResources)?.Id;
@@ -465,6 +464,7 @@ else if (ShowHeading)
     {
         IsDisposed = true;
         refreshTimer?.Dispose();
+        CancelRefresh();
     }
 
     private Resource? GetSelectedResource(IReadOnlyList<Resource> resources)
@@ -512,32 +512,29 @@ else if (ShowHeading)
         return null;
     }
 
-    private async Task RefreshPointsAsync()
+    private void CancelRefresh()
     {
-        if (IsRefreshingPoints || IsDisposed)
-        {
-            return;
-        }
-
-        IsRefreshingPoints = true;
-        try
-        {
-            await LoadPointsAsync();
-        }
-        finally
-        {
-            IsRefreshingPoints = false;
-            if (!IsDisposed) await InvokeAsync(StateHasChanged);
-        }
+        var previous = pendingRefresh;
+        pendingRefresh = null;
+        previous?.Cancel();
     }
 
-    private async Task LoadPointsAsync()
+    private async Task RefreshPointsAsync()
     {
-        var version = SelectionVersion;
+        if (await LoadPointsAsync() && !IsDisposed) await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task<bool> LoadPointsAsync()
+    {
+        if (IsRefreshingPoints || IsDisposed) return false;
+
+        using var request = new CancellationTokenSource();
+        pendingRefresh = request;
+        var token = request.Token;
         try
         {
-            if (!ResourcesLoaded) await LoadResourcesAsync(version);
-            if (version != SelectionVersion || IsDisposed) return;
+            if (!ResourcesLoaded) await LoadResourcesAsync(token);
+            token.ThrowIfCancellationRequested();
             var selectionIssue = GetSelectionIssue(MetricResources);
             var selected = selectionIssue is null ? GetSelectedResource(MetricResources) : null;
             var points = selected is null
@@ -545,11 +542,12 @@ else if (ShowHeading)
                 : await MetricManager.ListMetricPointsAsync(new MetricQuery(
                     ResourceId: selected.Id,
                     MaxPoints: GetMetricPointWindow(selected),
-                    Scope: GetSelectedScope(selected)?.ToQueryScope()));
+                    Scope: GetSelectedScope(selected)?.ToQueryScope()), token);
+            token.ThrowIfCancellationRequested();
             var snapshot = selected is null || points.Count > 0
                 ? []
-                : await LoadMonitoringSnapshotPointsAsync(selected);
-            if (version != SelectionVersion || IsDisposed) return;
+                : await LoadMonitoringSnapshotPointsAsync(selected, token);
+            token.ThrowIfCancellationRequested();
             RecentPoints = points;
             MonitoringSnapshotPoints = snapshot;
             HasLoadedPoints = true;
@@ -557,7 +555,7 @@ else if (ShowHeading)
         }
         catch (Exception exception)
         {
-            if (version != SelectionVersion || IsDisposed) return;
+            if (token.IsCancellationRequested) return false;
             LoadError = exception is UnauthorizedAccessException
                 ? "Unable to load metrics. Check your permissions and retry."
                 : "Unable to load metrics. Check that the Control Plane and metric source are available, then retry.";
@@ -565,8 +563,10 @@ else if (ShowHeading)
         }
         finally
         {
-            if (version != SelectionVersion && !IsDisposed) await LoadPointsAsync();
+            if (ReferenceEquals(pendingRefresh, request)) pendingRefresh = null;
         }
+
+        return true;
     }
 
     private void SelectResource(string? resourceId)
@@ -730,21 +730,21 @@ else if (ShowHeading)
     private static string FormatTimestamp(DateTimeOffset? timestamp) =>
         timestamp?.ToLocalTime().ToString("HH:mm:ss", CultureInfo.CurrentCulture) ?? "--";
 
-    private async Task<IReadOnlyList<MonitoringMetricPoint>> LoadMonitoringSnapshotPointsAsync(Resource resource)
+    private async Task<IReadOnlyList<MonitoringMetricPoint>> LoadMonitoringSnapshotPointsAsync(Resource resource, CancellationToken token)
     {
         var snapshotPoints = new List<MonitoringMetricPoint>();
-        await AddMonitoringSnapshotPointsAsync(resource, snapshotPoints);
+        await AddMonitoringSnapshotPointsAsync(resource, snapshotPoints, token);
 
         if (IsReplicaModeEnabled(resource))
         {
-            var replicas = (await ResourceManager.ListResourceChildrenAsync(resource.Id))
+            var replicas = (await ResourceManager.ListResourceChildrenAsync(resource.Id, token))
                 .Where(IsReplicaResource)
                 .OrderBy(GetReplicaOrdinal)
                 .ThenBy(child => child.Name, StringComparer.OrdinalIgnoreCase)
                 .ToArray();
             foreach (var replica in replicas)
             {
-                await AddMonitoringSnapshotPointsAsync(replica, snapshotPoints);
+                await AddMonitoringSnapshotPointsAsync(replica, snapshotPoints, token);
             }
         }
 
@@ -753,9 +753,11 @@ else if (ShowHeading)
 
     private async Task AddMonitoringSnapshotPointsAsync(
         Resource resource,
-        List<MonitoringMetricPoint> snapshotPoints)
+        List<MonitoringMetricPoint> snapshotPoints,
+        CancellationToken token)
     {
-        var snapshot = await MonitoringManager.GetResourceMonitoringAsync(resource.Id);
+        token.ThrowIfCancellationRequested();
+        var snapshot = await MonitoringManager.GetResourceMonitoringAsync(resource.Id, token);
         if (snapshot is null || snapshot.Metrics.Count == 0)
         {
             return;

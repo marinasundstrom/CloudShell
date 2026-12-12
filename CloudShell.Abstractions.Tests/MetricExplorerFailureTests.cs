@@ -42,14 +42,32 @@ public sealed class MetricExplorerFailureTests
         var pending = new TaskCompletionSource<IReadOnlyList<MetricPoint>>();
         var manager = new RecordingMetricManager { Pending = pending.Task };
         using var explorer = Create(manager);
+        await ApplyParameters(explorer);
+        Set(explorer, "ResourcesLoaded", true);
         var load = Load(explorer);
-        typeof(MetricExplorer).GetField("SelectionVersion", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(explorer, 1);
-        manager.Pending = null;
+        var oldToken = manager.LastToken;
+        explorer.ResourceId = "worker";
+        await ApplyParameters(explorer);
+        Assert.True(oldToken.IsCancellationRequested);
+
+        var api = Assert.Single(Assert.IsAssignableFrom<IReadOnlyList<Resource>>(Get(explorer, "MetricResources")));
+        Set(explorer, "MetricResources", new[] { api with { Id = "worker", Name = "Worker" } });
+        Set(explorer, "ResourcesLoaded", true);
+        var next = new TaskCompletionSource<IReadOnlyList<MetricPoint>>();
+        manager.Pending = next.Task;
+        var current = Load(explorer);
+        Assert.Equal("worker", manager.LastQuery?.ResourceId);
+        Assert.False(manager.LastToken.IsCancellationRequested);
         if (failed) pending.SetException(new HttpRequestException("old source failed"));
         else pending.SetResult([new("old metric", "old", "Old", 99, DateTimeOffset.UtcNow)]);
         await load;
+        Assert.Equal(true, Get(explorer, "IsRefreshingPoints"));
         Assert.Null(Get(explorer, "LoadError"));
+        await Load(explorer);
         Assert.Equal(2, manager.Reads);
+        next.SetResult([new("requests", "worker", "Worker", 20, DateTimeOffset.UtcNow)]);
+        await current;
+        Assert.Equal(false, Get(explorer, "IsRefreshingPoints"));
         Assert.Equal("requests", Assert.Single(Assert.IsAssignableFrom<IReadOnlyList<MetricPoint>>(Get(explorer, "RecentPoints"))).Name);
     }
 
@@ -61,6 +79,7 @@ public sealed class MetricExplorerFailureTests
         var explorer = Create(manager);
         var load = Load(explorer);
         explorer.Dispose();
+        Assert.True(manager.LastToken.IsCancellationRequested);
         pending.SetException(new HttpRequestException("late failure"));
         await load;
         Assert.Null(Get(explorer, "LoadError"));
@@ -177,9 +196,14 @@ public sealed class MetricExplorerFailureTests
         Set(explorer, "ResourceManager", Proxy<IResourceManager>(() => pending.Task));
         Set(explorer, "ResourcesLoaded", false);
         var original = Get(explorer, "MetricResources");
-        var loading = (Task)typeof(MetricExplorer).GetMethod("LoadResourcesAsync", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(explorer, [0])!;
+        await ApplyParameters(explorer);
+        var loading = Load(explorer);
         if (dispose) explorer.Dispose();
-        else typeof(MetricExplorer).GetField("SelectionVersion", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(explorer, 1);
+        else
+        {
+            explorer.ResourceId = "worker";
+            await ApplyParameters(explorer);
+        }
         pending.SetResult([]);
         await loading;
         Assert.Same(original, Get(explorer, "MetricResources"));
@@ -226,9 +250,11 @@ public sealed class MetricExplorerFailureTests
         public Exception? Failure;
         public Task<IReadOnlyList<MetricPoint>>? Pending;
         public int Reads;
+        public CancellationToken LastToken;
         public MetricQuery? LastQuery;
         public Task<IReadOnlyList<MetricPoint>> ListMetricPointsAsync(MetricQuery? query = null, CancellationToken cancellationToken = default)
         {
+            LastToken = cancellationToken;
             LastQuery = query;
             Reads++;
             return Pending ?? (Failure is null ? Task.FromResult<IReadOnlyList<MetricPoint>>([new("requests", "api", "API", 20, DateTimeOffset.UtcNow)]) : Task.FromException<IReadOnlyList<MetricPoint>>(Failure));

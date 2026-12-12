@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Metrics switches sources without waiting on earlier reads. Narrow summary cards give values more room, metric cells wrap large readings, and the Logs inventory wraps long names and distinguishes selection from hover.
+
 - Usage statistics and recent samples now render one page at a time when expanded. The shared ResourceTableDisclosure component stacks labeled fields in narrow panels.
 
 - Application storage, environment variables, replica slots and monitoring use responsive tables. Scale and replicas preserves the last complete snapshot on refresh failure and cancels pending reads when switching applications.

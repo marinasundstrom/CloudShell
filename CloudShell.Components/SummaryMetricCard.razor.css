@@ -26,6 +26,7 @@
     display: block;
     margin: .25rem 0;
     font-size: 1.8rem;
+    line-height: 1.15;
     font-weight: 650;
     color: var(--cloudshell-text);
 }
@@ -100,7 +101,7 @@
 }
 
 /* Keep narrow cards readable in side panels and on small screens. */
-@container (max-width: 14rem) {
+@container (max-width: 18rem) {
     .metric-card-icon-shell {
         width: 1.5rem;
         height: 1.5rem;

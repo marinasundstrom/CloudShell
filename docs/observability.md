@@ -34,6 +34,7 @@ The Logs workspace renders its loading surface before discovering sources.
 Source-discovery failures stay within the explorer with a Retry action instead
 of interrupting the shell. Refreshing the Sources inventory does not start a log
 stream. Its scrolling source table is keyboard-focusable with a visible focus ring.
+The inventory wraps long source names and distinguishes the selected row from hover.
 On narrow screens the log explorer grows around its controls, keeps a dedicated
 scrolling entry viewport, and stacks selected-entry details below the list.
 Desktop layouts retain the wide stream and adjacent details.
@@ -180,7 +181,10 @@ Metrics renders its loading indicator before querying resource inventory or
 metric providers. Query failures stay within the panel with a safe message and
 Retry action. Refresh failures retain the previous metrics and monitoring
 snapshot with an explicit stale-results warning; changing source clears the old
-results. Responses from an earlier selection or a disposed view are ignored.
+results. Switching source or scope cancels inventory, metric and monitoring
+reads and starts the next query immediately. Polls skip a pending read for the
+same selection. Late responses from providers that ignore cancellation cannot
+replace the current results or clear the current refresh indicator.
 Metric charts flow vertically within the standard bounded panel width. The stream
 keeps the available workspace width and has a keyboard-focusable scrolling table.
 Summary values use the shared cards and metric icons.

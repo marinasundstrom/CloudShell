@@ -3831,6 +3831,7 @@ input.application-package-file::file-selector-button:hover,
 
 .log-source-inventory th,
 .log-source-inventory td {
+    overflow-wrap: anywhere;
     padding: .38rem .55rem;
     border-bottom: 1px solid var(--cloudshell-divider);
     text-align: left;
@@ -3851,9 +3852,12 @@ input.application-package-file::file-selector-button:hover,
     border-bottom: 0;
 }
 
-.log-source-inventory tbody tr:hover,
-.log-source-inventory tbody tr.selected {
+.log-source-inventory tbody tr:hover {
     background: var(--cloudshell-hover);
+}
+
+.log-source-inventory tbody tr.selected {
+    background: var(--cloudshell-selected);
 }
 
 .log-source-inventory-source {
@@ -3870,14 +3874,7 @@ input.application-package-file::file-selector-button:hover,
 }
 
 .log-source-inventory-log span,
-.log-source-inventory-log small {
-    display: block;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
+.log-source-inventory-log small,
 .log-source-inventory-source span {
     display: block;
     min-width: 0;
@@ -4603,8 +4600,9 @@ input.application-package-file::file-selector-button:hover,
 }
 
 .metric-point-value {
-    width: 7rem;
-    white-space: nowrap;
+    width: 10rem;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
 }
 
 .metric-point-source span,
