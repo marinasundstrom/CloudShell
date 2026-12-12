@@ -8,6 +8,12 @@ standard/provider panes change the adjacent content without removing the list.
 Expand returns to the full inventory. All resources selects system scope.
 Resource graph in the inventory footer, or Open full graph in the Relationships
 widget, opens the existing interactive graph at `/resources/graph`.
+
+In the full inventory, resolved addresses and copy commands sit beside the
+resource identity. When the list has 48rem or less available, addresses move
+below the identity and long names wrap. Child connectors stay aligned with
+the identity even when a resource has multiple mappings.
+
 Compact rows reveal the primary start/stop command and an overflow action menu
 on hover or keyboard focus; touch layouts expose those controls directly.
 Escape dismisses the active menu first. The shell delegates menu dismissal
