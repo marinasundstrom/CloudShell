@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Link correlated dashboard logs and activity to their spans and open flagged requests at the visible failure in both Recent traces and the Traces pane.
+
 - Preserve span selection from logs and activity, keep resource trace navigation in context, and add accessible shortcuts between stacked waterfall and span details.
 
 - Link Service map and Dependencies paths to the latest failing span and latest call, and let users step through errors in the trace waterfall.

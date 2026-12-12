@@ -19,3 +19,5 @@ time, .signal-status { color: var(--cloudshell-text-muted); font-size: .75rem; f
 .signal-source { font-size: .8rem; margin-bottom: .25rem; }
 :is(.signal-meta, .signal-source) ::deep .signal-entry-link::part(control) { font-size: inherit; line-height: 1.4; }
 .trace-duration { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.signal-meta ::deep .signal-trace-link { margin-inline-start: auto; }
+.signal-meta ::deep .signal-trace-link::part(control) { gap: .3rem; min-height: 1.5rem; }

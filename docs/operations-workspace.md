@@ -257,6 +257,16 @@ shows Needs attention. These summaries cover the visible window, which may
 contain only part of a trace. Opening a resource preview keeps the resource
 selected and requests the exact trace across permitted services. The preview
 has bounded, keyboard-accessible scrolling and wraps long messages and trace names.
+Both the widget and the Traces list open flagged requests at the failed entry
+span or, if the entry succeeded, the earliest visible failed span by start time.
+The surrounding waterfall remains available for context.
+
+Recent logs and Recent activity show a **Trace** link for entries with a
+trace ID when the viewer can read traces. The link carries the span ID when
+available. Resource dashboards open their own Traces pane, and the system
+dashboard opens the shared trace explorer. Source links still open the log
+stream or resource activity. These links use IDs already present on entries
+and do not fetch trace data while rendering the logs and activity widgets.
 
 RabbitMQ contributes a default type-specific widget showing ready and
 unacknowledged messages, consumers, message-rate diagrams, and queue-depth

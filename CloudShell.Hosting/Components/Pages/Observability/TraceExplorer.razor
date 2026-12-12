@@ -463,7 +463,9 @@ else if (ShowHeading)
                         <div class="recent-trace-list" aria-label="@L["Recent traces"]">
                             @foreach (var trace in traceSummaries.Skip(TraceStart).Take(TracePageSize))
                             {
-                                <a @key="trace.TraceId" class="@GetRecentTraceItemClass(trace)" href="@BuildTraceRoute(selected?.Id ?? (ResourcesById.ContainsKey(trace.RouteResourceId) ? trace.RouteResourceId : null), trace.TraceId)">
+                                var source = selected?.Id ?? (ResourcesById.ContainsKey(trace.RouteResourceId) ? trace.RouteResourceId : null);
+                                var href = ResourceManagerShellLinks.TraceDetails(BuildTraceRoute(source), null, trace.TraceId, trace.ErrorSpanId);
+                                <a @key="trace.TraceId" class="@GetRecentTraceItemClass(trace)" href="@href">
                                     <span>
                                         <strong>@trace.EntryOperation</strong>
                                         <small title="@trace.Services">@FormatTraceId(trace.TraceId) / @trace.Services</small>

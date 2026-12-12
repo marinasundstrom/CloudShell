@@ -226,6 +226,8 @@ result before paging through eight traces at a time. Duration bars use the same
 scale across pages. Changing the sort order or source returns to the first page.
 Recent trace rows wrap operation names and keep the service preview to two
 lines. Narrow lists pair the span count and duration below the operation.
+Opening a flagged request selects the entry span if it failed. Otherwise,
+it selects the earliest visible failure by start time.
 
 The trace summary pairs the entry operation with its selectable full trace ID,
 duration, span count and error count. Expand **Services** to inspect the

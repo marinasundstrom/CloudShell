@@ -10,6 +10,7 @@ internal sealed record RecentTraceSummary(
     string EntryStatus,
     int SpanCount,
     int ErrorSpanCount,
+    string? ErrorSpanId,
     bool EntryHasError,
     DateTimeOffset StartedAt,
     DateTimeOffset EndedAt,
@@ -37,11 +38,14 @@ internal sealed record RecentTraceSummary(
                 var ordered = group.OrderBy(span => span.StartTime).ToArray();
                 var first = ordered[0];
                 var entry = ordered.FirstOrDefault(span => string.IsNullOrWhiteSpace(span.ParentSpanId)) ?? first;
+                var errors = ordered.Where(IsErrorSpan).ToArray();
+                var entryFailed = IsErrorSpan(entry);
                 var end = ordered.Max(span => span.StartTime.Add(span.Duration));
                 var services = ordered.Select(span => span.ServiceName).Distinct(StringComparer.OrdinalIgnoreCase);
                 return new RecentTraceSummary(
                     first.TraceId, entry.ResourceId, entry.Name, entry.Status, ordered.Length,
-                    ordered.Count(IsErrorSpan), IsErrorSpan(entry), first.StartTime, end,
+                    errors.Length, entryFailed ? entry.SpanId : errors.FirstOrDefault()?.SpanId,
+                    entryFailed, first.StartTime, end,
                     end - first.StartTime, string.Join(", ", services));
             });
 

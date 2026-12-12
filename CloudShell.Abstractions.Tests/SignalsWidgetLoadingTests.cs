@@ -59,7 +59,8 @@ public sealed class SignalsWidgetLoadingTests
         var items = Get<System.Collections.IList>(widget, "Items");
         Assert.Equal(2, items.Count);
         Assert.StartsWith("Newer", items[0]!.GetType().GetProperty("Text")!.GetValue(items[0]) as string);
-        Assert.Equal("/telemetry/traces?traceId=trace%2Fnew%3Fvalue%3D1", items[0]!.GetType().GetProperty("Href")!.GetValue(items[0]));
+        Assert.Equal("/telemetry/traces?traceId=trace%2Fnew%3Fvalue%3D1&spanId=new", items[0]!.GetType().GetProperty("Href")!.GetValue(items[0]));
+        Assert.Equal("/telemetry/traces?traceId=trace%2Fold", items[1]!.GetType().GetProperty("Href")!.GetValue(items[1]));
         Assert.Equal(ResourceSignalSeverity.Error, items[0]!.GetType().GetProperty("Severity")!.GetValue(items[0]));
         Assert.Equal("Ok", items[1]!.GetType().GetProperty("Status")!.GetValue(items[1]));
         Assert.Equal(older.StartTime, items[1]!.GetType().GetProperty("Time")!.GetValue(items[1]));
@@ -78,11 +79,29 @@ public sealed class SignalsWidgetLoadingTests
         widget.Context = widget.Context with { ResourceId = "test", Resources = [resource, resource with { Id = "other" }] };
         await Load(widget);
         Assert.Equal("Checkout", SingleEntryProperty(widget, "Text"));
-        Assert.Equal("/resources/test/traces?traceId=trace%2F1", SingleEntryProperty(widget, "Href"));
+        Assert.Equal("/resources/test/traces?traceId=trace%2F1&spanId=child", SingleEntryProperty(widget, "Href"));
         Assert.Equal(ResourceSignalSeverity.Warning, SingleEntryProperty(widget, "Severity"));
         var summary = SingleEntryProperty(widget, "Trace")!;
         Assert.Equal(2, summary.GetType().GetProperty("SpanCount")!.GetValue(summary));
         Assert.Equal(TimeSpan.FromMilliseconds(30), summary.GetType().GetProperty("Duration")!.GetValue(summary));
+    }
+
+    [Fact]
+    public async Task AttentionLinkTargetsFirstVisibleFailureUnlessEntryFailed()
+    {
+        var root = new TraceSpan("order", "root", null, "Checkout", "test", "API", "Server", "Ok",
+            DateTimeOffset.UtcNow, TimeSpan.FromSeconds(1));
+        var child = root with { SpanId = "stock/1", ParentSpanId = "root", Status = "Error",
+            StartTime = root.StartTime.AddMilliseconds(10) };
+        using var widget = Create(() => Task.FromResult<IReadOnlyList<TraceSpan>>([
+            child with { SpanId = "later", StartTime = root.StartTime.AddMilliseconds(20) },
+            child with { SpanId = "hidden", ResourceId = "private", StartTime = root.StartTime },
+            child, root]));
+        await Load(widget);
+        Assert.Equal("/telemetry/traces?traceId=order&spanId=stock%2F1", SingleEntryProperty(widget, "Href"));
+        root = root with { Status = "Error" };
+        await Load(widget);
+        Assert.Equal("/telemetry/traces?traceId=order&spanId=root", SingleEntryProperty(widget, "Href"));
     }
 
     [Fact]
@@ -117,16 +136,18 @@ public sealed class SignalsWidgetLoadingTests
         var events = DispatchProxy.Create<IResourceEventManager, ResourceHealthLoadingTests.ManagerProxy>();
         ((ResourceHealthLoadingTests.ManagerProxy)(object)events).Handler = (_, _) =>
             Task.FromResult<IReadOnlyList<ResourceEvent>>([
-                new("TEST", "start", "Delayed", DateTimeOffset.UtcNow, Severity: ResourceSignalSeverity.Warning),
+                new("TEST", "start", "Delayed", DateTimeOffset.UtcNow, Severity: ResourceSignalSeverity.Warning, TraceId: "order"),
                 new("hidden", "start", "Private", DateTimeOffset.UtcNow)]);
         typeof(SignalsWidget).GetProperty("Events", Flags)!.SetValue(widget, events);
         await Load(widget);
         Assert.Equal("Test", SingleEntryProperty(widget, "Source"));
         Assert.Equal("/resources/test/activity", SingleEntryProperty(widget, "SourceHref"));
+        Assert.Equal("/telemetry/traces?traceId=order", SingleEntryProperty(widget, "TraceHref"));
         Assert.Equal(ResourceSignalSeverity.Warning, SingleEntryProperty(widget, "Severity"));
         widget.Context = widget.Context with { ResourceId = "test" };
         await Load(widget);
         Assert.Null(SingleEntryProperty(widget, "SourceHref"));
+        Assert.Equal("/resources/test/traces?traceId=order", SingleEntryProperty(widget, "TraceHref"));
     }
 
     [Fact]
@@ -141,7 +162,7 @@ public sealed class SignalsWidgetLoadingTests
         ((ResourceHealthLoadingTests.ManagerProxy)(object)session).Handler = (method, _) =>
             method.Name == nameof(ILogSession.ReadAsync)
                 ? Task.FromResult<IReadOnlyList<LogSessionEntry>>([
-                    new(source.Id, new(DateTimeOffset.UtcNow, "Failed", "Critical")),
+                    new(source.Id, new(DateTimeOffset.UtcNow, "Failed", "Critical", TraceId: "t/1", SpanId: "s?2")),
                     new("other", new(DateTimeOffset.UtcNow, "Unrelated"))])
                 : ValueTask.CompletedTask;
         LogSessionOptions? options = null;
@@ -158,6 +179,7 @@ public sealed class SignalsWidgetLoadingTests
         Assert.Equal(source.Id, Assert.Single(options!.SourceIds));
         Assert.Equal("Orders", SingleEntryProperty(widget, "Source"));
         Assert.Equal("/resources/test/logs?logSourceId=api%2F1%262", SingleEntryProperty(widget, "SourceHref"));
+        Assert.Equal("/resources/test/traces?traceId=t%2F1&spanId=s%3F2", SingleEntryProperty(widget, "TraceHref"));
         Assert.Equal(ResourceSignalSeverity.Error, SingleEntryProperty(widget, "Severity"));
     }
 
