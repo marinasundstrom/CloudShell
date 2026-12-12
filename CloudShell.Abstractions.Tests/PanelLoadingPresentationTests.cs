@@ -20,6 +20,57 @@ namespace CloudShell.Abstractions.Tests;
 
 public sealed class PanelLoadingPresentationTests
 {
+    [Fact]
+    public async Task ResourcePanelRetainsSameResourceOnFailureAndDiscardsOldSelection()
+    {
+        await Render(async renderer =>
+        {
+            ResourceDataPanel<string>? panel = null;
+            var pending = new TaskCompletionSource<string?>();
+            var originalRequest = CancellationToken.None;
+            var fail = false;
+            Task<string?> Load(string id, CancellationToken token)
+            {
+                if (id == "old")
+                {
+                    originalRequest = token;
+                    return pending.Task;
+                }
+
+                return fail ? Task.FromException<string?>(new Exception("private diagnostics"))
+                    : Task.FromResult<string?>("Current data");
+            }
+
+            RenderFragment content = builder =>
+            {
+                builder.OpenComponent<ResourceDataPanel<string>>(0);
+                builder.AddAttribute(1, "ResourceId", "old");
+                builder.AddAttribute(2, "Title", "Capacity");
+                builder.AddAttribute(3, "LoadAsync", (Func<string, CancellationToken, Task<string?>>)Load);
+                builder.AddAttribute(4, "ChildContent", (RenderFragment<string>)(data => child => child.AddContent(0, data)));
+                builder.AddComponentReferenceCapture(5, instance => panel = (ResourceDataPanel<string>)instance);
+                builder.CloseComponent();
+            };
+            var rendered = renderer.BeginRenderingComponent<ShellPanel>(
+                ParameterView.FromDictionary(new Dictionary<string, object?> { ["ChildContent"] = content }));
+            Assert.Contains("Loading Capacity", rendered.ToHtmlString());
+            var next = ParameterView.FromDictionary(new Dictionary<string, object?> { ["ResourceId"] = "new" });
+            await panel!.SetParametersAsync(next);
+            Assert.True(originalRequest.IsCancellationRequested);
+            pending.SetResult("Old data");
+            await rendered.QuiescenceTask;
+            Assert.DoesNotContain("Old data", rendered.ToHtmlString());
+            fail = true;
+            await panel.SetParametersAsync(next);
+            Assert.Contains("Current data", rendered.ToHtmlString());
+            Assert.Contains("Retry", rendered.ToHtmlString());
+            Assert.DoesNotContain("private diagnostics", rendered.ToHtmlString());
+            fail = false;
+            await panel.SetParametersAsync(next);
+            Assert.DoesNotContain("Retry", rendered.ToHtmlString());
+        });
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("/telemetry/traces?traceId=abc123")]

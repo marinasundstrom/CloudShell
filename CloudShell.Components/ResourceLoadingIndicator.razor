@@ -1,0 +1,9 @@
+<div class="panel-loading-indicator" role="status">
+    <FluentProgressRing Width="20px" aria-hidden="true" />
+    <span>@Label</span>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+}

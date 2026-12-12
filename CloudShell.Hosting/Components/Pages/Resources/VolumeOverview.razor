@@ -2,174 +2,145 @@
 @inject IResourceOrchestrationCatalog OrchestrationCatalog
 @inject ICoreShellRouteService ShellRoutes
 @inject IStringLocalizer<SharedResource> L
-@using System.Globalization
 
-@if (Volume is null)
-{
-    <EmptyState Title="Volume unavailable"
-                Message="The volume resource may have been removed or is no longer visible." />
-}
-else
-{
-    <section class="blade-section">
-        <h3>Volume</h3>
-        <dl class="detail-list">
-            <dt>Provider</dt>
-            <dd>@GetAttribute(ResourceAttributeNames.VolumeProvider, StorageProviderNames.LocalStorage)</dd>
-            <dt>Storage medium</dt>
-            <dd>@GetAttribute(ResourceAttributeNames.VolumeStorageMedium, "Provider managed")</dd>
-            @if (TryGetStorageResourceId(out var storageResourceId))
-            {
-                <dt>Storage resource</dt>
-                <dd>
-                    <FluentAnchor Class="resource-link" Appearance="Appearance.Hypertext" Href="@BuildResourceRoute(storageResourceId)">
-                        @GetStorageResourceLabel(storageResourceId)
-                    </FluentAnchor>
-                </dd>
-                <dt>Volume subpath</dt>
-                <dd>@GetAttribute(ResourceAttributeNames.VolumeSubPath, "Provider default")</dd>
-            }
-            <dt>Volume path</dt>
-            <dd>@GetAttribute(ResourceAttributeNames.VolumeLocation, "Provider managed")</dd>
-            <dt>Access mode</dt>
-            <dd>@ResourceVolumeDisplay.GetAccessModeLabel(GetAttribute(ResourceAttributeNames.VolumeAccessMode, VolumeAccessMode.ReadWriteOnce.ToString()), Localize)</dd>
-            <dt>Persistent</dt>
-            <dd>@GetAttribute(ResourceAttributeNames.VolumePersistent, "true")</dd>
-            <dt>Max size</dt>
-            <dd>@FormatMaxSize()</dd>
-            <dt>Usage</dt>
-            <dd><VolumeUsagePreview ResourceId="@Volume.Id" Compact="false" /></dd>
-            <dt>Max size enforcement</dt>
-            <dd>@GetAttribute(ResourceAttributeNames.VolumeMaxSizeEnforcement, "advisory")</dd>
-            <dt>Delete status</dt>
-            <dd>@(Consumers.Count == 0 ? "Not in use" : "Blocked while in use")</dd>
-        </dl>
-    </section>
-
-    <section class="blade-section">
-        <h3>Consumers</h3>
-        @if (Consumers.Count == 0)
+<ResourceDataPanel TData="VolumeStatus" ResourceId="@ResourceId" Title="Volume status"
+                   LoadAsync="LoadVolumeAsync" UnavailableTitle="Volume unavailable" Context="status">
+    <ResourceDetails>
+        <dt>Usage</dt>
+        <dd><VolumeUsagePreview @key="status.Volume.Id" ResourceId="@status.Volume.Id" Compact="false" /></dd>
+        <dt>Configured limit</dt>
+        <dd>@(StorageVolumeInventory.FormatMaxSize(status.Volume, includeBytes: true) ?? "Unbounded")</dd>
+        <dt>Limit enforcement</dt>
+        <dd>@status.Attribute(ResourceAttributeNames.VolumeMaxSizeEnforcement, "Advisory")</dd>
+        <dt>Access mode</dt>
+        <dd>@ResourceVolumeDisplay.GetAccessModeLabel(status.Attribute(ResourceAttributeNames.VolumeAccessMode, VolumeAccessMode.ReadWriteOnce.ToString()), Localize)</dd>
+        <dt>Persistent</dt>
+        <dd>@status.Attribute(ResourceAttributeNames.VolumePersistent, "true")</dd>
+        @if (status.StorageId is { } storageId)
         {
-            <p class="muted">No resources currently depend on this volume.</p>
+            <dt>Storage resource</dt>
+            <dd>
+                @if (status.Storage is { } storage)
+                {
+                    <FluentAnchor Appearance="Appearance.Hypertext" Href="@BuildResourceRoute(storage.Id)">
+                        @ResourceDisplayLabels.GetQualifiedLabel(storage)
+                    </FluentAnchor>
+                }
+                else
+                {
+                    @ResourceDisplayLabels.GetName(storageId)
+                }
+            </dd>
+        }
+        <dt>Volume subpath</dt>
+        <dd>@status.Attribute(ResourceAttributeNames.VolumeSubPath, "Provider default")</dd>
+        <dt>Volume path</dt>
+        <dd>@status.Attribute(ResourceAttributeNames.VolumeLocation, "Provider managed")</dd>
+        <dt>Provider</dt>
+        <dd>@status.Attribute(ResourceAttributeNames.VolumeProvider, StorageProviderNames.LocalStorage)</dd>
+        <dt>Storage medium</dt>
+        <dd>@status.Attribute(ResourceAttributeNames.VolumeStorageMedium, "Provider managed")</dd>
+    </ResourceDetails>
+</ResourceDataPanel>
+
+<ResourceDataPanel TData="List<StorageVolumeConsumerView>" ResourceId="@ResourceId" Title="Consumers"
+                   LoadAsync="LoadConsumersAsync" UnavailableTitle="Volume unavailable">
+    <Actions Context="consumers">
+        @if (consumers.Count > PageSize)
+        {
+            <ResourcePager Start="@Start(consumers.Count)" Count="@consumers.Count" PageSize="PageSize"
+                           PreviousLabel="Previous consumers" NextLabel="Next consumers"
+                           OnMove="@(direction => Page = Start(consumers.Count) / PageSize + direction)" />
+        }
+    </Actions>
+    <ChildContent Context="consumers">
+        @if (consumers.Count == 0)
+        {
+            <EmptyState Title="No consumers" Message="No visible resources depend on this volume." />
         }
         else
         {
-            <ProcedureMessage Compact="true">
-                This volume cannot be deleted while another resource depends on it. Detach the volume from each consumer first.
-            </ProcedureMessage>
-            <div class="generated-list">
-                @foreach (var consumer in Consumers)
-                {
-                    <ResourceListItem Resource="consumer.Resource">
-                        <TitleContent>
-                            <FluentAnchor Class="resource-link" Appearance="Appearance.Hypertext" Href="@BuildResourceRoute(consumer.Resource.Id)">
-                                @ResourceDisplayLabels.GetQualifiedLabel(consumer.Resource)
-                            </FluentAnchor>
-                        </TitleContent>
-                        <ChildContent>
-                            @if (consumer.Mounts.Count == 0)
-                            {
-                                <span>Configured dependency</span>
-                                <small>@GetConsumerTypeLabel(consumer.Resource)</small>
-                            }
-                            else
-                            {
+            <ResourceTable StackOnNarrow="true" AriaLabel="Volume consumers">
+                <thead>
+                    <tr>
+                        <th scope="col">Resource</th>
+                        <th scope="col" class="text-cell">Mounts on this volume</th>
+                        <th scope="col" class="text-cell">Workload mount status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var consumer in consumers.Skip(Start(consumers.Count)).Take(PageSize))
+                    {
+                        <tr @key="consumer.Resource.Id">
+                            <ResourceTableCell Label="Resource">
+                                <FluentAnchor Appearance="Appearance.Hypertext" Href="@BuildResourceRoute(consumer.Resource.Id)">
+                                    @ResourceDisplayLabels.GetQualifiedLabel(consumer.Resource)
+                                </FluentAnchor>
+                                <span>@GetConsumerTypeLabel(consumer.Resource)</span>
+                            </ResourceTableCell>
+                            <ResourceTableCell Label="Mounts on this volume" class="text-cell">
+                                @if (consumer.Mounts.Count == 0)
+                                {
+                                    <span>Dependency only</span>
+                                }
                                 @foreach (var mount in consumer.Mounts)
                                 {
-                                    <span>@ResourceVolumeMountDisplay.GetMountSummary(mount, Localize)</span>
-                                    <small>@GetConsumerMountMetadata(consumer.Resource)</small>
+                                    <div>@ResourceVolumeMountDisplay.GetMountSummary(mount, Localize)</div>
                                 }
-                            }
-                        </ChildContent>
-                    </ResourceListItem>
-                }
-            </div>
+                            </ResourceTableCell>
+                            <ResourceTableCell Label="Workload mount status" class="text-cell">
+                                @(consumer.Mounts.Count == 0 ? "Not applicable" :
+                                    ResourceVolumeMountDisplay.GetMaterializationSummary(consumer.Resource, Localize) ?? "Not reported")
+                            </ResourceTableCell>
+                        </tr>
+                    }
+                </tbody>
+            </ResourceTable>
+            <small>Detach this volume from all consumers before deleting it.</small>
         }
-    </section>
-}
+    </ChildContent>
+</ResourceDataPanel>
 
 @code {
-    [Parameter]
-    public string? ResourceId { get; set; }
+    [Parameter] public string? ResourceId { get; set; }
+    private const int PageSize = 5;
+    private int Page;
+    private string? DisplayedId;
 
-    private Resource? Volume { get; set; }
-    private Resource? StorageResource { get; set; }
-    private IReadOnlyList<VolumeConsumerView> Consumers { get; set; } = [];
-
-    protected override async Task OnParametersSetAsync()
+    protected override void OnParametersSet()
     {
-        Volume = string.IsNullOrWhiteSpace(ResourceId)
-            ? null
-            : await ResourceManager.GetResourceAsync(ResourceId);
-        if (Volume is null)
-        {
-            StorageResource = null;
-            Consumers = [];
-            return;
-        }
-
-        StorageResource = TryGetStorageResourceId(out var storageResourceId)
-            ? await ResourceManager.GetResourceAsync(storageResourceId)
-            : null;
-        var orchestrationSnapshot = await OrchestrationCatalog.GetSnapshotAsync();
-        Consumers = (await ResourceManager.ListResourcesAsync())
-            .Where(resource => !string.Equals(resource.Id, Volume.Id, StringComparison.OrdinalIgnoreCase))
-            .Select(resource => new VolumeConsumerView(
-                resource,
-                GetMountsForVolume(resource, Volume.Id, orchestrationSnapshot)))
-            .Where(consumer =>
-                consumer.Mounts.Count > 0 ||
-                consumer.Resource.DependsOn.Any(dependency =>
-                    string.Equals(dependency, Volume.Id, StringComparison.OrdinalIgnoreCase)))
-            .OrderBy(consumer => ResourceDisplayLabels.GetQualifiedLabel(consumer.Resource), StringComparer.OrdinalIgnoreCase)
-            .ToArray();
+        if (DisplayedId != ResourceId) Page = 0;
+        DisplayedId = ResourceId;
     }
 
-    private static IReadOnlyList<ResourceVolumeMount> GetMountsForVolume(
-        Resource resource,
-        string volumeId,
-        ResourceOrchestrationCatalogSnapshot orchestrationSnapshot) =>
-        orchestrationSnapshot.Workloads.TryGetValue(resource.Id, out var workload)
-            ? workload.WorkloadVolumeMounts
-                .Where(mount => string.Equals(
-                    mount.NormalizedVolumeReference,
-                    volumeId,
-                    StringComparison.OrdinalIgnoreCase))
-                .OrderBy(mount => mount.NormalizedTargetPath, StringComparer.OrdinalIgnoreCase)
-                .ToArray()
-            : [];
+    private int Start(int count) => Math.Min(Page, Math.Max(0, count - 1) / PageSize) * PageSize;
 
-    private string GetConsumerMountMetadata(Resource consumer)
+    private async Task<VolumeStatus?> LoadVolumeAsync(string id, CancellationToken token)
     {
-        var parts = new List<string>
-        {
-            GetConsumerTypeLabel(consumer)
-        };
+        var volume = await ResourceManager.GetResourceAsync(id, token);
+        if (volume is null) return null;
 
-        if (ResourceVolumeMountDisplay.GetMaterializationSummary(consumer, Localize) is { } materialization)
-        {
-            parts.Add($"Storage: {materialization}");
-        }
-
-        return string.Join(" - ", parts);
+        var storageId = volume.ResourceAttributes.TryGetValue(ResourceAttributeNames.VolumeStorageResourceId, out var owner)
+            && !string.IsNullOrWhiteSpace(owner) ? owner : volume.ParentResourceId;
+        if (string.IsNullOrWhiteSpace(storageId)) return new(volume, null, null);
+        var storage = await ResourceManager.GetResourceAsync(storageId, token);
+        return new(volume, storageId, storage);
     }
 
-    private string GetAttribute(string name, string fallback) =>
-        Volume?.ResourceAttributes.TryGetValue(name, out var value) == true &&
-        !string.IsNullOrWhiteSpace(value)
-            ? value
-            : fallback;
-
-    private string FormatMaxSize()
+    private async Task<List<StorageVolumeConsumerView>?> LoadConsumersAsync(string id, CancellationToken token)
     {
-        if (Volume?.ResourceAttributes.TryGetValue(ResourceAttributeNames.VolumeMaxSizeBytes, out var value) != true ||
-            !long.TryParse(value, out var maxSizeBytes) ||
-            maxSizeBytes <= 0)
-        {
-            return "Unbounded";
-        }
+        var resources = await ResourceManager.ListResourcesAsync(cancellationToken: token);
+        var volume = resources.FirstOrDefault(resource => string.Equals(resource.Id, id, StringComparison.OrdinalIgnoreCase));
+        if (volume is null) return null;
+        var catalog = await OrchestrationCatalog.GetSnapshotAsync(token);
+        return StorageVolumeInventory.IndexConsumers([volume], resources, catalog)[id];
+    }
 
-        return $"{FormatBytes(maxSizeBytes)} ({maxSizeBytes.ToString(CultureInfo.InvariantCulture)} bytes)";
+    private sealed record VolumeStatus(Resource Volume, string? StorageId, Resource? Storage)
+    {
+        public string Attribute(string name, string fallback) =>
+            Volume.ResourceAttributes.TryGetValue(name, out var value) && !string.IsNullOrWhiteSpace(value)
+                ? value : fallback;
     }
 
     private static string GetConsumerTypeLabel(Resource consumer) =>
@@ -184,43 +155,8 @@ else
             _ => consumer.Kind
         };
 
-    private static string FormatBytes(double value)
-    {
-        string[] units = ["B", "KB", "MB", "GB", "TB"];
-        var unitIndex = 0;
-        while (value >= 1024 && unitIndex < units.Length - 1)
-        {
-            value /= 1024;
-            unitIndex++;
-        }
-
-        return $"{value.ToString(unitIndex == 0 ? "0" : "0.##", CultureInfo.InvariantCulture)} {units[unitIndex]}";
-    }
-
-    private string GetStorageResourceLabel(string storageResourceId) =>
-        StorageResource is null
-            ? ResourceDisplayLabels.GetName(storageResourceId)
-            : ResourceDisplayLabels.GetQualifiedLabel(StorageResource);
-
-    private bool TryGetStorageResourceId(out string storageResourceId)
-    {
-        storageResourceId = string.Empty;
-        if (Volume?.ResourceAttributes.TryGetValue(ResourceAttributeNames.VolumeStorageResourceId, out var value) != true ||
-            string.IsNullOrWhiteSpace(value))
-        {
-            return false;
-        }
-
-        storageResourceId = value;
-        return true;
-    }
-
     private string BuildResourceRoute(string resourceId) =>
         ResourceManagerShellLinks.ResourceDetails(ShellRoutes, resourceId);
 
     private string Localize(string value) => L[value].Value;
-
-    private sealed record VolumeConsumerView(
-        Resource Resource,
-        IReadOnlyList<ResourceVolumeMount> Mounts);
 }

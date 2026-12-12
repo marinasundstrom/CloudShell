@@ -1,0 +1,88 @@
+@using Icons = Microsoft.FluentUI.AspNetCore.Components.Icons
+@typeparam TData where TData : class
+@implements IDisposable
+
+<ResourcePanel Title="@Title" IsRefreshing="@(Pending is not null && Snapshot is not null)">
+    <Actions>
+        @if (Failed)
+        {
+            <FluentButton IconStart="@(new Icons.Regular.Size20.ArrowSync())" OnClick="RefreshAsync">Retry</FluentButton>
+        }
+        @if (Snapshot is not null && Actions is not null)
+        {
+            @Actions(Snapshot)
+        }
+    </Actions>
+    <ChildContent>
+        @if (Failed)
+        {
+            <p role="alert">@Title could not be loaded. @(Snapshot is null ? null : "Showing the last available data.")</p>
+        }
+        @if (Snapshot is not null)
+        {
+            @ChildContent(Snapshot)
+        }
+        else if (Pending is not null)
+        {
+            <ResourceLoadingIndicator Label="@($"Loading {Title}…")" />
+        }
+        else if (!Failed)
+        {
+            <EmptyState Title="@UnavailableTitle" Message="The resource may have been removed or is no longer visible." />
+        }
+    </ChildContent>
+</ResourcePanel>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public string? ResourceId { get; set; }
+    [Parameter] public string UnavailableTitle { get; set; } = "Resource unavailable";
+    [Parameter, EditorRequired] public Func<string, CancellationToken, Task<TData?>> LoadAsync { get; set; } = default!;
+    [Parameter, EditorRequired] public RenderFragment<TData> ChildContent { get; set; } = default!;
+    [Parameter] public RenderFragment<TData>? Actions { get; set; }
+
+    private string? LoadedId;
+    private TData? Snapshot;
+    private CancellationTokenSource? Pending;
+    private bool Failed;
+
+    protected override Task OnParametersSetAsync() => RefreshAsync();
+
+    private async Task RefreshAsync()
+    {
+        if (LoadedId != ResourceId)
+        {
+            LoadedId = ResourceId;
+            Snapshot = null;
+            Failed = false;
+            CancelPending();
+        }
+
+        if (Pending is not null || string.IsNullOrWhiteSpace(ResourceId)) return;
+        using var request = new CancellationTokenSource();
+        Pending = request;
+        Failed = false;
+        try
+        {
+            var next = await LoadAsync(ResourceId, request.Token);
+            if (Pending == request) Snapshot = next;
+        }
+        catch (Exception)
+        {
+            if (Pending == request) Failed = true;
+        }
+        finally
+        {
+            if (Pending == request) Pending = null;
+        }
+    }
+
+    private void CancelPending()
+    {
+        var request = Pending;
+        Pending = null;
+        request?.Cancel();
+    }
+
+    public void Dispose() => CancelPending();
+}

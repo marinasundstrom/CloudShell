@@ -810,7 +810,7 @@ public sealed class ResourceDiagnosticDisplayTests
         Assert.Equal(ResourceSignalSeverity.Warning, diagnostic.Severity);
         Assert.Equal("Storage volume mounts not fully active", diagnostic.Title);
         Assert.Equal(
-            "1 consumer of volumes owned by this Storage resource reports storage mounts that are not fully active: API: unknown (0/1 active).",
+            "API: unknown (0/1 active)",
             diagnostic.Message);
     }
 

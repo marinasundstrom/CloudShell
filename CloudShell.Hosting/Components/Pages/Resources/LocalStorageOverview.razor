@@ -1,75 +1,60 @@
-@using CloudShell.Hosting.ResourceManager
 @inject IResourceManager ResourceManager
+@inject ICoreShellRouteService ShellRoutes
 
-@if (Storage is null)
-{
-    <EmptyState Title="Storage unavailable"
-                Message="The storage resource may have been removed or is no longer visible." />
-}
-else
-{
-    <section class="blade-section">
-        <h3>Storage</h3>
-        <dl class="detail-list">
-            <dt>Provider</dt>
-            <dd>@GetAttribute(ResourceAttributeNames.StorageProvider, StorageProviderNames.LocalStorage)</dd>
-            <dt>Storage medium</dt>
-            <dd>@GetAttribute(ResourceAttributeNames.StorageMedium, StorageMedia.FileSystem)</dd>
-            <dt>Provider location</dt>
-            <dd>@GetAttribute(ResourceAttributeNames.StorageLocation, "provider default")</dd>
-            <dt>Volumes</dt>
-            <dd>@GetAttribute(ResourceAttributeNames.StorageVolumeCount, "0")</dd>
-            <dt>Runtime status</dt>
-            <dd>@GetAttribute(ResourceAttributeNames.StorageRuntimeStatus, "pending")</dd>
-            <dt>Delete status</dt>
-            <dd>@(HasVolumes ? "blocked while volumes exist" : "not in use")</dd>
-        </dl>
-    </section>
-    @if (Diagnostics.Count > 0)
+<ResourceDataPanel TData="StorageStatus" Title="Storage status" ResourceId="@ResourceId"
+                   LoadAsync="LoadAsync" UnavailableTitle="Storage unavailable" Context="status">
+    <ResourceDetails>
+        <dt>Runtime status</dt>
+        <dd>@status.Attribute(ResourceAttributeNames.StorageRuntimeStatus, "Pending")</dd>
+        <dt>Volumes</dt>
+        <dd>
+            <FluentAnchor Appearance="Appearance.Hypertext"
+                          Href="@ResourceManagerShellLinks.ResourceDetails(ShellRoutes, status.Storage.Id, ResourcePredefinedViewIds.Volumes)">
+                @status.Count @(status.Count == 1 ? "volume" : "volumes")
+            </FluentAnchor>
+        </dd>
+        <dt>Delete status</dt>
+        <dd>@(status.Count > 0 ? "Blocked while volumes exist" : "No known volumes")</dd>
+        <dt>Provider</dt>
+        <dd>@status.Attribute(ResourceAttributeNames.StorageProvider, StorageProviderNames.LocalStorage)</dd>
+        <dt>Storage medium</dt>
+        <dd>@status.Attribute(ResourceAttributeNames.StorageMedium, StorageMedia.FileSystem)</dd>
+        <dt>Provider location</dt>
+        <dd>@status.Attribute(ResourceAttributeNames.StorageLocation, "Provider default")</dd>
+    </ResourceDetails>
+    @if (status.Diagnostics.Count > 0)
     {
-        <section class="blade-section">
-            <h3>Diagnostics</h3>
-            <ResourceDiagnosticList Diagnostics="@Diagnostics" />
-        </section>
+        <h4>Diagnostics</h4>
+        <ResourceDiagnosticList Diagnostics="@status.Diagnostics" />
     }
-}
+</ResourceDataPanel>
 
 @code {
-    [Parameter]
-    public string? ResourceId { get; set; }
+    [Parameter] public string? ResourceId { get; set; }
 
-    private Resource? Storage { get; set; }
-    private IReadOnlyList<ResourceDiagnosticView> Diagnostics { get; set; } = [];
-    private bool HasVolumes =>
-        int.TryParse(GetAttribute(ResourceAttributeNames.StorageVolumeCount, "0"), out var count) &&
-        count > 0;
-
-    protected override async Task OnParametersSetAsync()
+    private async Task<StorageStatus?> LoadAsync(string id, CancellationToken token)
     {
-        Storage = string.IsNullOrWhiteSpace(ResourceId)
-            ? null
-            : await ResourceManager.GetResourceAsync(ResourceId);
-        if (Storage is null)
+        var storage = await ResourceManager.GetResourceAsync(id, token);
+        if (storage is null) return null;
+
+        var children = await ResourceManager.ListResourceChildrenAsync(id, token);
+        var visible = children.Count(child => StorageVolumeInventory.IsOwnedVolume(child, id));
+        storage.ResourceAttributes.TryGetValue(ResourceAttributeNames.StorageVolumeCount, out var value);
+        var count = int.TryParse(value, out var reported) ? Math.Max(visible, reported) : visible;
+        var diagnostics = ResourceDiagnosticDisplay.GetDiagnostics(storage).ToList();
+        if (visible > 0)
         {
-            Diagnostics = [];
-            return;
+            var resources = await ResourceManager.ListResourcesAsync(cancellationToken: token);
+            diagnostics.AddRange(StorageResourceDiagnostics.GetDiagnostics(storage, children, resources));
         }
 
-        var ownedVolumes = await ResourceManager.ListResourceChildrenAsync(Storage.Id);
-        var resources = await ResourceManager.ListResourcesAsync();
-        Diagnostics =
-        [
-            .. ResourceDiagnosticDisplay.GetDiagnostics(Storage),
-            .. StorageResourceDiagnostics.GetDiagnostics(
-                Storage,
-                ownedVolumes,
-                resources)
-        ];
+        return new(storage, count, diagnostics);
     }
 
-    private string GetAttribute(string name, string fallback) =>
-        Storage?.ResourceAttributes.TryGetValue(name, out var value) == true &&
-        !string.IsNullOrWhiteSpace(value)
-            ? value
-            : fallback;
+    private sealed record StorageStatus(Resource Storage, int Count, IReadOnlyList<ResourceDiagnosticView> Diagnostics)
+    {
+        public string Attribute(string name, string fallback) =>
+            Storage.ResourceAttributes.TryGetValue(name, out var value) && !string.IsNullOrWhiteSpace(value)
+                ? value : fallback;
+    }
 }

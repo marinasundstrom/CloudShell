@@ -20,6 +20,7 @@ revealed by conditional options, and retain `Required` for mandatory values.
 | Need | Starting point |
 | --- | --- |
 | Operational panel with heading and commands | `ResourcePanel` with `Title`, optional `Description`, `Actions`, and `ChildContent` |
+| Independently loaded resource data | `ResourceDataPanel<TData>` for read-only snapshots, or `ResourceLoadingIndicator` for a custom loading flow |
 | Responsive resource-view navigation | `ResourceViewNavigation` with `ResourceViewLink` items; one row of links when space permits and a compact view picker on phones or in narrow panes |
 | Glanceable widget counters | `SummaryMetricGrid Inline="true"` with `SummaryMetricCard Compact="true"` |
 | More detailed metrics in a tab | Default `SummaryMetricGrid` with compact metric cards and optional descriptions |
@@ -57,6 +58,39 @@ When a view is already hosted inside a shell panel (such as Configuration), use
 `ResourcePanel Embedded="true"` for its internal sections. This keeps the same
 heading, description, and action layout without nesting another background,
 border, shadow, or padding. Standalone operational panes use the default surface.
+
+Use `ResourceDataPanel` for independently refreshed, read-only sections such
+as volume status and consumers. The loader receives a resource ID and a
+cancellation token. Call the authorized domain manager and return a reference
+type snapshot, or null when the resource is unavailable. Return an empty
+collection for an available resource with no items.
+
+```razor
+@using CloudShell.Abstractions.ResourceManager
+@using CloudShell.Abstractions.ControlPlane
+@using CloudShell.Components
+@inject IResourceManager Resources
+
+<ResourceDataPanel TData="Resource" Title="Identity" ResourceId="@ResourceId"
+                   LoadAsync="Resources.GetResourceAsync" Context="resource">
+    <ResourceDetails>
+        <dt>Name</dt>
+        <dd>@resource.EffectiveDisplayName</dd>
+    </ResourceDetails>
+</ResourceDataPanel>
+
+@code {
+    [Parameter] public string? ResourceId { get; set; }
+}
+```
+
+The panel loads on parameter updates and coalesces overlapping reads for the
+same ID. It cancels pending reads on disposal or a change of ID and ignores
+late completions. A failed read offers Retry without displaying exception
+details. Previously loaded data stays visible on a same-resource failure.
+Use a component key for any additional context that must invalidate the snapshot,
+such as a different Control Plane connection. Keep rendering errors under the
+shell's error boundary and handle authorization for commands separately.
 
 For tables where users need to read one record at a time on phones, use
 `ResourceTable StackOnNarrow="true"` with an `AriaLabel`. Supply a normal

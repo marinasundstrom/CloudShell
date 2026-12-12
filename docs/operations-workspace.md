@@ -516,6 +516,13 @@ the five visible rows at most and keeps the configured limit visible even
 when monitoring is unavailable. A failed refresh offers a local retry and
 keeps the previous inventory only for the same storage resource.
 
+Storage status links to that inventory and uses the larger of the reported
+volume count and visible owned volumes. Volume status separates configured
+limits from usage readings. Its Consumers panel pages five resources at a
+time and shows the workload-wide mount status once per consumer. It uses
+the same lookup as Volumes. A catalog failure leaves volume details available
+and offers Retry within Consumers.
+
 The read-only Environment view uses the same filters for variable name and
 source. It searches names only, shows ten rows per page and resets filters when
 the resource changes. The value column links resolved references to their

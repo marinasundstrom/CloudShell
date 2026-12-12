@@ -196,6 +196,58 @@ public sealed class ApplicationStorageLoadingTests
         }, () => pending.Task);
     }
 
+    [Theory]
+    [InlineData(null, "1 volume")]
+    [InlineData("0", "1 volume")]
+    [InlineData("7", "7 volumes")]
+    public async Task StorageStatusCountsOwnedVolumesAndPreservesHigherProviderTotals(string? reported, string expected)
+    {
+        var attributes = new Dictionary<string, string>();
+        if (reported is not null) attributes[ResourceAttributeNames.StorageVolumeCount] = reported;
+        var storage = App() with { TypeId = "cloudshell.storage", Attributes = attributes };
+        var state = new Capture
+        {
+            Children =
+            [
+                App() with { Id = "disk", TypeId = "cloudshell.volume", ParentResourceId = "app" },
+                App() with { Id = "other", ParentResourceId = "app" }
+            ]
+        };
+        await Render(async (renderer, _) =>
+        {
+            var rendered = await renderer.RenderComponentAsync<LocalStorageOverview>(Parameters());
+            Assert.Contains(expected, rendered.ToHtmlString());
+            Assert.Contains("Blocked while volumes exist", rendered.ToHtmlString());
+        }, () => Task.FromResult<Resource?>(storage), state);
+    }
+
+    [Fact]
+    public async Task FailedConsumerLookupLeavesVolumeStatusAndUsageVisible()
+    {
+        var disk = App() with
+        {
+            TypeId = "cloudshell.volume",
+            Attributes = new Dictionary<string, string> { [ResourceAttributeNames.VolumeMaxSizeBytes] = "1024" }
+        };
+        var state = new Capture
+        {
+            Fail = true,
+            Resources = [disk],
+            Monitoring = _ => Task.FromResult<ResourceMonitoringSnapshot?>(null)
+        };
+        await Render(async (renderer, _) =>
+        {
+            var rendered = await renderer.RenderComponentAsync<VolumeOverview>(Parameters());
+            var html = rendered.ToHtmlString();
+            Assert.Contains("1 KB (1024 bytes)", html);
+            Assert.Contains("Usage unavailable", html);
+            Assert.Contains("Consumers could not be loaded", html);
+            Assert.Contains("Retry", html);
+            Assert.DoesNotContain("private diagnostics", html);
+            Assert.DoesNotContain("No consumers", html);
+        }, () => Task.FromResult<Resource?>(disk), state);
+    }
+
     private static Resource App() => new("app", "App", "Container app", "test", "local", ResourceState.Running,
         [], "1", DateTimeOffset.UtcNow, [], TypeId: "application.container-app");
     private static object? Property(object component, string name) => typeof(ApplicationStorage).GetProperty(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(component);

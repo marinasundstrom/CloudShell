@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Storage and volume status use responsive detail panels and shared consumer data. UI extensions can use ResourceDataPanel for asynchronous reads, cancellation and local retry.
+
 - Storage Volumes now links consumers and mount details in a searchable, responsive inventory with five usage previews per page and local retry.
 
 - Show application-wide mount status once, filter and page storage attachments, and prevent late volume readings from replacing newer usage previews.
