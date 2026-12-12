@@ -5,8 +5,8 @@
 .check-result { margin: .4rem 0; overflow-wrap: anywhere; color: var(--cloudshell-text-muted); }
 .scope-observations { list-style: none; padding: 0; margin: .75rem 0 0; }
 .scope-observations li { padding: .7rem 0; border-top: 1px solid var(--cloudshell-divider); overflow-wrap: anywhere; }
-.scope-observations span { color: var(--cloudshell-text-muted); font-size: .8rem; }
-.scope-observations p { margin: .3rem 0 0; }
+.check-counts, .scope-observations small { color: var(--cloudshell-text-muted); font-size: .8rem; }
+.scope-observations p { margin: .3rem 0 0; font-size: .85rem; }
 
 .check-summary { display: grid; width: 100%; gap: .3rem; text-align: left; min-width: 0; }
 .check-result { display: block; font-weight: normal; font-size: .85rem; }

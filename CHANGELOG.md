@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Summarize health check observations by status and show failures first in searchable, paged lists across both Health views.
+
 - Page the Health workspace, collapse healthy resources in larger results, highlight matching checks and wrap long resource names.
 
 - Link dashboard health counts to filtered Health results and show failing check names or totals in Status and Needs attention.

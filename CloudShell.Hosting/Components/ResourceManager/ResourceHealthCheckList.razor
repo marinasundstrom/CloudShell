@@ -13,6 +13,10 @@
                                 <strong><HighlightedText Text="@check.Name" Search="@Search" /></strong>
                                 <HealthPill Status="result?.Status" Label="@StatusLabel(result?.Status)" />
                             </span>
+                            @if (result?.ScopeObservations.Count > 1)
+                            {
+                                <span class="check-counts">@ObservationCounts(result.ScopeObservations)</span>
+                            }
                             <span class="check-result">@(result?.Detail ?? L["No result yet"].Value)</span>
                         </span>
                     </HeadingTemplate>
@@ -41,19 +45,34 @@
                     </ResourceDetails>
                     @if (result?.ScopeObservations.Count > 0)
                     {
-                        <ul class="scope-observations" aria-label="@L["Scope observations"]">
-                            @foreach (var observation in result.ScopeObservations)
-                            {
-                                <li>
-                                    <div class="check-heading">
-                                        <strong>@(observation.DisplayName ?? observation.ScopeId)</strong>
-                                        <HealthPill Status="observation.Status" Label="@StatusLabel(observation.Status)" />
-                                    </div>
-                                    <span>@observation.ScopeKind</span>
-                                    <p>@observation.Detail</p>
-                                </li>
-                            }
-                        </ul>
+                        var observations = result.ScopeObservations.OrderBy(item => Rank(item.Status))
+                            .ThenBy(DisplayName, StringComparer.OrdinalIgnoreCase)
+                            .ThenBy(item => item.ScopeId, StringComparer.OrdinalIgnoreCase).ToArray();
+                        <ResourceInventory TItem="ResourceHealthScopeObservation" Embedded="true" Items="observations"
+                                           Title="@L["Scope observations"].Value" SearchText="ObservationText"
+                                           FilterValue="@(item => StatusLabel(item.Status))"
+                                           SearchLabel="@L["Search observations"].Value" FilterLabel="@L["Observation status"].Value"
+                                           AllLabel="@L["All statuses"].Value" NoMatchLabel="@L["No matching observations"].Value"
+                                           PreviousLabel="@L["Previous observations"].Value" NextLabel="@L["Next observations"].Value"
+                                           ClearLabel="@L["Clear filters"].Value" Context="page">
+                            <ul class="scope-observations" aria-label="@L["Scope observations"]">
+                                @foreach (var observation in page)
+                                {
+                                    <li>
+                                        <div class="check-heading">
+                                            <strong>@DisplayName(observation)</strong>
+                                            <HealthPill Status="observation.Status" Label="@StatusLabel(observation.Status)" />
+                                        </div>
+                                        <small>@observation.ScopeKind</small>
+                                        @if (DisplayName(observation) != observation.ScopeId)
+                                        {
+                                            <small> · @observation.ScopeId</small>
+                                        }
+                                        <p>@observation.Detail</p>
+                                    </li>
+                                }
+                            </ul>
+                        </ResourceInventory>
                     }
                     </ChildContent>
                 </FluentAccordionItem>
@@ -75,6 +94,16 @@
         Results.FirstOrDefault(result => result.Check == check) ??
         Results.FirstOrDefault(result => result.Check.Type == check.Type &&
             string.Equals(result.Check.Name, check.Name, StringComparison.OrdinalIgnoreCase));
+
+    private static string DisplayName(ResourceHealthScopeObservation item) =>
+        string.IsNullOrWhiteSpace(item.DisplayName) ? item.ScopeId : item.DisplayName;
+
+    private static string ObservationText(ResourceHealthScopeObservation item) =>
+        $"{item.DisplayName} {item.ScopeId} {item.ScopeKind} {item.Detail}";
+
+    private string ObservationCounts(IReadOnlyList<ResourceHealthScopeObservation> items) =>
+        string.Join(" · ", items.GroupBy(item => item.Status).OrderBy(group => Rank(group.Key))
+            .Select(group => L["{0} {1}", group.Count(), StatusLabel(group.Key)].Value));
 
     private static int Rank(ResourceHealthStatus? status) => status switch
     {

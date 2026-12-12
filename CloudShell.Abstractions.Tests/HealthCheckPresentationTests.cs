@@ -12,6 +12,35 @@ namespace CloudShell.Abstractions.Tests;
 public sealed class HealthCheckPresentationTests
 {
     [Fact]
+    public async Task ScopeObservationsPrioritizeFailuresAndCountAllPages()
+    {
+        var check = new ResourceHealthCheck("/ready", Name: "Readiness");
+        var observations = Enumerable.Range(1, 12).Select(index => new ResourceHealthScopeObservation(
+            $"replica-{index:00}", "runtime", index switch
+            {
+                12 => ResourceHealthStatus.Unhealthy,
+                11 => ResourceHealthStatus.Unknown,
+                _ => ResourceHealthStatus.Healthy
+            }, $"Observation {index:00}", DisplayName: $"Worker {index:00}",
+            Attributes: new Dictionary<string, string> { ["provider"] = "private metadata" })).ToArray();
+        var html = await Render([check], [new(check, ResourceHealthStatus.Unhealthy, "Check failed", null,
+            Observations: observations)]);
+        Assert.Contains("1 Unhealthy", html);
+        Assert.Contains("1 Unknown", html);
+        Assert.Contains("10 Healthy", html);
+        Assert.Contains("Search observations", html);
+        Assert.Contains("Next observations", html);
+        Assert.Contains("replica-12", html);
+        Assert.Contains("Worker 12", html);
+        Assert.Contains("Observation 11", html);
+        Assert.Contains("Observation 01", html);
+        Assert.True(html.IndexOf("Observation 12", StringComparison.Ordinal) < html.IndexOf("Observation 11", StringComparison.Ordinal));
+        Assert.True(html.IndexOf("Observation 11", StringComparison.Ordinal) < html.IndexOf("Observation 01", StringComparison.Ordinal));
+        Assert.DoesNotContain("Observation 04", html);
+        Assert.DoesNotContain("private metadata", html);
+    }
+
+    [Fact]
     public async Task FailingChecksAppearBeforeHealthyChecksWithDetailsAvailable()
     {
         var healthy = new ResourceHealthCheck("/live", Name: "A healthy check");

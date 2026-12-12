@@ -360,6 +360,14 @@ pending results start expanded. The disclosure button toggles checks and
 history independently per resource. Changing filters resets paging and
 disclosure choices. The resource name links to the resource Health pane.
 
+When a probe reports multiple scope observations, both Health views show
+counts by observed status in the check heading. Opening the check lists
+unhealthy scopes first, then unknown and healthy scopes. The scope display
+name, ID, kind and detail are searchable across all observations for that
+check. Lists over five observations use the shared `ResourceInventory`
+paging and filtering controls. Observation attributes are excluded from
+display and search. The provider's overall result remains authoritative.
+
 Both Health views use `ResourceHealthHistory` for
 recent polling history. Opening the accordion requests up to 20 snapshots
 from `IResourceHealthManager`. Only open histories refresh after a successful
