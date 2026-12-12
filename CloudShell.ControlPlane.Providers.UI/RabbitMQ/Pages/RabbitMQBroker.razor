@@ -1,193 +1,144 @@
 @using System.Globalization
+@using CloudShell.Hosting.Components.Layout
 @inject IResourceManager ResourceManager
 
-@if (Broker is null)
-{
-    <EmptyState Title="RabbitMQ broker is unavailable"
-                Message="The resource may have been removed or is no longer visible." />
-}
-else if (!BuiltInProviderResourceUiTypes.IsRabbitMQ(Broker.EffectiveTypeId))
-{
-    <EmptyState Title="Broker details are not supported"
-                Message="This resource type does not expose RabbitMQ broker details." />
-}
-else
-{
-    <ResourcePanel Title="Broker" Description="RabbitMQ broker service managed by CloudShell.">
-        <Actions>
-            @if (!string.IsNullOrWhiteSpace(ManagementAddress) && EndpointLink.CanLink(ManagementAddress))
-            {
-                <FluentAnchor Appearance="Appearance.Neutral"
-                              IconStart="@(new Icons.Regular.Size20.Globe())"
-                              Href="@ManagementAddress"
-                              target="_blank"
-                              rel="noopener noreferrer">
-                    Open management UI
-                </FluentAnchor>
-            }
-        </Actions>
-        <ChildContent>
-            <ResourceDetails>
-                <dt>State</dt>
-                <dd>@FormatState(Broker.State)</dd>
-                <dt>Version</dt>
-                <dd>@GetVersion()</dd>
-                <dt>AMQP endpoint</dt>
-                <dd>@FormatEndpoint("amqp")</dd>
-                <dt>Management endpoint</dt>
-                <dd>
-                    <EndpointLink Address="@ManagementAddress"
-                                  Text="@FormatEndpoint("management")"
-                                  EmptyText="Not mapped" />
-                </dd>
-            </ResourceDetails>
-        </ChildContent>
-    </ResourcePanel>
-
-    <ResourcePanel Title="Endpoint contracts" Description="@GetEndpointSummary()">
-        @if (EndpointRows.Count == 0)
+<ResourceDataPanel TData="BrokerSnapshot" ResourceId="@ResourceId" Title="Broker" LoadAsync="LoadAsync"
+                   UnavailableTitle="RabbitMQ broker is unavailable" Context="snapshot">
+    <Actions>
+        @if (snapshot.Supported && EndpointLink.CanLink(snapshot.ManagementAddress))
         {
-            <EmptyState Title="No endpoints"
-                        Message="This broker has no endpoint contracts configured." />
+            <FluentAnchor Appearance="Appearance.Neutral" IconStart="@(new Icons.Regular.Size20.Globe())"
+                          Href="@snapshot.ManagementAddress" Target="_blank" Rel="noopener noreferrer">
+                Open management UI
+            </FluentAnchor>
+        }
+    </Actions>
+    <ChildContent>
+        @if (!snapshot.Supported)
+        {
+            <EmptyState Title="Broker details are not supported"
+                        Message="This resource type does not expose RabbitMQ broker details." />
         }
         else
         {
-            <ResourceTable StackOnNarrow="true" AriaLabel="RabbitMQ broker endpoints">
-                <thead>
-                    <tr>
-                        <th scope="col">Name</th>
-                        <th scope="col">Protocol</th>
-                        <th scope="col">Target port</th>
-                        <th scope="col">Exposure</th>
-                        <th scope="col">Resolved address</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var endpoint in EndpointRows)
-                    {
-                        <tr>
-                            <ResourceTableCell Label="Name">@endpoint.Name</ResourceTableCell>
-                            <ResourceTableCell Label="Protocol">@FormatProtocol(endpoint.Protocol)</ResourceTableCell>
-                            <ResourceTableCell Label="Target port">@endpoint.TargetPort</ResourceTableCell>
-                            <ResourceTableCell Label="Exposure">@endpoint.Exposure</ResourceTableCell>
-                            <ResourceTableCell Label="Resolved address">
-                                <EndpointLink Address="@endpoint.Address"
-                                              EmptyText="Not mapped" />
-                            </ResourceTableCell>
-                        </tr>
-                    }
-                </tbody>
-            </ResourceTable>
-        }
-    </ResourcePanel>
+            <ResourceDetails>
+                <dt>State</dt>
+                <dd>@FormatState(snapshot.Broker.State)</dd>
+                <dt>Version</dt>
+                <dd>@GetVersion(snapshot.Broker)</dd>
+                <dt>AMQP endpoint</dt>
+                <dd>@EndpointSummary(snapshot, snapshot.Amqp)</dd>
+                <dt>Management endpoint</dt>
+                <dd>@EndpointSummary(snapshot, snapshot.Management)</dd>
+            </ResourceDetails>
 
-    <ResourcePanel Title="CloudShell management" Description="Lifecycle, endpoints, storage attachment, and access reconciliation.">
-        <ResourceDetails>
-            <dt>Broker-native management</dt>
-            <dd>@GetManagementUiStatus()</dd>
-            <dt>Access reconciliation</dt>
-            <dd>@GetReconcileAccessStatus()</dd>
-            <dt>Credentials</dt>
-            <dd>Broker administrator credentials are hidden. Use CloudShell grants and reconcile access to create broker-native users and virtual-host permissions.</dd>
-        </ResourceDetails>
-    </ResourcePanel>
-}
+            <ResourceInventoryTable TItem="ResourceEndpoint" Embedded="true" Title="Endpoint contracts"
+                                    Items="@snapshot.Endpoints" FilterValue="endpoint => FormatProtocol(endpoint.Protocol)"
+                                    SearchText="snapshot.SearchText" SearchLabel="Search endpoints"
+                                    FilterLabel="Protocol" AllLabel="All protocols" EmptyLabel="No endpoints configured"
+                                    NoMatchLabel="No matching endpoints" PreviousLabel="Previous endpoints" NextLabel="Next endpoints">
+                <Columns>
+                    <th scope="col">Name</th>
+                    <th scope="col">Protocol</th>
+                    <th scope="col">Target port</th>
+                    <th scope="col">Exposure</th>
+                    <th scope="col" class="text-cell">Resolved addresses</th>
+                </Columns>
+                <Cells Context="endpoint">
+                    <ResourceTableCell Label="Name"><strong>@endpoint.Name</strong></ResourceTableCell>
+                    <ResourceTableCell Label="Protocol">@FormatProtocol(endpoint.Protocol)</ResourceTableCell>
+                    <ResourceTableCell Label="Target port">@(endpoint.TargetPort?.ToString(CultureInfo.InvariantCulture) ?? "Not configured")</ResourceTableCell>
+                    <ResourceTableCell Label="Exposure">@FormatExposure(endpoint.Exposure)</ResourceTableCell>
+                    <ResourceTableCell Label="Resolved addresses" class="text-cell">
+                        @foreach (var address in snapshot.Addresses(endpoint).DefaultIfEmpty())
+                        {
+                            @if (string.IsNullOrWhiteSpace(address))
+                            {
+                                <span>Not mapped</span>
+                            }
+                            else
+                            {
+                                <ShellEndpointAddress Address="@address" />
+                            }
+                        }
+                    </ResourceTableCell>
+                </Cells>
+            </ResourceInventoryTable>
+
+            <ResourceDetailsDisclosure Title="CloudShell management">
+                <dt>Broker-native management</dt>
+                <dd>@(EndpointLink.CanLink(snapshot.ManagementAddress) ? "Open the management UI from the management endpoint." : "No management UI link is available.")</dd>
+                <dt>Access reconciliation</dt>
+                <dd>@(snapshot.Broker.HasAction(RabbitMQResourceTypeProvider.Operations.ReconcileAccess.ToString())
+                    ? "Reconcile access is available as a resource operation."
+                    : "Reconcile access is not available for this broker.")</dd>
+                <dt>Credentials</dt>
+                <dd>Broker administrator credentials are hidden. Use CloudShell grants and reconcile access to create broker-native users and virtual-host permissions.</dd>
+            </ResourceDetailsDisclosure>
+        }
+    </ChildContent>
+</ResourceDataPanel>
 
 @code {
-    [Parameter]
-    public string? ResourceId { get; set; }
+    [Parameter] public string? ResourceId { get; set; }
 
-    private Resource? Broker { get; set; }
-    private IReadOnlyList<BrokerEndpointRow> EndpointRows { get; set; } = [];
+    private async Task<BrokerSnapshot?> LoadAsync(string id, CancellationToken token) =>
+        await ResourceManager.GetResourceAsync(id, token) is { } broker ? new BrokerSnapshot(broker) : null;
 
-    private string? ManagementAddress =>
-        Broker?.GetResolvedEndpointAddress("management");
-
-    protected override async Task OnParametersSetAsync()
+    private sealed class BrokerSnapshot
     {
-        Broker = string.IsNullOrWhiteSpace(ResourceId)
-            ? null
-            : await ResourceManager.GetResourceAsync(ResourceId);
-        EndpointRows = Broker is null
-            ? []
-            : Broker.Endpoints
-                .OrderBy(GetEndpointOrder)
-                .ThenBy(endpoint => endpoint.Name, StringComparer.OrdinalIgnoreCase)
-                .Select(endpoint => new BrokerEndpointRow(
-                    endpoint.Name,
-                    endpoint.Protocol,
-                    endpoint.TargetPort?.ToString(CultureInfo.InvariantCulture) ?? "Not configured",
-                    FormatExposure(endpoint.Exposure),
-                    Broker.GetResolvedEndpointAddress(endpoint)))
-                .ToArray();
-    }
+        public Resource Broker { get; }
+        public bool Supported => BuiltInProviderResourceUiTypes.IsRabbitMQ(Broker.EffectiveTypeId);
+        public ResourceEndpoint[] Endpoints { get; }
+        public ResourceEndpoint? Amqp { get; }
+        public ResourceEndpoint? Management { get; }
+        public string? ManagementAddress => Management is null ? null : Broker.GetResolvedEndpointAddress(Management);
 
-    private string GetEndpointSummary()
-    {
-        var count = EndpointRows.Count.ToString(CultureInfo.InvariantCulture);
-        return EndpointRows.Count switch
+        public BrokerSnapshot(Resource broker)
         {
-            0 => "No broker endpoints are configured.",
-            1 => "1 broker endpoint is configured.",
-            _ => $"{count} broker endpoints are configured."
-        };
+            Broker = broker;
+            var ordered = broker.Endpoints.OrderBy(endpoint => endpoint.Name, StringComparer.OrdinalIgnoreCase).ToArray();
+            Amqp = ordered.FirstOrDefault(e => e.Name.Equals("amqp", StringComparison.OrdinalIgnoreCase))
+                ?? ordered.FirstOrDefault(e => FormatProtocol(e.Protocol) is "AMQP" or "AMQPS");
+            Management = ordered.FirstOrDefault(e => e.Name.Equals("management", StringComparison.OrdinalIgnoreCase));
+            Endpoints = ordered.OrderByDescending(e => e == Amqp).ThenByDescending(e => e == Management).ToArray();
+        }
+
+        public IEnumerable<string> Addresses(ResourceEndpoint endpoint) =>
+            Broker.ResourceEndpointNetworkMappings.Where(mapping => mapping.MatchesEndpoint(endpoint.Name))
+                .Select(mapping => mapping.Address).Distinct(StringComparer.Ordinal);
+
+        public string SearchText(ResourceEndpoint endpoint) =>
+            $"{endpoint.Name} {endpoint.Protocol} {endpoint.TargetPort} {endpoint.Exposure} {string.Join(" ", Addresses(endpoint))}";
     }
 
-    private string GetVersion()
+    private RenderFragment EndpointSummary(BrokerSnapshot snapshot, ResourceEndpoint? endpoint) => @<text>
+        @if (endpoint is null)
+        {
+            <span>Not configured</span>
+        }
+        else if (snapshot.Broker.GetResolvedEndpointAddress(endpoint) is { Length: > 0 } address)
+        {
+            <ShellEndpointAddress Address="@address" />
+        }
+        else
+        {
+            <span>Not mapped</span>
+        }
+    </text>;
+
+    private static string GetVersion(Resource broker)
     {
-        if (Broker?.ResourceAttributes.TryGetValue(
+        if (broker.ResourceAttributes.TryGetValue(
                 RabbitMQResourceTypeProvider.Attributes.Version.ToString(),
-                out var version) == true &&
+                out var version) &&
             !string.IsNullOrWhiteSpace(version))
         {
             return version;
         }
 
-        return Broker?.Version ?? "Not reported";
+        return broker.Version ?? "Not reported";
     }
-
-    private string FormatEndpoint(string endpointName)
-    {
-        if (Broker is null)
-        {
-            return "Not mapped";
-        }
-
-        var endpoint = Broker.Endpoints.FirstOrDefault(endpoint =>
-            string.Equals(endpoint.Name, endpointName, StringComparison.OrdinalIgnoreCase));
-        if (endpoint is null)
-        {
-            return "Not configured";
-        }
-
-        var address = Broker.GetResolvedEndpointAddress(endpoint);
-        if (!string.IsNullOrWhiteSpace(address))
-        {
-            return address;
-        }
-
-        return endpoint.TargetPort is { } targetPort
-            ? $"{FormatProtocol(endpoint.Protocol)}:{targetPort.ToString(CultureInfo.InvariantCulture)}"
-            : FormatProtocol(endpoint.Protocol);
-    }
-
-    private string GetManagementUiStatus() =>
-        string.IsNullOrWhiteSpace(ManagementAddress)
-            ? "No management endpoint is currently mapped."
-            : "RabbitMQ management UI is available from the management endpoint.";
-
-    private string GetReconcileAccessStatus() =>
-        Broker?.HasAction(RabbitMQResourceTypeProvider.Operations.ReconcileAccess.ToString()) == true
-            ? "Reconcile access is available as a resource operation."
-            : "Reconcile access is not available for this broker.";
-
-    private static int GetEndpointOrder(ResourceEndpoint endpoint) =>
-        endpoint.Name.ToLowerInvariant() switch
-        {
-            "amqp" => 0,
-            "management" => 1,
-            _ => 10
-        };
 
     private static string FormatState(ResourceState? state) =>
         state switch
@@ -206,10 +157,7 @@ else
     private static string FormatProtocol(string protocol) =>
         protocol.Trim().ToLowerInvariant() switch
         {
-            "amqp" => "AMQP",
-            "http" => "HTTP",
-            "https" => "HTTPS",
-            { Length: > 0 } => "Custom",
+            { Length: > 0 } name => name.ToUpperInvariant(),
             _ => "Not configured"
         };
 
@@ -222,11 +170,4 @@ else
             ResourceExposureScope.Public => "Public",
             _ => "Unknown"
         };
-
-    private sealed record BrokerEndpointRow(
-        string Name,
-        string Protocol,
-        string TargetPort,
-        string Exposure,
-        string? Address);
 }

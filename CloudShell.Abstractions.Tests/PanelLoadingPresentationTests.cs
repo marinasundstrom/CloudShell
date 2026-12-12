@@ -4,6 +4,7 @@ using CloudShell.Abstractions.ControlPlane;
 using CloudShell.Abstractions.Logs;
 using CloudShell.Abstractions.ResourceManager;
 using CloudShell.Components;
+using CloudShell.ControlPlane.Providers.UI.RabbitMQ.Pages;
 using CloudShell.Hosting.Components.Pages.Logs;
 using CloudShell.Hosting.Components.Layout;
 using CloudShell.Hosting.Components.Operations;
@@ -21,6 +22,38 @@ namespace CloudShell.Abstractions.Tests;
 
 public sealed class PanelLoadingPresentationTests
 {
+    [Fact]
+    public async Task BrokerResolvesCustomAmqpNamesAndShowsAllMappedAddresses()
+    {
+        var pending = new TaskCompletionSource<Resource?>();
+        await Render(async renderer =>
+        {
+            var rendered = renderer.BeginRenderingComponent<RabbitMQBroker>(
+                ParameterView.FromDictionary(new Dictionary<string, object?> { ["ResourceId"] = "broker" }));
+            Assert.Contains("Loading Broker", rendered.ToHtmlString());
+            Assert.DoesNotContain("unavailable", rendered.ToHtmlString());
+            pending.SetResult(new Resource("broker", "Broker", "Broker", "test", "local", ResourceState.Running,
+                [new ResourceEndpoint("default", "amqps"), new ResourceEndpoint("management", "https")],
+                "1", DateTimeOffset.UtcNow, [], TypeId: "application.rabbitmq",
+                EndpointNetworkMappings:
+                [
+                    ResourceEndpointNetworkMapping.ForEndpoint("broker", "default", "amqps://internal.test", ResourceExposureScope.Private),
+                    ResourceEndpointNetworkMapping.ForEndpoint("broker", "default", "amqps://external.test", ResourceExposureScope.Public),
+                    ResourceEndpointNetworkMapping.ForEndpoint("broker", "management", "https://admin.test", ResourceExposureScope.Local)
+                ]));
+            await rendered.QuiescenceTask;
+            var html = rendered.ToHtmlString();
+            Assert.Equal(2, html.Split("Copy endpoint amqps://internal.test").Length - 1);
+            Assert.Contains("Copy endpoint amqps://external.test", html);
+            Assert.DoesNotContain("href=\"amqps:", html);
+            Assert.Contains("href=\"https://admin.test\"", html);
+            Assert.Contains("Open management UI", html);
+            Assert.Contains("AMQPS", html);
+            var rows = html[html.IndexOf("<tbody", StringComparison.Ordinal)..];
+            Assert.True(rows.IndexOf("default", StringComparison.Ordinal) < rows.IndexOf("management", StringComparison.Ordinal));
+        }, services => services.AddSingleton(Proxy<IResourceManager>(() => pending.Task)));
+    }
+
     [Theory]
     [InlineData("all", false)]
     [InlineData("Stopped", true)]

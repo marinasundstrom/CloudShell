@@ -240,6 +240,15 @@ widget uses the existing `IRabbitMQBrokerDashboardProvider`; split UI hosts
 need a working provider adapter, just as the detailed RabbitMQ pane does. An
 unconfigured provider displays unavailable data rather than fabricated values.
 
+The RabbitMQ Broker pane reads endpoint contracts and mappings from the
+resource snapshot. The AMQP summary prefers the endpoint named `amqp`, then
+the first AMQP or AMQPS endpoint by name. Management uses the endpoint named
+`management`. Both appear first in the inventory, which lists all distinct
+mapped addresses per contract. Addresses can be copied and HTTP(S) links open
+in a new tab. Above five endpoints, search by name, protocol, port, exposure
+or address and filter by protocol when several are available. Expand
+**CloudShell management** for access reconciliation and credential guidance.
+
 The generic relationship widget shows declared dependencies, parentage, and
 ownership, filtered to visible authorized resources. It refreshes lifecycle
 state with inventory, preserves positions on status-only updates, and uses
