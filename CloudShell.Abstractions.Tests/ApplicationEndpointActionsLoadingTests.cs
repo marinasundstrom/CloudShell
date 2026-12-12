@@ -76,6 +76,32 @@ public sealed class ApplicationEndpointActionsLoadingTests
         }, new() { Schema = () => ++calls == 1 ? pending.Task : Task.FromResult<ResourceDefinitionSchemaCatalogSnapshot>(new([], [], [])) });
     }
 
+    [Fact]
+    public async Task SelectedEndpointDrivesDnsBalancerAndTunnelLinksAcrossRefresh()
+    {
+        var app = new Resource("api", "API", "Container app", "test", "local", ResourceState.Running,
+            [new("sql", "tcp", TargetPort: 1433), new("web", "http", TargetPort: 8080)],
+            "1", DateTimeOffset.UtcNow, [], TypeId: "application.container-app");
+        ParameterView Show(Resource resource) => ParameterView.FromDictionary(
+            new Dictionary<string, object?> { ["Resource"] = resource });
+        await Render(async (renderer, state) =>
+        {
+            var rendered = await renderer.RenderComponentAsync<CapturedActions>(Show(app));
+            Assert.Contains("Configure dev tunnel", rendered.ToHtmlString());
+            Assert.Equal(3, rendered.ToHtmlString().Split("targetEndpointName=web").Length - 1);
+            state.Component!.Choose("sql");
+            await state.Component.SetParametersAsync(Show(app));
+            var html = rendered.ToHtmlString();
+            Assert.Equal(2, html.Split("targetEndpointName=sql").Length - 1);
+            Assert.Contains("routeKind=tcp", html);
+            Assert.DoesNotContain("Configure dev tunnel", html);
+            await state.Component.SetParametersAsync(Show(app with { Endpoints = [app.Endpoints[1]] }));
+            Assert.DoesNotContain("targetEndpointName=sql", rendered.ToHtmlString());
+            Assert.Contains("Configure dev tunnel", rendered.ToHtmlString());
+        }, new() { Schema = () => Task.FromResult(new ResourceDefinitionSchemaCatalogSnapshot(
+            [new CloudShell.ControlPlane.Providers.DevTunnelResourceTypeProvider().TypeDefinition], [], [])) });
+    }
+
     private static ParameterView Parameters(string id) => ParameterView.FromDictionary(new Dictionary<string, object?>
     {
         ["Resource"] = new Resource(id, id, "Container app", "test", "local", ResourceState.Running,
@@ -107,6 +133,8 @@ public sealed class ApplicationEndpointActionsLoadingTests
     }
     public sealed class CapturedActions : ApplicationEndpointActions
     {
+        public void Choose(string name) =>
+            typeof(ApplicationEndpointActions).GetProperty("SelectedName", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(this, name);
         [Inject] public State State { get; set; } = null!;
         protected override void OnInitialized() { base.OnInitialized(); State.Component = this; }
     }

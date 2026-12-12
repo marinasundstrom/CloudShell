@@ -1,0 +1,89 @@
+@typeparam TItem
+
+@{
+    var matches = Matches();
+    var start = Math.Min(Page, Math.Max(0, matches.Count - 1) / PageSize) * PageSize;
+}
+<ResourcePanel Embedded="@Embedded" Title="@Title" Description="@(HasFilters ? $"{matches.Count} / {Items.Count}" : null)">
+    <Actions>
+        @if (Items.Count > PageSize || HasFilters)
+        {
+            <ResourceInventoryFilters @bind-Search="Search" @bind-Filter="Filter"
+                                      SearchLabel="@SearchLabel" Placeholder="@SearchLabel"
+                                      FilterLabel="@FilterLabel" AllLabel="@AllLabel"
+                                      Options="@Items.Select(FilterValue)" />
+        }
+        @if (matches.Count > PageSize)
+        {
+            <ResourcePager Start="start" Count="matches.Count" PageSize="PageSize"
+                           PreviousLabel="@PreviousLabel" NextLabel="@NextLabel"
+                           OnMove="@(direction => Page = start / PageSize + direction)" />
+        }
+    </Actions>
+    <ChildContent>
+        @if (matches.Count > 0)
+        {
+            <ResourceTable StackOnNarrow="true" AriaLabel="@Title">
+                @ColumnWidths
+                <thead><tr>@Columns</tr></thead>
+                <tbody>
+                    @foreach (var item in matches.Skip(start).Take(PageSize))
+                    {
+                        <tr>@Cells(item)</tr>
+                    }
+                </tbody>
+            </ResourceTable>
+        }
+        else if (HasFilters)
+        {
+            <EmptyState Title="@NoMatchLabel" Compact="true">
+                <FluentButton OnClick="Clear">@ClearLabel</FluentButton>
+            </EmptyState>
+        }
+        else
+        {
+            <EmptyState Title="@EmptyLabel" Compact="true" />
+        }
+    </ChildContent>
+</ResourcePanel>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<TItem> Items { get; set; } = [];
+    [Parameter, EditorRequired] public Func<TItem, string> SearchText { get; set; } = default!;
+    [Parameter, EditorRequired] public Func<TItem, string> FilterValue { get; set; } = default!;
+    [Parameter, EditorRequired] public RenderFragment Columns { get; set; } = default!;
+    [Parameter, EditorRequired] public RenderFragment<TItem> Cells { get; set; } = default!;
+    [Parameter] public RenderFragment? ColumnWidths { get; set; }
+    [Parameter] public bool Embedded { get; set; }
+    [Parameter] public int PageSize { get; set; } = 5;
+    [Parameter] public string SearchLabel { get; set; } = "Search";
+    [Parameter] public string FilterLabel { get; set; } = "Filter";
+    [Parameter] public string AllLabel { get; set; } = "All";
+    [Parameter] public string EmptyLabel { get; set; } = "No items";
+    [Parameter] public string NoMatchLabel { get; set; } = "No matching items";
+    [Parameter] public string ClearLabel { get; set; } = "Clear filters";
+    [Parameter] public string PreviousLabel { get; set; } = "Previous page";
+    [Parameter] public string NextLabel { get; set; } = "Next page";
+
+    private int Page;
+    private string Search { get; set { if (field != value) { field = value; Page = 0; } } } = "";
+    private string Filter { get; set { if (field != value) { field = value; Page = 0; } } } = "all";
+    private bool HasFilters => !string.IsNullOrWhiteSpace(Search) || Filter != "all";
+
+    protected override void OnParametersSet() => ArgumentOutOfRangeException.ThrowIfNegativeOrZero(PageSize);
+
+    private void Clear()
+    {
+        Search = "";
+        Filter = "all";
+    }
+
+    private IReadOnlyList<TItem> Matches()
+    {
+        if (!HasFilters) return Items;
+        var query = Search.Trim();
+        return Items.Where(item => (Filter == "all" || FilterValue(item) == Filter) &&
+            SearchText(item).Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
+    }
+}

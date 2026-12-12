@@ -28,6 +28,7 @@ revealed by conditional options, and retain `Required` for mandatory values.
 | Graph navigation | `GraphControls` with zoom-in, zoom-out, and reset callbacks |
 | Read-only property labels and values | `ResourceDetails` with semantic `dt`/`dd` pairs; long values wrap within the panel; narrow containers stack each label above its value |
 | Secondary metadata | `ResourceDetailsDisclosure` with a localized `Title` and the same `dt`/`dd` pairs as `ResourceDetails`. A native disclosure starts collapsed and supports keyboard and touch input. |
+| Searchable, paged inventory | `ResourceInventoryTable<TItem>` with `Items`, `SearchText`, `FilterValue`, `Columns` and `Cells` |
 | Resource inventory inside a panel | `ResourceTable` and `ResourceTableIdentity`; keep links and commands as Fluent controls |
 | No data or unavailable data | `EmptyState` with a specific title and explanation; do not substitute zero for missing values |
 | Short operational forms | `InlineFormRow` with `Fields` and `Actions` fragments. Wrap each labeled Fluent input in a div. The row stacks the fields and actions when its container is narrow. |
@@ -91,6 +92,15 @@ details. Previously loaded data stays visible on a same-resource failure.
 Use a component key for any additional context that must invalidate the snapshot,
 such as a different Control Plane connection. Keep rendering errors under the
 shell's error boundary and handle authorization for commands separately.
+
+Use `ResourceInventoryTable` for a collection already loaded by the view.
+Supply a text projection for search and one category per item for the filter.
+Use `ResourceTableCell` in the `Cells` fragment and supply the matching column
+headings in `Columns`. The table shows filters when the collection exceeds
+`PageSize` (five by default) and keeps active filters available as data changes.
+Use distinct search, filter and pager labels when a pane contains multiple
+tables. Key the enclosing view by resource ID to reset state on navigation.
+See `GeneratedResourceEndpoints` for two independent embedded inventories.
 
 For tables where users need to read one record at a time on phones, use
 `ResourceTable StackOnNarrow="true"` with an `AriaLabel`. Supply a normal

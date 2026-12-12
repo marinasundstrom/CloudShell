@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Endpoint configuration now separates mapped addresses from declared endpoints, filters both with ResourceInventoryTable and uses one selected target for application exposure actions.
+
 - DNS zone and Configuration views share a responsive, searchable mapping inventory with status filters, linked resources and mapped addresses.
 
 - Storage and volume status use responsive detail panels and shared consumer data. UI extensions can use ResourceDataPanel for asynchronous reads, cancellation and local retry.

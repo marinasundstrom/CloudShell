@@ -176,6 +176,22 @@ while the dashboard and configuration wrap them. Copy uses the complete
 address and confirms on that row. If clipboard access fails, the row reveals
 the full address for manual copying.
 
+Configuration → Endpoints shows mapped addresses first, including the target
+endpoint, exposure, topology and provider. A separate inventory lists all
+declared endpoints, including those without an address. Each inventory has
+independent search, exposure filtering and paging above five rows. Network
+exposure and load-balancer routes use the same network read. The panel retains
+its last successful snapshot on refresh failure and offers a local retry.
+Networking diagnostics appear here. Overview retains all resource diagnostics.
+
+For applications with several endpoints, choose a target under Application
+exposure. DNS, load-balancer and eligible development tunnel links all use
+that selection. It defaults to the first HTTP endpoint, falling back to the
+first endpoint. Refresh keeps the selected name while it still exists.
+Changing resources resets it. TCP targets request a TCP load-balancer route.
+Development tunnel setup appears for eligible, unmapped HTTP or HTTPS targets
+when the provider is available. These links open setup without applying changes.
+
 Recent traces uses the same grouping and newest-first ordering as the Traces
 pane. It shows up to eight distinct requests from the latest 200 spans in
 scope. Each row gives the operation, start time, visible span count and elapsed

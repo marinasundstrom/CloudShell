@@ -207,6 +207,51 @@ public sealed class ResourceDnsLoadingTests
         });
     }
 
+    [Fact]
+    public async Task EndpointPanelSharesNetworkReadAndKeepsOnlyMatchingInboundAddresses()
+    {
+        var app = new Resource("store", "Store", "Service", "test", "local", ResourceState.Stopped,
+            [new("http", "http", TargetPort: 80)], "1", DateTimeOffset.UtcNow, [],
+            Attributes: new Dictionary<string, string> { [ResourceAttributeNames.VolumeMountMaterializationStatus] = "partial" });
+        var network = new Resource("net", "Network", "Network", "test", "local", null,
+            [new("web", "http", TargetPort: 8080)], "1", DateTimeOffset.UtcNow, [],
+            ResourceClass: ResourceClass.Network,
+            EndpointMappings: [new("map", "Web", new("net", "web"), new("store", "http"))],
+            EndpointNetworkMappings:
+            [
+                new("map", "Web", new("store", "http"), "https://store.example.test", SourceEndpointName: "web"),
+                new("other", "Other", new("other", "web"), "https://other.example.test", SourceEndpointName: "another")
+            ]);
+        var state = new Capture { Selected = app, Inventory = [network] };
+        await Render(state, async renderer =>
+        {
+            var rendered = await renderer.RenderComponentAsync<GeneratedResourceEndpoints>(Parameters());
+            var html = rendered.ToHtmlString();
+            Assert.Contains("https://store.example.test", html);
+            Assert.DoesNotContain("https://other.example.test", html);
+            Assert.DoesNotContain("Storage mounts not fully active", html);
+            Assert.Equal(1, state.NetworkReads);
+            Assert.Equal(1, state.Reads);
+        });
+    }
+
+    [Fact]
+    public async Task EndpointsShowProgressAndOfferRetryWhenNetworkLookupFails()
+    {
+        var pending = new TaskCompletionSource();
+        var state = new Capture { Read = () => pending.Task, FailMappings = true };
+        await Render(state, async renderer =>
+        {
+            var rendered = renderer.BeginRenderingComponent<GeneratedResourceEndpoints>(Parameters());
+            Assert.Contains("Loading endpoints", rendered.ToHtmlString());
+            Assert.DoesNotContain("Resource not found", rendered.ToHtmlString());
+            pending.SetResult();
+            await rendered.QuiescenceTask;
+            Assert.Contains("Retry", rendered.ToHtmlString());
+            Assert.DoesNotContain("private details", rendered.ToHtmlString());
+        });
+    }
+
     private static ParameterView Parameters(string id = "store") => ParameterView.FromDictionary(new Dictionary<string, object?> { ["ResourceId"] = id });
     private static async Task Render(Capture state, Func<HtmlRenderer, Task> test)
     {
@@ -240,6 +285,8 @@ public sealed class ResourceDnsLoadingTests
         public CapturedDns? Component;
         public Func<Task> Read = () => Task.CompletedTask;
         public int Reads;
+        public int NetworkReads;
+        public Resource? Selected;
         public bool FailMappings;
         public IReadOnlyList<Resource>? Inventory;
         public bool IsZone = true;
@@ -258,6 +305,7 @@ public sealed class ResourceDnsLoadingTests
             Reads++;
             await Read();
             if (Missing) return null;
+            if (Selected?.Id == id) return Selected;
             if (FailRelated && id == (IsZone ? "target" : "zone")) throw new Exception("private details");
             if (id == "mapping") return Mapping;
             return new Resource(id, id, "DNS Zone", "test", "local", ResourceState.Stopped, [], "1", DateTimeOffset.UtcNow, [], TypeId: IsZone ? "cloudshell.dnsZone" : "test.app");
@@ -266,9 +314,16 @@ public sealed class ResourceDnsLoadingTests
     public class ManagerProxy : DispatchProxy
     {
         public Capture State = null!;
+        private Task<IReadOnlyList<Resource>> Networks()
+        {
+            State.NetworkReads++;
+            return State.FailMappings ? Task.FromException<IReadOnlyList<Resource>>(new Exception("private details"))
+                : Task.FromResult<IReadOnlyList<Resource>>(State.Inventory ?? []);
+        }
         protected override object? Invoke(MethodInfo? method, object?[]? args) => method?.Name switch
         {
             "GetResourceAsync" => State.Get((string)args![0]!),
+            "ListResourcesAsync" when args![0] is ResourceQuery { ResourceClass: ResourceClass.Network } => Networks(),
             "ListResourceChildrenAsync" or "ListResourcesAsync" => State.FailMappings
                 ? Task.FromException<IReadOnlyList<Resource>>(new Exception("private details"))
                 : Task.FromResult<IReadOnlyList<Resource>>(State.Inventory ?? (State.Populated ? [State.Mapping] : [])),

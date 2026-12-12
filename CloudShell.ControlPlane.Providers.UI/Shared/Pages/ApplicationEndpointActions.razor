@@ -12,65 +12,71 @@ else if (!HasExposureTarget(Resource))
 }
 else
 {
-    <div class="generated-list">
-        @if (TunnelAvailabilityError)
-        {
-            <div><span role="alert">Unable to check development tunnel availability.</span><FluentButton Disabled="@IsLoadingTunnels" OnClick="LoadTunnelTargetsAsync">Retry tunnels</FluentButton></div>
-        }
-        else if (IsLoadingTunnels && !HasTunnelSnapshot)
-        {
-            <div role="status">Checking development tunnel availability…</div>
-        }
-        @foreach (var endpoint in TunnelTargets)
-        {
+    var target = Resource.Endpoints.FirstOrDefault(e => e.Name == SelectedName) ?? GetTargetEndpoint(Resource)!;
+    <InlineFormRow>
+        <Fields>
             <div>
-                <strong>Development tunnel — @endpoint.Name</strong>
-                <span>Choose a temporary or reserved URL and restricted or public access.</span>
-                <GeneratedRowActions>
-                    <FluentAnchor Appearance="Appearance.Neutral" IconStart="@(new Icons.Regular.Size20.Globe())"
-                        Href="@ResourceExposureRoutes.BuildAddDevTunnelRoute(Resource, endpoint.Name, ResourcePredefinedViewIds.Endpoints)">
-                        Configure dev tunnel
-                    </FluentAnchor>
-                </GeneratedRowActions>
+                @if (Resource.Endpoints.Count > 1)
+                {
+                    <FluentSelect TOption="string" Label="Target endpoint" @bind-Value="SelectedName">
+                        @foreach (var endpoint in Resource.Endpoints)
+                        {
+                            <FluentOption Value="@endpoint.Name">@endpoint.Name (@FormatEndpointSummary(endpoint))</FluentOption>
+                        }
+                    </FluentSelect>
+                }
+                else
+                {
+                    <strong>@target.Name</strong>
+                    <span>@FormatEndpointSummary(target)</span>
+                }
             </div>
-        }
-        <div>
-            <strong>Expose through load balancer</strong>
-            <span>Create a provider-backed route to this application's endpoint.</span>
-            <small>@FormatTarget(Resource)</small>
+        </Fields>
+        <Actions>
+            <FluentAnchor Appearance="Appearance.Neutral" IconStart="@(new Icons.Regular.Size20.Globe())"
+                          Href="@ResourceExposureRoutes.BuildAddNameMappingRoute(Resource, target, ResourcePredefinedViewIds.Endpoints)">
+                Add name mapping
+            </FluentAnchor>
             @if (LoadBalancerAvailabilityError)
             {
-                <span role="alert">Unable to check available load balancers.</span>
-                <GeneratedRowActions><FluentButton Disabled="@IsLoadingLoadBalancers" OnClick="LoadBalancerTargetsAsync">Retry load balancers</FluentButton></GeneratedRowActions>
+                <FluentButton Disabled="@IsLoadingLoadBalancers" OnClick="LoadBalancerTargetsAsync">Retry load balancers</FluentButton>
             }
             else if (!HasLoadBalancerSnapshot)
             {
-                <span role="status">Checking available load balancers…</span>
+                <ResourceLoadingIndicator Label="Checking available load balancers…" />
             }
             else
             {
-                <GeneratedRowActions>
-                    <FluentAnchor Appearance="Appearance.Neutral"
-                                  IconStart="@(new Icons.Regular.Size20.ArrowRouting())"
-                                  Href="@BuildAddLoadBalancerRoute(Resource)">
-                        @GetLoadBalancerActionLabel()
-                    </FluentAnchor>
-                </GeneratedRowActions>
-            }
-        </div>
-        <div>
-            <strong>Add DNS name</strong>
-            <span>Create a name mapping for this application's endpoint.</span>
-            <small>@FormatTarget(Resource)</small>
-            <GeneratedRowActions>
-                <FluentAnchor Appearance="Appearance.Neutral"
-                              IconStart="@(new Icons.Regular.Size20.Globe())"
-                              Href="@BuildAddNameMappingRoute(Resource)">
-                    Add name mapping
+                <FluentAnchor Appearance="Appearance.Neutral" IconStart="@(new Icons.Regular.Size20.ArrowRouting())"
+                              Href="@BuildAddLoadBalancerRoute(Resource, target)">
+                    @GetLoadBalancerActionLabel()
                 </FluentAnchor>
-            </GeneratedRowActions>
-        </div>
-    </div>
+            }
+            @if (TunnelAvailabilityError)
+            {
+                <FluentButton Disabled="@IsLoadingTunnels" OnClick="LoadTunnelTargetsAsync">Retry tunnels</FluentButton>
+            }
+            else if (IsLoadingTunnels && !HasTunnelSnapshot)
+            {
+                <ResourceLoadingIndicator Label="Checking development tunnel availability…" />
+            }
+            else if (TunnelTargets.Any(endpoint => endpoint.Name == target.Name))
+            {
+                <FluentAnchor Appearance="Appearance.Neutral" IconStart="@(new Icons.Regular.Size20.Globe())"
+                              Href="@ResourceExposureRoutes.BuildAddDevTunnelRoute(Resource, target.Name, ResourcePredefinedViewIds.Endpoints)">
+                    Configure dev tunnel
+                </FluentAnchor>
+            }
+        </Actions>
+    </InlineFormRow>
+    @if (TunnelAvailabilityError)
+    {
+        <p role="alert">Unable to check development tunnel availability.</p>
+    }
+    @if (LoadBalancerAvailabilityError)
+    {
+        <p role="alert">Unable to check available load balancers.</p>
+    }
 }
 
 @code {
@@ -98,6 +104,7 @@ else
     private bool HasLoadBalancerSnapshot;
     private bool IsDisposed;
     private string? DisplayedResourceId;
+    private string? SelectedName { get; set; }
     private int TunnelLoadVersion;
     private int LoadBalancerLoadVersion;
 
@@ -105,6 +112,9 @@ else
 
     protected override Task OnParametersSetAsync()
     {
+        if (DisplayedResourceId != Resource?.Id || Resource?.Endpoints.Any(e => e.Name == SelectedName) != true)
+            SelectedName = Resource is null ? null : GetTargetEndpoint(Resource)?.Name;
+
         if (DisplayedResourceId == Resource?.Id && (IsLoadingTunnels || IsLoadingLoadBalancers))
             return Task.CompletedTask;
         if (DisplayedResourceId != Resource?.Id)
@@ -185,17 +195,6 @@ else
     private static bool HasExposureTarget(Resource resource) =>
         resource.Endpoints.Count > 0;
 
-    private static string FormatTarget(Resource resource)
-    {
-        var endpoint = GetTargetEndpoint(resource);
-        var endpointName = endpoint?.Name ?? "default";
-        var endpointSummary = endpoint is null ? null : FormatEndpointSummary(endpoint);
-        var label = ResourceDisplayLabels.GetQualifiedLabel(resource);
-        return string.IsNullOrWhiteSpace(endpointSummary)
-            ? $"Target: {label}/{endpointName}"
-            : $"Target: {label}/{endpointName} ({endpointSummary})";
-    }
-
     private static string FormatEndpointSummary(ResourceEndpoint endpoint)
     {
         if (endpoint.TargetPort is { } targetPort)
@@ -210,23 +209,18 @@ else
             : endpoint.Protocol;
     }
 
-    private static string BuildAddNameMappingRoute(Resource resource) =>
-        ResourceExposureRoutes.BuildAddNameMappingRoute(
-            resource,
-            ResourcePredefinedViewIds.Endpoints);
-
-    private string BuildAddLoadBalancerRoute(Resource resource)
+    private string BuildAddLoadBalancerRoute(Resource resource, ResourceEndpoint endpoint)
     {
         if (LoadBalancers.Count == 1)
         {
             return ResourceExposureRoutes.BuildUpdateLoadBalancerRoute(
                 LoadBalancers[0].Id,
-                resource,
+                resource, endpoint,
                 ResourcePredefinedViewIds.Endpoints);
         }
 
         return ResourceExposureRoutes.BuildAddLoadBalancerRoute(
-            resource,
+            resource, endpoint,
             ResourcePredefinedViewIds.Endpoints);
     }
 

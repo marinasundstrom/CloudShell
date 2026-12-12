@@ -9,6 +9,18 @@ public static class ResourceDiagnosticDisplay
         Resource resource,
         IReadOnlyDictionary<string, Resource>? relatedResources = null)
     {
+        var diagnostics = GetNetworkingDiagnostics(resource, relatedResources);
+        AddStorageRuntimeDiagnostics(resource, diagnostics);
+        AddRequiredVolumeMountDiagnostics(resource, diagnostics);
+        AddVolumeMountMaterializationDiagnostics(resource, diagnostics);
+
+        return diagnostics;
+    }
+
+    internal static List<ResourceDiagnosticView> GetNetworkingDiagnostics(
+        Resource resource,
+        IReadOnlyDictionary<string, Resource>? relatedResources)
+    {
         ArgumentNullException.ThrowIfNull(resource);
 
         var diagnostics = new List<ResourceDiagnosticView>();
@@ -45,10 +57,6 @@ public static class ResourceDiagnosticDisplay
         AddNamePublisherDiagnostics(resource, relatedResources, diagnostics);
         AddEndpointMappingDiagnostics(resource, relatedResources, diagnostics);
         AddLoadBalancerDiagnostics(resource, relatedResources, diagnostics);
-        AddStorageRuntimeDiagnostics(resource, diagnostics);
-        AddRequiredVolumeMountDiagnostics(resource, diagnostics);
-        AddVolumeMountMaterializationDiagnostics(resource, diagnostics);
-
         return diagnostics;
     }
 
