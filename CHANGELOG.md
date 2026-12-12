@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Add local search and severity filters to loaded Logs and Activity, page events and reveal matching text in compact log details.
+
 - Keep long log and activity messages readable in dashboard widgets with a reusable ResourceMessagePreview and a keyboard-accessible full message dialog.
 
 - Link correlated dashboard logs and activity to their spans and open flagged requests at the visible failure in both Recent traces and the Traces pane.

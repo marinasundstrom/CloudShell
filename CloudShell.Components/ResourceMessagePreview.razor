@@ -4,11 +4,11 @@
 <div class="message-preview">
     @if (Preview is null)
     {
-        @Text
+        <HighlightedText Text="@Text" Search="@Search" />
     }
     else
     {
-        <span>@Preview</span>
+        <span><HighlightedText Text="@Preview" Search="@Search" /></span>
         <FluentButton @ref="Trigger" Appearance="Appearance.Stealth" OnClick="ShowMessageAsync" aria-haspopup="dialog">
             @FullMessageLabel
         </FluentButton>
@@ -17,6 +17,7 @@
 
 @code {
     [Parameter, EditorRequired] public string Text { get; set; } = string.Empty;
+    [Parameter] public string? Search { get; set; }
     [Parameter] public string FullMessageLabel { get; set; } = "Full message";
     [Parameter] public string CloseLabel { get; set; } = "Close";
 
@@ -43,7 +44,8 @@
     {
         // The dashboard can refresh or reorder entries while the dialog is open.
         var message = Text;
-        RenderFragment body = @<pre class="message-full" tabindex="0">@message</pre>;
+        var search = Search;
+        RenderFragment body = @<pre class="message-full" tabindex="0"><HighlightedText Text="@message" Search="@search" /></pre>;
         var dialog = await Dialogs.ShowDialogAsync(body, new DialogParameters
         {
             Title = FullMessageLabel,

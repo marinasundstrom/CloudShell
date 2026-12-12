@@ -318,24 +318,41 @@ else if (ShowHeading)
                     {
                         var visibleEntries = GetVisibleEntries();
 
-                        <div class="log-history-bar">
-                            <FluentButton Appearance="Appearance.Neutral" Disabled="@(!CanLoadOlderEntries || IsLoadingOlder)"
-                                          OnClick="LoadOlderEntriesAsync">
-                                @(IsLoadingOlder ? L["Loading older"] : L["Load older"])
-                            </FluentButton>
-                            <span>@GetEntryCountLabel(visibleEntries.Count)</span>
+                        <div class="signal-filter-bar">
+                            <ResourceInventoryFilters @bind-Search="WindowFilter.Search" @bind-Filter="WindowFilter.Level"
+                                                      SearchLabel="@L["Search loaded log entries"].Value" Placeholder="@L["Search"].Value"
+                                                      FilterLabel="@L["Log severity"].Value" AllLabel="@L["All levels"].Value"
+                                                      Options="@Entries.Select(SignalFilter.Severity)" />
+                            @if (CanLoadOlderEntries || IsLoadingOlder)
+                            {
+                                <FluentButton Appearance="Appearance.Neutral" Disabled="@IsLoadingOlder"
+                                              OnClick="LoadOlderEntriesAsync">
+                                    @(IsLoadingOlder ? L["Loading older"] : L["Load older"])
+                                </FluentButton>
+                            }
+                            <span role="status">@GetEntryCountLabel(visibleEntries.Count)</span>
                         </div>
 
                         @if (visibleEntries.Count == 0)
                         {
-                            <EmptyState Title="@GetEmptyFilteredTitle()"
-                                        Message="@GetEmptyFilteredMessage()"
-                                        Compact="true" />
+                            @if (WindowFilter.Active)
+                            {
+                                <EmptyState Title="@L["No matching log entries"].Value" Compact="true">
+                                    <FluentButton OnClick="WindowFilter.Clear">@L["Clear search and level"]</FluentButton>
+                                </EmptyState>
+                            }
+                            else
+                            {
+                                <EmptyState Title="@GetEmptyFilteredTitle()"
+                                            Message="@GetEmptyFilteredMessage()"
+                                            Compact="true" />
+                            }
                         }
                         else
                         {
                             <LogViewer @ref="LogViewerComponent"
                                        Entries="visibleEntries"
+                                       Search="@WindowFilter.Search"
                                        WrapMessages="WrapLogMessages"
                                        AriaLabel="@selected.Name"
                                        TraceRouteFactory="entry => BuildTraceRoute(selected.ResourceId, entry)" />
@@ -402,6 +419,7 @@ else if (ShowHeading)
     private bool CanLoadOlderEntries { get; set; }
     private bool IsStreaming { get; set; }
     private bool WrapLogMessages { get; set; }
+    private readonly SignalFilter WindowFilter = new();
     private bool ShowStructuredOnly { get; set; }
     private bool ShouldScrollToLatest { get; set; }
     private int ScrollToLatestAttemptCount { get; set; }
@@ -446,6 +464,12 @@ else if (ShowHeading)
             if (IsDisposed) return;
             var selection = new LogLoadSelection(ResourceId, LogSourceId, TraceId, View, SourceIds, Inline, LogSources);
             if (selection == LoadedSelection) return;
+            if (LoadedSelection is { } prior && (prior.ResourceId != ResourceId || prior.SourceId != LogSourceId ||
+                prior.TraceId != TraceId || prior.SourceIds != SourceIds))
+            {
+                WindowFilter.Clear();
+                ShowStructuredOnly = false;
+            }
             LoadedSelection = selection;
             await LoadParametersCoreAsync();
         }
@@ -716,7 +740,7 @@ else if (ShowHeading)
             entries = entries.Where(LogView.HasStructuredMetadata);
         }
 
-        return entries.ToArray();
+        return WindowFilter.Active ? entries.Where(WindowFilter.Matches).ToArray() : entries.ToArray();
     }
 
     private int GetStructuredEntryCount() =>
@@ -724,6 +748,7 @@ else if (ShowHeading)
 
     private string GetEntryCountLabel(int visibleEntryCount)
     {
+        if (WindowFilter.Active) return L["{0} of {1} entries", visibleEntryCount, Entries.Count].Value;
         var structuredCount = GetStructuredEntryCount();
         return ShowStructuredOnly
             ? L[visibleEntryCount == 1 ? "{0} structured entry in view" : "{0} structured entries in view", visibleEntryCount].Value

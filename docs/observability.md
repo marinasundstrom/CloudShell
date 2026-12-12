@@ -35,9 +35,18 @@ Source-discovery failures stay within the explorer with a Retry action instead
 of interrupting the shell. Refreshing the Sources inventory does not start a log
 stream. Its scrolling source table is keyboard-focusable with a visible focus ring.
 The inventory wraps long source names and distinguishes the selected row from hover.
-On narrow screens the log explorer grows around its controls, keeps a dedicated
-scrolling entry viewport, and stacks selected-entry details below the list.
-Desktop layouts retain the wide stream and adjacent details.
+On narrow screens selecting a log entry replaces the scrolling list with
+its details. Close or Escape returns focus to the row. Wide layouts keep
+the stream and details side by side. With Wrap off, multiline entries show
+their first line. Select the entry for the original message or enable Wrap
+to read it in the stream.
+
+Search and severity narrow the loaded log window, including newly streamed
+or older entries as they arrive. Search covers the full message, source,
+category, event ID, exception summary, trace and span IDs, and structured field
+names and values. Opening an entry reveals the first match in the message.
+These controls combine with the trace and Structured only filters. Changing
+the requested source, resource or trace resets the local filters.
 
 Logs are discovered through source metadata and read by source ID. A log source
 can come from:
@@ -174,6 +183,12 @@ GET /api/control-plane/v1/resource-events
 
 The route supports filters for resource id, event type, triggering actor,
 trace id, span id, time range, and maximum record count.
+
+Activity requests up to 100 events. Above eight events it offers local search,
+severity filtering and pages of eight. Search covers the full message, event
+type and display name, actor, trace ID and span ID. Group counts reflect all
+local matches across pages. Clearing search and severity leaves the Control
+Plane query intact. Open **Full message** to read a long event.
 
 ## Traces And Telemetry Metrics
 

@@ -2,7 +2,8 @@
 
 @if (Entry is not null)
 {
-    <aside class="structured-log-details">
+    <aside class="structured-log-details" tabindex="-1" aria-label="@L["Log entry details"]"
+           @onkeydown="@(async e => { if (e.Key == "Escape") await Dismiss(); })">
         <div class="structured-log-detail-header">
             <div class="structured-log-detail-heading">
                 @if (!string.IsNullOrWhiteSpace(Entry.Severity))
@@ -15,8 +16,8 @@
                               IconStart="new Icons.Regular.Size20.Dismiss()"
                               OnClick="Dismiss" />
             </div>
-            <h3>@Entry.Message</h3>
         </div>
+        <pre class="log-detail-message"><HighlightedText Text="@Entry.Message" Search="@Search" /></pre>
 
         <dl class="detail-list compact structured-log-core">
             @if (!string.IsNullOrWhiteSpace(Entry.ExceptionSummary))
@@ -67,6 +68,8 @@
 @code {
     [Parameter]
     public LogEntry? Entry { get; set; }
+
+    [Parameter] public string? Search { get; set; }
 
     [Parameter]
     public string? TraceRoute { get; set; }

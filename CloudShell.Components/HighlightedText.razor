@@ -1,0 +1,18 @@
+@{
+    var term = Search?.Trim();
+    var index = string.IsNullOrEmpty(term) ? -1 : Text.IndexOf(term, StringComparison.OrdinalIgnoreCase);
+}
+@if (index < 0)
+{
+    @Text
+}
+else
+{
+    var end = index + term!.Length;
+    <text>@Text[..index]<mark>@Text[index..end]</mark>@Text[end..]</text>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Text { get; set; } = "";
+    [Parameter] public string? Search { get; set; }
+}

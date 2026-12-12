@@ -7,6 +7,8 @@
     @for (var entryIndex = 0; entryIndex < Entries.Count; entryIndex++)
     {
         var entry = Entries[entryIndex];
+        var message = WrapMessages ? entry.Message : entry.Message.Trim('\r', '\n');
+        var firstBreak = WrapMessages ? -1 : message.AsSpan().IndexOfAny('\r', '\n');
         var isStructured = HasStructuredMetadata(entry);
         var isSelectedEntry = IsEntrySelected?.Invoke(entry) == true;
         <button
@@ -17,7 +19,11 @@
             <span class="log-entry-source @GetSourceClass(entry.Source)" title="@entry.Source">@entry.Source</span>
             <span class="log-entry-severity @GetSeverityClass(entry.Severity)">@entry.Severity</span>
             <div class="log-entry-body">
-                <pre>@entry.Message</pre>
+                    <pre>@(firstBreak < 0 ? message : message[..firstBreak])</pre>
+                @if (firstBreak >= 0)
+                {
+                    <span class="structured-log-summary">@L["More lines in details"]</span>
+                }
                 @if (isStructured)
                 {
                     <span class="structured-log-summary">
@@ -48,6 +54,16 @@
     private ElementReference LogEntryList { get; set; }
     private IJSObjectReference? LogModule { get; set; }
     private bool IsDisposed { get; set; }
+
+    internal async Task FocusSelectionAsync(int? returnIndex)
+    {
+        try
+        {
+            var module = await GetLogModuleAsync();
+            await module.InvokeVoidAsync("focusSelection", LogEntryList, returnIndex);
+        }
+        catch (Exception exception) when (IsRecoverableJsInteropException(exception)) { }
+    }
 
     public async Task<bool> IsAtLatestAsync()
     {

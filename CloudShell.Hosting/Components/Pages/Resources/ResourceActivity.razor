@@ -28,6 +28,8 @@
     public string? SpanId { get; set; }
 
     private IReadOnlyList<ResourceEvent> Events { get; set; } = [];
+    private readonly SignalFilter WindowFilter = new();
+    private const int PageSize = 8;
     private bool FiltersOpen;
     private bool IsLoading { get; set; }
     private string? EventTypeFilter { get; set; }
@@ -55,6 +57,7 @@
 
     private Task ApplyFilters()
     {
+        WindowFilter.Page = 0;
         AppliedFilters = new(NormalizeFilter(EventTypeFilter), NormalizeFilter(TriggeredByFilter), SelectedTimeRange);
         return LoadEventsAsync();
     }
@@ -134,46 +137,73 @@
         }
         else if (Events.Count > 0)
         {
-            <div class="resource-activity-groups" aria-label="@L["Activity groups"]">
-                @foreach (var group in GetEventGroups())
-                {
-                    <span class="resource-activity-group @group.CssClass">
-                        <strong>@group.DisplayName</strong>
-                        <span>@group.Count</span>
-                    </span>
-                }
-            </div>
-
-            <div class="resource-activity-list">
-                @foreach (var resourceEvent in Events)
-                {
-                    <article class="resource-activity-event">
-                        <div class="resource-activity-title">
-                            <strong title="@resourceEvent.EventType">@ResourceEventDisplayNames.GetDisplayName(resourceEvent.EventType, L)</strong>
-                            <span class="resource-activity-level">
-                                <ResourceSeverityIcon Severity="@resourceEvent.Severity" />
-                                @ResourceSignalSeverityParser.ToLevel(resourceEvent.Severity)
-                            </span>
-                            <time datetime="@resourceEvent.Timestamp.ToString("O", CultureInfo.InvariantCulture)">
-                                @FormatTimestamp(resourceEvent.Timestamp)
-                            </time>
-                        </div>
-                        <p>@resourceEvent.Message</p>
-                        <footer>
-                            <span class="resource-activity-group @ResourceEventDisplayNames.GetGroupClass(resourceEvent.EventType)">
-                                @ResourceEventDisplayNames.GetGroupName(resourceEvent.EventType, L)
-                            </span>
-                            <span>@FormatTriggeredBy(resourceEvent)</span>
-                            @if (!string.IsNullOrWhiteSpace(resourceEvent.TraceId))
-                            {
-                                <FluentAnchor Appearance="Appearance.Hypertext" Href="@BuildTraceRoute(resourceEvent)">
-                                    @L["Trace {0}", FormatTraceId(resourceEvent.TraceId)]
-                                </FluentAnchor>
-                            }
-                        </footer>
-                    </article>
-                }
-            </div>
+            var matches = WindowFilter.Active ? Events.Where(MatchesEvent).ToArray() : Events;
+            var start = Math.Min(WindowFilter.Page, Math.Max(0, matches.Count - 1) / PageSize) * PageSize;
+            @if (Events.Count > PageSize || WindowFilter.Active)
+            {
+                <div class="signal-filter-bar">
+                    <ResourceInventoryFilters @bind-Search="WindowFilter.Search" @bind-Filter="WindowFilter.Level"
+                                              SearchLabel="@L["Search loaded events"].Value" Placeholder="@L["Search"].Value"
+                                              FilterLabel="@L["Event severity"].Value" AllLabel="@L["All levels"].Value"
+                                              Options="@Events.Select(SignalFilter.Severity)" />
+                    @if (matches.Count > PageSize)
+                    {
+                        <ResourcePager Start="start" Count="matches.Count" PageSize="PageSize"
+                                       PreviousLabel="@L["Previous events"].Value" NextLabel="@L["Next events"].Value"
+                                       OnMove="@(direction => WindowFilter.Page = start / PageSize + direction)" />
+                    }
+                </div>
+            }
+            @if (matches.Count == 0)
+            {
+                <EmptyState Title="@L["No matching events"].Value" Compact="true">
+                    <FluentButton OnClick="WindowFilter.Clear">@L["Clear search and level"]</FluentButton>
+                </EmptyState>
+            }
+            else
+            {
+                <div class="resource-activity-groups" aria-label="@L["Activity groups"]">
+                    @foreach (var group in GetEventGroups(matches))
+                    {
+                        <span class="resource-activity-group @group.CssClass">
+                            <strong>@group.DisplayName</strong>
+                            <span>@group.Count</span>
+                        </span>
+                    }
+                </div>
+                <div class="resource-activity-list">
+                    @foreach (var resourceEvent in matches.Skip(start).Take(PageSize))
+                    {
+                        <article class="resource-activity-event">
+                            <div class="resource-activity-title">
+                                <strong title="@resourceEvent.EventType">@ResourceEventDisplayNames.GetDisplayName(resourceEvent.EventType, L)</strong>
+                                <span class="resource-activity-level">
+                                    <ResourceSeverityIcon Severity="@resourceEvent.Severity" />
+                                    @ResourceSignalSeverityParser.ToLevel(resourceEvent.Severity)
+                                </span>
+                                <time datetime="@resourceEvent.Timestamp.ToString("O", CultureInfo.InvariantCulture)">
+                                    @FormatTimestamp(resourceEvent.Timestamp)
+                                </time>
+                            </div>
+                            <ResourceMessagePreview Text="@resourceEvent.Message" Search="@WindowFilter.Search"
+                                                    FullMessageLabel="@L["Full message"].Value"
+                                                    CloseLabel="@L["Close"].Value" />
+                            <footer>
+                                <span class="resource-activity-group @ResourceEventDisplayNames.GetGroupClass(resourceEvent.EventType)">
+                                    @ResourceEventDisplayNames.GetGroupName(resourceEvent.EventType, L)
+                                </span>
+                                <span>@FormatTriggeredBy(resourceEvent)</span>
+                                @if (!string.IsNullOrWhiteSpace(resourceEvent.TraceId))
+                                {
+                                    <FluentAnchor Appearance="Appearance.Hypertext" Href="@BuildTraceRoute(resourceEvent)">
+                                        @L["Trace {0}", FormatTraceId(resourceEvent.TraceId)]
+                                    </FluentAnchor>
+                                }
+                            </footer>
+                        </article>
+                    }
+                </div>
+            }
         }
         </FluentStack>
         </ChildContent>
@@ -182,6 +212,7 @@
 
     private async Task ClearFilters()
     {
+        WindowFilter.Clear();
         EventTypeFilter = null;
         TriggeredByFilter = null;
         SelectedTimeRange = TimeRangeAll;
@@ -203,6 +234,7 @@
         if (IsDisposed || (IsLoading && request == LoadingRequest)) return;
         if (SelectedScope != scope)
         {
+            WindowFilter.Clear();
             SelectedScope = scope;
             Events = [];
         }
@@ -261,7 +293,10 @@
         AppliedFilters.TimeRange != TimeRangeAll ||
         !string.IsNullOrWhiteSpace(TraceId) || !string.IsNullOrWhiteSpace(SpanId);
 
+    private bool MatchesEvent(ResourceEvent item) => WindowFilter.Matches(item, ResourceEventDisplayNames.GetDisplayName(item.EventType, L));
+
     private string GetEventCountLabel() =>
+        WindowFilter.Active ? L["{0} of {1} events", Events.Count(MatchesEvent), Events.Count].Value :
         HasAppliedFilters
             ? L["{0} matching events", Events.Count].Value
             : L["{0} events", Events.Count].Value;
@@ -271,8 +306,8 @@
             ? L["No resource activity events match the current filters."].Value
             : L["No resource activity events have been recorded."].Value;
 
-    private IReadOnlyList<ResourceActivityGroup> GetEventGroups() =>
-        Events
+    private IReadOnlyList<ResourceActivityGroup> GetEventGroups(IReadOnlyList<ResourceEvent> events) =>
+        events
             .GroupBy(
                 resourceEvent => ResourceEventDisplayNames.GetGroupName(resourceEvent.EventType, L),
                 StringComparer.OrdinalIgnoreCase)

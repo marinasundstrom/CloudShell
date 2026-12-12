@@ -1,5 +1,26 @@
 const latestThreshold = 24;
 
+export function focusSelection(list, returnIndex) {
+    if (!list?.isConnected) return;
+    if (returnIndex !== null) {
+        const row = list.children[returnIndex];
+        row?.focus({ preventScroll: true });
+        row?.scrollIntoView({ block: "nearest" });
+    } else {
+        const details = list.parentElement.querySelector(".structured-log-details");
+        if (!details) return;
+        if (getComputedStyle(list).display === "none") {
+            details.focus({ preventScroll: true });
+            details.scrollIntoView({ block: "nearest" });
+        }
+        const match = details.querySelector(".log-detail-message mark");
+        if (match) {
+            details.scrollTop += match.getBoundingClientRect().top -
+                details.getBoundingClientRect().top - details.clientHeight / 2;
+        }
+    }
+}
+
 export function isAtLatest(element) {
     if (!element) {
         return true;

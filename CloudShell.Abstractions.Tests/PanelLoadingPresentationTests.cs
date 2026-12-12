@@ -23,6 +23,21 @@ namespace CloudShell.Abstractions.Tests;
 public sealed class PanelLoadingPresentationTests
 {
     [Fact]
+    public async Task MessageHighlightPreservesCaseAndEncodesProviderText()
+    {
+        await Render(async renderer =>
+        {
+            var rendered = await renderer.RenderComponentAsync<HighlightedText>(
+                ParameterView.FromDictionary(new Dictionary<string, object?>
+                {
+                    [nameof(HighlightedText.Text)] = "<test>Line 38</test>",
+                    [nameof(HighlightedText.Search)] = "line 38"
+                }));
+            Assert.Contains("&lt;test&gt;<mark>Line 38</mark>&lt;/test&gt;", rendered.ToHtmlString());
+        });
+    }
+
+    [Fact]
     public async Task MessagePreviewKeepsShortTextAndOnlyRendersTheFirstLineOfLongEntries()
     {
         await Render(async renderer =>

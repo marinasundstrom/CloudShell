@@ -2202,7 +2202,7 @@ h3 {
     font-variant-numeric: tabular-nums;
 }
 
-.resource-activity-event p { margin: 0; }
+
 .resource-activity-level { display: inline-flex; gap: .2rem; align-items: center; }
 .resource-activity-event footer fluent-anchor { margin-inline-start: auto; }
 
@@ -3938,14 +3938,26 @@ input.application-package-file::file-selector-button:hover,
     }
 }
 
-.log-history-bar {
+.signal-filter-bar {
     display: flex;
+    flex-wrap: wrap;
+    container: signal-filters / inline-size;
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+    flex-shrink: 0;
     align-items: center;
     justify-content: space-between;
-    gap: .75rem;
+    gap: .35rem .5rem;
     margin-bottom: .45rem;
     color: var(--cloudshell-text-muted);
     font-size: .78rem;
+}
+
+@container signal-filters (width < 32rem) {
+    .signal-filter-bar > fluent-search { flex-basis: 9rem !important; }
+    .signal-filter-bar > fluent-select { flex-basis: 7rem !important; }
+    .signal-filter-bar > .page-controls { margin-inline-start: auto; }
 }
 
 .log-entry-list {
@@ -4161,11 +4173,20 @@ input.application-package-file::file-selector-button:hover,
     .structured-log-detail-heading fluent-button { min-width: 44px; min-height: 44px; }
 }
 
-.structured-log-detail-header h3 {
-    margin: .35rem 0 0;
-    font-size: .95rem;
-    line-height: 1.4;
+.structured-log-detail-header {
+    position: sticky;
+    top: -.75rem;
+    background: var(--cloudshell-inset-background);
+    z-index: 1;
+}
+
+.log-detail-message {
+    overflow: visible;
+    margin: 0;
+    font: .85rem/1.5 "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
     white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    user-select: text;
 }
 
 .structured-log-core:empty { display: none; }
@@ -4192,8 +4213,11 @@ input.application-package-file::file-selector-button:hover,
         min-height: 16rem;
     }
 
+    .structured-log-view.with-details .log-entry-list { display: none; }
+
     .structured-log-details {
-        max-height: none;
+        max-height: 60dvh;
+        box-sizing: border-box;
     }
 }
 
