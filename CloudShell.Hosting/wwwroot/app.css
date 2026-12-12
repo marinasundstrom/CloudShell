@@ -4824,7 +4824,7 @@ input.application-package-file::file-selector-button:hover,
     overflow-wrap: anywhere;
 }
 
-.recent-trace-item small {
+.recent-trace-item small:not(.trace-match) {
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;

@@ -1,6 +1,7 @@
 using CloudShell.Abstractions.Authorization;
 using CloudShell.Abstractions.Shell;
 using CloudShell.Hosting.ResourceManager;
+using CloudShell.Hosting.Observability;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using System.Reflection;
@@ -15,6 +16,26 @@ namespace CloudShell.Abstractions.Tests;
 
 public sealed class TraceExplorerFailureTests
 {
+    [Theory]
+    [InlineData("  RESERVE  ")]
+    [InlineData("worker")]
+    [InlineData("child-id")]
+    public void SearchSelectsChildAndKeepsWholeTraceStatistics(string term)
+    {
+        var entry = new TraceSpan("trace-id", "root", null, "POST", "api", "API", "Server", "Error",
+            DateTimeOffset.UtcNow, TimeSpan.FromSeconds(1));
+        var child = entry with { Name = "Reserve", SpanId = "child-id", ParentSpanId = "root",
+            ServiceName = "Worker", Status = "Ok", Duration = TimeSpan.FromMilliseconds(10) };
+        TraceSpan[] spans = [entry, child, entry with { TraceId = "unrelated" }];
+        var trace = Assert.Single(RecentTraceSummary.FromSpans(spans, term));
+        Assert.Equal(child, trace.Match);
+        Assert.Equal(entry.Duration, trace.Duration);
+        Assert.Equal(2, trace.SpanCount);
+        Assert.Equal("root", trace.ErrorSpanId);
+        Assert.Null(Assert.Single(RecentTraceSummary.FromSpans(spans, "trace-ID")).Match);
+        Assert.Empty(RecentTraceSummary.FromSpans(spans, "missing"));
+    }
+
     [Fact]
     public async Task LinkedSpanIsSelectedOnceAndMissingLinksFallBackToRoot()
     {

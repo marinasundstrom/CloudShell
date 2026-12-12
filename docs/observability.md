@@ -238,10 +238,16 @@ starts the new query immediately. Traces and Metrics share the same refresh
 logic. Late responses cannot change the active view or its loading state.
 Recent traces groups up to 200 loaded spans by trace ID and sorts the entire
 result before paging through eight traces at a time. Duration bars use the same
-scale across pages. Changing the sort order or source returns to the first page.
+scale across pages of matching traces. Search covers operation and service names,
+partial trace IDs and exact span IDs in the loaded window. **Errors only** includes
+traces with failures anywhere in the loaded spans. Both filters preserve the
+full loaded trace's timing, span count and error count. Changing the sort order,
+search or error filter returns to the first page. Changing source clears both filters.
 Recent trace rows wrap operation names and keep the service preview to two
 lines. Narrow lists pair the span count and duration below the operation.
-Opening a flagged request selects the entry span if it failed. Otherwise,
+An exact span ID opens that span. Name searches open the earliest matching
+operation, falling back to the earliest matching service. Without a span match,
+opening a flagged request selects the entry span if it failed. Otherwise,
 it selects the earliest visible failure by start time.
 
 The trace summary pairs the entry operation with its selectable full trace ID,

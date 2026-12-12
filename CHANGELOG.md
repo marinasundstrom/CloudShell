@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Search loaded traces by operation, service or ID, filter for failures and open matching spans from a compact trace list.
+
 - Add local search and severity filters to loaded Logs and Activity, page events and reveal matching text in compact log details.
 
 - Keep long log and activity messages readable in dashboard widgets with a reusable ResourceMessagePreview and a keyboard-accessible full message dialog.

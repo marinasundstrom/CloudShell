@@ -109,7 +109,16 @@ else if (ShowHeading)
             var observability = selected?.EffectiveObservability;
             var spans = RecentSpans;
 
-            @if (ShouldShowSourceHeader(scopes))
+            var combineControls = allSourcesSelected && ShowResourceSelector && string.IsNullOrWhiteSpace(TraceId);
+            RenderFragment sourcePicker = @<ResourceSourceSelect Id="trace-source-filter"
+                                        Label="@L["Trace source"]"
+                                        Resources="resources"
+                                        SelectedResourceId="@selected?.Id"
+                                        SelectedResourceIdChanged="SelectResource"
+                                        AllOptionLabel="@(Inline ? null : L["All sources"].Value)"
+                                        ResourceLabel="GetResourceLabel" />;
+
+            @if (!combineControls && ShouldShowSourceHeader(scopes))
             {
                 <TelemetryExplorerHeader ShowSummary="@(ShowSourceSummary && (!ShowResourceSelector || string.IsNullOrWhiteSpace(TraceId)))">
                     <SummaryContent>
@@ -135,13 +144,7 @@ else if (ShowHeading)
                         }
                         @if (ShowResourceSelector)
                         {
-                            <ResourceSourceSelect Id="trace-source-filter"
-                                                  Label="@L["Trace source"]"
-                                                  Resources="resources"
-                                                  SelectedResourceId="@selected?.Id"
-                                                  SelectedResourceIdChanged="SelectResource"
-                                                  AllOptionLabel="@(Inline ? null : L["All sources"].Value)"
-                                                  ResourceLabel="GetResourceLabel" />
+                            @sourcePicker
                         }
                         @if (selected is not null && scopes.Count > 1)
                         {
@@ -196,9 +199,15 @@ else if (ShowHeading)
             @if (string.IsNullOrWhiteSpace(TraceId) || spans.Count == 0)
             {
                 <TelemetryExplorerHeader Title="@(string.IsNullOrWhiteSpace(TraceId) ? L["Recent traces"].Value : L["Trace chart"].Value)"
-                                         Description="@GetSpanSummary(spans.Count)"
+                                         Description="@(combineControls && ShowSourceSummary
+                                            ? $"{L["{0} trace resources", resources.Count]} · {GetSpanSummary(spans.Count)}"
+                                            : GetSpanSummary(spans.Count))"
                                          ShowActions="@string.IsNullOrWhiteSpace(TraceId)">
                     <Actions>
+                        @if (combineControls)
+                        {
+                            @sourcePicker
+                        }
                         <label class="trace-source-filter compact" for="trace-sort-mode">
                             <span>@L["Sort"]</span>
                             <select id="trace-sort-mode"
@@ -451,24 +460,50 @@ else if (ShowHeading)
                 else
                 {
                     var traceSummaries = BuildRecentTraceSummaries(spans);
-                    @if (traceSummaries.Count > 0)
-                    {
-                        var longestTraceDuration = traceSummaries.Max(trace => trace.Duration.TotalMilliseconds);
+                    <div class="signal-filter-bar">
+                        <FluentSearch @bind-Value="TraceSearch" Immediate="true"
+                                      aria-label="@L["Search loaded traces"]" Placeholder="@L["Operation, service or ID"]"
+                                      Style="flex: 1 1 12rem; min-width: 0" />
+                        <FluentCheckbox @bind-Value="ErrorsOnly">@L["Errors only"]</FluentCheckbox>
                         @if (traceSummaries.Count > TracePageSize)
                         {
                             <ResourcePager Start="TraceStart" PageSize="TracePageSize" Count="traceSummaries.Count"
                                            PreviousLabel="@L["Previous page"].Value" NextLabel="@L["Next page"].Value"
                                            OnMove="direction => MoveTracePage(direction, traceSummaries.Count)" />
                         }
+                        else if (traceSummaries.Count > 0)
+                        {
+                            <span aria-live="polite">@L[traceSummaries.Count == 1 ? "{0} trace" : "{0} traces", traceSummaries.Count]</span>
+                        }
+                    </div>
+                    @if (traceSummaries.Count == 0)
+                    {
+                        <EmptyState Title="@L["No matching traces"].Value" Compact="true">
+                            <FluentButton OnClick="ClearTraceSearch">@L["Clear search and filters"]</FluentButton>
+                        </EmptyState>
+                    }
+                    else
+                    {
+                        var longestTraceDuration = traceSummaries.Max(trace => trace.Duration.TotalMilliseconds);
                         <div class="recent-trace-list" aria-label="@L["Recent traces"]">
                             @foreach (var trace in traceSummaries.Skip(TraceStart).Take(TracePageSize))
                             {
                                 var source = selected?.Id ?? (ResourcesById.ContainsKey(trace.RouteResourceId) ? trace.RouteResourceId : null);
-                                var href = ResourceManagerShellLinks.TraceDetails(BuildTraceRoute(source), null, trace.TraceId, trace.ErrorSpanId);
+                                var href = ResourceManagerShellLinks.TraceDetails(BuildTraceRoute(source), null, trace.TraceId, trace.Match?.SpanId ?? trace.ErrorSpanId);
                                 <a @key="trace.TraceId" class="@GetRecentTraceItemClass(trace)" href="@href">
                                     <span>
-                                        <strong>@trace.EntryOperation</strong>
-                                        <small title="@trace.Services">@FormatTraceId(trace.TraceId) / @trace.Services</small>
+                                        <strong><HighlightedText Text="@trace.EntryOperation" Search="@TraceSearch" /></strong>
+                                        @if (trace.Match is { } match)
+                                        {
+                                            var summary = match.Name == trace.EntryOperation ? match.ServiceName : $"{match.Name} / {match.ServiceName}";
+                                            var caption = string.Equals(match.SpanId, TraceSearch?.Trim(), StringComparison.OrdinalIgnoreCase)
+                                                ? $"{match.SpanId} / {summary}" : summary;
+                                            <small class="trace-match" title="@trace.Services"><HighlightedText Text="@caption" Search="@TraceSearch" /></small>
+                                        }
+                                        else
+                                        {
+                                            <small title="@trace.Services"><HighlightedText Text="@(string.IsNullOrWhiteSpace(TraceSearch) ? FormatTraceId(trace.TraceId) : trace.TraceId)" Search="@TraceSearch" /> / @trace.Services</small>
+                                        }
                                         @if (trace.EntryHasError)
                                         {
                                             <mark class="trace-error-pill">
@@ -548,6 +583,15 @@ else if (ShowHeading)
     private string? SelectedSpanId { get; set; }
     private const int TracePageSize = 8;
     private int TraceStart;
+    private string? TraceSearch { get; set { if (field != value) { field = value; TraceStart = 0; } } }
+    private bool ErrorsOnly { get; set { if (field != value) { field = value; TraceStart = 0; } } }
+
+    private void ClearTraceSearch()
+    {
+        TraceSearch = null;
+        ErrorsOnly = false;
+        TraceStart = 0;
+    }
 
     private void MoveTracePage(int direction, int count)
     {
@@ -602,9 +646,10 @@ else if (ShowHeading)
     {
         var selection = (ResourceId, ScopeResourceId, TraceId, SpanId, Inline);
         if (LoadedSelection == selection) return;
+        if (LoadedSelection is not { } previous || previous.ResourceId != ResourceId || previous.ScopeResourceId != ScopeResourceId)
+            ClearTraceSearch();
         LoadedSelection = selection;
         refresh.Cancel();
-        TraceStart = 0;
         RecentSpans = [];
         SelectedSpanId = string.IsNullOrWhiteSpace(TraceId) ? null : NormalizeFilter(SpanId);
         RevealSelection = SelectedSpanId is not null;
@@ -723,9 +768,9 @@ else if (ShowHeading)
             token.ThrowIfCancellationRequested();
             spans = UniqueSpans(spans).ToArray();
             RecentSpans = spans;
-            if (TraceStart > 0)
+            if (TraceStart > 0 && string.IsNullOrWhiteSpace(TraceId))
             {
-                MoveTracePage(0, spans.Select(span => span.TraceId).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+                MoveTracePage(0, BuildRecentTraceSummaries(spans).Count);
             }
             UpdateTraceResources();
             HasLoadedSpans = true;
@@ -1014,7 +1059,8 @@ else if (ShowHeading)
 
     private IReadOnlyList<RecentTraceSummary> BuildRecentTraceSummaries(
         IReadOnlyList<TraceSpan> spans) =>
-        ApplyTraceSort(RecentTraceSummary.FromSpans(spans), TraceSortMode).ToArray();
+        ApplyTraceSort(RecentTraceSummary.FromSpans(spans, TraceSearch)
+            .Where(trace => !ErrorsOnly || trace.ErrorSpanCount > 0), TraceSortMode).ToArray();
 
     private TraceSpanRow? GetSelectedRow(TraceViewModel trace) =>
         trace.Rows.FirstOrDefault(row => string.Equals(row.Span.SpanId, SelectedSpanId, StringComparison.OrdinalIgnoreCase))
