@@ -648,6 +648,14 @@ resource so lifecycle, image rollout, replica scaling, and orchestrator
 routing failures can be traced back to the container app path that produced
 them.
 
+The default Capacity dashboard widget uses the same authorized child-resource
+and replica slot state queries as Scale and replicas, even when runtime
+resources are hidden from the inventory. It links to up to three affected
+replicas, including stopped replicas and those with repair problems. A failed
+refresh marks the last successful readings as stale and offers a retry for
+widget read errors. The widget is read-only. Open Scale and replicas to
+change capacity or Monitoring to inspect usage.
+
 The Scale and replicas tab is diagnostic as well as mutating. It renders
 requested replica slots first, polls for changes while the app is running, and
 shows materialized runtime replicas, repair/unhealthy state, and last result

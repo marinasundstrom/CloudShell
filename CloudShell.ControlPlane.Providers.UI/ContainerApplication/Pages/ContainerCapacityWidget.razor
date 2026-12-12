@@ -1,0 +1,109 @@
+@using CloudShell.Hosting.Components.Layout
+@using CloudShell.Hosting.ResourceManager
+@using static CloudShell.ControlPlane.Providers.UI.ContainerApplication.Pages.ReplicaCapacity
+@implements IDisposable
+@inject IResourceManager ResourceManager
+@inject IResourceReplicaSlotStateManager SlotManager
+
+@if (Context.Resource is { } app)
+{
+    @if (Context.Error is not null || Failed)
+    {
+        <div role="alert">
+            <p>Capacity could not be refreshed. @(Snapshot is null ? null : "Showing the last successful readings.")</p>
+            @if (Context.Error is null)
+            {
+                <FluentButton OnClick="RefreshAsync">Retry</FluentButton>
+            }
+        </div>
+    }
+    else if (Snapshot is null)
+    {
+        <PanelLoadingIndicator Label="Loading capacity…" />
+    }
+    @if (Snapshot is { } snapshot)
+    {
+        var affected = snapshot.Replicas.Where(replica => replica.State != ResourceState.Running ||
+            (snapshot.States.TryGetValue(GetReplicaOrdinal(replica), out var slot) && NeedsAttention(slot))).ToArray();
+        <ReplicaCapacitySummary Requested="@Requested" Assigned="@Assigned" Running="@Running" AttentionStates="snapshot.Problems" />
+        @foreach (var replica in affected.Take(3))
+        {
+            <ResourceTableIdentity IconName="replica" IconTitle="Replica">
+                <TitleContent>
+                    <FluentAnchor Appearance="Appearance.Hypertext" Href="@Context.DashboardHref(replica.Id)">@Context.GetLabel(replica)</FluentAnchor>
+                </TitleContent>
+                <SummaryContent>
+                    <ResourceStateIndicator State="replica.State" /> @(replica.State?.ToString() ?? "Not reported")
+                </SummaryContent>
+            </ResourceTableIdentity>
+        }
+        @if (affected.Length > 3)
+        {
+            <small>Showing 3 of @affected.Length affected replicas.</small>
+        }
+    }
+    <div class="generated-row-actions">
+        <FluentAnchor Href="@OperationsNavigation.Pane(app.Id, "scale-replicas")"
+                      IconStart="@(new Icons.Regular.Size20.ChartMultiple())">Scale and replicas</FluentAnchor>
+        <FluentAnchor Href="@OperationsNavigation.Pane(app.Id, "monitoring")"
+                      IconStart="@(new Icons.Regular.Size20.DataUsage())">Monitoring</FluentAnchor>
+    </div>
+}
+
+@code {
+    [CascadingParameter] public OperationsWorkspaceContext Context { get; set; } = default!;
+    private ReplicaCapacity? Snapshot;
+    private int Requested;
+    private int? Assigned;
+    private string Running = "";
+    private CancellationTokenSource? Pending;
+    private string? ResourceId;
+    private DateTimeOffset? LastRefresh;
+    private bool Failed;
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (ResourceId != Context.Resource?.Id)
+        {
+            Pending?.Cancel();
+            Pending = null;
+            ResourceId = Context.Resource?.Id;
+            Snapshot = null;
+            Failed = false;
+            LastRefresh = null;
+        }
+        if (Context.IsLoading || Context.Error is not null ||
+            ((Snapshot is not null || Failed) && LastRefresh == Context.UpdatedAt)) return Task.CompletedTask;
+        return RefreshAsync();
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (Context.Resource is not { } app || Pending is not null) return;
+        using var request = new CancellationTokenSource();
+        Pending = request;
+        LastRefresh = Context.UpdatedAt;
+        Failed = false;
+        try
+        {
+            var capacity = await ReplicaCapacity.LoadAsync(app.Id, ResourceManager, SlotManager, request.Token);
+            if (request.IsCancellationRequested) return;
+            var replicas = capacity.Replicas;
+            Requested = GetReplicaCount(app);
+            var replicated = UsesReplicas(app, Requested, replicas);
+            Running = FormatRunning(app, replicated, replicas);
+            Assigned = replicated ? replicas.Select(GetReplicaOrdinal).Where(i => i > 0 && i < int.MaxValue).Distinct().Count() : null;
+            Snapshot = capacity;
+        }
+        catch (Exception)
+        {
+            if (!request.IsCancellationRequested) Failed = true;
+        }
+        finally
+        {
+            if (ReferenceEquals(Pending, request)) Pending = null;
+        }
+    }
+
+    public void Dispose() => Pending?.Cancel();
+}

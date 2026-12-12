@@ -57,6 +57,18 @@ public sealed class BuiltInProviderResourceManagerUiExtension(
         builder.Services.TryAddSingleton<IRabbitMQBrokerTopologyProvider, NoopRabbitMQBrokerTopologyProvider>();
         builder.Services.TryAddSingleton<IRabbitMQBrokerDashboardProvider, NoopRabbitMQBrokerDashboardProvider>();
 
+        builder.AddCoreShellModule(CoreShellModuleId.Create("cloudshell.container-app.operations"), module =>
+            module.ExtendSections(OperationsWorkspaceIds.Page, OperationsWorkspaceIds.Widgets)
+                .AddSection<ContainerAppPages.ContainerCapacityWidget>(
+                    CoreShellSectionId.Create(OperationsWorkspaceIds.Widgets, "container-capacity"), "Capacity", 15,
+                    new Dictionary<string, string>
+                    {
+                        [OperationsWorkspaceIds.Icon] = "scale",
+                        [OperationsWorkspaceIds.Scope] = "resource",
+                        [OperationsWorkspaceIds.ResourceType] = ContainerApplicationResourceTypeProvider.ResourceTypeId.ToString(),
+                        [OperationsWorkspaceIds.DefaultWidget] = "true"
+                    }));
+
         builder.AddCoreShellModule(CoreShellModuleId.Create("cloudshell.rabbitmq.operations"), module =>
             module.ExtendSections(OperationsWorkspaceIds.Page, OperationsWorkspaceIds.Widgets)
                 .AddSection<RabbitMQPages.RabbitMQOverviewWidget>(

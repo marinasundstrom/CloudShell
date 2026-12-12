@@ -1,3 +1,4 @@
+@using static CloudShell.ControlPlane.Providers.UI.ContainerApplication.Pages.ReplicaCapacity
 @using CloudShell.Hosting.Components.Layout
 @inject CloudShell.Components.UnsavedChangesState UnsavedChanges
 @using System.Globalization
@@ -43,25 +44,8 @@ else
             {
                 <p role="alert">Could not refresh scaling data. Showing the last available replica information.</p>
             }
-            <SummaryMetricGrid Inline="true" AriaLabel="Replica capacity">
-                <SummaryMetricCard Title="Requested" Value="@RequestedReplicaSlots" Compact="true" />
-                @if (IsReplicated)
-                {
-                    <SummaryMetricCard Title="Assigned" Value="@OccupiedReplicaSlots" Compact="true" />
-                }
-                <SummaryMetricCard Title="Running" Value="@RunningLabel" Compact="true" />
-            </SummaryMetricGrid>
-            @if (AttentionStates.FirstOrDefault() is { } problem)
-            {
-                <ProcedureMessage Severity="ResourceSignalSeverity.Warning" Compact="true" Role="status">
-                    <strong>Replica @problem.SlotOrdinal · @GetReplicaSlotStatusLabel(problem)</strong>
-                    <div>@GetReplicaSlotStateDetail(problem)</div>
-                    @if (AttentionStates.Count > 1)
-                    {
-                        <div>@AttentionStates.Count replicas need attention.</div>
-                    }
-                </ProcedureMessage>
-            }
+            <ReplicaCapacitySummary Requested="@RequestedReplicaSlots" Assigned="@(IsReplicated ? OccupiedReplicaSlots : null)"
+                                    Running="@RunningLabel" AttentionStates="AttentionStates" ShowDetail="true" />
             <ResourceDetailsDisclosure Title="Scale details">
                 <dt>Mode</dt>
                 <dd>@(IsReplicated ? "Replicated" : "Single instance")</dd>
@@ -365,34 +349,19 @@ else
                 ? null
                 : await ResourceManager.GetResourceAsync(ResourceId, request.Token);
             if (request.IsCancellationRequested) return;
-            IReadOnlyList<Resource> replicas = [];
-            IReadOnlyList<ResourceReplicaSlotState> states = [];
+            ReplicaCapacity? capacity = null;
             if (resource is not null && BuiltInProviderResourceUiTypes.IsContainerApplication(resource.EffectiveTypeId))
             {
-                replicas = (await ResourceManager.ListResourceChildrenAsync(resource.Id, request.Token))
-                    .Where(IsReplicaResource)
-                    .OrderBy(GetReplicaOrdinal)
-                    .ThenBy(ResourceDisplayLabels.GetQualifiedLabel, StringComparer.OrdinalIgnoreCase)
-                    .ToArray();
-                if (request.IsCancellationRequested) return;
-                states = await ReplicaSlotStateManager.ListReplicaSlotStatesAsync(
-                    new ResourceReplicaSlotStateQuery(ResourceId: resource.Id, MaxRecords: 1000), request.Token);
+                capacity = await ReplicaCapacity.LoadAsync(resource.Id, ResourceManager, ReplicaSlotStateManager, request.Token);
                 if (request.IsCancellationRequested) return;
             }
 
-            var requested = Math.Max(1, GetReplicaCount(resource));
-            var latest = states.GroupBy(state => state.SlotOrdinal)
-                .ToDictionary(group => group.Key, group => group
-                    .OrderByDescending(state => state.ObservedAt)
-                    .ThenByDescending(state => state.LastCompletedAt ?? state.LastAttemptedAt)
-                    .First());
-            var slots = CreateReplicaSlots(requested, replicas);
+            var requested = GetReplicaCount(resource);
+            var slots = CreateReplicaSlots(requested, capacity?.Replicas ?? []);
             Resource = resource;
-            MaterializedReplicas = replicas;
-            ReplicaSlotStates = latest;
-            AttentionStates = latest.Values.Where(NeedsAttention)
-                .OrderByDescending(state => state.Status == ResourceReplicaSlotReconciliationStatus.RepairFailed)
-                .ThenBy(state => state.SlotOrdinal).ToArray();
+            MaterializedReplicas = capacity?.Replicas ?? [];
+            ReplicaSlotStates = capacity?.States ?? new Dictionary<int, ResourceReplicaSlotState>();
+            AttentionStates = capacity?.Problems ?? [];
             RequestedReplicaSlots = requested;
             ReplicaSlots = slots;
             LoadFailed = false;
@@ -551,19 +520,8 @@ else
         }
     }
 
-    private bool IsReplicated =>
-        RequestedReplicaSlots > 1 || MaterializedReplicas.Count > 0 ||
-        string.Equals(GetAttribute(ResourceAttributeNames.ContainerReplicasEnabled, "false"), "true", StringComparison.OrdinalIgnoreCase);
-
-    private string RunningLabel => IsReplicated
-        ? !MaterializedReplicas.Any(replica => replica.State is not null) ? "Not reported" :
-            MaterializedReplicas.Count(replica => replica.State == ResourceState.Running).ToString(CultureInfo.InvariantCulture)
-        : Resource?.State switch
-        {
-            ResourceState.Running => "1",
-            ResourceState.Stopped => "0",
-            _ => "Not reported"
-        };
+    private bool IsReplicated => UsesReplicas(Resource, RequestedReplicaSlots, MaterializedReplicas);
+    private string RunningLabel => FormatRunning(Resource, IsReplicated, MaterializedReplicas);
 
     private static string FormatReplicaUpdateFailure(Exception exception) =>
         exception switch
@@ -581,11 +539,6 @@ else
 
     private int OccupiedReplicaSlots =>
         ReplicaSlots.Count(slot => slot.Occupant is not null);
-
-    private static bool NeedsAttention(ResourceReplicaSlotState state) =>
-        state.Status is ResourceReplicaSlotReconciliationStatus.Unhealthy
-            or ResourceReplicaSlotReconciliationStatus.Repairing
-            or ResourceReplicaSlotReconciliationStatus.RepairFailed;
 
     private string GetReplicaSlotStateSummary() =>
         ReplicaSlotStates.Count == 0 ? "Not reported" :
@@ -671,20 +624,6 @@ else
             : string.Join(" ", messages);
     }
 
-    private static bool IsReplicaResource(Resource resource) =>
-        string.Equals(resource.EffectiveTypeId, "runtime.container", StringComparison.OrdinalIgnoreCase) &&
-        string.Equals(
-            GetAttribute(resource, ResourceAttributeNames.RuntimeKind, string.Empty),
-            "containerReplica",
-            StringComparison.OrdinalIgnoreCase);
-
-    private static int GetReplicaOrdinal(Resource resource) =>
-        int.TryParse(
-            GetAttribute(resource, ResourceAttributeNames.RuntimeReplicaOrdinal, string.Empty),
-            out var ordinal)
-            ? ordinal
-            : int.MaxValue;
-
     private static IReadOnlyList<ReplicaSlotView> CreateReplicaSlots(
         int requestedSlots,
         IReadOnlyList<Resource> replicas)
@@ -720,52 +659,6 @@ else
             { Length: > 0 } => "Unknown",
             _ => "Unknown"
         };
-
-    private static string GetReplicaSlotStatusLabel(ResourceReplicaSlotState? state) =>
-        state?.Status switch
-        {
-            ResourceReplicaSlotReconciliationStatus.Unhealthy => "Unhealthy",
-            ResourceReplicaSlotReconciliationStatus.Repairing => "Repairing",
-            ResourceReplicaSlotReconciliationStatus.Repaired => "Repaired",
-            ResourceReplicaSlotReconciliationStatus.RepairFailed => "Repair failed",
-            ResourceReplicaSlotReconciliationStatus.Materialized => "Reconciled",
-            null => "Not reported",
-            _ => "Unknown"
-        };
-
-    private static string GetReplicaSlotStateDetail(ResourceReplicaSlotState state)
-    {
-        if (!string.IsNullOrWhiteSpace(state.LastResult))
-        {
-            return state.LastResult;
-        }
-
-        if (!string.IsNullOrWhiteSpace(state.Detail))
-        {
-            return state.Detail;
-        }
-
-        return state.ObservedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
-    }
-
-    private static int GetReplicaCount(Resource? resource)
-    {
-        if (resource is null)
-        {
-            return 1;
-        }
-
-        return TryGetReplicaCount(resource, ResourceAttributeNames.DeploymentRequestedReplicaSlots) ??
-            TryGetReplicaCount(resource, ResourceAttributeNames.DeploymentRequestedReplicas) ??
-            TryGetReplicaCount(resource, ResourceAttributeNames.ContainerReplicas) ??
-            1;
-    }
-
-    private static int? TryGetReplicaCount(Resource resource, string attributeName) =>
-        resource.ResourceAttributes.TryGetValue(attributeName, out var value) &&
-        int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var count)
-            ? Math.Max(1, count)
-            : null;
 
     public void Dispose()
     {

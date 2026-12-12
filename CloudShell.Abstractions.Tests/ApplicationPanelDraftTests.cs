@@ -3,12 +3,74 @@ using CloudShell.Abstractions.ControlPlane;
 using CloudShell.ControlPlane.Providers;
 using CloudShell.Abstractions.ResourceManager;
 using CloudShell.Components;
+using CloudShell.Hosting.ResourceManager;
 using CloudShell.ControlPlane.Providers.UI.ContainerApplication.Pages;
 
 namespace CloudShell.Abstractions.Tests;
 
 public sealed class ApplicationPanelDraftTests
 {
+    [Fact]
+    public async Task CapacityWidgetUsesChildInventoryAndKeepsLastSnapshotOnlyForSameApp()
+    {
+        using var widget = new ContainerCapacityWidget();
+        var now = DateTimeOffset.UtcNow;
+        var app = Resource("app") with
+        {
+            TypeId = ContainerApplicationResourceTypeProvider.ResourceTypeId.ToString(),
+            Attributes = new Dictionary<string, string> { [ResourceAttributeNames.ContainerReplicas] = "3" }
+        };
+        Resource Child(int ordinal, ResourceState state) => Resource($"replica-{ordinal}") with
+        {
+            TypeId = "runtime.container", State = state, ParentResourceId = app.Id,
+            Attributes = new Dictionary<string, string>
+            {
+                [ResourceAttributeNames.RuntimeKind] = "containerReplica",
+                [ResourceAttributeNames.RuntimeReplicaOrdinal] = ordinal.ToString()
+            }
+        };
+        var reads = 0;
+        var manager = DispatchProxy.Create<IResourceManager, ResourceHealthLoadingTests.ManagerProxy>();
+        ((ResourceHealthLoadingTests.ManagerProxy)(object)manager).Handler = (_, _) =>
+        {
+            reads++;
+            return Task.FromResult<IReadOnlyList<Resource>>([Child(1, ResourceState.Stopped), Child(2, ResourceState.Running)]);
+        };
+        var slots = DispatchProxy.Create<IResourceReplicaSlotStateManager, ResourceHealthLoadingTests.ManagerProxy>();
+        var fail = false;
+        ((ResourceHealthLoadingTests.ManagerProxy)(object)slots).Handler = (_, _) => fail
+            ? throw new InvalidOperationException("private diagnostics")
+            : Task.FromResult<IReadOnlyList<ResourceReplicaSlotState>>([
+                new("app", 1, null, null, null, ResourceReplicaSlotReconciliationStatus.RepairFailed, null, now.AddMinutes(-1)),
+                new("app", 1, null, null, null, ResourceReplicaSlotReconciliationStatus.Repaired, null, now)
+            ]);
+        Set(widget, "ResourceManager", manager);
+        Set(widget, "SlotManager", slots);
+        Task Load(Resource resource, DateTimeOffset updated)
+        {
+            var context = new OperationsWorkspaceContext([resource], resource, resource.Id, false, null, updated, r => r.Name);
+            widget.GetType().GetProperty("Context")!.SetValue(widget, context);
+            return (Task)widget.GetType().GetMethod("OnParametersSetAsync", Flags)!.Invoke(widget, null)!;
+        }
+
+        await Load(app, now);
+        await Load(app, now);
+        Assert.Equal(1, reads);
+        object? Field(string name) => widget.GetType().GetField(name, Flags)!.GetValue(widget);
+        Assert.Equal(3, Field("Requested"));
+        Assert.Equal(2, Field("Assigned"));
+        Assert.Equal("1", Field("Running"));
+        var snapshot = Field("Snapshot")!;
+        Assert.Empty(Assert.IsAssignableFrom<IReadOnlyList<ResourceReplicaSlotState>>(
+            snapshot.GetType().GetProperty("Problems")!.GetValue(snapshot)));
+        fail = true;
+        await Load(app, now.AddSeconds(5));
+        Assert.True((bool)Field("Failed")!);
+        Assert.Same(snapshot, Field("Snapshot"));
+        await Load(app with { Id = "other" }, now.AddSeconds(5));
+        Assert.Null(Field("Snapshot"));
+    }
+
     [Fact]
     public void ScalingCountsReportedRunningStatesSeparatelyFromAssignedReplicas()
     {

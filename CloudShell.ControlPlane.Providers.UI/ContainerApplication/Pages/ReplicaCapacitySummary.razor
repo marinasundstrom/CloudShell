@@ -1,0 +1,32 @@
+@using static CloudShell.ControlPlane.Providers.UI.ContainerApplication.Pages.ReplicaCapacity
+
+<SummaryMetricGrid Inline="true" AriaLabel="Replica capacity">
+    <SummaryMetricCard Title="Requested" Value="@Requested" Compact="true" />
+    @if (Assigned.HasValue)
+    {
+        <SummaryMetricCard Title="Assigned" Value="@Assigned" Compact="true" />
+    }
+    <SummaryMetricCard Title="Running" Value="@Running" Compact="true" />
+</SummaryMetricGrid>
+@if (AttentionStates.FirstOrDefault() is { } problem)
+{
+    <ProcedureMessage Severity="ResourceSignalSeverity.Warning" Compact="true" Role="status">
+        <strong>Replica @problem.SlotOrdinal · @GetReplicaSlotStatusLabel(problem)</strong>
+        @if (ShowDetail)
+        {
+            <div>@GetReplicaSlotStateDetail(problem)</div>
+        }
+        @if (AttentionStates.Count > 1)
+        {
+            <div>@AttentionStates.Count replicas need attention.</div>
+        }
+    </ProcedureMessage>
+}
+
+@code {
+    [Parameter] public int Requested { get; set; }
+    [Parameter] public int? Assigned { get; set; }
+    [Parameter, EditorRequired] public string Running { get; set; } = "";
+    [Parameter] public IReadOnlyList<ResourceReplicaSlotState> AttentionStates { get; set; } = [];
+    [Parameter] public bool ShowDetail { get; set; }
+}

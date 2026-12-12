@@ -437,6 +437,12 @@ in `OperationsWorkspaceContext`; it does not query SQL or claim SQL performance 
 health from resource lifecycle state. RabbitMQ retains its provider-backed message
 rates and queue-depth widget, with an explicit unavailable state for failed reads.
 
+Container apps contribute a default Capacity widget beside Status. It shows
+requested, assigned and running counts, highlights replica repair problems,
+and links to Scale and replicas and Monitoring. It appears on the parent app
+only. Saved custom layouts keep their widget selection. Use Edit dashboard
+to add Capacity to an existing layout.
+
 These are WebUI contribution changes, not new resource types or Control Plane API
 contracts. Remote clients, launchers and language SDKs need no new transport fields.
 Providers remain responsible for operational data and diagnostics; UI components
