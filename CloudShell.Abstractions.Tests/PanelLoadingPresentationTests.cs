@@ -1,7 +1,9 @@
 using System.Reflection;
 using CloudShell.Abstractions.Authorization;
 using CloudShell.Abstractions.ControlPlane;
+using CloudShell.Abstractions.Logs;
 using CloudShell.Components;
+using CloudShell.Hosting.Components.Pages.Logs;
 using CloudShell.Hosting.Components.Layout;
 using CloudShell.Hosting.Components.Operations;
 using CloudShell.Hosting.Components.Pages.Observability;
@@ -18,6 +20,28 @@ namespace CloudShell.Abstractions.Tests;
 
 public sealed class PanelLoadingPresentationTests
 {
+    [Theory]
+    [InlineData(null)]
+    [InlineData("/telemetry/traces?traceId=abc123")]
+    public async Task LogDetailsShowAvailableFieldsAndKeepTraceIdWithoutNavigation(string? route)
+    {
+        await Render(async renderer =>
+        {
+            var entry = new LogEntry(DateTimeOffset.UtcNow, "Rejected", "Error", TraceId: "abc123",
+                Attributes: new Dictionary<string, string> { ["region"] = "North", ["unused"] = " " });
+            var rendered = await renderer.RenderComponentAsync<LogDetailsBlade>(
+                ParameterView.FromDictionary(new Dictionary<string, object?> { ["Entry"] = entry, ["TraceRoute"] = route }));
+            var html = rendered.ToHtmlString();
+            Assert.Contains("abc123", html);
+            Assert.Equal(route is not null, html.Contains("href="));
+            Assert.Contains("log-entry-severity error", html);
+            Assert.Contains("North", html);
+            Assert.DoesNotContain("unused", html);
+            Assert.DoesNotContain("Span ID", html);
+            Assert.DoesNotContain("Event ID", html);
+        });
+    }
+
     [Fact]
     public async Task TableDisclosureDefersRowsAndClampsThePageWhenDataShrinks()
     {

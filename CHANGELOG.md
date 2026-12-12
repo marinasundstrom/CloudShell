@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Log details now adapt to available space, share responsive attributes with traces and keep resource navigation scoped. Leaving the view during log loading releases late sessions without reporting a read failure.
+
 - Trace details bring the waterfall closer to the top with a single summary, an expandable service breakdown and larger touch targets for related logs and activity.
 
 - Resource Activity keeps filters collapsible and wraps long actor names, severity and trace links on narrow screens. Event timestamps now include seconds.

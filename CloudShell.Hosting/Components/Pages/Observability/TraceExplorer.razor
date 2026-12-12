@@ -384,24 +384,7 @@ else if (ShowHeading)
                                         </FluentAnchor>
                                     </div>
 
-                                    <div class="trace-attributes">
-                                        <h3>@L["Attributes"]</h3>
-                                        @if (selectedSpan.SpanAttributes.Count == 0)
-                                        {
-                                            <p>@L["No span attributes were captured."]</p>
-                                        }
-                                        else
-                                        {
-                                            <dl class="log-entry-metadata">
-                                                @foreach (var spanAttribute in selectedSpan.SpanAttributes.OrderBy(attribute =>
-                            attribute.Key, StringComparer.OrdinalIgnoreCase))
-                                                {
-                                                    <dt>@spanAttribute.Key</dt>
-                                                    <dd>@spanAttribute.Value</dd>
-                                                }
-                                            </dl>
-                                        }
-                                    </div>
+                                    <TelemetryAttributes Attributes="selectedSpan.SpanAttributes" />
                                 }
                             </aside>
                         </div>

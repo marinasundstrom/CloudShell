@@ -1,0 +1,24 @@
+@inject IStringLocalizer<SharedResource> L
+
+@{
+    var items = Attributes?.Where(pair => !HideBlankValues || !string.IsNullOrWhiteSpace(pair.Value))
+        .OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase).ToArray();
+}
+@if (items is { Length: > 0 })
+{
+    <section class="telemetry-attributes">
+        <h3>@L["Attributes"]</h3>
+        <ResourceDetails>
+            @foreach (var item in items)
+            {
+                <dt>@item.Key</dt>
+                <dd>@item.Value</dd>
+            }
+        </ResourceDetails>
+    </section>
+}
+
+@code {
+    [Parameter] public IReadOnlyDictionary<string, string>? Attributes { get; set; }
+    [Parameter] public bool HideBlankValues { get; set; }
+}

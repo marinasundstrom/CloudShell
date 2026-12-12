@@ -398,6 +398,13 @@ change hides the previous read until the selected source and merged source
 filter match. Structured-only filtering can be cleared even when the new source
 has no structured entries.
 
+Select an entry to inspect its message, local timestamp, available metadata
+and attributes. The severity uses the same colors as the stream. When a trace
+route is available, the trace ID opens its waterfall. Log and span attributes
+use the shared responsive definition list and stack labels above values in
+narrow panels. Log rows adapt to the list width, including when opening details
+or resizing the resource list leaves less room.
+
 The log explorer resource filter includes both a log source owner and its runtime
 producer. Selecting a replica therefore includes its console logs even when the
 parent application owns the source. Selecting the parent continues to include

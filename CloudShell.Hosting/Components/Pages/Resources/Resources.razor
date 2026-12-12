@@ -46,7 +46,8 @@ else { <OperationsDashboard /> }
 
 @code {
     [CascadingParameter] public OperationsWorkspaceContext? Workspace { get; set; }
-    private bool ShowResourcePicker => string.IsNullOrWhiteSpace(ResourceId);
+    // Both path and query routes can already have a selected resource in the workspace.
+    private bool ShowResourcePicker => Workspace?.IsSystem ?? string.IsNullOrWhiteSpace(ResourceId ?? QueryResourceId);
     private string ActiveOperation => Workspace?.Pane ?? Operation ?? OperationsNavigation.Parse(Navigation.ToBaseRelativePath(Navigation.Uri)).Pane;
     [Parameter] public string? ResourceId { get; set; }
     [SupplyParameterFromQuery(Name = "resourceId")] public string? QueryResourceId { get; set; }

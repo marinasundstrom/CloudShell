@@ -140,7 +140,8 @@ correlation. Event rows show severity, local time to the second, the actor and
 a trace link when available.
 
 Within a resource, Logs, Traces and Metrics use the workspace heading and
-resource list for selection. Log source and telemetry scope controls remain
+resource list for selection, including links that specify the resource in the
+query string. Log source and telemetry scope controls remain
 available. Shared views retain the resource picker.
 
 The resource list, Endpoints widget and configuration views share

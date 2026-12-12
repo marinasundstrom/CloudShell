@@ -14,7 +14,7 @@ internal sealed class ResourceDensityPreferences(ICloudShellUserSettingsProvider
     private async Task LoadAsync()
     {
         Comfortable = (await settings.GetSettingAsync(SettingKey))?.Value == "comfortable";
-        Changed?.Invoke();
+        // Each consumer awaits initialization and renders on completion. Only edits need a notification.
     }
 
     public async Task SetAsync(bool comfortable)

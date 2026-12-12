@@ -15,6 +15,26 @@ namespace CloudShell.Abstractions.Tests;
 public sealed class LogExplorerFailureTests
 {
     [Fact]
+    public async Task SessionOpeningAfterNavigationIsReleasedWithoutReading()
+    {
+        var explorer = new LogExplorer();
+        var pending = new TaskCompletionSource<ILogSession?>();
+        Set(explorer, "LogManager", Proxy<ILogManager>((_, _) => new ValueTask<ILogSession?>(pending.Task)));
+        var source = new LogSource("api", "API", "Test", "API", LogSourceKind.Resource);
+        var load = typeof(LogExplorer).GetMethod("LoadLogAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var read = (Task)load.Invoke(explorer, [source])!;
+        await explorer.DisposeAsync();
+        var calls = new List<string>();
+        pending.SetResult(Proxy<ILogSession>((method, _) =>
+        {
+            calls.Add(method!.Name);
+            return ValueTask.CompletedTask;
+        }));
+        await read;
+        Assert.Equal(nameof(IAsyncDisposable.DisposeAsync), Assert.Single(calls));
+    }
+
+    [Fact]
     public async Task PendingMergedReadCannotPublishAsANewerSourceSelection()
     {
         await using var explorer = new LogExplorer { SourceIds = "api" };

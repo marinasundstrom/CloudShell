@@ -10,10 +10,11 @@ public sealed class ResourceDensityPreferencesTests
     {
         var settings = new Settings { Value = "comfortable" };
         var density = new ResourceDensityPreferences(settings);
-        await density.InitializeAsync();
-        Assert.True(density.Comfortable);
         var notifications = 0;
         density.Changed += () => notifications++;
+        await density.InitializeAsync();
+        Assert.True(density.Comfortable);
+        Assert.Equal(0, notifications);
         await density.SetAsync(false);
         Assert.False(density.Comfortable);
         Assert.Equal("compact", settings.Value);

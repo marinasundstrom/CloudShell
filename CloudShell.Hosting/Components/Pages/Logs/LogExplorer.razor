@@ -61,7 +61,7 @@ else if (ShowHeading)
     </PageHeading>
 }
 
-<section class="trace-workspace">
+<section class="trace-workspace log-workspace">
     <div class="log-viewer log-explorer @(UsePanel ? "panel" : null)">
         @if (!HasLoadedSources || IsLoadingSources)
         {
@@ -1077,17 +1077,25 @@ else if (ShowHeading)
 
     private async Task LoadLogAsync(LogSource log)
     {
+        if (IsDisposed) return;
         var requestedFilter = IsCombinedLog(log) ? GetMergedSourceFilterKey() : null;
         IsLoading = true;
         ReadError = null;
         try
         {
             ActiveLogSession = await OpenLogSessionAsync(log);
-            Entries = ActiveLogSession is null
+            if (IsDisposed)
+            {
+                await StopStreamingAsync();
+                return;
+            }
+            var entries = ActiveLogSession is null
                 ? []
                 : (await ActiveLogSession.ReadAsync(InitialWindowEntries))
                     .Select(entry => ToDisplayEntry(log, entry))
                     .ToArray();
+            if (IsDisposed) return;
+            Entries = entries;
             if (!log.SupportsStreaming && ActiveLogSession is { } readSession)
             {
                 ActiveLogSession = null;
@@ -1108,6 +1116,7 @@ else if (ShowHeading)
                 ActiveLogSession = null;
                 await failedSession.DisposeAsync();
             }
+            if (IsDisposed) return;
             Entries = [];
             CanLoadOlderEntries = false;
             ReadError = FormatLogReadFailure(exception, "load log entries");
@@ -1247,7 +1256,7 @@ else if (ShowHeading)
 
     private async Task StartStreamingAsync(LogSource log)
     {
-        if (!log.SupportsStreaming ||
+        if (IsDisposed || !log.SupportsStreaming ||
             IsSelectedLogStreaming(log))
         {
             return;
@@ -1260,6 +1269,11 @@ else if (ShowHeading)
         try
         {
             ActiveLogSession = loadedSession ?? await OpenLogSessionAsync(log);
+            if (IsDisposed)
+            {
+                await StopStreamingAsync();
+                return;
+            }
         }
         catch (Exception exception)
         {
