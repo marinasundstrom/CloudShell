@@ -353,7 +353,14 @@ manual Refresh still runs health checks, and changing resources loads that
 resource's latest status. Existing results remain visible during refresh.
 
 The environment Health page filters by resource or check name and by the
-overall resource status. Both Health views use `ResourceHealthHistory` for
+overall resource status. It searches across all loaded resources before paging
+through eight results at a time. In larger result sets, healthy resources
+start collapsed unless a check name matches the search. Failing, unknown and
+pending results start expanded. The disclosure button toggles checks and
+history independently per resource. Changing filters resets paging and
+disclosure choices. The resource name links to the resource Health pane.
+
+Both Health views use `ResourceHealthHistory` for
 recent polling history. Opening the accordion requests up to 20 snapshots
 from `IResourceHealthManager`. Only open histories refresh after a successful
 status read. Closing a history cancels its request. Snapshot failures show a

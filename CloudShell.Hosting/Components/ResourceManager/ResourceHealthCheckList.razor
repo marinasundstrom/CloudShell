@@ -10,7 +10,7 @@
                     <HeadingTemplate>
                         <span class="check-summary">
                             <span class="check-heading">
-                                <strong>@check.Name</strong>
+                                <strong><HighlightedText Text="@check.Name" Search="@Search" /></strong>
                                 <HealthPill Status="result?.Status" Label="@StatusLabel(result?.Status)" />
                             </span>
                             <span class="check-result">@(result?.Detail ?? L["No result yet"].Value)</span>
@@ -63,6 +63,7 @@
 </div>
 
 @code {
+    [Parameter] public string? Search { get; set; }
     [Parameter] public IReadOnlyList<ResourceHealthCheck> Checks { get; set; } = [];
     [Parameter] public IReadOnlyList<ResourceHealthCheckResult> Results { get; set; } = [];
 

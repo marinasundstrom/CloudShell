@@ -67,6 +67,10 @@
     </ResourceCallout>
 }
 
+@{
+    var matches = VisibleResources.ToArray();
+    var start = Math.Min(Page, Math.Max(0, matches.Length - 1) / PageSize) * PageSize;
+}
 <div class="health-workspace">
     <div class="health-toolbar">
         <FluentSearch @bind-Value="Search" Placeholder="@L["Find a resource or check"].Value" aria-label="@L["Find a resource or check"].Value" Immediate="true" />
@@ -79,6 +83,12 @@
             <FluentOption Value="pending">@L["Not checked"]</FluentOption>
         </FluentSelect>
         <span class="toolbar-meta">@GetCheckedAtLabel()</span>
+        @if (matches.Length > PageSize)
+        {
+            <ResourcePager Start="start" Count="matches.Length" PageSize="PageSize"
+                           PreviousLabel="@L["Previous resources"].Value" NextLabel="@L["Next resources"].Value"
+                           OnMove="@(step => Page = start / PageSize + step)" />
+        }
     </div>
     @if (!HasLoaded && IsCheckingHealth)
     {
@@ -93,7 +103,7 @@
         <EmptyState Title="@L["No health checks configured"].Value"
                     Message="@L["Resources can opt into health checks through their resource configuration or provider probe options."].Value" />
     }
-    else if (!VisibleResources.Any())
+    else if (matches.Length == 0)
     {
         <EmptyState Title="@L["No matching resources"].Value">
             <FluentButton OnClick="@(() => { Search = null; StatusFilter = "all"; })">@L["Clear filters"]</FluentButton>
@@ -101,20 +111,30 @@
     }
     else
     {
-        @foreach (var resource in VisibleResources)
+        @foreach (var resource in matches.Skip(start).Take(PageSize))
         {
             var summary = GetHealthSummary(resource);
+            var checks = GetChartChecks(resource);
+            var expanded = IsExpanded(resource, summary, matches.Length);
+            var toggle = L[expanded ? "Hide checks for {0}" : "Show checks for {0}", GetResourceLabel(resource)].Value;
             <section class="health-resource" aria-label="@GetResourceLabel(resource)" @key="resource.Id">
                 <header class="health-resource-heading">
+                    <FluentButton Appearance="Appearance.Stealth" Title="@toggle" aria-label="@toggle"
+                                  aria-expanded="@(expanded ? "true" : "false")"
+                                  IconStart="@(expanded ? new Icons.Regular.Size16.ChevronDown().WithColor("currentColor") : new Icons.Regular.Size16.ChevronRight().WithColor("currentColor"))"
+                                  OnClick="@(() => Expansion[resource.Id] = !expanded)" />
                     <ResourceKindIcon Resource="resource" />
                     <div class="health-resource-name">
-                        <FluentAnchor Appearance="Appearance.Hypertext" Href="@BuildResourceRoute(resource.Id)">@GetResourceLabel(resource)</FluentAnchor>
+                        <FluentAnchor Appearance="Appearance.Hypertext" Href="@BuildResourceRoute(resource.Id)"><HighlightedText Text="@GetResourceLabel(resource)" Search="@Search" /></FluentAnchor>
                         <span>@L[GetHealthCheckCount(resource) == 1 ? "{0} check" : "{0} checks", GetHealthCheckCount(resource)]</span>
                     </div>
                     <HealthPill Status="summary?.Status" Label="@GetHealthLabel(summary?.Status)" />
                 </header>
-                <ResourceHealthCheckList Checks="GetChartChecks(resource)" Results="@(summary?.Checks ?? [])" />
-                <ResourceHealthHistory Compact="true" ResourceId="@resource.Id" Checks="GetChartChecks(resource)" Revision="@HistoryRevision" />
+                @if (expanded)
+                {
+                    <ResourceHealthCheckList Checks="checks" Results="@(summary?.Checks ?? [])" Search="@Search" />
+                    <ResourceHealthHistory Compact="true" ResourceId="@resource.Id" Checks="checks" Revision="@HistoryRevision" />
+                }
             </section>
         }
     }
@@ -135,8 +155,16 @@
         Search = null;
     }
 
-    private string? Search;
-    private string? StatusFilter = "all";
+    private const int PageSize = 8;
+    private int Page;
+    private readonly Dictionary<string, bool> Expansion = new(StringComparer.OrdinalIgnoreCase);
+    private string? Search { get; set { if (field != value) { field = value; Page = 0; Expansion.Clear(); } } }
+    private string? StatusFilter { get; set { if (field != value) { field = value; Page = 0; Expansion.Clear(); } } } = "all";
+
+    private bool IsExpanded(Resource resource, ResourceHealthSummary? summary, int count) =>
+        Expansion.GetValueOrDefault(resource.Id, count <= PageSize || summary?.Status != ResourceHealthStatus.Healthy ||
+            (!string.IsNullOrWhiteSpace(Search) && GetChartChecks(resource).Any(check =>
+                check.Name.Contains(Search.Trim(), StringComparison.OrdinalIgnoreCase))));
     private IEnumerable<Resource> VisibleResources => ResourcesWithHealthChecks.Where(resource =>
         (string.IsNullOrWhiteSpace(Search) || GetResourceLabel(resource).Contains(Search.Trim(), StringComparison.OrdinalIgnoreCase) ||
          GetChartChecks(resource).Any(check => check.Name.Contains(Search.Trim(), StringComparison.OrdinalIgnoreCase))) &&
@@ -163,12 +191,7 @@
 
     private CancellationTokenSource? PollingCancellation { get; set; }
 
-    private IReadOnlyList<Resource> ResourcesWithHealthChecks =>
-        Resources
-            .Where(HasHealthAssessment)
-            .OrderBy(resource => GetHealthRank(GetHealthSummary(resource)?.Status))
-            .ThenBy(GetResourceLabel, StringComparer.OrdinalIgnoreCase)
-            .ToArray();
+    private IReadOnlyList<Resource> ResourcesWithHealthChecks = [];
 
     private int TotalConfiguredChecks =>
         ResourcesWithHealthChecks.Sum(GetHealthCheckCount);
@@ -210,6 +233,11 @@
 
             Resources = resources;
             HealthResults = results;
+            ResourcesWithHealthChecks = resources.Where(HasHealthAssessment)
+                .OrderBy(resource => GetHealthRank(GetHealthSummary(resource)?.Status))
+                .ThenBy(GetResourceLabel, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(resource => resource.Id, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
             HistoryRevision++;
             HasLoaded = true;
         }

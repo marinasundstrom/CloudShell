@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Page the Health workspace, collapse healthy resources in larger results, highlight matching checks and wrap long resource names.
+
 - Link dashboard health counts to filtered Health results and show failing check names or totals in Status and Needs attention.
 
 - Find operations, services and span IDs in large waterfalls and share keyboard and match navigation controls with graph search.

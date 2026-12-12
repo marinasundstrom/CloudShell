@@ -8,6 +8,30 @@ namespace CloudShell.Abstractions.Tests;
 public sealed class EnvironmentHealthLoadingTests
 {
     [Fact]
+    public async Task SearchIncludesChecksOutsideTheCurrentPageAndResetsPaging()
+    {
+        var resources = Enumerable.Range(1, 21).Select(index => Resource() with
+        {
+            Id = $"resource-{index:00}", Name = $"Worker {index:00}",
+            HealthChecks = [new("/health", Name: $"Check {index:00}")]
+        }).ToArray();
+        using var page = Create(() => Task.FromResult<IReadOnlyList<Resource>>(resources));
+        await Load(page);
+        var position = typeof(Health).GetField("Page", Flags)!;
+        position.SetValue(page, 2);
+        typeof(Health).GetProperty("Search", Flags)!.SetValue(page, "  check 04 ");
+        Assert.Equal(0, position.GetValue(page));
+        Assert.Equal("resource-04", Assert.Single((IEnumerable<Resource>)Get(page, "VisibleResources")!).Id);
+
+        position.SetValue(page, 1);
+        typeof(Health).GetProperty("StatusFilter", Flags)!.SetValue(page, "healthy");
+        Assert.Equal(0, position.GetValue(page));
+        Assert.Empty((IEnumerable<Resource>)Get(page, "VisibleResources")!);
+        typeof(Health).GetProperty("StatusFilter", Flags)!.SetValue(page, "pending");
+        Assert.Single((IEnumerable<Resource>)Get(page, "VisibleResources")!);
+    }
+
+    [Fact]
     public async Task InitialFailureIsNotAnEmptyInventoryAndRetryRecovers()
     {
         var fail = true;
