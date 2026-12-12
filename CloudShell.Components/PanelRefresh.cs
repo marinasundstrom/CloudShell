@@ -1,13 +1,14 @@
-namespace CloudShell.Hosting.Observability;
+namespace CloudShell.Components;
 
 /// <summary>Coalesces polls for one selection on the Blazor renderer context.</summary>
-internal sealed class TelemetryRefresh : IDisposable
+public sealed class PanelRefresh : IDisposable
 {
     private CancellationTokenSource? pending;
     private bool disposed;
 
     public bool IsLoading => pending is not null;
 
+    /// <summary>Cancel before changing the selection. The next read can start immediately.</summary>
     public void Cancel()
     {
         // Detach first so a provider that ignores cancellation cannot block the next selection.
@@ -16,6 +17,8 @@ internal sealed class TelemetryRefresh : IDisposable
         previous?.Cancel();
     }
 
+    /// <summary>Skip overlapping reads. Check the token before publishing a result.
+    /// Returns false for skipped or cancelled reads. Other errors propagate to the caller.</summary>
     public async Task<bool> TryLoadAsync(Func<CancellationToken, Task> load)
     {
         if (disposed || IsLoading) return false;

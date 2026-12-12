@@ -6,9 +6,9 @@
 @implements IDisposable
 @inject IRabbitMQBrokerDashboardProvider DashboardProvider
 
-@if (IsLoading)
+@if (IsLoading && Snapshot is null)
 {
-    <PanelLoadingIndicator Label="@(Snapshot is null ? "Loading broker counters…" : "Refreshing broker counters…")" />
+    <PanelLoadingIndicator Label="Loading broker counters…" />
 }
 @if (Error is not null)
 {
@@ -18,7 +18,7 @@
 }
 @if (Snapshot is not null)
 {
-    <SummaryMetricGrid Inline="true" AriaLabel="Broker summary">
+    <SummaryMetricGrid Inline="true" AriaLabel="Broker summary" aria-busy="@(IsLoading ? "true" : "false")">
         <SummaryMetricCard Compact="true" Title="Ready" Value="@Format(Snapshot.Totals.MessagesReady)" />
         <SummaryMetricCard Compact="true" Title="Unacknowledged" Value="@Format(Snapshot.Totals.MessagesUnacknowledged)" />
         <SummaryMetricCard Compact="true" Title="Consumers" Value="@Format(Snapshot.Totals.Consumers)" />
@@ -83,34 +83,34 @@
     private RabbitMQBrokerDashboardResult? Snapshot;
     private string? Error;
     private string? SnapshotResourceId;
-    private CancellationTokenSource? Request;
-    private bool IsLoading;
+    private readonly PanelRefresh Refresh = new();
+    private bool IsLoading => Refresh.IsLoading;
     protected override Task OnParametersSetAsync() => LoadAsync();
 
-    private async Task LoadAsync()
+    private Task LoadAsync()
     {
-        Request?.Cancel(); Request?.Dispose();
-        var resourceId = Context.Resource?.Id;
-        if (!string.Equals(SnapshotResourceId, resourceId, StringComparison.Ordinal))
+        var resource = Context.Resource;
+        if (SnapshotResourceId != resource?.Id)
         {
+            Refresh.Cancel();
             Snapshot = null;
             Error = null;
-            SnapshotResourceId = resourceId;
+            SnapshotResourceId = resource?.Id;
         }
-        var request = Request = new CancellationTokenSource();
-        IsLoading = true;
-        Error = null;
-        try
+        if (resource is null) return Task.CompletedTask;
+        return Refresh.TryLoadAsync(async token =>
         {
-            if (Context.Resource is not { } resource) return;
-            var result = await DashboardProvider.GetDashboardAsync(resource, request.Token);
-            if (request.IsCancellationRequested) return;
-            if (result.Succeeded) Snapshot = result;
-            else Error = "Broker counters are unavailable. Retry or open Broker details for diagnostics.";
-        }
-        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
-        catch (Exception) { if (!request.IsCancellationRequested) Error = "Broker counters are unavailable. Retry or open Broker details for diagnostics."; }
-        finally { if (ReferenceEquals(Request, request)) IsLoading = false; }
+            Error = null;
+            const string unavailable = "Broker counters are unavailable. Retry or open Broker details for diagnostics.";
+            try
+            {
+                var result = await DashboardProvider.GetDashboardAsync(resource, token);
+                token.ThrowIfCancellationRequested();
+                if (result.Succeeded) Snapshot = result;
+                else Error = unavailable;
+            }
+            catch (Exception) when (!token.IsCancellationRequested) { Error = unavailable; }
+        });
     }
     private static string Format(long? value) => value?.ToString("N0", CultureInfo.CurrentCulture) ?? "—";
     private static string Rate(double? value) => value?.ToString("0.#", CultureInfo.CurrentCulture) ?? "—";
@@ -122,5 +122,5 @@
         var max = RateMaximum;
         return string.Join(" ", samples.Select((s,i) => string.Create(CultureInfo.InvariantCulture, $"{5 + 390d * i / Math.Max(1, samples.Length - 1):0.##},{120 - 110 * Math.Max(0, select(s) ?? 0) / max:0.##}")));
     }
-    public void Dispose() { Request?.Cancel(); Request?.Dispose(); }
+    public void Dispose() => Refresh.Dispose();
 }

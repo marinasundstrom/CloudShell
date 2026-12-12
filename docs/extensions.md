@@ -752,6 +752,16 @@ resource or environment when scope can change. Keep authorization checks in
 the owning view and use the domain managers for data access. Use `ShellPanel`
 for a render error boundary around each independently rendered panel.
 
+For a widget that already provides its own layout, use one
+`CloudShell.Components.PanelRefresh` per independent read. Call
+`TryLoadAsync` on the Blazor renderer context. Polls while a read is pending
+are skipped. Check the supplied token after the last await and before publishing
+results. Handle provider errors locally and retain the previous snapshot on a
+failed refresh. Use `IsLoading` for the first spinner and `aria-busy` on
+populated content. On a selection change or loss of access, call `Cancel()`
+and clear the previous data before loading again. Dispose the helper with the
+component. See `SignalsWidget` and `RabbitMQOverviewWidget` for examples.
+
 ### Graph controls
 
 `CloudShell.Hosting.Components.Layout.GraphControls` supplies the common Fluent

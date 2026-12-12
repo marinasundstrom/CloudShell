@@ -398,7 +398,7 @@ else if (ShowHeading)
     private bool ResourcesLoaded { get; set; }
     private string? LoadError { get; set; }
     private bool HasRendered;
-    private readonly TelemetryRefresh refresh = new();
+    private readonly PanelRefresh refresh = new();
     private (string? ResourceId, string? ScopeResourceId)? LoadedSelection;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

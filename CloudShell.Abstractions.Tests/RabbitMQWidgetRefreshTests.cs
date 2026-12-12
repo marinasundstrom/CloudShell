@@ -32,13 +32,13 @@ public sealed class RabbitMQWidgetRefreshTests
         var current = Snapshot(24);
         using var widget = Create(() => ++calls == 1 ? pending.Task : Task.FromResult(current));
         var load = Load(widget);
-        Assert.True((bool)Get(widget, "IsLoading")!);
+        Assert.True(((CloudShell.Components.PanelRefresh)Get(widget, "Refresh")!).IsLoading);
         widget.Context = new([], Resource("second"), "second", false, null, null, r => r.Name);
         await Load(widget);
         pending.SetResult(Snapshot(12));
         await load;
         Assert.Same(current, Get(widget, "Snapshot"));
-        Assert.False((bool)Get(widget, "IsLoading")!);
+        Assert.False(((CloudShell.Components.PanelRefresh)Get(widget, "Refresh")!).IsLoading);
     }
 
     private static RabbitMQOverviewWidget Create(Func<Task<RabbitMQBrokerDashboardResult>> lookup)

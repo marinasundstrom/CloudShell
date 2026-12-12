@@ -171,7 +171,9 @@ included by default when their projected signal metadata supports them.
 Users can still add available signal widgets explicitly. Previews are bounded
 snapshots, not streaming log readers. Full Logs supports its existing live
 sessions. Initial loads show a spinner. Background refreshes keep the last
-snapshot in place and mark the preview busy. Recent signal entries are ordered newest first, show dates for entries
+snapshot in place and mark the preview busy. Signal and RabbitMQ overview
+widgets skip overlapping polls so a slow read can finish. A resource change
+cancels the pending read and clears its snapshot. Recent signal entries are ordered newest first, show dates for entries
 from earlier days, and expose a full local timestamp on hover. Warning and error
 entries include a severity icon and label. System activity links the resource
 name to its Activity pane. Resource activity omits the repeated name. The Recent

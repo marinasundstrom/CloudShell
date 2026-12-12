@@ -16,6 +16,9 @@ public sealed class RabbitMQWidgetLoadingTests
         SetProvider(widget, provider);
         SetContext(widget, "broker:first");
         var initial = Load(widget);
+        SetContext(widget, "broker:first");
+        await Load(widget);
+        Assert.Single(provider.Requests);
         var first = Snapshot(10);
         provider.Requests[0].SetResult(first);
         await initial;

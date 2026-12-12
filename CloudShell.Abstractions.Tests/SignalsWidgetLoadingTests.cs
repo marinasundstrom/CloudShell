@@ -12,6 +12,46 @@ namespace CloudShell.Abstractions.Tests;
 public sealed class SignalsWidgetLoadingTests
 {
     [Fact]
+    public async Task SlowReadFinishesAcrossRepeatedDashboardRefreshes()
+    {
+        var pending = new TaskCompletionSource<IReadOnlyList<TraceSpan>>();
+        var calls = 0;
+        using var widget = Create(() => { calls++; return pending.Task; });
+        var initial = Load(widget);
+        widget.Context = widget.Context with { UpdatedAt = DateTimeOffset.UtcNow };
+        await Load(widget);
+        await Load(widget);
+        Assert.Equal(1, calls);
+        pending.SetResult([new("trace", "span", null, "Slow request", "test", "Test", "Server", "Ok",
+            DateTimeOffset.UtcNow, TimeSpan.FromSeconds(7))]);
+        await initial;
+        Assert.Equal("Slow request", SingleEntryProperty(widget, "Text"));
+        await Load(widget);
+        Assert.Equal(2, calls);
+    }
+
+    [Fact]
+    public async Task LosingPermissionClearsSnapshotAndRejectsLateTraceData()
+    {
+        var pending = new TaskCompletionSource<IReadOnlyList<TraceSpan>>();
+        TraceSpan[] spans = [new("trace", "span", null, "Private", "test", "Test", "Server", "Ok",
+            DateTimeOffset.UtcNow, TimeSpan.Zero)];
+        var calls = 0;
+        using var widget = Create(() => ++calls == 1 ? Task.FromResult<IReadOnlyList<TraceSpan>>(spans) : pending.Task);
+        await Load(widget);
+        Assert.Single(Get<System.Collections.IList>(widget, "Items"));
+        var refresh = Load(widget);
+        var auth = (ResourceHealthLoadingTests.ManagerProxy)typeof(SignalsWidget).GetProperty("Authorization", Flags)!.GetValue(widget)!;
+        auth.Handler = (_, _) => false;
+        await Load(widget);
+        pending.SetResult(spans);
+        await refresh;
+        Assert.Empty(Get<System.Collections.IList>(widget, "Items"));
+        Assert.Equal("Access denied", Get<string>(widget, "Message"));
+        Assert.False(Get<bool>(widget, "HasLoaded"));
+    }
+
+    [Fact]
     public async Task FailedWidgetCanRetryIndependently()
     {
         var fail = true;
@@ -38,7 +78,7 @@ public sealed class SignalsWidgetLoadingTests
         var items = Get<System.Collections.IList>(widget, "Items");
         Assert.Single(items);
         var refresh = Load(widget);
-        Assert.True(Get<bool>(widget, "IsLoading"));
+        Assert.True(Get<CloudShell.Components.PanelRefresh>(widget, "Refresh").IsLoading);
         Assert.True(Get<bool>(widget, "HasLoaded"));
         Assert.Same(items, Get<object>(widget, "Items"));
         widget.Context = new([], null, "other", false, null, null, r => r.Name);

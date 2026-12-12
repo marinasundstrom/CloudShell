@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Allow slow dashboard signal and RabbitMQ reads to finish across polls and share PanelRefresh with extension authors.
+
 - Page recent logs, activity and traces in groups of three to keep complete dashboard entries visible during refreshes.
 
 - Use shared resource rows for Needs attention, separate diagnostic links from lifecycle state, and keep graph paging controls together on narrow dashboards.
