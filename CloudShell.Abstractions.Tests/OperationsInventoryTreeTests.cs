@@ -40,6 +40,27 @@ public sealed class OperationsInventoryTreeTests
     }
 
     [Fact]
+    public void SearchCountsOnlyMatchesAndKeepsContextParentsVisible()
+    {
+        Resource[] resources = [Item("root"), Item("child", "root"), Item("other")];
+        string Label(Resource resource) => resource.Id == "child" ? "Orders replica 3" : resource.Name;
+
+        var matches = OperationsInventoryTree.Matches(resources, " REPLICA 3 ", Label);
+        Assert.NotNull(matches);
+        Assert.Equal("child", Assert.Single(matches));
+        var collapsed = new HashSet<string>();
+        var rows = OperationsInventoryTree.CreateRows(resources, collapsed, matches, Label);
+        Assert.Equal(new[] { "root", "child" }, rows.Select(row => row.Resource.Id));
+        collapsed.Add("root");
+        var parent = Assert.Single(OperationsInventoryTree.CreateRows(resources, collapsed, matches, Label));
+        Assert.False(parent.Expanded);
+        Assert.Equal(1, parent.ChildCount);
+        Assert.Equal("child", Assert.Single(matches));
+        Assert.Empty(OperationsInventoryTree.Matches(resources, "missing", Label)!);
+        Assert.Null(OperationsInventoryTree.Matches(resources, "  ", Label));
+    }
+
+    [Fact]
     public void MissingParentDoesNotExposeHiddenResourceOrHideVisibleChild()
     {
         var rows = OperationsInventoryTree.Create([Item("child", "hidden")], new HashSet<string>(), "", r => r.Name);

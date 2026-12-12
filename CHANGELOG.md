@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Count direct inventory matches across filters and groups, sort resource types by display name and preserve branch expansion when clearing a search.
+
 - Group endpoint labels and addresses beside their copy controls, align multiple inventory copy buttons and tighten resource identity layouts on phones and wide displays.
 
 - Keep numeric suffixes, warning icons and child counts visible in compact resource lists. Simplify touch commands and remove redundant single-action menus.

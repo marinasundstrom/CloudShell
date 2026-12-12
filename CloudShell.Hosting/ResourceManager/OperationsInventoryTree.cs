@@ -33,15 +33,33 @@ public static class OperationsInventoryTree
         IReadOnlyList<Resource> visibleResources,
         IReadOnlySet<string> collapsed,
         string filter,
+        Func<Resource, string> getLabel) =>
+        CreateRows(visibleResources, string.IsNullOrWhiteSpace(filter) ? collapsed : null,
+            Matches(visibleResources, filter, getLabel), getLabel);
+
+    // A null set means no search. Parents added for context are not matches.
+    internal static IReadOnlySet<string>? Matches(
+        IReadOnlyList<Resource> resources, string filter, Func<Resource, string> getLabel)
+    {
+        var query = filter.Trim();
+        if (query.Length == 0) return null;
+        return resources.Where(r => ResourceSystemLabels.Matches(r, query) ||
+                (!query.Contains(':') && getLabel(r).Contains(query, StringComparison.OrdinalIgnoreCase)))
+            .Select(r => r.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    internal static IReadOnlyList<OperationsInventoryRow> CreateRows(
+        IReadOnlyList<Resource> visibleResources,
+        IReadOnlySet<string>? collapsed,
+        IReadOnlySet<string>? matches,
         Func<Resource, string> getLabel)
     {
         var resources = visibleResources.ToDictionary(r => r.Id, StringComparer.OrdinalIgnoreCase);
         var children = visibleResources.Where(r => r.ParentResourceId is not null && resources.ContainsKey(r.ParentResourceId))
             .GroupBy(r => r.ParentResourceId!, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.OrderBy(getLabel, StringComparer.OrdinalIgnoreCase).ToArray(), StringComparer.OrdinalIgnoreCase);
-        var query = filter.Trim();
         var included = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var resource in visibleResources.Where(r => ResourceSystemLabels.Matches(r, query) || (!query.Contains(':') && getLabel(r).Contains(query, StringComparison.OrdinalIgnoreCase))))
+        foreach (var resource in visibleResources.Where(r => matches is null || matches.Contains(r.Id)))
         {
             var current = resource;
             while (included.Add(current.Id) && current.ParentResourceId is not null && resources.TryGetValue(current.ParentResourceId, out var parent))
@@ -53,7 +71,7 @@ public static class OperationsInventoryTree
         {
             if (!visited.Add(resource.Id)) return;
             var members = children.GetValueOrDefault(resource.Id) ?? [];
-            var expanded = query.Length > 0 || !collapsed.Contains(resource.Id);
+            var expanded = collapsed?.Contains(resource.Id) != true;
             var visible = ancestorsVisible && included.Contains(resource.Id);
             if (visible) rows.Add(new(resource, depth, members.Count(r => included.Contains(r.Id)), expanded));
             foreach (var child in members) Visit(child, depth + 1, visible && expanded);

@@ -18,6 +18,11 @@
 @inject IStringLocalizer<SharedResource> L
 @inject Microsoft.Extensions.Logging.ILogger<OperationsLayout> Logger
 
+@{
+    var candidates = FilteredResources;
+    var matches = OperationsInventoryTree.Matches(candidates, Filter, Display.GetResourceLabel);
+    var matchCount = matches?.Count ?? candidates.Count;
+}
 <FluentMenuProvider />
 <CascadingValue Value="Context">
 <div class="operations-workspace @(Comfortable ? "comfortable" : "compact") @(ShowResources ? "show-resources" : null) @(InventoryOnly ? "inventory-only" : null) @(InventoryHidden ? "inventory-hidden" : null)">
@@ -28,7 +33,7 @@
     }
     <aside id="resource-inventory" class="operations-inventory" aria-label="@L["Resources"]">
         <div class="inventory-body">
-        <div class="inventory-heading"><h1>@L["Resources"]</h1><span>@Resources.Count</span>
+        <div class="inventory-heading"><h1>@L["Resources"]</h1><span class="inventory-count" role="status">@(ActiveFilterCount > 0 ? L["{0} of {1}", matchCount, Resources.Count].Value : Resources.Count.ToString())</span>
         @if (InventoryOnly)
         {
             <nav aria-label="@L["System operations"]">
@@ -78,7 +83,11 @@
                 <div class="inventory-filter-field">
                 <FluentSelect TOption="string" Label="Resource type" @bind-Value="TypeFilter">
                     <FluentOption Value="">All types</FluentOption>
-                    @foreach (var type in Resources.Select(r => r.EffectiveTypeId).Distinct().Order()) { <FluentOption Value="@type">@ResourceTypeLabel(Resources.First(r => r.EffectiveTypeId == type))</FluentOption> }
+                    @foreach (var type in Resources.DistinctBy(r => r.EffectiveTypeId, StringComparer.OrdinalIgnoreCase)
+                        .OrderBy(ResourceTypeLabel, StringComparer.CurrentCultureIgnoreCase))
+                    {
+                        <FluentOption Value="@type.EffectiveTypeId">@ResourceTypeLabel(type)</FluentOption>
+                    }
                 </FluentSelect>
                 </div>
                 <div class="inventory-filter-field">
@@ -112,7 +121,7 @@
         <FluentAnchor Class="@(ResourceId is null ? "inventory-all active" : "inventory-all")" Href="@ScopeHref(null)" Appearance="Appearance.Stealth" aria-current="@(ResourceId is null ? "page" : null)" IconStart="@(new Icons.Regular.Size20.AppsList().WithColor("currentColor"))">@L["All resources"] <span class="resource-child-count">@Resources.Count</span></FluentAnchor>
         @if (InventoryOnly) { @ActionFeedback }
         <div class="inventory-rows">
-            @foreach (var section in InventorySections)
+            @foreach (var section in InventorySections(candidates, matches))
             {
                 @if (Grouping != "hierarchy")
                 {
@@ -205,7 +214,7 @@
             {
                 <p>@L["No visible resources"]</p>
             }
-            else if (!Loading && InventorySections.All(section => section.Rows.Count == 0))
+            else if (!Loading && matchCount == 0)
             {
                 <div class="inventory-empty" role="status">
                     <strong>@L["No matching resources"]</strong>
@@ -287,7 +296,7 @@
         <div class="operations-freshness">
             @if (Error is not null) { <span role="status">@L[Error]</span> }
             else if (!preparingViews && UpdatedAt is not null) { <span>@L["Updated {0} · refreshes every 5 seconds", UpdatedAt.Value.ToLocalTime().ToString("HH:mm:ss")]</span> }
-            @if (Selected is not null && (!Display.ShowsResource(Selected) || (!MatchesFilter(Selected) || !FilteredResources.Any(r => r.Id == Selected.Id)))) { <span role="status">@L["Selected resource is outside the list filter."]</span> }
+            @if (Selected is not null && !(matches?.Contains(Selected.Id) ?? candidates.Any(r => r.Id == Selected.Id))) { <span role="status">@L["Selected resource is outside the list filter."]</span> }
         </div>
         @if (!InventoryOnly) { @ActionFeedback }
         @* Preserve the resource page and its configuration menu when only the selected view changes. *@
@@ -443,12 +452,22 @@
     private bool Comfortable => Density.Comfortable;
     private bool ShowResources;
     private bool InventoryHidden;
-    private string Filter = "";
+    private string Filter
+    {
+        get;
+        set
+        {
+            if (field != value) SearchCollapsed.Clear();
+            field = value;
+        }
+    } = "";
     private string? Error;
     private DateTimeOffset? UpdatedAt;
     private IReadOnlyList<Resource> Resources = [];
     private IReadOnlyList<Resource> ReadableResources = [];
-    private readonly HashSet<string> CollapsedResources = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> InventoryCollapsed = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> SearchCollapsed = new(StringComparer.OrdinalIgnoreCase);
+    private HashSet<string> CollapsedResources => string.IsNullOrWhiteSpace(Filter) ? InventoryCollapsed : SearchCollapsed;
     private string Grouping = "hierarchy";
     private IReadOnlyDictionary<string, ResourceGroup> Groups = ResourceManagerUiAccess.EmptyGroupLookup;
     private bool FiltersOpen, MetadataOpen, MetadataInitialized;
@@ -461,22 +480,32 @@
         {
             if (!string.IsNullOrWhiteSpace(Filter)) yield return ("search", L["Search: {0}", Filter.Trim()].Value, () => Filter = "");
             if (StateFilter.Length > 0) yield return ("state", L["State: {0}", StateFilter].Value, () => StateFilter = "");
-            if (TypeFilter.Length > 0) yield return ("type", L["Type: {0}", Resources.FirstOrDefault(r => r.EffectiveTypeId == TypeFilter) is { } resource ? ResourceTypeLabel(resource) : TypeFilter].Value, () => TypeFilter = "");
+            if (TypeFilter.Length > 0) yield return ("type", L["Type: {0}", Resources.FirstOrDefault(r => string.Equals(r.EffectiveTypeId, TypeFilter, StringComparison.OrdinalIgnoreCase)) is { } resource ? ResourceTypeLabel(resource) : TypeFilter].Value, () => TypeFilter = "");
             if (ProviderFilter.Length > 0) yield return ("provider", L["Provider: {0}", ProviderFilter].Value, () => ProviderFilter = "");
             if (GroupFilter.Length > 0) yield return ("group", L["Group: {0}", GroupFilter == "__ungrouped" ? L["Ungrouped"].Value : Groups.Values.FirstOrDefault(g => g.Id == GroupFilter)?.Name ?? GroupFilter].Value, () => GroupFilter = "");
         }
     }
     private IReadOnlyList<Resource> FilteredResources => Resources.Where(r =>
         (StateFilter.Length == 0 || r.State?.ToString() == StateFilter) &&
-        (TypeFilter.Length == 0 || r.EffectiveTypeId == TypeFilter) &&
+        (TypeFilter.Length == 0 || string.Equals(r.EffectiveTypeId, TypeFilter, StringComparison.OrdinalIgnoreCase)) &&
         (ProviderFilter.Length == 0 || r.Provider == ProviderFilter) &&
         (GroupFilter.Length == 0 || (Groups.GetValueOrDefault(r.Id)?.Id ?? "__ungrouped") == GroupFilter)).ToArray();
-    private IEnumerable<(string Name, int Count, IReadOnlyList<OperationsInventoryRow> Rows)> InventorySections => Grouping != "hierarchy"
-        ? FilteredResources.GroupBy(resource => Grouping == "types" ? resource.EffectiveTypeId : Groups.GetValueOrDefault(resource.Id)?.Id ?? "__ungrouped", StringComparer.OrdinalIgnoreCase)
-            .Select(group => (Name: Grouping == "types" ? ResourceTypeLabel(group.First()) : Groups.GetValueOrDefault(group.First().Id)?.Name ?? L["Ungrouped"].Value, Count: group.Count(),
-                Rows: OperationsInventoryTree.Create(group.ToArray(), CollapsedResources, Filter, Display.GetResourceLabel)))
-            .Where(section => section.Rows.Count > 0).OrderBy(section => section.Name, StringComparer.OrdinalIgnoreCase)
-        : new[] { (Name: "", Count: FilteredResources.Count, Rows: OperationsInventoryTree.Create(FilteredResources, CollapsedResources, Filter, Display.GetResourceLabel)) };
+    private IEnumerable<(string Name, int Count, IReadOnlyList<OperationsInventoryRow> Rows)> InventorySections(
+        IReadOnlyList<Resource> candidates, IReadOnlySet<string>? matches)
+    {
+        if (Grouping == "hierarchy")
+            return [("", matches?.Count ?? candidates.Count,
+                OperationsInventoryTree.CreateRows(candidates, CollapsedResources, matches, Display.GetResourceLabel))];
+
+        return candidates.GroupBy(resource => Grouping == "types" ? resource.EffectiveTypeId :
+                Groups.GetValueOrDefault(resource.Id)?.Id ?? "__ungrouped", StringComparer.OrdinalIgnoreCase)
+            .Select(group => (
+                Name: Grouping == "types" ? ResourceTypeLabel(group.First()) :
+                    Groups.GetValueOrDefault(group.First().Id)?.Name ?? L["Ungrouped"].Value,
+                Count: matches is null ? group.Count() : group.Count(r => matches.Contains(r.Id)),
+                Rows: OperationsInventoryTree.CreateRows(group.ToArray(), CollapsedResources, matches, Display.GetResourceLabel)))
+            .Where(section => section.Count > 0).OrderBy(section => section.Name, StringComparer.CurrentCultureIgnoreCase);
+    }
     private string? RevealedResourceId;
     private IReadOnlySet<string> SelectedAncestorIds => OperationsInventoryTree.Ancestors(Resources, ResourceId);
     private void RevealSelection()
@@ -550,7 +579,6 @@
                     label += $" · {L["Via"]} {owner.Name}";
                 return $"{label}: {mapping.Address}";
             })));
-    private bool MatchesFilter(Resource resource) => ResourceSystemLabels.Matches(resource, Filter);
     private string ResourceTypeLabel(Resource resource) =>
         ResourceTypeDisplay.GetName(resource, Catalog);
     private string ConfigurationHref(Resource resource) =>
