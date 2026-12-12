@@ -1,11 +1,11 @@
-.operations-dashboard { width:100%; max-width:var(--cloudshell-panel-content-width); min-width:0; }
+.operations-dashboard { container-type:inline-size; width:100%; max-width:var(--cloudshell-panel-content-width); min-width:0; }
 .dashboard-toolbar { display:flex; gap:.4rem; align-items:center; margin-bottom:.6rem; } .dashboard-toolbar > span { flex:1; font-weight:600; }
 .dashboard-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; }
 .dashboard-widget { border:1px solid var(--cloudshell-panel-border); border-radius:var(--cloudshell-panel-radius); padding:.8rem; min-width:0; overflow:auto; background:var(--cloudshell-panel-background); box-shadow:var(--cloudshell-panel-shadow); }
 .dashboard-widget.wide { grid-column:1/-1; } .dashboard-widget header { display:flex; align-items:center; justify-content:space-between; gap:.4rem; margin-bottom:.6rem; }
 h2 { font-size:.9rem; margin:0; } .widget-tools,.widget-catalog { display:flex; gap:.3rem; flex-wrap:wrap; }
 .widget-catalog { padding:.6rem; border:1px dashed var(--cloudshell-stroke); margin-bottom:.7rem; align-items:center; }
-@media(max-width:1000px) { .dashboard-grid { grid-template-columns:minmax(0,1fr); } }
+@container (max-width: 46rem) { .dashboard-grid { grid-template-columns:minmax(0,1fr); } }
 
 .dashboard-toolbar { flex-wrap:wrap; }
 .dashboard-widget header { padding-bottom:.5rem; }
@@ -23,3 +23,24 @@ h2 { font-size:.9rem; margin:0; } .widget-tools,.widget-catalog { display:flex; 
 
 .dashboard-widget h2 { display:flex; align-items:center; gap:.45rem; min-width:0; }
 .widget-title-icon { display:inline-flex; flex:none; color:var(--neutral-foreground-rest); }
+
+.dashboard-toolbar > span, .dashboard-widget h2 { overflow-wrap: anywhere; }
+.dashboard-widget > header { flex-wrap: wrap; }
+.widget-tools { align-items: center; margin-inline-start: auto; }
+.edit-hint { color: var(--cloudshell-text-muted); font-size: .85rem; margin-block: .6rem; }
+.layout-options, .publish-layout {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .55rem;
+}
+.publish-layout {
+    margin-top: .75rem;
+    padding-top: .75rem;
+    border-top: 1px solid var(--cloudshell-divider);
+}
+.publish-layout > span { flex: 1 1 19rem; font-size: .85rem; }
+@container (max-width: 27rem) {
+    .dashboard-grid.editing { padding: .3rem; }
+    .widget-tools { gap: .5rem; }
+}

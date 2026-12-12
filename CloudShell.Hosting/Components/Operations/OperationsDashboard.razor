@@ -17,17 +17,11 @@
     <span>@L[Context.IsSystem ? "System dashboard" : "Resource dashboard"]</span>
     @if (Editing)
     {
-        @if (Authorization.HasPermission(CloudShellPermissions.Shell.Configure))
-        {
-            <FluentButton OnClick="SaveOrganizationAsync" Disabled="@Saving">@L["Save for organization"]</FluentButton>
-        }
-        <FluentButton OnClick="RestoreDefaults">@L["Restore defaults"]</FluentButton>
         <FluentButton OnClick="Cancel" Disabled="@Saving">@L["Cancel"]</FluentButton>
         <FluentButton Appearance="Appearance.Accent" OnClick="SaveAsync" Disabled="@Saving">@L[Saving ? "Saving…" : "Save"]</FluentButton>
     }
     else
     {
-        <FluentButton OnClick="UseOrganizationAsync" Disabled="@Loading">@L["Use organization defaults"]</FluentButton>
         <FluentButton OnClick="Edit" Disabled="@Loading" IconStart="@(new Icons.Regular.Size16.Edit())">@L["Edit dashboard"]</FluentButton>
     }
 </div>
@@ -37,28 +31,66 @@ else
 {
     @if (Editing)
     {
-        <p>@L["Drag widgets onto the grid to reorder, or use the arrow buttons. Save to keep your layout."]</p>
-        <section class="widget-catalog" aria-label="@L["Available widgets"]">
-            <strong>@L["Add widgets"]</strong>
-            @foreach (var section in Available.Where(s => !Visible.Contains(s.Section.Id.Value)))
+        var choices = Available.Where(s => !Visible.Contains(s.Section.Id.Value) || Added.Contains(s.Section.Id.Value)).ToArray();
+        <div class="dashboard-options">
+            <FluentAccordion>
+                <FluentAccordionItem Heading="@L["Layout defaults"].Value">
+                    <div class="layout-options">
+                        <FluentButton OnClick="UseOrganization" Disabled="@(Saving || !SharedAvailable)">@L["Use organization defaults"]</FluentButton>
+                        <FluentButton OnClick="RestoreDefaults" Disabled="@Saving">@L["Restore built-in layout"]</FluentButton>
+                    </div>
+                    @if (Authorization.HasPermission(CloudShellPermissions.Shell.Configure))
+                    {
+                        <div class="publish-layout">
+                            <span>@L["Publishing changes the default for everyone using this dashboard. Personal layouts stay unchanged."]</span>
+                            <FluentButton OnClick="SaveOrganizationAsync" Disabled="@(Saving || FollowingShared)">@L["Publish for organization"]</FluentButton>
+                        </div>
+                    }
+                </FluentAccordionItem>
+            </FluentAccordion>
+        </div>
+        <p class="edit-hint" role="status">
+            @if (FollowingShared)
             {
-                <FluentButton OnClick="() => Visible.Add(section.Section.Id.Value)" IconStart="@(new Icons.Regular.Size16.Add())">@L[section.Section.Title]</FluentButton>
+                @L["Save to follow organization defaults. Editing widgets creates a personal layout."]
             }
-        </section>
+            else
+            {
+                @L["Drag widgets or use the arrows to reorder. Save applies to your layout only."]
+            }
+        </p>
+        @if (choices.Length > 0)
+        {
+            <section class="widget-catalog" aria-label="@L["Available widgets"]">
+                <strong>@L["Add widgets"]</strong>
+                @foreach (var section in choices)
+                {
+                    var id = section.Section.Id.Value;
+                    var added = Visible.Contains(id);
+                    <FluentButton @key="id" Disabled="@(Saving || added)" OnClick="() => AddWidget(id)"
+                                  IconStart="@(added ? new Icons.Regular.Size16.Checkmark().WithColor("currentColor") : new Icons.Regular.Size16.Add().WithColor("currentColor"))">
+                        @L[section.Section.Title]
+                    </FluentButton>
+                }
+            </section>
+        }
     }
     <div @ref="Grid" class="dashboard-grid @(Editing ? "editing" : null)" data-editing="@(Editing && !Saving ? "true" : "false")">
         @foreach (var id in Visible.ToArray())
         {
             var section = Available.FirstOrDefault(s => s.Section.Id.Value == id);
+            var title = section is null ? L["Unavailable widget"].Value : L[section.Section.Title].Value;
             <section @key="id" data-widget-id="@id" class="dashboard-widget @(section?.Section.Attributes.GetValueOrDefault("operations.wide") == "true" ? "wide" : null)">
-                <header><h2><span class="widget-title-icon" aria-hidden="true"><FluentIcon Value="@ResourceViewIcons.FromName(section?.Section.Attributes.GetValueOrDefault(OperationsWorkspaceIds.Icon)).WithColor("currentColor")" /></span><span>@(section is null ? L["Unavailable widget"].Value : L[section.Section.Title].Value)</span></h2>
+                <header><h2><span class="widget-title-icon" aria-hidden="true"><FluentIcon Value="@ResourceViewIcons.FromName(section?.Section.Attributes.GetValueOrDefault(OperationsWorkspaceIds.Icon)).WithColor("currentColor")" /></span><span>@title</span></h2>
                     @if (Editing)
                     {
-                        <div class="widget-tools">
+                        <div class="widget-tools" role="group" aria-label="@title">
                             <span class="widget-drag-handle" data-dashboard-drag-handle title="@L["Drag to reorder; use the arrow buttons for keyboard reordering"]" aria-hidden="true">⠿</span>
-                            <FluentButton OnClick="() => Move(id, -1)" Disabled="@(Visible.IndexOf(id) == 0)" aria-label="@L["Move earlier"]">↑</FluentButton>
-                            <FluentButton OnClick="() => Move(id, 1)" Disabled="@(Visible.IndexOf(id) == Visible.Count - 1)" aria-label="@L["Move later"]">↓</FluentButton>
-                            <FluentButton OnClick="() => Visible.Remove(id)" aria-label="@L["Remove widget"]" IconStart="@(new Icons.Regular.Size16.Dismiss())" />
+                            <FluentButton OnClick="() => Move(id, -1)" Disabled="@(Saving || Visible.IndexOf(id) == 0)"
+                                          Title="@L["Move earlier"]" aria-label="@L["Move earlier"]" IconStart="@(new Icons.Regular.Size16.ArrowUp())" />
+                            <FluentButton OnClick="() => Move(id, 1)" Disabled="@(Saving || Visible.IndexOf(id) == Visible.Count - 1)"
+                                          Title="@L["Move later"]" aria-label="@L["Move later"]" IconStart="@(new Icons.Regular.Size16.ArrowDown())" />
+                            <FluentButton OnClick="() => RemoveWidget(id)" Disabled="@Saving" Title="@L["Remove widget"]" aria-label="@L["Remove widget"]" IconStart="@(new Icons.Regular.Size16.Dismiss())" />
                         </div>
                     }
                 </header>
@@ -73,7 +105,7 @@ else
             </section>
         }
     </div>
-    @if (Visible.Count == 0) { <p>@L["Your dashboard is empty. Choose Edit dashboard to add widgets."]</p> }
+    @if (Visible.Count == 0 && !Editing) { <p>@L["Your dashboard is empty. Choose Edit dashboard to add widgets."]</p> }
 }
 
 </div>
@@ -82,11 +114,17 @@ else
     [CascadingParameter] public OperationsWorkspaceContext Context { get; set; } = default!;
     private IReadOnlyList<CoreShellBlazorSection> Available = [];
     private List<string> Visible = [];
+    // Keep added buttons in place so the next touch target does not move.
+    private readonly HashSet<string> Added = [];
     private string[] Saved = [];
     private string[] Shared = [];
     private string? Key;
     private bool Editing;
     private bool Saving;
+    private bool SharedAvailable;
+    private bool HasPersonalLayout;
+    private bool FollowingShared;
+    private bool Dirty => Editing && ((FollowingShared && HasPersonalLayout) || !Visible.SequenceEqual(Saved));
     private bool Loading;
     private string? Message;
     private UnsavedChangesState.Editor? NavigationEditor;
@@ -102,7 +140,7 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        NavigationEditor?.Update(Editing && !Visible.SequenceEqual(Saved), Saving);
+        NavigationEditor?.Update(Dirty, Saving);
         if (Loading || Disposed || Attaching || DragUnavailable || DragController is not null) return;
         Attaching = true;
         var version = Version;
@@ -123,7 +161,9 @@ else
     {
         if (Editing && !Saving && !Disposed)
         {
+            var previous = Visible.ToArray();
             OperationsDashboardLayout.Reorder(Visible, source, target, after);
+            if (!Visible.SequenceEqual(previous)) FollowingShared = false;
             StateHasChanged();
         }
         return Task.CompletedTask;
@@ -164,7 +204,9 @@ else
         }
         Key = key;
         var version = ++Version;
-        Editing = false;
+        Editing = Saving = FollowingShared = HasPersonalLayout = SharedAvailable = false;
+        Available = [];
+        Shared = [];
         Loading = true;
         Message = null;
         try
@@ -175,44 +217,106 @@ else
             var organization = await Organization.GetAsync(key);
             if (version != Version) return;
             Shared = OperationsDashboardLayout.Parse(organization, Defaults).Widgets;
+            SharedAvailable = true;
             var saved = await Settings.GetSettingAsync(key);
             if (version != Version) return;
+            HasPersonalLayout = saved is not null;
             Visible = OperationsDashboardLayout.Parse(saved?.Value, Shared).Widgets.ToList();
         }
         catch (Exception)
         {
             if (version != Version) return;
-            Visible = Defaults.ToList();
+            Visible = SharedAvailable ? Shared.ToList() : Defaults.ToList();
             Message = "The saved layout could not be loaded. Defaults are shown; save to replace it.";
         }
         finally { if (version == Version) { Saved = Visible.ToArray(); Loading = false; } }
     }
-    private async Task SaveOrganizationAsync()
+    private void Edit() { Added.Clear(); Editing = true; Message = null; }
+    private void Cancel()
     {
+        if (Saving) return;
+        Visible = Saved.ToList();
+        FollowingShared = Editing = false;
+        Message = null;
+    }
+    private void UseOrganization()
+    {
+        if (Saving || !SharedAvailable) return;
+        Added.Clear();
+        Visible = Shared.ToList();
+        FollowingShared = true;
+        Message = null;
+    }
+    private void RestoreDefaults()
+    {
+        if (Saving) return;
+        Added.Clear();
+        Visible = Defaults.ToList();
+        FollowingShared = false;
+        Message = null;
+    }
+    private void AddWidget(string id)
+    {
+        if (Saving || Visible.Contains(id)) return;
+        Added.Add(id);
+        Visible.Add(id);
+        FollowingShared = false;
+    }
+    private void RemoveWidget(string id)
+    {
+        if (!Saving && Visible.Remove(id)) FollowingShared = false;
+    }
+    private void Move(string id, int offset)
+    {
+        var from = Visible.IndexOf(id);
+        var to = from + offset;
+        if (Saving || from < 0 || to < 0 || to >= Visible.Count) return;
+        Visible.RemoveAt(from);
+        Visible.Insert(to, id);
+        FollowingShared = false;
+    }
+
+    private Task SaveOrganizationAsync() => SaveLayoutAsync(publish: true);
+    private Task SaveAsync() => SaveLayoutAsync(publish: false);
+
+    private async Task SaveLayoutAsync(bool publish)
+    {
+        if (!Editing || Saving || Key is null) return;
+        if (publish && (FollowingShared || !Authorization.HasPermission(CloudShellPermissions.Shell.Configure))) return;
+
+        var version = Version;
+        var snapshot = Visible.ToArray();
         Saving = true;
         try
         {
-            await Organization.SetAsync(Key!, JsonSerializer.Serialize(new OperationsDashboardLayout(1, Visible.ToArray())));
-            Shared = Visible.ToArray();
-            Message = "Organization defaults saved. Personal overrides remain unchanged; Save also keeps this as your personal layout.";
+            if (publish)
+            {
+                await Organization.SetAsync(Key, JsonSerializer.Serialize(new OperationsDashboardLayout(1, snapshot)));
+                if (version != Version || Disposed) return;
+                Shared = snapshot;
+                SharedAvailable = true;
+                if (!HasPersonalLayout) Saved = snapshot;
+                Message = "Organization defaults published. Personal layouts are unchanged.";
+                return;
+            }
+
+            if (FollowingShared)
+                await Settings.RemoveSettingAsync(Key);
+            else
+                await Settings.SetSettingAsync(Key, JsonSerializer.Serialize(new OperationsDashboardLayout(1, snapshot)));
+
+            if (version != Version || Disposed) return;
+            Saved = snapshot;
+            HasPersonalLayout = !FollowingShared;
+            FollowingShared = Editing = false;
+            Message = null;
         }
-        catch (Exception) { Message = "Could not save organization defaults. Your draft is retained."; }
-        finally { Saving = false; }
-    }
-    private async Task UseOrganizationAsync()
-    {
-        try { await Settings.RemoveSettingAsync(Key!); Visible = Shared.ToList(); Saved = Visible.ToArray(); Message = null; }
-        catch (Exception) { Message = "Could not reset your layout. Try again."; }
-    }
-    private void Edit() { Editing = true; Message = null; }
-    private void Cancel() { Visible = Saved.ToList(); Editing = false; Message = null; }
-    private void RestoreDefaults() => Visible = Defaults.ToList();
-    private void Move(string id, int offset) { var from = Visible.IndexOf(id); var to = from + offset; if (to < 0 || to >= Visible.Count) return; Visible.RemoveAt(from); Visible.Insert(to, id); }
-    private async Task SaveAsync()
-    {
-        Saving = true;
-        try { await Settings.SetSettingAsync(Key!, JsonSerializer.Serialize(new OperationsDashboardLayout(1, Visible.ToArray()))); Saved = Visible.ToArray(); Editing = false; Message = null; }
-        catch (Exception) { Message = "Could not save the dashboard. Your draft is retained; try again."; }
-        finally { Saving = false; }
+        catch (Exception)
+        {
+            if (version == Version && !Disposed)
+                Message = publish ? "Could not save organization defaults. Your draft is retained."
+                    : "Could not save the dashboard. Your draft is retained; try again.";
+        }
+        finally { if (version == Version) Saving = false; }
     }
 }

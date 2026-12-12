@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Dashboard editing separates personal saves from organization publishing. Preview shared defaults before removing a personal override, cancel to keep your layout, and add or reorder widgets without shifting nearby controls.
+
 - Dashboard previews flag warnings and errors and keep entries in place during refresh. Recent activity links to the affected resource’s Activity tab, and Recent logs links to the selected source. Panel backgrounds follow the Fluent palette during theme changes.
 
 - Logs keeps source actions visible in narrow panels, exposes source metadata on demand, and uses the active theme for stream rows, selection and severity indicators. Switching streams hides stale entries and allows clearing the structured filter on plain-text sources.

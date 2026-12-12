@@ -119,12 +119,22 @@ Effective layout precedence is:
 2. Organization's saved layout for this resource (or the system dashboard).
 3. Resource-type/host defaults, falling back to applicable extension defaults.
 
-Edit dashboard supports Add, Remove, Move earlier/later, Restore defaults,
-Save, and Cancel. Save stores a personal layout. Save for organization requires
-`shell.configure`, enforced by the shared settings service as well as the UI.
-Personal overrides remain intact when organization defaults change. Use
-organization defaults removes the personal override. Existing open sessions
-read new shared defaults when the dashboard is next loaded.
+Choose **Edit dashboard** to add, remove, drag or reorder widgets with the
+arrow buttons. Added widgets stay checked in the catalog until editing ends
+or a layout preset is selected. The grid uses the available panel width and
+stacks widgets when the resource list leaves too little room for two columns.
+
+**Save** stores your personal layout. **Cancel** discards your draft.
+Expand **Layout defaults** to choose how this dashboard is managed.
+
+- **Use organization defaults** previews the shared layout. Save removes your
+  personal override so future organization changes apply. Editing the preview
+  before saving creates a personal layout instead.
+- **Restore built-in layout** loads the host or extension defaults as a draft.
+- **Publish for organization** immediately updates the shared default for this
+  dashboard. It requires `shell.configure` in the UI and shared settings service.
+  Existing personal overrides remain intact. Cancel cannot undo publication.
+  Open sessions read new shared defaults when the dashboard is next loaded.
 
 `OperationsDashboardOptions`, bound from `Shell:Dashboards`, optionally defines
 `ResourceTypes` (a dictionary of type IDs to ordered section-ID arrays) and
