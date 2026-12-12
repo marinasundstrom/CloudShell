@@ -40,12 +40,7 @@
     {
         <PanelLoadingIndicator Label="@L["Loading resources…"].Value" />
     }
-    @if (HasLoaded && Graph.Nodes.Count == 0)
-    {
-        <EmptyState Title="@L["No resources in this scope"].Value"
-                    Message="@L["Resources that match Resource Manager display settings will appear here."].Value" />
-    }
-    else if (HasLoaded)
+    @if (HasLoaded)
     {
         <div class="resource-graph-summary">
             <div class="resource-graph-stat">
@@ -75,7 +70,13 @@
             </div>
         </div>
     }
-    <div class="resource-graph-shell @(Graph.Nodes.Count == 0 ? "empty" : null)">
+    @if (HasLoaded && Graph.Nodes.Count == 0)
+    {
+        <EmptyState Title="@L["No resources in this scope"].Value"
+                    Message="@L["Resources that match Resource Manager display settings will appear here."].Value" />
+    }
+    @* Keep D3's canvas and event targets mounted while hidden. *@
+    <div class="resource-graph-shell" hidden="@(Graph.Nodes.Count == 0)">
         <svg class="resource-dependency-graph-canvas" role="img" aria-label="@L["Resource dependency graph"]"></svg>
         <GraphControls SelectorPrefix="resource-graph" />
     </div>

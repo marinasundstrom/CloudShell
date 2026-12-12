@@ -139,8 +139,9 @@ class ResourceDependencyGraph {
             return;
         }
 
-        const width = Math.max(container.clientWidth, 320);
-        const height = Math.max(container.clientHeight, 360);
+        const width = container.clientWidth;
+        const height = container.clientHeight;
+        if (!width || !height) return;
         this.viewportWidth = width;
         this.viewportHeight = height;
         this.svg.attr("viewBox", `${-width / 2} ${-height / 2} ${width} ${height}`);

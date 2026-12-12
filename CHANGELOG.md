@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- The resource graph fits short phone screens more closely and keeps its filters available in empty scopes. Loading and empty views no longer show an unused canvas and zoom controls.
+
 - Narrow Relationships widgets group linked resources by relationship so dependencies and replicas fit on phones. Wide diagrams now give long names two lines.
 
 - The Resource Host sample now links dashboard counts to a dedicated Service details pane with lifecycle state and dependency links. Extensions can use OperationsNavigation.CustomPane to build the same links as the shell. Running and Unknown state badges have stronger text contrast.

@@ -7,7 +7,11 @@ customizable dashboard on the right. Dashboard, Logs, Traces, and applicable
 standard/provider panes change the adjacent content without removing the list.
 Expand returns to the full inventory. All resources selects system scope.
 Resource graph in the inventory footer, or Open full graph in the Relationships
-widget, opens the existing interactive graph at `/resources/graph`.
+widget, opens the interactive graph at `/resources/graph`. On phones the heading
+keeps the view switch and refresh action close to the map. The graph fits its
+visible canvas on resize until a manual zoom or pan. Reset restores automatic
+fitting. An empty scope keeps the implicit resource and topology options
+available while hiding the canvas and zoom controls.
 
 In the full inventory, resolved addresses and copy commands sit beside the
 resource identity. When the list has 48rem or less available, addresses move
