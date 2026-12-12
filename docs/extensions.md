@@ -69,6 +69,14 @@ The original headers remain available to assistive technology and the visible
 field labels are excluded from screen reader output. Values and controls render
 once across both layouts. See the Environment page for examples.
 
+Use `ResourceHistory` for a bounded list of events or revisions. Supply ordered
+`Items`, a `Severity` selector and child content with a short title, timestamp
+and readable status. Use `ResourceDetailsDisclosure` for longer metadata.
+The component pages five items at a time by default. Give entries a stable,
+unique `ItemKey` when they have expandable content. Key the history itself
+by resource ID to reset pagination when the selection changes. Supply
+localized `PreviousLabel` and `NextLabel` for each history.
+
 Use `ResourcePager` for custom lists. Supply the zero-based `Start` offset,
 `PageSize`, total item `Count` and localized `PreviousLabel` and `NextLabel`.
 Show the pager when the list spans multiple pages. `OnMove` passes a page

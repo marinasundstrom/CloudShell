@@ -308,29 +308,43 @@ else
             string.Equals(type.Id, resource.EffectiveTypeId, StringComparison.OrdinalIgnoreCase));
     }
 
+    // Route changes and circuit teardown can overtake an in-flight provider read.
+    private int RouteVersion;
+    private bool IsDisposed;
+    private bool IsCurrentRoute(int version) => !IsDisposed && version == RouteVersion;
+
     protected override async Task OnParametersSetAsync()
     {
+        if (IsDisposed) return;
+        var version = ++RouteVersion;
         IsLoadingResource = Resource is null || !string.Equals(Resource.Id, ResourceId, StringComparison.Ordinal);
         try
         {
             var previousTabId = SelectedTabId;
-            DisplaySelection = await DisplaySettings.GetAsync();
-            Resource = await LoadRouteResourceAsync();
-            if (Resource is null)
+            var selection = await DisplaySettings.GetAsync();
+            if (!IsCurrentRoute(version)) return;
+            var resource = await LoadRouteResourceAsync(version);
+            if (!IsCurrentRoute(version)) return;
+            DisplaySelection = selection;
+            Resource = resource;
+            if (resource is null)
             {
                 NavigateToResourceNotFound();
                 return;
             }
 
-            var resource = Resource;
-            ResourceGroup = await ResourceManager.GetResourceGroupForResourceAsync(resource.Id);
+            var group = await ResourceManager.GetResourceGroupForResourceAsync(resource.Id);
+            if (!IsCurrentRoute(version)) return;
+            ResourceGroup = group;
 
             if (!ResourceManagerUiAccess.CanReadResource(Authorization, resource, ResourceGroup?.Id))
             {
                 Navigation.NavigateTo("/account/access-denied");
+                return;
             }
 
-            await LoadResourceAffordancesAsync(resource);
+            await LoadResourceAffordancesAsync(resource, version);
+            if (!IsCurrentRoute(version)) return;
 
             var resourceType = FindResourceTypeContribution(resource);
             var tabs = ResourceTabResolver.Resolve(
@@ -363,11 +377,11 @@ else
         }
         finally
         {
-            IsLoadingResource = false;
+            if (IsCurrentRoute(version)) IsLoadingResource = false;
         }
     }
 
-    private async Task<Resource?> LoadRouteResourceAsync()
+    private async Task<Resource?> LoadRouteResourceAsync(int version)
     {
         if (string.IsNullOrWhiteSpace(ResourceId))
         {
@@ -375,7 +389,7 @@ else
         }
 
         var resource = await ResourceManager.GetResourceAsync(ResourceId);
-        if (resource is not null)
+        if (!IsCurrentRoute(version) || resource is not null)
         {
             return resource;
         }
@@ -387,7 +401,7 @@ else
         }
 
         resource = await ResourceManager.GetResourceAsync(route.ResourceId);
-        if (resource is null)
+        if (!IsCurrentRoute(version) || resource is null)
         {
             return null;
         }
@@ -608,11 +622,14 @@ else
             return;
         }
 
-        TrackResourceActionNotification(notification);
+        var version = RouteVersion;
         _ = InvokeAsync(async () =>
         {
+            if (!IsCurrentRoute(version)) return;
+            TrackResourceActionNotification(notification);
             StateHasChanged();
             await ReloadResourceAsync();
+            if (!IsCurrentRoute(version)) return;
             ResourceContentVersion++;
             StateHasChanged();
         });
@@ -620,34 +637,41 @@ else
 
     private async Task ReloadResourceAsync()
     {
-        if (string.IsNullOrWhiteSpace(ResourceId))
-        {
-            return;
-        }
-
-        Resource = await ResourceManager.GetResourceAsync(ResourceId);
-        ResourceGroup = Resource is null
+        if (IsDisposed || string.IsNullOrWhiteSpace(ResourceId)) return;
+        var version = RouteVersion;
+        var resource = await ResourceManager.GetResourceAsync(ResourceId);
+        if (!IsCurrentRoute(version)) return;
+        var group = resource is null
             ? null
-            : await ResourceManager.GetResourceGroupForResourceAsync(Resource.Id);
-        if (Resource is not null)
+            : await ResourceManager.GetResourceGroupForResourceAsync(resource.Id);
+        if (!IsCurrentRoute(version)) return;
+        Resource = resource;
+        ResourceGroup = group;
+        if (resource is not null)
         {
-            await LoadResourceAffordancesAsync(Resource);
+            await LoadResourceAffordancesAsync(resource, version);
         }
     }
 
-    private async Task LoadResourceAffordancesAsync(Resource resource)
+    private async Task LoadResourceAffordancesAsync(Resource resource, int version)
     {
-        ResourceLogSources = Authorization.CanReadLogs()
+        var sources = Authorization.CanReadLogs()
             ? await LogManager.ListLogSourcesAsync(new LogQuery(ResourceId: resource.Id))
             : [];
-        HasResourceMonitoring = resource.HasCapability(ResourceCapabilityIds.Monitoring) &&
+        if (!IsCurrentRoute(version)) return;
+        var monitoring = resource.HasCapability(ResourceCapabilityIds.Monitoring) &&
             await MonitoringManager.HasResourceMonitoringAsync(resource.Id);
-        OperationCapabilities = await ResourceManager.GetResourceOperationCapabilitiesAsync(resource);
-        await RestoreActiveLifecycleTransitionAsync(resource);
-        await RefreshResourceHealthAsync(resource);
+        if (!IsCurrentRoute(version)) return;
+        var capabilities = await ResourceManager.GetResourceOperationCapabilitiesAsync(resource);
+        if (!IsCurrentRoute(version)) return;
+        ResourceLogSources = sources;
+        HasResourceMonitoring = monitoring;
+        OperationCapabilities = capabilities;
+        await RestoreActiveLifecycleTransitionAsync(resource, version);
+        if (IsCurrentRoute(version)) await RefreshResourceHealthAsync(resource, version);
     }
 
-    private async Task RestoreActiveLifecycleTransitionAsync(Resource resource)
+    private async Task RestoreActiveLifecycleTransitionAsync(Resource resource, int version)
     {
         try
         {
@@ -660,6 +684,7 @@ else
             var events = await ResourceEvents.ListResourceEventsAsync(new ResourceEventQuery(
                 ResourceId: resource.Id,
                 MaxEvents: 20));
+            if (!IsCurrentRoute(version)) return;
             var transition = ResourceLifecycleTransitionResolver.GetActiveTransitions(events).FirstOrDefault();
             if (transition is not null)
             {
@@ -672,7 +697,7 @@ else
         }
     }
 
-    private async Task RefreshResourceHealthAsync(Resource resource)
+    private async Task RefreshResourceHealthAsync(Resource resource, int version)
     {
         HealthSummary = null;
         if (resource.ResourceHealthChecks.Count == 0)
@@ -684,11 +709,12 @@ else
         IsCheckingHealth = true;
         try
         {
-            HealthSummary = await HealthChecks.GetResourceHealthAsync(resource.Id);
+            var summary = await HealthChecks.GetResourceHealthAsync(resource.Id);
+            if (IsCurrentRoute(version)) HealthSummary = summary;
         }
         finally
         {
-            IsCheckingHealth = false;
+            if (IsCurrentRoute(version)) IsCheckingHealth = false;
         }
     }
 
@@ -1035,6 +1061,7 @@ else
 
     public void Dispose()
     {
+        IsDisposed = true;
         NavigationEditor?.Dispose();
         ResourceManager.ResourcesChanged -= OnResourcesChanged;
 

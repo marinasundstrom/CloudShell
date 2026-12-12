@@ -307,6 +307,11 @@ routing, rollback, and cleanup activity for the app resource. The Deployment
 tab is focused on the act of deploying and observing that deployment; it does
 not ask users to understand revisions before they can update an app.
 
+Deployment capacity counts only replica resources reporting Running. If the
+host supplies no replica resources, the running count is unavailable.
+Runtime details lists the requested and materialized counts separately.
+Deployment events and revision history each show five entries per page.
+
 The Revisions tab shows the current and previous app configuration revisions.
 Almost every meaningful container app configuration change is modeled as an
 app deployment and versioned as an app revision, but revision details stay one
@@ -315,7 +320,7 @@ requested through the internal orchestrator deployment-apply boundary; the
 container app domain records app revisions and does not directly replace
 replicas or remap ingress.
 The tab displays the app-local `RevisionNumber` as the user-facing revision
-identifier and keeps the unique revision id in revision metadata for
+identifier and keeps the unique revision id in expandable revision details for
 traceability. Revision metadata also records who provisioned the deployment
 that produced the materialized app state.
 When restore support is added, restoring to a prior app revision should create

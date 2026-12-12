@@ -157,6 +157,36 @@ public sealed class ApplicationDeploymentLoadingTests
         }, () => Task.FromResult<Resource?>(App()));
     }
 
+    [Fact]
+    public async Task CapacityCountsOnlyRunningReplicas()
+    {
+        Resource Replica(string id, ResourceState? state) => App() with
+        {
+            Id = id, TypeId = "runtime.container", State = state,
+            Attributes = new Dictionary<string, string> { [ResourceAttributeNames.RuntimeKind] = "containerReplica" }
+        };
+        var app = App() with
+        {
+            State = ResourceState.Degraded,
+            Attributes = new Dictionary<string, string>
+            {
+                [ResourceAttributeNames.ContainerReplicasEnabled] = "true",
+                [ResourceAttributeNames.ContainerReplicas] = "3"
+            }
+        };
+        await Render(async (renderer, _) =>
+        {
+            var rendered = await renderer.RenderComponentAsync<CapturedDeployment>(Parameters());
+            var html = rendered.ToHtmlString();
+            Assert.Contains("1 of 3 replicas running", html);
+            Assert.Contains("Needs attention", html);
+            Assert.DoesNotContain("3 of 3 replicas running", html);
+        }, () => Task.FromResult<Resource?>(app), new Capture
+        {
+            Children = [Replica("one", ResourceState.Running), Replica("two", ResourceState.Stopped), Replica("three", null)]
+        });
+    }
+
     private static Resource App() => new("app", "App", "Container app", "test", "local", ResourceState.Running,
         [], "1", DateTimeOffset.UtcNow, [], TypeId: "application.container-app");
     private static object? Property(object component, string name) => typeof(ApplicationDeployment).GetProperty(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(component);
@@ -192,6 +222,7 @@ public sealed class ApplicationDeploymentLoadingTests
         public Func<Task<Resource?>> Lookup = null!;
         public bool Fail;
         public int DeployCount;
+        public IReadOnlyList<Resource> Children = [];
         public Func<Task<ResourceProcedureResult>> Deploy = () => Task.FromResult(ResourceProcedureResult.Completed("Accepted"));
         public Task<ResourceProcedureResult> UpdateImage() { DeployCount++; return Deploy(); }
     }
@@ -213,7 +244,7 @@ public sealed class ApplicationDeploymentLoadingTests
                 ? Task.FromException<IReadOnlyList<ResourceDeploymentRecord>>(new Exception("private diagnostics"))
                 : Task.FromResult<IReadOnlyList<ResourceDeploymentRecord>>([]),
             "ListResourceEventsAsync" => Task.FromResult<IReadOnlyList<ResourceEvent>>([]),
-            "ListResourceChildrenAsync" => Task.FromResult<IReadOnlyList<Resource>>([]),
+            "ListResourceChildrenAsync" => Task.FromResult(Capture.Children),
             "GetResourceOperationCapabilitiesAsync" => Task.FromResult<IReadOnlyDictionary<string, ResourceOperationCapabilities>>(new Dictionary<string, ResourceOperationCapabilities> { ["app"] = ResourceOperationCapabilities.None("app") with { CanManage = true } }),
             _ => throw new NotSupportedException(method?.Name)
         };

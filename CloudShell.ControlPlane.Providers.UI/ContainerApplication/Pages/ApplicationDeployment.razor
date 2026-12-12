@@ -1,3 +1,4 @@
+@using CloudShell.Hosting.Components.Layout
 @implements IDisposable
 @inject CloudShell.Components.UnsavedChangesState UnsavedChanges
 @using Microsoft.JSInterop
@@ -16,7 +17,7 @@
         <ChildContent>
             @if (IsLoading)
             {
-                <div role="status">Loading deployment…</div>
+                <PanelLoadingIndicator Label="Loading deployment…" />
             }
             else
             {
@@ -36,7 +37,7 @@ else if (Resource is null)
 }
 else
 {
-    <ResourcePanel Title="Current image" IsRefreshing="@IsLoading" Description="@GetCurrentDeploymentSummary()">
+    <ResourcePanel Title="Current image" IsRefreshing="@IsLoading">
         <Actions>
             <span class="@GetDeploymentStatusCssClass()">
                 @GetDeploymentStatusLabel()
@@ -46,15 +47,26 @@ else
             <ResourceDetails>
                 <dt>Image</dt>
                 <dd>@GetCurrentContainerImage()</dd>
-                <dt>Deployment</dt>
-                <dd>@GetLatestDeploymentLine()</dd>
                 <dt>Capacity</dt>
                 <dd>@GetDeploymentCapacity()</dd>
+                <dt>Last deployment</dt>
+                <dd>@GetLatestDeploymentLine()</dd>
+            </ResourceDetails>
+            <ResourceDetailsDisclosure Title="Runtime details">
                 <dt>Mode</dt>
                 <dd>@GetScalingMode()</dd>
-                <dt>Running</dt>
-                <dd>@GetMaterializedSummary()</dd>
-            </ResourceDetails>
+                @if (IsReplicaModeEnabled(Resource))
+                {
+                    <dt>Requested replicas</dt>
+                    <dd>@GetDeploymentRequestedReplicas()</dd>
+                    <dt>Materialized replicas</dt>
+                    <dd>@GetDeploymentMaterializedReplicas()</dd>
+                    <dt>Replica group</dt>
+                    <dd>@GetReplicaGroup()</dd>
+                }
+                <dt>Orchestrator service</dt>
+                <dd>@GetDeploymentService()</dd>
+            </ResourceDetailsDisclosure>
 
             @if (GetDeploymentStatusDescription() is { Length: > 0 } statusDescription)
             {
@@ -107,35 +119,15 @@ else
         </FormPanel>
     </ResourcePanel>
 
-    <ResourcePanel Title="Runtime details" Description="Replica and routing details for this app.">
-        <ResourceDetails>
-            <dt>Requested replicas</dt>
-            <dd>@GetDeploymentRequestedReplicas()</dd>
-            <dt>Running replicas</dt>
-            <dd>@GetDeploymentMaterializedReplicas()</dd>
-            <dt>Orchestrator service</dt>
-            <dd>@GetDeploymentService()</dd>
-            <dt>Replica group</dt>
-            <dd>@GetReplicaGroup()</dd>
-        </ResourceDetails>
-    </ResourcePanel>
-
     @if (DeploymentEvents.Count > 0)
     {
-        <ResourcePanel Title="Deployment events" Description="Recent apply, readiness, routing, rollback, and cleanup activity.">
-            <div class="container-app-deployment-timeline">
-                @foreach (var resourceEvent in DeploymentEvents)
-                {
-                    <div class="@GetDeploymentEventCssClass(resourceEvent)">
-                        <FluentIcon Value="@GetSeverityIcon(resourceEvent.Severity)" />
-                        <div class="generated-diagnostic-content">
-                            <strong>@GetDeploymentEventTitle(resourceEvent.EventType)</strong>
-                            <span>@resourceEvent.Message</span>
-                            <small>@FormatDeploymentEventMetadata(resourceEvent)</small>
-                        </div>
-                    </div>
-                }
-            </div>
+        <ResourcePanel Title="Deployment events">
+            <ResourceHistory @key="ResourceId" TItem="ResourceEvent" Items="DeploymentEvents" Context="resourceEvent"
+                             Severity="@(item => item.Severity)" PreviousLabel="Previous events" NextLabel="Next events">
+                <strong>@GetDeploymentEventTitle(resourceEvent.EventType)</strong>
+                <span>@resourceEvent.Message</span>
+                <small>@FormatDeploymentEventMetadata(resourceEvent)</small>
+            </ResourceHistory>
         </ResourcePanel>
     }
 }
@@ -182,7 +174,7 @@ else
     private ResourceDeploymentRecord? LatestDeployment => DeploymentRecords.FirstOrDefault();
 
     private ResourceDeploymentRecord? ActiveDeployment =>
-        DeploymentRecords.FirstOrDefault(record => record.Status == ResourceOrchestratorDeploymentStatus.Active);
+        ContainerDeploymentSelection.Active(DeploymentRecords);
 
     private bool CanEditDeployment =>
         Resource is not null &&
@@ -322,9 +314,7 @@ else
         var latest = LatestDeployment;
         if (latest is null)
         {
-            return MaterializedReplicas.Count > 0
-                ? "Running replicas are available; no deployment record is available."
-                : "No image deployment has been recorded yet.";
+            return "No image deployment has been recorded yet.";
         }
 
         var actor = string.IsNullOrWhiteSpace(latest.TriggeredBy ?? latest.ProvisionedBy)
@@ -333,13 +323,8 @@ else
         var timestamp = latest.CompletedAt ?? latest.StartedAt;
         return string.Create(
             CultureInfo.CurrentCulture,
-            $"Last deployment: {FormatDeploymentStatus(latest.Status)} at {timestamp.ToLocalTime():g} by {actor}.");
+            $"{FormatDeploymentStatus(latest)} · {timestamp.ToLocalTime():g} · {actor}");
     }
-
-    private string GetCurrentDeploymentSummary() =>
-        Resource is not null && IsReplicaModeEnabled(Resource)
-            ? "This app is served by an active replica group. Revision and replica details are available when needed."
-            : "This app is served by a single runtime instance. Revision details are available when needed.";
 
     private static string GetDeploymentActionSummary(Resource resource) =>
         IsReplicaModeEnabled(resource)
@@ -402,22 +387,14 @@ else
     private string GetScalingMode() =>
         Resource is not null && IsReplicaModeEnabled(Resource) ? "Replicated" : "Single instance";
 
-    private string GetDeploymentCapacity() =>
-        Resource is not null && IsReplicaModeEnabled(Resource)
-            ? $"{GetDeploymentMaterializedReplicas()} of {GetDeploymentRequestedReplicas()} replicas running"
-            : "Single instance";
-
-    private string GetMaterializedSummary() =>
-        Resource is not null && IsReplicaModeEnabled(Resource)
-            ? GetDeploymentMaterializedReplicas()
-            : GetSingleInstanceMaterializedSummary();
-
-    private string GetSingleInstanceMaterializedSummary() =>
-        Resource?.State switch
-        {
-            ResourceState.Running or ResourceState.Starting => "1",
-            _ => "0"
-        };
+    private string GetDeploymentCapacity()
+    {
+        if (Resource is null || !IsReplicaModeEnabled(Resource)) return "Single instance";
+        var requested = GetDeploymentRequestedReplicas();
+        if (MaterializedReplicas.Count == 0) return $"{requested} requested · Running count unavailable";
+        var running = MaterializedReplicas.Count(replica => replica.State == ResourceState.Running);
+        return $"{running} of {requested} replicas running";
+    }
 
     private string GetDeploymentRequestedReplicas() =>
         Resource is not null && IsReplicaModeEnabled(Resource)
@@ -477,12 +454,7 @@ else
     {
         if (LatestDeployment is not null)
         {
-            return FormatDeploymentStatus(LatestDeployment.Status);
-        }
-
-        if (MaterializedReplicas.Count > 0)
-        {
-            return "Running";
+            return FormatDeploymentStatus(LatestDeployment);
         }
 
         var projectedStatus = Resource?.ResourceAttributes.GetValueOrDefault(ResourceAttributeNames.DeploymentStatus);
@@ -490,7 +462,7 @@ else
         {
             return projectedStatus switch
             {
-                "active" => "Running",
+                "active" => "Active",
                 "applying" => "Deploying",
                 "failed" => "Needs attention",
                 "deleted" => "Removed",
@@ -514,6 +486,8 @@ else
     {
         if (LatestDeployment is not null)
         {
+            if (LatestDeployment.EnvironmentRevisionStatus == ResourceOrchestratorRevisionStatus.Superseded)
+                return "container-app-status-pill";
             return LatestDeployment.Status switch
             {
                 ResourceOrchestratorDeploymentStatus.Active => "container-app-status-pill success",
@@ -522,11 +496,6 @@ else
                 ResourceOrchestratorDeploymentStatus.Pending => "container-app-status-pill warning",
                 _ => "container-app-status-pill"
             };
-        }
-
-        if (MaterializedReplicas.Count > 0)
-        {
-            return "container-app-status-pill success";
         }
 
         var projectedStatus = Resource?.ResourceAttributes.GetValueOrDefault(ResourceAttributeNames.DeploymentStatus);
@@ -566,11 +535,6 @@ else
                 ResourceOrchestratorDeploymentStatus.Deleted => "The current deployment state has been removed.",
                 _ => string.Empty
             };
-        }
-
-        if (MaterializedReplicas.Count > 0)
-        {
-            return string.Empty;
         }
 
         var projectedStatus = Resource?.ResourceAttributes.GetValueOrDefault(ResourceAttributeNames.DeploymentStatus);
@@ -734,23 +698,16 @@ else
             _ => "Deployment activity"
         };
 
-    private static string FormatDeploymentStatus(ResourceOrchestratorDeploymentStatus status) =>
-        status switch
+    private static string FormatDeploymentStatus(ResourceDeploymentRecord record) =>
+        record.EnvironmentRevisionStatus == ResourceOrchestratorRevisionStatus.Superseded ? "Previous" :
+        record.Status switch
         {
-            ResourceOrchestratorDeploymentStatus.Active => "Running",
+            ResourceOrchestratorDeploymentStatus.Active => "Active",
             ResourceOrchestratorDeploymentStatus.Applying => "Deploying",
             ResourceOrchestratorDeploymentStatus.Failed => "Needs attention",
             ResourceOrchestratorDeploymentStatus.Deleted => "Removed",
             ResourceOrchestratorDeploymentStatus.Pending => "Not running",
             _ => "Unknown"
-        };
-
-    private static string GetDeploymentEventCssClass(ResourceEvent resourceEvent) =>
-        resourceEvent.Severity switch
-        {
-            ResourceSignalSeverity.Error => "generated-diagnostic error",
-            ResourceSignalSeverity.Warning => "generated-diagnostic warning",
-            _ => "generated-diagnostic info"
         };
 
     private static Icon GetSeverityIcon(ResourceSignalSeverity severity) =>

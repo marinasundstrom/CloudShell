@@ -1,0 +1,56 @@
+@typeparam TItem
+@using Icons = Microsoft.FluentUI.AspNetCore.Components.Icons
+
+@if (Items.Count > PageSize)
+{
+    <ResourcePager Start="Start" PageSize="PageSize" Count="Items.Count" OnMove="MovePage"
+                   PreviousLabel="@PreviousLabel" NextLabel="@NextLabel" />
+}
+<div class="history-list">
+    @foreach (var item in Items.Skip(Start).Take(PageSize))
+    {
+        var severity = Severity(item);
+        <div @key="ItemKey?.Invoke(item)" class="history-entry">
+            <FluentIcon Value="@IconFor(severity)" Color="Color.Custom" CustomColor="@ColorFor(severity)" />
+            <div class="history-content">@ChildContent(item)</div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<TItem> Items { get; set; } = [];
+    [Parameter] public Func<TItem, string>? ItemKey { get; set; }
+    [Parameter, EditorRequired] public Func<TItem, ResourceSignalSeverity> Severity { get; set; } = default!;
+    [Parameter, EditorRequired] public RenderFragment<TItem> ChildContent { get; set; } = default!;
+    [Parameter] public int PageSize { get; set; } = 5;
+    [Parameter] public string PreviousLabel { get; set; } = "Previous page";
+    [Parameter] public string NextLabel { get; set; } = "Next page";
+
+    private int Page;
+    private int Start => Page * PageSize;
+    private int LastPage => Math.Max(0, Items.Count - 1) / PageSize;
+
+    protected override void OnParametersSet()
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(PageSize);
+        Page = Math.Min(Page, LastPage);
+    }
+
+    private void MovePage(int direction) => Page = Math.Clamp(Page + direction, 0, LastPage);
+
+    private static Icon IconFor(ResourceSignalSeverity severity) => severity switch
+    {
+        ResourceSignalSeverity.Success => new Icons.Regular.Size20.CheckmarkCircle(),
+        ResourceSignalSeverity.Error => new Icons.Regular.Size20.ErrorCircle(),
+        ResourceSignalSeverity.Warning => new Icons.Regular.Size20.Warning(),
+        _ => new Icons.Regular.Size20.Info()
+    };
+
+    private static string ColorFor(ResourceSignalSeverity severity) => severity switch
+    {
+        ResourceSignalSeverity.Success => "var(--cloudshell-success-text)",
+        ResourceSignalSeverity.Error => "var(--cloudshell-danger-text)",
+        ResourceSignalSeverity.Warning => "var(--cloudshell-warning-text)",
+        _ => "var(--cloudshell-text-muted)"
+    };
+}

@@ -47,6 +47,7 @@
     private bool IsCompact;
     private bool DesktopCollapsed;
     private DotNetObjectReference<MainLayout>? ViewportReference;
+    private bool IsDisposed;
     private bool IsNavCollapsed { get; set; }
     private string? CurrentLocation { get; set; }
     private bool ShouldScrollToTop { get; set; }
@@ -61,21 +62,30 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender)
+        try
         {
-            DesktopCollapsed = await LoadCollapsedStateAsync();
-            ViewportReference = DotNetObjectReference.Create(this);
-            IsCompact = await JSRuntime.InvokeAsync<bool>("cloudShellNav.observeViewport", ViewportReference, DesktopCollapsed);
-            IsNavCollapsed = IsCompact || DesktopCollapsed;
+            if (firstRender)
+            {
+                DesktopCollapsed = await LoadCollapsedStateAsync();
+                if (IsDisposed) return;
+                ViewportReference = DotNetObjectReference.Create(this);
+                IsCompact = await JSRuntime.InvokeAsync<bool>("cloudShellNav.observeViewport", ViewportReference, DesktopCollapsed);
+                if (IsDisposed) return;
+                IsNavCollapsed = IsCompact || DesktopCollapsed;
 
-            StateHasChanged();
+                StateHasChanged();
+            }
+
+            if (ShouldScrollToTop)
+            {
+                ShouldScrollToTop = false;
+                if (IsCompact) await SetCollapsedStateAsync(true);
+                await JSRuntime.InvokeVoidAsync("cloudShellLayout.scrollToTop");
+            }
         }
-
-        if (ShouldScrollToTop)
+        catch (JSDisconnectedException)
         {
-            ShouldScrollToTop = false;
-            if (IsCompact) await SetCollapsedStateAsync(true);
-            await JSRuntime.InvokeVoidAsync("cloudShellLayout.scrollToTop");
+            // A full navigation can disconnect the browser during layout initialization.
         }
     }
 
@@ -173,6 +183,7 @@
 
     public async ValueTask DisposeAsync()
     {
+        IsDisposed = true;
         Navigation.LocationChanged -= HandleLocationChanged;
         if (ViewportReference is null) return;
         try { await JSRuntime.InvokeVoidAsync("cloudShellNav.stopObservingViewport"); }

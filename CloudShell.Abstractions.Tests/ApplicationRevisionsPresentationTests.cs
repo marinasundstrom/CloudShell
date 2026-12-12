@@ -84,6 +84,27 @@ public sealed class ApplicationRevisionsPresentationTests
         [new("failed", "local", "app", "service", "", ResourceOrchestratorDeploymentStatus.Failed, DateTimeOffset.UtcNow)]);
     }
 
+    [Fact]
+    public async Task SupersededDeploymentDoesNotDisplaceActiveRevisionAndHistoryIsPaged()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var records = Enumerable.Range(1, 7).Select(i => new ResourceDeploymentRecord(
+            $"deployment-{i}", "local", "app", "service", $"runtime-{i}",
+            ResourceOrchestratorDeploymentStatus.Active, now.AddMinutes(-i),
+            EnvironmentRevisionNumber: i, EnvironmentRevisionStatus: i == 7
+                ? ResourceOrchestratorRevisionStatus.Active : ResourceOrchestratorRevisionStatus.Superseded)).ToArray();
+        await Render(async renderer =>
+        {
+            var rendered = await renderer.RenderComponentAsync<ApplicationRevisions>(Parameters());
+            var html = rendered.ToHtmlString();
+            Assert.Contains("Revision 7", html[..html.IndexOf("Revision history", StringComparison.Ordinal)]);
+            Assert.Contains("Next revisions", html);
+            Assert.Contains("Previous revision", html);
+            Assert.Contains("runtime-5", html);
+            Assert.DoesNotContain("runtime-6", html);
+        }, () => Task.FromResult<Resource?>(App()), records: records);
+    }
+
     private static Resource App() => new("app", "App", "Container app", "test", "local", ResourceState.Running,
         [], "1", DateTimeOffset.UtcNow, [], TypeId: "application.container-app");
     private static Resource Replica(string id, ResourceState? state) => App() with
