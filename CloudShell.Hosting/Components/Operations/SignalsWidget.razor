@@ -22,12 +22,17 @@
                     {
                         <span class="signal-alert">
                             <ResourceSeverityIcon Severity="@item.Severity" />
-                            @L[item.Severity.ToString()]
+                            @L[item.Trace?.NeedsAttention == true ? "Needs attention" : item.Severity.ToString()]
                         </span>
                     }
                     else if (!string.IsNullOrWhiteSpace(item.Status))
                     {
                         <span class="signal-status">@item.Status</span>
+                    }
+                    @if (item.Trace is { } trace)
+                    {
+                        <span class="signal-status">@L[trace.SpanCount == 1 ? "{0} span" : "{0} spans", trace.SpanCount]</span>
+                        <strong class="trace-duration">@RecentTraceSummary.FormatDuration(trace.Duration)</strong>
                     }
                     @if (item.SourceHref is not null)
                     {
@@ -56,7 +61,8 @@ else if (Context.ResourceId is not null) { <FluentAnchor Href="@OperationsNaviga
     [Parameter] public string Kind { get; set; } = "activity";
     [CascadingParameter] public OperationsWorkspaceContext Context { get; set; } = default!;
     private sealed record PreviewEntry(DateTimeOffset Time, string Text, string? Href = null,
-        string? Source = null, string? SourceHref = null, ResourceSignalSeverity Severity = ResourceSignalSeverity.Info, string? Status = null);
+        string? Source = null, string? SourceHref = null, ResourceSignalSeverity Severity = ResourceSignalSeverity.Info, string? Status = null,
+        RecentTraceSummary? Trace = null);
 
     private static ResourceSignalSeverity PreviewSeverity(string? level) => level?.Trim().ToLowerInvariant() switch
     {
@@ -91,12 +97,20 @@ else if (Context.ResourceId is not null) { <FluentAnchor Href="@OperationsNaviga
             List<PreviewEntry> items;
             if (Kind == "traces")
             {
-                var spans = await Traces.ListTraceSpansAsync(new TraceQuery(ResourceId: Context.ResourceId, MaxSpans: 8), token);
-                items = spans.Where(s => Context.Resources.Any(r => string.Equals(r.Id, s.ResourceId, StringComparison.OrdinalIgnoreCase)))
-                    .Select(s => new PreviewEntry(s.StartTime,
-                        $"{s.Name} · {s.Duration.TotalMilliseconds:0.#} ms",
-                        $"/telemetry/traces?traceId={Uri.EscapeDataString(s.TraceId)}",
-                        Severity: PreviewSeverity(s.Status), Status: s.Status)).ToList();
+                var visible = Context.Resources.Select(resource => resource.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var spans = await Traces.ListTraceSpansAsync(new TraceQuery(ResourceId: scope.ResourceId, MaxSpans: 200), token);
+                token.ThrowIfCancellationRequested();
+                var allowed = spans.Where(span => visible.Contains(span.ResourceId) &&
+                    (scope.ResourceId is null || string.Equals(span.ResourceId, scope.ResourceId, StringComparison.OrdinalIgnoreCase)));
+                var home = scope.ResourceId is null ? "/telemetry/traces" : OperationsNavigation.Pane(scope.ResourceId, "traces");
+                var summaries = RecentTraceSummary.FromSpans(RecentTraceSummary.UniqueSpans(allowed));
+                items = RecentTraceSummary.NewestFirst(summaries)
+                    .Take(8)
+                    .Select(trace => new PreviewEntry(trace.StartedAt, trace.EntryOperation,
+                        Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(home, "traceId", trace.TraceId),
+                        Severity: trace.EntryHasError ? ResourceSignalSeverity.Error :
+                            trace.NeedsAttention ? ResourceSignalSeverity.Warning : ResourceSignalSeverity.Info,
+                        Status: trace.EntryStatus, Trace: trace)).ToList();
             }
             else if (Kind == "logs")
             {
@@ -131,7 +145,9 @@ else if (Context.ResourceId is not null) { <FluentAnchor Href="@OperationsNaviga
                 }
             }
             if (request.IsCancellationRequested) return;
-            Items = items.OrderByDescending(item => item.Time).Take(8).ToList(); HasLoaded = true; Message = null;
+            Items = Kind == "traces" ? items : items.OrderByDescending(item => item.Time).Take(8).ToList();
+            HasLoaded = true;
+            Message = null;
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception)

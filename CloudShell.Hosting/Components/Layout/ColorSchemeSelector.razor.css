@@ -1,3 +1,15 @@
+.color-scheme-select {
+    width: 100%;
+    min-width: 0;
+    min-height: 2rem;
+    padding-inline: .55rem;
+    font: inherit;
+    color: var(--cloudshell-text);
+    background-color: var(--cloudshell-input);
+    border: 1px solid var(--cloudshell-input-stroke);
+    border-radius: var(--cloudshell-control-radius);
+}
+
 .color-scheme-selector {
     display: inline-flex;
     align-items: center;

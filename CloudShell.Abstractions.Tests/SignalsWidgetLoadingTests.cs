@@ -66,6 +66,40 @@ public sealed class SignalsWidgetLoadingTests
     }
 
     [Fact]
+    public async Task ResourceTracePreviewGroupsVisibleSpansAndLinksToScopedWaterfall()
+    {
+        var root = new TraceSpan("trace/1", "root", null, "Checkout", "test", "API", "Server", "Ok",
+            DateTimeOffset.UtcNow, TimeSpan.FromMilliseconds(30));
+        var child = root with { SpanId = "child", ParentSpanId = "root", Name = "Reserve", Status = "Error",
+            StartTime = root.StartTime.AddMilliseconds(10), Duration = TimeSpan.FromMilliseconds(10) };
+        using var widget = Create(() => Task.FromResult<IReadOnlyList<TraceSpan>>([
+            child, child, root, child with { SpanId = "hidden", ResourceId = "other", Duration = TimeSpan.FromSeconds(5) }]));
+        var resource = widget.Context.Resources.Single();
+        widget.Context = widget.Context with { ResourceId = "test", Resources = [resource, resource with { Id = "other" }] };
+        await Load(widget);
+        Assert.Equal("Checkout", SingleEntryProperty(widget, "Text"));
+        Assert.Equal("/resources/test/traces?traceId=trace%2F1", SingleEntryProperty(widget, "Href"));
+        Assert.Equal(ResourceSignalSeverity.Warning, SingleEntryProperty(widget, "Severity"));
+        var summary = SingleEntryProperty(widget, "Trace")!;
+        Assert.Equal(2, summary.GetType().GetProperty("SpanCount")!.GetValue(summary));
+        Assert.Equal(TimeSpan.FromMilliseconds(30), summary.GetType().GetProperty("Duration")!.GetValue(summary));
+    }
+
+    [Fact]
+    public async Task TracePreviewLimitAppliesToDistinctRequests()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var spans = Enumerable.Range(1, 10).SelectMany(i => Enumerable.Range(1, 3).Select(j =>
+            new TraceSpan($"trace-{i}", $"span-{j}", null, $"Request {i}", "test", "API", "Server", "Ok",
+                now.AddSeconds(i), TimeSpan.FromSeconds(1)))).ToArray();
+        using var widget = Create(() => Task.FromResult<IReadOnlyList<TraceSpan>>(spans));
+        await Load(widget);
+        var items = Get<System.Collections.IList>(widget, "Items").Cast<object>().ToArray();
+        Assert.Equal(Enumerable.Range(3, 8).Reverse().Select(i => $"Request {i}"),
+            items.Select(item => item.GetType().GetProperty("Text")!.GetValue(item) as string));
+    }
+
+    [Fact]
     public void OlderEntriesIncludeDateAndTodaysEntriesRemainCompact()
     {
         var format = typeof(SignalsWidget).GetMethod("FormatTime", BindingFlags.NonPublic | BindingFlags.Static)!;

@@ -107,21 +107,24 @@ else if (ShowHeading)
             @if (selectedLogView == LogSourcesView)
             {
                 var inventorySources = GetInventoryLogSources();
-                <TelemetryExplorerHeader ShowSummary="@ShowSourceSummary"
-                                         Title="@L["Log sources"].Value"
-                                         Description="@L[inventorySources.Count == 1 ? "{0} source available" : "{0} sources available", inventorySources.Count].Value">
-                    <Actions>
-                        @if (!Inline)
-                        {
-                            <ResourceSourceSelect Id="log-resource-filter"
-                                                  Label="@L["Resource"]"
-                                                  Options="LogResourceFilters"
-                                                  SelectedResourceId="@selectedResourceFilterId"
-                                                  SelectedResourceIdChanged="SelectResourceFilter"
-                                                  AllOptionLabel="@L["All resources"].Value" />
-                        }
-                    </Actions>
-                </TelemetryExplorerHeader>
+                @if (ShowSourceSummary || (!Inline && ShowResourceSelector))
+                {
+                    <TelemetryExplorerHeader ShowSummary="@ShowSourceSummary"
+                                             Title="@L["Log sources"].Value"
+                                             Description="@L[inventorySources.Count == 1 ? "{0} source available" : "{0} sources available", inventorySources.Count].Value">
+                        <Actions>
+                            @if (!Inline && ShowResourceSelector)
+                            {
+                                <ResourceSourceSelect Id="log-resource-filter"
+                                                      Label="@L["Resource"]"
+                                                      Options="LogResourceFilters"
+                                                      SelectedResourceId="@selectedResourceFilterId"
+                                                      SelectedResourceIdChanged="SelectResourceFilter"
+                                                      AllOptionLabel="@L["All resources"].Value" />
+                            }
+                        </Actions>
+                    </TelemetryExplorerHeader>
+                }
 
                 @if (ShowSourceInventory && inventorySources.Count > 0)
                 {
@@ -223,7 +226,7 @@ else if (ShowHeading)
                                 @L["Clear trace filter"]
                             </FluentButton>
                         }
-                        @if (!Inline)
+                        @if (!Inline && ShowResourceSelector)
                         {
                             <ResourceSourceSelect Id="log-resource-filter"
                                                   Label="@L["Resource"]"
@@ -372,6 +375,9 @@ else if (ShowHeading)
 
     [Parameter]
     public bool ShowSourceSummary { get; set; } = true;
+
+    [Parameter]
+    public bool ShowResourceSelector { get; set; } = true;
 
     [Parameter]
     public bool ShowSourceDescription { get; set; } = true;
@@ -905,7 +911,7 @@ else if (ShowHeading)
     }
 
     private string GetLogOptionLabel(LogSource log) =>
-        IsCombinedLog(log)
+        !ShowResourceSelector || IsCombinedLog(log)
             ? log.Name
             : $"{GetLogSourceLabel(log)} / {log.Name}";
 

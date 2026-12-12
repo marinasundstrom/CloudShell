@@ -120,9 +120,20 @@ from earlier days, and expose a full local timestamp on hover. Warning and error
 entries include a severity icon and label. System activity links the resource
 name to its Activity pane. Resource activity omits the repeated name. The Recent
 logs widget reads up to eight distinct sources with read support and links each source
-name to its Logs pane with that source selected. Trace entries link
-to the exact trace in the telemetry explorer. The preview has bounded,
-keyboard-accessible scrolling and wraps long messages and trace names.
+name to its Logs pane with that source selected.
+
+Within a resource, Logs, Traces and Metrics use the workspace heading and
+resource list for selection. Log source and telemetry scope controls remain
+available. Shared views retain the resource picker.
+
+Recent traces uses the same grouping and newest-first ordering as the Traces
+pane. It shows up to eight distinct requests from the latest 200 spans in
+scope. Each row gives the operation, start time, visible span count and elapsed
+duration. A failed entry span shows Error. A failure below a successful entry
+shows Needs attention. These summaries cover the visible window, which may
+contain only part of a trace. Opening a resource preview keeps the resource
+selected and requests the exact trace across permitted services. The preview
+has bounded, keyboard-accessible scrolling and wraps long messages and trace names.
 
 RabbitMQ contributes a default type-specific widget showing ready and
 unacknowledged messages, consumers, message-rate diagrams, and queue-depth

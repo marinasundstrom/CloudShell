@@ -15,23 +15,38 @@
 <PageTitle>Resources</PageTitle>
 @if (ActiveOperation == "logs")
 {
-    @if (Authorization.CanReadLogs()) { <LogExplorer ResourceId="@(ResourceId ?? QueryResourceId)" LogSourceId="@LogSourceId" TraceId="@TraceId" View="@LogView" SourceIds="@SourceIds" ShowHeading="false" /> }
+    @if (Authorization.CanReadLogs())
+    {
+        <LogExplorer ResourceId="@(ResourceId ?? QueryResourceId)" LogSourceId="@LogSourceId" TraceId="@TraceId" View="@LogView" SourceIds="@SourceIds"
+                       ShowHeading="false" ShowSourceSummary="@ShowResourcePicker" ShowResourceSelector="@ShowResourcePicker" />
+    }
     else { <EmptyState Title="Access denied" Message="Your identity cannot read logs." /> }
 }
 else if (ActiveOperation == "traces")
 {
-    @if (Authorization.CanReadTraces()) { <TraceExplorer ResourceId="@(ResourceId ?? QueryResourceId)" TraceId="@TraceId" ScopeResourceId="@ScopeResourceId" ShowHeading="false" /> }
+    @if (Authorization.CanReadTraces())
+    {
+        <TraceExplorer ResourceId="@(ResourceId ?? QueryResourceId)" TraceId="@TraceId" ScopeResourceId="@ScopeResourceId"
+                       ShowHeading="false" ShowSourceSummary="@ShowResourcePicker" ShowResourceSelector="@ShowResourcePicker"
+                       ShowResourceLink="@ShowResourcePicker" />
+    }
     else { <EmptyState Title="Access denied" Message="Your identity cannot read traces." /> }
 }
 else if (ActiveOperation == "metrics")
 {
-    @if (Authorization.CanReadMetrics()) { <MetricExplorer ResourceId="@(ResourceId ?? QueryResourceId)" ScopeResourceId="@ScopeResourceId" View="@LogView" ShowHeading="false" /> }
+    @if (Authorization.CanReadMetrics())
+    {
+        <MetricExplorer ResourceId="@(ResourceId ?? QueryResourceId)" ScopeResourceId="@ScopeResourceId" View="@LogView"
+                       ShowHeading="false" ShowSourceSummary="@ShowResourcePicker" ShowResourceSelector="@ShowResourcePicker"
+                       ShowResourceLink="@ShowResourcePicker" />
+    }
     else { <EmptyState Title="Access denied" Message="Your identity cannot read metrics." /> }
 }
 else { <OperationsDashboard /> }
 
 @code {
     [CascadingParameter] public OperationsWorkspaceContext? Workspace { get; set; }
+    private bool ShowResourcePicker => string.IsNullOrWhiteSpace(ResourceId);
     private string ActiveOperation => Workspace?.Pane ?? Operation ?? OperationsNavigation.Parse(Navigation.ToBaseRelativePath(Navigation.Uri)).Pane;
     [Parameter] public string? ResourceId { get; set; }
     [SupplyParameterFromQuery(Name = "resourceId")] public string? QueryResourceId { get; set; }

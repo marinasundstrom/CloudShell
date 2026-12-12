@@ -8,13 +8,13 @@
 
 @if (Expanded)
 {
-    <FluentSelect TOption="string" Value="@Mode.ToString()" ValueChanged="ChangeSelectedMode"
-                  AriaLabel="@L["Color scheme"]">
+    <select class="color-scheme-select" value="@Mode.ToString()" aria-label="@L["Color scheme"]"
+            @onchange="args => ChangeSelectedMode(args.Value?.ToString())">
         @foreach (var mode in ColorSchemes)
         {
-            <FluentOption TOption="string" Value="@mode.ToString()">@GetColorSchemeDisplayName(mode)</FluentOption>
+            <option value="@mode.ToString()">@GetColorSchemeDisplayName(mode)</option>
         }
-    </FluentSelect>
+    </select>
 }
 else
 {

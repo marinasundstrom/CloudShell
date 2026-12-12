@@ -1,4 +1,5 @@
 @implements IDisposable
+@using static CloudShell.Hosting.Observability.RecentTraceSummary
 @using System.Globalization
 @using Microsoft.Extensions.Logging
 @inject ITraceManager TraceManager
@@ -660,10 +661,7 @@ else if (ShowHeading)
                     MaxSpans: 200,
                     Scope: selected is null ? null : GetSelectedScope(selected)?.ToQueryScope()), token);
             token.ThrowIfCancellationRequested();
-            // A re-export can repeat a span. Span IDs are unique only within a trace.
-            spans = spans.GroupBy(span => span.TraceId, StringComparer.OrdinalIgnoreCase)
-                .SelectMany(group => group.DistinctBy(span => span.SpanId, StringComparer.OrdinalIgnoreCase))
-                .ToArray();
+            spans = UniqueSpans(spans).ToArray();
             RecentSpans = spans;
             if (TraceStart > 0)
             {
@@ -941,52 +939,11 @@ else if (ShowHeading)
 
     private IReadOnlyList<RecentTraceSummary> BuildRecentTraceSummaries(
         IReadOnlyList<TraceSpan> spans) =>
-        ApplyTraceSort(
-            spans
-                .GroupBy(span => span.TraceId, StringComparer.OrdinalIgnoreCase)
-                .Select(group =>
-                {
-                    var ordered = group.OrderBy(span => span.StartTime).ToArray();
-                    var first = ordered.First();
-                    var entry = ordered.FirstOrDefault(span => string.IsNullOrWhiteSpace(span.ParentSpanId)) ?? first;
-                    var end = ordered
-                        .Select(span => span.StartTime.Add(span.Duration))
-                        .DefaultIfEmpty(first.StartTime)
-                        .Max();
-                    var services = ordered
-                        .Select(span => span.ServiceName)
-                        .Distinct(StringComparer.OrdinalIgnoreCase);
-
-                    return new RecentTraceSummary(
-                        first.TraceId,
-                        entry.ResourceId,
-                        entry.Name,
-                        ordered.Length,
-                        ordered.Count(IsErrorSpan),
-                        IsErrorSpan(entry),
-                        first.StartTime,
-                        end,
-                        end - first.StartTime,
-                        string.Join(", ", services));
-                }),
-            TraceSortMode)
-            .ToArray();
+        ApplyTraceSort(RecentTraceSummary.FromSpans(spans), TraceSortMode).ToArray();
 
     private TraceSpanRow? GetSelectedRow(TraceViewModel trace) =>
         trace.Rows.FirstOrDefault(row => string.Equals(row.Span.SpanId, SelectedSpanId, StringComparison.OrdinalIgnoreCase))
         ?? trace.Rows.FirstOrDefault();
-
-    // OpenTelemetry span status uses Unset, Ok, and Error. Treat any status
-    // outside Unset/Ok as an error signal without HTTP-specific assumptions.
-    private static bool IsErrorSpan(TraceSpan span) =>
-        !string.IsNullOrWhiteSpace(span.Status) &&
-        !string.Equals(span.Status, "Unset", StringComparison.OrdinalIgnoreCase) &&
-        !string.Equals(span.Status, "Ok", StringComparison.OrdinalIgnoreCase);
-
-    private static string FormatDuration(TimeSpan duration) =>
-        duration.TotalSeconds >= 1
-            ? $"{duration.TotalSeconds.ToString("0.##", CultureInfo.InvariantCulture)}s"
-            : $"{duration.TotalMilliseconds.ToString("0.#", CultureInfo.InvariantCulture)}ms";
 
     private static string GetRecentTraceDurationStyle(TimeSpan duration, double longestDurationMilliseconds)
     {
@@ -1049,10 +1006,7 @@ else if (ShowHeading)
                 .ThenByDescending(trace => trace.EndedAt)
                 .ThenByDescending(trace => trace.Duration)
                 .ThenBy(trace => trace.EntryOperation, StringComparer.OrdinalIgnoreCase),
-            _ => traces
-                .OrderByDescending(trace => trace.EndedAt)
-                .ThenByDescending(trace => trace.Duration)
-                .ThenBy(trace => trace.EntryOperation, StringComparer.OrdinalIgnoreCase)
+            _ => NewestFirst(traces)
         };
 
     private static class TraceSortModes
@@ -1186,23 +1140,6 @@ else if (ShowHeading)
         string Name,
         string Color,
         double Percent);
-
-    private sealed record RecentTraceSummary(
-        string TraceId,
-        string RouteResourceId,
-        string EntryOperation,
-        int SpanCount,
-        int ErrorSpanCount,
-        bool EntryHasError,
-        DateTimeOffset StartedAt,
-        DateTimeOffset EndedAt,
-        TimeSpan Duration,
-        string Services)
-    {
-        public bool NeedsAttention => !EntryHasError && ErrorSpanCount > 0;
-
-        public int AttentionRank => EntryHasError ? 2 : NeedsAttention ? 1 : 0;
-    }
 
     private sealed record TelemetrySelectionIssue(
         string Title,
