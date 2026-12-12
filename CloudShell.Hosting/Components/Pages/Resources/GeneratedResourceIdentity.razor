@@ -94,7 +94,7 @@
 
         if (HasPermissionGrants)
         {
-            sections.Add(new("permission-grants", L["Permission grants"], 200, RenderPermissionGrants()));
+            sections.Add(new("permission-grants", string.Empty, 200, RenderPermissionGrants()));
         }
 
         return sections;
@@ -229,25 +229,11 @@
     private RenderFragment RenderPermissionGrants() => @<text>
         @if (OutboundPermissionGrants.Count > 0)
         {
-            <div class="generated-list">
-                @foreach (var grant in OutboundPermissionGrants)
-                {
-                    @ResourceLink(grant)
-                }
-            </div>
+            @GrantTable(outbound: true)
         }
         @if (InboundPermissionGrants.Count > 0)
         {
-            <div class="generated-list">
-                @foreach (var grant in InboundPermissionGrants)
-                {
-                    var summary = L["Can access this resource"].Value;
-                    <GeneratedListItem Title="@FormatIdentityReference(grant.ResourceIdentity!)"
-                                       IconName="permissions"
-                                       Summary="@summary"
-                                       Metadata="@grant.Permission" />
-                }
-            </div>
+            @GrantTable(outbound: false)
         }
     </text>;
 
@@ -492,20 +478,40 @@
         return RelatedResources.GetValueOrDefault(resourceId);
     }
 
-    private RenderFragment ResourceLink(ResourcePermissionGrant grant)
+    private RenderFragment GrantTable(bool outbound) => @<ResourceGrantTable ShowIdentity="true" @key="(ResourceId, outbound)"
+            Title="@(outbound ? L["Access to other resources"].Value : L["Access to this resource"].Value)"
+            SubjectLabel="@(outbound ? L["Target resource"].Value : L["Source resource"].Value)"
+            Grants="@(outbound ? OutboundPermissionGrants : InboundPermissionGrants)"
+            SubjectSearch="grant => GrantResourceSearch(grant, outbound)">
+        <Subject Context="grant">
+            @{
+                var id = GrantResourceId(grant, outbound);
+                var resource = FindRelatedResource(id);
+                var label = resource is null ? id : ResourceDisplayLabels.GetQualifiedLabel(resource);
+            }
+            <ResourceReferenceListItem Resource="@resource" Class="identity-resource-reference"
+                                       Metadata="@resource?.EffectiveTypeId">
+                <TitleContent>
+                    @if (resource is not null)
+                    {
+                        <FluentAnchor Appearance="Appearance.Hypertext" Href="@BuildResourceRoute(id)">@label</FluentAnchor>
+                    }
+                    else
+                    {
+                        @label
+                    }
+                </TitleContent>
+            </ResourceReferenceListItem>
+        </Subject>
+    </ResourceGrantTable>;
+
+    private static string GrantResourceId(ResourcePermissionGrant grant, bool outbound) =>
+        outbound ? grant.TargetResourceId : grant.ResourceIdentity!.ResourceId;
+
+    private string GrantResourceSearch(ResourcePermissionGrant grant, bool outbound)
     {
-        var resourceId = grant.TargetResourceId;
-        var resource = FindRelatedResource(resourceId);
-        var label = ResourceDisplayLabels.GetLabel(resource, resourceId);
-        return @<ResourceReferenceListItem Resource="@resource"
-                                           Class="identity-resource-reference"
-                                           Summary="@L["Can access"].Value"
-                                           Metadata="@grant.Permission"
-                                           SecondaryMetadata="@resource?.EffectiveTypeId">
-            <TitleContent>
-                <FluentAnchor Appearance="Appearance.Hypertext" Href="@BuildResourceRoute(resourceId)"><span>@label</span></FluentAnchor>
-            </TitleContent>
-        </ResourceReferenceListItem>;
+        var id = GrantResourceId(grant, outbound);
+        return $"{ResourceDisplayLabels.GetLabel(FindRelatedResource(id), id)} {id}";
     }
 
     private string GetProvisionIdentityButtonLabel() =>

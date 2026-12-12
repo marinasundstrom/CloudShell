@@ -164,6 +164,15 @@ resource list for selection, including links that specify the resource in the
 query string. Log source and telemetry scope controls remain
 available. Shared views retain the resource picker.
 
+Configuration → Identity separates access to other resources from access to
+the current resource. Each direction shows the identity and permission, with
+links to the related resource's Identity view when visible. Access control
+lists assigned principals with one Revoke action per permission and shows
+provider effectiveness when available. Above five grants, each list has its
+own search, permission filter (when multiple permissions exist) and paging.
+Search by resource, principal, identity or permission within that list.
+Narrow layouts keep the field labels and actions together for each grant.
+
 Configuration → Overview separates child resources from the dependency
 diagram. The child list follows resource visibility settings and links to
 each child. Above five children, search by name, ID or resource type and

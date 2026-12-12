@@ -95,7 +95,6 @@
     private IReadOnlyList<ResourcePermissionGrant> InboundGrants { get; set; } = [];
     private IReadOnlyDictionary<string, ResourcePermissionGrantStatus> GrantStatuses { get; set; } =
         new Dictionary<string, ResourcePermissionGrantStatus>(StringComparer.OrdinalIgnoreCase);
-    private IReadOnlyList<GrantGroup> GrantGroups { get; set; } = [];
     private IReadOnlyDictionary<string, Resource> ResourcesById { get; set; } =
         new Dictionary<string, Resource>(StringComparer.OrdinalIgnoreCase);
     private PrincipalOption? SelectedPrincipal { get; set; }
@@ -109,7 +108,7 @@
     private IReadOnlyList<GeneratedResourceViewSection> BuildSections() =>
     [
         new("assign-access", L["Assign access"], 0, RenderAssignAccess()),
-        new("assigned-principals", L["Assigned principals"], 100, RenderAssignedPrincipals())
+        new("assigned-principals", string.Empty, 100, RenderAssignedPrincipals())
     ];
 
     private RenderFragment RenderAssignAccess() => @<text>
@@ -190,48 +189,27 @@
         <p class="muted">@L["CloudShell records that the selected principal can access this resource. Identity and access providers apply or reconcile the grant when provisioning runs."]</p>
     </text>;
 
-    private RenderFragment RenderAssignedPrincipals() => @<text>
-        @if (GrantGroups.Count == 0)
-        {
-            <EmptyState Title="@L["No assigned principals"].Value"
-                        Message="@L["No principals have access permissions for this resource."].Value"
-                        Compact="true" />
-        }
-        else
-        {
-            <div class="generated-list">
-                @foreach (var group in GrantGroups)
-                {
-                    <div>
-                        @PrincipalLink(group.Principal)
-                        @foreach (var permission in group.Permissions)
-                        {
-                            <span class="access-control-grant-row">
-                                <span>
-                                    @permission
-                                    @if (GetGrantEffectiveness(group.Principal, permission) is { } effectiveness)
-                                    {
-                                        <small>
-                                            @effectiveness.Label
-                                            @if (!string.IsNullOrWhiteSpace(effectiveness.Detail))
-                                            {
-                                                <span> @effectiveness.Detail</span>
-                                            }
-                                        </small>
-                                    }
-                                </span>
-                                <FluentButton Appearance="Appearance.Neutral"
-                                              Disabled="@CommandsDisabled"
-                                              OnClick="() => RevokePermission(group.Principal, permission)">
-                                    @GetRevokeButtonLabel(group.Principal, permission)
-                                </FluentButton>
-                            </span>
-                        }
-                    </div>
-                }
-            </div>
-        }
-    </text>;
+    private RenderFragment RenderAssignedPrincipals() => @<ResourceGrantTable @key="ResourceId"
+            Title="@L["Assigned principals"].Value" SubjectLabel="@L["Principal"].Value"
+            Grants="InboundGrants" SubjectSearch="PrincipalSearch">
+        <Subject Context="grant">@PrincipalLink(grant.Principal)</Subject>
+        <Detail Context="grant">
+            @if (GetGrantEffectiveness(grant.Principal, grant.Permission) is { } effectiveness)
+            {
+                <span>@effectiveness.Label @effectiveness.Detail</span>
+            }
+        </Detail>
+        <Actions Context="grant">
+            <FluentButton Appearance="Appearance.Neutral" Disabled="@CommandsDisabled"
+                          OnClick="() => RevokePermission(grant.Principal, grant.Permission)">
+                @GetRevokeButtonLabel(grant.Principal, grant.Permission)
+            </FluentButton>
+        </Actions>
+    </ResourceGrantTable>;
+
+    private string PrincipalSearch(ResourcePermissionGrant grant) =>
+        $"{FormatPrincipalName(grant.Principal)} {FormatPrincipalLabel(grant.Principal)} {grant.Principal.SourceResourceId}";
+
     private string? RevokingPermissionKey { get; set; }
     private bool IsReadOnly => ResourceManagerUiOptions.Value.ReadOnly;
     private bool IsCustomPermission => string.Equals(SelectedPermission, CustomPermissionValue, StringComparison.Ordinal);
@@ -320,7 +298,6 @@
         PrincipalOptions = [];
         InboundGrants = [];
         GrantStatuses = new Dictionary<string, ResourcePermissionGrantStatus>(StringComparer.OrdinalIgnoreCase);
-        GrantGroups = [];
         ResourcesById = new Dictionary<string, Resource>(StringComparer.OrdinalIgnoreCase);
         SelectedPrincipal = null;
     }
@@ -355,23 +332,16 @@
             SelectedPrincipal = null;
         }
 
-        InboundGrants = grants;
         GrantStatuses = statuses
             .ToDictionary(
                 status => GetPermissionKey(status.Grant.Principal, status.Grant.Permission),
                 StringComparer.OrdinalIgnoreCase);
-        GrantGroups = InboundGrants
-            .GroupBy(grant => GetPrincipalKey(grant.Principal), StringComparer.OrdinalIgnoreCase)
-            .Select(group => new GrantGroup(
-                group.First().Principal,
-                group
-                    .Select(grant => grant.Permission)
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .Order(StringComparer.OrdinalIgnoreCase)
-                    .ToArray()))
-            .OrderBy(group => FormatPrincipalName(group.Principal), StringComparer.OrdinalIgnoreCase)
-            .ThenBy(group => group.Principal.Kind)
-            .ThenBy(group => group.Principal.Id, StringComparer.OrdinalIgnoreCase)
+        InboundGrants = grants
+            .DistinctBy(grant => GetPermissionKey(grant.Principal, grant.Permission), StringComparer.OrdinalIgnoreCase)
+            .OrderBy(grant => FormatPrincipalName(grant.Principal), StringComparer.OrdinalIgnoreCase)
+            .ThenBy(grant => grant.Principal.Kind)
+            .ThenBy(grant => grant.Principal.Id, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(grant => grant.Permission, StringComparer.OrdinalIgnoreCase)
             .ToArray();
         if (!string.IsNullOrWhiteSpace(SelectedPermission) &&
             !AvailablePermissionOptions.Any(option =>
@@ -573,19 +543,18 @@
             ? null
             : ResourcesById.GetValueOrDefault(principal.SourceResourceId);
         var label = resource is null
-            ? ResolvePrincipalName(principal)
+            ? FormatPrincipalName(principal)
             : ResourceDisplayLabels.GetQualifiedLabel(resource);
         var href = resource is null
             ? null
             : ResourceManagerShellLinks.ResourceDetails(ShellRoutes, resource.Id, ResourcePredefinedViewIds.Identity);
         return @<ResourceReferenceListItem Resource="@resource"
                                            Class="access-control-principal-reference"
-                                           Metadata="@FormatPrincipalLabel(principal)"
-                                           SecondaryMetadata="@resource?.EffectiveTypeId">
+                                           Metadata="@FormatPrincipalLabel(principal)">
             <TitleContent>
                 @if (href is not null)
                 {
-                    <FluentAnchor Appearance="Appearance.Hypertext" Href="@href"><span>@label</span></FluentAnchor>
+                    <FluentAnchor Appearance="Appearance.Hypertext" Href="@href">@label</FluentAnchor>
                 }
                 else
                 {
@@ -749,10 +718,6 @@
             _ => "Unknown principal"
         };
     }
-
-    private sealed record GrantGroup(
-        ResourcePrincipalReference Principal,
-        IReadOnlyList<string> Permissions);
 
     private sealed record GrantEffectivenessView(
         string Label,

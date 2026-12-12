@@ -16,6 +16,27 @@ namespace CloudShell.Abstractions.Tests;
 public sealed class AccessControlLoadingTests
 {
     [Fact]
+    public async Task AssignedPermissionsAreDistinctSortedAndPagedPerGrant()
+    {
+        var principal = new ResourcePrincipalReference(ResourcePrincipalKind.External, "operator");
+        var state = new Capture
+        {
+            Grants = Enumerable.Range(1, 6).Reverse().Select(i => new ResourcePermissionGrant(principal, "store", $"read-{i}"))
+                .Append(new(principal, "store", "READ-1")).ToArray()
+        };
+        await Render(state, async renderer =>
+        {
+            var html = (await renderer.RenderComponentAsync<CapturedAccess>(Parameters())).ToHtmlString();
+            Assert.Contains("Search grants", html);
+            Assert.Contains("Filter by permission", html);
+            Assert.Contains("Next grants", html);
+            Assert.Contains("read-5", html);
+            Assert.DoesNotContain("READ-1", html);
+            Assert.Equal(5, html.Split(">Revoke<").Length - 1);
+        });
+    }
+
+    [Fact]
     public async Task InitialFailureStaysLocalAndCanBeRetried()
     {
         var pending = new TaskCompletionSource();
@@ -211,6 +232,7 @@ public sealed class AccessControlLoadingTests
         public Func<Task> Command = () => Task.CompletedTask;
         public List<string> Targets = [];
         public Task Execute(string target) { Targets.Add(target); return Command(); }
+        public IReadOnlyList<ResourcePermissionGrant> Grants = [new(new(ResourcePrincipalKind.External, "test-user"), "store", "read-test")];
         public bool FailStatuses;
         public async Task<Resource?> Get(string id)
         {
@@ -229,7 +251,7 @@ public sealed class AccessControlLoadingTests
             "GetResourceAsync" => State.Get((string)args![0]!),
             "ListResourcesAsync" => Task.FromResult<IReadOnlyList<Resource>>([]),
             "QueryResourcePrincipalsAsync" => Task.FromResult<IReadOnlyList<ResourcePrincipal>>([new(new(ResourcePrincipalKind.External, "test-user"), "Test user")]),
-            "ListResourcePermissionGrantsAsync" => Task.FromResult<IReadOnlyList<ResourcePermissionGrant>>([new(new(ResourcePrincipalKind.External, "test-user"), "store", "read-test")]),
+            "ListResourcePermissionGrantsAsync" => Task.FromResult(State.Grants),
             "ListResourcePermissionGrantStatusesAsync" => State.FailStatuses
                 ? Task.FromException<IReadOnlyList<ResourcePermissionGrantStatus>>(new Exception("private details"))
                 : Task.FromResult<IReadOnlyList<ResourcePermissionGrantStatus>>([]),

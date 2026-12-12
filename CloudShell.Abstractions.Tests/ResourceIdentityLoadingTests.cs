@@ -16,6 +16,33 @@ namespace CloudShell.Abstractions.Tests;
 public sealed class ResourceIdentityLoadingTests
 {
     [Fact]
+    public async Task GrantsSeparateTargetsAndSourcesWithIndependentPaging()
+    {
+        var state = new Capture
+        {
+            Inbound = [new(ResourcePrincipalReference.ForResourceIdentity("api", "orders-client"), "store", "read-settings")],
+            Outbound = Enumerable.Range(1, 6).Select(i =>
+                new ResourcePermissionGrant(ResourcePrincipalReference.ForResourceIdentity("store"), $"vault-{i}", $"read-secret-{i}")).ToArray()
+        };
+        await Render(state, async renderer =>
+        {
+            var html = (await renderer.RenderComponentAsync<CapturedIdentity>(Parameters())).ToHtmlString();
+            Assert.Contains("Access to other resources", html);
+            Assert.Contains("Target resource", html);
+            Assert.Contains("vault-1/identity", html);
+            Assert.Contains("Default identity", html);
+            Assert.Contains("Next grants", html);
+            Assert.DoesNotContain("vault-6/identity", html);
+            Assert.Contains("Access to this resource", html);
+            Assert.Contains("Source resource", html);
+            Assert.Contains("api/identity", html);
+            Assert.Contains("orders-client", html);
+            Assert.Contains("read-settings", html);
+            Assert.DoesNotContain("Revoke", html);
+        });
+    }
+
+    [Fact]
     public async Task InitialFailureStaysLocalAndCanBeRetried()
     {
         var pending = new TaskCompletionSource();
@@ -176,7 +203,7 @@ public sealed class ResourceIdentityLoadingTests
         var manager = DispatchProxy.Create<IResourceManager, ManagerProxy>();
         ((ManagerProxy)(object)manager).State = state;
         services.AddSingleton(manager);
-        services.AddSingleton(DispatchProxy.Create<ICoreShellRouteService, UnusedRoutes>());
+        services.AddSingleton(DispatchProxy.Create<ICoreShellRouteService, TestRoutes>());
         await using var provider = services.BuildServiceProvider();
         await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
         await renderer.Dispatcher.InvokeAsync(() => test(renderer));
@@ -197,6 +224,8 @@ public sealed class ResourceIdentityLoadingTests
         public int Changes;
         public Func<Task> Change = () => Task.CompletedTask;
         public Task SetIdentity() { Changes++; return Change(); }
+        public IReadOnlyList<ResourcePermissionGrant> Inbound = [];
+        public IReadOnlyList<ResourcePermissionGrant> Outbound = [];
         public bool FailGrants;
         public bool FailStatus;
         public async Task<Resource?> Get(string id)
@@ -217,16 +246,17 @@ public sealed class ResourceIdentityLoadingTests
             "QueryResourcePrincipalsAsync" => Task.FromResult<IReadOnlyList<ResourcePrincipal>>([]),
             "ListResourcePermissionGrantsAsync" => State.FailGrants
                 ? Task.FromException<IReadOnlyList<ResourcePermissionGrant>>(new Exception("private details"))
-                : Task.FromResult<IReadOnlyList<ResourcePermissionGrant>>([]),
+                : Task.FromResult(((ResourcePermissionGrantQuery)args![0]!).Principal is null ? State.Inbound : State.Outbound),
             "GetResourceIdentityProvisioningStatusAsync" => State.FailStatus
                 ? Task.FromException<ResourceIdentityProvisioningStatusResult>(new Exception("private details"))
                 : Task.FromResult(new ResourceIdentityProvisioningStatusResult("test", [])),
             _ => throw new NotSupportedException(method?.Name)
         };
     }
-    public class UnusedRoutes : DispatchProxy
+    public class TestRoutes : DispatchProxy
     {
-        protected override object? Invoke(MethodInfo? method, object?[]? args) => throw new NotSupportedException(method?.Name);
+        protected override object? Invoke(MethodInfo? method, object?[]? args) =>
+            Task.FromResult(new CoreShellResolvedTarget((CoreShellTarget)args![0]!, "#"));
     }
     private sealed class NoJs : IJSRuntime
     {
