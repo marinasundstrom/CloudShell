@@ -9,6 +9,29 @@ namespace CloudShell.Abstractions.Tests;
 public sealed class RabbitMQPanelRefreshTests
 {
     [Fact]
+    public void TopologyFilterFindsObjectsAndRelatedBindingsWithoutChangingTheSnapshot()
+    {
+        var data = new RabbitMQBrokerTopologyResult("/",
+            [new("orders", "/", true, false, false, "running", 12, 1, "quorum")],
+            [new("", "/", "direct", true, false, false), new("events", "/", "topic", true, false, false)],
+            [new("events", "/", "orders", "queue", "region.west", "message-priority")],
+            DateTimeOffset.UtcNow);
+        var filter = typeof(RabbitMQTopology).GetMethod("Filter", BindingFlags.Static | BindingFlags.NonPublic)!;
+        RabbitMQBrokerTopologyResult Find(string text) => (RabbitMQBrokerTopologyResult)filter.Invoke(null, [data, text])!;
+
+        Assert.Single(Find("ORDERS").Queues);
+        Assert.Single(Find("orders").Bindings);
+        Assert.Single(Find("events").Exchanges);
+        Assert.Single(Find("events").Bindings);
+        Assert.Single(Find("default").Exchanges);
+        Assert.Single(Find("west").Bindings);
+        Assert.Single(Find("priority").Bindings);
+        Assert.Empty(Find("missing").Bindings);
+        Assert.Same(data, Find(""));
+        Assert.Equal(2, data.Exchanges.Count);
+    }
+
+    [Fact]
     public async Task BrokerStatusRetainsResultsOnlyForCurrentBroker()
     {
         await using var component = new RabbitMQDashboard();

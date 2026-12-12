@@ -353,6 +353,13 @@ durability, auto-delete/internal flags, queue state, message counts, consumer
 counts, and binding source/destination relationships without creating
 CloudShell child resources for those broker objects.
 
+Select **Queues**, **Exchanges** or **Bindings** to view five entries at a time.
+The search filters the loaded snapshot across all three views and updates
+their counts. Search by object name, binding source or destination, routing
+key or properties key. For example, enter a queue name and select Bindings
+to find routes to that queue. Refresh keeps the view and search. Changing
+brokers resets both.
+
 **Broker status** shows message counts, throughput, queue depth and per-queue
 rates. The depth chart shows up to 12 queues with the most messages. The
 table includes all reported queues. On narrow screens, endpoint and broker

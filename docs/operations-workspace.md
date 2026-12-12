@@ -579,10 +579,11 @@ and one column on small screens; this follows the pane width, including space
 occupied by resource navigation. Certificate records have individual inset
 surfaces to keep fields and commands associated with the correct record.
 
-RabbitMQ topology uses a responsive summary grid and bounded tables. Queue names,
-source exchanges, routing keys, and binding properties wrap within columns;
-numeric counts use the current culture's digit grouping. Dense topology tables
-retain readable column widths and scroll inside their panel on small screens.
+RabbitMQ topology uses three view buttons with matching counts, a shared
+search and a paged table. On phones, stacked `ResourceTable` fields marked
+`text-cell` put the label above long values such as routing keys and binding
+properties. Short counters and flags keep side-by-side labels and values.
+The shared `ResourcePager` provides larger previous and next targets for touch.
 The resource-host design preview supplies matching dashboard and topology data
 for UI verification without connecting to a broker.
 

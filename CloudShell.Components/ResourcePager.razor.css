@@ -8,3 +8,7 @@
     font-variant-numeric: tabular-nums;
     color: var(--cloudshell-text-muted);
 }
+
+@media (pointer: coarse) {
+    .page-controls ::deep fluent-button { min-height: 44px; min-width: 44px; }
+}
