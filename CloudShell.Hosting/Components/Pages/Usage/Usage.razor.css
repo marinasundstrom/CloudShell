@@ -81,6 +81,7 @@
     overflow-wrap: anywhere;
 }
 
+.usage-trend-note,
 .usage-trend-unit {
     color: var(--cloudshell-text-muted);
     font-size: .8rem;
@@ -94,9 +95,11 @@
     overflow-wrap: anywhere;
 }
 
-.usage-workspace ::deep .usage-resource-group-header span {
-    color: var(--cloudshell-text-muted);
-    font-size: .8rem;
+.usage-workspace ::deep .usage-trends-header {
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .25rem .75rem;
+    margin-bottom: 0;
 }
 
 .usage-resource-groups {

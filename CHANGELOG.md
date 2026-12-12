@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Page through loaded Usage trends in both views and avoid showing flat charts or estimates for a single reading.
+
 - Adapt summary cards to expandable phone rows and apply Compact and Comfortable spacing to workspace and resource panels.
 
 - Open a single failed check when entering resource Health and show affected scopes before probe settings.

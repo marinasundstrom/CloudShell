@@ -98,6 +98,32 @@ public sealed class UsageTrendTests
     }
 
     [Fact]
+    public void TrendPagesIncludeEveryLoadedSeriesAndDoNotInventMissingSamples()
+    {
+        using var page = new UsagePage();
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var now = DateTimeOffset.UtcNow;
+        var statistics = Enumerable.Range(1, 15).Reverse().Select(i =>
+            new UsageStatistic("worker", $"batch.{i:00}", "ms", 1, i, i, i, i, i, now, now.AddMinutes(i))).ToArray();
+        typeof(UsagePage).GetProperty("Statistics", flags)!.SetValue(page, statistics);
+        var panels = typeof(UsagePage).GetMethod("BuildUsagePanels", flags)!.Invoke(page, null);
+        var names = new List<string>();
+        foreach (var size in new[] { 6, 6, 3 })
+        {
+            var selected = (IEnumerable)typeof(UsagePage).GetMethod("SelectTrends", flags)!.Invoke(page, [panels])!;
+            var items = selected.Cast<object>().ToArray();
+            Assert.Equal(size, items.Length);
+            foreach (var item in items)
+            {
+                names.Add((string)item.GetType().GetProperty("Name")!.GetValue(item)!);
+                Assert.Empty((IReadOnlyList<double>)item.GetType().GetProperty("ChartValues")!.GetValue(item)!);
+            }
+            typeof(UsagePage).GetMethod("MoveTrends", flags)!.Invoke(page, [1]);
+        }
+        Assert.Equal(statistics.Reverse().Select(statistic => statistic.Name), names);
+    }
+
+    [Fact]
     public void ChartContainsOnlyRecordedSamplesEvenWhenEstimatesAreAvailable()
     {
         var first = DateTimeOffset.UtcNow.AddHours(-1);

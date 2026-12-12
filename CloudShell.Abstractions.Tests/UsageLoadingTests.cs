@@ -14,6 +14,36 @@ namespace CloudShell.Abstractions.Tests;
 public sealed class UsageLoadingTests
 {
     [Fact]
+    public async Task TrendPagesSurviveRefreshClampToAvailableDataAndResetWithFilters()
+    {
+        using var page = Create(() => Task.FromResult<IReadOnlyList<Resource>>([]));
+        var now = DateTimeOffset.UtcNow;
+        var count = 15;
+        Set(page, "UsageManager", Proxy<IUsageManager>((method, _) => method?.Name == "ListUsageSamplesAsync"
+            ? Task.FromResult<IReadOnlyList<UsageSample>>([])
+            : Task.FromResult<IReadOnlyList<UsageStatistic>>(Enumerable.Range(1, count).Select(i =>
+                new UsageStatistic("worker", $"batch.{i}", "ms", 1, i, i, i, i, i, now, now)).ToArray())));
+        void Next() => typeof(UsagePage).GetMethod("MoveTrends", Flags)!.Invoke(page, [1]);
+        await Load(page);
+        Next();
+        Next();
+        Next();
+        Assert.Equal(12, Get<int>(page, "TrendStart"));
+        await Load(page, automatic: true);
+        Assert.Equal(12, Get<int>(page, "TrendStart"));
+        count = 9;
+        await Load(page);
+        Assert.Equal(6, Get<int>(page, "TrendStart"));
+        Microsoft.AspNetCore.Components.ParameterView.FromDictionary(new Dictionary<string, object?> { ["ResourceId"] = "worker" }).SetParameterProperties(page);
+        await Load(page);
+        Assert.Equal(0, Get<int>(page, "TrendStart"));
+        Next();
+        Microsoft.AspNetCore.Components.ParameterView.FromDictionary(new Dictionary<string, object?> { ["UsageName"] = "batch.1" }).SetParameterProperties(page);
+        await Load(page);
+        Assert.Equal(0, Get<int>(page, "TrendStart"));
+    }
+
+    [Fact]
     public async Task InitialFailureCanRetryWithoutClaimingEmptyData()
     {
         var fail = true;

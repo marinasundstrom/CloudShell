@@ -100,8 +100,15 @@ The metric selector uses stable labels for built-in signals and keeps unknown
 provider identifiers intact. Charts and sample details use resource-specific
 display metadata when available.
 
-Usage summaries use the shared raised metric cards with icons in both themes;
-trend sections and resource headings use the common panel header.
+Usage summaries use the shared metric cards in both themes. Phones show
+expandable summary rows. Both Usage views page through the loaded series
+(up to 200 statistics) six at a time, prioritizing common metrics. The latest
+sample time does not change the page order. Refresh keeps the current page
+when possible. Changing resource or metric returns to the first page.
+Each chart needs at least two matching points from the 500 most recent
+samples in scope. With fewer points, the panel still shows the latest value
+and average from the statistics. Linear estimates are available only when
+the samples span at least two distinct times.
 Detailed statistics and recent samples open independently and render 20 rows
 at a time from the current results. Small panels stack labeled fields within
 each row. The standalone workspace identifies the resource in every row.

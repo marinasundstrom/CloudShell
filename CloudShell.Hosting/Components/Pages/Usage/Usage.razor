@@ -162,23 +162,28 @@ else
 
                 @if (panelGroups.Count > 0)
                 {
-                    @if (ShowResourceColumn)
-                    {
-                        <ShellPanelHeader Title="@L["Usage trends"].Value" />
-                    }
+                    <ShellPanelHeader Title="@L["Usage trends"].Value" Class="usage-trends-header">
+                        <Actions>
+                            @if (allPanels.Length > TrendPageSize)
+                            {
+                                <ResourcePager Start="@TrendStart" Count="@allPanels.Length" PageSize="@TrendPageSize"
+                                               PreviousLabel="@L["Previous usage trends"].Value" NextLabel="@L["Next usage trends"].Value"
+                                               OnMove="MoveTrends" />
+                            }
+                        </Actions>
+                    </ShellPanelHeader>
                     <div class="usage-resource-groups" aria-label="@L["Usage trend panels"].Value">
                         @foreach (var panelGroup in panelGroups)
                         {
-                            <section class="usage-resource-group">
-                                <ShellPanelHeader Title="@(ShowResourceColumn ? panelGroup.ResourceLabel : L["Usage trends"].Value)" Class="usage-resource-group-header">
-                                    <Actions>
-                                        <span>@L[panelGroup.Panels.Count == 1 ? "{0} metric" : "{0} metrics", panelGroup.Panels.Count]</span>
-                                    </Actions>
-                                </ShellPanelHeader>
+                            <section @key="panelGroup.ResourceId" class="usage-resource-group">
+                                @if (ShowResourceColumn)
+                                {
+                                    <ShellPanelHeader Title="@panelGroup.ResourceLabel" Class="usage-resource-group-header" />
+                                }
                                 <div class="usage-panel-grid">
                                     @foreach (var panel in panelGroup.Panels)
                                     {
-                                        <ShellPanel Class="usage-trend-panel">
+                                        <ShellPanel @key="(panel.Name, panel.Unit)" Class="usage-trend-panel">
                                             <ShellPanelHeader Title="@panel.DisplayName"
                                                               Description="@(string.Equals(panel.DisplayName, panel.Name, StringComparison.Ordinal) ? null : panel.Name)">
                                                 <Actions>
@@ -186,27 +191,30 @@ else
                                                 </Actions>
                                             </ShellPanelHeader>
 
-                                            <CloudShellLineChart Values="@panel.ChartValues"
-                                                                 AriaLabel="@L["{0} usage trend for {1}", panel.DisplayName, panel.ResourceLabel].Value" />
+                                            @if (panel.ChartValues.Count > 1)
+                                            {
+                                                <CloudShellLineChart Values="@panel.ChartValues"
+                                                                     AriaLabel="@L["{0} usage trend for {1}", panel.DisplayName, panel.ResourceLabel].Value" />
+                                            }
+                                            else
+                                            {
+                                                <span class="usage-trend-note">@L["Too few recent samples to show a trend."]</span>
+                                            }
                                             <div class="usage-panel-stats">
                                                 <span>@L["Latest {0}", FormatUsageValue(panel.LatestValue, panel.Unit)]</span>
                                                 <span>@L["Average {0}", FormatUsageValue(panel.Average, panel.Unit)]</span>
                                             </div>
-                                            <details class="usage-projection">
-                                                <summary>@L["Linear estimates"]</summary>
-                                                <p>@L["Extrapolated from the first and last retained samples. These estimates are not measurements and do not account for capacity limits or workload changes."]</p>
-                                                @if (panel.HasProjection)
-                                                {
+                                            @if (panel.HasProjection)
+                                            {
+                                                <details class="usage-projection">
+                                                    <summary>@L["Linear estimates"]</summary>
+                                                    <p>@L["Extrapolated from the first and last retained samples. These estimates are not measurements and do not account for capacity limits or workload changes."]</p>
                                                     <div class="usage-panel-stats">
                                                         <span>@L["Estimate +1h {0}", FormatUsageValue(panel.ProjectedOneHour!.Value, panel.Unit)]</span>
                                                         <span>@L["Estimate +24h {0}", FormatUsageValue(panel.ProjectedDay!.Value, panel.Unit)]</span>
                                                     </div>
-                                                }
-                                                else
-                                                {
-                                                    <p>@L["Estimates need samples from at least two different times."]</p>
-                                                }
-                                            </details>
+                                                </details>
+                                            }
                                         </ShellPanel>
                                     }
                                 </div>
@@ -408,6 +416,7 @@ else
         if (automatic && !AutoRefresh && RequestScope == scope) return;
         if (RequestScope != scope)
         {
+            TrendStart = 0;
             Statistics = [];
             RecentSamples = [];
             HasLoaded = false;
@@ -431,6 +440,7 @@ else
             ResourcesById = ResourceCollectionProjection.ToDictionaryById(ResourceCollectionProjection.DistinctById(resources));
             AllStatistics = all;
             Statistics = statistics;
+            MoveTrends(0);
             RecentSamples = samples;
             LastRefreshed = DateTimeOffset.Now;
             HasLoaded = true;
@@ -595,12 +605,24 @@ else
 
     private UsageTrendPanel[] BuildUsagePanels() => Statistics.Select(BuildUsagePanel).ToArray();
 
+    private const int TrendPageSize = 6;
+    private int TrendStart { get; set; }
+
+    private void MoveTrends(int direction)
+    {
+        var lastPage = Math.Max(0, Statistics.Count - 1) / TrendPageSize;
+        TrendStart = Math.Clamp(TrendStart / TrendPageSize + direction, 0, lastPage) * TrendPageSize;
+    }
+
     private IReadOnlyList<UsageTrendPanel> SelectTrends(IEnumerable<UsageTrendPanel> panels) =>
         panels.OrderByDescending(panel => panel.Importance)
-            .ThenByDescending(panel => panel.LastTimestamp)
             .ThenBy(panel => panel.ResourceLabel, StringComparer.OrdinalIgnoreCase)
             .ThenBy(panel => panel.DisplayName, StringComparer.OrdinalIgnoreCase)
-            .Take(SelectedUsageName is null ? 6 : 12)
+            .ThenBy(panel => panel.ResourceId, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(panel => panel.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(panel => panel.Unit, StringComparer.OrdinalIgnoreCase)
+            .Skip(TrendStart)
+            .Take(TrendPageSize)
             .ToArray();
 
     private static IReadOnlyList<UsageResourcePanelGroup> BuildUsagePanelGroups(IReadOnlyList<UsageTrendPanel> panels) =>
@@ -614,7 +636,6 @@ else
                     .ThenBy(panel => panel.DisplayName, StringComparer.OrdinalIgnoreCase)
                     .ToArray()))
             .OrderByDescending(group => group.Panels.Max(panel => panel.Importance))
-            .ThenByDescending(group => group.Panels.Max(panel => panel.LastTimestamp))
             .ThenBy(group => group.ResourceLabel, StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
@@ -628,10 +649,6 @@ else
             .ToArray();
         var values = orderedSamples.Select(sample => sample.Value).ToList();
         var projection = BuildProjection(orderedSamples);
-        if (values.Count == 0)
-        {
-            values.Add(statistic.LatestValue);
-        }
 
         return new UsageTrendPanel(
             statistic.ResourceId,
@@ -641,10 +658,8 @@ else
             GetUsageMetricCategory(statistic.Name, statistic.Unit),
             GetUsageMetricCategoryRank(statistic.Name, statistic.Unit),
             statistic.Unit,
-            statistic.Sum,
             statistic.Average,
             statistic.LatestValue,
-            statistic.LastTimestamp,
             projection?.ProjectedValue(1),
             projection?.ProjectedValue(24),
             values);
@@ -822,10 +837,8 @@ else
         UsageMetricCategory Category,
         int CategoryRank,
         string? Unit,
-        double Sum,
         double Average,
         double LatestValue,
-        DateTimeOffset LastTimestamp,
         double? ProjectedOneHour,
         double? ProjectedDay,
         IReadOnlyList<double> ChartValues)
