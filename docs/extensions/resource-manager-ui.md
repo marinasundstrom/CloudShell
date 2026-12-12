@@ -352,6 +352,13 @@ Auto-refresh suppresses parent-page polling as well as the view's own timer;
 manual Refresh still runs health checks, and changing resources loads that
 resource's latest status. Existing results remain visible during refresh.
 
+The environment Health page filters by resource or check name and by the
+overall resource status. Both Health views use `ResourceHealthHistory` for
+recent polling history. Opening the accordion requests up to 20 snapshots
+from `IResourceHealthManager`. Only open histories refresh after a successful
+status read. Closing a history cancels its request. Snapshot failures show a
+local retry action and retain the last chart without hiding current checks.
+
 The shared Recovery view uses an embedded resource panel and responsive details.
 Initial loading, refresh progress, and retryable failures stay within the panel.
 Refreshes retain the last complete resource/status snapshot; overlapping polls

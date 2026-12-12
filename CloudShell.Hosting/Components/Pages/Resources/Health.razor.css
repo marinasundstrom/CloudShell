@@ -13,3 +13,10 @@
     .health-toolbar ::deep fluent-search, .health-toolbar ::deep fluent-select { width: 100%; flex-basis: 100%; }
     .health-toolbar .toolbar-meta { margin-left: 0; }
 }
+
+@media (max-width: 600px) {
+    .health-page ::deep .metric-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .health-page ::deep .metric-card { min-height: 0; }
+    .health-page ::deep .metric-card small { display: none; }
+    .health-page ::deep .metric-card strong { font-size: 1.35rem; margin: 0; }
+}

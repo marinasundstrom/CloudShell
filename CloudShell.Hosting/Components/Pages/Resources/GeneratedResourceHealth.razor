@@ -23,7 +23,7 @@
 
     private Resource? Resource { get; set; }
     private ResourceHealthSummary? Summary { get; set; }
-    private IReadOnlyList<ResourceHealthSummary> Snapshots { get; set; } = [];
+    private long HistoryRevision;
     private bool IsCheckingHealth { get; set; }
     private bool IsLoading { get; set; }
     private bool IsDisposed { get; set; }
@@ -82,7 +82,6 @@
             LoadedResourceId = resourceId;
             Resource = null;
             Summary = null;
-            Snapshots = [];
             LoadFailed = false;
             IsLoading = false;
             IsCheckingHealth = false;
@@ -97,15 +96,15 @@
         try
         {
             var resource = await ResourceManager.GetResourceAsync(resourceId);
+            if (IsDisposed || version != LoadVersion) return;
             var summary = refresh
                 ? await HealthChecks.RefreshResourceHealthAsync(resourceId)
                 : await HealthChecks.GetResourceHealthAsync(resourceId);
-            var snapshots = await HealthChecks.ListResourceHealthSnapshotsAsync(resourceId, 20);
             if (IsDisposed || version != LoadVersion) return;
 
             Resource = resource;
             Summary = summary;
-            Snapshots = snapshots;
+            HistoryRevision++;
         }
         catch (Exception)
         {
@@ -176,7 +175,7 @@
 
         @if (Resource is null && IsLoading)
         {
-            <div role="status">@L["Loading health checks…"]</div>
+            <PanelLoadingIndicator Label="@L["Loading health checks…"].Value" />
         }
         else if (Resource is null && !LoadFailed)
         {
@@ -213,38 +212,16 @@
             </div>
 
             <ResourceHealthCheckList Checks="GetChartChecks()" Results="@(Summary?.Checks ?? [])" />
-            <FluentAccordion>
-                <FluentAccordionItem Heading="@L["Recent polling history"].Value">
-                    <ResourceHealthHistoryChart Checks="GetChartChecks()" Snapshots="Snapshots" />
-                </FluentAccordionItem>
-            </FluentAccordion>
-
+            <ResourceHealthHistory ResourceId="@Resource.Id" Checks="GetChartChecks()" Revision="@HistoryRevision" />
         }
             </FluentStack>
             </ChildContent>
         </ResourcePanel>
     </text>;
 
-    private string GetStatusText()
-    {
-        if (Resource is null)
-        {
-            return L["Resource health checks"].Value;
-        }
-
-        if (Resource.ResourceHealthChecks.Count == 0)
-        {
-            return SupportsHealthChecks
-                ? L["Health checks available"].Value
-                : L["No configured health checks"].Value;
-        }
-
-        return Summary is null
-            ? L["{0} configured check(s)", Resource.ResourceHealthChecks.Count].Value
-            : L["{0} / checked {1}",
-                GetHealthLabel(Summary.Status),
-                Summary.CheckedAt.ToLocalTime().ToString("HH:mm:ss", CultureInfo.CurrentCulture)].Value;
-    }
+    private string? GetStatusText() =>
+        Resource is null ? L["Resource health checks"].Value :
+        GetChartChecks().Count > 0 ? null : GetNoHealthChecksTitle();
 
     private string GetCheckCountLabel()
     {

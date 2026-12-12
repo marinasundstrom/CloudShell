@@ -11,8 +11,7 @@
 
 <div class="health-page">
 <PageHeading Eyebrow="@L["Workspace"].Value"
-             Title="@L["Health"].Value"
-             Description="@L["Review configured resource health checks and their latest probe results across the environment."].Value">
+             Title="@L["Health"].Value">
     <Actions>
         <span class="toolbar-meta">@GetHealthCheckIntervalLabel()</span>
         @if (GetSettingsRoute() is { } settingsRoute)
@@ -42,7 +41,7 @@
 <SummaryMetricGrid AriaLabel="@L["Health summary"].Value">
     <SummaryMetricCard Title="@L["Resources with checks"].Value"
                        Value="@ResourcesWithHealthChecks.Count"
-                       Summary="@L["{0} assessed check(s)", TotalConfiguredChecks].Value"
+                       Summary="@L[TotalConfiguredChecks == 1 ? "{0} check" : "{0} checks", TotalConfiguredChecks].Value"
                        IconName="health-checks" />
     <SummaryMetricCard Title="@L["Healthy"].Value"
                        Value="@HealthyResourceCount"
@@ -70,10 +69,12 @@
 
 <div class="health-workspace">
     <div class="health-toolbar">
-        <FluentSearch @bind-Value="Search" Placeholder="@L["Find a resource"].Value" aria-label="@L["Find a resource"].Value" Immediate="true" />
+        <FluentSearch @bind-Value="Search" Placeholder="@L["Find a resource or check"].Value" aria-label="@L["Find a resource or check"].Value" Immediate="true" />
         <FluentSelect TOption="string" @bind-Value="StatusFilter" aria-label="@L["Health status"].Value">
             <FluentOption Value="all">@L["All statuses"]</FluentOption>
             <FluentOption Value="attention">@L["Needs attention"]</FluentOption>
+            <FluentOption Value="unhealthy">@L["Unhealthy"]</FluentOption>
+            <FluentOption Value="unknown">@L["Unknown"]</FluentOption>
             <FluentOption Value="healthy">@L["Healthy"]</FluentOption>
             <FluentOption Value="pending">@L["Not checked"]</FluentOption>
         </FluentSelect>
@@ -81,7 +82,7 @@
     </div>
     @if (!HasLoaded && IsCheckingHealth)
     {
-        <div role="status">@L["Loading health checks…"]</div>
+        <PanelLoadingIndicator Label="@L["Loading health checks…"].Value" />
     }
     else if (!HasLoaded && LoadFailed)
     {
@@ -94,7 +95,7 @@
     }
     else if (!VisibleResources.Any())
     {
-        <EmptyState Title="@L["No matching resources"].Value" Message="@L["Try a different resource name or health status."].Value" />
+        <EmptyState Title="@L["No matching resources"].Value" Message="@L["Try another resource, check name or health status."].Value" />
     }
     else
     {
@@ -106,16 +107,12 @@
                     <ResourceKindIcon Resource="resource" />
                     <div class="health-resource-name">
                         <FluentAnchor Appearance="Appearance.Hypertext" Href="@BuildResourceRoute(resource.Id)">@GetResourceLabel(resource)</FluentAnchor>
-                        <span>@L["{0} check(s)", GetHealthCheckCount(resource)]</span>
+                        <span>@L[GetHealthCheckCount(resource) == 1 ? "{0} check" : "{0} checks", GetHealthCheckCount(resource)]</span>
                     </div>
                     <HealthPill Status="summary?.Status" Label="@GetHealthLabel(summary?.Status)" />
                 </header>
                 <ResourceHealthCheckList Checks="GetChartChecks(resource)" Results="@(summary?.Checks ?? [])" />
-                <FluentAccordion>
-                    <FluentAccordionItem Heading="@L["Recent polling history"].Value">
-                        <ResourceHealthHistoryChart Compact="true" Checks="GetChartChecks(resource)" Snapshots="GetHealthSnapshots(resource)" />
-                    </FluentAccordionItem>
-                </FluentAccordion>
+                <ResourceHealthHistory Compact="true" ResourceId="@resource.Id" Checks="GetChartChecks(resource)" Revision="@HistoryRevision" />
             </section>
         }
     }
@@ -127,10 +124,13 @@
     private string? Search;
     private string? StatusFilter = "all";
     private IEnumerable<Resource> VisibleResources => ResourcesWithHealthChecks.Where(resource =>
-        (string.IsNullOrWhiteSpace(Search) || GetResourceLabel(resource).Contains(Search, StringComparison.OrdinalIgnoreCase)) &&
+        (string.IsNullOrWhiteSpace(Search) || GetResourceLabel(resource).Contains(Search.Trim(), StringComparison.OrdinalIgnoreCase) ||
+         GetChartChecks(resource).Any(check => check.Name.Contains(Search.Trim(), StringComparison.OrdinalIgnoreCase))) &&
         (StatusFilter switch
         {
             "attention" => GetHealthSummary(resource)?.Status is ResourceHealthStatus.Unhealthy or ResourceHealthStatus.Unknown,
+            "unhealthy" => GetHealthSummary(resource)?.Status == ResourceHealthStatus.Unhealthy,
+            "unknown" => GetHealthSummary(resource)?.Status == ResourceHealthStatus.Unknown,
             "healthy" => GetHealthSummary(resource)?.Status == ResourceHealthStatus.Healthy,
             "pending" => GetHealthSummary(resource) is null,
             _ => true
@@ -141,9 +141,7 @@
     private IReadOnlyDictionary<string, ResourceHealthSummary> HealthResults { get; set; } =
         new Dictionary<string, ResourceHealthSummary>(StringComparer.OrdinalIgnoreCase);
 
-    private IReadOnlyDictionary<string, IReadOnlyList<ResourceHealthSummary>> HealthSnapshotsByResourceId { get; set; } =
-        new Dictionary<string, IReadOnlyList<ResourceHealthSummary>>(StringComparer.OrdinalIgnoreCase);
-
+    private long HistoryRevision;
     private bool IsCheckingHealth { get; set; }
     private bool HasLoaded;
     private bool LoadFailed;
@@ -194,13 +192,11 @@
             var results = refresh
                 ? await HealthChecks.RefreshResourceHealthAsync(cancellationToken)
                 : await HealthChecks.ListResourceHealthAsync(cancellationToken);
-            var snapshots = await LoadHealthSnapshotsAsync(resources.Where(resource =>
-                resource.ResourceHealthChecks.Count > 0 || results.GetValueOrDefault(resource.Id)?.Checks.Count > 0), cancellationToken);
             if (IsDisposed || cancellationToken.IsCancellationRequested) return;
 
             Resources = resources;
             HealthResults = results;
-            HealthSnapshotsByResourceId = snapshots;
+            HistoryRevision++;
             HasLoaded = true;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -267,25 +263,6 @@
 
     private ResourceHealthSummary? GetHealthSummary(Resource resource) =>
         HealthResults.GetValueOrDefault(resource.Id);
-
-    private IReadOnlyList<ResourceHealthSummary> GetHealthSnapshots(Resource resource) =>
-        HealthSnapshotsByResourceId.GetValueOrDefault(resource.Id) ?? [];
-
-    private async Task<IReadOnlyDictionary<string, IReadOnlyList<ResourceHealthSummary>>> LoadHealthSnapshotsAsync(
-        IEnumerable<Resource> resources, CancellationToken cancellationToken)
-    {
-        var snapshots = await Task.WhenAll(resources.Select(async resource =>
-            new
-            {
-                resource.Id,
-                Snapshots = await HealthChecks.ListResourceHealthSnapshotsAsync(resource.Id, 20, cancellationToken)
-            }));
-
-        return snapshots.ToDictionary(
-            item => item.Id,
-            item => item.Snapshots,
-            StringComparer.OrdinalIgnoreCase);
-    }
 
     private string GetCheckedAtLabel()
     {

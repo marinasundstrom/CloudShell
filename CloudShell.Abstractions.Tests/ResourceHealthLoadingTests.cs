@@ -2,6 +2,7 @@ using System.Reflection;
 using CloudShell.Abstractions.ControlPlane;
 using CloudShell.Abstractions.ResourceManager;
 using CloudShell.Hosting.Components.Pages.Resources;
+using CloudShell.Hosting.Components.ResourceManager;
 
 namespace CloudShell.Abstractions.Tests;
 
@@ -21,7 +22,7 @@ public sealed class ResourceHealthLoadingTests
         first.SetResult(Resource("first"));
         await oldLoad;
         Assert.Equal("second", ((Resource)Get(view, "Resource")!).Id);
-        Assert.Equal(new[] { "second", "second", "first", "first" }, ids);
+        Assert.Equal("second", Assert.Single(ids));
     }
 
     [Fact]
@@ -74,6 +75,47 @@ public sealed class ResourceHealthLoadingTests
         pending.SetResult(Resource("first"));
         await loading;
         Assert.Null(Get(view, "Resource"));
+    }
+
+    [Fact]
+    public async Task HistoryLoadsOnlyWhileExpandedAndCancelsWhenClosed()
+    {
+        var requests = new List<CancellationToken>();
+        var pending = new TaskCompletionSource<IReadOnlyList<ResourceHealthSummary>>();
+        var manager = DispatchProxy.Create<IResourceHealthManager, ManagerProxy>();
+        ((ManagerProxy)(object)manager).Handler = (_, args) =>
+        {
+            requests.Add((CancellationToken)args![2]!);
+            return pending.Task;
+        };
+        using var history = new ResourceHealthHistory();
+        Set(history, "ResourceId", "api");
+        Set(history, "HealthChecks", manager);
+        Set(history, "Revision", 1L);
+        await Load(history);
+        Assert.Empty(requests);
+
+        Task Expand(bool value) => (Task)history.GetType().GetMethod("SetExpandedAsync", Flags)!.Invoke(history, [value])!;
+        var first = Expand(true);
+        Set(history, "Revision", 2L);
+        await Load(history);
+        Assert.Single(requests);
+        await Expand(false);
+        Assert.True(requests[0].IsCancellationRequested);
+        pending.SetResult([]);
+        await first;
+        Assert.Null(Get(history, "snapshots"));
+
+        await Expand(true);
+        var previous = Get(history, "snapshots");
+        Assert.NotNull(previous);
+        pending = new();
+        pending.SetException(new Exception("private provider failure"));
+        Set(history, "Revision", 3L);
+        await Load(history);
+        Assert.True((bool)Get(history, "failed")!);
+        Assert.Same(previous, Get(history, "snapshots"));
+        Assert.Equal(3, requests.Count);
     }
 
     private static GeneratedResourceHealth Create(Func<string, Task<Resource?>> lookup, List<string> ids)

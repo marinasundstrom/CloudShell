@@ -15,6 +15,7 @@
 .health-history-header {
     display: flex;
     align-items: start;
+    flex-wrap: wrap;
     justify-content: space-between;
     gap: .75rem;
 }
@@ -55,11 +56,15 @@
 .health-history-timeline {
     display: block;
     width: 100%;
-    min-height: 4.5rem;
+    height: 1.65rem;
 }
 
-.health-history-chart.compact .health-history-timeline {
-    min-height: 4rem;
+.health-history-times {
+    display: flex;
+    justify-content: space-between;
+    font-variant-numeric: tabular-nums;
+    color: var(--cloudshell-text-muted);
+    font-size: .75rem;
 }
 
 .health-history-timelines {
@@ -85,33 +90,14 @@
     display: flex;
     align-items: baseline;
     justify-content: space-between;
-    gap: .75rem;
-}
-
-.health-history-timeline-heading strong {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    flex-wrap: wrap;
+    gap: .15rem .75rem;
+    overflow-wrap: anywhere;
 }
 
 .health-history-timeline-heading span {
-    flex: 0 0 auto;
     color: var(--cloudshell-text-muted);
     font-size: .75rem;
-}
-
-.health-history-gridline,
-.health-history-axis {
-    stroke: var(--cloudshell-divider);
-    stroke-width: 1;
-    vector-effect: non-scaling-stroke;
-}
-
-.health-history-row-label,
-.health-history-axis-label {
-    fill: var(--cloudshell-text-muted);
-    font-size: .78rem;
 }
 
 .health-history-cell {
@@ -143,23 +129,4 @@
     stroke: var(--cloudshell-surface-muted);
     stroke-width: 2;
     vector-effect: non-scaling-stroke;
-}
-
-.health-history-degradation-label {
-    fill: var(--cloudshell-danger-text);
-    font-size: .76rem;
-    font-weight: 650;
-}
-
-.health-history-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-    gap: .6rem;
-    margin-top: .75rem;
-}
-
-.health-history-resource {
-    display: grid;
-    gap: .35rem;
-    min-width: 0;
 }

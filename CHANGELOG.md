@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Health supports search by check name and separate unhealthy and unknown filters. Mobile summaries use two columns. Polling history loads on expansion with local retry and readable timestamps.
+
 - Usage keeps filters visible as options load, lets users clear a metric without losing the resource, and avoids repeated resource labels in inline summaries and trends.
 
 - Metrics keeps Graphs and Stream in the active workspace, distinguishes the latest sample from aggregates, and shows counts without measurement units. Long names wrap and larger attribute sets expand on demand.
