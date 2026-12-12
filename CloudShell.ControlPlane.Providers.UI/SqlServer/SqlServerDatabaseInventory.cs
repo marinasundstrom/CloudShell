@@ -5,6 +5,14 @@ namespace CloudShell.ControlPlane.Providers.UI.SqlServer;
 /// <summary>Matches visible database registrations to their server, without querying SQL.</summary>
 public static class SqlServerDatabaseInventory
 {
+    internal static int PreviewPriority(ResourceState? state) => state switch
+    {
+        ResourceState.Degraded => 0,
+        ResourceState.Unknown => 1,
+        ResourceState.Starting or ResourceState.Stopping => 2,
+        _ => 3
+    };
+
     public static bool BelongsTo(Resource database, string serverResourceId) =>
         BuiltInProviderResourceUiTypes.IsSqlDatabase(database.EffectiveTypeId) &&
         (string.Equals(database.ParentResourceId, serverResourceId, StringComparison.OrdinalIgnoreCase) ||

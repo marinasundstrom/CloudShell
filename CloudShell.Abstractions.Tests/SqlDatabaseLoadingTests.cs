@@ -15,6 +15,44 @@ namespace CloudShell.Abstractions.Tests;
 public sealed class SqlDatabaseLoadingTests
 {
     [Fact]
+    public async Task DatabaseFiltersApplyBeforePagingAndSurviveRefreshOnlyOnTheSameServer()
+    {
+        var server = Server();
+        ManagerProxy proxy = null!;
+        await Render(async renderer =>
+        {
+            var rendered = await renderer.RenderComponentAsync<CapturedDatabases>(Parameters());
+            var component = proxy.Component!;
+            var type = typeof(SqlServerDatabases);
+            void Set(string name, string value) =>
+                type.GetProperty(name, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(component, value);
+
+            Assert.Contains("Next databases", rendered.ToHtmlString());
+            Assert.DoesNotContain("Zulu", rendered.ToHtmlString());
+            Set("Search", "  SQL:LAST ");
+            Set("StateFilter", "Not reported");
+            await component.SetParametersAsync(Parameters());
+            Assert.Contains("Zulu", rendered.ToHtmlString());
+            Assert.Contains("1 of 6 databases", rendered.ToHtmlString());
+            Set("StateFilter", "Unknown");
+            await component.SetParametersAsync(Parameters());
+            Assert.Contains("No matching databases", rendered.ToHtmlString());
+            server = server with { Id = "sql:second" };
+            proxy.Children = [Database(server.Id)];
+            await component.SetParametersAsync(ParameterView.FromDictionary(
+                new Dictionary<string, object?> { ["ResourceId"] = server.Id }));
+            Assert.Contains("Orders", rendered.ToHtmlString());
+        }, () => Task.FromResult<Resource?>(server), configured =>
+        {
+            proxy = configured;
+            proxy.Children = [
+                .. Enumerable.Range(1, 5).Select(i => Database(server.Id) with { Id = $"sql:{i}", Name = $"Orders{i}" }),
+                Database(server.Id) with { Id = "sql:last", Name = "Zulu", State = null }
+            ];
+        });
+    }
+
+    [Fact]
     public async Task PendingLookupDoesNotClaimResourceIsUnavailable()
     {
         var pending = new TaskCompletionSource<Resource?>(TaskCreationOptions.RunContinuationsAsynchronously);

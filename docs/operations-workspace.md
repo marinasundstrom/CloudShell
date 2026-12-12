@@ -452,8 +452,10 @@ like clickable rows.
 Dashboard widgets continue to use the CoreShell widgets outlet and resource-type
 metadata, so defaults and per-resource user/organization customization share one
 layout mechanism. SQL Server contributes a default Databases widget: visible
-registered databases, running/stopped totals, a five-item preview and a link to
-the full Databases pane. Parent, owner and dependency relationships are recognized,
+registered databases, counts by reported state, a five-item preview and a link to
+the full Databases pane. The preview prioritizes Degraded, then Unknown, then
+Starting or Stopping. A missing state stays distinct from a reported Unknown.
+Parent, owner and dependency relationships are recognized,
 with duplicate registrations counted once. The widget uses the authorized inventory
 in `OperationsWorkspaceContext`; it does not query SQL or claim SQL performance or
 health from resource lifecycle state. RabbitMQ retains its provider-backed message

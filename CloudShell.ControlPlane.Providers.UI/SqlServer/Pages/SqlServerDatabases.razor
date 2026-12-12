@@ -28,8 +28,22 @@ else if (!BuiltInProviderResourceUiTypes.IsSqlServer(Server.EffectiveTypeId))
 }
 else
 {
-    <ResourcePanel Title="Databases" IsRefreshing="@IsLoading" Description="@(DatabaseRows.Count > 0 ? GetSummaryMessage() : null)">
+    var matches = FilterDatabases();
+    var start = Math.Min(Page, Math.Max(0, matches.Count - 1) / PageSize) * PageSize;
+    <ResourcePanel Title="Databases" IsRefreshing="@IsLoading" Description="@(DatabaseRows.Count > 0 ? GetSummaryMessage(matches.Count) : null)">
     <Actions>
+        @if (DatabaseRows.Count > 1 || HasFilters)
+        {
+            <FluentSearch @bind-Value="Search" Immediate="true" Placeholder="Database name or ID" aria-label="Filter databases" Style="flex: 1 1 12rem; min-width: 0" />
+            <FluentSelect TOption="string" @bind-Value="StateFilter" aria-label="Database state" Style="width: 9rem; min-width: 0">
+                <FluentOption Value="all">All states</FluentOption>
+                @foreach (var state in DatabaseRows.Select(row => FormatState(row.Resource.State)).Append(StateFilter)
+                    .Where(state => state != "all").Distinct().Order(StringComparer.Ordinal))
+                {
+                    <FluentOption Value="@state">@state</FluentOption>
+                }
+            </FluentSelect>
+        }
         <FluentButton Appearance="Appearance.Neutral"
                       IconStart="@(new Icons.Regular.Size20.ArrowSync())"
                       Disabled="@IsLoading"
@@ -51,8 +65,20 @@ else
         <EmptyState Title="No databases"
                     Message="No databases are attached to this SQL Server resource." />
     }
-    else if (DatabaseRows.Count > 0)
+    else if (DatabaseRows.Count > 0 && matches.Count == 0)
     {
+        <EmptyState Title="No matching databases" Message="Try another name, ID or state.">
+            <FluentButton OnClick="ClearFilters">Clear filters</FluentButton>
+        </EmptyState>
+    }
+    else if (matches.Count > 0)
+    {
+        @if (matches.Count > PageSize)
+        {
+            <ResourcePager Start="start" PageSize="PageSize" Count="matches.Count"
+                           PreviousLabel="Previous databases" NextLabel="Next databases"
+                           OnMove="@(direction => Page = start / PageSize + direction)" />
+        }
         <ResourceTable AriaLabel="SQL Server databases" StackOnNarrow="true">
             <thead>
                 <tr>
@@ -62,7 +88,7 @@ else
                 </tr>
             </thead>
             <tbody>
-                @foreach (var database in DatabaseRows)
+                @foreach (var database in matches.Skip(start).Take(PageSize))
                 {
                     <tr>
                         <ResourceTableCell Label="Database">
@@ -109,6 +135,7 @@ else
         var version = ++LoadVersion;
         if (!string.Equals(LoadingResourceId, resourceId, StringComparison.Ordinal))
         {
+            ClearFilters();
             Server = null;
             DatabaseRows = [];
             LoadingResourceId = resourceId;
@@ -162,15 +189,33 @@ else
         }
     }
 
-    private string GetSummaryMessage()
+    private const int PageSize = 5;
+    private int Page;
+    private string Search { get; set { field = value ?? ""; Page = 0; } } = "";
+    private string StateFilter { get; set { field = value ?? "all"; Page = 0; } } = "all";
+    private bool HasFilters => StateFilter != "all" || !string.IsNullOrWhiteSpace(Search);
+
+    private void ClearFilters()
     {
+        Search = "";
+        StateFilter = "all";
+    }
+
+    private IReadOnlyList<SqlDatabaseRow> FilterDatabases()
+    {
+        if (!HasFilters) return DatabaseRows;
+        var query = Search.Trim();
+        return DatabaseRows.Where(row =>
+            (StateFilter == "all" || FormatState(row.Resource.State) == StateFilter) &&
+            (row.Label.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+             row.ResourceId.Contains(query, StringComparison.OrdinalIgnoreCase))).ToArray();
+    }
+
+    private string GetSummaryMessage(int matching)
+    {
+        if (HasFilters) return $"{matching:N0} of {DatabaseRows.Count:N0} databases";
         var count = DatabaseRows.Count.ToString(CultureInfo.InvariantCulture);
-        return DatabaseRows.Count switch
-        {
-            0 => "No databases are attached to this SQL Server resource.",
-            1 => "1 database is attached to this SQL Server resource.",
-            _ => $"{count} databases are attached to this SQL Server resource."
-        };
+        return DatabaseRows.Count == 1 ? "1 database is attached" : $"{count} databases attached";
     }
 
     private static SqlDatabaseRow CreateRow(Resource resource)

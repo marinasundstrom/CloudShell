@@ -1,6 +1,7 @@
 <ProviderStyles />
 
 @using CloudShell.Hosting.ResourceManager
+@using CloudShell.Hosting.Components.Layout
 
 @if (Context.Error is not null)
 {
@@ -8,7 +9,7 @@
 }
 else if (Context.IsLoading)
 {
-    <p role="status">Loading database inventory…</p>
+    <PanelLoadingIndicator Label="Loading database inventory…" />
 }
 else
 {
@@ -37,13 +38,11 @@ else
                 </li>
             }
         </ul>
-        @if (Databases.Count > 5) { <p>Showing 5 of @Databases.Count databases.</p> }
     }
-    <p class="inventory-note">Registered resource states · live SQL performance is not collected here.</p>
 }
 @if (Context.Resource is { } server)
 {
-    <FluentAnchor Href="@OperationsNavigation.Pane(server.Id, "databases")" IconStart="@(new Icons.Regular.Size20.Database())">View databases</FluentAnchor>
+    <FluentAnchor Href="@OperationsNavigation.Pane(server.Id, "databases")" IconStart="@(new Icons.Regular.Size20.Database())">@(Databases.Count > 5 ? $"View all {Databases.Count:N0} databases" : "View databases")</FluentAnchor>
 }
 
 @code {
@@ -53,6 +52,7 @@ else
     protected override void OnParametersSet() => Databases = Context.Resource is { } server
         ? Context.Resources.Where(resource => SqlServerDatabaseInventory.BelongsTo(resource, server.Id))
             .DistinctBy(resource => resource.Id, StringComparer.OrdinalIgnoreCase)
-            .OrderBy(Context.GetLabel, StringComparer.OrdinalIgnoreCase).ToArray()
+            .OrderBy(resource => SqlServerDatabaseInventory.PreviewPriority(resource.State))
+            .ThenBy(Context.GetLabel, StringComparer.OrdinalIgnoreCase).ToArray()
         : [];
 }

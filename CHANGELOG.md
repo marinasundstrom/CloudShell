@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Prioritize degraded, unknown and transitioning databases in SQL Server dashboard previews. Search the Databases pane by name or ID, filter by state and page through results without losing filters on refresh.
+
 - Link RabbitMQ dashboard queue backlogs without consumers to searchable, paged Broker status results. Share responsive view controls with Topology and handle disconnected browsers during chart cleanup.
 
 - Add searchable, paged Queues, Exchanges and Bindings views to RabbitMQ Topology with matching counts, full-width mobile text fields and larger touch paging targets.
