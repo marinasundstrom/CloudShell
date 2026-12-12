@@ -505,7 +505,7 @@
             AddStandard(StandardPanes[0]);
             foreach (var tab in ProviderPanes.Where(tab => !OperationsNavigation.IsOperational(tab.Id))) AddProvider(tab);
             foreach (var pane in CustomPanes)
-                links.Add(new(L[pane.Section.Title].Value, CustomHref(pane.Section.Id.Value), CustomPaneId == pane.Section.Id.Value,
+                links.Add(new(L[pane.Section.Title].Value, OperationsNavigation.CustomPane(ResourceId, pane.Section.Id), CustomPaneId == pane.Section.Id.Value,
                     ResourceViewIcons.FromName(pane.Section.Attributes.GetValueOrDefault(OperationsWorkspaceIds.Icon)).WithColor("currentColor")));
             foreach (var pane in StandardPanes.Skip(1)) AddStandard(pane);
             foreach (var tab in ProviderPanes.Where(tab => OperationsNavigation.IsOperational(tab.Id))) AddProvider(tab);
@@ -542,7 +542,6 @@
         Catalog.ResourceTypes.FirstOrDefault(t => t.Id == resource.EffectiveTypeId)?.UpdateComponentType is not null
             ? ResourceManagerRoutes.ResourceDetails(resource.Id, ResourcePredefinedViewIds.Configuration)
             : OperationsNavigation.Pane(resource.Id, "overview");
-    private string CustomHref(string id) => Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(OperationsNavigation.Dashboard(ResourceId), "pane", id);
     private string ScopeHref(string? id)
     {
         var resource = id is null ? null : Resources.FirstOrDefault(r => r.Id == id);

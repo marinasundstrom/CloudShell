@@ -25,6 +25,8 @@ public sealed class SampleResourceControlPlaneExtension : ICloudShellExtension
 
 public sealed class SampleResourceManagerUiExtension : ICloudShellExtension
 {
+    internal static readonly CoreShellSectionId DetailsPane = CoreShellSectionId.Create(OperationsWorkspaceIds.Panes, "sample-details");
+
     public CloudShellExtensionManifest Manifest => new(
         "sample.resources.ui",
         "Sample Resources UI",
@@ -41,14 +43,16 @@ public sealed class SampleResourceManagerUiExtension : ICloudShellExtension
                 .AddSection<SampleOperationsSummary>(CoreShellSectionId.Create(OperationsWorkspaceIds.Widgets, "sample-summary"),
                     "Sample service", 25, new Dictionary<string, string>
                     {
+                        [OperationsWorkspaceIds.Icon] = "runtime",
                         [OperationsWorkspaceIds.Scope] = "resource",
                         [OperationsWorkspaceIds.ResourceType] = "sample-service",
                         [OperationsWorkspaceIds.DefaultWidget] = "true"
                     });
             module.ExtendSections(OperationsWorkspaceIds.Page, OperationsWorkspaceIds.Panes)
-                .AddSection<SampleOperationsSummary>(CoreShellSectionId.Create(OperationsWorkspaceIds.Panes, "sample-details"),
+                .AddSection<SampleServiceDetails>(DetailsPane,
                     "Service details", 20, new Dictionary<string, string>
                     {
+                        [OperationsWorkspaceIds.Icon] = "runtime",
                         [OperationsWorkspaceIds.Scope] = "resource",
                         [OperationsWorkspaceIds.ResourceType] = "sample-service"
                     });

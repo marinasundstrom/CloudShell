@@ -21,6 +21,18 @@ public sealed class OperationsWorkspaceTests
     }
 
     [Theory]
+    [InlineData(null)]
+    [InlineData("apps/team:api")]
+    public void CustomPaneLinksPreserveScopeAndEncodeTheSection(string? resourceId)
+    {
+        var section = new CoreShell.CoreShellSectionId("provider/details & status");
+        var href = OperationsNavigation.CustomPane(resourceId, section);
+        Assert.Equal((resourceId, "dashboard"), OperationsNavigation.Parse(href));
+        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri("http://localhost" + href).Query);
+        Assert.Equal(section.Value, query["pane"].ToString());
+    }
+
+    [Theory]
     [InlineData("dashboard")]
     [InlineData("logs")]
     [InlineData("traces")]

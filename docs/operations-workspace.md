@@ -192,10 +192,24 @@ module.ExtendSections(OperationsWorkspaceIds.Page, OperationsWorkspaceIds.Widget
         });
 ```
 
-Use `OperationsWorkspaceIds.Panes` for a detailed custom pane. Available metadata:
+Use `OperationsWorkspaceIds.Panes` for a detailed custom pane. Register the
+widget and pane separately so the dashboard can show a short summary. Pass the
+same `CoreShellSectionId` used for pane registration to
+`OperationsNavigation.CustomPane(Context.ResourceId, sectionId)` as the
+`Href` of a `FluentAnchor`. This builds the same link as the shell navigation,
+including system scope when the resource ID is null. The destination still
+checks pane availability for the selected scope.
+
+The [Resource Host sample](../samples/CloudShell.ResourceHost/README.md)
+uses an inline `SummaryMetricGrid` for counts and `ResourcePanel` with
+`ResourceDetails` for the operational pane. It resolves dependency links
+against the visible inventory and omits unavailable names and IDs.
+
+Available metadata includes the following options.
 
 | Attribute | Meaning |
 | --- | --- |
+| `operations.icon` | Semantic icon name for the widget heading or pane link |
 | `operations.scope` | `system`, `resource`, or `both` (default) |
 | `operations.resource-type` | Optional exact resource type filter |
 | `operations.default` | Include the widget in applicable default layouts |

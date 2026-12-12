@@ -1,0 +1,49 @@
+@using CloudShell.Components
+@using CloudShell.Hosting.ResourceManager
+@using Microsoft.FluentUI.AspNetCore.Components
+
+@if (Context.Resource is { } resource)
+{
+    <ResourcePanel Title="Service details" Description="Lifecycle actions simulate state changes without starting external processes.">
+        <ResourceDetails>
+            @if (resource.State is not null || Context.GetLifecycleProgressLabel(resource) is not null)
+            {
+                <dt>State</dt>
+                <dd><ResourceStateIndicator State="resource.State" ProgressLabel="@Context.GetLifecycleProgressLabel(resource)" Variant="pill" /></dd>
+            }
+            <dt>Version</dt>
+            <dd>@resource.Version</dd>
+            <dt>Region</dt>
+            <dd>@resource.Region</dd>
+        </ResourceDetails>
+    </ResourcePanel>
+    <ResourcePanel Title="Dependencies">
+        @if (resource.DependsOn.Count == 0)
+        {
+            <span>No declared dependencies</span>
+        }
+        else
+        {
+            <ResourceDetails>
+                @foreach (var id in resource.DependsOn)
+                {
+                    var dependency = Context.Resources.FirstOrDefault(item => item.Id == id);
+                    @if (dependency is null)
+                    {
+                        <dt>Dependency</dt>
+                        <dd>Unavailable</dd>
+                    }
+                    else
+                    {
+                        <dt><FluentAnchor Appearance="Appearance.Hypertext" Href="@Context.DashboardHref(dependency.Id)">@Context.GetLabel(dependency)</FluentAnchor></dt>
+                        <dd><ResourceStateIndicator State="dependency.State" ProgressLabel="@Context.GetLifecycleProgressLabel(dependency)" Variant="pill" /></dd>
+                    }
+                }
+            </ResourceDetails>
+        }
+    </ResourcePanel>
+}
+
+@code {
+    [CascadingParameter] public OperationsWorkspaceContext Context { get; set; } = default!;
+}

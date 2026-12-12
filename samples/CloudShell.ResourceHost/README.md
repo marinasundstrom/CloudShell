@@ -107,11 +107,19 @@ ignored by git.
 
 ## Operations workspace
 
-The sample includes a type-specific default dashboard widget and a Service
-details pane through the public CoreShell operations outlets. Open Resources,
-select a sample service, and switch Dashboard/Logs/Traces/Service details while
-retaining the compact inventory. Edit dashboard changes the selected resource's
-layout; users with `shell.configure` can also save organization defaults.
+Open **Resources → Sample API**. The [Sample service widget](Pages/SampleOperationsSummary.razor)
+shows endpoint and dependency counts. Select **Service details** to inspect
+the simulated lifecycle, version, region and dependency states. Follow
+**Sample Database** to its dashboard and open its details to see the case
+with no dependencies.
+
+[SampleResourceExtension](SampleResourceExtension.cs) registers the widget
+and [details pane](Pages/SampleServiceDetails.razor) in separate CoreShell
+outlets. The widget passes the registered pane ID to
+`OperationsNavigation.CustomPane` so its link matches the tab. Both views
+use the shell's workspace context and shared components without custom CSS.
+Edit dashboard changes the selected resource's layout. Users with
+`shell.configure` can also save organization defaults.
 See [Operations workspace](../../docs/operations-workspace.md).
 
 ### Design preview inventory

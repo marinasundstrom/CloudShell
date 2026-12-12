@@ -339,6 +339,10 @@ h3 {
     font-weight: 650;
 }
 
+/* Pills carry white text. Keep the brighter fills for small status dots. */
+.state-pill.state-running { background: #107c10; }
+.state-pill.state-unknown { background: #7446c6; }
+
 .state-progress-indicator {
     display: inline-flex;
     align-items: center;

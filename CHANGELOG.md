@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- The Resource Host sample now links dashboard counts to a dedicated Service details pane with lifecycle state and dependency links. Extensions can use OperationsNavigation.CustomPane to build the same links as the shell. Running and Unknown state badges have stronger text contrast.
+
 - On short screens, resource dashboards and operational tabs stay reachable while editing tags. The view switcher stays in reach and navigation resets the pane scroll position. Routine refresh timestamps no longer trigger live status announcements.
 
 - Fixed resource lists shrinking to zero height with filters open on small screens. Filters and results scroll together, and resource links announce the name, state and type once.

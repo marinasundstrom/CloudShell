@@ -42,6 +42,10 @@ public static class OperationsNavigation
     public static string Dashboard(string? resourceId) => string.IsNullOrWhiteSpace(resourceId)
         ? "/resources?operation=dashboard" : $"/resources/{Uri.EscapeDataString(resourceId)}";
 
+    /// <summary>Links a widget to a contributed pane in the same resource or system scope.</summary>
+    public static string CustomPane(string? resourceId, CoreShellSectionId section) =>
+        Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(Dashboard(resourceId), "pane", section.Value);
+
     public static bool IsOperational(ResourceTabContribution tab) => tab.IsOperational || IsOperational(tab.Id);
 
     public static bool IsOperational(ResourceViewId id) =>
