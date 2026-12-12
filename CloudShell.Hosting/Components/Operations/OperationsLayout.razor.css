@@ -18,6 +18,12 @@
 }
 .operations-tools { margin-inline-start: auto; justify-content: flex-end; flex-wrap: wrap; }
 h1 { font-size:1.2rem; margin:0; } .scope-label { font-size:.7rem; color:var(--cloudshell-text-muted); }
+.operations-views ::deep .panel-loading-indicator {
+    min-height: 32px;
+    box-sizing: content-box;
+    padding: .25rem .65rem;
+    border-block: 1px solid var(--cloudshell-divider, var(--neutral-stroke-rest));
+}
 .operations-freshness { font-size:.7rem; color:var(--cloudshell-text-muted); padding:.3rem .8rem; display:flex; gap:1rem; }
 .operations-content { overflow:auto; flex:1; min-height:0; padding:var(--operation-gap); }
 .comfortable { --operation-gap:1.2rem; } .comfortable .resource-row { min-height:44px; } .comfortable .resource-name { font-size:.9rem; }

@@ -22,16 +22,9 @@
     display: block;
 }
 
+/* Reserve the desktop header immediately while Blazor moves the shared tools. */
 @media (max-width: 56.25rem) {
-    .shell-topbar {
-        position: relative;
-        align-items: stretch;
-        flex-direction: row;
-        min-height: 0;
-        padding: .55rem 1rem;
-    }
-
-
+    .shell-topbar { display: none; }
 }
 
 .command-surface:empty { display: none; }

@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Resource navigation waits for the initial view list and stays in place across screen size changes. The compact picker uses scrollable links with keyboard navigation and avoids an intermittent menu initialization failure. Mobile navigation opens on demand and preserves the desktop sidebar preference.
+
 - Choosing Stay in the compact section selector preserves the active editor and draft. Settings and Configuration adapt to the available panel width, and Configuration commands align with the form on wide displays.
 
 - The mobile resource drawer gives names more room, shields the underlying pane from taps, and closes on Escape or a tap outside. It keeps filters and the desktop sidebar preference.

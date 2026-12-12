@@ -161,7 +161,8 @@
         height: auto;
     }
 
-    .shell:not(.nav-collapsed) .shell-sidebar {
+    /* The desktop menu can be expanded during prerender. Mobile starts closed. */
+    .shell[data-drawer-open] .shell-sidebar {
         position: fixed;
         inset-block: 0;
         inset-inline-start: 0;
@@ -171,7 +172,7 @@
         box-shadow: 0 1rem 2.5rem rgba(0, 0, 0, .28);
     }
 
-    .shell:not(.nav-collapsed) .nav-backdrop {
+    .shell[data-drawer-open] .nav-backdrop {
         position: fixed;
         inset: 0;
         z-index: 25;
@@ -182,25 +183,25 @@
         cursor: default;
     }
 
-    .shell:not(.nav-collapsed) .shell-main {
+    .shell[data-drawer-open] .shell-main {
         height: 100dvh;
         overflow: hidden;
     }
 
-    .shell.nav-collapsed .shell-sidebar,
+    .shell:not([data-drawer-open]) .shell-sidebar,
     :root.nav-collapsed .shell .shell-sidebar {
         width: auto;
     }
 
-    .shell.nav-collapsed ::deep .brand {
+    .shell:not([data-drawer-open]) ::deep .brand {
         justify-content: flex-start;
         padding: .75rem;
         gap: .5rem;
     }
 
-    .shell.nav-collapsed ::deep .brand-text,
-    .shell.nav-collapsed ::deep .brand-logo,
-    .shell.nav-collapsed ::deep .brand-mark {
+    .shell:not([data-drawer-open]) ::deep .brand-text,
+    .shell:not([data-drawer-open]) ::deep .brand-logo,
+    .shell:not([data-drawer-open]) ::deep .brand-mark {
         position: static;
         width: auto;
         height: auto;
@@ -212,17 +213,17 @@
         border: 0;
     }
 
-    .shell.nav-collapsed ::deep .brand-logo {
+    .shell:not([data-drawer-open]) ::deep .brand-logo {
         width: 2.25rem;
         height: 2.25rem;
     }
 
-    .shell.nav-collapsed ::deep .nav-toggle.collapsed {
+    .shell:not([data-drawer-open]) ::deep .nav-toggle.collapsed {
         margin-left: 0;
     }
 
-    .shell.nav-collapsed ::deep .nav-shell,
-    .shell.nav-collapsed ::deep .sidebar-footer {
+    .shell:not([data-drawer-open]) ::deep .nav-shell,
+    .shell:not([data-drawer-open]) ::deep .sidebar-footer {
         display: none;
     }
 

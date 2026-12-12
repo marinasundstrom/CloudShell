@@ -1,6 +1,6 @@
+@using Icons = Microsoft.FluentUI.AspNetCore.Components.Icons
 @using Microsoft.JSInterop
 @inject IJSRuntime JS
-@inject NavigationManager Navigation
 
 <nav aria-label="@Label">
     <cloudshell-view-strip>
@@ -20,21 +20,20 @@
                               Title="@Shortcut.Title" aria-label="@Shortcut.Title"
                               aria-current="@(Shortcut.IsCurrent ? "page" : null)" />
             }
-            <FluentMenuButton Text="@CurrentTitle" IconStart="@Items.FirstOrDefault(item => item.IsCurrent)?.Icon"
-                              ButtonAppearance="Appearance.Neutral" UseMenuService="true"
-                              aria-label="@($"{Label}: {CurrentTitle}")">
-                @foreach (var item in Items)
-                {
-                    <FluentMenuItem @key="item.Href" OnClick="@(() => Navigation.NavigateTo(item.Href))"
-                                    aria-current="@(item.IsCurrent ? "page" : null)">
-                        @if (item.Icon is not null)
-                        {
-                            <FluentIcon Value="@item.Icon" Slot="start" />
-                        }
-                        @item.Title
-                    </FluentMenuItem>
-                }
-            </FluentMenuButton>
+            <cloudshell-view-picker>
+                <FluentButton IconStart="@Items.FirstOrDefault(item => item.IsCurrent)?.Icon"
+                              IconEnd="@(new Icons.Regular.Size16.ChevronDown().WithColor("currentColor"))"
+                              aria-expanded="false" aria-controls="@PickerId"
+                              aria-label="@($"{Label}: {CurrentTitle}")">@CurrentTitle</FluentButton>
+                <div id="@PickerId" class="view-options" popover="auto">
+                    @foreach (var item in Items)
+                    {
+                        <FluentAnchor @key="item.Href" Href="@item.Href" IconStart="@item.Icon"
+                                      Appearance="Appearance.Stealth"
+                                      aria-current="@(item.IsCurrent ? "page" : null)">@item.Title</FluentAnchor>
+                    }
+                </div>
+            </cloudshell-view-picker>
         </div>
     </cloudshell-view-strip>
 </nav>
@@ -44,6 +43,8 @@
     [Parameter] public ResourceViewLink? Shortcut { get; set; }
     [Parameter] public string Label { get; set; } = "Resource views";
 
+    private readonly string PickerId = $"view-options-{Guid.NewGuid():N}";
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
@@ -52,7 +53,7 @@
             await JS.InvokeVoidAsync("import", "./_content/CloudShell.Components/resourceViewNavigation.js");
         }
         catch (JSDisconnectedException) { }
-        catch (JSException) { /* CSS still provides wrapped links and the phone menu. */ }
+        catch (JSException) { /* CSS still provides wrapped links. */ }
     }
 
     private string CurrentTitle => Items.FirstOrDefault(item => item.IsCurrent)?.Title ?? Label;

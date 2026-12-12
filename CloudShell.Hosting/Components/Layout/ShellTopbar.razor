@@ -8,11 +8,16 @@
         <strong>@GetEnvironmentName()</strong>
     </div>
     <div class="command-surface">
-        <ShellHeaderTools />
+        @if (ShowTools)
+        {
+            <ShellHeaderTools />
+        }
     </div>
 </header>
 
 @code {
+    [Parameter] public bool ShowTools { get; set; } = true;
+
     private string GetEnvironmentName() =>
         string.IsNullOrWhiteSpace(DisplayOptions.CurrentValue.EnvironmentName)
             ? HostEnvironment.EnvironmentName

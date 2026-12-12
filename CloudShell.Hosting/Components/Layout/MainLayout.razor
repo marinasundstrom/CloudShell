@@ -8,7 +8,8 @@
 
 <a class="skip-link" href="#main-content">@L["Skip to main content"]</a>
 
-<div class="shell @CollapsedClass" @onkeydown="HandleShellKeyDownAsync">
+<div class="shell @CollapsedClass" data-drawer-open="@(IsCompact && !IsNavCollapsed ? "true" : null)"
+     @onkeydown="HandleShellKeyDownAsync">
     <aside class="shell-sidebar" aria-label="@L["Primary navigation"]">
         <NavMenu IsCompact="IsCompact" IsCollapsed="IsNavCollapsed"
                  IsCollapsedChanged="SetCollapsedStateAsync"
@@ -19,10 +20,7 @@
             @onclick="() => SetCollapsedStateAsync(true)"></button>
 
     <main id="main-content" class="shell-main" tabindex="-1">
-        @if (!IsCompact)
-        {
-            <ShellTopbar />
-        }
+        <ShellTopbar ShowTools="@(!IsCompact)" />
 
         <article class="shell-content">
             <CoreShellBlazorHost RequireRegisteredPage="false">
@@ -47,6 +45,7 @@
 
 @code {
     private bool IsCompact;
+    private bool DesktopCollapsed;
     private DotNetObjectReference<MainLayout>? ViewportReference;
     private bool IsNavCollapsed { get; set; }
     private string? CurrentLocation { get; set; }
@@ -64,19 +63,10 @@
     {
         if (firstRender)
         {
-            var storedCollapsed = await LoadCollapsedStateAsync();
+            DesktopCollapsed = await LoadCollapsedStateAsync();
             ViewportReference = DotNetObjectReference.Create(this);
-            IsCompact = await JSRuntime.InvokeAsync<bool>("cloudShellNav.observeViewport", ViewportReference);
-            var compactViewport = IsCompact;
-            IsNavCollapsed = compactViewport || storedCollapsed;
-            if (compactViewport && !storedCollapsed)
-            {
-                await JSRuntime.InvokeVoidAsync("cloudShellNav.setCollapsed", true, false);
-            }
-            else
-            {
-                await StoreCollapsedStateAsync(persistBrowser: true);
-            }
+            IsCompact = await JSRuntime.InvokeAsync<bool>("cloudShellNav.observeViewport", ViewportReference, DesktopCollapsed);
+            IsNavCollapsed = IsCompact || DesktopCollapsed;
 
             StateHasChanged();
         }
@@ -99,6 +89,7 @@
         }
         else
         {
+            DesktopCollapsed = collapsed;
             await StoreCollapsedStateAsync(persistBrowser: true);
         }
 
@@ -174,7 +165,9 @@
     [JSInvokable]
     public Task ViewportChanged(bool compact) => InvokeAsync(() =>
     {
+        if (IsCompact == compact) return;
         IsCompact = compact;
+        IsNavCollapsed = compact || DesktopCollapsed;
         StateHasChanged();
     });
 

@@ -35,6 +35,69 @@ class ResourceViewStrip extends HTMLElement {
     }
 }
 
-if (typeof ResizeObserver !== "undefined" && !customElements.get("cloudshell-view-strip")) {
+if (typeof ResizeObserver !== "undefined" && "showPopover" in HTMLElement.prototype &&
+    !customElements.get("cloudshell-view-strip")) {
     customElements.define("cloudshell-view-strip", ResourceViewStrip);
+}
+
+// Keep the links in the navigation landmark, using the browser's top layer
+// for clipping, outside dismissal and Escape. No menu service is required.
+class ResourceViewPicker extends HTMLElement {
+    connectedCallback() {
+        queueMicrotask(() => {
+            if (!this.isConnected || this.listeners) return;
+            const button = this.querySelector("fluent-button");
+            const options = this.querySelector("[popover]");
+            if (!button || !options) return;
+
+            this.listeners = new AbortController();
+            const { signal } = this.listeners;
+            const close = () => options.hidePopover();
+            button.addEventListener("click", () => {
+                if (options.matches(":popover-open")) return close();
+                const anchor = button.getBoundingClientRect();
+                const above = anchor.top;
+                const below = window.innerHeight - anchor.bottom;
+                options.style.maxHeight = Math.max(0, Math.max(above, below) - 12) + "px";
+                options.showPopover({ source: button });
+                const box = options.getBoundingClientRect();
+                const left = getComputedStyle(this).direction === "rtl" ? anchor.right - box.width : anchor.left;
+                options.style.left = Math.max(8, Math.min(left, window.innerWidth - box.width - 8)) + "px";
+                options.style.top = (below >= above ? anchor.bottom + 4 : anchor.top - box.height - 4) + "px";
+                (options.querySelector('[aria-current="page"]') ?? options.firstElementChild)?.focus();
+            }, { signal });
+            options.addEventListener("toggle", () => {
+                button.setAttribute("aria-expanded", String(options.matches(":popover-open")));
+            }, { signal });
+            options.addEventListener("click", event => {
+                if (event.target.closest("fluent-anchor")) close();
+            }, { signal });
+            options.addEventListener("keydown", event => {
+                const links = Array.from(options.querySelectorAll("fluent-anchor"));
+                const index = links.indexOf(event.target);
+                if (index < 0) return;
+                const targets = {
+                    ArrowDown: (index + 1) % links.length,
+                    ArrowUp: (index + links.length - 1) % links.length,
+                    Home: 0, End: links.length - 1
+                };
+                if (!Object.hasOwn(targets, event.key)) return;
+                event.preventDefault();
+                links[targets[event.key]].focus();
+            }, { signal });
+            this.addEventListener("focusout", event => {
+                if (event.relatedTarget && !this.contains(event.relatedTarget)) close();
+            }, { signal });
+            window.addEventListener("resize", close, { signal });
+        });
+    }
+
+    disconnectedCallback() {
+        this.listeners?.abort();
+        this.listeners = null;
+    }
+}
+
+if (!customElements.get("cloudshell-view-picker")) {
+    customElements.define("cloudshell-view-picker", ResourceViewPicker);
 }

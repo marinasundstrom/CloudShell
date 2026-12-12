@@ -15,6 +15,41 @@ cloudshell-view-strip:defined .view-links { flex-wrap: nowrap; width: max-conten
 cloudshell-view-strip[compact] .view-links { position: absolute; visibility: hidden; }
 cloudshell-view-strip[compact] .view-menu { display: flex; }
 @media (max-width: 760px) {
-    .view-links { display: none; }
-    .view-menu { display: flex; }
+    cloudshell-view-strip:defined .view-links { display: none; }
+    cloudshell-view-strip:defined .view-menu { display: flex; }
+}
+
+cloudshell-view-picker { display: block; min-width: 0; }
+.view-options {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    padding: .25rem;
+    box-sizing: border-box;
+    min-width: min(13rem, 95vw);
+    max-width: calc(100vw - 1rem);
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--cloudshell-stroke, var(--neutral-stroke-rest));
+    border-radius: 6px;
+    background: var(--cloudshell-surface, var(--neutral-layer-1));
+    color: var(--cloudshell-text, var(--neutral-foreground-rest));
+    box-shadow: var(--cloudshell-panel-shadow, var(--elevation-shadow-flyout));
+}
+.view-options:popover-open { display: grid; }
+.view-options ::deep fluent-anchor { min-width: 0; height: auto; }
+.view-options ::deep fluent-anchor::part(control) {
+    justify-content: flex-start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: start;
+    min-height: 36px;
+    height: auto;
+}
+.view-options ::deep fluent-anchor[aria-current="page"]::part(control) {
+    background: var(--cloudshell-selected, var(--neutral-fill-selected));
+    font-weight: 600;
+}
+@media (pointer: coarse) {
+    .view-options ::deep fluent-anchor::part(control) { min-height: 44px; }
 }

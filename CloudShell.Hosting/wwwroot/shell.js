@@ -4,11 +4,15 @@
     var compactViewportQuery = window.matchMedia &&
         window.matchMedia("(max-width: 56.25rem)");
 
-    setNavCollapsed(isCompactViewport() || readStoredNavCollapsed() === true);
+    var desktopCollapsed = readStoredNavCollapsed() === true;
+    setNavCollapsed(isCompactViewport() || desktopCollapsed);
     initializeAccountSelectors();
 
     if (compactViewportQuery) {
-        compactViewportQuery.addEventListener("change", syncDrawerAccessibility);
+        compactViewportQuery.addEventListener("change", function () {
+            // Reserve the correct sidebar width before the interactive render.
+            setNavCollapsed(isCompactViewport() || desktopCollapsed);
+        });
     }
 
     // A mobile inventory overlays only the resource workspace. Keep shell
@@ -31,7 +35,9 @@
         isInventoryDrawer: function () {
             return inventoryViewport.matches;
         },
-        observeViewport: function (observer) {
+        observeViewport: function (observer, desktopPreference) {
+            desktopCollapsed = desktopPreference;
+            setNavCollapsed(isCompactViewport() || desktopCollapsed);
             viewportObserver = observer;
             if (compactViewportQuery) {
                 compactViewportQuery.removeEventListener("change", notifyViewportChanged);
@@ -47,6 +53,7 @@
             setNavCollapsed(collapsed);
 
             if (persist) {
+                desktopCollapsed = collapsed;
                 writeStoredNavCollapsed(collapsed);
             }
         },

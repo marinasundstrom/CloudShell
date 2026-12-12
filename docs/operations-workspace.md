@@ -398,6 +398,17 @@ Both dismiss on outside click or completed navigation. Explicit close and Escape
 return focus to the owning trigger; switching flyouts or navigating does not
 return focus to the dismissed panel's trigger.
 
+The shell reserves desktop header space through CSS as soon as the viewport
+widens. On compact screens the desktop header takes no space. The navigation
+drawer starts closed when entering compact mode and the desktop sidebar
+returns to its previous width when leaving it. Opening the mobile drawer
+does not change the saved desktop preference.
+
+During startup a loading indicator reserves the view strip until the router
+is interactive and the first inventory request finishes. This avoids offering
+temporary links while provider panes are still being resolved. Background
+refreshes leave navigation available.
+
 The resource header keeps the identity and actions together when they fit.
 Long names wrap and can move the action group onto a second row. When the
 header has at most 54rem of usable width, tags, inventory visibility and
@@ -414,7 +425,9 @@ wider window restores the previous desktop sidebar visibility.
 
 ### Large-screen panel layout
 
-On screens up to 760px wide, a Fluent menu shows the current resource view.
+On screens up to 760px wide, a compact picker shows the current resource view.
+It opens with focus on the active link and scrolls on short screens. Arrow
+keys, Home and End move focus. Escape returns focus to the trigger.
 On larger screens, the same menu appears whenever the links exceed the width
 of the resource pane. The full row returns when it fits again, including after
 hiding the inventory. Resizing preserves the selected view. Desktop links and the
