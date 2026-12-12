@@ -6,7 +6,8 @@
         var result = FindResult(check);
         <article class="health-check" @key="check">
             <FluentAccordion>
-                <FluentAccordionItem>
+                <FluentAccordionItem Expanded="@expanded.Contains(check)"
+                                     ExpandedChanged="@(value => SetExpanded(check, value))">
                     <HeadingTemplate>
                         <span class="check-summary">
                             <span class="check-heading">
@@ -21,28 +22,6 @@
                         </span>
                     </HeadingTemplate>
                     <ChildContent>
-                    <ResourceDetails>
-                        <dt>@L["Probe"]</dt><dd>@check.Type · @check.EffectiveSource.Kind</dd>
-                        @if (check.HttpSource is { } http)
-                        {
-                            <dt>@L["Endpoint"]</dt><dd>@(http.EndpointName ?? L["Default endpoint"].Value)</dd>
-                            <dt>@L["Path"]</dt><dd>@(string.IsNullOrWhiteSpace(http.Path) ? "—" : http.Path)</dd>
-                            <dt>@L["Timeout"]</dt><dd>@(http.Timeout is { } timeout ? L["{0}s", timeout.TotalSeconds] : L["Default"])</dd>
-                        }
-                        <dt>@L["Interval"]</dt><dd>@(check.IntervalSeconds is { } seconds ? L["Every {0}s", seconds] : L["Shared interval"])</dd>
-                        @if (result is not null)
-                        {
-                            <dt>@L["Outcome"]</dt><dd>@result.Outcome</dd>
-                            @if (result.Uri is not null)
-                            {
-                                <dt>@L["Resolved URI"]</dt><dd><EndpointLink Address="@result.Uri.ToString()" /></dd>
-                            }
-                            @if (result.CheckedAt is { } checkedAt)
-                            {
-                                <dt>@L["Checked"]</dt><dd>@checkedAt.ToLocalTime().ToString("g")</dd>
-                            }
-                        }
-                    </ResourceDetails>
                     @if (result?.ScopeObservations.Count > 0)
                     {
                         var observations = result.ScopeObservations.OrderBy(item => Rank(item.Status))
@@ -74,6 +53,28 @@
                             </ul>
                         </ResourceInventory>
                     }
+                    <ResourceDetails>
+                        <dt>@L["Probe"]</dt><dd>@check.Type · @check.EffectiveSource.Kind</dd>
+                        @if (check.HttpSource is { } http)
+                        {
+                            <dt>@L["Endpoint"]</dt><dd>@(http.EndpointName ?? L["Default endpoint"].Value)</dd>
+                            <dt>@L["Path"]</dt><dd>@(string.IsNullOrWhiteSpace(http.Path) ? "—" : http.Path)</dd>
+                            <dt>@L["Timeout"]</dt><dd>@(http.Timeout is { } timeout ? L["{0}s", timeout.TotalSeconds] : L["Default"])</dd>
+                        }
+                        <dt>@L["Interval"]</dt><dd>@(check.IntervalSeconds is { } seconds ? L["Every {0}s", seconds] : L["Shared interval"])</dd>
+                        @if (result is not null)
+                        {
+                            <dt>@L["Outcome"]</dt><dd>@result.Outcome</dd>
+                            @if (result.Uri is not null)
+                            {
+                                <dt>@L["Resolved URI"]</dt><dd><EndpointLink Address="@result.Uri.ToString()" /></dd>
+                            }
+                            @if (result.CheckedAt is { } checkedAt)
+                            {
+                                <dt>@L["Checked"]</dt><dd>@checkedAt.ToLocalTime().ToString("g")</dd>
+                            }
+                        }
+                    </ResourceDetails>
                     </ChildContent>
                 </FluentAccordionItem>
             </FluentAccordion>
@@ -82,9 +83,27 @@
 </div>
 
 @code {
+    [Parameter] public bool ExpandSingleFailure { get; set; }
     [Parameter] public string? Search { get; set; }
     [Parameter] public IReadOnlyList<ResourceHealthCheck> Checks { get; set; } = [];
     [Parameter] public IReadOnlyList<ResourceHealthCheckResult> Results { get; set; } = [];
+
+    private readonly HashSet<ResourceHealthCheck> expanded = [];
+
+    protected override void OnInitialized()
+    {
+        if (!ExpandSingleFailure) return;
+
+        var failures = Checks.Where(check => FindResult(check)?.Status == ResourceHealthStatus.Unhealthy)
+            .Take(2).ToArray();
+        if (failures.Length == 1) expanded.Add(failures[0]);
+    }
+
+    private void SetExpanded(ResourceHealthCheck check, bool value)
+    {
+        if (value) expanded.Add(check);
+        else expanded.Remove(check);
+    }
 
     private IEnumerable<ResourceHealthCheck> OrderedChecks => Checks
         .OrderBy(check => Rank(FindResult(check)?.Status))

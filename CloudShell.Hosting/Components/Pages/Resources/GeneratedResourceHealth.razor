@@ -211,7 +211,8 @@
                 </span>
             </div>
 
-            <ResourceHealthCheckList Checks="GetChartChecks()" Results="@(Summary?.Checks ?? [])" />
+            <ResourceHealthCheckList @key="Resource.Id" ExpandSingleFailure="true"
+                                     Checks="GetChartChecks()" Results="@(Summary?.Checks ?? [])" />
             <ResourceHealthHistory ResourceId="@Resource.Id" Checks="GetChartChecks()" Revision="@HistoryRevision" />
         }
             </FluentStack>

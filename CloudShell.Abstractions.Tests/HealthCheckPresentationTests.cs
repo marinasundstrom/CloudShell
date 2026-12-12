@@ -11,6 +11,25 @@ namespace CloudShell.Abstractions.Tests;
 
 public sealed class HealthCheckPresentationTests
 {
+    [Theory]
+    [InlineData(true, 1, true)]
+    [InlineData(true, 0, false)]
+    [InlineData(true, 2, false)]
+    [InlineData(false, 1, false)]
+    public async Task OnlyAnIsolatedFailureOpensInResourceHealth(bool resourceView, int failures, bool opens)
+    {
+        ResourceHealthCheck[] checks = [new("/live", Name: "Liveness"), new("/ready", Name: "Readiness")];
+        var results = checks.Select((check, index) => new ResourceHealthCheckResult(check,
+            index >= checks.Length - failures ? ResourceHealthStatus.Unhealthy : ResourceHealthStatus.Healthy,
+            "Result", null)).ToArray();
+        var html = await Render(checks, results, resourceView);
+        var items = html.Split("<fluent-accordion-item").Skip(1).Select(item => item.Split('>')[0]).ToArray();
+        Assert.Equal(2, items.Length);
+        Assert.Equal(opens, items[0].Contains(" expanded", StringComparison.Ordinal));
+        Assert.DoesNotContain(" expanded", items[1]);
+        if (opens) Assert.True(html.IndexOf("Readiness", StringComparison.Ordinal) < html.IndexOf("Liveness", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task ScopeObservationsPrioritizeFailuresAndCountAllPages()
     {
@@ -105,7 +124,7 @@ public sealed class HealthCheckPresentationTests
         Assert.DoesNotContain("legacy-endpoint", html);
     }
 
-    private static async Task<string> Render(IReadOnlyList<ResourceHealthCheck> checks, IReadOnlyList<ResourceHealthCheckResult> results)
+    private static async Task<string> Render(IReadOnlyList<ResourceHealthCheck> checks, IReadOnlyList<ResourceHealthCheckResult> results, bool expandSingleFailure = false)
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -117,7 +136,7 @@ public sealed class HealthCheckPresentationTests
         return await renderer.Dispatcher.InvokeAsync(async () =>
         {
             var rendered = await renderer.RenderComponentAsync<ResourceHealthCheckList>(ParameterView.FromDictionary(
-                new Dictionary<string, object?> { ["Checks"] = checks, ["Results"] = results }));
+                new Dictionary<string, object?> { ["Checks"] = checks, ["Results"] = results, ["ExpandSingleFailure"] = expandSingleFailure }));
             return rendered.ToHtmlString();
         });
     }

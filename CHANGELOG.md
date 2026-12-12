@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Open a single failed check when entering resource Health and show affected scopes before probe settings.
+
 - Summarize health check observations by status and show failures first in searchable, paged lists across both Health views.
 
 - Page the Health workspace, collapse healthy resources in larger results, highlight matching checks and wrap long resource names.

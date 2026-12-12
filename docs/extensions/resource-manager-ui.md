@@ -351,6 +351,10 @@ commands, and non-shifting refresh indicator as Recovery. Turning off
 Auto-refresh suppresses parent-page polling as well as the view's own timer;
 manual Refresh still runs health checks, and changing resources loads that
 resource's latest status. Existing results remain visible during refresh.
+The resource Health pane opens a single failed check on entry so dashboard
+warnings lead directly to its details. Multiple failures stay collapsed for
+comparison. Refresh respects manual disclosure choices. Scope observations
+precede probe configuration so affected replicas are visible first.
 
 The environment Health page filters by resource or check name and by the
 overall resource status. It searches across all loaded resources before paging
