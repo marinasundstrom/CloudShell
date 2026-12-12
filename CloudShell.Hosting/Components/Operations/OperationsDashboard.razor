@@ -81,11 +81,15 @@ else
             var section = Available.FirstOrDefault(s => s.Section.Id.Value == id);
             var title = section is null ? L["Unavailable widget"].Value : L[section.Section.Title].Value;
             <section @key="id" data-widget-id="@id" class="dashboard-widget @(section?.Section.Attributes.GetValueOrDefault("operations.wide") == "true" ? "wide" : null)">
-                <header><h2><span class="widget-title-icon" aria-hidden="true"><FluentIcon Value="@ResourceViewIcons.FromName(section?.Section.Attributes.GetValueOrDefault(OperationsWorkspaceIds.Icon)).WithColor("currentColor")" /></span><span>@title</span></h2>
+                <header>
+                    @if (Editing)
+                    {
+                        <span class="widget-drag-handle" data-dashboard-drag-handle title="@L["Drag to reorder; use the arrow buttons for keyboard reordering"]" aria-hidden="true">⠿</span>
+                    }
+                    <h2><span class="widget-title-icon" aria-hidden="true"><FluentIcon Value="@ResourceViewIcons.FromName(section?.Section.Attributes.GetValueOrDefault(OperationsWorkspaceIds.Icon)).WithColor("currentColor")" /></span><span>@title</span></h2>
                     @if (Editing)
                     {
                         <div class="widget-tools" role="group" aria-label="@title">
-                            <span class="widget-drag-handle" data-dashboard-drag-handle title="@L["Drag to reorder; use the arrow buttons for keyboard reordering"]" aria-hidden="true">⠿</span>
                             <FluentButton OnClick="() => Move(id, -1)" Disabled="@(Saving || Visible.IndexOf(id) == 0)"
                                           Title="@L["Move earlier"]" aria-label="@L["Move earlier"]" IconStart="@(new Icons.Regular.Size16.ArrowUp())" />
                             <FluentButton OnClick="() => Move(id, 1)" Disabled="@(Saving || Visible.IndexOf(id) == Visible.Count - 1)"
@@ -98,7 +102,7 @@ else
                 {
                     <p>@L["This widget is not available in this scope. Its saved position is retained."]</p>
                 }
-                else
+                else if (!Editing)
                 {
                     <DashboardWidgetContent @key="(Context.ResourceId, id)" ContentType="section.ContentType" />
                 }

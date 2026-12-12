@@ -16,7 +16,7 @@ h2 { font-size:.9rem; margin:0; } .widget-tools,.widget-catalog { display:flex; 
     background-image: radial-gradient(var(--cloudshell-stroke) 1px, transparent 1px);
     background-size: 12px 12px;
 }
-.widget-drag-handle { cursor: grab; touch-action: none; user-select: none; font-size: 1.5rem; padding: 0 .4rem; }
+.widget-drag-handle { display: grid; place-items: center; color: var(--cloudshell-text-muted); cursor: grab; touch-action: none; user-select: none; font-size: 1.5rem; padding: 0 .4rem; }
 .dashboard-widget.dragging { opacity: .5; }
 .dashboard-widget.drop-before { box-shadow: inset 0 4px var(--accent-fill-rest); }
 .dashboard-widget.drop-after { box-shadow: inset 0 -4px var(--accent-fill-rest); }
@@ -42,5 +42,29 @@ h2 { font-size:.9rem; margin:0; } .widget-tools,.widget-catalog { display:flex; 
 .publish-layout > span { flex: 1 1 19rem; font-size: .85rem; }
 @container (max-width: 27rem) {
     .dashboard-grid.editing { padding: .3rem; }
-    .widget-tools { gap: .5rem; }
+}
+
+.editing .dashboard-widget { padding: .35rem .5rem; }
+.editing .dashboard-widget > header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    margin: 0;
+    padding: 0;
+}
+.editing .widget-tools { flex-wrap: nowrap; gap: .15rem; }
+@media (pointer: coarse) {
+    .dashboard-toolbar ::deep fluent-button,
+    .dashboard-options ::deep fluent-button,
+    .widget-catalog ::deep fluent-button,
+    .widget-drag-handle,
+    .widget-tools ::deep fluent-button {
+        min-width: 44px;
+        min-height: 44px;
+        box-sizing: border-box;
+    }
+}
+@container (max-width: 24rem) {
+    .editing .dashboard-widget > header { grid-template-columns: auto minmax(0, 1fr); gap: .2rem; }
+    .widget-drag-handle { grid-row: span 2; align-self: stretch; }
+    .editing .widget-tools { gap: .5rem; }
 }

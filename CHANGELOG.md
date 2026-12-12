@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- System and resource dashboards show compact layout cards while editing, with larger touch controls and room to reorder widgets on small screens.
+
 - System dashboard relationships now group sources by target and relationship type, with labeled arrows and paging through all visible connections. Resource dashboards retain their focused diagrams.
 
 - Relationship previews keep the selected resource visible while paging through its neighbors. The system dashboard prioritizes complete connections and reports the number of connected resources.

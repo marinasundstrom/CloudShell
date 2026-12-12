@@ -178,7 +178,8 @@ Effective layout precedence is:
 3. Resource-type/host defaults, falling back to applicable extension defaults.
 
 Choose **Edit dashboard** to add, remove, drag or reorder widgets with the
-arrow buttons. Added widgets stay checked in the catalog until editing ends
+arrow buttons. While editing, compact cards show widget icons, names and
+column spans. Live content returns on Save or Cancel. Added widgets stay checked in the catalog until editing ends
 or a layout preset is selected. The grid uses the available panel width and
 stacks widgets when the resource list leaves too little room for two columns.
 
