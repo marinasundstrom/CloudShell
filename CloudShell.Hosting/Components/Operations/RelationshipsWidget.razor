@@ -1,8 +1,29 @@
 @inject IStringLocalizer<SharedResource> L
 
-@if (Context.IsLoading && Nodes.Length == 0)
+@if (Context.IsLoading && Total == 0)
 {
     <PanelLoadingIndicator Label="@L["Loading resource inventory…"].Value" />
+}
+else if (Context.IsSystem && Total > 0)
+{
+    <ul class="relationship-pairs" aria-label="@L["Resource relationships"]">
+        @foreach (var group in Pairs.Skip(Start).Take(PageSize).GroupBy(edge => (edge.To, edge.Kind)))
+        {
+            <li @key="group.Key">
+                <div class="relationship-sources">
+                    @foreach (var edge in group)
+                    {
+                        @Node(Visible[edge.From])
+                    }
+                </div>
+                <span class="relationship-direction">
+                    @Direction(group.Key.Kind, group.Count() > 1)
+                    <span aria-hidden="true"><FluentIcon Value="@(new Icons.Regular.Size20.ArrowRight().WithColor("currentColor"))" /></span>
+                </span>
+                @Node(Visible[group.Key.To])
+            </li>
+        }
+    </ul>
 }
 else if (Nodes.Length > 0)
 {
@@ -19,44 +40,60 @@ else if (Context.Error is null)
 <div class="relationship-footer">
     <FluentAnchor Appearance="Appearance.Stealth" IconStart="@(new Icons.Regular.Size16.Branch())"
                   Href="@ResourceManagerRoutes.ResourceGraph">@L["Open full graph"]</FluentAnchor>
-    @if (Context.IsSystem && Total > Nodes.Length)
+    @if (Total > PageSize)
     {
-        <span class="graph-caption">@L["Showing {0} of {1} connected resources.", Nodes.Length, Total]</span>
-    }
-    else if (!Context.IsSystem && Total > ResourceRelationshipPreview.PageSize)
-    {
-        <ResourcePager Start="Start" PageSize="ResourceRelationshipPreview.PageSize" Count="Total" OnMove="Move"
-                       PreviousLabel="@L["Previous related resources"].Value" NextLabel="@L["Next related resources"].Value" />
+        <ResourcePager Start="Start" PageSize="PageSize" Count="Total" OnMove="Move"
+                       PreviousLabel="@L[Context.IsSystem ? "Previous relationships" : "Previous related resources"].Value"
+                       NextLabel="@L[Context.IsSystem ? "Next relationships" : "Next related resources"].Value" />
     }
 </div>
 
 @code {
     [CascadingParameter] public OperationsWorkspaceContext Context { get; set; } = default!;
     private string? PreviousId;
+    private IReadOnlyDictionary<string, Resource> Visible = new Dictionary<string, Resource>();
+    private (string From, string To, string Kind)[] Pairs = [];
     private Resource[] Items = [];
     private Resource[] Nodes = [];
-    private int Total;
+    private int Total => Context.IsSystem ? Pairs.Length : Items.Length;
+    private int PageSize => Context.IsSystem ? 5 : ResourceRelationshipPreview.PageSize;
     private int Start;
+
+    private string Direction(string kind, bool plural) => L[kind switch
+    {
+        "Parent" => plural ? "Children of" : "Child of",
+        "Owner" => "Owned by",
+        _ => plural ? "Depend on" : "Depends on"
+    }].Value;
+
+    private RenderFragment Node(Resource resource) => @<span class="relationship-end">
+        <ResourceKindIcon Resource="resource" />
+        <FluentAnchor Appearance="Appearance.Hypertext" Href="@Context.DashboardHref(resource.Id)">@Context.GetLabel(resource)</FluentAnchor>
+        <ResourceStateIndicator State="resource.State" ProgressLabel="@Context.GetLifecycleProgressLabel(resource)" />
+    </span>;
 
     protected override void OnParametersSet()
     {
         if (PreviousId != Context.ResourceId) Start = 0;
         PreviousId = Context.ResourceId;
-        (Items, Total) = ResourceRelationshipPreview.Select(Context.Resources, Context.ResourceId);
+        if (Context.IsSystem)
+        {
+            Visible = ResourceRelationshipPreview.VisibleResources(Context.Resources);
+            Pairs = ResourceRelationshipPreview.Connections(Visible, null).Distinct()
+                .OrderBy(edge => edge.To, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(edge => edge.Kind, StringComparer.Ordinal).ToArray();
+        }
+        else
+        {
+            Items = ResourceRelationshipPreview.RelatedResources(Context.Resources, Context.ResourceId!);
+        }
         Move(0);
     }
 
     private void Move(int direction)
     {
-        if (Context.IsSystem || Items.Length == 0)
-        {
-            Start = 0;
-            Nodes = Items;
-            return;
-        }
-
-        const int size = ResourceRelationshipPreview.PageSize;
-        Start = Math.Clamp(Start / size + direction, 0, (Total - 1) / size) * size;
-        Nodes = Context.Resource is { } selected ? [selected, .. Items.Skip(Start).Take(size)] : [];
+        Start = Math.Clamp(Start / PageSize + direction, 0, Math.Max(0, Total - 1) / PageSize) * PageSize;
+        Nodes = !Context.IsSystem && Total > 0 && Context.Resource is { } selected
+            ? [selected, .. Items.Skip(Start).Take(PageSize)] : [];
     }
 }

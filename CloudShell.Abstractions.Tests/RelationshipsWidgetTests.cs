@@ -53,7 +53,7 @@ public sealed class RelationshipsWidgetTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task LargeNeighborhoodReportsPreviewLimit(bool system)
+    public async Task LargeNeighborhoodPagesCompleteRelationships(bool system)
     {
         var peers = Enumerable.Range(1, 25).Select(i => Create($"peer-{i:00}")).ToArray();
         var selected = Create("selected") with { DependsOn = peers.Select(r => r.Id).ToArray() };
@@ -62,7 +62,10 @@ public sealed class RelationshipsWidgetTests
         var html = await RenderAsync(context);
         if (system)
         {
-            Assert.Contains("Showing 24 of 26 connected resources", html);
+            Assert.Contains("Next relationships", html);
+            Assert.Equal(5, html.Split("class=\"relationship-direction\"").Length - 1);
+            Assert.Contains("href=\"/resources/peer-05\"", html);
+            Assert.DoesNotContain("href=\"/resources/peer-06\"", html);
             Assert.Contains("href=\"/resources/selected\"", html);
         }
         else
@@ -73,7 +76,7 @@ public sealed class RelationshipsWidgetTests
         }
         Assert.Contains("Open full graph", html);
         Assert.DoesNotContain("href=\"/resources/peer-25\"", html);
-        Assert.Equal(system ? 24 : 4, System.Text.RegularExpressions.Regex.Matches(html, "<g class=\"resource-graph-node").Count);
+        Assert.Equal(system ? 0 : 4, System.Text.RegularExpressions.Regex.Matches(html, "<g class=\"resource-graph-node").Count);
     }
 
     [Fact]
@@ -86,8 +89,7 @@ public sealed class RelationshipsWidgetTests
             Create("owned") with { OwnerResourceId = "SELECTED" }, Create("unrelated")],
             selected, "SELECTED", false, null, null, resource => resource.Name);
         var html = await RenderAsync(context);
-        var (peers, count) = ResourceRelationshipPreview.Select(context.Resources, context.ResourceId);
-        Assert.Equal(6, count);
+        var peers = ResourceRelationshipPreview.RelatedResources(context.Resources, selected.Id);
         Assert.Equal(["child", "dependency", "dependent", "owned", "owner", "parent"], peers.Select(r => r.Id));
         Assert.Contains("Next related resources", html);
         Assert.DoesNotContain("unrelated", html);
@@ -109,16 +111,48 @@ public sealed class RelationshipsWidgetTests
     }
 
     [Fact]
-    public void SystemLimitNeverSplitsAPairOrCountsIsolatedResources()
+    public async Task SystemRowsPreserveDirectionAndDifferentKindsWithoutDuplicateOrHiddenTargets()
+    {
+        var source = Create("api") with { DependsOn = ["DB", "db", "hidden", "API"], ParentResourceId = "DB" };
+        var target = Create("db") with { OwnerResourceId = "api" };
+        var context = new OperationsWorkspaceContext([source, target, Create("isolated")], null,
+            null, false, null, null, resource => resource.Name);
+        var html = await RenderAsync(context);
+        var rows = html.Split("<li").Skip(1).Select(part => part.Split("</li>")[0]).ToArray();
+        Assert.Equal(3, rows.Length);
+        Assert.DoesNotContain("/resources/hidden", html);
+        Assert.DoesNotContain("/resources/isolated", html);
+        foreach (var (label, from, to) in new[] { ("Depends on", "api", "db"), ("Child of", "api", "db"), ("Owned by", "db", "api") })
+        {
+            var row = Assert.Single(rows, row => row.Contains(label));
+            Assert.Contains($"/resources/{from}", row.Split(label)[0]);
+            Assert.Contains($"/resources/{to}", row.Split(label)[1]);
+        }
+    }
+
+    [Fact]
+    public async Task SharedTargetAppearsOncePerPageForMatchingKinds()
+    {
+        var peers = Enumerable.Range(1, 6).Select(i => Create($"api-{i}") with { DependsOn = ["DB"] });
+        var context = new OperationsWorkspaceContext([Create("db"), .. peers], null,
+            null, false, null, null, resource => resource.Name);
+        var html = await RenderAsync(context);
+        Assert.Equal(2, html.Split("href=\"/resources/db\"").Length);
+        Assert.Contains("Depend on", html);
+        Assert.Contains("/resources/api-5", html);
+        Assert.DoesNotContain("/resources/api-6", html);
+        Assert.Contains("Next relationships", html);
+    }
+
+    [Fact]
+    public void SystemConnectionsKeepEveryCompletePairBeyondTheFirstPage()
     {
         var sources = Enumerable.Range(1, 13).Select(i => Create($"a{i:00}") with { DependsOn = [$"Z{i:00}"] });
         var targets = Enumerable.Range(1, 13).Select(i => Create($"z{i:00}"));
-        var (nodes, count) = ResourceRelationshipPreview.Select([Create("aaa"), .. sources, .. targets], null);
-        Assert.Equal(26, count);
-        Assert.Equal(24, nodes.Length);
-        Assert.DoesNotContain(nodes, r => r.Id == "aaa");
-        Assert.All(nodes.Where(r => r.Id.StartsWith('a')), source =>
-            Assert.Contains(nodes, target => target.Id == "z" + source.Id[1..]));
+        var visible = ResourceRelationshipPreview.VisibleResources([Create("aaa"), .. sources, .. targets]);
+        var edges = ResourceRelationshipPreview.Connections(visible, null).ToArray();
+        Assert.Equal(13, edges.Length);
+        Assert.All(edges, edge => Assert.Equal("z" + edge.From[1..], edge.To));
     }
 
     private static Resource Create(string id) => new(id, id, "Application", "Test", "local", ResourceState.Stopped,

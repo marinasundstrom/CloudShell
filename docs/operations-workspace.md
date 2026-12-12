@@ -159,9 +159,12 @@ unconfigured provider displays unavailable data rather than fabricated values.
 The generic relationship widget shows declared dependencies, parentage, and
 ownership, filtered to visible authorized resources. It refreshes lifecycle
 state with inventory, preserves positions on status-only updates, and uses
-clickable nodes to select resources. The system preview includes up to 24
-connected resources. Both ends of a connection have to fit before either is
-added. The full graph also includes isolated resources. A resource dashboard
+clickable nodes to select resources. The system preview pages through five directed
+relationships at a time, grouped by target and kind within each page. The
+pager counts relationships, including distinct kinds between the same two
+resources. Each group links its sources to one target with a labeled arrow
+that points down in narrow widgets. Isolated resources remain available in
+the full graph. A resource dashboard
 pages through direct relationships in groups of three, keeping the selected
 resource on every page. The pager counts related resources only. Use the
 telemetry service map for observed traffic.
@@ -326,7 +329,7 @@ The inventory expand/collapse icon preserves the previous scoped pane when
 returning from the full list. Resource logs, traces, and metrics use the shared
 explorers even when a provider does not contribute a corresponding view tab.
 
-Relationship widgets render `ResourceRelationshipDiagram`, a static component
+Resource dashboards render `ResourceRelationshipDiagram`, a static component
 using the full resource graph's shared node-card, edge, and arrow styles plus
 provider-aware resource icons and lifecycle indicators. Dependencies, parent,
 and owner links retain distinct line patterns. At 540 CSS pixels of available space and above,
