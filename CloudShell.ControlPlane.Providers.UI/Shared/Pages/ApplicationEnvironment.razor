@@ -1,3 +1,4 @@
+@using CloudShell.Hosting.Components.Layout
 @implements IDisposable
 @using System.Text.Json
 @inject IResourceManager ResourceManager
@@ -11,7 +12,7 @@
         <ChildContent>
             @if (IsLoading)
             {
-                <div role="status">Loading environment variables…</div>
+                <PanelLoadingIndicator Label="Loading environment variables…" />
             }
             else
             {
@@ -39,23 +40,23 @@ else
         }
         else
         {
-            <ResourceTable AriaLabel="Environment variables">
+            <ResourceTable StackOnNarrow="true" AriaLabel="Environment variables">
                 <thead>
                     <tr>
-                        <th>Name</th>
-                        <th>Purpose</th>
-                        <th>Source</th>
-                        <th class="text-cell">Value</th>
+                        <th scope="col">Name</th>
+                        <th scope="col">Purpose</th>
+                        <th scope="col">Source</th>
+                        <th scope="col" class="text-cell">Value</th>
                     </tr>
                 </thead>
                 <tbody>
                     @foreach (var row in EnvironmentRows)
                     {
                         <tr>
-                            <td>@row.Name</td>
-                            <td>@FormatPurpose(row)</td>
-                            <td>@FormatSource(row.Source)</td>
-                            <td class="text-cell">
+                            <ResourceTableCell Label="Name">@row.Name</ResourceTableCell>
+                            <ResourceTableCell Label="Purpose">@FormatPurpose(row)</ResourceTableCell>
+                            <ResourceTableCell Label="Source">@FormatSource(row.Source)</ResourceTableCell>
+                            <ResourceTableCell Label="Value" class="text-cell">
                                 @if (row.Reference is { CanLink: true } reference)
                                 {
                                     <FluentAnchor Appearance="Appearance.Hypertext" Href="@ResourceManagerRoutes.ResourceDetails(reference.ResourceId!)">
@@ -66,7 +67,7 @@ else
                                 {
                                     @row.Value
                                 }
-                            </td>
+                            </ResourceTableCell>
                         </tr>
                     }
                 </tbody>
@@ -132,12 +133,7 @@ else
     }
 
     private string GetEnvironmentSummary() =>
-        EnvironmentRows.Count switch
-        {
-            0 => "No environment variables are configured for this resource.",
-            1 => "1 environment variable is configured for this resource.",
-            _ => $"{EnvironmentRows.Count} environment variables are configured for this resource."
-        };
+        EnvironmentRows.Count == 1 ? "1 variable" : $"{EnvironmentRows.Count:N0} variables";
 
     private static IReadOnlyList<EnvironmentRow> GetEnvironmentRows(Resource resource)
     {

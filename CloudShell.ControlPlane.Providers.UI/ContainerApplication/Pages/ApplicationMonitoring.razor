@@ -1,3 +1,4 @@
+@using CloudShell.Hosting.Components.Layout
 @using CloudShell.Abstractions.Observability
 @using System.Globalization
 @implements IDisposable
@@ -13,7 +14,7 @@
         <ChildContent>
             @if (IsLoading)
             {
-                <div role="status">Loading monitoring…</div>
+                <PanelLoadingIndicator Label="Loading monitoring…" />
             }
             else
             {
@@ -139,23 +140,23 @@ else
             }
             else
             {
-                <ResourceTable AriaLabel="Replica monitoring" class="resource-table container-app-monitoring-table">
+                <ResourceTable StackOnNarrow="true" AriaLabel="Replica monitoring">
                         <thead>
                             <tr>
-                                <th>Replica</th>
-                                <th>State</th>
-                                <th>Monitoring</th>
-                                <th>CPU</th>
-                                <th>Memory</th>
-                                <th>Network</th>
-                                <th>Processes</th>
+                                <th scope="col">Replica</th>
+                                <th scope="col">State</th>
+                                <th scope="col">Monitoring</th>
+                                <th scope="col">CPU</th>
+                                <th scope="col">Memory</th>
+                                <th scope="col">Network</th>
+                                <th scope="col">Processes</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach (var row in Rows)
                             {
                                 <tr>
-                                    <td>
+                                    <ResourceTableCell Label="Replica">
                                         <ResourceTableIdentity IconName="replica"
                                                                IconTitle="Replica"
                                                                Summary="@FormatReplicaOrdinal(row.Resource)">
@@ -165,24 +166,24 @@ else
                                                 </FluentAnchor>
                                             </TitleContent>
                                         </ResourceTableIdentity>
-                                    </td>
-                                    <td>
+                                    </ResourceTableCell>
+                                    <ResourceTableCell Label="State">
                                         <span class="resource-table-state">
                                             <ResourceStateIndicator State="row.Resource.State" />
                                             <span>@row.Resource.State</span>
                                         </span>
-                                    </td>
-                                    <td>
+                                    </ResourceTableCell>
+                                    <ResourceTableCell Label="Monitoring">
                                         <strong>@FormatMonitoringStatus(row.Snapshot)</strong>
                                         <div class="table-subtext">@GetMonitoringMessage(row)</div>
-                                    </td>
-                                    <td class="numeric-value">@FormatMetric(row, CpuUsageMetricName, NotCollected)</td>
-                                    <td class="numeric-value">@FormatMetric(row, MemoryUsageMetricNames, NotCollected)</td>
-                                    <td class="numeric-value">
+                                    </ResourceTableCell>
+                                    <ResourceTableCell Label="CPU" class="numeric-value">@FormatMetric(row, CpuUsageMetricName, NotCollected)</ResourceTableCell>
+                                    <ResourceTableCell Label="Memory" class="numeric-value">@FormatMetric(row, MemoryUsageMetricNames, NotCollected)</ResourceTableCell>
+                                    <ResourceTableCell Label="Network" class="numeric-value">
                                         <div>Received @FormatMetric(row, NetworkReceivedMetricName, NotCollected)</div>
                                         <div>Sent @FormatMetric(row, NetworkSentMetricName, NotCollected)</div>
-                                    </td>
-                                    <td class="numeric-value">@FormatMetric(row, ProcessCountMetricName, NotCollected)</td>
+                                    </ResourceTableCell>
+                                    <ResourceTableCell Label="Processes" class="numeric-value">@FormatMetric(row, ProcessCountMetricName, NotCollected)</ResourceTableCell>
                                 </tr>
                             }
                         </tbody>

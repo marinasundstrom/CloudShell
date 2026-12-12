@@ -193,3 +193,12 @@
         gap: .25rem;
     }
 }
+
+.table-wrap[data-stack="narrow"] ::deep .resource-cell-value fluent-anchor,
+.table-wrap[data-stack="narrow"] ::deep .resource-cell-value fluent-anchor::part(control) {
+    max-width: 100%;
+    min-width: 0;
+    height: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}

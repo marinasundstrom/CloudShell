@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Application storage, environment variables, replica slots and monitoring use responsive tables. Scale and replicas preserves the last complete snapshot on refresh failure and cancels pending reads when switching applications.
+
 - Device Registry, Event Broker and SQL Server inventories use responsive tables. Narrow screens retain device details, stream counts and database links, with full-width names on small phones.
 
 - RabbitMQ endpoint, queue, exchange and binding tables adapt to narrow panels. Broker status and topology keep previous results visible during refresh and flag stale results after a failed provider read.

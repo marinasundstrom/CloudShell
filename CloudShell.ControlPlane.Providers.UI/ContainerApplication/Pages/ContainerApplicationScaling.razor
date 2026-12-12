@@ -1,3 +1,4 @@
+@using CloudShell.Hosting.Components.Layout
 @inject CloudShell.Components.UnsavedChangesState UnsavedChanges
 @using System.Globalization
 @using CloudShell.ControlPlane.Providers
@@ -6,7 +7,17 @@
 @inject IResourceManager ResourceManager
 @inject IResourceTemplateManager Templates
 
-@if (Resource is null)
+@if (IsRefreshing && Resource is null)
+{
+    <PanelLoadingIndicator Label="Loading scale and replicas…" />
+}
+else if (LoadFailed && Resource is null)
+{
+    <EmptyState Title="Unable to load scale and replicas" Message="Check application availability and try again.">
+        <FluentButton OnClick="RefreshAsync">Retry</FluentButton>
+    </EmptyState>
+}
+else if (Resource is null)
 {
     <EmptyState Title="Scaling is unavailable"
                 Message="The resource may have been removed or is no longer visible." />
@@ -18,7 +29,7 @@ else if (!BuiltInProviderResourceUiTypes.IsContainerApplication(Resource.Effecti
 }
 else
 {
-    <ResourcePanel Title="Scale and replicas">
+    <ResourcePanel Title="Scale and replicas" IsRefreshing="@IsRefreshing">
         <Actions>
             <FluentButton Appearance="Appearance.Neutral"
                           IconStart="@(new Icons.Regular.Size20.ArrowSync())"
@@ -28,6 +39,10 @@ else
             </FluentButton>
         </Actions>
         <ChildContent>
+            @if (LoadFailed)
+            {
+                <p role="alert">Could not refresh scaling data. Showing the last available replica information.</p>
+            }
             <ResourceDetails>
                 <dt>Mode</dt>
                 <dd>@GetModeLabel()</dd>
@@ -140,14 +155,14 @@ else
             }
             else
             {
-                <ResourceTable AriaLabel="Replica entries" class="resource-table container-app-replica-table">
+                <ResourceTable StackOnNarrow="true" AriaLabel="Replica entries">
                     <thead>
                         <tr>
-                            <th>Replica</th>
-                            <th>State</th>
-                            <th>Revision</th>
-                            <th>Container</th>
-                            <th class="text-cell">Reconciliation</th>
+                            <th scope="col">Replica</th>
+                            <th scope="col">State</th>
+                            <th scope="col">Revision</th>
+                            <th scope="col">Container</th>
+                            <th scope="col" class="text-cell">Reconciliation</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -156,7 +171,7 @@ else
                             var replica = slot.Occupant;
                             var slotState = GetSlotState(slot);
                             <tr>
-                                <td>
+                                <ResourceTableCell Label="Replica">
                                     <ResourceTableIdentity IconName="replica" IconTitle="Replica" Summary="@slot.Label">
                                         <TitleContent>
                                             @if (replica is null)
@@ -171,8 +186,8 @@ else
                                             }
                                         </TitleContent>
                                     </ResourceTableIdentity>
-                                </td>
-                                <td>
+                                </ResourceTableCell>
+                                <ResourceTableCell Label="State">
                                     @if (replica is null)
                                     {
                                         <span class="table-subtext">Vacant</span>
@@ -185,16 +200,16 @@ else
                                         </span>
                                         <div class="table-subtext">Runtime: @GetMaterializationLabel(replica)</div>
                                     }
-                                </td>
-                                <td>@(replica is null ? "Not running" : GetAttribute(replica, ResourceAttributeNames.RuntimeRevision, replica.Version))</td>
-                                <td>
+                                </ResourceTableCell>
+                                <ResourceTableCell Label="Revision">@(replica is null ? "Not running" : GetAttribute(replica, ResourceAttributeNames.RuntimeRevision, replica.Version))</ResourceTableCell>
+                                <ResourceTableCell Label="Container">
                                     <strong>@(replica is null ? "Not running" : GetAttribute(replica, ResourceAttributeNames.RuntimeContainerName, replica.Name))</strong>
                                     <div class="table-subtext">Host: @(replica is null ? "Not assigned" : GetAttribute(replica, ResourceAttributeNames.ContainerHostId, "Default host"))</div>
-                                </td>
-                                <td class="text-cell">
+                                </ResourceTableCell>
+                                <ResourceTableCell Label="Reconciliation" class="text-cell">
                                     @GetReplicaSlotStatusLabel(slotState)
                                     <div class="table-subtext">@GetReplicaSlotStateDetail(slotState)</div>
-                                </td>
+                                </ResourceTableCell>
                             </tr>
                         }
                     </tbody>
@@ -217,6 +232,8 @@ else
     private IReadOnlyList<ReplicaSlotView> ReplicaSlots { get; set; } = [];
     private int RequestedReplicaSlots { get; set; } = 1;
     private int Replicas { get; set; } = 1;
+    private CancellationTokenSource? PendingRefresh;
+    private bool LoadFailed { get; set; }
     private bool IsRefreshing { get; set; }
     private bool IsUpdatingReplicas { get; set; }
     private bool IsDisposed { get; set; }
@@ -281,6 +298,14 @@ else
     {
         if (!string.Equals(LoadedResourceId, ResourceId, StringComparison.OrdinalIgnoreCase))
         {
+            PendingRefresh?.Cancel();
+            PendingRefresh = null;
+            Resource = null;
+            ReplicaSlots = [];
+            MaterializedReplicas = [];
+            ReplicaSlotStates = [];
+            ReplicaUpdateMessage = RoutingUpdateMessage = null;
+            LoadFailed = false;
             LoadedResourceId = ResourceId;
             ReplicasDirty = RoutingDirty = false;
             UpdateNavigationState();
@@ -303,39 +328,52 @@ else
 
     private async Task RefreshAsync()
     {
-        if (IsDisposed || IsRefreshing)
-        {
-            return;
-        }
+        if (IsDisposed || PendingRefresh is not null) return;
 
+        using var request = new CancellationTokenSource();
+        PendingRefresh = request;
         IsRefreshing = true;
         try
         {
-            Resource = string.IsNullOrWhiteSpace(ResourceId)
+            var resource = string.IsNullOrWhiteSpace(ResourceId)
                 ? null
-                : await ResourceManager.GetResourceAsync(ResourceId);
-            MaterializedReplicas = Resource is null
-                ? []
-                : (await ResourceManager.ListResourceChildrenAsync(Resource.Id))
+                : await ResourceManager.GetResourceAsync(ResourceId, request.Token);
+            if (request.IsCancellationRequested) return;
+            IReadOnlyList<Resource> replicas = [];
+            IReadOnlyList<ResourceReplicaSlotState> states = [];
+            if (resource is not null && BuiltInProviderResourceUiTypes.IsContainerApplication(resource.EffectiveTypeId))
+            {
+                replicas = (await ResourceManager.ListResourceChildrenAsync(resource.Id, request.Token))
                     .Where(IsReplicaResource)
                     .OrderBy(GetReplicaOrdinal)
                     .ThenBy(ResourceDisplayLabels.GetQualifiedLabel, StringComparer.OrdinalIgnoreCase)
                     .ToArray();
-            ReplicaSlotStates = Resource is null
-                ? []
-                : await ReplicaSlotStateManager.ListReplicaSlotStatesAsync(new ResourceReplicaSlotStateQuery(
-                    ResourceId: Resource.Id,
-                    MaxRecords: 100));
-            RequestedReplicaSlots = Math.Max(1, GetReplicaCount(Resource));
-            ReplicaSlots = CreateReplicaSlots(RequestedReplicaSlots, MaterializedReplicas);
+                if (request.IsCancellationRequested) return;
+                states = await ReplicaSlotStateManager.ListReplicaSlotStatesAsync(
+                    new ResourceReplicaSlotStateQuery(ResourceId: resource.Id, MaxRecords: 100), request.Token);
+                if (request.IsCancellationRequested) return;
+            }
+
+            var requested = Math.Max(1, GetReplicaCount(resource));
+            var slots = CreateReplicaSlots(requested, replicas);
+            Resource = resource;
+            MaterializedReplicas = replicas;
+            ReplicaSlotStates = states;
+            RequestedReplicaSlots = requested;
+            ReplicaSlots = slots;
+            LoadFailed = false;
             RefreshDraftFields();
+        }
+        catch (Exception)
+        {
+            if (!request.IsCancellationRequested) LoadFailed = true;
         }
         finally
         {
-            IsRefreshing = false;
-            if (!IsDisposed)
+            if (ReferenceEquals(PendingRefresh, request))
             {
-                await InvokeAsync(StateHasChanged);
+                PendingRefresh = null;
+                IsRefreshing = false;
             }
         }
     }
@@ -740,6 +778,7 @@ else
     public void Dispose()
     {
         IsDisposed = true;
+        PendingRefresh?.Cancel();
         NavigationEditor?.Dispose();
     }
 

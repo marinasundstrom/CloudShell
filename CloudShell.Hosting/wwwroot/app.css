@@ -2294,35 +2294,6 @@ h3 {
     background: var(--cloudshell-danger-fill);
 }
 
-.container-app-replica-table th,
-.container-app-replica-table td {
-    min-width: 10rem;
-    white-space: normal;
-    overflow-wrap: anywhere;
-}
-.container-app-replica-table th:first-child,
-.container-app-replica-table td:first-child {
-    min-width: 14rem;
-}
-
-/* Keep telemetry readable; narrow panes scroll the table, not the page. */
-.container-app-monitoring-table th,
-.container-app-monitoring-table td {
-    min-width: 7rem;
-}
-.container-app-monitoring-table th:first-child,
-.container-app-monitoring-table td:first-child {
-    min-width: 14rem;
-}
-.container-app-monitoring-table th:nth-child(3),
-.container-app-monitoring-table td:nth-child(3) {
-    min-width: 14rem;
-    overflow-wrap: anywhere;
-}
-.container-app-monitoring-table .numeric-value {
-    white-space: nowrap;
-}
-
 .container-app-deployment-timeline {
     display: grid;
     gap: .45rem;

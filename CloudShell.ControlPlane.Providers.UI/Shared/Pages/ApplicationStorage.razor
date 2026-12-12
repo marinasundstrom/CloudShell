@@ -1,3 +1,4 @@
+@using CloudShell.Hosting.Components.Layout
 @implements IDisposable
 @inject IResourceManager ResourceManager
 @inject IResourceOrchestrationCatalog OrchestrationCatalog
@@ -11,7 +12,7 @@
         <ChildContent>
             @if (IsLoading)
             {
-                <div role="status">Loading storage…</div>
+                <PanelLoadingIndicator Label="Loading storage…" />
             }
             else
             {
@@ -48,30 +49,35 @@ else
         <ChildContent>
             @if (StorageMounts.Count > 0)
             {
-                @if (StorageMounts.Any(mount => !mount.HasProjectedMount))
-                {
-                    <ProcedureMessage Compact="true">
-                        One or more attached volumes do not expose mount target details yet. Runtime status is shown from the application resource when available.
-                    </ProcedureMessage>
-                }
-                <ResourceTable AriaLabel="Application volume mounts">
+                <ResourceTable StackOnNarrow="true" AriaLabel="Application volume mounts">
                     <thead>
                         <tr>
-                            <th>Volume</th>
-                            <th>Mount</th>
-                            <th>Access</th>
-                            <th>Usage</th>
-                            <th class="text-cell">Status</th>
+                            <th scope="col">Volume</th>
+                            <th scope="col">Mount</th>
+                            <th scope="col">Access</th>
+                            <th scope="col">Usage</th>
+                            <th scope="col" class="text-cell">Status</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var mount in StorageMounts)
                         {
                             <tr>
-                                <td>@VolumeReference(mount)</td>
-                                <td>@mount.Mount</td>
-                                <td>@mount.Access</td>
-                                <td>
+                                <ResourceTableCell Label="Volume">
+                                    @if (mount.Volume is { } linkedVolume)
+                                    {
+                                        <FluentAnchor Appearance="Appearance.Hypertext" Href="@ResourceManagerRoutes.ResourceDetails(linkedVolume.Id)">
+                                            @ResourceDisplayLabels.GetQualifiedLabel(linkedVolume)
+                                        </FluentAnchor>
+                                    }
+                                    else
+                                    {
+                                        @mount.VolumeReference
+                                    }
+                                </ResourceTableCell>
+                                <ResourceTableCell Label="Mount">@mount.Mount</ResourceTableCell>
+                                <ResourceTableCell Label="Access">@mount.Access</ResourceTableCell>
+                                <ResourceTableCell Label="Usage">
                                     @if (mount.Volume is { } volume)
                                     {
                                         <VolumeUsagePreview ResourceId="@volume.Id" />
@@ -80,8 +86,8 @@ else
                                     {
                                         <span>Usage unavailable</span>
                                     }
-                                </td>
-                                <td class="text-cell">@mount.Status</td>
+                                </ResourceTableCell>
+                                <ResourceTableCell Label="Status" class="text-cell">@mount.Status</ResourceTableCell>
                             </tr>
                         }
                     </tbody>
@@ -104,7 +110,6 @@ else
     private IReadOnlyDictionary<string, Resource> ResourcesById { get; set; } =
         new Dictionary<string, Resource>(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<ApplicationStorageMountView> StorageMounts { get; set; } = [];
-    private IReadOnlyList<Resource> VolumeDependencies { get; set; } = [];
     private bool IsLoading { get; set; }
 
     private bool HasSnapshot;
@@ -125,7 +130,6 @@ else
         {
             Application = null;
             StorageMounts = [];
-            VolumeDependencies = [];
             ResourcesById = new Dictionary<string, Resource>(StringComparer.OrdinalIgnoreCase);
             HasSnapshot = false;
             DisplayedResourceId = resourceId;
@@ -152,7 +156,6 @@ else
             if (IsDisposed || version != LoadVersion) return;
             Application = application;
             ResourcesById = resourcesById;
-            VolumeDependencies = dependencies;
             StorageMounts = CreateStorageMountRows(volumeMounts, dependencies);
             HasSnapshot = true;
         }
@@ -169,29 +172,13 @@ else
 
     private string GetSummaryMessage()
     {
-        if (StorageMounts.Count > 0)
-        {
-            var projectedCount = StorageMounts.Count(mount => mount.HasProjectedMount);
-            if (projectedCount == StorageMounts.Count)
-            {
-                return StorageMounts.Count == 1
-                    ? "1 volume mount is configured for this application."
-                    : $"{StorageMounts.Count} volume mounts are configured for this application.";
-            }
+        var mounts = StorageMounts.Count(mount => mount.HasProjectedMount);
+        var dependencies = StorageMounts.Count - mounts;
+        var mountCount = mounts == 1 ? "1 mount" : $"{mounts:N0} mounts";
+        if (dependencies == 0) return mountCount;
 
-            return StorageMounts.Count == 1
-                ? "1 attached volume is configured for this resource; mount target details are not available yet."
-                : $"{StorageMounts.Count} attached volumes are configured for this resource; {StorageMounts.Count - projectedCount} do not have mount target details yet.";
-        }
-
-        if (VolumeDependencies.Count > 0)
-        {
-            return VolumeDependencies.Count == 1
-                ? "1 volume dependency is configured for this resource."
-                : $"{VolumeDependencies.Count} volume dependencies are configured for this resource.";
-        }
-
-        return "No mounted storage is configured for this app.";
+        var dependencyCount = dependencies == 1 ? "1 volume dependency" : $"{dependencies:N0} volume dependencies";
+        return mounts == 0 ? dependencyCount : $"{mountCount} · {dependencyCount}";
     }
 
     private IReadOnlyList<ApplicationStorageMountView> CreateStorageMountRows(
@@ -225,7 +212,7 @@ else
                 volume.Id,
                 volume,
                 "Mount target unavailable",
-                "Configured dependency",
+                "Unknown",
                 materialization,
                 HasProjectedMount: false));
         }
@@ -235,21 +222,6 @@ else
             .ThenBy(row => row.Mount, StringComparer.OrdinalIgnoreCase)
             .ToArray();
     }
-
-    private RenderFragment VolumeReference(ApplicationStorageMountView mount) => builder =>
-    {
-        if (mount.Volume is { } volume)
-        {
-            builder.OpenElement(0, "a");
-            builder.AddAttribute(1, "class", "resource-link");
-            builder.AddAttribute(2, "href", ResourceManagerRoutes.ResourceDetails(volume.Id));
-            builder.AddContent(3, ResourceDisplayLabels.GetQualifiedLabel(volume));
-            builder.CloseElement();
-            return;
-        }
-
-        builder.AddContent(4, mount.VolumeReference);
-    };
 
     private static string GetVolumeLabel(Resource? volume, string fallback) =>
         volume is null

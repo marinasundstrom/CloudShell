@@ -648,6 +648,13 @@ requested replica slots first, polls for changes while the app is running, and
 shows materialized runtime replicas, repair/unhealthy state, and last result
 state without requiring the global environment page.
 
+The panel loads the application, replica children and slot states as one
+snapshot. A failed refresh keeps the previous snapshot and any unsaved
+scaling or routing edits visible. Switching applications cancels the previous
+read. The replica and monitoring tables stack labeled fields under each
+replica link in narrow panels. Storage uses the same layout for mounts and
+volume dependencies, showing unknown access when no mount was reported.
+
 ## Monitoring
 
 Container apps use a provider-owned Monitoring tab under Management instead of

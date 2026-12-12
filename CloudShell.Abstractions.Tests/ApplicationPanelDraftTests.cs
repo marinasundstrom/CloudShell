@@ -1,4 +1,6 @@
 using System.Reflection;
+using CloudShell.Abstractions.ControlPlane;
+using CloudShell.ControlPlane.Providers;
 using CloudShell.Abstractions.ResourceManager;
 using CloudShell.Components;
 using CloudShell.ControlPlane.Providers.UI.ContainerApplication.Pages;
@@ -7,6 +9,65 @@ namespace CloudShell.Abstractions.Tests;
 
 public sealed class ApplicationPanelDraftTests
 {
+    [Fact]
+    public async Task ScalingSwitchCancelsPendingReadAndFailedSlotLookupRetainsCurrentDraft()
+    {
+        using var panel = new ContainerApplicationScaling();
+        var state = Initialize(panel);
+        var pending = new TaskCompletionSource<Resource?>();
+        var app = Resource("second") with { TypeId = ContainerApplicationResourceTypeProvider.ResourceTypeId.ToString() };
+        var firstToken = CancellationToken.None;
+        var reads = 0;
+        var manager = DispatchProxy.Create<IResourceManager, ResourceHealthLoadingTests.ManagerProxy>();
+        ((ResourceHealthLoadingTests.ManagerProxy)(object)manager).Handler = (method, args) =>
+        {
+            if (method.Name == nameof(IResourceManager.ListResourceChildrenAsync))
+                return Task.FromResult<IReadOnlyList<Resource>>([]);
+            Assert.Equal(nameof(IResourceManager.GetResourceAsync), method.Name);
+            reads++;
+            if ((string)args![0]! != "first") return Task.FromResult<Resource?>(app);
+            firstToken = (CancellationToken)args[1]!;
+            return pending.Task;
+        };
+        Set(panel, "ResourceManager", manager);
+        var slots = DispatchProxy.Create<IResourceReplicaSlotStateManager, ResourceHealthLoadingTests.ManagerProxy>();
+        var fail = false;
+        ((ResourceHealthLoadingTests.ManagerProxy)(object)slots).Handler = (_, _) =>
+            fail ? throw new InvalidOperationException("private diagnostics") : Task.FromResult<IReadOnlyList<ResourceReplicaSlotState>>([]);
+        Set(panel, "ReplicaSlotStateManager", slots);
+        Task Load(string id)
+        {
+            panel.GetType().GetProperty("ResourceId")!.SetValue(panel, id);
+            return (Task)panel.GetType().GetMethod("OnParametersSetAsync", Flags)!.Invoke(panel, null)!;
+        }
+
+        var first = Load("first");
+        Assert.True((bool)Get(panel, "IsRefreshing")!);
+        await Load("first");
+        Assert.Equal(1, reads);
+        await Load("second");
+        Assert.True(firstToken.IsCancellationRequested);
+        pending.SetResult(Resource("first"));
+        await first;
+        Assert.Same(app, Get(panel, "Resource"));
+        Assert.False((bool)Get(panel, "IsRefreshing")!);
+
+        Set(panel, "Replicas", 7);
+        Call(panel, "MarkReplicasDirty");
+        var current = app;
+        app = app with { Version = "2" };
+        fail = true;
+        await Load("second");
+        Assert.True((bool)Get(panel, "LoadFailed")!);
+        Assert.Same(current, Get(panel, "Resource"));
+        fail = false;
+        await Load("second");
+        Assert.False((bool)Get(panel, "LoadFailed")!);
+        Assert.Same(app, Get(panel, "Resource"));
+        Assert.Equal(7, Get(panel, "Replicas"));
+        Assert.True(state.HasChanges);
+    }
+
     [Fact]
     public async Task ScalingRefreshPreservesBothDraftsAndSavingOneKeepsOtherDirty()
     {
