@@ -179,7 +179,11 @@ logs widget reads up to eight distinct sources with read support and links each 
 name to its Logs pane with that source selected. When several entries share one
 source, its link appears once above the scrollable messages. Mixed results keep
 a link on each entry, even when different streams share a display name.
-Preview footer links name the destination pane and retain the current scope.
+Recent activity, logs and traces page through up to eight entries in groups
+of three. Paging uses the current snapshot without a new provider read.
+Background refreshes retain the page number while it exists. Switching resource
+or signal returns to the first page. Preview footer links name the destination
+pane and retain the current scope.
 
 The Activity pane opens with event counts and recent events visible. Use
 **Filters** to narrow results by event type, actor or time range. **Apply**

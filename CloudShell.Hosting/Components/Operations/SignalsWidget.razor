@@ -23,8 +23,8 @@
             <FluentAnchor Appearance="Appearance.Hypertext" Class="signal-entry-link" Href="@sharedSource.SourceHref">@sharedSource.Source</FluentAnchor>
         </div>
     }
-    <div class="signal-preview" role="region" aria-busy="@(IsLoading ? "true" : "false")" tabindex="0" aria-label="@L[heading]">
-        @foreach (var item in Items)
+    <div @key="Start" class="signal-preview" role="region" aria-busy="@(IsLoading ? "true" : "false")" aria-label="@L[heading]">
+        @foreach (var item in Items.Skip(Start).Take(PageSize))
         {
             <div class="signal-entry">
                 <div class="signal-meta">
@@ -73,10 +73,22 @@ else if (HasLoaded)
 {
     <p>@L["No recent entries."]</p>
 }
-@if ((Kind is "logs" or "traces" || !Context.IsSystem) && (IsLoading || HasLoaded || Failed))
+@{
+    var showDestination = (Kind is "logs" or "traces" || !Context.IsSystem) && (IsLoading || HasLoaded || Failed);
+}
+@if (showDestination || Items.Count > PageSize)
 {
-    <FluentAnchor Appearance="Appearance.Stealth" IconEnd="@(new Icons.Regular.Size16.ArrowRight())"
-                  Href="@OperationsNavigation.Pane(Context.ResourceId, Kind)">@L[destination]</FluentAnchor>
+    <div class="signal-footer">
+        @if (showDestination)
+        {
+            <FluentAnchor Appearance="Appearance.Hypertext" Href="@OperationsNavigation.Pane(Context.ResourceId, Kind)">@L[destination]</FluentAnchor>
+        }
+        @if (Items.Count > PageSize)
+        {
+            <ResourcePager Start="@Start" PageSize="@PageSize" Count="@Items.Count" OnMove="Move"
+                           PreviousLabel="@L["Previous page"].Value" NextLabel="@L["Next page"].Value" />
+        }
+    </div>
 }
 @code {
     [Parameter] public string Kind { get; set; } = "activity";
@@ -97,7 +109,16 @@ else if (HasLoaded)
         _ => ResourceSignalSeverity.Info
     };
 
+    private const int PageSize = 3;
+    private int Start;
     private List<PreviewEntry> Items = [];
+
+    private void Move(int direction)
+    {
+        var lastPage = Math.Max(0, Items.Count - 1) / PageSize;
+        Start = Math.Clamp(Start / PageSize + direction, 0, lastPage) * PageSize;
+    }
+
     private PreviewEntry? SharedLogSource => Kind == "logs" && Items.Count > 1 &&
         Items.All(item => item.SourceHref == Items[0].SourceHref) ? Items[0] : null;
 
@@ -116,13 +137,13 @@ else if (HasLoaded)
         var request = Request = new CancellationTokenSource();
         var token = request.Token;
         var scope = (Context.ResourceId, Kind);
-        if (LoadedScope != scope) { Items = []; HasLoaded = false; LoadedScope = scope; }
+        if (LoadedScope != scope) { Items = []; Start = 0; HasLoaded = false; LoadedScope = scope; }
         IsLoading = true;
         Failed = false;
         Message = null;
         try
         {
-            if (Kind == "logs" && !Authorization.CanReadLogs() || Kind == "traces" && !Authorization.CanReadTraces()) { Items = []; HasLoaded = false; Message = "Access denied"; return; }
+            if (Kind == "logs" && !Authorization.CanReadLogs() || Kind == "traces" && !Authorization.CanReadTraces()) { Items = []; Start = 0; HasLoaded = false; Message = "Access denied"; return; }
             List<PreviewEntry> items;
             if (Kind == "traces")
             {
@@ -176,6 +197,7 @@ else if (HasLoaded)
             }
             if (request.IsCancellationRequested) return;
             Items = Kind == "traces" ? items : items.OrderByDescending(item => item.Time).Take(8).ToList();
+            Move(0);
             HasLoaded = true;
             Message = null;
         }

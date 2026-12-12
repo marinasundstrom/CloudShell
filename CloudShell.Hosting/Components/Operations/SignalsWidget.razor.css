@@ -1,6 +1,4 @@
-.signal-preview { max-height: 14rem; overflow: auto; margin-bottom: .4rem; }
-.signal-preview:focus-visible { outline: 2px solid var(--accent-fill-rest); outline-offset: 2px; }
-.signal-entry { display: grid; gap: .15rem; padding: .4rem 0; font-size: .8rem; overflow-wrap: anywhere; }
+.signal-entry { display: grid; grid-template-columns: minmax(0, 1fr); gap: .15rem; padding: .4rem 0; font-size: .8rem; overflow-wrap: anywhere; }
 .signal-entry + .signal-entry { border-top: 1px solid var(--cloudshell-divider); }
 p { font-size: .8rem; margin: .4rem 0; overflow-wrap: anywhere; }
 time, .signal-status { color: var(--cloudshell-text-muted); font-size: .75rem; font-variant-numeric: tabular-nums; }
@@ -14,9 +12,33 @@ time, .signal-status { color: var(--cloudshell-text-muted); font-size: .75rem; f
     font-size: .75rem;
 }
 .signal-alert { display: inline-flex; align-items: center; gap: .2rem; font-weight: 600; }
-:is(.signal-preview, .signal-source) ::deep .signal-entry-link { min-width: 0; max-width: 100%; width: fit-content; text-align: start; }
+:is(.signal-preview, .signal-source) ::deep .signal-entry-link { min-width: 0; max-width: 100%; width: fit-content; height: auto; text-align: start; }
 .signal-source { font-size: .8rem; margin-bottom: .25rem; }
 :is(.signal-meta, .signal-source) ::deep .signal-entry-link::part(control) { font-size: inherit; line-height: 1.4; }
 .trace-duration { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
 .signal-meta ::deep .signal-trace-link { margin-inline-start: auto; }
 .signal-meta ::deep .signal-trace-link::part(control) { gap: .3rem; min-height: 1.5rem; }
+
+:is(.signal-preview, .signal-source) ::deep .signal-entry-link::part(control),
+.signal-footer ::deep fluent-anchor::part(control) {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    height: auto;
+    line-height: 1.4;
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.signal-footer {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .25rem .5rem;
+    margin-top: .35rem;
+}
+.signal-footer ::deep fluent-anchor { min-width: 0; height: auto; }
+@media (pointer: coarse) {
+    :is(.signal-preview, .signal-source) ::deep .signal-entry-link::part(control),
+    .signal-footer ::deep fluent-anchor::part(control) { min-height: 44px; }
+}

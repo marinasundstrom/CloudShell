@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Page recent logs, activity and traces in groups of three to keep complete dashboard entries visible during refreshes.
+
 - Use shared resource rows for Needs attention, separate diagnostic links from lifecycle state, and keep graph paging controls together on narrow dashboards.
 
 - Align resource lifecycle and health details across card widths and shorten dashboard failure previews with touch-friendly links to Activity and Configuration.

@@ -50,6 +50,35 @@ public sealed class SignalsWidgetLoadingTests
     }
 
     [Fact]
+    public async Task PagingSurvivesRefreshClampsToShorterSnapshotsAndResetsOnScopeChange()
+    {
+        var count = 8;
+        var now = DateTimeOffset.UtcNow;
+        using var widget = Create(() => Task.FromResult<IReadOnlyList<TraceSpan>>(
+            Enumerable.Range(1, count).Select(i => new TraceSpan($"trace-{i}", $"span-{i}", null,
+                $"Request {i}", "test", "Test", "Server", "Ok", now.AddSeconds(-i), TimeSpan.FromMilliseconds(i))).ToArray()));
+        void Move(int direction) => typeof(SignalsWidget).GetMethod("Move", Flags)!.Invoke(widget, [direction]);
+
+        await Load(widget);
+        Move(1);
+        Move(1);
+        Move(1);
+        Assert.Equal(6, Get<int>(widget, "Start"));
+        await Load(widget);
+        Assert.Equal(6, Get<int>(widget, "Start"));
+        count = 6;
+        await Load(widget);
+        Assert.Equal(3, Get<int>(widget, "Start"));
+        widget.Context = widget.Context with { ResourceId = "test" };
+        await Load(widget);
+        Assert.Equal(0, Get<int>(widget, "Start"));
+        Move(1);
+        count = 0;
+        await Load(widget);
+        Assert.Equal(0, Get<int>(widget, "Start"));
+    }
+
+    [Fact]
     public async Task TracePreviewOrdersNewestFirstAndLinksToExactTrace()
     {
         var older = new TraceSpan("trace/old", "old", null, "Older", "test", "Test", "Server", "Ok", DateTimeOffset.UtcNow.AddDays(-1), TimeSpan.FromMilliseconds(20));
