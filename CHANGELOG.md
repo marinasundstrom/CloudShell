@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Reduced resource inventory refresh work by batching direct group lookups, skipping capability checks for rows without actions, and merging startup declarations with a single persisted registration read.
+
 - Made resource tags and system labels searchable and paged, wrapped long tag values in the editor, and focused the field when selecting a tag.
 
 - Shared searchable, paged attributes across Device Registry properties and claims, Logs and Traces, and improved narrow detail layouts.

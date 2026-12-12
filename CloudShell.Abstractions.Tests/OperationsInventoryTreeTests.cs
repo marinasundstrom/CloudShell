@@ -1,3 +1,5 @@
+using System.Reflection;
+using CloudShell.Abstractions.ControlPlane;
 using CloudShell.Abstractions.ResourceManager;
 using CloudShell.Hosting.ResourceManager;
 
@@ -5,6 +7,39 @@ namespace CloudShell.Abstractions.Tests;
 
 public sealed class OperationsInventoryTreeTests
 {
+    [Fact]
+    public async Task InventoryBatchesDirectMembershipAndAsksManagerForInheritedAndConflictingGroups()
+    {
+        using var lifetime = new CancellationTokenSource();
+        var manager = DispatchProxy.Create<IResourceManager, ResourceHealthLoadingTests.ManagerProxy>();
+        ResourceGroup group = new("data", "Data", "", ["ROOT", "conflict", "outside"]);
+        ResourceGroup other = new("other", "Other", "", ["child", "conflict"]);
+        var calls = new List<string>();
+        ((ResourceHealthLoadingTests.ManagerProxy)(object)manager).Handler = (method, args) =>
+        {
+            Assert.Equal(lifetime.Token, args![^1]);
+            if (method.Name == nameof(IResourceManager.ListResourceGroupsAsync))
+            {
+                calls.Add("list");
+                return Task.FromResult<IReadOnlyList<ResourceGroup>>([group, other]);
+            }
+            Assert.Equal(nameof(IResourceManager.GetResourceGroupForResourceAsync), method.Name);
+            calls.Add((string)args[0]!);
+            return Task.FromResult<ResourceGroup?>(group);
+        };
+        Resource[] resources = [Item("root"), Item("child", "root"), Item("inherited", "root"),
+            Item("conflict"), ..Enumerable.Range(1, 80).Select(i => Item($"ungrouped-{i}"))];
+
+        var lookup = await ResourceManagerUiAccess.LoadInventoryGroupsAsync(manager, resources, lifetime.Token);
+
+        Assert.Equal(new[] { "list", "inherited", "conflict" }, calls);
+        Assert.Equal(4, lookup.Count);
+        Assert.Same(group, lookup["root"]);
+        Assert.Same(other, lookup["child"]);
+        Assert.Same(group, lookup["inherited"]);
+        Assert.Same(group, lookup["conflict"]);
+    }
+
     [Theory]
     [InlineData("Fulfillment API / replica 3", " 3")]
     [InlineData("Warehouse-01", "-01")]

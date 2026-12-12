@@ -441,6 +441,12 @@ root of their own section. Resource Groups are organizational containers;
 provider sub-resources remain resources and retain their own operations panes.
 Group presentation and branch collapse are local to the current workspace visit.
 
+Each nonempty inventory refresh reads the Control Plane group list once. The
+workspace uses direct memberships for resources in the current inventory and
+asks the manager to resolve children without direct assignments and resources
+with conflicting memberships. Only rows with actions need operation capability
+checks.
+
 The inventory expand/collapse icon preserves the previous scoped pane when
 returning from the full list. Resource logs, traces, and metrics use the shared
 explorers even when a provider does not contribute a corresponding view tab.

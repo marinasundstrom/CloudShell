@@ -691,7 +691,7 @@
             var display = await DisplaySettings.GetAsync(Lifetime.Token);
             var tagRevision = TagRevision;
             var inventory = await ResourceManager.ListResourcesAsync(cancellationToken: Lifetime.Token);
-            var groups = await ResourceManagerUiAccess.CreateGroupLookupAsync(ResourceManager, inventory);
+            var groups = await ResourceManagerUiAccess.LoadInventoryGroupsAsync(ResourceManager, inventory, Lifetime.Token);
             // The next poll will include tags saved while this older read was in flight.
             if (tagRevision != TagRevision) return;
             ReadableResources = inventory.Where(r => ResourceManagerUiAccess.CanReadResource(Authorization, r, groups)).ToArray();
@@ -700,11 +700,14 @@
             Groups = groups;
             Display = display;
             RevealSelection();
+            var readableIds = ReadableResources.Select(resource => resource.Id).ToHashSet(StringComparer.Ordinal);
             Health = (await HealthManager.ListResourceHealthAsync(Lifetime.Token))
-                .Where(pair => ReadableResources.Any(r => r.Id == pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value);
+                .Where(pair => readableIds.Contains(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value);
             Sections = (await Outlets.ResolveSectionOutletAsync(OperationsWorkspaceIds.Page, OperationsWorkspaceIds.Panes, Lifetime.Token))?.Sections ?? [];
-            Capabilities = Resources.Count == 0 ? new Dictionary<string, ResourceOperationCapabilities>()
-                : await ResourceManager.GetResourceOperationCapabilitiesAsync(Resources.Select(r => r.Id).ToArray(), Lifetime.Token);
+            var actionableIds = Resources.Where(resource => resource.ResourceActions.Count > 0)
+                .Select(resource => resource.Id).ToArray();
+            Capabilities = actionableIds.Length == 0 ? new Dictionary<string, ResourceOperationCapabilities>()
+                : await ResourceManager.GetResourceOperationCapabilitiesAsync(actionableIds, Lifetime.Token);
             await RefreshFailuresAsync();
             UpdatedAt = DateTimeOffset.Now;
             InventoryRefreshFailed = false;
