@@ -22,6 +22,42 @@ namespace CloudShell.Abstractions.Tests;
 
 public sealed class PanelLoadingPresentationTests
 {
+    [Theory]
+    [InlineData(8, false)]
+    [InlineData(9, true)]
+    public async Task TagInventoryKeepsSmallSetsInlineAndPagesLongLists(int count, bool paged)
+    {
+        await Render(async renderer =>
+        {
+            var tags = Enumerable.Range(1, count).Reverse().ToDictionary(i => $"owner-{i}", i => $"team-{i}");
+            var rendered = await renderer.RenderComponentAsync<ResourceTagList>(
+                ParameterView.FromDictionary(new Dictionary<string, object?> { ["Tags"] = tags }));
+            var html = rendered.ToHtmlString();
+            Assert.Equal(paged, html.Contains("Search tags"));
+            Assert.Equal(paged, html.Contains("Next tags"));
+            Assert.Contains("owner-1", html);
+            Assert.Contains("team-8", html);
+            Assert.DoesNotContain("team-9", html);
+        });
+    }
+
+    [Fact]
+    public async Task AttributeValueTemplateReceivesTheDisplayedKeyAndValue()
+    {
+        await Render(async renderer =>
+        {
+            RenderFragment<KeyValuePair<string, string>> template = pair => b => b.AddContent(0, $"Copy {pair.Key} = {pair.Value}");
+            var rendered = await renderer.RenderComponentAsync<ResourceAttributeList>(
+                ParameterView.FromDictionary(new Dictionary<string, object?>
+                {
+                    ["Title"] = "Labels",
+                    ["Items"] = new Dictionary<string, string> { ["provider/region"] = "West" },
+                    ["ValueTemplate"] = template
+                }));
+            Assert.Contains("Copy provider/region = West", rendered.ToHtmlString());
+        });
+    }
+
     [Fact]
     public async Task BrokerResolvesCustomAmqpNamesAndShowsAllMappedAddresses()
     {

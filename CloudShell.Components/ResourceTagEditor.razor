@@ -2,10 +2,10 @@
 @using CloudShell.Abstractions.Authorization
 @inject IServiceProvider Services
 <div class="resource-tag-editor">
-    <ResourceTagPills Tags="Value" OnEdit="Edit" OnRemove="Remove" Disabled="@Disabled" />
+    <ResourceTagList Tags="Value" OnEdit="Edit" OnRemove="Remove" Disabled="@Disabled" />
     <p class="tag-help">Use a tag such as production, or a key and value such as team: payments. Select a pill to edit it.</p>
     <div class="tag-fields" @onkeydown="HandleKey">
-        <FluentTextField Label="Tag" @bind-Value="Text" Immediate="true" Disabled="@Disabled" Placeholder="team: payments" />
+        <FluentTextField @ref="TagField" Label="Tag" @bind-Value="Text" Immediate="true" Disabled="@Disabled" Placeholder="team: payments" />
         <FluentButton OnClick="Add" Disabled="@(Disabled || string.IsNullOrWhiteSpace(Text))" IconStart="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Add().WithColor("currentColor"))">@(EditingKey is null ? "Add tag" : "Update tag")</FluentButton>
         @if (EditingKey is not null) { <FluentButton Appearance="Appearance.Stealth" OnClick="Reset">Cancel edit</FluentButton> }
     </div>
@@ -28,12 +28,19 @@
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public EventCallback<Dictionary<string, string>> ValueChanged { get; set; }
     [Parameter] public EventCallback<bool> PendingChangesChanged { get; set; }
+    private FluentTextField? TagField;
+    private bool FocusTagField;
     private bool ReportedPendingChanges;
     private string SavedColor = "";
     private bool HasPendingChanges => EditingKey is null ? !string.IsNullOrWhiteSpace(Text) :
         !Value.TryGetValue(EditingKey, out var value) || Text != ResourceTags.Format(EditingKey, value) || Color != SavedColor;
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (FocusTagField && TagField is not null)
+        {
+            FocusTagField = false;
+            await TagField.Element.FocusAsync();
+        }
         if (ReportedPendingChanges == HasPendingChanges) return;
         ReportedPendingChanges = HasPendingChanges;
         await PendingChangesChanged.InvokeAsync(ReportedPendingChanges);
@@ -57,7 +64,14 @@
     }
     private string Text = "";
     private string? Error, EditingKey;
-    private void Edit(string key) { EditingKey = key; Text = ResourceTags.Format(key, Value[key]); Error = null; ColorMessage = null; Color = SavedColor = Colors?.Override(key, Value[key]) ?? ""; }
+    private void Edit(string key)
+    {
+        EditingKey = key;
+        Text = ResourceTags.Format(key, Value[key]);
+        Error = ColorMessage = null;
+        Color = SavedColor = Colors?.Override(key, Value[key]) ?? "";
+        FocusTagField = true;
+    }
     private void Reset() { Text = ""; EditingKey = Error = ColorMessage = null; }
     private Task HandleKey(KeyboardEventArgs args) => args.Key == "Enter" && !Disabled && !string.IsNullOrWhiteSpace(Text) ? Add() : Task.CompletedTask;
     private async Task Add() => await CommitPendingAsync();

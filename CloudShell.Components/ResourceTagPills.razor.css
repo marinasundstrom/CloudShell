@@ -20,3 +20,10 @@ strong { font-weight:500; }
 .tag-pill ::deep fluent-button::part(control) { color:var(--tag-color); }
 
 .tag-more { flex-shrink:0; }
+
+.tag-pills-full .tag-pill { box-sizing: border-box; border-radius: .85rem; }
+.tag-pills-full .tag-text { white-space: normal; overflow-wrap: anywhere; text-align: start; }
+.tag-pills-full ::deep fluent-button:first-child { max-width: 100%; height: auto; }
+.tag-pills-full ::deep fluent-button:last-child:not(:first-child) { flex-shrink: 0; }
+.tag-pills-full ::deep fluent-button::part(control) { white-space: normal; min-height: 28px; }
+.tag-pills-full ::deep fluent-button::part(content) { min-width: 0; }

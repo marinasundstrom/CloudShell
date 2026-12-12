@@ -85,6 +85,11 @@ blocking its authorized detail links; a directly selected hidden resource stays
 in its dashboard relationship diagram and is labeled as outside the list filter. The list and content scroll independently. On narrow screens,
 Resources toggles the inventory drawer; the selected scope remains labeled.
 
+The Tags and labels panel shows full tag values and keeps system labels in a
+read-only disclosure. More than eight tags or six labels activate independent
+search and paging. Filtering tags changes only the visible pills. Editing and
+saving still operate on the full draft. Each system label retains a copy action.
+
 The default root landing opens the system dashboard unless a host has configured
 another start route. The Resources menu opens the full inventory. The previous inventory preview and home overview are
 replaced by this experience.

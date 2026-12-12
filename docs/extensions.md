@@ -108,8 +108,14 @@ For a dashboard preview, pass a limited selection and link to the full pane.
 For a longer list, render it inside
 `ResourceInventory<Resource>` as in Configuration → Overview.
 
+Use `ResourceTagList` for full tag collections, optionally passing `OnEdit`
+and `OnRemove` to receive the original tag key. It adds search and paging above
+eight tags by default. Keep the complete dictionary as the source for edits.
+For a short preview, use `ResourceTagPills` with a positive `MaxTags`.
+
 Use `ResourceAttributeList` for a dictionary of displayable strings. It sorts
 keys alphabetically and adds search across names and values above six entries.
+Use `ValueTemplate` for a per-value action such as copying a system label.
 Set `PageSize` to adjust the threshold, or `Embedded` to place the list in an
 existing detail pane. Use `@key` on the list or its parent to reset search and
 paging when the user selects another record. Omit sensitive data before passing

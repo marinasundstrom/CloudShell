@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Made resource tags and system labels searchable and paged, wrapped long tag values in the editor, and focused the field when selecting a tag.
+
 - Shared searchable, paged attributes across Device Registry properties and claims, Logs and Traces, and improved narrow detail layouts.
 
 - Updated shared application configuration to show properties before dependency resolution, with searchable startup dependencies, lifecycle indicators and compact troubleshooting details.

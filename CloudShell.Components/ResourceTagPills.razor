@@ -1,13 +1,13 @@
 @using Microsoft.Extensions.DependencyInjection
 @inject IServiceProvider Services
 @implements IDisposable
-<div class="tag-pills" aria-label="Resource tags">
+<div class="tag-pills @(MaxTags > 0 ? null : "tag-pills-full")" aria-label="Resource tags">
     @foreach (var tag in VisibleTags)
     {
-        <span class="tag-pill @(Colors?.Resolve(tag.Key, tag.Value) ?? ResourceTagColors.Default(tag.Key, tag.Value))" title="@ResourceTags.Format(tag.Key, tag.Value)">
+        <span @key="tag.Key" class="tag-pill @(Colors?.Resolve(tag.Key, tag.Value) ?? ResourceTagColors.Default(tag.Key, tag.Value))" title="@ResourceTags.Format(tag.Key, tag.Value)">
             @if (OnEdit.HasDelegate)
             {
-                <FluentButton Appearance="Appearance.Stealth" Disabled="@Disabled" OnClick="() => OnEdit.InvokeAsync(tag.Key)" aria-label="@($"Edit tag {ResourceTags.Format(tag.Key, tag.Value)}")">@if (tag.Value.Length == 0) { <strong>@tag.Key</strong> } else { <span class="tag-key">@tag.Key:</span> <strong>@tag.Value</strong> }</FluentButton>
+                <FluentButton Appearance="Appearance.Stealth" Disabled="@Disabled" OnClick="() => OnEdit.InvokeAsync(tag.Key)" aria-label="@($"Edit tag {ResourceTags.Format(tag.Key, tag.Value)}")"><span class="tag-text">@if (tag.Value.Length == 0) { <strong>@tag.Key</strong> } else { <span class="tag-key">@tag.Key:</span> <strong>@tag.Value</strong> }</span></FluentButton>
             }
             else
             {

@@ -23,19 +23,27 @@
     else
     {
         @if (Resource.ResourceTags.Count == 0) { <span class="empty-tags">@L["No tags"]</span> }
-        else { <ResourceTagPills Tags="Resource.ResourceTags" /> }
+        else { <ResourceTagList Tags="Resource.ResourceTags" Title="@L["Tags"].Value" SearchLabel="@L["Search tags"].Value"
+                               PreviousLabel="@L["Previous tags"].Value" NextLabel="@L["Next tags"].Value"
+                               NoMatchLabel="@L["No matching tags"].Value" ClearLabel="@L["Clear filters"].Value" /> }
     }
     @if (Message is not null) { <p role="status">@L[Message]</p> }
     <FluentAccordion>
         <FluentAccordionItem Heading="@L["System labels · read-only"].Value">
-            <p>@L["Managed by CloudShell and resource providers."]</p>
-            @foreach (var label in Resource.ResourceSystemLabels.OrderBy(item => item.Key))
-            {
-                <div class="system-label-row">
-                    <strong>@label.Key</strong><span>@label.Value</span>
-                    <FluentButton Appearance="Appearance.Stealth" Title="@L["Copy {0}", label.Key]" aria-label="@L["Copy {0}", label.Key]" OnClick="() => Copy(label.Value)" IconStart="@(new Icons.Regular.Size16.Copy())" />
-                </div>
-            }
+            <ResourceAttributeList Embedded="true" Items="Resource.ResourceSystemLabels"
+                                   Title="@L["Managed by CloudShell and resource providers."].Value"
+                                   SearchLabel="@L["Search system labels"].Value" SearchPlaceholder="@L["Search"].Value"
+                                   PreviousLabel="@L["Previous labels"].Value" NextLabel="@L["Next labels"].Value"
+                                   NoMatchLabel="@L["No matching labels"].Value" ClearLabel="@L["Clear filters"].Value"
+                                   EmptyLabel="@L["No labels"].Value">
+                <ValueTemplate Context="label">
+                    <div class="system-label-value">
+                        <span>@label.Value</span>
+                        <FluentButton Appearance="Appearance.Stealth" Title="@L["Copy {0}", label.Key]" aria-label="@L["Copy {0}", label.Key]"
+                                      OnClick="() => Copy(label.Value)" IconStart="@(new Icons.Regular.Size16.Copy())" />
+                    </div>
+                </ValueTemplate>
+            </ResourceAttributeList>
         </FluentAccordionItem>
     </FluentAccordion>
 </section>
