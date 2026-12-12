@@ -10,6 +10,36 @@ namespace CloudShell.Abstractions.Tests;
 
 public sealed class UsageTrendTests
 {
+    [Fact]
+    public void ActiveFiltersStaySelectableWithoutMatchingSamples()
+    {
+        using var services = new ServiceCollection().AddLogging().AddLocalization().BuildServiceProvider();
+        using var page = new UsagePage();
+        Microsoft.AspNetCore.Components.ParameterView.FromDictionary(new Dictionary<string, object?>
+        {
+            [nameof(page.ResourceId)] = "test:broker",
+            [nameof(page.UsageName)] = "Resource.Network.RxBytes"
+        }).SetParameterProperties(page);
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        typeof(UsagePage).GetProperty("L", flags)!.SetValue(page, services.GetRequiredService<IStringLocalizer<SharedResource>>());
+        var now = DateTimeOffset.UtcNow;
+        UsageStatistic Metric(string resource, string name) =>
+            new(resource, name, null, 1, 1, 1, 1, 1, 1, now, now);
+        string[] Names() => ((IEnumerable<string>)typeof(UsagePage).GetMethod("GetUsageNameOptions", flags)!.Invoke(page, null)!).ToArray();
+        var resources = (IEnumerable)typeof(UsagePage).GetMethod("GetResourceOptions", flags)!.Invoke(page, null)!;
+        var option = Assert.Single(resources.Cast<object>());
+        Assert.Equal(page.ResourceId, option.GetType().GetProperty("ResourceId")!.GetValue(option));
+        Assert.Equal(["Resource.Network.RxBytes"], Names());
+
+        typeof(UsagePage).GetProperty("AllStatistics", flags)!.SetValue(page, new[]
+        {
+            Metric("test:broker", "resource.network.rxBytes"),
+            Metric("test:broker", "resource.cpu.usage"),
+            Metric("test:other", "custom.latency")
+        });
+        Assert.Equal(["resource.cpu.usage", "Resource.Network.RxBytes"], Names());
+    }
+
     [Theory]
     [InlineData("bytes", "60 B", "total")]
     [InlineData("%", "30 %", "average")]

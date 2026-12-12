@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Usage keeps filters visible as options load, lets users clear a metric without losing the resource, and avoids repeated resource labels in inline summaries and trends.
+
 - Metrics keeps Graphs and Stream in the active workspace, distinguishes the latest sample from aggregates, and shows counts without measurement units. Long names wrap and larger attribute sets expand on demand.
 
 - Log details now adapt to available space, share responsive attributes with traces and keep resource navigation scoped. Leaving the view during log loading releases late sessions without reporting a read failure.

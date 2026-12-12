@@ -85,7 +85,12 @@ so dashboards can summarize usage without depending on one provider shape.
 The generated resource Usage tab owns its panel layout, matching the standalone
 workspace without an extra enclosing card. Provider-contributed sections remain
 available; replacement Usage tabs retain their own layout choice. The All usage
-link returns to the unfiltered workspace.
+link returns to the unfiltered workspace. Clearing just the metric filter
+preserves the selected resource. Both selectors retain the active selection
+even when it falls outside the available statistics or no samples match.
+The metric selector uses stable labels for built-in signals and keeps unknown
+provider identifiers intact. Charts and sample details use resource-specific
+display metadata when available.
 
 Usage summaries use the shared raised metric cards with icons in both themes;
 trend sections and resource headings use the common panel header.

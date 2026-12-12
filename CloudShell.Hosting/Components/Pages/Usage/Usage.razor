@@ -56,7 +56,7 @@ else
         @if (!ShowHeading)
         {
             <ShellPanelHeader Class="usage-view-header" Title="@(DashboardTitle ?? L["Usage overview"].Value)"
-                              Description="@(DashboardDescription ?? L["Retained resource usage samples from the active environment."].Value)">
+                              Description="@(DashboardDescription ?? (Inline ? null : L["Retained resource usage samples from the active environment."].Value))">
                 <Actions>
                     <FluentStack Orientation="Orientation.Horizontal" Width="auto" HorizontalGap="8" Wrap="true">
                         @if (ShowAllUsageAction && (Inline || SelectedResourceId is not null || SelectedUsageName is not null))
@@ -88,7 +88,7 @@ else
                             <option value="">@L["All resources"]</option>
                             @foreach (var resource in resourceOptions)
                             {
-                                <option value="@resource.ResourceId">@resource.Label</option>
+                                <option @key="resource.ResourceId" value="@resource.ResourceId">@resource.Label</option>
                             }
                         </select>
                     </label>
@@ -102,7 +102,7 @@ else
                         <option value="">@L["All usage metrics"]</option>
                         @foreach (var usageName in usageNameOptions)
                         {
-                            <option value="@usageName">@usageName</option>
+                            <option @key="usageName" value="@usageName" title="@usageName">@GetDefaultMetricLabel(usageName)</option>
                         }
                     </select>
                 </label>
@@ -131,9 +131,22 @@ else
             }
             @if (HasLoaded && Statistics.Count == 0 && RecentSamples.Count == 0)
             {
-                <EmptyState Title="@L["No usage recorded"].Value"
-                            Message="@L["Record usage samples through the Control Plane API to populate this view."].Value"
-                            Compact="true" />
+                @if (SelectedUsageName is not null)
+                {
+                    <EmptyState Title="@L["No matching usage samples"].Value"
+                                Message="@L["No retained samples match {0} in this scope.", GetDefaultMetricLabel(SelectedUsageName)].Value"
+                                Compact="true">
+                        <FluentButton Appearance="Appearance.Neutral" OnClick="@(() => SetUsageNameAsync(null))">
+                            @L["Clear metric filter"]
+                        </FluentButton>
+                    </EmptyState>
+                }
+                else
+                {
+                    <EmptyState Title="@L["No usage recorded"].Value"
+                                Message="@L["Record usage samples through the Control Plane API to populate this view."].Value"
+                                Compact="true" />
+                }
             }
             else if (HasLoaded)
             {
@@ -149,12 +162,15 @@ else
 
                 @if (panelGroups.Count > 0)
                 {
-                    <ShellPanelHeader Title="@L["Usage trends"].Value" />
+                    @if (ShowResourceColumn)
+                    {
+                        <ShellPanelHeader Title="@L["Usage trends"].Value" />
+                    }
                     <div class="usage-resource-groups" aria-label="@L["Usage trend panels"].Value">
                         @foreach (var panelGroup in panelGroups)
                         {
                             <section class="usage-resource-group">
-                                <ShellPanelHeader Title="@panelGroup.ResourceLabel" Class="usage-resource-group-header">
+                                <ShellPanelHeader Title="@(ShowResourceColumn ? panelGroup.ResourceLabel : L["Usage trends"].Value)" Class="usage-resource-group-header">
                                     <Actions>
                                         <span>@L[panelGroup.Panels.Count == 1 ? "{0} metric" : "{0} metrics", panelGroup.Panels.Count]</span>
                                     </Actions>
@@ -447,16 +463,18 @@ else
         NavigateToUsage(args.Value?.ToString(), SelectedUsageName);
     }
 
-    private async Task SelectUsageName(ChangeEventArgs args)
+    private Task SelectUsageName(ChangeEventArgs args) => SetUsageNameAsync(NormalizeFilter(args.Value?.ToString()));
+
+    private async Task SetUsageNameAsync(string? name)
     {
         if (Inline)
         {
-            UsageName = NormalizeFilter(args.Value?.ToString());
+            UsageName = name;
             await RefreshUsageAsync();
             return;
         }
 
-        NavigateToUsage(SelectedResourceId, args.Value?.ToString());
+        NavigateToUsage(SelectedResourceId, name);
     }
 
     private void NavigateToUsage(string? resourceId, string? usageName)
@@ -479,24 +497,33 @@ else
     {
         var resourceIds = AllStatistics
             .Select(statistic => statistic.ResourceId)
-            .Concat(RecentSamples.Select(sample => sample.ResourceId))
-            .Distinct(StringComparer.OrdinalIgnoreCase);
+            .Concat(RecentSamples.Select(sample => sample.ResourceId));
 
-        return resourceIds
+        return IncludeSelection(resourceIds, SelectedResourceId)
             .Select(resourceId => new UsageResourceOption(resourceId, GetResourceLabel(resourceId)))
             .OrderBy(option => option.Label, StringComparer.OrdinalIgnoreCase)
             .ToArray();
     }
 
     private IReadOnlyList<string> GetUsageNameOptions() =>
-        AllStatistics
+        IncludeSelection(AllStatistics
             .Where(statistic => SelectedResourceId is null ||
                 string.Equals(statistic.ResourceId, SelectedResourceId, StringComparison.OrdinalIgnoreCase))
             .Select(statistic => statistic.Name)
-            .Concat(RecentSamples.Select(sample => sample.Name))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+            .Concat(RecentSamples.Select(sample => sample.Name)), SelectedUsageName)
+            .OrderBy(GetDefaultMetricLabel, StringComparer.CurrentCultureIgnoreCase)
             .ToArray();
+
+    // A deep link or a resource switch can select a value outside the retained statistics window.
+    // Keep its exact spelling so the browser can match the select value even before results arrive.
+    private static IEnumerable<string> IncludeSelection(IEnumerable<string> options, string? selected) =>
+        (selected is null ? options : options.Prepend(selected)).Distinct(StringComparer.OrdinalIgnoreCase);
+
+    private string GetDefaultMetricLabel(string name)
+    {
+        var label = ResourceMetricDisplayNames.GetDefault(name);
+        return label == name ? name : L[label].Value;
+    }
 
     private IReadOnlyList<UsageSummaryCard> BuildSummaryCards(IReadOnlyList<UsageTrendPanel> panels)
     {
@@ -551,6 +578,12 @@ else
             ? $"{primary.DisplayName} · {primary.ResourceLabel}"
             : L[aggregate ? "{0} · total across {1} series" : "{0} · average across {1} series",
                 primary.DisplayName, comparable.Length].Value;
+        if (!ShowResourceColumn && comparable.Length == 1)
+        {
+            summary = string.Equals(primary.DisplayName, title, StringComparison.OrdinalIgnoreCase)
+                ? null
+                : primary.DisplayName;
+        }
         cards.Add(new UsageSummaryCard(title, value, summary, category switch
         {
             UsageMetricCategory.Network => "network",
@@ -651,8 +684,7 @@ else
             .Select(sample => sample.UsageAttributes.GetValueOrDefault(UsageAttributeNames.DisplayName))
             .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
         if (!string.IsNullOrWhiteSpace(displayName)) return displayName;
-        var fallback = ResourceMetricDisplayNames.GetDefault(name);
-        return fallback == name ? name : L[fallback].Value;
+        return GetDefaultMetricLabel(name);
     }
 
     private static string? NormalizeFilter(string? value) =>
@@ -661,7 +693,7 @@ else
     private static string FormatUsageValue(double value, string? unit) =>
         string.Equals(unit, "bytes", StringComparison.OrdinalIgnoreCase)
             ? FormatBytes(value)
-            : string.IsNullOrWhiteSpace(unit)
+            : string.IsNullOrWhiteSpace(unit) || string.Equals(unit, "count", StringComparison.OrdinalIgnoreCase)
             ? value.ToString("0.###", CultureInfo.InvariantCulture)
             : $"{value.ToString("0.###", CultureInfo.InvariantCulture)} {unit}";
 
@@ -774,7 +806,7 @@ else
     private sealed record UsageSummaryCard(
         string Title,
         string Value,
-        string Summary,
+        string? Summary,
         string IconName);
 
     private sealed record UsageResourcePanelGroup(
