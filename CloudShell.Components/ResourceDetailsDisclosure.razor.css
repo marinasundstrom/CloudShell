@@ -1,0 +1,18 @@
+.resource-details-disclosure {
+    min-width: 0;
+    max-width: var(--cloudshell-panel-content-width, 90rem);
+    margin-block: .35rem;
+    font-size: .85rem;
+}
+
+.resource-details-disclosure summary {
+    cursor: pointer;
+    width: fit-content;
+    padding: .5rem;
+    color: var(--cloudshell-accent);
+    font-weight: 600;
+}
+
+.resource-details-disclosure[open] {
+    padding-bottom: .75rem;
+}

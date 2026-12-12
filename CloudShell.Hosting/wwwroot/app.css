@@ -4197,6 +4197,10 @@ input.application-package-file::file-selector-button:hover,
     min-height: 0;
 }
 
+.metric-viewer .metric-summary-grid:not(.metric-summary-inline) {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+}
+
 .metric-viewer .metric-point-table-shell {
     max-height: 36rem;
 }
@@ -4420,6 +4424,7 @@ input.application-package-file::file-selector-button:hover,
 }
 
 .metric-point-table-shell {
+    container: metric-stream / inline-size;
     border: 1px solid var(--cloudshell-divider);
     border-radius: 4px;
     overflow: auto;
@@ -4508,6 +4513,66 @@ input.application-package-file::file-selector-button:hover,
 
 .metric-point-empty {
     color: var(--cloudshell-text-muted);
+}
+
+@container metric-stream (width < 62rem) {
+    .metric-point-table {
+        min-width: 0;
+    }
+
+    .metric-point-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .metric-point-table tbody tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) fit-content(40%);
+        grid-template-areas:
+            "metric value"
+            "source time"
+            "attributes attributes";
+        gap: .15rem .65rem;
+        padding: .55rem .65rem;
+    }
+
+    .metric-point-table tbody tr + tr {
+        border-top: 1px solid var(--cloudshell-divider);
+    }
+
+    .metric-point-table td {
+        width: auto;
+        padding: 0;
+        border: 0;
+        min-width: 0;
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
+
+    .metric-point-table td span {
+        white-space: normal;
+    }
+
+    .metric-point-name { grid-area: metric; }
+    .metric-point-source { grid-area: source; }
+    .metric-point-time { grid-area: time; }
+    .metric-point-value { grid-area: value; font-weight: 600; }
+    .metric-point-table td:last-child { grid-area: attributes; }
+    .metric-point-no-attributes { display: none; }
+
+    .metric-point-source,
+    .metric-point-time {
+        color: var(--cloudshell-text-muted);
+    }
+
+    td.metric-point-value,
+    td.metric-point-time {
+        text-align: end;
+        font-variant-numeric: tabular-nums;
+    }
 }
 
 .usage-dashboard {

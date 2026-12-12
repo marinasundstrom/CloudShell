@@ -140,7 +140,7 @@ else if (ShowHeading)
 
             @if (ShowResourceDetails)
             {
-                <dl class="detail-list">
+                <ResourceDetailsDisclosure Title="@L["Source details"].Value">
                     <dt>@L["Resource ID"]</dt>
                     <dd>@selected.Id</dd>
                     <dt>@L["Service name"]</dt>
@@ -152,7 +152,7 @@ else if (ShowHeading)
                         <dt>@L["Scope"]</dt>
                         <dd>@selectedScope.Name</dd>
                     }
-                </dl>
+                </ResourceDetailsDisclosure>
             }
 
             @if (points.Count == 0 && metricPanels.Count == 0 && monitoringSummaries.Count == 0)
@@ -294,7 +294,7 @@ else if (ShowHeading)
                                             <span title="@point.Name">@point.Name</span>
                                         </td>
                                         <td class="metric-point-value">@FormatMetricValue(point.Value, point.Unit)</td>
-                                        <td>
+                                        <td class="@(point.MetricAttributes.Count == 0 ? "metric-point-no-attributes" : null)">
                                             @if (point.MetricAttributes.Count == 0)
                                             {
                                                 <span class="metric-point-empty">@L["None"]</span>

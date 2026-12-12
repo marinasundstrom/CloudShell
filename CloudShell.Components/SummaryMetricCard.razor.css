@@ -10,6 +10,13 @@
 }
 
 .metric-card span,
+.metric-card strong,
+.metric-card small {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.metric-card span,
 .metric-card small {
     display: block;
     color: var(--cloudshell-text-muted);
@@ -104,9 +111,5 @@
     .metric-card.has-icon strong,
     .metric-card.has-icon small {
         grid-column: 1 / -1;
-    }
-
-    .metric-card.has-icon span {
-        overflow-wrap: anywhere;
     }
 }

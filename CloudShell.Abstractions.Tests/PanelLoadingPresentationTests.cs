@@ -1,6 +1,7 @@
 using System.Reflection;
 using CloudShell.Abstractions.Authorization;
 using CloudShell.Abstractions.ControlPlane;
+using CloudShell.Components;
 using CloudShell.Hosting.Components.Layout;
 using CloudShell.Hosting.Components.Operations;
 using CloudShell.Hosting.Components.Pages.Observability;
@@ -17,6 +18,27 @@ namespace CloudShell.Abstractions.Tests;
 
 public sealed class PanelLoadingPresentationTests
 {
+    [Fact]
+    public async Task SourceDetailsStartCollapsedWithAccessibleLabelAndDefinitionList()
+    {
+        await Render(async renderer =>
+        {
+            var rendered = await renderer.RenderComponentAsync<ResourceDetailsDisclosure>(
+                ParameterView.FromDictionary(new Dictionary<string, object?>
+                {
+                    ["Title"] = "Source details",
+                    ["ChildContent"] = (RenderFragment)(builder =>
+                        builder.AddMarkupContent(0, "<dt>Service</dt><dd>Worker</dd>"))
+                }));
+            var html = rendered.ToHtmlString();
+            Assert.Contains("<details", html);
+            Assert.DoesNotContain(" open", html);
+            Assert.Contains(">Source details</summary>", html);
+            Assert.Contains("<dl", html);
+            Assert.Contains("<dt>Service</dt><dd>Worker</dd>", html);
+        });
+    }
+
     [Fact]
     public async Task DashboardWidgetPrerenderDoesNotStartItsDataComponent()
     {

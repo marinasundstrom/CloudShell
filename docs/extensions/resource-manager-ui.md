@@ -308,6 +308,11 @@ resolves recorded display-name metadata per resource, so one provider's label
 cannot replace another resource's label for the same metric. Technical identifiers
 remain visible below friendly chart titles and in the detailed statistics.
 
+Metrics and Traces keep the active source and selector visible. Expand
+**Source details** for identifiers, service metadata and scope. The metric stream
+uses a table on wide panels. Below 62rem of available panel width each row pairs
+the metric with its value, then shows the service and time and any attributes.
+
 The telemetry Metrics source selector combines declared metric sources with
 visible resources found in the latest 200 metric points. Explicit resource links
 can also reach a visible source outside that window. Refresh repeats discovery

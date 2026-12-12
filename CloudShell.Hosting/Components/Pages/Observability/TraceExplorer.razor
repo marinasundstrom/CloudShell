@@ -168,7 +168,7 @@ else if (ShowHeading)
 
             @if (ShowResourceDetails && selected is not null && string.IsNullOrWhiteSpace(TraceId))
             {
-                <dl class="detail-list">
+                <ResourceDetailsDisclosure Title="@L["Source details"].Value">
                     <dt>@L["Resource name"]</dt>
                     <dd>@DisplaySelection.GetResourceName(selected)</dd>
                     <dt>@L["Canonical resource ID"]</dt>
@@ -188,7 +188,7 @@ else if (ShowHeading)
                         <dt>@L["Scope"]</dt>
                         <dd>@selectedScope.Name</dd>
                     }
-                </dl>
+                </ResourceDetailsDisclosure>
             }
 
             <TelemetryExplorerHeader Title="@(string.IsNullOrWhiteSpace(TraceId) ? L["Recent spans"].Value : L["Trace chart"].Value)"
