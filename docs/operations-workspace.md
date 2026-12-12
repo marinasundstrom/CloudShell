@@ -129,6 +129,11 @@ form fields with an apply handler prompts before leaving with unsaved changes.
 
 Status widgets identify lifecycle and health separately, and use readable
 management labels. System totals use the shared inline metric summary pattern.
+Below lifecycle totals, the system Status widget groups visible resources with
+configured or observed checks by health. Each nonempty count opens the shared
+Health page with an initial `status` filter (`unhealthy`, `unknown`, `pending`
+or `healthy`). Pending means no summary is available. The Health page summary
+still describes the whole inventory and its filters can be changed independently.
 Loading or failed inventory without a snapshot does not appear as a zero total;
 retained counts remain visible during refresh, with a stale-inventory notice if
 refresh fails. Resource type labels in dashboard status, relationship
@@ -140,6 +145,10 @@ history. It includes active operation failures, unhealthy resources, passing
 checks on non-running resources, and degraded or unknown lifecycle states.
 The failure title links to Activity. The resource name opens its dashboard.
 Health and lifecycle are separate, so a running resource can be unhealthy.
+Needs attention and resource status use `ResourceHealthLink` to open the
+resource Health pane when available. They name a single failing check and
+summarize multiple failures by count. Probe URLs and response details stay
+out of the link. A normal status links the check count to the same pane.
 Resources without lifecycle state have no placeholder state.
 
 Errors precede warnings. The widget shows six resources per page in a bounded,

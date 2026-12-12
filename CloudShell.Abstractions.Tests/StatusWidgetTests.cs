@@ -1,3 +1,5 @@
+using System.Reflection;
+using CoreShell;
 using CloudShell.Abstractions.Extensions;
 using CloudShell.Abstractions.ResourceManager;
 using CloudShell.Hosting.Components.Operations;
@@ -56,10 +58,39 @@ public sealed class StatusWidgetTests
         Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(html, "<strong[^>]*>1</strong>").Count);
     }
 
+    [Fact]
+    public async Task HealthCountsOnlyIncludeVisibleResourcesWithChecks()
+    {
+        var worker = new Resource("worker", "Worker", "Application", "Test", "local", ResourceState.Running, [],
+            "1", DateTimeOffset.UtcNow, [], HealthChecks: [new("/health")]);
+        var context = new OperationsWorkspaceContext(
+            [worker, worker with { Id = "pending" }, worker with { Id = "other", HealthChecks = [] }],
+            null, null, false, null, null, r => r.Name)
+        {
+            Health = new Dictionary<string, ResourceHealthSummary>
+            {
+                ["worker"] = new("worker", ResourceHealthStatus.Unhealthy, DateTimeOffset.UtcNow, []),
+                ["hidden"] = new("hidden", ResourceHealthStatus.Healthy, DateTimeOffset.UtcNow, [])
+            }
+        };
+        var html = await RenderAsync(context);
+        Assert.Contains("/health?status=unhealthy", html);
+        Assert.Contains("/health?status=pending", html);
+        Assert.Contains("Not checked (1)", html);
+        Assert.DoesNotContain("status=healthy", html);
+    }
+
+    public class Routes : DispatchProxy
+    {
+        protected override object? Invoke(MethodInfo? method, object?[]? args) =>
+            Task.FromResult(new CoreShellResolvedTarget((CoreShellTarget)args![0]!, "#"));
+    }
+
     private static async Task<string> RenderAsync(OperationsWorkspaceContext context)
     {
         var services = new ServiceCollection();
         services.AddLogging();
+        services.AddSingleton(DispatchProxy.Create<ICoreShellRouteService, Routes>());
         services.AddLocalization();
         services.AddFluentUIComponents();
         services.AddSingleton(new ShellCatalog(new CloudShellExtensionRegistry(), new InMemoryCloudShellExtensionActivationStore()));

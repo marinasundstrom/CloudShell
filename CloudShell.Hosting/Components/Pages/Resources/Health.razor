@@ -95,7 +95,9 @@
     }
     else if (!VisibleResources.Any())
     {
-        <EmptyState Title="@L["No matching resources"].Value" Message="@L["Try another resource, check name or health status."].Value" />
+        <EmptyState Title="@L["No matching resources"].Value">
+            <FluentButton OnClick="@(() => { Search = null; StatusFilter = "all"; })">@L["Clear filters"]</FluentButton>
+        </EmptyState>
     }
     else
     {
@@ -121,6 +123,18 @@
 </div>
 
 @code {
+    [SupplyParameterFromQuery(Name = "status")] public string? RequestedStatus { get; set; }
+    private string? AppliedStatus;
+
+    protected override void OnParametersSet()
+    {
+        if (RequestedStatus == AppliedStatus) return;
+        AppliedStatus = RequestedStatus;
+        StatusFilter = RequestedStatus is "attention" or "unhealthy" or "unknown" or "healthy" or "pending"
+            ? RequestedStatus : "all";
+        Search = null;
+    }
+
     private string? Search;
     private string? StatusFilter = "all";
     private IEnumerable<Resource> VisibleResources => ResourcesWithHealthChecks.Where(resource =>

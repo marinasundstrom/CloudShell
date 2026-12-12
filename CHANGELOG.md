@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Link dashboard health counts to filtered Health results and show failing check names or totals in Status and Needs attention.
+
 - Find operations, services and span IDs in large waterfalls and share keyboard and match navigation controls with graph search.
 
 - Preserve the trace source, scope and list filters when inspecting spans and restore focus to the opened trace on return.

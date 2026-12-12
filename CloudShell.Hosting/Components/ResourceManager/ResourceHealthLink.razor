@@ -1,0 +1,32 @@
+@inject IStringLocalizer<SharedResource> L
+
+@if (ResourcePredefinedViewVisibility.HasHealthView(Resource, ResourceType))
+{
+    var label = GetLabel();
+    <span class="health-check-link">
+        <FluentAnchor Appearance="Appearance.Hypertext" Href="@OperationsNavigation.Pane(Resource.Id, "health")"
+                      aria-label="@L["Health checks for {0}, {1}", Resource.Name, label].Value">@label</FluentAnchor>
+    </span>
+}
+
+@code {
+    [Parameter, EditorRequired] public Resource Resource { get; set; } = default!;
+    [Parameter] public ResourceTypeContribution? ResourceType { get; set; }
+    [Parameter] public ResourceHealthSummary? Summary { get; set; }
+
+    private string GetLabel()
+    {
+        if (Summary is { Status: ResourceHealthStatus.Unhealthy })
+        {
+            var failed = Summary.Checks.Where(check => check.Status == ResourceHealthStatus.Unhealthy).ToArray();
+            if (failed.Length == 1 && !string.IsNullOrWhiteSpace(failed[0].Check.Name))
+                return L["{0} failed", failed[0].Check.Name].Value;
+            if (failed.Length > 0)
+                return L[failed.Length == 1 ? "{0} failed check" : "{0} failed checks", failed.Length].Value;
+        }
+
+        var count = Resource.ResourceHealthChecks.Count;
+        if (count == 0) count = Summary?.Checks.Count ?? 0;
+        return count == 0 ? L["Health checks"].Value : L[count == 1 ? "{0} check" : "{0} checks", count].Value;
+    }
+}

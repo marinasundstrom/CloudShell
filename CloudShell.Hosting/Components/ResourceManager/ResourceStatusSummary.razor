@@ -14,12 +14,13 @@
             </div>
         }
 
-        @if (ShowHealth && Resource.ResourceHealthChecks.Count > 0)
+        @if (ShowsHealth)
         {
             <div class="resource-status-row">
                 <span>@L["Health"]</span>
                 <span class="state-dot @GetHealthClass(HealthSummary?.Status)"></span>
                 <strong>@GetHealthLabel()</strong>
+                <ResourceHealthLink Resource="Resource" Summary="HealthSummary" ResourceType="ResourceType" />
                 @if (HealthSummary is not null)
                 {
                     <span>@L["Checked {0}", HealthSummary.CheckedAt.ToLocalTime().ToString("HH:mm:ss")]</span>
@@ -40,6 +41,9 @@
     public Resource? Resource { get; set; }
 
     [Parameter]
+    public ResourceTypeContribution? ResourceType { get; set; }
+
+    [Parameter]
     public ResourceHealthSummary? HealthSummary { get; set; }
 
     [Parameter]
@@ -54,10 +58,13 @@
     [Parameter]
     public string? Class { get; set; }
 
+    private bool ShowsHealth => ShowHealth && Resource is not null &&
+        (Resource.ResourceHealthChecks.Count > 0 || HealthSummary?.Checks.Count > 0);
+
     private bool ShowsAnyStatus =>
         Resource is not null &&
         (ResourceLifecycleDisplay.ShouldShowStatus(Resource) ||
-            ShowHealth && Resource.ResourceHealthChecks.Count > 0);
+            ShowsHealth);
 
     private string CssClass => string.IsNullOrWhiteSpace(Class)
         ? "resource-status-summary"

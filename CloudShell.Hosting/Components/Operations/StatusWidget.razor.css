@@ -1,3 +1,16 @@
 p, dt, dd { font-size: .8rem; }
 dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .4rem; }
 dd { margin: 0; overflow-wrap: anywhere; }
+
+.status-health-links {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .3rem .8rem;
+    margin-top: .5rem;
+    font-size: .82rem;
+}
+.status-health-links ::deep fluent-anchor::part(control) { display: flex; align-items: center; font-size: inherit; }
+@media (pointer: coarse) {
+    .status-health-links ::deep fluent-anchor::part(control) { min-height: 44px; }
+}

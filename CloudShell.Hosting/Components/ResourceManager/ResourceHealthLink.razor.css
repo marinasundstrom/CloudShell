@@ -1,0 +1,15 @@
+.health-check-link {
+    display: inline-flex;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.health-check-link ::deep fluent-anchor,
+.health-check-link ::deep fluent-anchor::part(control) {
+    max-width: 100%;
+    height: auto;
+    font-size: inherit;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: start;
+}

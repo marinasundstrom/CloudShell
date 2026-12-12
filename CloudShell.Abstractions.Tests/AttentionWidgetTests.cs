@@ -28,6 +28,25 @@ public sealed class AttentionWidgetTests
     }
 
     [Theory]
+    [InlineData(1, "Readiness failed")]
+    [InlineData(2, "2 failed checks")]
+    public async Task HealthLinkSummarizesFailedChecksWithoutDisclosingProbeDetails(int failures, string label)
+    {
+        var checks = new ResourceHealthCheck[] { new("/ready", Name: "Readiness"), new("/live", Name: "Liveness") };
+        var resource = Create("worker:1", ResourceState.Running) with { HealthChecks = checks };
+        var results = checks.Select((check, index) => new ResourceHealthCheckResult(check,
+            index < failures ? ResourceHealthStatus.Unhealthy : ResourceHealthStatus.Healthy,
+            "Private diagnostic", new Uri("https://internal.example.test"))).ToArray();
+        var context = Context(resource) with { Health = new Dictionary<string, ResourceHealthSummary>
+        { [resource.Id] = new(resource.Id, ResourceHealthStatus.Unhealthy, DateTimeOffset.UtcNow, results) } };
+        var html = await RenderAsync(context);
+        Assert.Contains(label, html);
+        Assert.Contains("href=\"/resources/worker%3A1/health\"", html);
+        Assert.DoesNotContain("Private diagnostic", html);
+        Assert.DoesNotContain("internal.example.test", html);
+    }
+
+    [Theory]
     [InlineData(ResourceState.Degraded)]
     [InlineData(ResourceState.Unknown)]
     public async Task LifecycleIssuesRemainVisibleWithoutHealth(ResourceState state)
@@ -46,6 +65,7 @@ public sealed class AttentionWidgetTests
         var html = await RenderAsync(context);
         Assert.Contains("Health: Unhealthy", html);
         Assert.DoesNotContain("State:", html);
+        Assert.DoesNotContain("/resources/network/health", html);
     }
 
     [Fact]
