@@ -67,9 +67,10 @@ else
 
                 <ResourceEditorSection Class="configuration-store-setting-editor">
                     <ChildContent>
-                        @foreach (var setting in Settings)
-                        {
-                            <div class="environment-row configuration-entry-row configuration-setting-runtime-row">
+                        <ResourceEditorList TItem="SettingInput" Items="Settings" Context="setting"
+                                            State="EditorList" Name="@(row => row.Name)" Dirty="@Dirty" Busy="@IsSaving"
+                                            SearchLabel="Filter by value name">
+                            <div @key="setting" class="environment-row configuration-entry-row configuration-setting-runtime-row">
                                 <div class="configuration-field">
                                     <FluentTextField Disabled="@(!CanEdit || IsSaving)" Label="Name" AriaLabel="Configuration setting name"
                                                      Placeholder="Name"
@@ -86,7 +87,7 @@ else
                                     Remove
                                 </FluentButton>
                             </div>
-                        }
+                        </ResourceEditorList>
                     </ChildContent>
                 </ResourceEditorSection>
             </ChildContent>
@@ -100,6 +101,7 @@ else
 
     private CloudShell.Abstractions.ResourceManager.Resource? Resource { get; set; }
     private IConfigurationStoreRuntimeSettingManager? SettingManager { get; set; }
+    private readonly ResourceEditorListState<SettingInput> EditorList = new(5);
     private List<SettingInput> Settings { get; } = [];
     private List<string> RemovedExistingSettings { get; } = [];
     private string? ResourceGroupId { get; set; }
@@ -150,6 +152,7 @@ else
     {
         if (LoadedResourceId == ResourceId) return;
         LoadedResourceId = ResourceId;
+        EditorList.Filter(null);
         Dirty = false;
         NavigationEditor?.Update(false);
         await LoadAsync();
@@ -166,6 +169,7 @@ else
         ErrorMessage = null;
         Saved = false;
         Resource = null;
+        EditorList.Refresh();
         Settings.Clear();
         RemovedExistingSettings.Clear();
         SettingManager = Services.GetService(typeof(IConfigurationStoreRuntimeSettingManager))
@@ -199,12 +203,13 @@ else
     {
         var count = Settings.Count(setting => !string.IsNullOrWhiteSpace(setting.Name));
         return count == 1
-            ? "1 value in this editor."
-            : $"{count} values in this editor.";
+            ? "1 value"
+            : $"{count} values";
     }
 
     private void AddSetting()
     {
+        EditorList.Reveal(Settings.Count);
         Settings.Add(new());
         ClearSaved();
         ErrorMessage = null;
@@ -230,11 +235,14 @@ else
         var settings = BuildSettings();
         if (settings is null) return;
 
+        var savedResourceId = Resource.Id;
         IsSaving = true;
         NavigationEditor?.Update(Dirty, true);
         try
         {
             await SettingManager.UpdateSettingsAsync(CreateRuntimeContext(Resource), settings);
+            if (IsDisposed || ResourceId != savedResourceId) return;
+            EditorList.Refresh();
             Settings.Clear();
             Settings.AddRange(settings.Select(SettingInput.FromSetting));
             if (Settings.Count == 0) Settings.Add(new());
@@ -243,6 +251,7 @@ else
         }
         catch (Exception)
         {
+            if (IsDisposed || ResourceId != savedResourceId) return;
             ErrorMessage = "Values could not be saved. Your changes are still available; try again.";
         }
         finally
@@ -262,8 +271,10 @@ else
 
     private IReadOnlyList<ConfigurationStoreRuntimeSetting>? BuildSettings()
     {
-        if (Settings.Any(setting => string.IsNullOrWhiteSpace(setting.Name) && !string.IsNullOrEmpty(setting.Value)))
+        var unnamed = Settings.FindIndex(setting => string.IsNullOrWhiteSpace(setting.Name) && !string.IsNullOrEmpty(setting.Value));
+        if (unnamed >= 0)
         {
+            EditorList.Reveal(unnamed);
             ErrorMessage = "Enter a name for each configuration value before saving.";
             return null;
         }
@@ -281,6 +292,7 @@ else
             ?.Key;
         if (!string.IsNullOrWhiteSpace(duplicate))
         {
+            EditorList.Reveal(Settings.FindLastIndex(row => string.Equals(row.Name?.Trim(), duplicate, StringComparison.OrdinalIgnoreCase)));
             ErrorMessage = $"Configuration setting '{duplicate}' is defined more than once.";
             return null;
         }

@@ -78,6 +78,12 @@ Each editor has its own **Save changes** command, respects read-only mode and
 resource-management permissions, and retains drafts across inventory refreshes.
 These operational editors appear beside Dashboard rather than inside Configuration.
 
+Values, Secrets and Certificates filter by name only. A matching entry stays
+visible while you rename it. Changing pages or searching preserves drafts.
+**Save changes** validates and saves the whole collection, including hidden
+entries. Adding a row or finding a validation error clears the search and
+opens the page containing that entry.
+
 The Values editor warns on navigation only when its current values differ from
 the last loaded or saved values. Empty draft rows do not count as changes;
 restoring a removed value also clears its pending-deletion notice. A value with

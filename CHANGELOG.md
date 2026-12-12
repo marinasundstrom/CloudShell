@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Add name search and paging to Configuration Store values and Secrets Vault secrets and certificates. Editors preserve drafts across pages and reveal invalid entries on save.
+
 - Add an optional Event Broker activity widget and searchable, sortable Streams inventory. Cancel obsolete reads and clear previously visible streams on access denial.
 
 - Show Device Registry presence counts and link to stale devices, prioritize device status in details, and share searchable inventory filters across Devices and SQL Server.

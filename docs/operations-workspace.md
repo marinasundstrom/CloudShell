@@ -596,6 +596,15 @@ and one column on small screens; this follows the pane width, including space
 occupied by resource navigation. Certificate records have individual inset
 surfaces to keep fields and commands associated with the correct record.
 
+Use `ResourceEditorList<TItem>` inside `ResourceEditorSection` for editable
+collections. Keep the complete draft list and a `ResourceEditorListState<TItem>`
+in the parent. Key each row by its draft object and supply only a public name
+to the search selector. Pass dirty and busy state from the editor. Matching
+objects stay visible during renames. Call `Refresh()` after replacing drafts,
+`Filter(null)` on resource changes and `Reveal(index)` for new or invalid
+entries. Save and validate the full draft list. Paging limits rendered controls
+and leaves provider reads and writes unchanged.
+
 RabbitMQ topology uses three view buttons with matching counts, a shared
 search and a paged table. On phones, stacked `ResourceTable` fields marked
 `text-cell` put the label above long values such as routing keys and binding
