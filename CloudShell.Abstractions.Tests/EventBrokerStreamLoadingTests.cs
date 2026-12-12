@@ -17,6 +17,71 @@ namespace CloudShell.Abstractions.Tests;
 
 public sealed class EventBrokerStreamLoadingTests
 {
+    [Theory]
+    [InlineData(System.Net.HttpStatusCode.Forbidden)]
+    [InlineData(System.Net.HttpStatusCode.Unauthorized)]
+    public async Task DeniedRefreshClearsPreviouslyVisibleStreams(System.Net.HttpStatusCode status)
+    {
+        ManagerProxy proxy = null!;
+        await Render(async renderer =>
+        {
+            var rendered = await renderer.RenderComponentAsync<CapturedStreams>(Parameters());
+            proxy.Component!.SeedSnapshot();
+            Assert.Contains("orders", rendered.ToHtmlString());
+            proxy.Lookup = () => Task.FromException<Resource?>(new HttpRequestException("private details", null, status));
+            await proxy.Component.SetParametersAsync(Parameters());
+            var html = rendered.ToHtmlString();
+            Assert.Contains("read permissions", html);
+            Assert.DoesNotContain("private details", html);
+            Assert.DoesNotContain("orders", html);
+            Assert.DoesNotContain("previously loaded", html);
+        }, () => Task.FromResult<Resource?>(Broker("events:broker")), capture => proxy = capture);
+    }
+
+    [Fact]
+    public async Task StreamSearchAndSortingApplyAcrossAllPages()
+    {
+        ManagerProxy proxy = null!;
+        await Render(async renderer =>
+        {
+            var rendered = await renderer.RenderComponentAsync<CapturedStreams>(Parameters());
+            var component = proxy.Component!;
+            var now = DateTimeOffset.UtcNow;
+            component.SeedSnapshot(Enumerable.Range(1, 7).Select(i =>
+                new EventBrokerStreamSummary($"line-{i}", 10 - i, i, i == 1 ? null : now.AddMinutes(i))));
+            Assert.Contains("Next streams", rendered.ToHtmlString());
+            Assert.Contains("line-7", rendered.ToHtmlString());
+            Assert.DoesNotContain("line-1", rendered.ToHtmlString());
+            component.Change("Sort", "events");
+            Assert.Contains("line-1", rendered.ToHtmlString());
+            Assert.DoesNotContain("line-7", rendered.ToHtmlString());
+            component.Change("Search", " LINE-7 ");
+            Assert.Contains("1 of 7 streams", rendered.ToHtmlString());
+            Assert.Contains("line-7", rendered.ToHtmlString());
+            Assert.DoesNotContain("Next streams", rendered.ToHtmlString());
+            component.Change("Search", "missing");
+            Assert.Contains("No matching streams", rendered.ToHtmlString());
+        }, () => Task.FromResult<Resource?>(Broker("events:broker")), capture => proxy = capture);
+    }
+
+    [Fact]
+    public async Task WidgetTotalsUseAllStreamsAndOnlyShowTheLatestName()
+    {
+        ManagerProxy proxy = null!;
+        await Render(async renderer =>
+        {
+            var rendered = await renderer.RenderComponentAsync<CapturedStreams>(ParameterView.FromDictionary(
+                new Dictionary<string, object?> { ["ResourceId"] = "events:broker", ["SummaryOnly"] = true }));
+            proxy.Component!.SeedSnapshot([new("earlier", 50, 93, null), new("latest-orders", 71, 213, DateTimeOffset.UtcNow)]);
+            var html = rendered.ToHtmlString();
+            Assert.Contains("Retained events", html);
+            Assert.Contains("121", html);
+            Assert.Contains("latest-orders", html);
+            Assert.DoesNotContain("earlier", html);
+            Assert.DoesNotContain("<table", html);
+        }, () => Task.FromResult<Resource?>(Broker("events:broker")), capture => proxy = capture);
+    }
+
     [Fact]
     public async Task PendingLookupDoesNotClaimResourceIsUnavailable()
     {
@@ -121,10 +186,15 @@ public sealed class EventBrokerStreamLoadingTests
     {
         [Inject] public ManagerProxy Capture { get; set; } = null!;
         protected override void OnInitialized() { base.OnInitialized(); Capture.Component = this; }
-        public void SeedSnapshot()
+        public void Change(string property, string value)
+        {
+            typeof(EventBrokerStreams).GetProperty(property, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(this, value);
+            StateHasChanged();
+        }
+        public void SeedSnapshot(IEnumerable<EventBrokerStreamSummary>? rows = null)
         {
             var streams = (List<EventBrokerStreamSummary>)typeof(EventBrokerStreams).GetProperty("Streams", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(this)!;
-            streams.Add(new("orders", 42, 42, DateTimeOffset.UtcNow));
+            streams.AddRange(rows ?? [new("orders", 42, 42, DateTimeOffset.UtcNow)]);
             typeof(EventBrokerStreams).GetProperty("Error", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(this, null);
             StateHasChanged();
         }

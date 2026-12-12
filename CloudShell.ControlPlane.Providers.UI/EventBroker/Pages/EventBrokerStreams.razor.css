@@ -5,3 +5,11 @@
 .event-broker-section + .event-broker-section {
     margin-top: var(--cloudshell-space-md, .75rem);
 }
+
+.latest-stream {
+    overflow-wrap: anywhere;
+    color: var(--cloudshell-text-muted);
+    font-size: .82rem;
+}
+
+.latest-stream strong { color: var(--cloudshell-text); }

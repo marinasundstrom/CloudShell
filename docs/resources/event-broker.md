@@ -136,14 +136,26 @@ scope before calling the protected HTTP service.
 ## Resource Manager
 
 The built-in Resource Manager UI contributes an Event Broker resource type and
-a read-only **Streams** operational tab. The tab shows declared protocol
-endpoints and retained stream summaries from the running HTTP broker service.
+a read-only **Streams** operational tab. It lists retained streams before
+declared protocol endpoints. The default order puts the latest events first
+and streams without timestamps last. Choose **Most events** to compare retained
+counts or **Name** for alphabetical order. Search applies across the full
+snapshot before paging in groups of five. Refresh preserves the search and
+order. Switching brokers resets both.
+
+Use **Edit dashboard** to add the optional **Streams** widget. Each dashboard
+refresh then reads the same broker summaries as the tab. The widget shows the
+stream count, total retained events and most recent stream and timestamp.
+The total sums event counts, independently of sequence numbers. No event
+payloads are read. **View streams** opens the operational tab.
+
 In narrow panels both tables switch to labeled fields, keeping endpoint links,
 event counts, sequence numbers and timestamps available.
 Populated refreshes retain stream rows and their count while the Protocols and
 Streams panels show the shared progress indicator. Repeated polls do not replace
-an in-flight load. Read failures keep previously loaded streams with an inline
-error, and responses received after the view is disposed are ignored.
+an in-flight load. Temporary read failures keep previously loaded streams with
+an inline error. Access denials clear the results. Switching brokers or leaving
+the view cancels pending requests and discards late responses.
 
 When reading retained stream summaries, Resource Manager creates a short-lived
 built-in bearer token scoped to

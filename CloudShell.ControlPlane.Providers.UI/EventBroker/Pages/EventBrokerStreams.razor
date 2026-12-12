@@ -15,7 +15,7 @@
 
 <ProviderStyles />
 
-@if (IsLoading && Resource is null)
+@if (IsLoading && (Resource is null || (SummaryOnly && !HasSnapshot)))
 {
     <PanelLoadingIndicator Label="Loading streams…" />
 }
@@ -30,8 +30,101 @@ else if (Resource is null)
     <EmptyState Title="Event Broker is unavailable"
                 Message="The resource may have been removed or is no longer visible." />
 }
+else if (SummaryOnly)
+{
+    @if (Error is not null)
+    {
+        <p role="alert">@Error @(Streams.Count > 0 ? "Showing previously loaded streams." : null)</p>
+    }
+    @if (Streams.Count > 0 || Error is null)
+    {
+        var latest = Streams.MaxBy(stream => stream.LastEventAt);
+        <SummaryMetricGrid Inline="true" AriaLabel="Stream activity">
+            <SummaryMetricCard Compact="true" Title="Streams" Value="@Streams.Count" />
+            <SummaryMetricCard Compact="true" Title="Retained events" Value="@Streams.Sum(stream => (decimal)stream.EventCount).ToString("N0")" />
+        </SummaryMetricGrid>
+        @if (latest?.LastEventAt is not null)
+        {
+            <p class="latest-stream"><strong>@latest.Name</strong><br />Last event @FormatLastEvent(latest.LastEventAt)</p>
+        }
+    }
+}
 else
 {
+    var matches = SelectStreams();
+    var start = Math.Min(Page, Math.Max(0, matches.Count - 1) / PageSize) * PageSize;
+    <div class="event-broker-section">
+        <ResourcePanel Title="Streams" IsRefreshing="@IsLoading" Description="@GetStreamSummary(matches.Count)">
+            <Actions>
+                @if (Streams.Count > 1 || Search.Length > 0)
+                {
+                    <FluentSearch @bind-Value="Search" Immediate="true" Placeholder="Filter streams" aria-label="Filter streams"
+                                  Style="flex: 1 1 12rem; min-width: 0" />
+                    <FluentSelect TOption="string" @bind-Value="Sort" aria-label="Sort streams" Style="width: 10rem; min-width: 0">
+                        <FluentOption Value="latest">Latest event</FluentOption>
+                        <FluentOption Value="events">Most events</FluentOption>
+                        <FluentOption Value="name">Name</FluentOption>
+                    </FluentSelect>
+                }
+                <FluentButton IconStart="@(new Icons.Regular.Size20.ArrowSync())"
+                              Disabled="@IsLoading" OnClick="LoadAsync">
+                    Refresh
+                </FluentButton>
+            </Actions>
+            <ChildContent>
+            @if (!string.IsNullOrWhiteSpace(Error))
+            {
+                <p role="alert">@Error @(Streams.Count > 0 ? "Showing previously loaded streams." : null)</p>
+            }
+            @if (IsLoading && !HasSnapshot && Streams.Count == 0)
+            {
+                <PanelLoadingIndicator Label="Loading streams…" />
+            }
+            else if (Streams.Count == 0 && Error is null)
+            {
+                <EmptyState Title="No retained events"
+                            Message="Streams appear after publishers append events to this broker." />
+            }
+            else if (Streams.Count > 0 && matches.Count == 0)
+            {
+                <EmptyState Title="No matching streams" Message="Try another stream name.">
+                    <FluentButton OnClick="@(() => Search = string.Empty)">Clear search</FluentButton>
+                </EmptyState>
+            }
+            else if (matches.Count > 0)
+            {
+                @if (matches.Count > PageSize)
+                {
+                    <ResourcePager Start="start" PageSize="PageSize" Count="matches.Count"
+                                   PreviousLabel="Previous streams" NextLabel="Next streams"
+                                   OnMove="@(direction => Page = start / PageSize + direction)" />
+                }
+                <ResourceTable StackOnNarrow="true" AriaLabel="Event Broker streams">
+                    <thead>
+                        <tr>
+                            <th scope="col">Stream</th>
+                            <th scope="col">Events</th>
+                            <th scope="col">Last sequence</th>
+                            <th scope="col">Last event</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var stream in matches.Skip(start).Take(PageSize))
+                        {
+                            <tr>
+                                <ResourceTableCell Label="Stream" class="text-cell"><strong>@stream.Name</strong></ResourceTableCell>
+                                <ResourceTableCell Label="Events" class="numeric-value">@stream.EventCount.ToString("N0")</ResourceTableCell>
+                                <ResourceTableCell Label="Last sequence" class="numeric-value">@stream.LastSequence.ToString("N0")</ResourceTableCell>
+                                <ResourceTableCell Label="Last event" class="text-cell">@FormatLastEvent(stream.LastEventAt)</ResourceTableCell>
+                            </tr>
+                        }
+                    </tbody>
+                </ResourceTable>
+            }
+            </ChildContent>
+        </ResourcePanel>
+    </div>
+
     <div class="event-broker-section">
         <ResourcePanel Title="Protocols" IsRefreshing="@IsLoading" Description="@GetProtocolSummary()">
 
@@ -64,61 +157,32 @@ else
             }
         </ResourcePanel>
     </div>
-
-    <div class="event-broker-section">
-        <ResourcePanel Title="Streams" IsRefreshing="@IsLoading" Description="@GetStreamSummary()">
-            <Actions>
-                <FluentButton IconStart="@(new Icons.Regular.Size20.ArrowSync())"
-                              Disabled="@IsLoading" OnClick="LoadAsync">
-                    Refresh
-                </FluentButton>
-            </Actions>
-            <ChildContent>
-            @if (!string.IsNullOrWhiteSpace(Error))
-            {
-                <p role="alert">@Error @(Streams.Count > 0 ? "Showing previously loaded streams." : null)</p>
-            }
-            @if (IsLoading && Streams.Count == 0)
-            {
-                <PanelLoadingIndicator Label="Loading streams…" />
-            }
-            else if (Streams.Count == 0 && Error is null)
-            {
-                <EmptyState Title="No retained events"
-                            Message="Streams appear after publishers append events to this broker." />
-            }
-            else if (Streams.Count > 0)
-            {
-                <ResourceTable StackOnNarrow="true" AriaLabel="Event Broker streams">
-                    <thead>
-                        <tr>
-                            <th scope="col">Stream</th>
-                            <th scope="col">Events</th>
-                            <th scope="col">Last sequence</th>
-                            <th scope="col">Last event</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var stream in Streams)
-                        {
-                            <tr>
-                                <ResourceTableCell Label="Stream" class="text-cell"><strong>@stream.Name</strong></ResourceTableCell>
-                                <ResourceTableCell Label="Events" class="numeric-value">@stream.EventCount.ToString("N0")</ResourceTableCell>
-                                <ResourceTableCell Label="Last sequence" class="numeric-value">@stream.LastSequence.ToString("N0")</ResourceTableCell>
-                                <ResourceTableCell Label="Last event" class="text-cell">@FormatLastEvent(stream.LastEventAt)</ResourceTableCell>
-                            </tr>
-                        }
-                    </tbody>
-                </ResourceTable>
-            }
-            </ChildContent>
-        </ResourcePanel>
-    </div>
 }
 
 @code {
     [Parameter]
     public string? ResourceId { get; set; }
+
+    [Parameter] public bool SummaryOnly { get; set; }
+    [Parameter] public DateTimeOffset? RefreshAt { get; set; }
+    private bool HasSnapshot;
+    private const int PageSize = 5;
+    private int Page;
+    private string Search { get; set { field = value ?? ""; Page = 0; } } = "";
+    private string Sort { get; set { field = value ?? "latest"; Page = 0; } } = "latest";
+
+    private IReadOnlyList<EventBrokerStreamSummary> SelectStreams()
+    {
+        var query = Search.Trim();
+        var rows = Streams.Where(stream => stream.Name.Contains(query, StringComparison.OrdinalIgnoreCase));
+        var ordered = Sort switch
+        {
+            "events" => rows.OrderByDescending(stream => stream.EventCount),
+            "name" => rows.OrderBy(stream => stream.Name, StringComparer.OrdinalIgnoreCase),
+            _ => rows.OrderByDescending(stream => stream.LastEventAt)
+        };
+        return ordered.ThenBy(stream => stream.Name, StringComparer.Ordinal).ToArray();
+    }
 
     private CloudShell.Abstractions.ResourceManager.Resource? Resource { get; set; }
     private IReadOnlyList<EventBrokerProtocolRow> ProtocolRows { get; set; } = [];
@@ -129,34 +193,58 @@ else
     private long LoadVersion;
     private string? LoadingResourceId;
     private bool IsDisposed;
-    public void Dispose() => IsDisposed = true;
+    private CancellationTokenSource? Request;
 
-    protected override Task OnParametersSetAsync() => LoadAsync();
+    public void Dispose()
+    {
+        IsDisposed = true;
+        Request?.Cancel();
+    }
+
+    private DateTimeOffset? LastWidgetRefresh;
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (SummaryOnly && LoadingResourceId == ResourceId && LastWidgetRefresh == RefreshAt)
+            return Task.CompletedTask;
+        LastWidgetRefresh = RefreshAt;
+        return LoadAsync();
+    }
+
+    private void ClearSnapshot()
+    {
+        Streams.Clear();
+        HasSnapshot = false;
+    }
 
     private async Task LoadAsync()
     {
         var resourceId = ResourceId;
         if (IsDisposed || (IsLoading && LoadingResourceId == resourceId)) return;
         var version = ++LoadVersion;
+        Request?.Cancel();
+        using var request = Request = new CancellationTokenSource();
         if (!string.Equals(LoadingResourceId, resourceId, StringComparison.Ordinal))
         {
             Resource = null;
             ProtocolRows = [];
-            Streams.Clear();
+            ClearSnapshot();
             LoadingResourceId = resourceId;
+            Search = "";
+            Sort = "latest";
         }
         Error = null;
         IsLoading = true;
         try
         {
             if (string.IsNullOrWhiteSpace(resourceId)) return;
-            var resource = await ResourceManager.GetResourceAsync(resourceId);
+            var resource = await ResourceManager.GetResourceAsync(resourceId, request.Token);
             if (IsDisposed || version != LoadVersion) return;
             Resource = resource;
             if (resource is null)
             {
                 ProtocolRows = [];
-                Streams.Clear();
+                ClearSnapshot();
                 return;
             }
 
@@ -164,7 +252,7 @@ else
             var endpoint = GetHttpEndpoint();
             if (string.IsNullOrWhiteSpace(endpoint))
             {
-                Streams.Clear();
+                ClearSnapshot();
                 Error = "This broker has no HTTP event endpoint configured.";
                 return;
             }
@@ -173,7 +261,7 @@ else
                     resourceGroupId: null,
                     EventBrokerResourceOperationPermissions.ReadEvents))
             {
-                Streams.Clear();
+                ClearSnapshot();
                 Error = "You do not have Event Broker read access for this resource.";
                 return;
             }
@@ -188,23 +276,35 @@ else
             }
             else if (AuthenticationOptions.Value.Enabled)
             {
-                Streams.Clear();
+                ClearSnapshot();
                 Error = "Stream access is not available with this host authentication setup.";
                 return;
             }
             var client = new EventBrokerClient(new Uri(endpoint), httpClient);
-            var streams = await client.ListStreamsAsync(resource.Id);
+            var streams = await client.ListStreamsAsync(resource.Id, request.Token);
             if (IsDisposed || version != LoadVersion) return;
             Streams.Clear();
             Streams.AddRange(streams);
+            HasSnapshot = true;
         }
         catch (Exception exception)
         {
             if (!IsDisposed && version == LoadVersion)
-                Error = $"CloudShell could not read streams from this broker. {FormatStreamReadFailure(exception)}";
+            {
+                if (exception is UnauthorizedAccessException or HttpRequestException { StatusCode: System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.Unauthorized })
+                {
+                    ClearSnapshot();
+                    Error = "Check Event Broker read permissions for this resource.";
+                }
+                else
+                {
+                    Error = $"CloudShell could not read streams from this broker. {FormatStreamReadFailure(exception)}";
+                }
+            }
         }
         finally
         {
+            if (ReferenceEquals(Request, request)) Request = null;
             if (!IsDisposed && version == LoadVersion) IsLoading = false;
         }
     }
@@ -216,7 +316,9 @@ else
         _ => $"{ProtocolRows.Count:N0} protocol endpoints"
     };
 
-    private string? GetStreamSummary() => Streams.Count switch
+    private string? GetStreamSummary(int matches) => matches != Streams.Count
+        ? $"{matches:N0} of {Streams.Count:N0} streams"
+        : Streams.Count switch
     {
         0 => null,
         1 => "1 retained stream",
@@ -285,7 +387,6 @@ else
         {
             HttpRequestException => "Check that the HTTP event endpoint is reachable.",
             TaskCanceledException => "The stream request timed out.",
-            UnauthorizedAccessException => "Check Event Broker read permissions for this resource.",
             _ => "Check the broker endpoint and try again."
         };
 

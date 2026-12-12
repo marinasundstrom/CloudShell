@@ -106,6 +106,18 @@ public sealed class BuiltInProviderResourceManagerUiExtension(
                         [OperationsWorkspaceIds.DefaultWidget] = "true"
                     }));
 
+        builder.AddCoreShellModule(CoreShellModuleId.Create("cloudshell.event-broker.operations"), module =>
+            module.ExtendSections(OperationsWorkspaceIds.Page, OperationsWorkspaceIds.Widgets)
+                .AddSection<EventBrokerPages.EventBrokerOverviewWidget>(
+                    CoreShellSectionId.Create(OperationsWorkspaceIds.Widgets, "event-broker-streams"), "Streams", 25,
+                    new Dictionary<string, string>
+                    {
+                        [OperationsWorkspaceIds.Icon] = "queue",
+                        [OperationsWorkspaceIds.Scope] = "resource",
+                        [OperationsWorkspaceIds.ResourceType] = EventBrokerResourceTypeProvider.ResourceTypeId.ToString(),
+                        [OperationsWorkspaceIds.DefaultWidget] = "false"
+                    }));
+
         var resourceTypes = builder;
         if (_options.EnableHostRunApplicationResourceTypes)
         {
