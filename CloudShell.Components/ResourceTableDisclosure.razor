@@ -1,0 +1,70 @@
+@typeparam TItem
+@using Icons = Microsoft.FluentUI.AspNetCore.Components.Icons
+
+<div class="table-disclosure">
+    <div class="disclosure-bar">
+        <FluentButton Appearance="Appearance.Stealth"
+                      Class="disclosure-toggle"
+                      IconStart="@(Expanded ? new Icons.Regular.Size16.ChevronDown().WithColor("currentColor") : new Icons.Regular.Size16.ChevronRight().WithColor("currentColor"))"
+                      aria-expanded="@(Expanded ? "true" : "false")"
+                      aria-controls="@ContentId"
+                      OnClick="Toggle">
+            @Title
+        </FluentButton>
+        @if (Expanded && Items.Count > PageSize)
+        {
+            <div class="page-controls">
+                <FluentButton Appearance="Appearance.Stealth" Title="@PreviousLabel" aria-label="@PreviousLabel"
+                              IconStart="@(new Icons.Regular.Size16.ChevronLeft())"
+                              Disabled="@(Page == 0)" OnClick="@(() => MovePage(-1))" />
+                <span aria-live="polite" aria-atomic="true">@(Start + 1)–@Math.Min(Start + PageSize, Items.Count) / @Items.Count</span>
+                <FluentButton Appearance="Appearance.Stealth" Title="@NextLabel" aria-label="@NextLabel"
+                              IconStart="@(new Icons.Regular.Size16.ChevronRight())"
+                              Disabled="@(Page >= LastPage)" OnClick="@(() => MovePage(1))" />
+            </div>
+        }
+        else
+        {
+            <span>@Items.Count</span>
+        }
+    </div>
+    <div id="@ContentId" hidden="@(!Expanded)">
+        @if (Expanded)
+        {
+            <ResourceTable @key="Page" StackOnNarrow="true" AriaLabel="@Title">
+                <thead><tr>@Columns</tr></thead>
+                <tbody>
+                    @foreach (var item in Items.Skip(Start).Take(PageSize))
+                    {
+                        <tr>@Cells(item)</tr>
+                    }
+                </tbody>
+            </ResourceTable>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public IReadOnlyList<TItem> Items { get; set; } = [];
+    [Parameter, EditorRequired] public RenderFragment Columns { get; set; } = default!;
+    [Parameter, EditorRequired] public RenderFragment<TItem> Cells { get; set; } = default!;
+    [Parameter] public int PageSize { get; set; } = 20;
+    [Parameter] public string PreviousLabel { get; set; } = "Previous page";
+    [Parameter] public string NextLabel { get; set; } = "Next page";
+
+    private readonly string ContentId = $"table-details-{Guid.NewGuid():N}";
+    private bool Expanded;
+    private int Page;
+    private int Start => Page * PageSize;
+    private int LastPage => Math.Max(0, Items.Count - 1) / PageSize;
+
+    protected override void OnParametersSet()
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(PageSize);
+        Page = Math.Min(Page, LastPage);
+    }
+
+    private void MovePage(int direction) => Page = Math.Clamp(Page + direction, 0, LastPage);
+    private void Toggle() => Expanded = !Expanded;
+}

@@ -112,3 +112,19 @@
     flex-wrap: wrap;
     margin-bottom: 0;
 }
+
+.usage-metric-id,
+.usage-attribute {
+    overflow-wrap: anywhere;
+    font-family: var(--font-family-monospace, monospace);
+    font-size: .78rem;
+}
+
+.usage-metric-id {
+    color: var(--cloudshell-text-muted);
+}
+
+.usage-attributes {
+    display: grid;
+    gap: .25rem;
+}

@@ -18,6 +18,54 @@ namespace CloudShell.Abstractions.Tests;
 
 public sealed class PanelLoadingPresentationTests
 {
+    [Fact]
+    public async Task TableDisclosureDefersRowsAndClampsThePageWhenDataShrinks()
+    {
+        await Render(async renderer =>
+        {
+            ResourceTableDisclosure<int>? table = null;
+            var renderedItems = new List<int>();
+            RenderFragment content = builder =>
+            {
+                builder.OpenComponent<ResourceTableDisclosure<int>>(0);
+                builder.AddAttribute(1, "Title", "Recent samples");
+                builder.AddAttribute(2, "Items", Enumerable.Range(1, 41).ToArray());
+                builder.AddAttribute(3, "Columns", (RenderFragment)(child => child.AddMarkupContent(0, "<th scope=\"col\">Value</th>")));
+                builder.AddAttribute(4, "Cells", (RenderFragment<int>)(value => child =>
+                {
+                    renderedItems.Add(value);
+                    child.AddMarkupContent(0, $"<td>{value}</td>");
+                }));
+                builder.AddComponentReferenceCapture(5, instance => table = (ResourceTableDisclosure<int>)instance);
+                builder.CloseComponent();
+            };
+            var rendered = await renderer.RenderComponentAsync<ShellPanel>(
+                ParameterView.FromDictionary(new Dictionary<string, object?> { ["ChildContent"] = content }));
+            Assert.Empty(renderedItems);
+            Assert.Contains("aria-expanded=\"false\"", rendered.ToHtmlString());
+
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            var type = typeof(ResourceTableDisclosure<int>);
+            type.GetMethod("Toggle", flags)!.Invoke(table, null);
+            await table!.SetParametersAsync(ParameterView.Empty);
+            Assert.Equal(Enumerable.Range(1, 20), renderedItems);
+            Assert.Contains("data-stack=\"narrow\"", rendered.ToHtmlString());
+
+            renderedItems.Clear();
+            var move = type.GetMethod("MovePage", flags)!;
+            move.Invoke(table, [1]);
+            move.Invoke(table, [1]);
+            move.Invoke(table, [1]);
+            await table.SetParametersAsync(ParameterView.Empty);
+            Assert.Equal(new[] { 41 }, renderedItems);
+
+            renderedItems.Clear();
+            await table.SetParametersAsync(ParameterView.FromDictionary(
+                new Dictionary<string, object?> { ["Items"] = new[] { 7, 8 } }));
+            Assert.Equal(new[] { 7, 8 }, renderedItems);
+        });
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

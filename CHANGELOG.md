@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Usage statistics and recent samples now render one page at a time when expanded. The shared ResourceTableDisclosure component stacks labeled fields in narrow panels.
+
 - Application storage, environment variables, replica slots and monitoring use responsive tables. Scale and replicas preserves the last complete snapshot on refresh failure and cancels pending reads when switching applications.
 
 - Device Registry, Event Broker and SQL Server inventories use responsive tables. Narrow screens retain device details, stream counts and database links, with full-width names on small phones.

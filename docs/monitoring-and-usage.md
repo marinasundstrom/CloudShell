@@ -89,6 +89,10 @@ link returns to the unfiltered workspace.
 
 Usage summaries use the shared raised metric cards with icons in both themes;
 trend sections and resource headings use the common panel header.
+Detailed statistics and recent samples open independently and render 20 rows
+at a time from the current results. Small panels stack labeled fields within
+each row. The standalone workspace identifies the resource in every row.
+The resource Usage tab keeps that context in its shared header.
 
 Usage views should be summary-first. The default overview should explain usage
 through aggregate cards and trend charts, while detailed metric inventories and

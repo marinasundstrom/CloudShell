@@ -68,6 +68,15 @@ The original headers remain available to assistive technology and the visible
 field labels are excluded from screen reader output. Values and controls render
 once across both layouts. See the Environment page for examples.
 
+For optional detail tables, use `ResourceTableDisclosure` with a localized
+`Title`, `PreviousLabel` and `NextLabel`. Pass the current list as `Items`,
+put column headers in `Columns` and render one item's `ResourceTableCell`
+elements in `Cells`. The component supplies the row, keyboard controls and
+scroll region. Only the expanded page renders cells. The default `PageSize`
+is 20. Paging uses the supplied list without fetching additional data.
+Use Blazor's `@key` on the component to reset paging when its context changes.
+See the Usage workspace for the full pattern.
+
 Use `ResourceTableIdentity` for linked resource names in inventories. It allows
 long FluentAnchor text to wrap within its column; dense tables keep their local
 scroll region rather than stretching the page on small screens. The shared table

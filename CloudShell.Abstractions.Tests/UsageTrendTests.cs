@@ -29,7 +29,8 @@ public sealed class UsageTrendTests
             Metric("test:c", "memory.usage", "different-unit", 1000),
             Metric("test:a", "memory.working", unit, 5000)
         });
-        var cards = (IEnumerable)typeof(UsagePage).GetMethod("BuildSummaryCards", flags)!.Invoke(page, null)!;
+        var panels = typeof(UsagePage).GetMethod("BuildUsagePanels", flags)!.Invoke(page, null);
+        var cards = (IEnumerable)typeof(UsagePage).GetMethod("BuildSummaryCards", flags)!.Invoke(page, [panels])!;
         var memory = cards.Cast<object>().Single(card => (string)card.GetType().GetProperty("Title")!.GetValue(card)! == "Memory");
         Assert.Equal(expected, memory.GetType().GetProperty("Value")!.GetValue(memory));
         Assert.Equal($"memory.usage · {operation} across 2 series", memory.GetType().GetProperty("Summary")!.GetValue(memory));
