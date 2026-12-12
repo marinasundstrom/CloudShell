@@ -62,7 +62,8 @@
                 }
                 else
                 {
-                    <span>@item.Text</span>
+                    <ResourceMessagePreview Text="@item.Text" FullMessageLabel="@L["Full message"].Value"
+                                            CloseLabel="@L["Close"].Value" />
                 }
             </div>
         }

@@ -22,6 +22,37 @@ namespace CloudShell.Abstractions.Tests;
 
 public sealed class PanelLoadingPresentationTests
 {
+    [Fact]
+    public async Task MessagePreviewKeepsShortTextAndOnlyRendersTheFirstLineOfLongEntries()
+    {
+        await Render(async renderer =>
+        {
+            async Task<string> Preview(string message)
+            {
+                var rendered = await renderer.RenderComponentAsync<ResourceMessagePreview>(
+                    ParameterView.FromDictionary(new Dictionary<string, object?>
+                    {
+                        [nameof(ResourceMessagePreview.Text)] = message,
+                        [nameof(ResourceMessagePreview.FullMessageLabel)] = "Read full event"
+                    }));
+                return System.Net.WebUtility.HtmlDecode(rendered.ToHtmlString());
+            }
+
+            var shortText = await Preview("Worker ready\r\n");
+            Assert.Contains("Worker ready", shortText);
+            Assert.DoesNotContain("Read full event", shortText);
+
+            var lines = await Preview("\n  Timed out\r\n    at ProcessOrder()");
+            Assert.Contains("Timed out…", lines);
+            Assert.Contains("Read full event", lines);
+            Assert.DoesNotContain("ProcessOrder", lines);
+
+            var boundary = new string('a', 109) + "👩‍💻";
+            Assert.DoesNotContain("Read full event", await Preview(boundary));
+            Assert.Contains(boundary + "…", await Preview(boundary + "tail"));
+        });
+    }
+
     [Theory]
     [InlineData(1, 2)]
     [InlineData(2, 2)]

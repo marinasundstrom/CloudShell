@@ -268,6 +268,11 @@ dashboard opens the shared trace explorer. Source links still open the log
 stream or resource activity. These links use IDs already present on entries
 and do not fetch trace data while rendering the logs and activity widgets.
 
+Recent logs and Recent activity preview the first nonblank line of each
+message, up to 110 text elements. **Full message** opens a selectable,
+scrollable snapshot with the original line breaks. Dashboard refreshes do
+not replace the open message. Short entries appear without an extra button.
+
 RabbitMQ contributes a default type-specific widget showing ready and
 unacknowledged messages, consumers, message-rate diagrams, and queue-depth
 bars. When queues have ready messages and zero consumers, the widget links

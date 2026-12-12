@@ -23,6 +23,7 @@ revealed by conditional options, and retain `Required` for mandatory values.
 | Independently loaded resource data | `ResourceDataPanel<TData>` for read-only snapshots, or `ResourceLoadingIndicator` for a custom loading flow |
 | Responsive resource-view navigation | `ResourceViewNavigation` with `ResourceViewLink` items; one row of links when space permits and a compact view picker on phones or in narrow panes |
 | Glanceable widget counters | `SummaryMetricGrid Inline="true"` with `SummaryMetricCard Compact="true"` |
+| Long diagnostic messages in widgets | `ResourceMessagePreview` with display-safe plain `Text` and localized `FullMessageLabel` and `CloseLabel`. The shell provides the Fluent dialog service. The preview limits layout space and does not redact sensitive values. |
 | More detailed metrics in a tab | Default `SummaryMetricGrid` with compact metric cards and optional descriptions |
 | Provider monitoring readings | `MonitoringMetrics Snapshot="snapshot"` for a populated `ResourceMonitoringSnapshot`. Pass an optional `Localize` function for built-in labels. Provider display names take precedence. Source details exposes metric IDs and descriptions on demand. |
 | Graph navigation | `GraphControls` with zoom-in, zoom-out, and reset callbacks |

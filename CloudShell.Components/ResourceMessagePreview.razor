@@ -1,0 +1,71 @@
+@using System.Globalization
+@inject IDialogService Dialogs
+
+<div class="message-preview">
+    @if (Preview is null)
+    {
+        @Text
+    }
+    else
+    {
+        <span>@Preview</span>
+        <FluentButton @ref="Trigger" Appearance="Appearance.Stealth" OnClick="ShowMessageAsync" aria-haspopup="dialog">
+            @FullMessageLabel
+        </FluentButton>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Text { get; set; } = string.Empty;
+    [Parameter] public string FullMessageLabel { get; set; } = "Full message";
+    [Parameter] public string CloseLabel { get; set; } = "Close";
+
+    private string? Preview;
+    private FluentButton? Trigger;
+    private bool RestoreFocus;
+
+    protected override void OnParametersSet()
+    {
+        var text = Text.AsSpan().Trim();
+        var length = 0;
+        // Keep the first line and avoid splitting emoji or combining characters.
+        for (var i = 0; i < 110 && length < text.Length && text[length] is not ('\r' or '\n'); i++)
+        {
+            length += StringInfo.GetNextTextElementLength(text[length..]);
+        }
+        Preview = null;
+        if (length == text.Length) return;
+        var prefix = text[..length].TrimEnd();
+        Preview = prefix.ToString() + (prefix[^1] is '.' or '!' or '?' or '…' ? "" : "…");
+    }
+
+    private async Task ShowMessageAsync()
+    {
+        // The dashboard can refresh or reorder entries while the dialog is open.
+        var message = Text;
+        RenderFragment body = @<pre class="message-full" tabindex="0">@message</pre>;
+        var dialog = await Dialogs.ShowDialogAsync(body, new DialogParameters
+        {
+            Title = FullMessageLabel,
+            AriaLabel = FullMessageLabel,
+            PrimaryAction = CloseLabel,
+            SecondaryAction = null,
+            DismissTitle = CloseLabel,
+            Width = "min(46rem, calc(100vw - 2rem))",
+            TrapFocus = true,
+            PreventScroll = true
+        });
+        await dialog.Result;
+        RestoreFocus = Text == message;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!RestoreFocus) return;
+        RestoreFocus = false;
+        if (Preview is not null && Trigger is not null)
+        {
+            await Trigger.Element.FocusAsync(preventScroll: true);
+        }
+    }
+}

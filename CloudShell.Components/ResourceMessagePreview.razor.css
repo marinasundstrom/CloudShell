@@ -1,0 +1,22 @@
+.message-preview {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.message-preview ::deep fluent-button::part(control) {
+    font-size: .8rem;
+    color: var(--cloudshell-accent, var(--accent-foreground-rest));
+    min-height: 1.75rem;
+    padding-inline: .35rem;
+}
+
+.message-full {
+    margin: 0;
+    max-height: clamp(4rem, min(60dvh, 100dvh - 13rem), 36rem);
+    overflow: auto;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    font-size: .85rem;
+    line-height: 1.5;
+    user-select: text;
+}
