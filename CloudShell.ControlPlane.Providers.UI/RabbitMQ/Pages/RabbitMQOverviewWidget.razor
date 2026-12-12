@@ -29,8 +29,7 @@
         <BrokerQueueAlert Count="waiting" Href="@($"{OperationsNavigation.Pane(current.Id, "broker-status")}?queues={BrokerQueues.WithoutConsumers}")" />
     }
     var rates = new BrokerRatePreview(Snapshot.Throughput);
-    var deepest = Snapshot.Queues.OrderByDescending(q => q.Messages).ThenBy(q => q.Name, StringComparer.Ordinal).Take(3).ToArray();
-    var maximum = Math.Max(1, deepest.FirstOrDefault()?.Messages ?? 0);
+    var count = Snapshot.Queues.Count;
     <div class="broker-charts">
         <section>
             <h3>Message rates <small>msg/s</small></h3>
@@ -52,27 +51,11 @@
             </div>
         </section>
         <section>
-            <h3>Queue depth @if (deepest.Length > 0) { <small>Top @deepest.Length of @Snapshot.Queues.Count</small> }</h3>
-            @foreach (var queue in deepest)
+            <h3>Queue depth @if (count > 0) { <small>Top @Math.Min(3, count) of @count</small> }</h3>
+            @if (count == 0) { <p>No queue load reported.</p> }
+            else if (Context.Resource is { } owner)
             {
-                var ready = Width(queue.MessagesReady, maximum);
-                <FluentAnchor Appearance="Appearance.Hypertext" Class="queue-link"
-                              Href="@BrokerQueues.DetailsHref(Context.Resource!.Id, queue.Name)">
-                    <span class="queue-heading"><span>@queue.Name</span><strong>@Format(queue.Messages)</strong></span>
-                    <svg viewBox="0 0 400 8" preserveAspectRatio="none" role="img" aria-label="@($"{Format(queue.MessagesReady)} ready, {Format(queue.MessagesUnacknowledged)} unacknowledged")">
-                        <rect width="400" height="8" class="track" />
-                        <rect width="@ready" height="8" class="ready" />
-                        <rect x="@ready" width="@Width(queue.MessagesUnacknowledged, maximum)" height="8" class="unacked" />
-                    </svg>
-                </FluentAnchor>
-            }
-            @if (deepest.Length == 0) { <p>No queue load reported.</p> }
-            else
-            {
-                <div class="chart-legend" aria-label="Queue depth legend">
-                    <span><i class="area-key ready-key" aria-hidden="true"></i>Ready</span>
-                    <span><i class="area-key unacked-key" aria-hidden="true"></i>Unacknowledged</span>
-                </div>
+                <BrokerQueueDepth ResourceId="@owner.Id" Queues="Snapshot.Queues" Limit="3" />
             }
         </section>
     </div>
@@ -121,7 +104,5 @@
     }
     private static string Format(long? value) => value?.ToString("N0", CultureInfo.CurrentCulture) ?? "—";
     private static string Rate(double? value) => value?.ToString("0.#", CultureInfo.CurrentCulture) ?? "—";
-    private static string Width(long? value, long maximum) =>
-        (400d * Math.Max(0, value ?? 0) / maximum).ToString("0.##", CultureInfo.InvariantCulture);
     public void Dispose() => Refresh.Dispose();
 }

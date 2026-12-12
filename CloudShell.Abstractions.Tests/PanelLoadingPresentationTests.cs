@@ -154,6 +154,35 @@ public sealed class PanelLoadingPresentationTests
         });
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task BrokerQueueDepthKeepsMissingCountsDistinctFromMeasuredZero(bool detailed)
+    {
+        CloudShell.ControlPlane.Providers.RabbitMQQueueDashboardInfo[] queues =
+        [
+            new("outside", "/", "running", 0, 0, 0, 0, null, null, null),
+            new("partial", "/", "running", 1, null, 0, null, null, null, null),
+            new("jobs/east", "/", "running", 8, 8, 0, 0, null, null, null)
+        ];
+        await Render(async renderer =>
+        {
+            var rendered = await renderer.RenderComponentAsync<BrokerQueueDepth>(
+                ParameterView.FromDictionary(new Dictionary<string, object?>
+                {
+                    ["ResourceId"] = "broker:one", ["Queues"] = queues, ["Limit"] = 2, ["Detailed"] = detailed
+                }));
+            var html = rendered.ToHtmlString();
+            Assert.Contains("/resources/broker%3Aone/broker-status?queue=jobs%2Feast", html);
+            Assert.DoesNotContain("outside", html);
+            Assert.Contains("Ready Not reported", html);
+            Assert.Contains("Unacknowledged 0", html);
+            Assert.Equal(detailed, html.Contains("Consumers Not reported", StringComparison.Ordinal));
+            Assert.Equal(detailed, html.Contains("Consumers 0", StringComparison.Ordinal));
+            Assert.Single(System.Text.RegularExpressions.Regex.Matches(html, "<svg "));
+        });
+    }
+
     [Fact]
     public async Task BrokerResolvesCustomAmqpNamesAndShowsAllMappedAddresses()
     {

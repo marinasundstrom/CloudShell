@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Share linked RabbitMQ queue depth rows across the dashboard and Broker status, distinguish missing counts from zero and fit throughput charts to narrow panels.
+
 - Compact the RabbitMQ dashboard charts, distinguish missing rates from zero, and link queue depth rows to filtered Broker status.
 
 - Allow slow dashboard signal and RabbitMQ reads to finish across polls and share PanelRefresh with extension authors.

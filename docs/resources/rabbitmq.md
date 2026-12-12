@@ -368,7 +368,10 @@ The message-rate chart shows up to 100 recent samples. A gap means a rate
 was unreported. A measured zero appears on the baseline.
 
 In **Broker status**, **Overview** shows message counts, throughput and the
-12 deepest queues. **Queues** lists all reported queues and their rates,
+12 deepest queues. Select a queue in either depth chart to open its filtered
+list. Overview includes the ready, unacknowledged and consumer counts in
+each row. Missing counts appear as **Not reported**. A stacked bar appears
+only when both message counts are available. **Queues** lists all reported queues and their rates,
 five per page, deepest first. Search by name across the loaded snapshot.
 Switching views or refreshing keeps the filters. Switching brokers clears them.
 On narrow screens, endpoint and broker tables stack fields under each record.

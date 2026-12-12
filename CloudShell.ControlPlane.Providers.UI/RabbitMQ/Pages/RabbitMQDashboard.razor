@@ -65,7 +65,7 @@ else
             </ResourcePanel>
 
             <ResourcePanel Title="Throughput" Description="Recent broker message rates from RabbitMQ management samples.">
-                @if (dashboard.Throughput.Count > 0)
+                @if (HasThroughput(dashboard))
                 {
                     <div class="rabbitmq-dashboard-chart-shell">
                         <div @ref="ThroughputChartElement"
@@ -82,14 +82,9 @@ else
             </ResourcePanel>
 
             <ResourcePanel Title="Queue depth" Description="@GetQueueDepthSummary()">
-                @if (dashboard.Queues.Count > 0)
+                @if (dashboard.Queues.Count > 0 && ResourceId is not null)
                 {
-                    <div class="rabbitmq-dashboard-chart-shell">
-                        <div @ref="QueueChartElement"
-                             class="rabbitmq-dashboard-chart"
-                             role="img"
-                             aria-label="RabbitMQ queue depth chart"></div>
-                    </div>
+                    <BrokerQueueDepth ResourceId="@ResourceId" Queues="dashboard.Queues" Limit="12" Detailed="true" />
                 }
                 else
                 {
@@ -177,7 +172,6 @@ else
     private RabbitMQBrokerDashboardResult? Dashboard => Panel.Data;
     private bool IsLoading => Panel.IsLoading;
     private bool AutoRefreshEnabled { get; set; } = true;
-    private ElementReference QueueChartElement { get; set; }
     private ElementReference ThroughputChartElement { get; set; }
     private IJSObjectReference? Module { get; set; }
     private CancellationTokenSource? AutoRefreshCancellation { get; set; }
@@ -301,24 +295,17 @@ else
             return;
         }
 
-        if (Dashboard.Throughput.Count > 0)
+        if (HasThroughput(Dashboard))
         {
             await module.InvokeVoidAsync(
                 "renderRabbitMQThroughput",
                 ThroughputChartElement,
                 GetThroughputChartData());
         }
-
-        if (Dashboard.Queues.Count == 0)
-        {
-            return;
-        }
-
-        await module.InvokeVoidAsync(
-            "renderRabbitMQQueueDepth",
-            QueueChartElement,
-            GetQueueChartData());
     }
+
+    private static bool HasThroughput(RabbitMQBrokerDashboardResult dashboard) =>
+        dashboard.Throughput.Any(s => s.PublishRate.HasValue || s.DeliverGetRate.HasValue || s.AckRate.HasValue);
 
     private object[] GetThroughputChartData() =>
         Dashboard?.Throughput
@@ -328,21 +315,6 @@ else
                 publish = sample.PublishRate,
                 deliverGet = sample.DeliverGetRate,
                 ack = sample.AckRate
-            })
-            .ToArray<object>() ??
-        [];
-
-    private object[] GetQueueChartData() =>
-        Dashboard?.Queues
-            .OrderByDescending(queue => queue.Messages)
-            .ThenBy(queue => queue.Name, StringComparer.Ordinal)
-            .Take(12)
-            .Select(queue => new
-            {
-                name = FormatName(queue.Name),
-                ready = queue.MessagesReady ?? 0,
-                unacknowledged = queue.MessagesUnacknowledged ?? 0,
-                consumers = queue.Consumers ?? 0
             })
             .ToArray<object>() ??
         [];
@@ -397,7 +369,6 @@ else
         {
             await using (module)
             {
-                await module.InvokeVoidAsync("disposeRabbitMQChart", QueueChartElement);
                 await module.InvokeVoidAsync("disposeRabbitMQChart", ThroughputChartElement);
             }
         }

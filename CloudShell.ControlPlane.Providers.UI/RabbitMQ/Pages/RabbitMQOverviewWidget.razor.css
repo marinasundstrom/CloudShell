@@ -19,8 +19,7 @@ h3 {
 
 h3 small { font-weight: normal; color: var(--cloudshell-text-muted); }
 
-svg { width: 100%; display: block; height: 6px; }
-.rate-chart { height: 7rem; }
+.rate-chart { width: 100%; display: block; height: 7rem; }
 .rate-chart path {
     fill: none;
     stroke-width: 2;
@@ -46,51 +45,6 @@ svg { width: 100%; display: block; height: 6px; }
     stroke: var(--cloudshell-stroke);
 }
 
-.broker-charts ::deep .queue-link,
-.broker-charts ::deep .queue-link::part(control) {
-    display: block;
-    height: auto;
-    width: 100%;
-    box-sizing: border-box;
-    white-space: normal;
-    text-align: start;
-    text-decoration: none;
-}
-
-.broker-charts ::deep .queue-link::part(control) {
-    padding-block: .35rem;
-    line-height: 1.4;
-}
-
-.broker-charts ::deep .queue-link:hover .queue-heading span { text-decoration: underline; }
-
-.queue-heading {
-    display: flex;
-    justify-content: space-between;
-    gap: .65rem;
-    align-items: baseline;
-    margin-bottom: .2rem;
-    font-size: .82rem;
-}
-.queue-heading span { min-width: 0; overflow-wrap: anywhere; }
-.queue-heading strong { color: var(--cloudshell-text); font-variant-numeric: tabular-nums; }
-
-@media (pointer: coarse) {
-    .broker-charts ::deep .queue-link::part(control) { min-height: 44px; }
-}
-
-.ready {
-    fill: var(--cloudshell-accent);
-}
-
-.unacked {
-    fill: var(--cloudshell-chart-acknowledged);
-}
-
-.track {
-    fill: var(--neutral-fill-secondary-rest);
-}
-
 .broker-charts section { min-width: 0; }
 .chart-legend { margin-top: .35rem; }
 .chart-scale, .chart-legend, .widget-links { display: flex; flex-wrap: wrap; gap: .3rem .7rem; }
@@ -102,6 +56,3 @@ svg { width: 100%; display: block; height: 6px; }
 .publish-key { border-color: var(--cloudshell-accent); }
 .deliver-key { border-color: var(--cloudshell-chart-delivery); border-top-style: dashed; }
 .ack-key { border-color: var(--cloudshell-chart-acknowledged); border-top-style: dotted; }
-.area-key { display: inline-block; width: .65rem; height: .65rem; border-radius: 2px; }
-.ready-key { background: var(--cloudshell-accent); }
-.unacked-key { background: var(--cloudshell-chart-acknowledged); }
