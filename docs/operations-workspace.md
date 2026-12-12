@@ -14,6 +14,11 @@ resource identity. When the list has 48rem or less available, addresses move
 below the identity and long names wrap. Child connectors stay aligned with
 the identity even when a resource has multiple mappings.
 
+On short screens and phones, inventory filters and results scroll together.
+The footer stays separate so commands remain reachable in long lists. The
+drawer pins its heading and close button while the list scrolls. On taller
+desktop layouts only the results scroll within the available space.
+
 Compact rows reveal the primary start/stop command and an overflow action menu
 on hover or keyboard focus; touch layouts expose those controls directly.
 Escape dismisses the active menu first. The shell delegates menu dismissal

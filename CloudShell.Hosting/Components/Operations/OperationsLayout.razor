@@ -27,6 +27,7 @@
                 @onclick="HideInventory"></button>
     }
     <aside id="resource-inventory" class="operations-inventory" aria-label="@L["Resources"]">
+        <div class="inventory-body">
         <div class="inventory-heading"><h1>@L["Resources"]</h1><span>@Resources.Count</span>
         @if (InventoryOnly)
         {
@@ -132,7 +133,8 @@
                     }
                     else { <span class="resource-branch-spacer"></span> }
                     <FluentAnchor Href="@ScopeHref(resource.Id)" Appearance="Appearance.Stealth" Title="@ResourceHoverLabel(resource)" aria-current="@(resource.Id == ResourceId ? "page" : null)">
-                        <span class="resource-label"><ResourceKindIcon Resource="resource" />
+                        <span class="resource-label">
+                        <span class="resource-icon-slot" aria-hidden="true"><ResourceKindIcon Resource="resource" /></span>
                         <span class="resource-name-block"><span class="resource-name">@Display.GetResourceLabel(resource)</span>
                         @if (InventoryOnly)
                         {
@@ -140,11 +142,15 @@
                                 @if (resource.State is not null || progressLabel is not null)
                                 {
                                     <ResourceStateIndicator State="resource.State" ProgressLabel="@progressLabel" />
-                                    <span>@(progressLabel ?? resource.State?.ToString())</span>
+                                    <span aria-hidden="true">@(progressLabel ?? resource.State?.ToString())</span>
                                     <span aria-hidden="true">·</span>
                                 }
                                 <span class="resource-type">@ResourceTypeLabel(resource)</span>
                             </span>
+                        }
+                        else
+                        {
+                            <span class="visually-hidden">@ResourceTypeLabel(resource)</span>
                         }
                         @if (InventoryOnly && resource.ResourceTags.Count > 0)
                         {
@@ -196,6 +202,7 @@
                                   IconStart="@(new Icons.Regular.Size16.Dismiss().WithColor("currentColor"))">@L["Clear filters"]</FluentButton>
                 </div>
             }
+        </div>
         </div>
         <div class="inventory-footer">
             <FluentAnchor Href="@ResourceManagerRoutes.ResourceGraph" Appearance="Appearance.Stealth" IconStart="@(new Icons.Regular.Size16.Branch())">@L["Resource graph"]</FluentAnchor>
