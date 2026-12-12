@@ -82,6 +82,66 @@ public sealed class ApplicationEnvironmentLoadingTests
         }, () => ++reads == 1 ? pending.Task : Task.FromResult<Resource?>(null));
     }
 
+    [Fact]
+    public async Task InvalidEntriesDoNotHideResolvedLinksOrRevealCredentials()
+    {
+        var app = App() with
+        {
+            Attributes = new Dictionary<string, string>
+            {
+                [CloudShell.ControlPlane.Providers.EnvironmentVariablesCapabilityProvider.AttributeId.ToString()] =
+                    """
+                    {
+                      "API_KEY": "fixture-hidden",
+                      "DB_CONNECTION_STRING": {"value":"fixture-hidden"},
+                      "PRIVATE_KEY": "fixture-hidden",
+                      "INCOMPLETE": {"secretRef":{"name":"missing"}},
+                      "INVALID": {"configurationSettingRef":null},
+                      "OTHER": {"value":{"nested":"fixture-hidden"}},
+                      "SERVICE": {"secretRef":{"vaultResourceId":"vault","name":"service-key"}}
+                    }
+                    """
+            }
+        };
+        await Render(async (renderer, _) =>
+        {
+            var rendered = await renderer.RenderComponentAsync<CapturedEnvironment>(Parameters());
+            var html = rendered.ToHtmlString();
+            Assert.Contains("Unresolved reference", html);
+            Assert.Contains("Unsupported definition", html);
+            Assert.Contains("/resources/vault", html);
+            Assert.Contains("Redacted", html);
+            Assert.DoesNotContain("fixture-hidden", html);
+        }, () => Task.FromResult<Resource?>(app));
+    }
+
+    [Fact]
+    public async Task FiltersOnlyNamesAndSourcesBeforePaging()
+    {
+        var app = App() with
+        {
+            Attributes = new Dictionary<string, string>
+            {
+                [CloudShell.ControlPlane.Providers.EnvironmentVariablesCapabilityProvider.AttributeId.ToString()] =
+                    System.Text.Json.JsonSerializer.Serialize(Enumerable.Range(1, 12)
+                        .ToDictionary(i => $"ZONE_{i:00}", i => $"area-{i}"))
+            }
+        };
+        await Render(async (renderer, capture) =>
+        {
+            var rendered = await renderer.RenderComponentAsync<CapturedEnvironment>(Parameters());
+            Assert.Contains("Next variables", rendered.ToHtmlString());
+            Assert.DoesNotContain("ZONE_12", rendered.ToHtmlString());
+            await capture.Component!.Filter("area-12", "Literal");
+            Assert.Contains("No matching variables", rendered.ToHtmlString());
+            await capture.Component.Filter(" zone_12 ", "Literal");
+            Assert.Contains("ZONE_12", rendered.ToHtmlString());
+            Assert.DoesNotContain("Next variables", rendered.ToHtmlString());
+            await capture.Component.Filter("zone_12", "Secret");
+            Assert.Contains("No matching variables", rendered.ToHtmlString());
+        }, () => Task.FromResult<Resource?>(app));
+    }
+
     private static Resource App() => new("app", "App", "Container app", "test", "local", ResourceState.Running,
         [], "1", DateTimeOffset.UtcNow, [], TypeId: "application.container-app",
         Attributes: new Dictionary<string, string>
@@ -122,6 +182,14 @@ public sealed class ApplicationEnvironmentLoadingTests
     {
         [Inject] public Capture Capture { get; set; } = null!;
         protected override void OnInitialized() { base.OnInitialized(); Capture.Component = this; }
+        public Task Filter(string query, string source)
+        {
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            typeof(ApplicationEnvironment).GetProperty("Search", flags)!.SetValue(this, query);
+            typeof(ApplicationEnvironment).GetProperty("SourceFilter", flags)!.SetValue(this, source);
+            return InvokeAsync(StateHasChanged);
+        }
+
         public Task Refresh() => (Task)typeof(ApplicationEnvironment).GetMethod("LoadAsync", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(this, null)!;
     }
     public class ManagerProxy : DispatchProxy

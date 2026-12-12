@@ -1,7 +1,7 @@
 <FluentSearch Value="@Search" ValueChanged="@SearchChanged" Immediate="true"
               Placeholder="@Placeholder" aria-label="@SearchLabel" Style="flex: 1 1 12rem; min-width: 0" />
 <FluentSelect TOption="string" Value="@Filter" ValueChanged="@FilterChanged"
-              aria-label="@FilterLabel" Style="width: 9rem; min-width: 0">
+              aria-label="@FilterLabel" Style="flex: 1 1 9rem; max-width: 12rem; min-width: 0">
     <FluentOption Value="all">@AllLabel</FluentOption>
     @foreach (var option in Options.Append(Filter).Where(value => value != "all").Distinct().Order(StringComparer.Ordinal))
     {

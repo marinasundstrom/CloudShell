@@ -32,47 +32,76 @@ else if (Resource is null)
 }
 else
 {
-    <ResourcePanel Embedded="true" Title="Environment variables" IsRefreshing="@IsLoading" Description="@(EnvironmentRows.Count > 0 ? GetEnvironmentSummary() : null)">
-        @if (EnvironmentRows.Count == 0)
-        {
-            <EmptyState Title="No environment variables"
-                        Message="This resource has no environment variables configured." />
-        }
-        else
-        {
-            <ResourceTable StackOnNarrow="true" AriaLabel="Environment variables">
-                <thead>
-                    <tr>
-                        <th scope="col">Name</th>
-                        <th scope="col">Purpose</th>
-                        <th scope="col">Source</th>
-                        <th scope="col" class="text-cell">Value</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var row in EnvironmentRows)
-                    {
+    var matches = FilterVariables();
+    var start = Math.Min(Page, Math.Max(0, matches.Count - 1) / PageSize) * PageSize;
+    <ResourcePanel Embedded="true" Title="Environment variables" IsRefreshing="@IsLoading" Description="@GetEnvironmentSummary(matches.Count)">
+        <Actions>
+            @if (EnvironmentRows.Count > 1 || HasFilters)
+            {
+                <ResourceInventoryFilters @bind-Search="Search" @bind-Filter="SourceFilter"
+                                          SearchLabel="Filter environment variables" Placeholder="Variable name"
+                                          FilterLabel="Variable source" AllLabel="All sources"
+                                          Options="@EnvironmentRows.Select(row => FormatSource(row.Source))" />
+            }
+            @if (matches.Count > PageSize)
+            {
+                <ResourcePager Start="start" Count="matches.Count" PageSize="PageSize"
+                               PreviousLabel="Previous variables" NextLabel="Next variables"
+                               OnMove="@(direction => Page = start / PageSize + direction)" />
+            }
+        </Actions>
+        <ChildContent>
+            @if (EnvironmentRows.Count == 0)
+            {
+                <EmptyState Title="No environment variables"
+                            Message="This resource has no environment variables configured." />
+            }
+            else if (matches.Count == 0)
+            {
+                <EmptyState Title="No matching variables">
+                    <FluentButton OnClick="ClearFilters">Clear filters</FluentButton>
+                </EmptyState>
+            }
+            else
+            {
+                <ResourceTable StackOnNarrow="true" AriaLabel="Environment variables">
+                    <thead>
                         <tr>
-                            <ResourceTableCell Label="Name">@row.Name</ResourceTableCell>
-                            <ResourceTableCell Label="Purpose">@FormatPurpose(row)</ResourceTableCell>
-                            <ResourceTableCell Label="Source">@FormatSource(row.Source)</ResourceTableCell>
-                            <ResourceTableCell Label="Value" class="text-cell">
-                                @if (row.Reference is { CanLink: true } reference)
-                                {
-                                    <FluentAnchor Appearance="Appearance.Hypertext" Href="@ResourceManagerRoutes.ResourceDetails(reference.ResourceId!)">
-                                        <span>@row.Value</span>
-                                    </FluentAnchor>
-                                }
-                                else
-                                {
-                                    @row.Value
-                                }
-                            </ResourceTableCell>
+                            <th scope="col">Name</th>
+                            <th scope="col">Source</th>
+                            <th scope="col" class="text-cell">Value</th>
                         </tr>
-                    }
-                </tbody>
-            </ResourceTable>
-        }
+                    </thead>
+                    <tbody>
+                        @foreach (var row in matches.Skip(start).Take(PageSize))
+                        {
+                            <tr>
+                                <ResourceTableCell Label="Name">
+                                    <strong>@row.Name</strong>
+                                    @if (row.Source == "literal" && FormatPurpose(row) is { } purpose)
+                                    {
+                                        <span>@purpose</span>
+                                    }
+                                </ResourceTableCell>
+                                <ResourceTableCell Label="Source">@FormatSource(row.Source)</ResourceTableCell>
+                                <ResourceTableCell Label="Value" class="text-cell">
+                                    @if (row.Reference is { CanLink: true } reference)
+                                    {
+                                        <FluentAnchor Appearance="Appearance.Hypertext" Href="@ResourceManagerRoutes.ResourceDetails(reference.ResourceId!)">
+                                            @row.Value
+                                        </FluentAnchor>
+                                    }
+                                    else
+                                    {
+                                        @row.Value
+                                    }
+                                </ResourceTableCell>
+                            </tr>
+                        }
+                    </tbody>
+                </ResourceTable>
+            }
+        </ChildContent>
     </ResourcePanel>
 }
 
@@ -104,6 +133,7 @@ else
         var version = ++LoadVersion;
         if (DisplayedResourceId != resourceId)
         {
+            ClearFilters();
             Resource = null;
             EnvironmentRows = [];
             HasSnapshot = false;
@@ -132,8 +162,30 @@ else
         }
     }
 
-    private string GetEnvironmentSummary() =>
-        EnvironmentRows.Count == 1 ? "1 variable" : $"{EnvironmentRows.Count:N0} variables";
+    private const int PageSize = 10;
+    private int Page;
+    private string Search { get; set { field = value ?? ""; Page = 0; } } = "";
+    private string SourceFilter { get; set { field = value ?? "all"; Page = 0; } } = "all";
+    private bool HasFilters => SourceFilter != "all" || !string.IsNullOrWhiteSpace(Search);
+
+    private void ClearFilters()
+    {
+        Search = "";
+        SourceFilter = "all";
+    }
+
+    private IReadOnlyList<EnvironmentRow> FilterVariables()
+    {
+        if (!HasFilters) return EnvironmentRows;
+        var query = Search.Trim();
+        return EnvironmentRows.Where(row =>
+            (SourceFilter == "all" || FormatSource(row.Source) == SourceFilter) &&
+            row.Name.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
+    }
+
+    private string? GetEnvironmentSummary(int count) =>
+        EnvironmentRows.Count == 0 ? null : HasFilters ? $"{count:N0} of {EnvironmentRows.Count:N0} variables" :
+        count == 1 ? "1 variable" : $"{count:N0} variables";
 
     private static IReadOnlyList<EnvironmentRow> GetEnvironmentRows(Resource resource)
     {
@@ -272,10 +324,9 @@ else
 
         if (property.Value.TryGetProperty("value", out var value))
         {
-            return new(
-                property.Name,
-                "literal",
-                FormatLiteralValue(property.Name, value.GetString()));
+            return value.ValueKind is JsonValueKind.String or JsonValueKind.Null
+                ? new(property.Name, "literal", FormatLiteralValue(property.Name, value.GetString()))
+                : new(property.Name, "unsupported", "Unsupported definition");
         }
 
         return new(property.Name, "unsupported", "Unsupported definition");
@@ -385,7 +436,8 @@ else
                     return row;
                 }
 
-                var resolvedReference = resources.TryGetValue(reference.ResourceId!, out var resource)
+                var resolvedReference = !string.IsNullOrWhiteSpace(reference.ResourceId) &&
+                    resources.TryGetValue(reference.ResourceId, out var resource)
                     ? reference with { Resource = resource }
                     : reference;
                 return row with
@@ -421,7 +473,7 @@ else
     {
         if (string.IsNullOrWhiteSpace(reference.ResourceId))
         {
-            return reference.Name ?? "Unresolved reference";
+            return "Unresolved reference";
         }
 
         var resourceLabel = reference.Resource is null
@@ -460,18 +512,8 @@ else
             _ => "Unknown"
         };
 
-    private static string FormatPurpose(EnvironmentRow row)
+    private static string? FormatPurpose(EnvironmentRow row)
     {
-        if (row.Source == "configuration")
-        {
-            return "Configuration reference";
-        }
-
-        if (row.Source == "secret")
-        {
-            return "Secret reference";
-        }
-
         if (IsTelemetryName(row.Name))
         {
             return "Telemetry";
@@ -487,11 +529,11 @@ else
             return "Credential";
         }
 
-        return "Application setting";
+        return null;
     }
 
     private static string? TryGetString(JsonElement element, string propertyName) =>
-        element.TryGetProperty(propertyName, out var value) &&
+        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(propertyName, out var value) &&
         value.ValueKind == JsonValueKind.String
             ? value.GetString()
             : null;
@@ -512,7 +554,11 @@ else
         name.Contains("password", StringComparison.OrdinalIgnoreCase) ||
         name.Contains("token", StringComparison.OrdinalIgnoreCase) ||
         name.Contains("apikey", StringComparison.OrdinalIgnoreCase) ||
-        name.Contains("api-key", StringComparison.OrdinalIgnoreCase);
+        name.Contains("api-key", StringComparison.OrdinalIgnoreCase) ||
+        name.Contains("api_key", StringComparison.OrdinalIgnoreCase) ||
+        name.Contains("private_key", StringComparison.OrdinalIgnoreCase) ||
+        name.Contains("connectionstring", StringComparison.OrdinalIgnoreCase) ||
+        name.Contains("connection_string", StringComparison.OrdinalIgnoreCase);
 
     private sealed record EnvironmentRow(
         string Name,

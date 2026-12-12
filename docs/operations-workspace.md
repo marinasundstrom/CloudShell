@@ -499,6 +499,15 @@ removes the last matching item. Apply both filters before using `ResourcePager`
 and reset the page when either changes. SQL Server and Device Registry use this
 pattern for database state, device presence and enrollment profile kind.
 
+The read-only Environment view uses the same filters for variable name and
+source. It searches names only, shows ten rows per page and resets filters when
+the resource changes. The value column links resolved references to their
+resources. Incomplete references stay unlinked. Telemetry, service connection
+and credential hints appear under the variable name. Sensitive literal names
+such as `API_KEY`, `PRIVATE_KEY` and `CONNECTION_STRING` trigger display masking.
+Use secret references for credentials. Name-based masking cannot identify
+sensitive content stored under arbitrary names.
+
 Use `ResourceViewSelector` for a small set of related views within one pane.
 Bind `@bind-Value` to an enum and supply an `AriaLabel` for the group. Optional
 `Label` and `Count` functions provide display names and counts per choice.
