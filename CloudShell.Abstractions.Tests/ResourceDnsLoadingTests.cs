@@ -235,6 +235,40 @@ public sealed class ResourceDnsLoadingTests
         });
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task EndpointPanelPagesRoutesFromBothSidesOfTheConnection(bool inbound)
+    {
+        var app = new Resource("store", "Store", "Service", "test", "local", ResourceState.Stopped,
+            [], "1", DateTimeOffset.UtcNow, []);
+        var gateway = new Resource("gateway", "Gateway", "Network", "test", "local", null,
+            [], "1", DateTimeOffset.UtcNow, [], ResourceClass: ResourceClass.Network,
+            LoadBalancerRoutes: Enumerable.Range(0, 7).Select(i => new LoadBalancerRoute(
+                $"route-{i}", $"Public route {i}", i == 0 ? LoadBalancerRouteKind.Tcp : LoadBalancerRouteKind.Http,
+                $"entry-{i}", i == 0 ? new(Port: 9000) : new(Host: "shop.example.test", PathPrefix: $"/api/{i}"),
+                i == 0 ? new("store", Port: 8000) : new("store", "web"))).ToArray());
+        var state = new Capture { Selected = inbound ? app : gateway, Inventory = [gateway] };
+        await Render(state, async renderer =>
+        {
+            var rendered = await renderer.RenderComponentAsync<GeneratedResourceEndpoints>(Parameters(state.Selected.Id));
+            var html = rendered.ToHtmlString();
+            Assert.Contains(inbound ? "Load balancer exposure" : "Load balancer routes", html);
+            Assert.Contains("Filter routes", html);
+            Assert.Contains("Next routes", html);
+            // Diagnostics may mention routes outside the current page.
+            var rows = html.Split("<tbody", StringSplitOptions.None)[1].Split("</tbody>", StringSplitOptions.None)[0];
+            Assert.Contains("Public route 0", rows);
+            Assert.Contains("entry-0", rows);
+            Assert.Contains("TCP 9000", rows);
+            Assert.Contains("Port 8000", rows);
+            Assert.Contains("shop.example.test/api/4", rows);
+            Assert.DoesNotContain("Public route 5", rows);
+            Assert.Contains("fluent-anchor", rows);
+            Assert.Equal(1, state.NetworkReads);
+        });
+    }
+
     [Fact]
     public async Task EndpointsShowProgressAndOfferRetryWhenNetworkLookupFails()
     {

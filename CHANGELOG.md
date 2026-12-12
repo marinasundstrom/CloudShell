@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Configuration → Endpoints now shows searchable, paged network mappings and load-balancer routes on both the gateway and target, with related resource links and narrow-screen layouts.
+
 - Endpoint configuration now separates mapped addresses from declared endpoints, filters both with ResourceInventoryTable and uses one selected target for application exposure actions.
 
 - DNS zone and Configuration views share a responsive, searchable mapping inventory with status filters, linked resources and mapped addresses.

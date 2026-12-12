@@ -179,8 +179,15 @@ the full address for manual copying.
 Configuration → Endpoints shows mapped addresses first, including the target
 endpoint, exposure, topology and provider. A separate inventory lists all
 declared endpoints, including those without an address. Each inventory has
-independent search, exposure filtering and paging above five rows. Network
-exposure and load-balancer routes use the same network read. The panel retains
+independent search, exposure filtering and paging above five rows.
+
+On either side of a connection, network mappings show source and target
+endpoints alongside matching addresses. Load-balancer routes show the
+entrypoint, protocol, host and path or TCP port, and destination. Follow
+the linked network, gateway or target to inspect the other resource.
+Above five rows, search mappings by address or endpoint and filter by
+provider, or search routes by match or destination and filter by protocol.
+Both inventories share one network read. The panel retains
 its last successful snapshot on refresh failure and offers a local retry.
 Networking diagnostics appear here. Overview retains all resource diagnostics.
 

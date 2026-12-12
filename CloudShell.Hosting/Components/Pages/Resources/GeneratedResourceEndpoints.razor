@@ -109,12 +109,14 @@
 
         if (InboundNetworkMappings.Count > 0)
         {
-            sections.Add(new("network-exposure", L["Network exposure"], 300, RenderNetworkExposure()));
+            sections.Add(new("network-exposure", string.Empty, 300,
+                RenderMappings(L["Network exposure"], InboundNetworkMappings)));
         }
 
         if (InboundLoadBalancerRoutes.Count > 0)
         {
-            sections.Add(new("load-balancer-exposure", L["Load balancer exposure"], 400, RenderLoadBalancerExposure()));
+            sections.Add(new("load-balancer-exposure", string.Empty, 400,
+                RenderRoutes(L["Load balancer exposure"], InboundLoadBalancerRoutes)));
         }
 
         if (IsLoadBalancerResource)
@@ -129,12 +131,14 @@
 
         if (Resource.ResourceEndpointMappings.Count > 0)
         {
-            sections.Add(new("endpoint-mappings", L["Endpoint mappings"], 600, RenderEndpointMappings()));
+            sections.Add(new("endpoint-mappings", string.Empty, 600,
+                RenderMappings(L["Endpoint mappings"], Resource.ResourceEndpointMappings.Select(mapping => new NetworkEndpointMappingView(Resource, mapping)).ToArray())));
         }
 
         if (Resource.ResourceLoadBalancerRoutes.Count > 0)
         {
-            sections.Add(new("load-balancer-routes", L["Load balancer routes"], 700, RenderLoadBalancerRoutes()));
+            sections.Add(new("load-balancer-routes", string.Empty, 700,
+                RenderRoutes(L["Load balancer routes"], Resource.ResourceLoadBalancerRoutes.Select(route => new LoadBalancerRouteView(Resource, route)).ToArray())));
         }
 
         if (ResourceDiagnosticDisplay.GetNetworkingDiagnostics(Resource, RelatedResources) is { Count: > 0 } diagnostics)
@@ -198,16 +202,9 @@
                 <ShellEndpointAddress Address="@mapping.Address" />
             </ResourceTableCell>
             <ResourceTableCell Label="@L["Target endpoint"].Value" class="text-cell">
-                @if (FindRelatedResource(mapping.Target.ResourceId) is { } target && target.Id != Resource.Id)
-                {
-                    <FluentAnchor Appearance="Appearance.Hypertext" Href="@BuildResourceRoute(target.Id)">@GetResourceLabel(target)</FluentAnchor>
-                }
-                else if (!string.Equals(mapping.Target.ResourceId, Resource.Id, StringComparison.OrdinalIgnoreCase))
-                {
-                    <span>@GetFallbackResourceLabel(mapping.Target.ResourceId)</span>
-                }
-                @mapping.Target.EndpointName
-                @if (TargetEndpoint(mapping) is { } endpoint)
+                @RelatedLink(mapping.Target.ResourceId)
+                <strong>@mapping.Target.EndpointName</strong>
+                @if (ResolveEndpoint(mapping.Target) is { } endpoint)
                 {
                     <span>@FormatEndpointSummary(endpoint)</span>
                 }
@@ -220,36 +217,62 @@
         </Cells>
     </ResourceInventoryTable>;
 
-    private ResourceEndpoint? TargetEndpoint(ResourceEndpointNetworkMapping mapping) =>
-        FindRelatedResource(mapping.Target.ResourceId)?.Endpoints.FirstOrDefault(endpoint =>
-            string.Equals(endpoint.Name, mapping.Target.EndpointName, StringComparison.OrdinalIgnoreCase));
-
     private string MappingSearchText(ResourceEndpointNetworkMapping mapping) =>
         string.Join(" ", mapping.Name, mapping.Address, mapping.Target.EndpointName, mapping.Target.ResourceId,
             FindRelatedResource(mapping.Target.ResourceId) is { } target ? GetResourceLabel(target) : null,
             FormatEndpointNetworkMappingTopology(mapping), FormatEndpointNetworkMappingProvider(mapping));
 
-    private RenderFragment RenderNetworkExposure() => @<div class="generated-list">
-        @foreach (var exposure in InboundNetworkMappings)
-        {
-            <GeneratedListItem IconName="network" Metadata="@MappingProviderLabel(exposure.Mapping)">
-                <TitleContent>@ResourceLink(exposure.Network)</TitleContent>
-                <SummaryContent>
-                    @EndpointReference(exposure.Mapping.Source, exposure.Network)
-                    <span aria-hidden="true">-&gt;</span>
-                    @EndpointReference(exposure.Mapping.Target, Resource!)
-                </SummaryContent>
-                <ChildContent>
-                    @foreach (var address in exposure.Network.ResourceEndpointNetworkMappings
-                        .Where(mapping => MatchesSource(mapping, exposure.Mapping))
-                        .Select(mapping => mapping.Address).Where(address => !string.IsNullOrWhiteSpace(address)).Distinct())
+    private RenderFragment RenderMappings(string title, IReadOnlyList<NetworkEndpointMappingView> items) =>
+        @<ResourceInventoryTable TItem="NetworkEndpointMappingView" @key="title" Embedded="true" Title="@title" Items="@items"
+            SearchText="NetworkMappingSearchText" FilterValue="@(item => MappingProviderLabel(item.Mapping))"
+            SearchLabel="@L["Filter mappings"].Value" FilterLabel="@L["Provider"].Value" AllLabel="@L["All providers"].Value"
+            PreviousLabel="@L["Previous mappings"].Value" NextLabel="@L["Next mappings"].Value"
+            NoMatchLabel="@L["No matching mappings"].Value" ClearLabel="@L["Clear filters"].Value">
+            <Columns>
+                <th scope="col">@L["Mapping"]</th>
+                <th scope="col" class="text-cell">@L["Source endpoint"]</th>
+                <th scope="col" class="text-cell">@L["Target endpoint"]</th>
+                <th scope="col" class="text-cell">@L["Address"]</th>
+            </Columns>
+            <Cells Context="item">
+                <ResourceTableCell Label="@L["Mapping"].Value">
+                    <strong>@item.Mapping.Name</strong>
+                    @RelatedLink(item.Network.Id)
+                    @if (GetMappingProviderId(item.Mapping) is { } providerId &&
+                         !string.Equals(providerId, item.Network.Id, StringComparison.OrdinalIgnoreCase))
                     {
-                        <ShellEndpointAddress Address="@address" />
+                        <span>@L["Provider: {0}", MappingProviderLabel(item.Mapping)]</span>
                     }
-                </ChildContent>
-            </GeneratedListItem>
-        }
-    </div>;
+                </ResourceTableCell>
+                <ResourceTableCell Label="@L["Source endpoint"].Value" class="text-cell">
+                    @EndpointReference(item.Mapping.Source, item.Network.Id)
+                </ResourceTableCell>
+                <ResourceTableCell Label="@L["Target endpoint"].Value" class="text-cell">
+                    @EndpointReference(item.Mapping.Target)
+                </ResourceTableCell>
+                <ResourceTableCell Label="@L["Address"].Value" class="text-cell">
+                    @foreach (var address in MappingAddresses(item).DefaultIfEmpty())
+                    {
+                        if (address is null)
+                        {
+                            <span>@L["No address"]</span>
+                        }
+                        else
+                        {
+                            <ShellEndpointAddress Address="@address" />
+                        }
+                    }
+                </ResourceTableCell>
+            </Cells>
+        </ResourceInventoryTable>;
+
+    private static IEnumerable<string> MappingAddresses(NetworkEndpointMappingView item) =>
+        item.Network.ResourceEndpointNetworkMappings.Where(address => MatchesSource(address, item.Mapping))
+            .Select(address => address.Address).Where(address => !string.IsNullOrWhiteSpace(address)).Distinct();
+
+    private string NetworkMappingSearchText(NetworkEndpointMappingView item) =>
+        string.Join(" ", item.Mapping.Name, GetResourceLabel(item.Network), MappingProviderLabel(item.Mapping),
+            EndpointSearchText(item.Mapping.Source), EndpointSearchText(item.Mapping.Target), string.Join(" ", MappingAddresses(item)));
 
     private static bool MatchesSource(ResourceEndpointNetworkMapping address, ResourceEndpointMappingDefinition mapping)
     {
@@ -261,21 +284,55 @@
              address.MatchesEndpoint(mapping.Source.EndpointName));
     }
 
-    private RenderFragment RenderLoadBalancerExposure() => @<div class="generated-list">
-        @foreach (var exposure in InboundLoadBalancerRoutes)
-        {
-            var entrypoint = L["Entrypoint: {0}", exposure.Route.EntrypointName].Value;
-            <GeneratedListItem IconName="load-balancer"
-                               Metadata="@entrypoint">
-                <TitleContent>@ResourceLink(exposure.LoadBalancer)</TitleContent>
-                <SummaryContent>
-                    @FormatLoadBalancerRouteMatch(exposure.Route)
-                    <span aria-hidden="true">-&gt;</span>
-                    @FormatLoadBalancerRouteTarget(exposure.Route.Target)
-                </SummaryContent>
-            </GeneratedListItem>
-        }
-    </div>;
+    private RenderFragment RenderRoutes(string title, IReadOnlyList<LoadBalancerRouteView> items) =>
+        @<ResourceInventoryTable TItem="LoadBalancerRouteView" @key="title" Embedded="true" Title="@title" Items="@items"
+            SearchText="RouteSearchText" FilterValue="@(item => RouteProtocol(item.Route))"
+            SearchLabel="@L["Filter routes"].Value" FilterLabel="@L["Protocol"].Value" AllLabel="@L["All protocols"].Value"
+            PreviousLabel="@L["Previous routes"].Value" NextLabel="@L["Next routes"].Value"
+            NoMatchLabel="@L["No matching routes"].Value" ClearLabel="@L["Clear filters"].Value">
+            <Columns>
+                <th scope="col">@L["Route"]</th>
+                <th scope="col">@L["Entrypoint"]</th>
+                <th scope="col" class="text-cell">@L["Match"]</th>
+                <th scope="col" class="text-cell">@L["Target"]</th>
+            </Columns>
+            <Cells Context="item">
+                <ResourceTableCell Label="@L["Route"].Value">
+                    <strong>@item.Route.Name</strong>
+                    @RelatedLink(item.LoadBalancer.Id)
+                </ResourceTableCell>
+                <ResourceTableCell Label="@L["Entrypoint"].Value">
+                    @item.Route.EntrypointName
+                    <span>@RouteProtocol(item.Route)</span>
+                </ResourceTableCell>
+                <ResourceTableCell Label="@L["Match"].Value" class="text-cell">
+                    @FormatLoadBalancerRouteMatch(item.Route)
+                </ResourceTableCell>
+                <ResourceTableCell Label="@L["Target"].Value" class="text-cell">
+                    @{ var target = item.Route.Target; }
+                    @RelatedLink(target.ResourceId)
+                    @if (!string.IsNullOrWhiteSpace(target.EndpointName))
+                    {
+                        <strong>@target.EndpointName</strong>
+                    }
+                    @if (target.Port is { } port)
+                    {
+                        <span>@L["Port {0}", port]</span>
+                    }
+                    else if (string.IsNullOrWhiteSpace(target.EndpointName) && IsSelected(target.ResourceId))
+                    {
+                        @GetResourceLabel(Resource!)
+                    }
+                </ResourceTableCell>
+            </Cells>
+        </ResourceInventoryTable>;
+
+    private static string RouteProtocol(LoadBalancerRoute route) => route.Kind.ToString().ToUpperInvariant();
+
+    private string RouteSearchText(LoadBalancerRouteView item) =>
+        string.Join(" ", item.Route.Name, GetResourceLabel(item.LoadBalancer), RouteProtocol(item.Route),
+            item.Route.EntrypointName, FormatLoadBalancerRouteMatch(item.Route), RelatedLabel(item.Route.Target.ResourceId),
+            item.Route.Target.EndpointName, item.Route.Target.Port);
 
     private RenderFragment RenderLoadBalancing() => @<ResourceDetails>
         <dt>@L["Provider"]</dt>
@@ -330,37 +387,6 @@
         <dt>@L["Host network"]</dt>
         <dd>@FormatEnabled(Resource.HasCapability(ResourceCapabilityIds.NetworkingHostNetwork))</dd>
     </ResourceDetails>;
-
-    private RenderFragment RenderEndpointMappings() => @<div class="generated-list">
-        @foreach (var mapping in Resource!.ResourceEndpointMappings)
-        {
-            <GeneratedListItem Title="@mapping.Name"
-                               IconName="endpoint"
-                               Metadata="@MappingProviderLabel(mapping)">
-                <SummaryContent>
-                    @EndpointReference(mapping.Source, Resource)
-                    <span aria-hidden="true">-&gt;</span>
-                    @EndpointReference(mapping.Target)
-                </SummaryContent>
-            </GeneratedListItem>
-        }
-    </div>;
-
-    private RenderFragment RenderLoadBalancerRoutes() => @<div class="generated-list">
-        @foreach (var route in Resource!.ResourceLoadBalancerRoutes)
-        {
-            var entrypoint = L["Entrypoint: {0}", route.EntrypointName].Value;
-            <GeneratedListItem Title="@route.Name"
-                               IconName="load-balancer"
-                               Metadata="@entrypoint">
-                <SummaryContent>
-                    @FormatLoadBalancerRouteMatch(route)
-                    <span aria-hidden="true">-&gt;</span>
-                    @FormatLoadBalancerRouteTarget(route.Target)
-                </SummaryContent>
-            </GeneratedListItem>
-        }
-    </div>;
 
     private RenderFragment RenderDiagnostics(IReadOnlyList<ResourceDiagnosticView> diagnostics) =>
         @<ResourceDiagnosticList Diagnostics="@diagnostics" />;
@@ -611,31 +637,44 @@
         return resources;
     }
 
-    private RenderFragment EndpointReference(
-        ResourceEndpointReference reference,
-        Resource? fallbackResource = null) => builder =>
-    {
-        var resource = FindMappingResource(reference.ResourceId, fallbackResource);
-        var endpoint = resource?.Endpoints.FirstOrDefault(endpoint =>
-            string.Equals(endpoint.Name, reference.EndpointName, StringComparison.OrdinalIgnoreCase));
-        builder.OpenElement(0, "span");
-        builder.OpenElement(1, "span");
-        builder.AddContent(2, resource is null ? GetFallbackResourceLabel(reference.ResourceId) : GetResourceLabel(resource));
-        builder.CloseElement();
-        builder.AddContent(3, " / ");
-        builder.OpenElement(4, "strong");
-        builder.AddContent(5, reference.EndpointName);
-        builder.CloseElement();
-        if (endpoint is not null)
-        {
-            builder.AddContent(6, " ");
-            builder.OpenElement(7, "small");
-            builder.AddContent(8, FormatEndpointSummary(endpoint));
-            builder.CloseElement();
-        }
+    private bool IsSelected(string id) => string.Equals(Resource?.Id, id, StringComparison.OrdinalIgnoreCase);
 
-        builder.CloseElement();
-    };
+    private string RelatedLabel(string id) =>
+        FindRelatedResource(id) is { } resource ? GetResourceLabel(resource) : GetFallbackResourceLabel(id);
+
+    private RenderFragment RelatedLink(string id) => @<text>
+        @if (!IsSelected(id))
+        {
+            if (FindRelatedResource(id) is { } resource)
+            {
+                <FluentAnchor Appearance="Appearance.Hypertext" Href="@BuildResourceRoute(resource.Id)">@GetResourceLabel(resource)</FluentAnchor>
+            }
+            else
+            {
+                <span>@GetFallbackResourceLabel(id)</span>
+            }
+        }
+    </text>;
+
+    private ResourceEndpoint? ResolveEndpoint(ResourceEndpointReference reference) =>
+        FindRelatedResource(reference.ResourceId)?.Endpoints.FirstOrDefault(endpoint =>
+            string.Equals(endpoint.Name, reference.EndpointName, StringComparison.OrdinalIgnoreCase));
+
+    private string EndpointSearchText(ResourceEndpointReference reference) =>
+        string.Join(" ", RelatedLabel(reference.ResourceId), reference.EndpointName,
+            ResolveEndpoint(reference) is { } endpoint ? FormatEndpointSummary(endpoint) : null);
+
+    private RenderFragment EndpointReference(ResourceEndpointReference reference, string? ownerId = null) => @<text>
+        @if (!string.Equals(reference.ResourceId, ownerId, StringComparison.OrdinalIgnoreCase))
+        {
+            @RelatedLink(reference.ResourceId)
+        }
+        <strong>@reference.EndpointName</strong>
+        @if (ResolveEndpoint(reference) is { } endpoint)
+        {
+            <span>@FormatEndpointSummary(endpoint)</span>
+        }
+    </text>;
 
     private string FormatEndpointSummary(ResourceEndpoint endpoint)
     {
@@ -645,33 +684,11 @@
             : L["{0}:{1}", protocol, endpoint.TargetPort.Value.ToString(CultureInfo.InvariantCulture)].Value;
     }
 
-    private string MappingProviderLabel(ResourceEndpointMappingDefinition mapping)
-    {
-        var providerId = GetMappingProviderId(mapping);
-        if (string.IsNullOrWhiteSpace(providerId))
-        {
-            return L["Provider: network"].Value;
-        }
-
-        var provider = FindRelatedResource(providerId);
-        return provider is null
-            ? L["Provider: {0}", GetFallbackResourceLabel(providerId)].Value
-            : L["Provider: {0}", GetResourceLabel(provider)].Value;
-    }
+    private string MappingProviderLabel(ResourceEndpointMappingDefinition mapping) =>
+        GetMappingProviderId(mapping) is { } id ? RelatedLabel(id) : L["Network"].Value;
 
     private string? GetMappingProviderId(ResourceEndpointMappingDefinition mapping) =>
         FirstNonEmpty(mapping.ProviderResourceId, mapping.NetworkResourceId, mapping.Source.ResourceId);
-
-    private Resource? FindMappingResource(string resourceId, Resource? fallbackResource = null)
-    {
-        if (fallbackResource is not null &&
-            string.Equals(fallbackResource.Id, resourceId, StringComparison.OrdinalIgnoreCase))
-        {
-            return fallbackResource;
-        }
-
-        return FindRelatedResource(resourceId);
-    }
 
     private RenderFragment ResourceLink(string resourceId)
     {
@@ -682,12 +699,6 @@
                                   Resource="@resource"
                                   Metadata="@resource?.EffectiveTypeId" />;
     }
-
-    private RenderFragment ResourceLink(Resource resource) =>
-        @<ResourcePillLink Label="@GetResourceLabel(resource)"
-                           Href="@BuildResourceRoute(resource.Id)"
-                           Resource="@resource"
-                           Metadata="@resource.EffectiveTypeId" />;
 
     private Resource? FindRelatedResource(string resourceId)
     {
@@ -718,20 +729,6 @@
         return string.IsNullOrWhiteSpace(route.Match.PathPrefix)
             ? host
             : $"{host}{route.Match.PathPrefix}";
-    }
-
-    private string FormatLoadBalancerRouteTarget(LoadBalancerRouteTarget target)
-    {
-        var resource = FindRelatedResource(target.ResourceId);
-        var label = resource is null ? GetFallbackResourceLabel(target.ResourceId) : GetResourceLabel(resource);
-        if (!string.IsNullOrWhiteSpace(target.EndpointName))
-        {
-            return $"{label}/{target.EndpointName}";
-        }
-
-        return target.Port is null
-            ? label
-            : $"{label}:{target.Port.Value}";
     }
 
     private string FormatLoadBalancerRouteCounts(Resource resource)
