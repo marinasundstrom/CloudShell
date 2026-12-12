@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- On short screens, resource dashboards and operational tabs stay reachable while editing tags. The view switcher stays in reach and navigation resets the pane scroll position. Routine refresh timestamps no longer trigger live status announcements.
+
 - Fixed resource lists shrinking to zero height with filters open on small screens. Filters and results scroll together, and resource links announce the name, state and type once.
 
 - The full resource list keeps mapped endpoints and copy commands available on phones. Long names wrap, nested rows retain their tree alignment, and the return button stays beside the heading.

@@ -5,7 +5,7 @@
     <ResourceTagPills Tags="Value" OnEdit="Edit" OnRemove="Remove" Disabled="@Disabled" />
     <p class="tag-help">Use a tag such as production, or a key and value such as team: payments. Select a pill to edit it.</p>
     <div class="tag-fields" @onkeydown="HandleKey">
-        <FluentTextField Label="Tag" @bind-Value="Text" Immediate="true" Disabled="@Disabled" Placeholder="team: payments or production" />
+        <FluentTextField Label="Tag" @bind-Value="Text" Immediate="true" Disabled="@Disabled" Placeholder="team: payments" />
         <FluentButton OnClick="Add" Disabled="@(Disabled || string.IsNullOrWhiteSpace(Text))" IconStart="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size16.Add().WithColor("currentColor"))">@(EditingKey is null ? "Add tag" : "Update tag")</FluentButton>
         @if (EditingKey is not null) { <FluentButton Appearance="Appearance.Stealth" OnClick="Reset">Cancel edit</FluentButton> }
     </div>

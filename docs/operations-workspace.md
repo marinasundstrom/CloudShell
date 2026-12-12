@@ -430,6 +430,12 @@ refresh use icons with accessible names and hints. The tag count replaces
 inline pills, which remain available in the [tags panel](resource-metadata.md).
 Density is controlled in Quick settings.
 
+On screens up to 40rem tall, the resource heading, tag editor and active pane
+share one scroll area. The view switcher stays accessible as content scrolls.
+Successful navigation returns the pane to the top and preserves the inventory
+scroll position. The refresh timestamp remains visible text. Only refresh
+failures and filter warnings use live status announcements in this row.
+
 At viewport widths up to 760px, Show resources opens a drawer and disables
 interaction with the resource pane behind it. Tap the shaded area, choose
 Hide resources, or press Escape to return focus to Show resources. An open

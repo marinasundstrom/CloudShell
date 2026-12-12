@@ -1,4 +1,9 @@
-.resource-tag-editor { margin-bottom:.75rem; }
+.resource-tag-editor { container-type:inline-size; margin-bottom:.75rem; }
 .tag-help { font-size:.8rem;color:var(--cloudshell-text-muted, var(--neutral-foreground-hint));margin:.5rem 0; }
 .tag-fields { display:flex;flex-wrap:wrap;gap:.5rem;align-items:end; }
 .tag-fields ::deep fluent-text-field { flex:1 1 10rem;min-width:0; }
+
+@container (max-width: 24rem) {
+    .tag-fields ::deep fluent-text-field,
+    .tag-fields ::deep fluent-select { flex:1 0 100%; width:100%; min-width:0; }
+}

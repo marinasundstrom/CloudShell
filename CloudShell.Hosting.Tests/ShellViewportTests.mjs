@@ -48,3 +48,22 @@ test('shell restores desktop navigation immediately and never carries an open dr
     assert.equal(collapsed, false);
     assert.deepEqual(changes, [false, true, false]);
 });
+
+test('navigation resets both resource scroll layouts and preserves the inventory position', async () => {
+    const source = await readFile(new URL('../CloudShell.Hosting/wwwroot/shell.js', import.meta.url), 'utf8');
+    const panes = new Map(['.operations-main', '.operations-content', '.inventory-body', '.inventory-rows']
+        .map(selector => [selector, { scrollTop: 140, scrollLeft: 8 }]));
+    const document = {
+        documentElement: {}, body: {},
+        addEventListener() {},
+        querySelectorAll: selector => selector.split(',').map(key => panes.get(key.trim())).filter(Boolean)
+    };
+    const window = { scrollTo() {}, matchMedia: () => ({ addEventListener() {} }) };
+    runInNewContext(source, { window, document });
+    window.cloudShellLayout.scrollToTop();
+    for (const [selector, pane] of panes) {
+        const inventory = selector.startsWith('.inventory');
+        assert.equal(pane.scrollTop, inventory ? 140 : 0, selector);
+        assert.equal(pane.scrollLeft, inventory ? 8 : 0, selector);
+    }
+});

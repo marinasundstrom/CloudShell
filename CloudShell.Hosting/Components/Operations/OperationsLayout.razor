@@ -272,10 +272,10 @@
                 <PanelLoadingIndicator Label="@L["Loading resources…"].Value" />
             }
         </div>
-        <div class="operations-freshness" role="status">
-            @if (Error is not null) { <span>@L[Error]</span> }
+        <div class="operations-freshness">
+            @if (Error is not null) { <span role="status">@L[Error]</span> }
             else if (!preparingViews && UpdatedAt is not null) { <span>@L["Updated {0} · refreshes every 5 seconds", UpdatedAt.Value.ToLocalTime().ToString("HH:mm:ss")]</span> }
-            @if (Selected is not null && (!Display.ShowsResource(Selected) || (!MatchesFilter(Selected) || !FilteredResources.Any(r => r.Id == Selected.Id)))) { <span>@L["Selected resource is outside the list filter."]</span> }
+            @if (Selected is not null && (!Display.ShowsResource(Selected) || (!MatchesFilter(Selected) || !FilteredResources.Any(r => r.Id == Selected.Id)))) { <span role="status">@L["Selected resource is outside the list filter."]</span> }
         </div>
         @if (!InventoryOnly) { @ActionFeedback }
         @* Preserve the resource page and its configuration menu when only the selected view changes. *@
