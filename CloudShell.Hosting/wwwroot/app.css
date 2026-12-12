@@ -2130,6 +2130,10 @@ h3 {
     gap: .5rem;
 }
 
+.activity-view .resource-panel-embedded > header > .resource-panel-heading { flex-basis: 8rem; }
+.resource-activity-filters[hidden] { display: none; }
+.resource-activity-filters :is(fluent-text-field, fluent-select) { width: 100%; min-width: 0; }
+
 .resource-activity-filters {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
@@ -2147,6 +2151,7 @@ h3 {
 
 .resource-activity-filter-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: .45rem;
     align-items: center;
 }
@@ -2198,63 +2203,50 @@ h3 {
     color: var(--cloudshell-category-violet);
 }
 
-.resource-activity-badges {
-    display: inline-flex;
-    align-items: center;
-    gap: .35rem;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-}
-
 .resource-activity-list {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: .5rem;
 }
 
 .resource-activity-event {
     display: grid;
-    gap: .45rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .35rem;
     padding: .65rem .7rem;
-    border: 0;
     border-radius: var(--cloudshell-control-radius);
     background: var(--cloudshell-inset-background);
-}
-
-.resource-activity-event>div,
-.resource-activity-event footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: .75rem;
-}
-
-.resource-activity-event p {
-    margin: 0;
     overflow-wrap: anywhere;
 }
 
-.resource-activity-event span,
-.resource-activity-event time {
+.resource-activity-title,
+.resource-activity-event footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem .65rem;
     color: var(--cloudshell-text-muted);
     font-size: .82rem;
 }
 
-.resource-activity-level {
-    border-radius: 999px;
-    padding: .12rem .45rem;
-    border: 1px solid var(--cloudshell-divider);
+.resource-activity-title strong {
+    color: var(--cloudshell-text);
+    font-size: .92rem;
 }
 
-.resource-activity-level.warning {
-    color: var(--cloudshell-warning-text);
+.resource-activity-title time {
+    margin-inline-start: auto;
+    font-variant-numeric: tabular-nums;
 }
 
-.resource-activity-level.error {
-    color: var(--cloudshell-danger-text);
-}
+.resource-activity-event p { margin: 0; }
+.resource-activity-level { display: inline-flex; gap: .2rem; align-items: center; }
+.resource-activity-event footer fluent-anchor { margin-inline-start: auto; }
 
-.resource-activity-level.information {
-    color: var(--cloudshell-info-text);
+@media (pointer: coarse) {
+    .activity-view .resource-panel-actions fluent-button,
+    .resource-activity-filter-actions fluent-button { min-width: 44px; min-height: 44px; }
+    .resource-activity-event footer fluent-anchor::part(control) { display: flex; align-items: center; min-height: 44px; }
 }
 
 .container-app-status-pill {

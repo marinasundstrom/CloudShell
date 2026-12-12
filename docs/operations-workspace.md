@@ -132,6 +132,13 @@ source, its link appears once above the scrollable messages. Mixed results keep
 a link on each entry, even when different streams share a display name.
 Preview footer links name the destination pane and retain the current scope.
 
+The Activity pane opens with event counts and recent events visible. Use
+**Filters** to narrow results by event type, actor or time range. **Apply**
+updates the results. Closing the controls preserves draft values, and refreshes
+continue to use the applied filters. **Clear** also removes trace or span
+correlation. Event rows show severity, local time to the second, the actor and
+a trace link when available.
+
 Within a resource, Logs, Traces and Metrics use the workspace heading and
 resource list for selection. Log source and telemetry scope controls remain
 available. Shared views retain the resource picker.

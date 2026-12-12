@@ -7,7 +7,7 @@
 @inject ICoreShellRouteService ShellRoutes
 @inject IStringLocalizer<SharedResource> L
 
-<div class="generated-resource-view">
+<div class="generated-resource-view activity-view">
     <GeneratedResourceViewLayout ResourceType="ResourceType"
                                  ResourceId="@(ResourceId ?? string.Empty)"
                                  ViewId="@ResourcePredefinedViewIds.Activity"
@@ -28,6 +28,7 @@
     public string? SpanId { get; set; }
 
     private IReadOnlyList<ResourceEvent> Events { get; set; } = [];
+    private bool FiltersOpen;
     private bool IsLoading { get; set; }
     private string? EventTypeFilter { get; set; }
     private string? TriggeredByFilter { get; set; }
@@ -66,15 +67,17 @@
     private RenderFragment RenderActivity() => @<text>
         <ResourcePanel Title="@L["Activity"].Value" Description="@GetEventCountLabel()" Embedded="true" IsRefreshing="@IsLoading">
             <Actions>
+                <FluentButton Appearance="@(FiltersOpen || HasAppliedFilters ? Appearance.Accent : Appearance.Neutral)"
+                              IconStart="@(new Icons.Regular.Size20.Filter().WithColor("currentColor"))"
+                              Title="@L["Filters"]" aria-label="@L["Filters"]" aria-controls="activity-filters"
+                              aria-expanded="@(FiltersOpen ? "true" : "false")" OnClick="() => FiltersOpen = !FiltersOpen" />
                 <FluentButton Appearance="Appearance.Neutral" IconStart="@(new Icons.Regular.Size20.ArrowSync())"
-                              Disabled="@IsLoading" OnClick="Refresh">
-                    @L["Refresh"]
-                </FluentButton>
+                              Title="@L["Refresh"]" aria-label="@L["Refresh"]" Disabled="@IsLoading" OnClick="Refresh" />
             </Actions>
         <ChildContent>
         <FluentStack Orientation="Orientation.Vertical" HorizontalAlignment="HorizontalAlignment.Stretch" VerticalGap="12">
 
-        <div class="resource-activity-filters">
+        <div id="activity-filters" class="resource-activity-filters" hidden="@(!FiltersOpen)">
             <div>
                 <label for="resource-activity-event-type">@L["Event type"]</label>
                 <FluentTextField Id="resource-activity-event-type" AriaLabel="@L["Event type"].Value" Immediate="true" @bind-Value="EventTypeFilter"
@@ -145,30 +148,28 @@
                 @foreach (var resourceEvent in Events)
                 {
                     <article class="resource-activity-event">
-                        <div>
-                            <strong>@ResourceEventDisplayNames.GetDisplayName(resourceEvent.EventType, L)</strong>
-                            <span>@FormatEventMetadata(resourceEvent)</span>
+                        <div class="resource-activity-title">
+                            <strong title="@resourceEvent.EventType">@ResourceEventDisplayNames.GetDisplayName(resourceEvent.EventType, L)</strong>
+                            <span class="resource-activity-level">
+                                <ResourceSeverityIcon Severity="@resourceEvent.Severity" />
+                                @ResourceSignalSeverityParser.ToLevel(resourceEvent.Severity)
+                            </span>
+                            <time datetime="@resourceEvent.Timestamp.ToString("O", CultureInfo.InvariantCulture)">
+                                @FormatTimestamp(resourceEvent.Timestamp)
+                            </time>
+                        </div>
+                        <p>@resourceEvent.Message</p>
+                        <footer>
+                            <span class="resource-activity-group @ResourceEventDisplayNames.GetGroupClass(resourceEvent.EventType)">
+                                @ResourceEventDisplayNames.GetGroupName(resourceEvent.EventType, L)
+                            </span>
+                            <span>@FormatTriggeredBy(resourceEvent)</span>
                             @if (!string.IsNullOrWhiteSpace(resourceEvent.TraceId))
                             {
                                 <FluentAnchor Appearance="Appearance.Hypertext" Href="@BuildTraceRoute(resourceEvent)">
                                     @L["Trace {0}", FormatTraceId(resourceEvent.TraceId)]
                                 </FluentAnchor>
                             }
-                        </div>
-                        <p>@resourceEvent.Message</p>
-                        <footer>
-                            <time datetime="@resourceEvent.Timestamp.ToString("O", CultureInfo.InvariantCulture)">
-                                @FormatTimestamp(resourceEvent.Timestamp)
-                            </time>
-                            <div class="resource-activity-badges">
-                                <span
-                                    class="resource-activity-group @ResourceEventDisplayNames.GetGroupClass(resourceEvent.EventType)">
-                                    @ResourceEventDisplayNames.GetGroupName(resourceEvent.EventType, L)
-                                </span>
-                                <span class="resource-activity-level @GetSeverityClass(resourceEvent.Severity)">
-                                    @ResourceSignalSeverityParser.ToLevel(resourceEvent.Severity)
-                                </span>
-                            </div>
                         </footer>
                     </article>
                 }
@@ -306,9 +307,6 @@
             ? L["Triggered by system"].Value
             : L["Triggered by {0}", resourceEvent.TriggeredBy].Value;
 
-    private string FormatEventMetadata(ResourceEvent resourceEvent) =>
-        L["{0} · {1}", ResourceEventDisplayNames.GetGroupName(resourceEvent.EventType, L), FormatTriggeredBy(resourceEvent)].Value;
-
     private static string BuildTraceRoute(ResourceEvent resourceEvent)
     {
         var query = new Dictionary<string, string?>
@@ -331,15 +329,7 @@
             : traceId[^12..];
 
     private static string FormatTimestamp(DateTimeOffset timestamp) =>
-        timestamp.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
-
-    private static string GetSeverityClass(ResourceSignalSeverity severity) =>
-        severity switch
-        {
-            ResourceSignalSeverity.Warning => "warning",
-            ResourceSignalSeverity.Error => "error",
-            _ => "information"
-        };
+        timestamp.ToLocalTime().ToString("G", CultureInfo.CurrentCulture);
 
     private sealed record ResourceActivityGroup(
         string DisplayName,

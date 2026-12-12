@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Resource Activity keeps filters collapsible and wraps long actor names, severity and trace links on narrow screens. Event timestamps now include seconds.
+
 - Dashboard previews name their destination panes and show a shared log source once, keeping individual links for mixed streams.
 
 - System and resource dashboards show compact layout cards while editing, with larger touch controls and room to reorder widgets on small screens.

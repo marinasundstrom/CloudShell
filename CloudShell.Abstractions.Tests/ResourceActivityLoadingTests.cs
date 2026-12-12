@@ -17,6 +17,22 @@ namespace CloudShell.Abstractions.Tests;
 public sealed class ResourceActivityLoadingTests
 {
     [Fact]
+    public async Task FiltersStartCollapsedAndActivityRemainsVisible()
+    {
+        await Render(new Capture(), async renderer =>
+        {
+            var rendered = await renderer.RenderComponentAsync<CapturedActivity>(Parameters());
+            var html = rendered.ToHtmlString();
+            Assert.Contains("aria-controls=\"activity-filters\"", html);
+            Assert.Contains("aria-expanded=\"false\"", html);
+            Assert.Contains("class=\"resource-activity-filters\" hidden", html);
+            Assert.Contains("Recorded activity", html);
+            Assert.Contains("Triggered by system", html);
+            Assert.Contains("resource-severity-icon", html);
+        });
+    }
+
+    [Fact]
     public async Task InitialFailureStaysLocalAndCanBeRetried()
     {
         var pending = new TaskCompletionSource();
