@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Preview expandable addresses in the resource inventory and Overview, page the Endpoints widget, and preserve distinct tunnel sources and unresolved ports.
+
 - Group and page resource diagnostics with reusable inventory controls, show errors first, and derive load-balancer protocol counts from complete route inventories.
 
 - Configuration → Endpoints now shows searchable, paged network mappings and load-balancer routes on both the gateway and target, with related resource links and narrow-screen layouts.

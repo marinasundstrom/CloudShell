@@ -1,5 +1,13 @@
+@inject IStringLocalizer<SharedResource> L
+
 @if (Context.Resource is { } resource)
 {
     <ResourceEndpointLinks Resource="resource" Resources="Context.Resources" />
+    @if (ResourcePredefinedViewVisibility.HasEndpointsView(resource))
+    {
+        <FluentAnchor Appearance="Appearance.Hypertext" Href="@OperationsNavigation.Pane(resource.Id, "endpoints")">
+            @L["View endpoint details"]
+        </FluentAnchor>
+    }
 }
 @code { [CascadingParameter] public OperationsWorkspaceContext Context { get; set; } = default!; }

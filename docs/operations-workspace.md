@@ -167,9 +167,14 @@ available. Shared views retain the resource picker.
 The resource list, Endpoints widget and configuration views share
 `ShellEndpointAddress`. Its optional `LabelContent` groups an endpoint name,
 exposure and tunnel details above the address beside a single copy button.
-The inventory keeps all observed addresses visible and aligns copy buttons
-within each resource. On narrow screens the addresses move below the resource
-name and the state and type can wrap independently.
+The inventory and Configuration → Overview preview two observed addresses.
+Expand the preview to see the rest. On narrow screens inventory addresses move
+below the resource name, and the state and type can wrap independently.
+The dashboard widget pages through three entries at a time, including
+unresolved endpoints after observed addresses. Separate forwarding sources
+remain distinct even when they share an address and target.
+The widget links to Configuration → Endpoints when available. Overview links
+to the full endpoint, exposure and DNS inventories.
 HTTP and HTTPS links open in a separate tab.
 Other protocols stay selectable as text. The list shortens long addresses
 while the dashboard and configuration wrap them. Copy uses the complete

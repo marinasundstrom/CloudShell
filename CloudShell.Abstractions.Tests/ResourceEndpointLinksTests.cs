@@ -98,6 +98,51 @@ public sealed class ResourceEndpointLinksTests
         Assert.DoesNotContain("href=\"https://sample.devtunnels.ms", html);
     }
 
+    [Fact]
+    public async Task LargeAddressSetsOfferExpansionInInventoryAndPagingInWidgets()
+    {
+        var addresses = Enumerable.Range(1, 7).Select(i =>
+            ResourceEndpointNetworkMapping.ForEndpoint("app", "http", $"https://entry-{i}.example.test")).ToArray();
+        var resource = CreateResource(addresses);
+        var inventory = await Render(resource, true);
+        Assert.Contains("Show 5 more addresses", inventory);
+        Assert.Contains("entry-2.example.test", inventory);
+        Assert.DoesNotContain("entry-3.example.test", inventory);
+        var widget = await Render(resource, false);
+        Assert.Contains("Next endpoints", widget);
+        Assert.Contains("entry-3.example.test", widget);
+        Assert.DoesNotContain("entry-4.example.test", widget);
+    }
+
+    [Fact]
+    public async Task ForwardingOnePortDoesNotHideAnotherUnresolvedSourceNamedLikeTheTarget()
+    {
+        var address = ResourceEndpointNetworkMapping.ForEndpoint("app", "http", "https://public.example.test") with
+            { SourceEndpointName = "public", NetworkResourceId = "tunnel" };
+        var tunnel = CreateResource([address]) with
+        {
+            Id = "tunnel",
+            Capabilities = [new("networking.developmentTunnel")],
+            Endpoints = [new("public", "https"), new("http", "http")]
+        };
+        var html = await Render(tunnel, false);
+        Assert.Contains("Not forwarding", html);
+        Assert.Contains(">http</strong>", html);
+        Assert.DoesNotContain(">public</strong>", html);
+    }
+
+    [Fact]
+    public async Task DistinctForwardingSourcesRemainVisibleWhenTheirTargetAndAddressMatch()
+    {
+        var address = ResourceEndpointNetworkMapping.ForEndpoint("app", "http", "https://public.example.test");
+        var html = await Render(CreateResource([
+            address with { SourceEndpointName = "external" },
+            address with { SourceEndpointName = "internal" }
+        ]) with { Id = "network", Endpoints = [] }, true);
+        Assert.Contains("external", html);
+        Assert.Contains("internal", html);
+    }
+
     private static Resource CreateResource(IReadOnlyList<ResourceEndpointNetworkMapping> mappings) =>
         new("app", "App", "Application", "Test", "local", ResourceState.Running,
             [new("http", "http", TargetPort: 5174)], "1", DateTimeOffset.UnixEpoch, [],

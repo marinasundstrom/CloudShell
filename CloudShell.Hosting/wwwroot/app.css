@@ -694,9 +694,9 @@ h3 {
 .resource-failure-indicator {
     display: inline-grid;
     place-items: center;
-    width: 1.2rem;
-    height: 1.2rem;
-    flex: 0 0 1.2rem;
+    width: max(1.2rem, 20px);
+    height: max(1.2rem, 20px);
+    flex: 0 0 max(1.2rem, 20px);
 }
 
 .resource-name-cell .resource-failure-indicator {
@@ -1188,6 +1188,15 @@ h3 {
 
 .generated-resource-view .detail-list {
     grid-template-columns: minmax(9rem, 16rem) minmax(0, 1fr);
+}
+
+.generated-resource-view .detail-list dd > fluent-anchor,
+.generated-resource-view .detail-list dd > fluent-anchor::part(control) {
+    max-width: 100%;
+    height: auto;
+    white-space: normal;
+    text-align: start;
+    overflow-wrap: anywhere;
 }
 
 .generated-resource-view .detail-list dt {
@@ -2369,8 +2378,8 @@ h3 {
 .resource-pill-icon {
     display: grid;
     place-items: center;
-    width: 1.05rem;
-    height: 1.05rem;
+    width: max-content;
+    height: auto;
     color: var(--cloudshell-accent-foreground);
 }
 
