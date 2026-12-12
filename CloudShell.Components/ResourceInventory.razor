@@ -9,7 +9,7 @@
         @if (Items.Count > PageSize || HasFilters)
         {
             <ResourceInventoryFilters @bind-Search="Search" @bind-Filter="Filter"
-                                      SearchLabel="@SearchLabel" Placeholder="@SearchLabel"
+                                      SearchLabel="@SearchLabel" Placeholder="@(SearchPlaceholder ?? SearchLabel)"
                                       FilterLabel="@FilterLabel" AllLabel="@AllLabel"
                                       Options="@Items.Select(FilterValue)" />
         }
@@ -46,6 +46,7 @@
     [Parameter, EditorRequired] public RenderFragment<IReadOnlyList<TItem>> ChildContent { get; set; } = default!;
     [Parameter] public bool Embedded { get; set; }
     [Parameter] public int PageSize { get; set; } = 5;
+    [Parameter] public string? SearchPlaceholder { get; set; }
     [Parameter] public string SearchLabel { get; set; } = "Search";
     [Parameter] public string FilterLabel { get; set; } = "Filter";
     [Parameter] public string AllLabel { get; set; } = "All";

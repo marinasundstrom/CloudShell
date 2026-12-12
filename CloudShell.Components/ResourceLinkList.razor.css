@@ -18,6 +18,11 @@ li {
 
 li + li { border-block-start: 1px solid var(--cloudshell-divider); }
 
+.resource-link-unavailable {
+    color: var(--cloudshell-text-muted);
+    overflow-wrap: anywhere;
+}
+
 .resource-link-name {
     min-width: 0;
     flex: 1 1 10rem;

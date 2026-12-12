@@ -874,32 +874,6 @@ h3 {
     line-height: 1.35;
 }
 
-.configuration-dependency-list,
-.resource-troubleshooting-list {
-    margin-top: .75rem;
-}
-
-.resource-troubleshooting-list {
-    display: grid;
-    gap: .5rem;
-}
-
-.resource-troubleshooting-details {
-    border: 1px solid var(--cloudshell-divider);
-    border-radius: 4px;
-    background: var(--cloudshell-surface-muted);
-}
-
-.resource-troubleshooting-details summary {
-    cursor: pointer;
-    padding: .55rem .65rem;
-    font-weight: 600;
-}
-
-.resource-troubleshooting-details > :not(summary) {
-    margin: 0 .65rem .65rem;
-}
-
 @media (max-width: 56.25rem) {
     .mobile-icon-only .mobile-button-label {
         display: none;

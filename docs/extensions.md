@@ -99,12 +99,18 @@ Use `ResourceLinkList` for a short set of related resources. Supply visible
 resources in display order, with a unique ID per row. The list wraps long
 names and shows lifecycle state when available. `GetSummary` can add a
 resource type, `GetIconName` selects a provider icon, and `GetProgressLabel`
-can describe an action in progress. For a dashboard preview, pass a limited
-selection and link to the full pane. For a longer list, render it inside
+can describe an action in progress. If a visible resource references a
+dependency the user cannot open, pass its already visible label through
+`UnavailableLabels`. These entries follow the links as plain text, without
+an icon or lifecycle state. Include them in the page and filter counts.
+For a dashboard preview, pass a limited selection and link to the full pane.
+For a longer list, render it inside
 `ResourceInventory<Resource>` as in Configuration → Overview.
 
 Use `ResourceInventory<TItem>` for collections already loaded by the view.
-Its child template receives the current page of matching items. For example,
+Set `SearchPlaceholder` for a short visible prompt when the full accessible
+`SearchLabel` would be clipped in a narrow toolbar.
+The child template receives the current page of matching items. For example,
 `ResourceDiagnosticList` groups messages on that page by severity and title
 so that search and page counts still apply to individual messages.
 

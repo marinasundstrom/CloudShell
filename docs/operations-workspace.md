@@ -164,6 +164,14 @@ resource list for selection, including links that specify the resource in the
 query string. Log source and telemetry scope controls remain
 available. Shared views retain the resource picker.
 
+The shared application Configuration view shows resource properties as soon
+as the resource loads. Startup dependencies resolve separately. Each visible
+dependency links to its dashboard and shows its type and reported state.
+Unavailable references appear last as plain text. Above five dependencies,
+search by name, ID or type and filter by state. A failed inventory refresh
+retains the last list only if the declared dependencies have stayed the same.
+Expand Troubleshooting details for identifiers, capabilities and operations.
+
 Configuration → Identity separates access to other resources from access to
 the current resource. Each direction shows the identity and permission, with
 links to the related resource's Identity view when visible. Access control

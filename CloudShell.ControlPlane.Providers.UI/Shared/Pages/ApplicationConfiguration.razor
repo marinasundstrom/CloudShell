@@ -1,44 +1,35 @@
 @implements IDisposable
 @using System.Text.Json
 @inject IResourceManager ResourceManager
+@inject CloudShell.Hosting.Shell.ShellCatalog Catalog
 
-@if ((!HasSnapshot && IsLoading) || LoadError is not null)
+@if (IsLoading && !HasSnapshot)
 {
-    <ResourcePanel Embedded="true" Title="Resource properties">
-        <Actions>
-            <FluentButton IconStart="@(new Icons.Regular.Size20.ArrowSync())" Disabled="@IsLoading" OnClick="LoadAsync">Retry</FluentButton>
-        </Actions>
-        <ChildContent>
-            @if (IsLoading)
-            {
-                <div role="status">Loading resource properties…</div>
-            }
-            else
-            {
-                <p role="alert">@LoadError @(HasSnapshot ? "Showing the last available configuration information." : null)</p>
-            }
-        </ChildContent>
-    </ResourcePanel>
+    <ResourceLoadingIndicator Label="Loading resource properties…" />
 }
-
-@if (!HasSnapshot && (IsLoading || LoadError is not null))
+@if (LoadError is not null)
 {
+    <p role="alert">@LoadError @(HasSnapshot ? "Showing the last available configuration information." : null)</p>
+    <FluentButton IconStart="@(new Icons.Regular.Size20.ArrowSync())" Disabled="@IsLoading" OnClick="LoadAsync">Retry</FluentButton>
 }
-else if (Resource is null)
+@if (HasSnapshot && Resource is null)
 {
     <EmptyState Title="Configuration is unavailable"
                 Message="The resource may have been removed or is no longer visible." />
 }
-else
+else if (Resource is not null)
 {
-    <ResourcePanel Embedded="true" Title="Resource properties" IsRefreshing="@IsLoading">
+    <ResourcePanel Embedded="true" Title="Resource properties" IsRefreshing="@(IsLoading && !LoadingDependencies)">
         <ResourceDetails>
             <dt>Name</dt>
             <dd>@Resource.Name</dd>
-            <dt>Display name</dt>
-            <dd>@Resource.EffectiveDisplayName</dd>
+            @if (!string.Equals(Resource.Name, Resource.EffectiveDisplayName, StringComparison.Ordinal))
+            {
+                <dt>Display name</dt>
+                <dd>@Resource.EffectiveDisplayName</dd>
+            }
             <dt>Type</dt>
-            <dd>@FormatResourceType(Resource)</dd>
+            <dd>@TypeLabel(Resource)</dd>
             <dt>Provider</dt>
             <dd>@Resource.Provider</dd>
             <dt>State</dt>
@@ -50,70 +41,64 @@ else
             <dt>Service discovery</dt>
             <dd>@GetServiceDiscoveryName()</dd>
             <dt>Environment variables</dt>
-            <dd>@GetEnvironmentSummary()</dd>
-            <dt>Startup dependencies</dt>
-            <dd>@GetDependencySummary()</dd>
+            <dd>@CountEnvironmentVariables(Resource)</dd>
+            @if (DependencyIds.Length == 0)
+            {
+                <dt>Startup dependencies</dt>
+                <dd>None</dd>
+            }
             <dt>Last updated</dt>
             <dd>@FormatResourceTimestamp(Resource.LastUpdated)</dd>
         </ResourceDetails>
-
-        @if (Resource.DependsOn.Count > 0)
-        {
-            <div class="generated-list configuration-dependency-list">
-                <div>
-                    <strong>Startup dependencies</strong>
-                    @foreach (var dependency in DependencyRows)
-                    {
-                        @if (dependency.Resource is null)
-                        {
-                            <span>@dependency.Label</span>
-                        }
-                        else
-                        {
-                            <FluentAnchor Appearance="Appearance.Hypertext" Href="@ResourceManagerRoutes.ResourceDetails(dependency.ResourceId)">
-                                <span>@dependency.Label</span>
-                            </FluentAnchor>
-                        }
-                    }
-                </div>
-            </div>
-        }
     </ResourcePanel>
 
-    <ResourcePanel Embedded="true" Title="Troubleshooting" Description="Stable identifiers and provider behavior for diagnosing this resource.">
+    @if (DependencyIds.Length > 0)
+    {
+        @if (LoadingDependencies && DependencyRows.Count == 0)
+        {
+            <ResourceLoadingIndicator Label="Loading startup dependencies…" />
+        }
+        @if (DependencyError)
+        {
+            <p role="alert">Unable to load startup dependencies. @(DependencyRows.Count > 0 ? "Showing the last available dependencies." : null)</p>
+            <FluentButton IconStart="@(new Icons.Regular.Size20.ArrowSync())" Disabled="@IsLoading" OnClick="LoadAsync">Retry</FluentButton>
+        }
+        @if (DependencyRows.Count > 0)
+        {
+            <ResourceInventory TItem="ResourceDependencyRow" @key="Resource.Id" Embedded="true" Title="Startup dependencies"
+                               Items="DependencyRows" SearchText="DependencySearch" FilterValue="DependencyState"
+                               SearchLabel="Filter dependencies" SearchPlaceholder="Search"
+                               FilterLabel="Dependency state" AllLabel="All states"
+                               PreviousLabel="Previous dependencies" NextLabel="Next dependencies"
+                               NoMatchLabel="No matching dependencies" Context="rows">
+                <ResourceLinkList AriaLabel="Startup dependencies" Items="@(rows.Select(row => row.Resource).OfType<Resource>())"
+                                  GetHref="@(item => ResourceManagerRoutes.ResourceDetails(item.Id))"
+                                  GetLabel="ResourceDisplayLabels.GetQualifiedLabel" GetSummary="TypeLabel"
+                                  GetIconName="@(item => Types.GetValueOrDefault(item.EffectiveTypeId)?.Icon)"
+                                  UnavailableLabels="@rows.Where(row => row.Resource is null).Select(row => row.Label)" />
+            </ResourceInventory>
+        }
+    }
 
-        <div class="resource-troubleshooting-list">
-            <details class="resource-troubleshooting-details">
-                <summary>Resource identifiers</summary>
-                <ResourceDetails>
-                    <dt>Resource ID</dt>
-                    <dd>@Resource.Id</dd>
-                    <dt>Class</dt>
-                    <dd>@FormatResourceClass(Resource.ResourceClass)</dd>
-                    <dt>Visibility</dt>
-                    <dd>@FormatResourceVisibility(Resource.Visibility)</dd>
-                    <dt>Resource membership</dt>
-                    <dd>@FormatResourceGraphMembership(Resource.ResourceGraphMembership)</dd>
-                    <dt>Resource version</dt>
-                    <dd>@Resource.Version</dd>
-                </ResourceDetails>
-            </details>
-
-            <details class="resource-troubleshooting-details">
-                <summary>Capabilities and operations</summary>
-                <p>@GetCapabilityOperationSummary()</p>
-                <div class="generated-list">
-                    <div>
-                        <strong>Capabilities</strong>
-                        <span>@FormatList(Resource.ResourceCapabilities.Select(capability => FormatCapabilityLabel(capability.Id)))</span>
-                    </div>
-                    <div>
-                        <strong>Operations</strong>
-                        <span>@FormatList(Resource.ResourceActions.Select(FormatActionLabel))</span>
-                    </div>
-                </div>
-            </details>
-        </div>
+    <ResourcePanel Embedded="true" Title="Troubleshooting">
+        <ResourceDetailsDisclosure Title="Resource identifiers">
+            <dt>Resource ID</dt>
+            <dd>@Resource.Id</dd>
+            <dt>Class</dt>
+            <dd>@FormatResourceClass(Resource.ResourceClass)</dd>
+            <dt>Visibility</dt>
+            <dd>@FormatResourceVisibility(Resource.Visibility)</dd>
+            <dt>Resource membership</dt>
+            <dd>@FormatResourceGraphMembership(Resource.ResourceGraphMembership)</dd>
+            <dt>Resource version</dt>
+            <dd>@Resource.Version</dd>
+        </ResourceDetailsDisclosure>
+        <ResourceDetailsDisclosure Title="@GetCapabilityOperationSummary()">
+            <dt>Capabilities</dt>
+            <dd>@FormatList(Resource.ResourceCapabilities.Select(capability => FormatCapabilityLabel(capability.Id)))</dd>
+            <dt>Operations</dt>
+            <dd>@FormatList(Resource.ResourceActions.Select(FormatActionLabel))</dd>
+        </ResourceDetailsDisclosure>
     </ResourcePanel>
 }
 
@@ -122,6 +107,10 @@ else
     public string? ResourceId { get; set; }
 
     private Resource? Resource { get; set; }
+    private string[] DependencyIds = [];
+    private bool LoadingDependencies;
+    private bool DependencyError;
+    private readonly Dictionary<string, ResourceTypeContribution> Types = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<ResourceDependencyRow> DependencyRows { get; set; } = [];
     private static readonly string[] EnvironmentAttributeRoots =
     [
@@ -156,6 +145,9 @@ else
         {
             Resource = null;
             DependencyRows = [];
+            DependencyIds = [];
+            DependencyError = false;
+            LoadingDependencies = false;
             HasSnapshot = false;
             DisplayedResourceId = resourceId;
         }
@@ -164,11 +156,28 @@ else
         try
         {
             var resource = string.IsNullOrWhiteSpace(resourceId) ? null : await ResourceManager.GetResourceAsync(resourceId);
-            var resolvedRows = resource is null ? [] : await CreateDependencyRowsAsync(resource);
             if (IsDisposed || version != LoadVersion) return;
             Resource = resource;
-            DependencyRows = resolvedRows;
             HasSnapshot = true;
+            var ids = resource?.DependsOn.Where(id => !string.IsNullOrWhiteSpace(id))
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToArray() ?? [];
+            if (!DependencyIds.SequenceEqual(ids, StringComparer.OrdinalIgnoreCase))
+                DependencyRows = [];
+            DependencyIds = ids;
+            DependencyError = false;
+            if (ids.Length == 0) return;
+
+            LoadingDependencies = true;
+            StateHasChanged();
+            try
+            {
+                var rows = await CreateDependencyRowsAsync(ids);
+                if (!IsDisposed && version == LoadVersion) DependencyRows = rows;
+            }
+            catch (Exception)
+            {
+                if (!IsDisposed && version == LoadVersion) DependencyError = true;
+            }
         }
         catch (Exception)
         {
@@ -177,36 +186,26 @@ else
         }
         finally
         {
-            if (!IsDisposed && version == LoadVersion) IsLoading = false;
+            if (!IsDisposed && version == LoadVersion) IsLoading = LoadingDependencies = false;
         }
     }
 
-    private string GetEnvironmentSummary()
+    protected override void OnInitialized()
     {
-        if (Resource is null)
-        {
-            return "No environment variables are configured.";
-        }
-
-        var count = CountEnvironmentVariables(Resource);
-        return count switch
-        {
-            0 => "No environment variables are configured for this resource.",
-            1 => "1 environment variable is configured for this resource.",
-            _ => $"{count} environment variables are configured for this resource."
-        };
+        foreach (var type in Catalog.ResourceTypes) Types.TryAdd(type.Id, type);
     }
 
-    private string GetDependencySummary() =>
-        DependencyRows.Count switch
-        {
-            0 => "No startup dependencies are configured for this resource.",
-            1 => "1 startup dependency is configured for this resource.",
-            _ => $"{DependencyRows.Count} startup dependencies are configured for this resource."
-        };
+    private string TypeLabel(Resource resource) =>
+        Types.GetValueOrDefault(resource.EffectiveTypeId)?.DisplayName ?? FormatResourceType(resource);
+
+    private string DependencySearch(ResourceDependencyRow row) =>
+        row.Resource is { } item ? $"{row.Label} {row.ResourceId} {TypeLabel(item)}" : row.Label;
+
+    private static string DependencyState(ResourceDependencyRow row) =>
+        row.Resource is null ? "Unavailable" : row.Resource.State?.ToString() ?? "Not reported";
 
     private string GetCapabilityOperationSummary() =>
-        $"{Resource?.ResourceCapabilities.Count ?? 0} capabilities and {Resource?.ResourceActions.Count ?? 0} operations are available.";
+        $"Capabilities ({Resource?.ResourceCapabilities.Count ?? 0}) and operations ({Resource?.ResourceActions.Count ?? 0})";
 
     private string GetServiceDiscoveryName()
     {
@@ -447,18 +446,10 @@ else
         }
     }
 
-    private async Task<IReadOnlyList<ResourceDependencyRow>> CreateDependencyRowsAsync(Resource resource)
+    private async Task<IReadOnlyList<ResourceDependencyRow>> CreateDependencyRowsAsync(string[] dependencyIds)
     {
-        var dependencyIds = resource.DependsOn
-            .Where(dependency => !string.IsNullOrWhiteSpace(dependency))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-        if (dependencyIds.Length == 0)
-        {
-            return [];
-        }
-
         var resourcesById = (await ResourceManager.ListResourcesAsync())
+            .DistinctBy(candidate => candidate.Id, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(candidate => candidate.Id, StringComparer.OrdinalIgnoreCase);
         return dependencyIds
             .Select(dependencyId =>
@@ -469,7 +460,8 @@ else
                     : ResourceDisplayLabels.GetQualifiedLabel(dependency);
                 return new ResourceDependencyRow(dependencyId, label, dependency);
             })
-            .OrderBy(row => row.Label, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(row => row.Resource is null)
+            .ThenBy(row => row.Label, StringComparer.OrdinalIgnoreCase)
             .ThenBy(row => row.ResourceId, StringComparer.OrdinalIgnoreCase)
             .ToArray();
     }

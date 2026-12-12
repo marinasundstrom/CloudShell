@@ -1,5 +1,7 @@
 using System.Reflection;
 using CloudShell.Abstractions.ControlPlane;
+using CloudShell.Abstractions.Extensions;
+using CloudShell.Hosting.Shell;
 using CloudShell.Abstractions.ResourceManager;
 using CloudShell.ControlPlane.Providers.UI.Shared.Pages;
 using Microsoft.AspNetCore.Components;
@@ -29,12 +31,55 @@ public sealed class ApplicationConfigurationLoadingTests
     }
 
     [Fact]
+    public async Task PropertiesRenderBeforeDependenciesAndMissingReferencesStayUnlinked()
+    {
+        var pending = new TaskCompletionSource<IReadOnlyList<Resource>>();
+        await Render(async (renderer, _) =>
+        {
+            var rendered = renderer.BeginRenderingComponent<CapturedConfiguration>(Parameters());
+            Assert.Contains("Service discovery", rendered.ToHtmlString());
+            Assert.Contains("Loading startup dependencies", rendered.ToHtmlString());
+            var vault = App() with { Id = "vault", Name = "Team vault", State = ResourceState.Stopped };
+            pending.SetResult([vault, vault]);
+            await rendered.QuiescenceTask;
+            var html = rendered.ToHtmlString();
+            Assert.Contains("Stopped", html);
+            Assert.Equal(1, html.Split("/resources/vault").Length - 1);
+            Assert.Contains("missing (unavailable)", html);
+            Assert.DoesNotContain("/resources/missing", html);
+        }, () => Task.FromResult<Resource?>(App() with { DependsOn = ["vault", "VAULT", "missing"] }),
+            new() { Inventory = pending.Task });
+    }
+
+    [Fact]
+    public async Task LargeDependencyListPagesAndFiltersByState()
+    {
+        var items = Enumerable.Range(1, 7).Select(i => App() with
+        {
+            Id = $"worker-{i}", Name = $"Worker {i}", State = i == 7 ? ResourceState.Stopped : ResourceState.Running
+        }).ToArray();
+        await Render(async (renderer, _) =>
+        {
+            var rendered = await renderer.RenderComponentAsync<CapturedConfiguration>(Parameters());
+            var html = rendered.ToHtmlString();
+            Assert.Contains("Next dependencies", html);
+            Assert.Contains("Dependency state", html);
+            Assert.Contains("aria-label=\"Filter dependencies\"", html);
+            Assert.Contains("/resources/worker-5", html);
+            Assert.DoesNotContain("/resources/worker-6", html);
+        }, () => Task.FromResult<Resource?>(App() with { DependsOn = items.Select(item => item.Id).ToArray() }),
+            new() { Inventory = Task.FromResult<IReadOnlyList<Resource>>(items) });
+    }
+
+    [Fact]
     public async Task FailedDependencyInventoryOffersRetryWithoutPrivateDiagnostics()
     {
         await Render(async (renderer, _) =>
         {
             var rendered = await renderer.RenderComponentAsync<CapturedConfiguration>(Parameters());
-            Assert.Contains("Unable to load resource properties", rendered.ToHtmlString());
+            Assert.Contains("Unable to load startup dependencies", rendered.ToHtmlString());
+            Assert.Contains("Service discovery", rendered.ToHtmlString());
+            Assert.Contains("Resource identifiers", rendered.ToHtmlString());
             Assert.Contains("Retry", rendered.ToHtmlString());
             Assert.DoesNotContain("private diagnostics", rendered.ToHtmlString());
             Assert.DoesNotContain("No startup dependencies", rendered.ToHtmlString());
@@ -51,17 +96,33 @@ public sealed class ApplicationConfigurationLoadingTests
             Assert.Contains("Team vault", rendered.ToHtmlString());
             Assert.Contains("/resources/vault", rendered.ToHtmlString());
             var component = capture.Component!;
-            var original = Property(component, "Resource");
-            Assert.NotNull(original);
             state.Fail = true;
             await component.Refresh();
-            Assert.Same(original, Property(component, "Resource"));
+            Assert.NotNull(Property(component, "Resource"));
             Assert.Contains("Team vault", rendered.ToHtmlString());
-            Assert.NotNull(Field(component, "LoadError"));
+            Assert.True((bool)Field(component, "DependencyError")!);
             state.Fail = false;
             await component.Refresh();
-            Assert.Null(Field(component, "LoadError"));
+            Assert.False((bool)Field(component, "DependencyError")!);
         }, () => Task.FromResult<Resource?>(App()), state);
+    }
+
+    [Fact]
+    public async Task ChangedDependenciesClearOldLinksEvenIfInventoryFails()
+    {
+        var app = App();
+        await Render(async (renderer, capture) =>
+        {
+            var rendered = await renderer.RenderComponentAsync<CapturedConfiguration>(Parameters());
+            Assert.Contains("/resources/vault", rendered.ToHtmlString());
+            app = app with { DependsOn = ["new-vault"] };
+            capture.Fail = true;
+            await capture.Component!.SetParametersAsync(Parameters());
+            var html = rendered.ToHtmlString();
+            Assert.Contains("Unable to load startup dependencies", html);
+            Assert.DoesNotContain("/resources/vault", html);
+            Assert.DoesNotContain("Showing the last available dependencies", html);
+        }, () => Task.FromResult<Resource?>(app));
     }
 
     [Fact]
@@ -94,6 +155,7 @@ public sealed class ApplicationConfigurationLoadingTests
         services.AddLogging(); services.AddLocalization(); services.AddFluentUIComponents();
         services.AddSingleton<IJSRuntime, NoJs>();
         services.AddSingleton(capture);
+        services.AddSingleton(new ShellCatalog(new CloudShellExtensionRegistry(), new InMemoryCloudShellExtensionActivationStore()));
         services.AddSingleton(Create<IResourceManager>(capture));
         await using var provider = services.BuildServiceProvider();
         await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
@@ -110,6 +172,7 @@ public sealed class ApplicationConfigurationLoadingTests
         public CapturedConfiguration? Component;
         public Func<Task<Resource?>> Lookup = null!;
         public bool Fail;
+        public Task<IReadOnlyList<Resource>>? Inventory;
     }
     public sealed class CapturedConfiguration : ApplicationConfiguration
     {
@@ -125,7 +188,7 @@ public sealed class ApplicationConfigurationLoadingTests
             "GetResourceAsync" => Capture.Lookup(),
             "ListResourcesAsync" => Capture.Fail
                 ? Task.FromException<IReadOnlyList<Resource>>(new Exception("private diagnostics"))
-                : Task.FromResult<IReadOnlyList<Resource>>([App() with { Id = "vault", Name = "Team vault" }]),
+                : Capture.Inventory ?? Task.FromResult<IReadOnlyList<Resource>>([App() with { Id = "vault", Name = "Team vault" }]),
             _ => throw new NotSupportedException(method?.Name)
         };
     }

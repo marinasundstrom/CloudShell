@@ -25,6 +25,10 @@
             }
         </li>
     }
+    @foreach (var label in UnavailableLabels)
+    {
+        <li><span class="resource-link-unavailable">@label</span></li>
+    }
 </ul>
 
 @code {
@@ -32,6 +36,8 @@
     [Parameter, EditorRequired] public IEnumerable<Resource> Items { get; set; } = [];
     [Parameter, EditorRequired] public Func<Resource, string> GetHref { get; set; } = default!;
     [Parameter, EditorRequired] public Func<Resource, string> GetLabel { get; set; } = default!;
+    /// <summary>Plain text references that cannot be linked, displayed after visible resources.</summary>
+    [Parameter] public IEnumerable<string> UnavailableLabels { get; set; } = [];
     [Parameter] public Func<Resource, string?>? GetSummary { get; set; }
     [Parameter] public Func<Resource, string?>? GetIconName { get; set; }
     [Parameter] public Func<Resource, string?>? GetProgressLabel { get; set; }

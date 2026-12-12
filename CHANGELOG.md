@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Updated shared application configuration to show properties before dependency resolution, with searchable startup dependencies, lifecycle indicators and compact troubleshooting details.
+
 - Made RabbitMQ Broker endpoint contracts searchable and copyable, included alternate mappings and AMQPS, and kept loading and retry feedback local to the pane.
 
 - Separated incoming and outgoing resource access in Identity and added responsive, searchable permission tables with paging to Identity and Access control.
