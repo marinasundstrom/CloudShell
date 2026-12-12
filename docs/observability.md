@@ -359,6 +359,15 @@ Lifecycle cancellation emits `event.lifecycle.start.cancelled`, `stop.cancelled`
 
 ### Explorer resource selection
 
+The Logs **Sources** tab keeps the source name and action together. Below
+66rem of panel width, **Source details** reveals the description, kind, format,
+availability and capabilities. The active source remains openable so a user can
+return to its stream with the same resource and trace filters. The stream uses
+the shell theme for source badges, severity, hover and selection. A source
+change hides the previous read until the selected source and merged source
+filter match. Structured-only filtering can be cleared even when the new source
+has no structured entries.
+
 The log explorer resource filter includes both a log source owner and its runtime
 producer. Selecting a replica therefore includes its console logs even when the
 parent application owns the source. Selecting the parent continues to include

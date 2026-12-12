@@ -15,6 +15,29 @@ namespace CloudShell.Abstractions.Tests;
 public sealed class LogExplorerFailureTests
 {
     [Fact]
+    public async Task PendingMergedReadCannotPublishAsANewerSourceSelection()
+    {
+        await using var explorer = new LogExplorer { SourceIds = "api" };
+        var pending = new TaskCompletionSource<ILogSession?>();
+        Set(explorer, "LogManager", Proxy<ILogManager>((_, _) => new ValueTask<ILogSession?>(pending.Task)));
+        var api = new LogSource("api", "API", "Test", "API", LogSourceKind.Resource);
+        var worker = api with { Id = "worker", Name = "Worker" };
+        var merged = api with { Id = "__all" };
+        Set(explorer, "VisibleLogSources", new[] { api, worker });
+        var load = typeof(LogExplorer).GetMethod("LoadLogAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var matches = typeof(LogExplorer).GetMethod("IsLoadedSource", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var read = (Task)load.Invoke(explorer, [merged])!;
+        explorer.SourceIds = "worker";
+        pending.SetResult(null);
+        await read;
+
+        Assert.False((bool)matches.Invoke(explorer, [merged])!);
+        Assert.False((bool)matches.Invoke(explorer, [worker])!);
+        explorer.SourceIds = "api";
+        Assert.True((bool)matches.Invoke(explorer, [merged])!);
+    }
+
+    [Fact]
     public async Task WorkspaceRefreshDoesNotOverlapOrRepeatSelectionLoading()
     {
         var pending = new TaskCompletionSource<IReadOnlyList<LogSource>>();

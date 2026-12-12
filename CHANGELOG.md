@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Logs keeps source actions visible in narrow panels, exposes source metadata on demand, and uses the active theme for stream rows, selection and severity indicators. Switching streams hides stale entries and allows clearing the structured filter on plain-text sources.
+
 - Service map and Dependencies share a compact toolbar and summary. Trace views show failed span counts, while declared dependencies show resource and connection totals.
 
 - Metrics pairs values with their metric names on narrow screens. Metrics and Traces put source metadata in a shared, expandable Source details section.

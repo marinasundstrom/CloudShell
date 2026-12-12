@@ -3792,6 +3792,7 @@ input.application-package-file::file-selector-button:hover,
 }
 
 .log-source-inventory-shell {
+    container: log-sources / inline-size;
     flex: 1 1 auto;
     min-width: 0;
     min-height: 0;
@@ -3875,6 +3876,74 @@ input.application-package-file::file-selector-button:hover,
     font-size: .7rem;
 }
 
+.log-source-inventory tr.selected {
+    box-shadow: inset 3px 0 var(--cloudshell-accent);
+}
+
+.log-source-metadata {
+    display: none;
+}
+
+@container log-sources (width < 66rem) {
+    .log-source-inventory {
+        min-width: 0;
+    }
+
+    .log-source-inventory thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .log-source-inventory tbody tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        padding: .65rem .75rem .25rem;
+        column-gap: .5rem;
+    }
+
+    .log-source-inventory tbody tr + tr {
+        border-top: 1px solid var(--cloudshell-divider);
+    }
+
+    .log-source-inventory td {
+        width: auto;
+        padding: 0;
+        border: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .log-source-inventory-source {
+        font-weight: 600;
+        font-size: .88rem;
+    }
+
+    .log-source-inventory-log {
+        grid-column: 1;
+    }
+
+    .log-source-inventory-log > span {
+        white-space: normal;
+        color: var(--cloudshell-text-muted);
+    }
+
+    .log-source-inventory-log > small,
+    .log-source-inventory td:not(.log-source-inventory-source, .log-source-inventory-log, .log-source-inventory-action) {
+        display: none;
+    }
+
+    .log-source-metadata {
+        display: block;
+    }
+
+    .log-source-inventory-action {
+        grid-area: 1 / 2 / 3;
+        align-self: start;
+    }
+}
+
 .log-history-bar {
     display: flex;
     align-items: center;
@@ -3890,11 +3959,11 @@ input.application-package-file::file-selector-button:hover,
     align-content: start;
     flex: 1 1 auto;
     min-height: 0;
-    border: 1px solid #202938;
+    border: 1px solid var(--cloudshell-divider);
     border-radius: 4px;
     overflow: auto;
-    background: #111827;
-    color: #e5e7eb;
+    background: var(--cloudshell-inset-background);
+    color: var(--cloudshell-text);
     font-family: "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
     font-size: .78rem;
     line-height: 1.45;
@@ -3919,7 +3988,7 @@ input.application-package-file::file-selector-button:hover,
     align-items: start;
     min-width: max-content;
     padding: .32rem .55rem;
-    border-bottom: 1px solid #1f2937;
+    border-bottom: 1px solid var(--cloudshell-divider);
     border-top: 0;
     border-right: 0;
     border-left: 0;
@@ -3934,12 +4003,12 @@ input.application-package-file::file-selector-button:hover,
     border-bottom: 0;
 }
 
-.log-entry:hover,
-.log-entry.selected {
-    background: #172033;
+.log-entry:hover {
+    background: var(--cloudshell-hover);
 }
 
 .log-entry.selected {
+    background: var(--cloudshell-selected);
     box-shadow: inset 3px 0 0 var(--cloudshell-accent);
 }
 
@@ -3948,13 +4017,13 @@ input.application-package-file::file-selector-button:hover,
 .log-entry-source,
 .log-entry-level,
 .log-entry-severity {
-    color: #93a4b7;
+    color: var(--cloudshell-text-muted);
     white-space: nowrap;
 }
 
 .log-entry-line {
     padding-right: .35rem;
-    color: #64748b;
+    color: var(--cloudshell-text-muted);
     text-align: right;
     user-select: none;
 }
@@ -3965,60 +4034,56 @@ input.application-package-file::file-selector-button:hover,
     text-overflow: ellipsis;
     padding: 0 .35rem;
     border-radius: 3px;
-    background: #253047;
-    color: #dbeafe;
+    --log-source-color: var(--cloudshell-info-text);
+    background: color-mix(in srgb, var(--log-source-color) 10%, var(--cloudshell-surface));
+    color: var(--log-source-color);
     font-weight: 650;
 }
 
 .log-entry-source.source-1 {
-    background: #3b2b54;
-    color: #ede9fe;
+    --log-source-color: var(--cloudshell-category-violet);
 }
 
 .log-entry-source.source-2 {
-    background: #164e63;
-    color: #cffafe;
+    --log-source-color: var(--cloudshell-chart-delivery);
 }
 
 .log-entry-source.source-3 {
-    background: #3f3a16;
-    color: #fef9c3;
+    --log-source-color: var(--cloudshell-warning-text);
 }
 
 .log-entry-source.source-4 {
-    background: #4c1d35;
-    color: #fce7f3;
+    --log-source-color: light-dark(#963765, #f8b4d4);
 }
 
 .log-entry-source.source-5 {
-    background: #1f4937;
-    color: #d1fae5;
+    --log-source-color: var(--cloudshell-success-text);
 }
 
 .log-entry-severity {
     padding: 0 .35rem;
     border-radius: 3px;
-    background: #334155;
-    color: #e2e8f0;
+    background: var(--cloudshell-surface-muted);
+    color: var(--cloudshell-text-muted);
     font-size: .72rem;
     font-weight: 700;
     text-transform: uppercase;
 }
 
 .log-entry-severity.warning {
-    background: #713f12;
-    color: #fef3c7;
+    background: var(--cloudshell-warning-fill);
+    color: var(--cloudshell-warning-text);
 }
 
 .log-entry-severity.error,
 .log-entry-severity.critical {
-    background: #7f1d1d;
-    color: #fee2e2;
+    background: var(--cloudshell-danger-fill);
+    color: var(--cloudshell-danger-text);
 }
 
 .log-entry-severity.verbose {
-    background: #312e81;
-    color: #e0e7ff;
+    background: var(--cloudshell-info-fill);
+    color: var(--cloudshell-info-text);
 }
 
 .log-entry-body {
@@ -4034,7 +4099,7 @@ input.application-package-file::file-selector-button:hover,
 }
 
 .structured-log-summary {
-    color: #93a4b7;
+    color: var(--cloudshell-text-muted);
     font-size: .72rem;
 }
 
@@ -4043,7 +4108,7 @@ input.application-package-file::file-selector-button:hover,
     flex-wrap: wrap;
     gap: .25rem .75rem;
     margin: 0;
-    color: #93a4b7;
+    color: var(--cloudshell-text-muted);
     font-size: .72rem;
 }
 
