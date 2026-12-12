@@ -104,7 +104,7 @@
                     @foreach (var group in Groups.Values.DistinctBy(g => g.Id).OrderBy(g => g.Name)) { <FluentOption Value="@group.Id">@group.Name</FluentOption> }
                 </FluentSelect>
                 </div>
-                <FluentButton OnClick="ClearFilters" Disabled="@(ActiveFilterCount == 0)">Clear filters</FluentButton>
+                <FluentButton OnClick="ClearFilters" Disabled="@(ActiveFilterCount == 0)">@L["Clear filters"]</FluentButton>
             </div>
         }
         @if (ActiveFilterCount > 0)
@@ -117,10 +117,24 @@
                                   Title="@L["Remove filter: {0}", activeFilter.Label]" aria-label="@L["Remove filter: {0}", activeFilter.Label]"
                                   OnClick="() => activeFilter.Clear()"><span>@activeFilter.Label</span></FluentButton>
                 }
+                @if (ActiveFilterCount > 1 && !FiltersOpen && matchCount > 0)
+                {
+                    <FluentButton Appearance="Appearance.Stealth" OnClick="ClearFilters">@L["Clear filters"]</FluentButton>
+                }
             </div>
         }
-        <FluentAnchor Class="@(ResourceId is null ? "inventory-all active" : "inventory-all")" Href="@ScopeHref(null)" Appearance="Appearance.Stealth" aria-current="@(ResourceId is null ? "page" : null)" IconStart="@(new Icons.Regular.Size20.AppsList().WithColor("currentColor"))">@L["All resources"] <span class="resource-child-count">@Resources.Count</span></FluentAnchor>
-        @if (InventoryOnly) { @ActionFeedback }
+        @if (InventoryOnly)
+        {
+            @ActionFeedback
+        }
+        else
+        {
+            <FluentAnchor Class="@(ResourceId is null ? "inventory-all active" : "inventory-all")" Href="@ScopeHref(null)"
+                          Appearance="Appearance.Stealth" aria-current="@(ResourceId is null ? "page" : null)"
+                          IconStart="@(new Icons.Regular.Size20.AppsList().WithColor("currentColor"))">
+                @L["All resources"] <span class="resource-child-count">@Resources.Count</span>
+            </FluentAnchor>
+        }
         <div class="inventory-rows">
             @foreach (var section in InventorySections(candidates, matches))
             {
@@ -665,11 +679,13 @@
 
     private void ReadLocation()
     {
+        var fromSystemDashboard = ResourceId is null && Pane == "dashboard";
         (ResourceId, Pane) = OperationsNavigation.Parse(Navigation.ToBaseRelativePath(Navigation.Uri));
         var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(Navigation.Uri).Query);
-        // Dashboard totals cover the complete inventory. Ordinary widening keeps the user's filters.
+        // A dashboard link starts from its full count. History navigation back to the
+        // same scope keeps local refinements, including searches and collapsed branches.
         if (InventoryOnly && query.TryGetValue("state", out var state) &&
-            OperationsNavigation.InventoryStateFilter(state.ToString()) is { } filter)
+            OperationsNavigation.InventoryStateFilter(state.ToString(), fromSystemDashboard ? null : StateFilter) is { } filter)
         {
             Filter = TypeFilter = ProviderFilter = GroupFilter = "";
             StateFilter = filter;

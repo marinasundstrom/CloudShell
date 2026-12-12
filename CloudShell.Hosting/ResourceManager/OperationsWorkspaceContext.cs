@@ -47,12 +47,16 @@ public static class OperationsNavigation
     /// <summary>Opens the inventory for a reported state, or resources without a lifecycle when null.</summary>
     public static string InventoryByState(ResourceState? state) => $"/resources?state={state?.ToString() ?? NoLifecycle}";
 
-    internal static string? InventoryStateFilter(string value) => value switch
+    internal static string? InventoryStateFilter(string value, string? restoredState = null)
     {
-        "all" => "",
-        NoLifecycle => NoLifecycle,
-        _ => Enum.GetNames<ResourceState>().FirstOrDefault(name => name.Equals(value, StringComparison.OrdinalIgnoreCase))
-    };
+        var filter = value switch
+        {
+            "all" => "",
+            NoLifecycle => NoLifecycle,
+            _ => Enum.GetNames<ResourceState>().FirstOrDefault(name => name.Equals(value, StringComparison.OrdinalIgnoreCase))
+        };
+        return filter == restoredState ? null : filter;
+    }
 
     public static string Dashboard(string? resourceId) => string.IsNullOrWhiteSpace(resourceId)
         ? "/resources?operation=dashboard" : $"/resources/{Uri.EscapeDataString(resourceId)}";

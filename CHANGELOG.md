@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Keep inventory refinements when returning from a resource, simplify expanded list navigation, and offer Clear filters beside multiple active filters.
+
 - Link system dashboard lifecycle counts to filtered resource lists, distinguish resources without lifecycle state, and improve phone inventory controls.
 
 - Make the full relationship row tappable on both dashboards, respect phone density, and show pending lifecycle actions in the resource diagram.

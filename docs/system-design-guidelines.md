@@ -376,7 +376,15 @@ show confirmation within the active list or pane.
 
 The resource sidebar provides separate controls for widening the inventory and
 hiding the sidebar; hide/show is rightmost. Widening retains the in-memory filter
-and grouping. All resources selects the system dashboard. Attention icons remain
+and grouping. The sidebar’s **All resources** link switches to system scope.
+The expanded inventory has a **Dashboard** link in its header. System dashboard
+lifecycle counts open the expanded inventory with the corresponding state filter.
+**No lifecycle** matches resources without a reported state and **Unknown**
+matches an explicit unknown state. A fresh count link clears other filters so
+the results match the count. Returning to the same state with browser Back keeps
+in-memory refinements. Only the lifecycle scope is included in the URL.
+
+Attention icons remain
 separate from lifecycle dots and visible alongside resource names. Active failures
 come from a bounded recent-event query (at most 1,000 events); later successful
 lifecycle events clear resolved failures, and successful creation retries clear

@@ -78,6 +78,18 @@ public sealed class StatusWidgetTests
         Assert.Null(OperationsNavigation.InventoryStateFilter("Running,Stopped"));
     }
 
+    [Theory]
+    [InlineData("Degraded", "Degraded")]
+    [InlineData("running", "Running")]
+    [InlineData("none", "none")]
+    [InlineData("all", "")]
+    public void BackToSameInventoryKeepsRefinementsWhileFreshLinksResetThem(string query, string current)
+    {
+        Assert.Null(OperationsNavigation.InventoryStateFilter(query, current));
+        Assert.Equal(current, OperationsNavigation.InventoryStateFilter(query));
+        Assert.Equal(current, OperationsNavigation.InventoryStateFilter(query, "Stopped"));
+    }
+
     [Fact]
     public async Task HealthCountsOnlyIncludeVisibleResourcesWithChecks()
     {
