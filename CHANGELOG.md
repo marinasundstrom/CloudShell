@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Keep resource names and status indicators inside a single full-size relationship diagram link across touch and desktop layouts.
+
 - Link Event Broker dashboard readings to the exact latest stream and streams sorted by retained count. Distinguish missing timestamps from empty streams.
 
 - Link SQL Server state and Device Registry presence counts to filtered inventories with a reusable responsive summary link.

@@ -29,6 +29,27 @@ public sealed class RelationshipsWidgetTests
     }
 
     [Fact]
+    public async Task DiagramKeepsEachNameAndReportedStateInOneCardLink()
+    {
+        var selected = Create("app") with { DependsOn = ["volume", "network"] };
+        var volume = Create("volume") with { Name = "International fulfillment archive volume", State = ResourceState.Running };
+        var network = Create("network") with { State = null };
+        var context = new OperationsWorkspaceContext([selected, volume, network], selected,
+            selected.Id, false, null, null, resource => resource.Name);
+        var html = await RenderAsync(context, diagramOnly: true);
+        var cards = html.Split("<foreignObject").Skip(1).Select(part => part.Split("</foreignObject>")[0]).ToArray();
+        Assert.Equal(3, cards.Length);
+        foreach (var resource in context.Resources)
+        {
+            var card = Assert.Single(cards, item => item.Contains($"href=\"/resources/{resource.Id}\""));
+            var link = card.Split("<fluent-anchor").Single(part => part.Contains("</fluent-anchor>")).Split("</fluent-anchor>")[0];
+            Assert.Contains(resource.Name, link);
+            Assert.Equal(resource.State.HasValue, link.Contains("relationship-node-state"));
+            if (resource.State is { } state) Assert.Contains(state.ToString(), link);
+        }
+    }
+
+    [Fact]
     public async Task CompactRelationshipsGroupChildrenAndKeepDistinctDirections()
     {
         var selected = Create("service") with { DependsOn = ["DB", "db", "hidden"] };

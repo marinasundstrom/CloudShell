@@ -3,12 +3,36 @@
 .relationship-link { fill: none; }
 .relationship-link.parent { stroke-dasharray: 6 4; }
 .relationship-link.owner { stroke-dasharray: 2 4; }
-.relationship-node-content { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; column-gap: 6px; row-gap: 2px; }
+/* A single target keeps touch sizing from displacing the status inside the fixed SVG card. */
+.relationship-node-content,
+.relationship-node-content ::deep fluent-anchor,
+.relationship-node-content ::deep fluent-anchor::part(control) {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border-radius: 10px;
+    white-space: normal;
+    text-align: start;
+}
+.relationship-node-content ::deep fluent-anchor:focus-within::part(control) {
+    outline: 2px solid var(--cloudshell-accent);
+    outline-offset: -3px;
+}
+.relationship-node-body {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr);
+    gap: 6px;
+    align-items: center;
+    box-sizing: border-box;
+    padding-inline: 10px;
+    height: 100%;
+}
 .relationship-node-content ::deep .resource-kind-icon { width: 22px; height: 22px; }
-.relationship-node-content ::deep fluent-anchor { min-width: 0; overflow: hidden; }
-.relationship-node-content ::deep fluent-anchor::part(control) { padding: 0; height: 32px; min-height: 0; justify-content: flex-start; font-size: 12px; font-weight: 600; overflow: hidden; white-space: normal; text-align: start; }
-.relationship-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 15px; overflow: hidden; overflow-wrap: anywhere; }
-.relationship-node-state { grid-column: 2; display: flex; gap: 5px; align-items: center; color: var(--cloudshell-text-muted); font-size: 11px; }
+.relationship-node-label { display: grid; gap: 3px; min-width: 0; }
+.relationship-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 12px; font-weight: 600; line-height: 15px; overflow: hidden; overflow-wrap: anywhere; }
+.relationship-node-state { display: flex; gap: 5px; align-items: center; color: var(--cloudshell-text-muted); font-size: 11px; line-height: 16px; font-weight: 400; }
 
 .resource-relationship-diagram:focus-visible { outline: 2px solid var(--accent-fill-rest); outline-offset: 2px; }
 
