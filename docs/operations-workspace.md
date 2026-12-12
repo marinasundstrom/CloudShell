@@ -9,8 +9,12 @@ Expand returns to the full inventory. All resources selects system scope.
 Resource graph in the inventory footer, or Open full graph in the Relationships
 widget, opens the interactive graph at `/resources/graph`. On phones the heading
 keeps the view switch and refresh action close to the map. The graph fits its
-visible canvas on resize until a manual zoom or pan. Reset restores automatic
-fitting. An empty scope keeps the implicit resource and topology options
+visible canvas on resize until a manual zoom or pan. Find resource searches
+visible resources by display name, name, ID or type. It centers the current
+match at readable size and highlights its direct connections. Use the arrows
+to step through matches or the linked name to open the resource. Clearing
+the search or resetting the view restores automatic fitting. An empty scope
+keeps the implicit resource and topology options
 available while hiding the canvas and zoom controls.
 
 On `/environment`, the map, counts and deployment details refresh together.

@@ -13,6 +13,10 @@ export function updateResourceDependencyGraph(resources) {
     }
 }
 
+export function focusResourceGraphNode(id) {
+    graph?.focusNode(id);
+}
+
 export function disposeResourceDependencyGraph() {
     if (graph) {
         graph.dispose();
@@ -51,7 +55,10 @@ class ResourceDependencyGraph {
         this.zoom = d3.zoom()
             .scaleExtent([0.05, 4])
             .on("zoom", event => {
-                if (event.sourceEvent) this.autoFit = false;
+                if (event.sourceEvent) {
+                    this.autoFit = false;
+                    this.focusedNode = null;
+                }
                 this.baseGroup.attr("transform", event.transform);
             });
         this.svg.call(this.zoom);
@@ -75,6 +82,7 @@ class ResourceDependencyGraph {
 
         this.drag = d3.drag()
             .on("start", event => {
+                this.focusedNode = null;
                 if (!event.active) {
                     this.simulation.alphaTarget(0.15).restart();
                 }
@@ -109,11 +117,33 @@ class ResourceDependencyGraph {
     }
 
     zoomBy(scale) {
+        this.focusedNode = null;
         this.autoFit = false;
         this.svg.transition().duration(160).call(this.zoom.scaleBy, scale);
     }
 
+    focusNode(id) {
+        const node = this.nodes.find(item => item.id === id);
+        if (!node) {
+            this.resetZoom();
+            return;
+        }
+
+        this.autoFit = false;
+        this.hoveredNode = null;
+        this.focusedNode = node;
+        this.selectedNode = node;
+        this.svg.interrupt();
+        this.centerFocusedNode();
+        this.updateHighlights();
+    }
+
     resetZoom() {
+        this.svg.interrupt();
+        this.focusedNode = null;
+        this.selectedNode = null;
+        this.hoveredNode = null;
+        this.updateHighlights();
         this.autoFit = true;
         this.fitNodes();
     }
@@ -178,6 +208,12 @@ class ResourceDependencyGraph {
         });
 
         const visibleIds = new Set(this.nodes.map(node => node.id));
+        if (this.focusedNode) {
+            this.focusedNode = this.nodes.find(node => node.id === this.focusedNode.id);
+            if (!this.focusedNode) this.autoFit = true;
+        }
+        if (!visibleIds.has(this.selectedNode?.id)) this.selectedNode = null;
+        if (!visibleIds.has(this.hoveredNode?.id)) this.hoveredNode = null;
         this.links = links
             .filter(link => visibleIds.has(link.source) && visibleIds.has(link.target))
             .map(link => ({
@@ -205,7 +241,7 @@ class ResourceDependencyGraph {
 
         this.onTick();
         if (this.autoFit) this.fitNodes();
-        this.simulation.alpha(0.55).restart();
+        if (changed) this.simulation.alpha(0.55).restart();
         this.updateHighlights();
     }
 
@@ -406,6 +442,7 @@ class ResourceDependencyGraph {
     }
 
     selectNode(node) {
+        this.focusedNode = null;
         this.selectedNode = this.selectedNode?.id === node.id ? null : node;
         this.updateHighlights();
     }
@@ -452,7 +489,14 @@ class ResourceDependencyGraph {
         return getNodeId(link.source) === node.id || getNodeId(link.target) === node.id;
     }
 
+    centerFocusedNode() {
+        const node = this.focusedNode;
+        if (node) this.svg.call(this.zoom.transform, d3.zoomIdentity.translate(-node.x, -node.y));
+    }
+
     onTick() {
+        // A topology change can move a match far from its initial position as forces settle.
+        this.centerFocusedNode();
         this.nodeElements?.attr("transform", node => `translate(${node.x},${node.y})`);
         this.linkElements
             ?.attr("x1", link => link.source.x)

@@ -397,6 +397,20 @@ public sealed record ResourceDependencyGraphModel(
     int TopologyCount)
 {
     public static ResourceDependencyGraphModel Empty { get; } = new([], [], 0, 0, 0);
+
+    public ResourceDependencyGraphNode[] FindResources(string query)
+    {
+        var term = query.Trim();
+        return term.Length == 0 ? [] : Nodes
+            .Where(node => node.NodeKind == ResourceDependencyGraphNodeKinds.Resource &&
+                (node.Label.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                 node.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                 node.Id.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                 node.Type.Contains(term, StringComparison.OrdinalIgnoreCase)))
+            .OrderByDescending(node => node.Label.Equals(term, StringComparison.OrdinalIgnoreCase))
+            .ThenBy(node => node.Label, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
 }
 
 public sealed record ResourceDependencyGraphNode(

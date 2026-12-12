@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Find resources in dense dependency graphs, step through matches and keep their connections in view as network topology changes.
+
 - Kept resource header tags on one line and made room for toolbar actions alongside long names and on small touch screens.
 
 - Fixed overlapping resource inventory tag previews and adjusted the hidden tag count to the available row width.

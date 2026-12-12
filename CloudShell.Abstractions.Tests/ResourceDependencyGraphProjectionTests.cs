@@ -6,6 +6,22 @@ namespace CloudShell.Abstractions.Tests;
 public sealed class ResourceDependencyGraphProjectionTests
 {
     [Fact]
+    public void FinderPrioritizesExactLabelsAndSearchesVisibleResources()
+    {
+        var api = CreateResource("app:orders", "orders", ResourceClass.Executable) with { DisplayName = "API" };
+        var admin = CreateResource("app:admin", "admin", ResourceClass.Executable) with { DisplayName = "Admin API" };
+        var graph = ResourceDependencyGraphProjection.Create(
+            [admin, api], CreateOptions(getResourceTypeLabel: _ => "Web service"));
+
+        Assert.Equal([api.Id, admin.Id], graph.FindResources(" api ").Select(node => node.Id));
+        Assert.Equal(api.Id, Assert.Single(graph.FindResources("ORDERS")).Id);
+        Assert.Equal(admin.Id, Assert.Single(graph.FindResources("app:admin")).Id);
+        Assert.Equal(2, graph.FindResources("service").Length);
+        Assert.Empty(graph.FindResources(" "));
+        Assert.Empty(graph.FindResources("missing"));
+    }
+
+    [Fact]
     public void Create_ProjectsResourceDependenciesByDefault()
     {
         var settings = CreateResource("configuration:settings", "settings", ResourceClass.Configuration);

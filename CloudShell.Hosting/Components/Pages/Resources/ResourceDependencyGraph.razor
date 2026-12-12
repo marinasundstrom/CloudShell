@@ -58,6 +58,12 @@
                     <strong>@Graph.TopologyCount</strong>
                 </div>
             }
+            @if (Graph.ResourceCount > 0)
+            {
+                <FluentSearch Value="@Search" ValueChanged="FindAsync" Immediate="true"
+                              Placeholder="@L["Find resource"]" aria-label="@L["Find resource"]"
+                              Style="flex: 1 1 12rem; min-width: 0; max-width: 22rem" />
+            }
             <div class="resource-graph-options">
                 <FluentCheckbox Disabled="IsLoading" Value="@IncludeImplicitResources"
                                 ValueChanged="OnImplicitResourcesChanged">
@@ -69,6 +75,41 @@
                 </FluentCheckbox>
             </div>
         </div>
+        @if (!string.IsNullOrWhiteSpace(Search))
+        {
+            <div class="resource-graph-match">
+                <div role="status">
+                    @if (Match is { } node)
+                    {
+                        @if (node.DetailUrl is { Length: > 0 } href)
+                        {
+                            <FluentAnchor Appearance="Appearance.Hypertext" Href="@href"><span>@node.Label</span></FluentAnchor>
+                        }
+                        else
+                        {
+                            <strong>@node.Label</strong>
+                        }
+                        <span>@node.Type</span>
+                        <span>@L["{0} of {1}", MatchIndex + 1, Matches.Length]</span>
+                    }
+                    else
+                    {
+                        @L["No matching resources"]
+                    }
+                </div>
+                @if (Matches.Length > 1)
+                {
+                    <FluentButton Appearance="Appearance.Stealth" Title="@L["Previous match"]" aria-label="@L["Previous match"]"
+                                  OnClick="@(() => MoveAsync(-1))">
+                        <FluentIcon Value="@(new Icons.Regular.Size20.ChevronLeft())" />
+                    </FluentButton>
+                    <FluentButton Appearance="Appearance.Stealth" Title="@L["Next match"]" aria-label="@L["Next match"]"
+                                  OnClick="@(() => MoveAsync(1))">
+                        <FluentIcon Value="@(new Icons.Regular.Size20.ChevronRight())" />
+                    </FluentButton>
+                }
+            </div>
+        }
     }
     @if (HasLoaded && Graph.Nodes.Count == 0)
     {
@@ -78,7 +119,7 @@
     @* Keep D3's canvas and event targets mounted while hidden. *@
     <div class="resource-graph-shell" hidden="@(Graph.Nodes.Count == 0)">
         <svg class="resource-dependency-graph-canvas" role="img" aria-label="@L["Resource dependency graph"]"></svg>
-        <GraphControls SelectorPrefix="resource-graph" />
+        <GraphControls SelectorPrefix="resource-graph" Reset="@(() => SetMatches(string.Empty))" />
     </div>
 </section>
 </div>
@@ -182,11 +223,45 @@
         }
     }
 
+    private string Search = string.Empty;
+    private ResourceDependencyGraphNode[] Matches = [];
+    private int MatchIndex;
+    private ResourceDependencyGraphNode? Match => Matches.ElementAtOrDefault(MatchIndex);
+
+    private void SetMatches(string query, string? keepId = null)
+    {
+        Search = query;
+        Matches = Graph.FindResources(query);
+        MatchIndex = Math.Max(0, Array.FindIndex(Matches, node => node.Id == keepId));
+    }
+
+    private Task FindAsync(string? query)
+    {
+        SetMatches(query ?? string.Empty);
+        return FocusMatchAsync();
+    }
+
+    private Task MoveAsync(int step)
+    {
+        if (Matches.Length == 0) return Task.CompletedTask;
+        MatchIndex = (MatchIndex + step + Matches.Length) % Matches.Length;
+        return FocusMatchAsync();
+    }
+
+    private async Task FocusMatchAsync()
+    {
+        if (!IsDisposed && Module is not null)
+            await Module.InvokeVoidAsync("focusResourceGraphNode", Match?.Id);
+    }
+
     private async Task UpdateGraphAsync()
     {
         if (!IsDisposed && Module is not null)
         {
+            var previousId = Match?.Id;
+            SetMatches(Graph.ResourceCount == 0 ? string.Empty : Search, previousId);
             await Module.InvokeVoidAsync("updateResourceDependencyGraph", Graph);
+            if (previousId != Match?.Id) await FocusMatchAsync();
         }
     }
 
