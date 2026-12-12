@@ -653,6 +653,13 @@ requested replica slots first, polls for changes while the app is running, and
 shows materialized runtime replicas, repair/unhealthy state, and last result
 state without requiring the global environment page.
 
+The summary separates requested slots, assigned slots and replicas reporting
+Running. Materialization alone does not establish a running state. The summary
+highlights failed repairs first and counts the latest observation per slot.
+Expand Runtime details in a replica row for the container, host and revision.
+The update buttons require a valid change and a successful snapshot. A routing
+update and a scale update cannot run concurrently in this panel.
+
 The panel loads the application, replica children and slot states as one
 snapshot. A failed refresh keeps the previous snapshot and any unsaved
 scaling or routing edits visible. Switching applications cancels the previous
@@ -662,8 +669,7 @@ volume dependencies, showing unknown access when no mount was reported.
 
 ## Monitoring
 
-Container apps use a provider-owned Monitoring tab under Management instead of
-only the generated metric-card view. The tab summarizes single-instance
+Container apps use a provider-owned Monitoring tab alongside Scale and replicas. The tab summarizes single-instance
 container stats and replicated app resource usage from materialized
 replica/container monitoring snapshots when the active runtime can resolve the
 selected container host. Missing CPU, memory, network, process, or provider

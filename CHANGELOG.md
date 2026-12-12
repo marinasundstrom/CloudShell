@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Scale and replicas now separates assigned and running counts, highlights failed repairs, and puts runtime identifiers in expandable rows. Scaling and routing use the responsive InlineFormRow component and disable unchanged or conflicting updates.
+
 - Container Deployment and Revisions show running capacity and active revisions separately from history. Both use a shared paged history with expandable details. Resource navigation drops obsolete loading results and handles browser disconnects during layout setup.
 
 - Shared and container Monitoring tabs now show compact readings with source details on demand. Replica summaries isolate failed reads and show partial coverage. Pausing auto-refresh also pauses updates from the parent page.

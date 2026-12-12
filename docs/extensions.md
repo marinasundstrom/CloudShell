@@ -29,6 +29,7 @@ revealed by conditional options, and retain `Required` for mandatory values.
 | Secondary metadata | `ResourceDetailsDisclosure` with a localized `Title` and the same `dt`/`dd` pairs as `ResourceDetails`. A native disclosure starts collapsed and supports keyboard and touch input. |
 | Resource inventory inside a panel | `ResourceTable` and `ResourceTableIdentity`; keep links and commands as Fluent controls |
 | No data or unavailable data | `EmptyState` with a specific title and explanation; do not substitute zero for missing values |
+| Short operational forms | `InlineFormRow` with `Fields` and `Actions` fragments. Wrap each labeled Fluent input in a div. The row stacks the fields and actions when its container is narrow. |
 | Editing workflow | `FormPanel`, `FormActions`, Fluent inputs, and the shared unsaved-change guard |
 | Resource state and endpoint | `ResourceStateIndicator` and `EndpointLink` |
 

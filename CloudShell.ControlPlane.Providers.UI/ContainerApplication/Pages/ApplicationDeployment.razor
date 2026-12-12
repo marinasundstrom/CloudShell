@@ -391,7 +391,7 @@ else
     {
         if (Resource is null || !IsReplicaModeEnabled(Resource)) return "Single instance";
         var requested = GetDeploymentRequestedReplicas();
-        if (MaterializedReplicas.Count == 0) return $"{requested} requested · Running count unavailable";
+        if (!MaterializedReplicas.Any(replica => replica.State is not null)) return $"{requested} requested · Running count unavailable";
         var running = MaterializedReplicas.Count(replica => replica.State == ResourceState.Running);
         return $"{running} of {requested} replicas running";
     }

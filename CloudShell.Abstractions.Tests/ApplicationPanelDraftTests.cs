@@ -10,6 +10,48 @@ namespace CloudShell.Abstractions.Tests;
 public sealed class ApplicationPanelDraftTests
 {
     [Fact]
+    public void ScalingCountsReportedRunningStatesSeparatelyFromAssignedReplicas()
+    {
+        using var panel = new ContainerApplicationScaling();
+        Set(panel, "RequestedReplicaSlots", 3);
+        Set(panel, "MaterializedReplicas", new Resource[] { Resource("missing") with { State = null } });
+        Assert.Equal("Not reported", Get(panel, "RunningLabel"));
+        Set(panel, "MaterializedReplicas", new Resource[]
+        {
+            Resource("running") with { State = ResourceState.Running },
+            Resource("stopped"),
+            Resource("starting") with { State = ResourceState.Starting }
+        });
+        Assert.Equal("1", Get(panel, "RunningLabel"));
+    }
+
+    [Fact]
+    public void ScalingCommandsRequireChangesAndValidValuesAndDoNotOverlap()
+    {
+        using var panel = new ContainerApplicationScaling();
+        Initialize(panel);
+        Set(panel, "Resource", Resource("app") with { TypeId = ContainerApplicationResourceTypeProvider.ResourceTypeId.ToString() });
+        Set(panel, "RequestedReplicaSlots", 3);
+        Call(panel, "RefreshDraftFields");
+        Assert.False((bool)Get(panel, "CanUpdateRouting")!);
+        Assert.False((bool)Get(panel, "CanUpdateReplicaCount")!);
+        Set(panel, "Replicas", 0);
+        Assert.False((bool)Get(panel, "CanUpdateReplicaCount")!);
+        Set(panel, "Replicas", 4);
+        Set(panel, "SessionAffinityMode", "Cookie");
+        Call(panel, "MarkRoutingDirty");
+        Assert.True((bool)Get(panel, "CanUpdateReplicaCount")!);
+        Assert.True((bool)Get(panel, "CanUpdateRouting")!);
+        Set(panel, "IsUpdatingReplicas", true);
+        Assert.False((bool)Get(panel, "CanUpdateRouting")!);
+        Set(panel, "IsUpdatingReplicas", false);
+        Set(panel, "SessionAffinityDurationSeconds", 0);
+        Assert.False((bool)Get(panel, "CanUpdateRouting")!);
+        Set(panel, "LoadFailed", true);
+        Assert.False((bool)Get(panel, "CanUpdateReplicaCount")!);
+    }
+
+    [Fact]
     public async Task ScalingSwitchCancelsPendingReadAndFailedSlotLookupRetainsCurrentDraft()
     {
         using var panel = new ContainerApplicationScaling();

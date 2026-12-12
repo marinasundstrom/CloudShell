@@ -31,11 +31,11 @@ else
 {
     <ResourcePanel Title="Scale and replicas" IsRefreshing="@IsRefreshing">
         <Actions>
-            <FluentButton Appearance="Appearance.Neutral"
+            <FluentButton Appearance="Appearance.Neutral" Class="mobile-icon-only" Title="Refresh" aria-label="Refresh"
                           IconStart="@(new Icons.Regular.Size20.ArrowSync())"
                           Disabled="@IsRefreshing"
                           OnClick="RefreshAsync">
-                @(IsRefreshing ? "Refreshing" : "Refresh")
+                <span class="mobile-button-label">Refresh</span>
             </FluentButton>
         </Actions>
         <ChildContent>
@@ -43,42 +43,60 @@ else
             {
                 <p role="alert">Could not refresh scaling data. Showing the last available replica information.</p>
             }
-            <ResourceDetails>
+            <SummaryMetricGrid Inline="true" AriaLabel="Replica capacity">
+                <SummaryMetricCard Title="Requested" Value="@RequestedReplicaSlots" Compact="true" />
+                @if (IsReplicated)
+                {
+                    <SummaryMetricCard Title="Assigned" Value="@OccupiedReplicaSlots" Compact="true" />
+                }
+                <SummaryMetricCard Title="Running" Value="@RunningLabel" Compact="true" />
+            </SummaryMetricGrid>
+            @if (AttentionStates.FirstOrDefault() is { } problem)
+            {
+                <ProcedureMessage Severity="ResourceSignalSeverity.Warning" Compact="true" Role="status">
+                    <strong>Replica @problem.SlotOrdinal · @GetReplicaSlotStatusLabel(problem)</strong>
+                    <div>@GetReplicaSlotStateDetail(problem)</div>
+                    @if (AttentionStates.Count > 1)
+                    {
+                        <div>@AttentionStates.Count replicas need attention.</div>
+                    }
+                </ProcedureMessage>
+            }
+            <ResourceDetailsDisclosure Title="Scale details">
                 <dt>Mode</dt>
-                <dd>@GetModeLabel()</dd>
+                <dd>@(IsReplicated ? "Replicated" : "Single instance")</dd>
                 <dt>Requested replicas</dt>
-                <dd>@RequestedReplicaSlots.ToString(CultureInfo.InvariantCulture)</dd>
-                <dt>Replica entries</dt>
-                <dd>@ReplicaSlots.Count.ToString(CultureInfo.InvariantCulture)</dd>
-                <dt>Assigned replicas</dt>
-                <dd>@OccupiedReplicaSlots.ToString(CultureInfo.InvariantCulture)</dd>
-                <dt>Running replicas</dt>
-                <dd>@GetMaterializedSlotsLabel()</dd>
-                <dt>Reconciliation</dt>
-                <dd>@GetReplicaSlotStateSummary()</dd>
+                <dd>@RequestedReplicaSlots</dd>
+                @if (IsReplicated)
+                {
+                    <dt>Assigned replicas</dt>
+                    <dd>@OccupiedReplicaSlots</dd>
+                    <dt>Reconciliation</dt>
+                    <dd>@GetReplicaSlotStateSummary()</dd>
+                }
                 <dt>Session affinity</dt>
                 <dd>@GetSessionAffinityLabel(Resource)</dd>
-                <dt>Resource type</dt>
-                <dd>Container app</dd>
-            </ResourceDetails>
+            </ResourceDetailsDisclosure>
 
-            <div class="container-app-scale-form">
-                <div class="container-app-field">
-                    <FluentNumberField TValue="int"
-                                       Id="graph-container-app-replicas" Label="Replicas"
-                                       Min="1"
-                                       Disabled="@(IsReadOnly || IsUpdatingReplicas || IsUpdatingRouting)"
-                                       @bind-Value="Replicas" @bind-Value:after="MarkReplicasDirty" />
-                </div>
-                <GeneratedRowActions>
+            <InlineFormRow>
+                <Fields>
+                    <div>
+                        <FluentNumberField TValue="int"
+                                           Id="graph-container-app-replicas" Label="Replicas"
+                                           Min="1"
+                                           Disabled="@(IsReadOnly || IsUpdatingReplicas || IsUpdatingRouting)"
+                                           @bind-Value="Replicas" @bind-Value:after="MarkReplicasDirty" />
+                    </div>
+                </Fields>
+                <Actions>
                     <FluentButton Appearance="Appearance.Accent"
                                   IconStart="@(new Icons.Regular.Size20.ArrowSyncCircle())"
                                   Disabled="@(!CanUpdateReplicaCount)"
                                   OnClick="UpdateReplicasAsync">
                         @(IsUpdatingReplicas ? "Updating replicas" : "Update replicas")
                     </FluentButton>
-                </GeneratedRowActions>
-            </div>
+                </Actions>
+            </InlineFormRow>
 
             @if (!string.IsNullOrWhiteSpace(ReplicaUpdateMessage))
             {
@@ -92,48 +110,47 @@ else
     </ResourcePanel>
 
     <ResourcePanel Title="Routing">
-        <div class="container-app-routing-form">
-            <div class="container-app-field">
-                <FluentSelect TOption="string"
-                              Id="container-app-session-affinity" Label="Session affinity"
-                              Disabled="@(IsReadOnly || IsUpdatingReplicas || IsUpdatingRouting)"
-                              @bind-Value="SessionAffinityMode" @bind-Value:after="MarkRoutingDirty"
-                              Appearance="Appearance.Outline">
-                    <FluentOption TOption="string" Value="None">None</FluentOption>
-                    <FluentOption TOption="string" Value="Cookie">Cookie</FluentOption>
-                    <FluentOption TOption="string" Value="ClientIp">Client IP</FluentOption>
-                </FluentSelect>
-            </div>
-
-            @if (IsCookieSessionAffinity)
-            {
-                <div class="container-app-field">
-                    <FluentTextField Id="container-app-session-affinity-cookie" Label="Cookie name"
-                                     Disabled="@(IsReadOnly || IsUpdatingReplicas || IsUpdatingRouting)"
-                                     @bind-Value="SessionAffinityCookieName" @bind-Value:after="MarkRoutingDirty"
-                                     Placeholder="CloudShellReplica" />
+        <InlineFormRow>
+            <Fields>
+                <div>
+                    <FluentSelect TOption="string"
+                                  Id="container-app-session-affinity" Label="Session affinity"
+                                  Disabled="@(IsReadOnly || IsUpdatingReplicas || IsUpdatingRouting)"
+                                  @bind-Value="SessionAffinityMode" @bind-Value:after="MarkRoutingDirty"
+                                  Appearance="Appearance.Outline">
+                        <FluentOption TOption="string" Value="None">None</FluentOption>
+                        <FluentOption TOption="string" Value="Cookie">Cookie</FluentOption>
+                        <FluentOption TOption="string" Value="ClientIp">Client IP</FluentOption>
+                    </FluentSelect>
                 </div>
 
-                <div class="container-app-field compact-field">
-                    <FluentNumberField TValue="int"
-                                       Id="container-app-session-affinity-duration" Label="Duration seconds"
-                                       Min="1"
-                                       Disabled="@(IsReadOnly || IsUpdatingReplicas || IsUpdatingRouting)"
-                                       @bind-Value="SessionAffinityDurationSeconds" @bind-Value:after="MarkRoutingDirty" />
-                </div>
-            }
-        </div>
+                @if (IsCookieSessionAffinity)
+                {
+                    <div>
+                        <FluentTextField Id="container-app-session-affinity-cookie" Label="Cookie name"
+                                         Disabled="@(IsReadOnly || IsUpdatingReplicas || IsUpdatingRouting)"
+                                         @bind-Value="SessionAffinityCookieName" @bind-Value:after="MarkRoutingDirty"
+                                         Placeholder="CloudShellReplica" />
+                    </div>
 
-        <div class="container-app-form-actions">
-            <GeneratedRowActions>
+                    <div>
+                        <FluentNumberField TValue="int"
+                                           Id="container-app-session-affinity-duration" Label="Duration (seconds)"
+                                           Min="1"
+                                           Disabled="@(IsReadOnly || IsUpdatingReplicas || IsUpdatingRouting)"
+                                           @bind-Value="SessionAffinityDurationSeconds" @bind-Value:after="MarkRoutingDirty" />
+                    </div>
+                }
+            </Fields>
+            <Actions>
                 <FluentButton Appearance="Appearance.Accent"
                               IconStart="@(new Icons.Regular.Size20.Save())"
                               Disabled="@(!CanUpdateRouting)"
                               OnClick="UpdateRoutingAsync">
                     @(IsUpdatingRouting ? "Updating routing" : "Update routing")
                 </FluentButton>
-            </GeneratedRowActions>
-        </div>
+            </Actions>
+        </InlineFormRow>
 
         @if (!string.IsNullOrWhiteSpace(RoutingUpdateMessage))
         {
@@ -145,76 +162,83 @@ else
         }
     </ResourcePanel>
 
-    @if (Resource is not null && RequestedReplicaSlots > 1)
+    @if (IsReplicated)
     {
         <ResourcePanel Title="Replica entries">
-            @if (ReplicaSlots.Count == 0)
-            {
-                <EmptyState Title="No replica entries"
-                            Message="No requested replicas are active for this app yet." />
-            }
-            else
-            {
-                <ResourceTable StackOnNarrow="true" AriaLabel="Replica entries">
-                    <thead>
-                        <tr>
-                            <th scope="col">Replica</th>
-                            <th scope="col">State</th>
-                            <th scope="col">Revision</th>
-                            <th scope="col">Container</th>
-                            <th scope="col" class="text-cell">Reconciliation</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var slot in ReplicaSlots)
-                        {
-                            var replica = slot.Occupant;
-                            var slotState = GetSlotState(slot);
-                            <tr>
-                                <ResourceTableCell Label="Replica">
-                                    <ResourceTableIdentity IconName="replica" IconTitle="Replica" Summary="@slot.Label">
-                                        <TitleContent>
-                                            @if (replica is null)
-                                            {
-                                                <span>Vacant</span>
-                                            }
-                                            else
-                                            {
-                                                <FluentAnchor Appearance="Appearance.Hypertext" Href="@ResourceManagerRoutes.ResourceDetails(replica.Id)">
-                                                    @ResourceDisplayLabels.GetQualifiedLabel(replica)
-                                                </FluentAnchor>
-                                            }
-                                        </TitleContent>
-                                    </ResourceTableIdentity>
-                                </ResourceTableCell>
-                                <ResourceTableCell Label="State">
-                                    @if (replica is null)
-                                    {
-                                        <span class="table-subtext">Vacant</span>
-                                    }
-                                    else
-                                    {
-                                        <span class="resource-table-state">
-                                            <ResourceStateIndicator State="replica.State" />
-                                            <span>@replica.State</span>
-                                        </span>
-                                        <div class="table-subtext">Runtime: @GetMaterializationLabel(replica)</div>
-                                    }
-                                </ResourceTableCell>
-                                <ResourceTableCell Label="Revision">@(replica is null ? "Not running" : GetAttribute(replica, ResourceAttributeNames.RuntimeRevision, replica.Version))</ResourceTableCell>
-                                <ResourceTableCell Label="Container">
-                                    <strong>@(replica is null ? "Not running" : GetAttribute(replica, ResourceAttributeNames.RuntimeContainerName, replica.Name))</strong>
-                                    <div class="table-subtext">Host: @(replica is null ? "Not assigned" : GetAttribute(replica, ResourceAttributeNames.ContainerHostId, "Default host"))</div>
-                                </ResourceTableCell>
-                                <ResourceTableCell Label="Reconciliation" class="text-cell">
+            <ResourceTable StackOnNarrow="true" AriaLabel="Replica entries">
+                <thead>
+                    <tr>
+                        <th scope="col">Replica</th>
+                        <th scope="col">State</th>
+                        <th scope="col" class="text-cell">Reconciliation</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var slot in ReplicaSlots)
+                    {
+                        var replica = slot.Occupant;
+                        var slotState = ReplicaSlotStates.GetValueOrDefault(slot.Ordinal);
+                        <tr @key="slot.Ordinal">
+                            <ResourceTableCell Label="Replica">
+                                <ResourceTableIdentity IconName="replica" IconTitle="Replica" Summary="@(replica is null ? null : slot.Label)">
+                                    <TitleContent>
+                                        @if (replica is null)
+                                        {
+                                            <span>@slot.Label</span>
+                                        }
+                                        else
+                                        {
+                                            <FluentAnchor Appearance="Appearance.Hypertext" Href="@ResourceManagerRoutes.ResourceDetails(replica.Id)">
+                                                @ResourceDisplayLabels.GetQualifiedLabel(replica)
+                                            </FluentAnchor>
+                                        }
+                                    </TitleContent>
+                                </ResourceTableIdentity>
+                                @if (replica is not null)
+                                {
+                                    <ResourceDetailsDisclosure @key="replica.Id" Title="Runtime details">
+                                        <dt>Revision</dt>
+                                        <dd>@GetAttribute(replica, ResourceAttributeNames.RuntimeRevision, replica.Version)</dd>
+                                        <dt>Container</dt>
+                                        <dd>@GetAttribute(replica, ResourceAttributeNames.RuntimeContainerName, replica.Name)</dd>
+                                        <dt>Host</dt>
+                                        <dd>@GetAttribute(replica, ResourceAttributeNames.ContainerHostId, "Default host")</dd>
+                                        <dt>Assignment</dt>
+                                        <dd>@GetMaterializationLabel(replica)</dd>
+                                    </ResourceDetailsDisclosure>
+                                }
+                            </ResourceTableCell>
+                            <ResourceTableCell Label="State">
+                                @if (replica?.State is { } state)
+                                {
+                                    <span class="resource-table-state">
+                                        <ResourceStateIndicator State="state" />
+                                        <span>@state</span>
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="table-subtext">@(replica is null ? "Vacant" : "Not reported")</span>
+                                }
+                            </ResourceTableCell>
+                            <ResourceTableCell Label="Reconciliation" class="text-cell">
+                                @if (slotState is not null && NeedsAttention(slotState))
+                                {
+                                    <strong><FluentIcon Value="@(new Icons.Regular.Size16.Warning())" /> @GetReplicaSlotStatusLabel(slotState)</strong>
+                                }
+                                else
+                                {
                                     @GetReplicaSlotStatusLabel(slotState)
+                                }
+                                @if (slotState is not null)
+                                {
                                     <div class="table-subtext">@GetReplicaSlotStateDetail(slotState)</div>
-                                </ResourceTableCell>
-                            </tr>
-                        }
-                    </tbody>
-                </ResourceTable>
-            }
+                                }
+                            </ResourceTableCell>
+                        </tr>
+                    }
+                </tbody>
+            </ResourceTable>
         </ResourcePanel>
     }
 }
@@ -228,7 +252,8 @@ else
 
     private Resource? Resource { get; set; }
     private IReadOnlyList<Resource> MaterializedReplicas { get; set; } = [];
-    private IReadOnlyList<ResourceReplicaSlotState> ReplicaSlotStates { get; set; } = [];
+    private IReadOnlyDictionary<int, ResourceReplicaSlotState> ReplicaSlotStates { get; set; } = new Dictionary<int, ResourceReplicaSlotState>();
+    private IReadOnlyList<ResourceReplicaSlotState> AttentionStates { get; set; } = [];
     private IReadOnlyList<ReplicaSlotView> ReplicaSlots { get; set; } = [];
     private int RequestedReplicaSlots { get; set; } = 1;
     private int Replicas { get; set; } = 1;
@@ -248,10 +273,10 @@ else
 
     private bool CanUpdateReplicaCount =>
         !IsReadOnly &&
-        !IsUpdatingReplicas &&
+        !IsUpdatingReplicas && !IsUpdatingRouting && !LoadFailed && Replicas > 0 &&
         Resource is not null &&
         BuiltInProviderResourceUiTypes.IsContainerApplication(Resource.EffectiveTypeId) &&
-        Math.Max(1, Replicas) != Math.Max(1, RequestedReplicaSlots);
+        Replicas != RequestedReplicaSlots;
 
     private bool IsCookieSessionAffinity =>
         string.Equals(
@@ -261,10 +286,10 @@ else
 
     private bool CanUpdateRouting =>
         !IsReadOnly &&
-        !IsUpdatingRouting &&
+        !IsUpdatingRouting && !IsUpdatingReplicas && !LoadFailed && RoutingDirty &&
         Resource is not null &&
         BuiltInProviderResourceUiTypes.IsContainerApplication(Resource.EffectiveTypeId) &&
-        (!IsCookieSessionAffinity || !string.IsNullOrWhiteSpace(SessionAffinityCookieName));
+        (!IsCookieSessionAffinity || (SessionAffinityDurationSeconds > 0 && !string.IsNullOrWhiteSpace(SessionAffinityCookieName)));
 
     private bool ReplicasDirty, RoutingDirty;
     private string? LoadedResourceId;
@@ -303,7 +328,8 @@ else
             Resource = null;
             ReplicaSlots = [];
             MaterializedReplicas = [];
-            ReplicaSlotStates = [];
+            ReplicaSlotStates = new Dictionary<int, ResourceReplicaSlotState>();
+            AttentionStates = [];
             ReplicaUpdateMessage = RoutingUpdateMessage = null;
             LoadFailed = false;
             LoadedResourceId = ResourceId;
@@ -350,15 +376,23 @@ else
                     .ToArray();
                 if (request.IsCancellationRequested) return;
                 states = await ReplicaSlotStateManager.ListReplicaSlotStatesAsync(
-                    new ResourceReplicaSlotStateQuery(ResourceId: resource.Id, MaxRecords: 100), request.Token);
+                    new ResourceReplicaSlotStateQuery(ResourceId: resource.Id, MaxRecords: 1000), request.Token);
                 if (request.IsCancellationRequested) return;
             }
 
             var requested = Math.Max(1, GetReplicaCount(resource));
+            var latest = states.GroupBy(state => state.SlotOrdinal)
+                .ToDictionary(group => group.Key, group => group
+                    .OrderByDescending(state => state.ObservedAt)
+                    .ThenByDescending(state => state.LastCompletedAt ?? state.LastAttemptedAt)
+                    .First());
             var slots = CreateReplicaSlots(requested, replicas);
             Resource = resource;
             MaterializedReplicas = replicas;
-            ReplicaSlotStates = states;
+            ReplicaSlotStates = latest;
+            AttentionStates = latest.Values.Where(NeedsAttention)
+                .OrderByDescending(state => state.Status == ResourceReplicaSlotReconciliationStatus.RepairFailed)
+                .ThenBy(state => state.SlotOrdinal).ToArray();
             RequestedReplicaSlots = requested;
             ReplicaSlots = slots;
             LoadFailed = false;
@@ -399,6 +433,7 @@ else
             return;
         }
 
+        if (!CanUpdateReplicaCount) return;
         IsUpdatingReplicas = true;
         UpdateNavigationState();
         ReplicaUpdateMessage = null;
@@ -463,6 +498,7 @@ else
             return;
         }
 
+        if (!CanUpdateRouting) return;
         IsUpdatingRouting = true;
         UpdateNavigationState();
         RoutingUpdateMessage = null;
@@ -515,8 +551,19 @@ else
         }
     }
 
-    private string GetModeLabel() =>
-        RequestedReplicaSlots > 1 ? "Replicated" : "Single instance";
+    private bool IsReplicated =>
+        RequestedReplicaSlots > 1 || MaterializedReplicas.Count > 0 ||
+        string.Equals(GetAttribute(ResourceAttributeNames.ContainerReplicasEnabled, "false"), "true", StringComparison.OrdinalIgnoreCase);
+
+    private string RunningLabel => IsReplicated
+        ? !MaterializedReplicas.Any(replica => replica.State is not null) ? "Not reported" :
+            MaterializedReplicas.Count(replica => replica.State == ResourceState.Running).ToString(CultureInfo.InvariantCulture)
+        : Resource?.State switch
+        {
+            ResourceState.Running => "1",
+            ResourceState.Stopped => "0",
+            _ => "Not reported"
+        };
 
     private static string FormatReplicaUpdateFailure(Exception exception) =>
         exception switch
@@ -535,41 +582,14 @@ else
     private int OccupiedReplicaSlots =>
         ReplicaSlots.Count(slot => slot.Occupant is not null);
 
-    private string GetMaterializedSlotsLabel() =>
-        MaterializedReplicas.Count > 0
-            ? MaterializedReplicas.Count.ToString(CultureInfo.InvariantCulture)
-            : GetMaterializedSlotsFallback();
+    private static bool NeedsAttention(ResourceReplicaSlotState state) =>
+        state.Status is ResourceReplicaSlotReconciliationStatus.Unhealthy
+            or ResourceReplicaSlotReconciliationStatus.Repairing
+            or ResourceReplicaSlotReconciliationStatus.RepairFailed;
 
-    private string GetMaterializedSlotsFallback()
-    {
-        var projectedCount = GetAttribute(ResourceAttributeNames.DeploymentMaterializedReplicas, string.Empty);
-        if (!string.IsNullOrWhiteSpace(projectedCount))
-        {
-            return projectedCount;
-        }
-
-        return Resource?.State switch
-        {
-            ResourceState.Starting or ResourceState.Stopped or ResourceState.Stopping => "0",
-            _ => "Not reported"
-        };
-    }
-
-    private string GetReplicaSlotStateSummary()
-    {
-        if (ReplicaSlotStates.Count == 0)
-        {
-            return "Not reported";
-        }
-
-        var openCount = ReplicaSlotStates.Count(state =>
-            state.Status is ResourceReplicaSlotReconciliationStatus.Unhealthy
-                or ResourceReplicaSlotReconciliationStatus.Repairing
-                or ResourceReplicaSlotReconciliationStatus.RepairFailed);
-        return openCount == 0
-            ? $"{ReplicaSlotStates.Count.ToString(CultureInfo.InvariantCulture)} observed"
-            : $"{openCount.ToString(CultureInfo.InvariantCulture)} needing attention";
-    }
+    private string GetReplicaSlotStateSummary() =>
+        ReplicaSlotStates.Count == 0 ? "Not reported" :
+        AttentionStates.Count == 0 ? $"{ReplicaSlotStates.Count} observed" : $"{AttentionStates.Count} needing attention";
 
     private string GetAttribute(string attributeName, string fallback) =>
         Resource is not null &&
@@ -676,11 +696,6 @@ else
             .Max();
         var slotCount = Math.Max(requestedSlots, maxReplicaOrdinal);
 
-        if (slotCount <= 1)
-        {
-            return [];
-        }
-
         var replicasByOrdinal = replicas
             .Where(replica => GetReplicaOrdinal(replica) != int.MaxValue)
             .GroupBy(GetReplicaOrdinal)
@@ -691,38 +706,20 @@ else
             .Select(ordinal =>
             {
                 replicasByOrdinal.TryGetValue(ordinal, out var occupant);
-                return new ReplicaSlotView(ordinal, slotCount, occupant);
+                return new ReplicaSlotView(ordinal, occupant);
             })
             .ToArray();
     }
 
-    private static string FormatReplicaOrdinal(Resource resource)
-    {
-        var ordinal = GetAttribute(resource, ResourceAttributeNames.RuntimeReplicaOrdinal, "?");
-        var count = GetAttribute(resource, ResourceAttributeNames.RuntimeReplicaCount, "?");
-        return $"{ordinal} of {count}";
-    }
-
-    private static string GetSlotSummary(ReplicaSlotView slot) =>
-        slot.Occupant is null
-            ? "No active replica"
-            : $"Replica {slot.Ordinal.ToString(CultureInfo.InvariantCulture)} of {slot.SlotCount.ToString(CultureInfo.InvariantCulture)}";
-
     private static string GetMaterializationLabel(Resource resource) =>
         GetAttribute(resource, ResourceAttributeNames.RuntimeMaterialization, "unknown") switch
         {
-            "orchestratorMaterialized" => "Running",
+            "orchestratorMaterialized" => "Materialized",
             "orchestratorPending" => "Pending",
             "orchestratorFailed" => "Failed",
             { Length: > 0 } => "Unknown",
             _ => "Unknown"
         };
-
-    private ResourceReplicaSlotState? GetSlotState(ReplicaSlotView slot) =>
-        ReplicaSlotStates
-            .Where(state => state.SlotOrdinal == slot.Ordinal)
-            .OrderByDescending(state => state.LastCompletedAt ?? state.LastAttemptedAt ?? state.ObservedAt)
-            .FirstOrDefault();
 
     private static string GetReplicaSlotStatusLabel(ResourceReplicaSlotState? state) =>
         state?.Status switch
@@ -736,13 +733,8 @@ else
             _ => "Unknown"
         };
 
-    private static string GetReplicaSlotStateDetail(ResourceReplicaSlotState? state)
+    private static string GetReplicaSlotStateDetail(ResourceReplicaSlotState state)
     {
-        if (state is null)
-        {
-            return "No reconciliation state recorded";
-        }
-
         if (!string.IsNullOrWhiteSpace(state.LastResult))
         {
             return state.LastResult;
@@ -784,7 +776,6 @@ else
 
     private sealed record ReplicaSlotView(
         int Ordinal,
-        int SlotCount,
         Resource? Occupant)
     {
         public string Label => $"Replica {Ordinal.ToString(CultureInfo.InvariantCulture)}";
