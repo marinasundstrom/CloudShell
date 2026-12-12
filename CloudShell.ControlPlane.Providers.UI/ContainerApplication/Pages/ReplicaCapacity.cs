@@ -57,6 +57,9 @@ internal sealed record ReplicaCapacity(
             .OrderByDescending(state => state.Status == ResourceReplicaSlotReconciliationStatus.RepairFailed)
             .ThenBy(state => state.SlotOrdinal).ToArray();
 
+    public static bool IsAffected(Resource? replica, ResourceReplicaSlotState? state) =>
+        replica?.State != ResourceState.Running || (state is not null && NeedsAttention(state));
+
     public static bool NeedsAttention(ResourceReplicaSlotState state) =>
         state.Status is ResourceReplicaSlotReconciliationStatus.Unhealthy
             or ResourceReplicaSlotReconciliationStatus.Repairing

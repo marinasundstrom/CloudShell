@@ -653,7 +653,11 @@ and replica slot state queries as Scale and replicas, even when runtime
 resources are hidden from the inventory. It links to up to three affected
 replicas, including stopped replicas and those with repair problems. A failed
 refresh marks the last successful readings as stale and offers a retry for
-widget read errors. The widget is read-only. Open Scale and replicas to
+widget read errors. Review affected slots opens the filtered inventory above
+the scale controls. It includes vacant slots, replicas without a reported
+running state and running replicas with unhealthy, repairing or failed repair
+observations. Choose All states to return to the full inventory.
+The widget is read-only. Open Scale and replicas to
 change capacity or Monitoring to inspect usage.
 
 The Scale and replicas tab is diagnostic as well as mutating. It renders

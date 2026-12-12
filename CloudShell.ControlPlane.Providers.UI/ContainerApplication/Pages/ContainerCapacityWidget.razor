@@ -1,3 +1,5 @@
+<ProviderStyles />
+
 @using CloudShell.Hosting.Components.Layout
 @using CloudShell.Hosting.ResourceManager
 @using static CloudShell.ControlPlane.Providers.UI.ContainerApplication.Pages.ReplicaCapacity
@@ -7,6 +9,7 @@
 
 @if (Context.Resource is { } app)
 {
+    var review = false;
     @if (Context.Error is not null || Failed)
     {
         <div role="alert">
@@ -23,26 +26,29 @@
     }
     @if (Snapshot is { } snapshot)
     {
-        var affected = snapshot.Replicas.Where(replica => replica.State != ResourceState.Running ||
-            (snapshot.States.TryGetValue(GetReplicaOrdinal(replica), out var slot) && NeedsAttention(slot))).ToArray();
+        var affected = snapshot.Replicas.Where(replica =>
+            IsAffected(replica, snapshot.States.GetValueOrDefault(GetReplicaOrdinal(replica)))).ToArray();
+        review = affected.Length > 0 || Assigned < Requested;
         <ReplicaCapacitySummary Requested="@Requested" Assigned="@Assigned" Running="@Running" AttentionStates="snapshot.Problems" />
-        @foreach (var replica in affected.Take(3))
+        @if (affected.Length > 0)
         {
-            <ResourceTableIdentity IconName="replica" IconTitle="Replica">
-                <TitleContent>
-                    <FluentAnchor Appearance="Appearance.Hypertext" Href="@Context.DashboardHref(replica.Id)">@Context.GetLabel(replica)</FluentAnchor>
-                </TitleContent>
-                <SummaryContent>
-                    <ResourceStateIndicator State="replica.State" /> @(replica.State?.ToString() ?? "Not reported")
-                </SummaryContent>
-            </ResourceTableIdentity>
+            <ResourceLinkList AriaLabel="Affected replicas" Items="@affected.Take(3)"
+                              GetLabel="@Context.GetLabel" GetHref="@(item => Context.DashboardHref(item.Id))"
+                              GetIconName='@(item => "replica")' GetProgressLabel="@Context.GetLifecycleProgressLabel"
+                              GetSummary="@(item => ReplicaIssue(snapshot, item))" />
         }
         @if (affected.Length > 3)
         {
             <small>Showing 3 of @affected.Length affected replicas.</small>
         }
     }
-    <div class="generated-row-actions">
+    <div class="capacity-actions">
+        @if (review)
+        {
+            <FluentAnchor Appearance="Appearance.Hypertext" Href="@(OperationsNavigation.Pane(app.Id, "scale-replicas") + "?slots=affected")">
+                Review affected slots
+            </FluentAnchor>
+        }
         <FluentAnchor Href="@OperationsNavigation.Pane(app.Id, "scale-replicas")"
                       IconStart="@(new Icons.Regular.Size20.ChartMultiple())">Scale and replicas</FluentAnchor>
         <FluentAnchor Href="@OperationsNavigation.Pane(app.Id, "monitoring")"
@@ -52,6 +58,11 @@
 
 @code {
     [CascadingParameter] public OperationsWorkspaceContext Context { get; set; } = default!;
+    private static string? ReplicaIssue(ReplicaCapacity snapshot, Resource item) =>
+        snapshot.States.TryGetValue(GetReplicaOrdinal(item), out var slot) && NeedsAttention(slot)
+            ? GetReplicaSlotStatusLabel(slot)
+            : item.State is null ? "Not reported" : null;
+
     private ReplicaCapacity? Snapshot;
     private int Requested;
     private int? Assigned;

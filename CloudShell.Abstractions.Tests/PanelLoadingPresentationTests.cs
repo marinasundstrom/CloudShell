@@ -216,6 +216,40 @@ public sealed class PanelLoadingPresentationTests
     }
 
     [Theory]
+    [InlineData("Affected", "slot-2,slot-7")]
+    [InlineData("Running", "slot-1,slot-3,slot-4,slot-5,slot-6")]
+    [InlineData("Repaired", "No matching items")]
+    public async Task InventoryAppliesOverlappingCategoriesBeforePaging(string category, string expected)
+    {
+        await Render(async renderer =>
+        {
+            Func<int, IEnumerable<string>> categories = slot => slot switch
+            {
+                2 => ["Stopped", "Affected"],
+                7 => ["Running", "Affected"],
+                _ => ["Running"]
+            };
+            RenderFragment<IReadOnlyList<int>> page = items => builder =>
+                builder.AddContent(0, string.Join(",", items.Select(i => $"slot-{i}")));
+            var rendered = await renderer.RenderComponentAsync<ResourceInventory<int>>(
+                ParameterView.FromDictionary(new Dictionary<string, object?>
+                {
+                    ["Title"] = "Slots",
+                    ["Items"] = Enumerable.Range(1, 7).ToArray(),
+                    ["SearchText"] = (Func<int, string>)(i => i.ToString()),
+                    ["FilterValues"] = categories,
+                    ["InitialFilter"] = category,
+                    ["ChildContent"] = page
+                }));
+            var html = rendered.ToHtmlString();
+            Assert.Contains(expected, html);
+            Assert.Contains("Affected", html);
+            Assert.Contains("Running", html);
+            if (category == "Repaired") Assert.Contains("Clear filters", html);
+        });
+    }
+
+    [Theory]
     [InlineData("all", false)]
     [InlineData("Stopped", true)]
     [InlineData("Running", true)]

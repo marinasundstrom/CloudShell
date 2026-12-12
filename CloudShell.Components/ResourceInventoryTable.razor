@@ -1,6 +1,7 @@
 @typeparam TItem
 
 <ResourceInventory TItem="TItem" Title="@Title" Items="@Items" SearchText="@SearchText" FilterValue="@FilterValue"
+                   FilterValues="@FilterValues" InitialFilter="@InitialFilter"
                    Embedded="@Embedded" PageSize="@PageSize" SearchLabel="@SearchLabel" FilterLabel="@FilterLabel"
                    AllLabel="@AllLabel" EmptyLabel="@EmptyLabel" NoMatchLabel="@NoMatchLabel" ClearLabel="@ClearLabel"
                    PreviousLabel="@PreviousLabel" NextLabel="@NextLabel" Context="page">
@@ -20,7 +21,9 @@
     [Parameter, EditorRequired] public string Title { get; set; } = "";
     [Parameter, EditorRequired] public IReadOnlyList<TItem> Items { get; set; } = [];
     [Parameter, EditorRequired] public Func<TItem, string> SearchText { get; set; } = default!;
-    [Parameter, EditorRequired] public Func<TItem, string> FilterValue { get; set; } = default!;
+    [Parameter] public Func<TItem, string>? FilterValue { get; set; }
+    [Parameter] public Func<TItem, IEnumerable<string>>? FilterValues { get; set; }
+    [Parameter] public string? InitialFilter { get; set; }
     [Parameter, EditorRequired] public RenderFragment Columns { get; set; } = default!;
     [Parameter, EditorRequired] public RenderFragment<TItem> Cells { get; set; } = default!;
     [Parameter] public RenderFragment? ColumnWidths { get; set; }

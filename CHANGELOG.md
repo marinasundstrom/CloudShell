@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Link container capacity warnings to affected slots, including failed repairs on running replicas, and support overlapping inventory filters for UI extensions.
+
 - Add search, state filters and paging to large container replica lists in Scale and replicas and Monitoring while preserving application totals and draft edits.
 
 - Share linked RabbitMQ queue depth rows across the dashboard and Broker status, distinguish missing counts from zero and fit throughput charts to narrow panels.

@@ -1,0 +1,12 @@
+.capacity-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    margin-block-start: .5rem;
+}
+
+@media (pointer: coarse) {
+    .capacity-actions ::deep fluent-anchor::part(control) { min-height: 44px; }
+    .capacity-actions ::deep fluent-anchor { min-height: 44px; }
+}

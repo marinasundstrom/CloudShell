@@ -11,7 +11,7 @@
             <ResourceInventoryFilters @bind-Search="Search" @bind-Filter="Filter"
                                       SearchLabel="@SearchLabel" Placeholder="@(SearchPlaceholder ?? SearchLabel)"
                                       FilterLabel="@FilterLabel" AllLabel="@AllLabel"
-                                      Options="@(FilterValue is null ? [] : Items.Select(FilterValue))" />
+                                      Options="@Categories" />
         }
         @if (matches.Count > PageSize)
         {
@@ -43,6 +43,8 @@
     [Parameter, EditorRequired] public IReadOnlyList<TItem> Items { get; set; } = [];
     [Parameter, EditorRequired] public Func<TItem, string> SearchText { get; set; } = default!;
     [Parameter] public Func<TItem, string>? FilterValue { get; set; }
+    [Parameter] public Func<TItem, IEnumerable<string>>? FilterValues { get; set; }
+    [Parameter] public string? InitialFilter { get; set; }
     [Parameter, EditorRequired] public RenderFragment<IReadOnlyList<TItem>> ChildContent { get; set; } = default!;
     [Parameter] public bool Embedded { get; set; }
     [Parameter] public int PageSize { get; set; } = 5;
@@ -61,10 +63,19 @@
     private string Filter { get; set { if (field != value) { field = value; Page = 0; } } } = "all";
     private bool HasFilters => !string.IsNullOrWhiteSpace(Search) || Filter != "all";
 
+    protected override void OnInitialized() => Filter = InitialFilter ?? "all";
+
+    private IEnumerable<string> Categories => FilterValues is not null
+        ? Items.SelectMany(FilterValues)
+        : FilterValue is not null ? Items.Select(FilterValue) : [];
+
+    private bool MatchesCategory(TItem item) => Filter == "all" ||
+        (FilterValues is not null ? FilterValues(item).Contains(Filter) : FilterValue?.Invoke(item) == Filter);
+
     protected override void OnParametersSet()
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(PageSize);
-        if (FilterValue is null) Filter = "all";
+        if (FilterValue is null && FilterValues is null) Filter = "all";
     }
 
     private void Clear()
@@ -77,7 +88,7 @@
     {
         if (!HasFilters) return Items;
         var query = Search.Trim();
-        return Items.Where(item => (FilterValue is null || Filter == "all" || FilterValue(item) == Filter) &&
-            SearchText(item).Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
+        return Items.Where(item => MatchesCategory(item) &&
+            (query.Length == 0 || SearchText(item).Contains(query, StringComparison.OrdinalIgnoreCase))).ToArray();
     }
 }

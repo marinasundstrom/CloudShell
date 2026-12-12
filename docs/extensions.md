@@ -140,7 +140,13 @@ The child template receives the current page of matching items. For example,
 so that search and page counts still apply to individual messages.
 
 For tabular data, `ResourceInventoryTable<TItem>` uses the same controls.
-Supply a text projection for search and one category per item for the filter.
+Both components accept a single category per item via `FilterValue` or
+overlapping categories via `FilterValues`. For example, a running replica
+with a failed repair appears under both Running and Affected slots.
+Use `InitialFilter` to open a category from a dashboard link. It applies
+once per component instance so a refresh keeps the user's selection.
+Key the component by resource and requested category when those can change
+during navigation. Reserve `all` for the unfiltered view.
 Use `ResourceTableCell` in the `Cells` fragment and supply the matching column
 headings in `Columns`. The table shows filters when the collection exceeds
 `PageSize` (five by default) and keeps active filters available as data changes.
