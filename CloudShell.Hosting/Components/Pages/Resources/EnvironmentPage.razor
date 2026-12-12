@@ -68,15 +68,17 @@
         }
         else
         {
-            <div class="resource-graph-summary" role="group" aria-label="@L["Environment map summary"].Value">
-                <div class="resource-graph-stat"><span>@L["Resources"]</span><strong>@EnvironmentMap.ResourceCount</strong></div>
-                <div class="resource-graph-stat"><span>@L["Services"]</span><strong>@EnvironmentMap.ServiceCount</strong></div>
-                <div class="resource-graph-stat"><span>@L["Routes"]</span><strong>@EnvironmentMap.RoutingCount</strong></div>
-                @if (IncludeNetworkTopologyOverlay)
-                {
-                    <div class="resource-graph-stat"><span>@L["Topology"]</span><strong>@EnvironmentMap.NetworkTopologyCount</strong></div>
-                }
-                <div class="resource-graph-options" role="group" aria-label="@L["Layers"]">
+            <EnvironmentMapCanvas Map="EnvironmentMap" ShowLinkLabels="ShowEnvironmentMapLinkLabels">
+                <Stats>
+                    <div class="resource-graph-stat"><span>@L["Resources"]</span><strong>@EnvironmentMap.ResourceCount</strong></div>
+                    <div class="resource-graph-stat"><span>@L["Services"]</span><strong>@EnvironmentMap.ServiceCount</strong></div>
+                    <div class="resource-graph-stat"><span>@L["Routes"]</span><strong>@EnvironmentMap.RoutingCount</strong></div>
+                    @if (IncludeNetworkTopologyOverlay)
+                    {
+                        <div class="resource-graph-stat"><span>@L["Topology"]</span><strong>@EnvironmentMap.NetworkTopologyCount</strong></div>
+                    }
+                </Stats>
+                <Layers>
                     <FluentCheckbox Value="@IncludeNetworkTopologyOverlay"
                                     ValueChanged="OnNetworkTopologyOverlayChanged">
                         @L["Network topology"]
@@ -89,10 +91,8 @@
                                     ValueChanged="OnLinkLabelsChanged">
                         @L["Relationship labels"]
                     </FluentCheckbox>
-                </div>
-            </div>
-
-            <EnvironmentMapCanvas Map="EnvironmentMap" ShowLinkLabels="ShowEnvironmentMapLinkLabels" />
+                </Layers>
+            </EnvironmentMapCanvas>
 
             @if (SignificantEnvironmentMapLinks.Count > 0)
             {

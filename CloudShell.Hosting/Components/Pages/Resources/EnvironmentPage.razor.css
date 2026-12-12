@@ -24,9 +24,25 @@
 }
 
 .environment-page ::deep .environment-activity { margin-top: .9rem; }
-.environment-page-grid .resource-graph-summary { margin-bottom: .75rem; }
+.environment-page-grid ::deep .resource-graph-summary,
+.environment-page-grid ::deep .resource-graph-match { margin-bottom: .75rem; }
 
 @media (max-width: 600px) {
+    .environment-page-grid ::deep .resource-graph-summary {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .environment-page-grid ::deep .resource-graph-stat {
+        justify-content: space-between;
+        border: 0;
+        padding: 0;
+        overflow-wrap: anywhere;
+    }
+    .environment-page-grid ::deep .resource-graph-summary fluent-search,
+    .environment-page-grid ::deep .resource-graph-options {
+        grid-column: 1 / -1;
+        width: 100%;
+    }
     .environment-page ::deep .metric-summary-grid { grid-template-columns: minmax(0, 1fr); gap: .25rem; }
     .environment-page ::deep .metric-card.has-icon {
         grid-template-columns: auto minmax(0, 1fr) auto;

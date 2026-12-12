@@ -1,4 +1,4 @@
-import './d3.v7.min.js';
+import { GraphViewport } from './graph-viewport.js';
 
 let graph = null;
 
@@ -24,8 +24,9 @@ export function disposeResourceDependencyGraph() {
     }
 }
 
-class ResourceDependencyGraph {
+class ResourceDependencyGraph extends GraphViewport {
     constructor(selector, resourcesInterop) {
+        super();
         this.resourcesInterop = resourcesInterop;
         this.resources = [];
         this.nodes = [];
@@ -51,17 +52,7 @@ class ResourceDependencyGraph {
             .attr("d", "M0,-5L10,0L0,5")
             .attr("class", "resource-graph-arrow");
 
-        this.autoFit = true;
-        this.zoom = d3.zoom()
-            .scaleExtent([0.05, 4])
-            .on("zoom", event => {
-                if (event.sourceEvent) {
-                    this.autoFit = false;
-                    this.focusedNode = null;
-                }
-                this.baseGroup.attr("transform", event.transform);
-            });
-        this.svg.call(this.zoom);
+        this.initializeZoom();
 
         this.linkForce = d3.forceLink()
             .id(node => node.id)
@@ -116,50 +107,13 @@ class ResourceDependencyGraph {
         d3.select(".resource-graph-reset").on("click.resourceGraph", () => this.resetZoom());
     }
 
-    zoomBy(scale) {
-        this.focusedNode = null;
-        this.autoFit = false;
-        this.svg.transition().duration(160).call(this.zoom.scaleBy, scale);
-    }
-
-    focusNode(id) {
-        const node = this.nodes.find(item => item.id === id);
-        if (!node) {
-            this.resetZoom();
-            return;
-        }
-
-        this.autoFit = false;
-        this.hoveredNode = null;
-        this.focusedNode = node;
-        this.selectedNode = node;
-        this.svg.interrupt();
-        this.centerFocusedNode();
-        this.updateHighlights();
-    }
-
-    resetZoom() {
-        this.svg.interrupt();
-        this.focusedNode = null;
-        this.selectedNode = null;
-        this.hoveredNode = null;
-        this.updateHighlights();
-        this.autoFit = true;
-        this.fitNodes();
-    }
-
     fitNodes() {
         if (!this.nodes.length || !this.viewportWidth || !this.viewportHeight) return;
         const minX = Math.min(...this.nodes.map(node => node.x)) - 100;
         const maxX = Math.max(...this.nodes.map(node => node.x)) + 100;
         const minY = Math.min(...this.nodes.map(node => node.y)) - 70;
         const maxY = Math.max(...this.nodes.map(node => node.y)) + 70;
-        const scale = Math.max(0.05, Math.min(1,
-            (this.viewportWidth - 48) / (maxX - minX),
-            (this.viewportHeight - 80) / (maxY - minY)));
-        this.svg.call(this.zoom.transform, d3.zoomIdentity
-            .translate(-scale * (minX + maxX) / 2, -scale * (minY + maxY) / 2)
-            .scale(scale));
+        this.fitBounds(minX, minY, maxX, maxY);
     }
 
     resize() {
@@ -208,12 +162,7 @@ class ResourceDependencyGraph {
         });
 
         const visibleIds = new Set(this.nodes.map(node => node.id));
-        if (this.focusedNode) {
-            this.focusedNode = this.nodes.find(node => node.id === this.focusedNode.id);
-            if (!this.focusedNode) this.autoFit = true;
-        }
-        if (!visibleIds.has(this.selectedNode?.id)) this.selectedNode = null;
-        if (!visibleIds.has(this.hoveredNode?.id)) this.hoveredNode = null;
+        this.refreshSelection(visibleIds);
         this.links = links
             .filter(link => visibleIds.has(link.source) && visibleIds.has(link.target))
             .map(link => ({
@@ -487,11 +436,6 @@ class ResourceDependencyGraph {
 
     isNeighborLink(node, link) {
         return getNodeId(link.source) === node.id || getNodeId(link.target) === node.id;
-    }
-
-    centerFocusedNode() {
-        const node = this.focusedNode;
-        if (node) this.svg.call(this.zoom.transform, d3.zoomIdentity.translate(-node.x, -node.y));
     }
 
     onTick() {

@@ -19,8 +19,11 @@ available while hiding the canvas and zoom controls.
 
 On `/environment`, the map, counts and deployment details refresh together.
 Recent activity loads independently. Each section can retry a failed load
-without clearing the other. The map uses the resource graph toolbar pattern,
-with up to twelve significant relationships available on demand. On phones
+without clearing the other. The map shares its finder, zoom and reset controls
+with the resource graph. Find on map searches visible labels, types, resource
+IDs, service IDs and replica group IDs. Switching layers keeps the current
+match if it remains visible. Otherwise the first remaining match takes focus.
+Up to twelve significant relationships are available on demand. On phones
 the summary uses compact rows. Revisions, deployment history, replica groups,
 current deployments and reconciliation records switch to labeled fields in
 narrow panels and retain comparison columns when space permits.

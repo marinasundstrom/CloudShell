@@ -1452,6 +1452,20 @@ public sealed record EnvironmentRuntimeMap(
     int NetworkTopologyCount)
 {
     public static EnvironmentRuntimeMap Empty { get; } = new([], [], [], 0, 0, 0, 0);
+
+    public EnvironmentRuntimeMapNode[] FindNodes(string query)
+    {
+        var term = query.Trim();
+        return term.Length == 0 ? [] : Nodes
+            .Where(node => node.Label.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                node.Type.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                node.ResourceId?.Contains(term, StringComparison.OrdinalIgnoreCase) == true ||
+                node.ServiceId?.Contains(term, StringComparison.OrdinalIgnoreCase) == true ||
+                node.ReplicaGroupId?.Contains(term, StringComparison.OrdinalIgnoreCase) == true)
+            .OrderByDescending(node => node.Label.Equals(term, StringComparison.OrdinalIgnoreCase))
+            .ThenBy(node => node.Label, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
 }
 
 public sealed record EnvironmentRuntimeMapNode(
@@ -1471,7 +1485,7 @@ public sealed record EnvironmentRuntimeMapNode(
     string? ReplicaGroupId,
     string? RuntimeRevisionId,
     string? InternetReachability = null,
-    string? EndpointText = null);
+    string? EndpointText = null) : IGraphNode;
 
 public sealed record EnvironmentRuntimeMapGroup(
     string Id,

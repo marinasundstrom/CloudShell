@@ -3,14 +3,39 @@
 @inject NavigationManager Navigation
 @inject IStringLocalizer<SharedResource> L
 
+<GraphToolbar Finder="Finder" FocusMatch="FocusMatchAsync" Stats="Stats" Layers="Layers"
+              SummaryLabel="@L["Environment map summary"].Value" SearchLabel="@L["Find on map"].Value"
+              EmptyLabel="@L["No matching nodes"].Value" />
 <div class="resource-graph-shell environment-state-map-shell">
     <svg class="environment-state-map-canvas" role="img" aria-label="@L["Environment state map"]"></svg>
-    <GraphControls SelectorPrefix="environment-map" />
+    <GraphControls SelectorPrefix="environment-map" Reset="@(() => Finder.SetSearch(string.Empty))" />
 </div>
 
 @code {
     [Parameter, EditorRequired] public EnvironmentRuntimeMap Map { get; set; } = EnvironmentRuntimeMap.Empty;
     [Parameter] public bool ShowLinkLabels { get; set; }
+
+    [Parameter, EditorRequired] public RenderFragment Stats { get; set; } = default!;
+    [Parameter, EditorRequired] public RenderFragment Layers { get; set; } = default!;
+
+    private readonly GraphFinder Finder = new();
+    private EnvironmentRuntimeMap? SearchMap;
+    private bool FocusChanged;
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(SearchMap, Map)) return;
+        SearchMap = Map;
+        FocusChanged |= Finder.Refresh(Map.FindNodes, Map.Nodes.Count == 0);
+    }
+
+    private async Task FocusMatchAsync()
+    {
+        if (Initialized && !Disposed && EnvironmentMapModule is not null)
+            await EnvironmentMapModule.InvokeVoidAsync("focusEnvironmentMapNode", Finder.Match?.Id);
+        else
+            FocusChanged = true;
+    }
 
     private IJSObjectReference? EnvironmentMapModule { get; set; }
     private DotNetObjectReference<EnvironmentMapCanvas>? EnvironmentMapReference { get; set; }
@@ -44,6 +69,11 @@
             RenderedMap = Map;
             RenderedLabels = ShowLinkLabels;
             await EnvironmentMapModule.InvokeVoidAsync("updateEnvironmentStateMap", Map, new { ShowLinkLabels });
+            if (FocusChanged)
+            {
+                FocusChanged = false;
+                await FocusMatchAsync();
+            }
         }
         catch (Exception exception) when (Disposed && IsRecoverableJsInteropException(exception))
         {

@@ -1,0 +1,72 @@
+@inject IStringLocalizer<SharedResource> L
+
+<div class="resource-graph-summary" role="group" aria-label="@SummaryLabel">
+    @Stats
+    @if (ShowSearch)
+    {
+        <FluentSearch Value="@Finder.Search" ValueChanged="FindAsync" Immediate="true"
+                      Placeholder="@SearchLabel" aria-label="@SearchLabel"
+                      Style="flex: 1 1 12rem; min-width: 0; max-width: 22rem" />
+    }
+    <div class="resource-graph-options" role="group" aria-label="@L["Layers"]">
+        @Layers
+    </div>
+</div>
+@if (!string.IsNullOrWhiteSpace(Finder.Search))
+{
+    <div class="resource-graph-match">
+        <div role="status">
+            @if (Finder.Match is { } node)
+            {
+                @if (node.DetailUrl is { Length: > 0 } href)
+                {
+                    <FluentAnchor Appearance="Appearance.Hypertext" Href="@href"><span>@node.Label</span></FluentAnchor>
+                }
+                else
+                {
+                    <strong>@node.Label</strong>
+                }
+                <span>@node.Type</span>
+                <span>@L["{0} of {1}", Finder.MatchIndex + 1, Finder.Count]</span>
+            }
+            else
+            {
+                @EmptyLabel
+            }
+        </div>
+        @if (Finder.Count > 1)
+        {
+            <FluentButton Appearance="Appearance.Stealth" Title="@L["Previous match"]" aria-label="@L["Previous match"]"
+                          OnClick="@(() => MoveAsync(-1))">
+                <FluentIcon Value="@(new Icons.Regular.Size20.ChevronLeft())" />
+            </FluentButton>
+            <FluentButton Appearance="Appearance.Stealth" Title="@L["Next match"]" aria-label="@L["Next match"]"
+                          OnClick="@(() => MoveAsync(1))">
+                <FluentIcon Value="@(new Icons.Regular.Size20.ChevronRight())" />
+            </FluentButton>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public GraphFinder Finder { get; set; } = default!;
+    [Parameter, EditorRequired] public string SummaryLabel { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string SearchLabel { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string EmptyLabel { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public RenderFragment Stats { get; set; } = default!;
+    [Parameter, EditorRequired] public RenderFragment Layers { get; set; } = default!;
+    [Parameter] public bool ShowSearch { get; set; } = true;
+    [Parameter] public EventCallback FocusMatch { get; set; }
+
+    private Task FindAsync(string? query)
+    {
+        Finder.SetSearch(query);
+        return FocusMatch.InvokeAsync();
+    }
+
+    private Task MoveAsync(int step)
+    {
+        Finder.Move(step);
+        return FocusMatch.InvokeAsync();
+    }
+}

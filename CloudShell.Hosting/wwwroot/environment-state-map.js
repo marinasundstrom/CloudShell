@@ -1,4 +1,4 @@
-import './d3.v7.min.js';
+import { GraphViewport } from './graph-viewport.js';
 
 let graph = null;
 
@@ -13,6 +13,10 @@ export function updateEnvironmentStateMap(map, layers) {
     }
 }
 
+export function focusEnvironmentMapNode(id) {
+    graph?.focusNode(id);
+}
+
 export function disposeEnvironmentStateMap() {
     if (graph) {
         graph.dispose();
@@ -20,8 +24,9 @@ export function disposeEnvironmentStateMap() {
     }
 }
 
-class EnvironmentStateMap {
+class EnvironmentStateMap extends GraphViewport {
     constructor(selector, environmentInterop) {
+        super();
         this.environmentInterop = environmentInterop;
         this.map = { nodes: [], groups: [], links: [] };
         this.nodes = [];
@@ -31,7 +36,6 @@ class EnvironmentStateMap {
             showLinkLabels: false
         };
         this.selectedNode = null;
-        this.autoFit = true;
         this.svg = d3.select(selector);
         this.svg.selectAll("*").remove();
         this.baseGroup = this.svg.append("g").attr("class", "environment-map-stage");
@@ -53,13 +57,7 @@ class EnvironmentStateMap {
             .attr("d", "M0,-5L10,0L0,5")
             .attr("class", "environment-map-arrow");
 
-        this.zoom = d3.zoom()
-            .scaleExtent([0.05, 4])
-            .on("zoom", event => {
-                if (event.sourceEvent) this.autoFit = false;
-                this.baseGroup.attr("transform", event.transform);
-            });
-        this.svg.call(this.zoom);
+        this.initializeZoom();
 
         this.linkForce = d3.forceLink()
             .id(node => node.id)
@@ -77,6 +75,7 @@ class EnvironmentStateMap {
 
         this.drag = d3.drag()
             .on("start", event => {
+                this.focusedNode = null;
                 this.autoFit = false;
                 if (!event.active) {
                     this.simulation.alphaTarget(0.15).restart();
@@ -111,16 +110,6 @@ class EnvironmentStateMap {
         d3.select(".environment-map-reset").on("click.environmentMap", () => this.resetZoom());
     }
 
-    zoomBy(scale) {
-        this.autoFit = false;
-        this.svg.transition().duration(160).call(this.zoom.scaleBy, scale);
-    }
-
-    resetZoom() {
-        this.autoFit = true;
-        this.fitMap();
-    }
-
     resize() {
         const element = this.svg.node();
         const container = element?.closest(".environment-state-map-shell");
@@ -131,19 +120,13 @@ class EnvironmentStateMap {
         const width = Math.max(container.clientWidth, 1);
         const height = Math.max(container.clientHeight, 1);
         this.svg.attr("viewBox", `${-width / 2} ${-height / 2} ${width} ${height}`);
-        if (this.autoFit) this.fitMap();
+        if (this.autoFit) this.fitNodes();
     }
 
-    fitMap() {
+    fitNodes() {
         if (!this.nodes.length) return;
         const bounds = this.baseGroup.node()?.getBBox();
-        const viewport = this.svg.node()?.viewBox.baseVal;
-        if (!bounds || !viewport || !bounds.width || !bounds.height) return;
-        const scale = Math.max(0.05, Math.min(1,
-            Math.max(1, viewport.width - 48) / bounds.width,
-            Math.max(1, viewport.height - 48) / bounds.height));
-        this.svg.call(this.zoom.transform, d3.zoomIdentity.scale(scale)
-            .translate(-bounds.x - bounds.width / 2, -bounds.y - bounds.height / 2));
+        if (bounds) this.fitBounds(bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height);
     }
 
     update(map, layers) {
@@ -184,6 +167,7 @@ class EnvironmentStateMap {
             };
         });
         const visibleIds = new Set(this.nodes.map(node => node.id));
+        this.refreshSelection(visibleIds);
         this.groups = groups
             .map(group => ({
                 id: group.id,
@@ -233,7 +217,8 @@ class EnvironmentStateMap {
             }
         }
 
-        this.simulation.alpha(0.55).restart();
+        this.onTick();
+        if (changed) this.simulation.alpha(0.55).restart();
         this.updateHighlights();
     }
 
@@ -583,6 +568,7 @@ class EnvironmentStateMap {
     }
 
     selectNode(node) {
+        this.focusedNode = null;
         this.selectedNode = this.selectedNode?.id === node.id ? null : node;
         this.updateHighlights();
     }
@@ -635,6 +621,7 @@ class EnvironmentStateMap {
     }
 
     onTick() {
+        this.centerFocusedNode();
         this.updateGroupBounds();
         this.nodeElements?.attr("transform", node => `translate(${node.x},${node.y})`);
         this.linkElements
@@ -645,7 +632,7 @@ class EnvironmentStateMap {
         this.linkLabelElements
             ?.attr("x", link => (link.source.x + link.target.x) / 2)
             .attr("y", link => (link.source.y + link.target.y) / 2 - 6);
-        if (this.autoFit) this.fitMap();
+        if (this.autoFit) this.fitNodes();
     }
 
     updateGroupBounds() {

@@ -426,7 +426,7 @@ public sealed record ResourceDependencyGraphNode(
     string StateClass,
     string? DetailUrl,
     string? ResourceId,
-    string? InternetReachability = null);
+    string? InternetReachability = null) : IGraphNode;
 
 public sealed record ResourceDependencyGraphLink(
     string Source,
