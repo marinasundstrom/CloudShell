@@ -363,6 +363,7 @@ class ResourceDependencyGraph extends GraphViewport {
         this.nodeElements.select(".resource-graph-node-icon-glyph")
             .attr("d", node => getResourceIconPath(node.iconName || node.type || node.resourceClass));
         this.nodeElements.select(".resource-graph-status")
+            .attr("display", node => node.stateClass ? null : "none")
             .attr("class", node => `resource-graph-status ${node.stateClass}`)
             .select("title")
             .text(node => node.stateLabel);
@@ -373,21 +374,14 @@ class ResourceDependencyGraph extends GraphViewport {
             .text("↗");
         this.nodeElements.select(".resource-graph-internet-badge title")
             .text(node => node.internetReachability === "inferred" ? "Possible internet connectivity inferred" : "Internet connectivity projected");
-        this.nodeElements.select(".resource-graph-node-label")
-            .text(node => trimText(node.label, 24));
-        this.nodeElements.select(".resource-graph-node-type")
-            .text(node => trimText(node.type, 28));
-        this.nodeElements.select(".resource-graph-node-endpoint")
-            .text(node => trimText(node.endpointText, 28));
+        this.fitLabels(this.nodeElements.select(".resource-graph-node-label"), node => node.label, 152);
+        this.fitLabels(this.nodeElements.select(".resource-graph-node-type"), node => node.type, 152);
+        this.fitLabels(this.nodeElements.select(".resource-graph-node-endpoint"), node => node.endpointText, 152);
         this.nodeElements.select(".resource-graph-node-title")
             .text(node => [node.label, node.type, node.endpointText, node.stateLabel]
                 .filter(value => typeof value === "string" && value.trim().length > 0)
                 .join("\n"));
 
-        function trimText(value, maxLength) {
-            const text = String(value || "");
-            return text.length > maxLength ? `${text.slice(0, maxLength - 1)}...` : text;
-        }
     }
 
     selectNode(node) {

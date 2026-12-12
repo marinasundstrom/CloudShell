@@ -546,7 +546,8 @@ class EnvironmentStateMap extends GraphViewport {
         this.nodeElements.select(".environment-map-node-icon-glyph")
             .attr("d", node => getResourceIconPath(node.iconName || node.type || node.resourceClass));
         this.nodeElements.select(".environment-map-status")
-            .attr("class", node => `environment-map-status ${node.stateClass || "state-unknown"}`)
+            .attr("display", node => node.stateClass ? null : "none")
+            .attr("class", node => `environment-map-status ${node.stateClass}`)
             .select("title")
             .text(node => node.stateLabel);
         this.nodeElements.select(".environment-map-internet-badge")
@@ -556,13 +557,9 @@ class EnvironmentStateMap extends GraphViewport {
             .text("↗");
         this.nodeElements.select(".environment-map-internet-badge title")
             .text(formatInternetReachabilityTitle);
-        this.nodeElements.select(".environment-map-node-label")
-            .text(node => trimText(node.label, 25));
-        this.nodeElements.select(".environment-map-node-kind")
-            .text(node => trimText(node.type, 28));
-        this.nodeElements.select(".environment-map-node-endpoint")
-            .attr("display", node => node.endpointText ? null : "none")
-            .text(node => trimText(node.endpointText, 28));
+        this.fitLabels(this.nodeElements.select(".environment-map-node-label"), node => node.label, 164);
+        this.fitLabels(this.nodeElements.select(".environment-map-node-kind"), node => node.type, 164);
+        this.fitLabels(this.nodeElements.select(".environment-map-node-endpoint"), node => node.endpointText, 164);
         this.nodeElements.select(".environment-map-node-title")
             .text(formatNodeTitle);
     }

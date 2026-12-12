@@ -47,3 +47,17 @@ test('the finder follows the refreshed node and releases selection when it disap
     assert.equal(view.selectedNode, null);
     assert.equal(view.autoFit, true);
 });
+
+test('card labels fit the available width and preserve identifying suffixes', () => {
+    const view = new GraphViewport();
+    const measure = text => Array.from(text).reduce((sum, ch) => sum + (ch === 'W' ? 12 : 6), 0);
+    const fit = text => view.fitLabel(text, 96, measure);
+    assert.equal(fit('Sample API'), 'Sample API');
+    const labels = ['01', '02'].map(id => fit('WWWarehouseReservationService-' + id));
+    assert.notEqual(labels[0], labels[1]);
+    assert.ok(labels.every(label => label.includes('…') && measure(label) <= 96));
+    assert.ok(labels[0].endsWith('-01'));
+    const emoji = '👩‍💻';
+    const result = fit(emoji.repeat(12));
+    assert.equal(result.replaceAll(emoji, ''), '…');
+});

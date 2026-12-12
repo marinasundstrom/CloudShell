@@ -5,6 +5,16 @@ namespace CloudShell.Abstractions.Tests;
 
 public sealed class ResourceDependencyGraphProjectionTests
 {
+    [Theory]
+    [InlineData(null, "")]
+    [InlineData(ResourceState.Unknown, "state-unknown")]
+    public void MissingLifecycleStateHasNoDotButExplicitUnknownDoes(ResourceState? state, string expected)
+    {
+        var api = CreateLocalHostHttpResource() with { State = state };
+        var graph = ResourceDependencyGraphProjection.Create([api], CreateOptions());
+        Assert.Equal(expected, Assert.Single(graph.Nodes, node => node.ResourceId == api.Id).StateClass);
+    }
+
     [Fact]
     public void FinderPrioritizesExactLabelsAndSearchesVisibleResources()
     {
@@ -278,6 +288,7 @@ public sealed class ResourceDependencyGraphProjectionTests
         Assert.Equal("Host network", hostNetwork.Label);
         Assert.Equal("Network", hostNetwork.Type);
         Assert.Equal(ResourceDependencyGraphInternetReachability.Inferred, hostNetwork.InternetReachability);
+        Assert.Empty(hostNetwork.StateClass);
         Assert.Equal(
             ResourceDependencyGraphInternetReachability.Inferred,
             Assert.Single(graph.Nodes, node => node.Id == localApi.Id).InternetReachability);

@@ -7,6 +7,17 @@ namespace CloudShell.Abstractions.Tests;
 
 public sealed class EnvironmentRuntimeMapProjectionTests
 {
+    [Theory]
+    [InlineData(null, "")]
+    [InlineData(ResourceState.Unknown, "state-unknown")]
+    public void MissingLifecycleStateHasNoDotButExplicitUnknownDoes(ResourceState? state, string expected)
+    {
+        var api = CreateLocalHostHttpResource() with { State = state };
+        var graph = EnvironmentRuntimeMapProjection.Create([api], [], [],
+            new EnvironmentRuntimeMapProjectionOptions { IncludeNetworkTopologyOverlay = true });
+        Assert.Equal(expected, Assert.Single(graph.Nodes, node => node.ResourceId == api.Id).StateClass);
+    }
+
     [Fact]
     public void FinderRetainsMatchingIdentityAndRecoversWhenLayersChange()
     {
@@ -327,6 +338,7 @@ public sealed class EnvironmentRuntimeMapProjectionTests
             node.NodeKind == "topology");
         Assert.Equal("inferred", apiNode.InternetReachability);
         Assert.Equal("inferred", hostNetworkNode.InternetReachability);
+        Assert.Empty(hostNetworkNode.StateClass);
         var internetNode = Assert.Single(map.Nodes, node =>
             node.ArtifactKind == EnvironmentRuntimeArtifactKinds.InternetConnection);
         Assert.Contains(map.Links, link =>

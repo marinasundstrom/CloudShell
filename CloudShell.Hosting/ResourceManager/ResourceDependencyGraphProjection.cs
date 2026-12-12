@@ -44,7 +44,7 @@ public static class ResourceDependencyGraphProjection
                     ? ResourceEndpointDisplay.GetPreferredEndpointText(resource, relationshipResources)
                     : null,
                 resource.State?.ToString() ?? "No lifecycle status",
-                projectionOptions.GetStateClass(resource.State),
+                resource.State is null ? string.Empty : projectionOptions.GetStateClass(resource.State),
                 projectionOptions.CreateResourceDetailUrl(resource),
                 resource.Id);
         }
@@ -255,7 +255,7 @@ public static class ResourceDependencyGraphProjection
                 ? "Implicit host network"
                 : null,
             "Inferred",
-            "state-running",
+            string.Empty,
             null,
             null,
             internetReachability.GetValueOrDefault(ResourceInternetReachabilityProjection.HostNetworkResourceId) ??

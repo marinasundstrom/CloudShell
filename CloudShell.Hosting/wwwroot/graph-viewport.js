@@ -2,6 +2,38 @@ import './d3.v7.min.js';
 
 // Shared by the resource and environment maps. Each supplies its own bounds and highlights.
 export class GraphViewport {
+    // Keep the identifying end of names such as replicas and numbered services.
+    // Measure off-screen once per text style rather than forcing SVG layout per node.
+    fitLabels(selection, read, width) {
+        const first = selection.node();
+        if (!first) return;
+        this.measurement ??= document.createElement("canvas").getContext("2d");
+        const style = getComputedStyle(first);
+        this.measurement.font = style.fontWeight + " " + style.fontSize + " " + style.fontFamily;
+        const measure = value => this.measurement.measureText(value).width;
+        selection.text(node => this.fitLabel(read(node) ?? "", width, measure));
+    }
+
+    fitLabel(value, width, measure) {
+        if (measure(value) <= width) return value;
+        this.segmenter ??= new Intl.Segmenter(undefined, { granularity: "grapheme" });
+        const parts = Array.from(this.segmenter.segment(value), part => part.segment);
+        let low = 0, high = parts.length - 1;
+        let result = "…";
+        while (low <= high) {
+            const count = Math.floor((low + high) / 2);
+            const tail = Math.floor(count / 3);
+            const label = parts.slice(0, count - tail).join("") + "…" + parts.slice(parts.length - tail).join("");
+            if (measure(label) <= width) {
+                result = label;
+                low = count + 1;
+            } else {
+                high = count - 1;
+            }
+        }
+        return result;
+    }
+
     initializeZoom() {
         this.autoFit = true;
         this.zoom = d3.zoom()
