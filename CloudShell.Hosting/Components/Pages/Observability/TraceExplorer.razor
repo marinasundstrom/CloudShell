@@ -18,6 +18,9 @@
     var selected = selectionIssue is null && !allSourcesSelected ? GetSelectedResource(resources) : null;
     var scopes = selected?.EffectiveObservability.TelemetryScopes ?? [];
     var selectedScope = GetSelectedScope(selected);
+    RenderFragment backToTraces = @<FluentAnchor Appearance="Appearance.Neutral"
+        IconStart="@(new Icons.Regular.Size20.ArrowLeft())"
+        Href="@BuildTraceRoute(ResourceId, scopeResourceId: ScopeResourceId)">@L["Back to traces"]</FluentAnchor>;
 }
 
 @if (ShowHeading && Inline)
@@ -28,9 +31,7 @@
         <Actions>
             @if (!string.IsNullOrWhiteSpace(TraceId))
             {
-                <FluentButton Appearance="Appearance.Neutral" OnClick="ClearTraceFilter">
-                    @L["Clear trace filter"]
-                </FluentButton>
+                @backToTraces
             }
             <FluentButton Appearance="Appearance.Neutral" Class="mobile-icon-only"
                           IconStart="@(new Icons.Regular.Size20.ArrowSync())"
@@ -50,9 +51,7 @@ else if (ShowHeading)
         <Actions>
             @if (!string.IsNullOrWhiteSpace(TraceId))
             {
-                <FluentButton Appearance="Appearance.Neutral" OnClick="ClearTraceFilter">
-                    @L["Clear trace filter"]
-                </FluentButton>
+                @backToTraces
             }
             @if (!allSourcesSelected)
             {
@@ -138,9 +137,7 @@ else if (ShowHeading)
                     <Actions>
                         @if (!ShowHeading && !string.IsNullOrWhiteSpace(TraceId))
                         {
-                            <FluentButton Appearance="Appearance.Neutral" OnClick="ClearTraceFilter">
-                                @L["Clear trace filter"]
-                            </FluentButton>
+                            @backToTraces
                         }
                         @if (ShowResourceSelector)
                         {
@@ -465,18 +462,18 @@ else if (ShowHeading)
                                       aria-label="@L["Search loaded traces"]" Placeholder="@L["Operation, service or ID"]"
                                       Style="flex: 1 1 12rem; min-width: 0" />
                         <FluentCheckbox @bind-Value="ErrorsOnly">@L["Errors only"]</FluentCheckbox>
-                        @if (traceSummaries.Count > TracePageSize)
+                        @if (traceSummaries.Length > TracePageSize)
                         {
-                            <ResourcePager Start="TraceStart" PageSize="TracePageSize" Count="traceSummaries.Count"
+                            <ResourcePager Start="TraceStart" PageSize="TracePageSize" Count="traceSummaries.Length"
                                            PreviousLabel="@L["Previous page"].Value" NextLabel="@L["Next page"].Value"
-                                           OnMove="direction => MoveTracePage(direction, traceSummaries.Count)" />
+                                           OnMove="direction => MoveTracePage(direction, traceSummaries.Length)" />
                         }
-                        else if (traceSummaries.Count > 0)
+                        else if (traceSummaries.Length > 0)
                         {
-                            <span aria-live="polite">@L[traceSummaries.Count == 1 ? "{0} trace" : "{0} traces", traceSummaries.Count]</span>
+                            <span aria-live="polite">@L[traceSummaries.Length == 1 ? "{0} trace" : "{0} traces", traceSummaries.Length]</span>
                         }
                     </div>
-                    @if (traceSummaries.Count == 0)
+                    @if (traceSummaries.Length == 0)
                     {
                         <EmptyState Title="@L["No matching traces"].Value" Compact="true">
                             <FluentButton OnClick="ClearTraceSearch">@L["Clear search and filters"]</FluentButton>
@@ -488,9 +485,11 @@ else if (ShowHeading)
                         <div class="recent-trace-list" aria-label="@L["Recent traces"]">
                             @foreach (var trace in traceSummaries.Skip(TraceStart).Take(TracePageSize))
                             {
-                                var source = selected?.Id ?? (ResourcesById.ContainsKey(trace.RouteResourceId) ? trace.RouteResourceId : null);
-                                var href = ResourceManagerShellLinks.TraceDetails(BuildTraceRoute(source), null, trace.TraceId, trace.Match?.SpanId ?? trace.ErrorSpanId);
-                                <a @key="trace.TraceId" class="@GetRecentTraceItemClass(trace)" href="@href">
+                                var href = ResourceManagerShellLinks.TraceDetails(BuildTraceRoute(ResourceId, scopeResourceId: ScopeResourceId),
+                                    null, trace.TraceId, trace.Match?.SpanId ?? trace.ErrorSpanId);
+                                <a @key="trace.TraceId" class="@GetRecentTraceItemClass(trace)" href="@href"
+                                   id="@(string.Equals(trace.TraceId, ReturnTraceId, StringComparison.OrdinalIgnoreCase) ? ReturnFocusId : null)"
+                                   data-restore-focus>
                                     <span>
                                         <strong><HighlightedText Text="@trace.EntryOperation" Search="@TraceSearch" /></strong>
                                         @if (trace.Match is { } match)
@@ -611,12 +610,20 @@ else if (ShowHeading)
     private ElementReference SpanDetails;
 
     private bool RevealSelection;
+    private readonly string ReturnFocusId = $"trace-return-{Guid.NewGuid():N}";
+    private string? ReturnTraceId;
     private readonly TelemetryRefresh refresh = new();
     private (string? ResourceId, string? ScopeResourceId, string? TraceId, string? SpanId, bool Inline)? LoadedSelection;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (IsDisposed) return;
+        if (ReturnTraceId is not null && HasLoadedSpans)
+        {
+            ReturnTraceId = null;
+            try { await JS.InvokeVoidAsync("cloudShellFocus.focusById", ReturnFocusId); }
+            catch (JSDisconnectedException) { }
+        }
         if (RevealSelection && HasLoadedSpans && RecentSpans.Count > 0)
         {
             RevealSelection = false;
@@ -646,8 +653,11 @@ else if (ShowHeading)
     {
         var selection = (ResourceId, ScopeResourceId, TraceId, SpanId, Inline);
         if (LoadedSelection == selection) return;
+        ReturnTraceId = null;
         if (LoadedSelection is not { } previous || previous.ResourceId != ResourceId || previous.ScopeResourceId != ScopeResourceId)
             ClearTraceSearch();
+        else if (string.IsNullOrWhiteSpace(TraceId))
+            ReturnTraceId = NormalizeFilter(previous.TraceId);
         LoadedSelection = selection;
         refresh.Cancel();
         RecentSpans = [];
@@ -768,9 +778,16 @@ else if (ShowHeading)
             token.ThrowIfCancellationRequested();
             spans = UniqueSpans(spans).ToArray();
             RecentSpans = spans;
-            if (TraceStart > 0 && string.IsNullOrWhiteSpace(TraceId))
+            if ((TraceStart > 0 || ReturnTraceId is not null) && string.IsNullOrWhiteSpace(TraceId))
             {
-                MoveTracePage(0, BuildRecentTraceSummaries(spans).Count);
+                var traces = BuildRecentTraceSummaries(spans);
+                // New arrivals can move the original row onto another page during inspection.
+                var index = ReturnTraceId is null ? -1 : Array.FindIndex(traces,
+                    trace => string.Equals(trace.TraceId, ReturnTraceId, StringComparison.OrdinalIgnoreCase));
+                if (index >= 0)
+                    TraceStart = index / TracePageSize * TracePageSize;
+                else
+                    MoveTracePage(0, traces.Length);
             }
             UpdateTraceResources();
             HasLoadedSpans = true;
@@ -833,20 +850,6 @@ else if (ShowHeading)
     }
 
     private void ShowAllResources() => Navigation.NavigateTo(TracesHome);
-
-    private void ClearTraceFilter()
-    {
-        var selected = GetSelectedResource(TraceResources);
-        if (selected is null)
-        {
-            Navigation.NavigateTo(Inline && !string.IsNullOrWhiteSpace(ResourceId)
-                ? ResourceManagerShellLinks.ResourceDetails(ShellRoutes, ResourceId, ResourcePredefinedViewIds.Traces)
-                : TracesHome);
-            return;
-        }
-
-        Navigation.NavigateTo(BuildTraceRoute(selected.Id, scopeResourceId: ScopeResourceId));
-    }
 
     private bool IsAllSourcesSelected() =>
         !Inline && string.IsNullOrWhiteSpace(ResourceId);
@@ -1057,7 +1060,7 @@ else if (ShowHeading)
             services);
     }
 
-    private IReadOnlyList<RecentTraceSummary> BuildRecentTraceSummaries(
+    private RecentTraceSummary[] BuildRecentTraceSummaries(
         IReadOnlyList<TraceSpan> spans) =>
         ApplyTraceSort(RecentTraceSummary.FromSpans(spans, TraceSearch)
             .Where(trace => !ErrorsOnly || trace.ErrorSpanCount > 0), TraceSortMode).ToArray();

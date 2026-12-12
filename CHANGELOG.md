@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Preserve the trace source, scope and list filters when inspecting spans and restore focus to the opened trace on return.
+
 - Search loaded traces by operation, service or ID, filter for failures and open matching spans from a compact trace list.
 
 - Add local search and severity filters to loaded Logs and Activity, page events and reveal matching text in compact log details.

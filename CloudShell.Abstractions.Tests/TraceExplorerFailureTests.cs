@@ -156,6 +156,34 @@ public sealed class TraceExplorerFailureTests
     }
 
     [Fact]
+    public async Task ReturningToResultsFindsTheOriginalTraceAfterNewArrivals()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var spans = Enumerable.Range(0, 20).Select(i => new TraceSpan(
+            $"trace-{i}", $"span-{i}", null, "Request", "api", "API", "Server", i % 2 == 0 ? "Error" : "Ok",
+            now.AddSeconds(-i), TimeSpan.FromMilliseconds(1))).ToArray();
+        using var explorer = Create(new RecordingTraceManager { Pending = Task.FromResult<IReadOnlyList<TraceSpan>>(spans) });
+        await ApplyParameters(explorer);
+        Set(explorer, "TraceSearch", "request");
+        Set(explorer, "ErrorsOnly", true);
+        explorer.TraceId = "trace-18";
+        await ApplyParameters(explorer);
+        explorer.TraceId = null;
+        await ApplyParameters(explorer);
+        Set(explorer, "ResourcesLoaded", true);
+        await Load(explorer);
+        var start = typeof(TraceExplorer).GetField("TraceStart", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        Assert.Equal(8, start.GetValue(explorer));
+        Assert.Equal("request", Get(explorer, "TraceSearch"));
+        Assert.Equal(true, Get(explorer, "ErrorsOnly"));
+        explorer.ScopeResourceId = "new-scope";
+        await ApplyParameters(explorer);
+        Assert.Equal(0, start.GetValue(explorer));
+        Assert.Null(Get(explorer, "TraceSearch"));
+        Assert.Equal(false, Get(explorer, "ErrorsOnly"));
+    }
+
+    [Fact]
     public async Task RecentTracePagesKeepEveryTraceAndClampWhenTheWindowShrinks()
     {
         var spans = Enumerable.Range(1, 21).Select(i => new TraceSpan(

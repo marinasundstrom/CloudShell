@@ -102,6 +102,12 @@
             waterfall.scrollTop += offset - Math.max(0, (waterfall.clientHeight - row.offsetHeight) / 2);
         },
         scrollToTop: function () {
+            // A returning list may have restored focus while the mobile drawer closed.
+            const target = document.activeElement;
+            if (target?.hasAttribute("data-restore-focus")) {
+                target.scrollIntoView({ block: "nearest", inline: "nearest" });
+                return;
+            }
             window.scrollTo({ top: 0, left: 0, behavior: "instant" });
             document.documentElement.scrollTop = 0;
             document.body.scrollTop = 0;

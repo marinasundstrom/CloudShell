@@ -67,3 +67,20 @@ test('navigation resets both resource scroll layouts and preserves the inventory
         assert.equal(pane.scrollLeft, inventory ? 8 : 0, selector);
     }
 });
+
+test('a late navigation reset keeps an explicitly restored list row visible', async () => {
+    const source = await readFile(new URL('../CloudShell.Hosting/wwwroot/shell.js', import.meta.url), 'utf8');
+    let revealed = false;
+    const document = {
+        addEventListener() {},
+        querySelectorAll: () => [],
+        activeElement: {
+            hasAttribute: name => name === 'data-restore-focus',
+            scrollIntoView: options => revealed = options.block === 'nearest'
+        }
+    };
+    const window = { matchMedia: () => ({ addEventListener() {} }) };
+    runInNewContext(source, { window, document });
+    window.cloudShellLayout.scrollToTop();
+    assert.equal(revealed, true);
+});

@@ -250,6 +250,13 @@ operation, falling back to the earliest matching service. Without a span match,
 opening a flagged request selects the entry span if it failed. Otherwise,
 it selects the earliest visible failure by start time.
 
+Opening a result keeps the current source and telemetry scope, including **All sources**.
+In the same explorer, **Back to traces** and browser Back preserve the search,
+error filter and sort order. The list returns focus to the opened trace on its
+current page when it is still in the loaded results. If it has aged out, the
+list keeps the previous page or the last available page. Search text stays in
+the component and is not included in copied trace URLs.
+
 The trace summary pairs the entry operation with its selectable full trace ID,
 duration, span count and error count. Expand **Services** to inspect the
 service breakdown. The legend scrolls independently for large traces.
