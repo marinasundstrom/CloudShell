@@ -6,10 +6,22 @@
     margin-top: var(--cloudshell-space-md, .75rem);
 }
 
-.latest-stream {
+.latest-stream { margin-bottom: .5rem; }
+
+.latest-stream ::deep fluent-anchor,
+.latest-stream ::deep fluent-anchor::part(control) {
+    display: block;
+    height: auto;
+    white-space: normal;
+    text-align: start;
+    text-decoration: none;
     overflow-wrap: anywhere;
-    color: var(--cloudshell-text-muted);
-    font-size: .82rem;
 }
 
-.latest-stream strong { color: var(--cloudshell-text); }
+.latest-stream ::deep fluent-anchor::part(control) {
+    min-height: var(--cloudshell-phone-row-height, 44px);
+    line-height: 1.5;
+}
+
+.latest-stream strong { text-decoration: underline; }
+.latest-stream span { display: block; color: var(--cloudshell-text-muted); font-size: .82rem; }

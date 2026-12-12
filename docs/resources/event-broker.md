@@ -147,7 +147,12 @@ Use **Edit dashboard** to add the optional **Streams** widget. Each dashboard
 refresh then reads the same broker summaries as the tab. The widget shows the
 stream count, total retained events and most recent stream and timestamp.
 The total sums event counts, independently of sequence numbers. No event
-payloads are read. **View streams** opens the operational tab.
+payloads are read. Select the most recent stream to open its exact name
+in **Streams**. Editing the filter resumes partial matching. With multiple
+streams and retained events, select **Retained events** to open the inventory
+sorted by count. This compares retained volume across streams.
+**View streams** opens the default order. A missing timestamp on a nonempty
+stream appears as **Not reported**.
 
 In narrow panels both tables switch to labeled fields, keeping endpoint links,
 event counts, sequence numbers and timestamps available.

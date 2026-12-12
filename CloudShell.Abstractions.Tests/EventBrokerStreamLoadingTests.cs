@@ -77,8 +77,48 @@ public sealed class EventBrokerStreamLoadingTests
             Assert.Contains("Retained events", html);
             Assert.Contains("121", html);
             Assert.Contains("latest-orders", html);
+            Assert.Contains("/streams?stream=latest-orders", html);
+            Assert.Contains("/streams?order=events", html);
             Assert.DoesNotContain("earlier", html);
             Assert.DoesNotContain("<table", html);
+        }, () => Task.FromResult<Resource?>(Broker("events:broker")), capture => proxy = capture);
+    }
+
+    [Fact]
+    public async Task WidgetEncodesTheSelectedStreamAndKeepsSingleStreamTotalsPlain()
+    {
+        ManagerProxy proxy = null!;
+        await Render(async renderer =>
+        {
+            var rendered = await renderer.RenderComponentAsync<CapturedStreams>(ParameterView.FromDictionary(
+                new Dictionary<string, object?> { ["ResourceId"] = "events:broker", ["SummaryOnly"] = true }));
+            proxy.Component!.SeedSnapshot([new("orders/A+B & #1", 5, 6, DateTimeOffset.UtcNow)]);
+            var html = rendered.ToHtmlString();
+            Assert.Contains("/streams?stream=orders%2FA%2BB%20%26%20%231", html);
+            Assert.DoesNotContain("order=events", html);
+        }, () => Task.FromResult<Resource?>(Broker("events:broker")), capture => proxy = capture);
+    }
+
+    [Fact]
+    public async Task StreamLinkIsExactUntilEditedAndMissingTimeDoesNotImplyEmpty()
+    {
+        ManagerProxy proxy = null!;
+        await Render(async renderer =>
+        {
+            var rendered = await renderer.RenderComponentAsync<CapturedStreams>(Parameters());
+            var component = proxy.Component!;
+            component.Change("StreamQuery", "orders");
+            await component.SetParametersAsync(Parameters());
+            component.SeedSnapshot([new("orders", 5, 6, null), new("orders-archive", 0, 0, null)]);
+            var html = rendered.ToHtmlString();
+            Assert.Contains("1 of 2 streams", html);
+            Assert.Contains("Not reported", html);
+            Assert.DoesNotContain("No events", html);
+            Assert.DoesNotContain("orders-archive", html);
+
+            component.Change("Search", "order");
+            Assert.Contains("orders-archive", rendered.ToHtmlString());
+            Assert.Contains("No events", rendered.ToHtmlString());
         }, () => Task.FromResult<Resource?>(Broker("events:broker")), capture => proxy = capture);
     }
 

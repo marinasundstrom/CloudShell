@@ -3,7 +3,7 @@
 @if (Context.Resource is { } broker)
 {
     <EventBrokerStreams ResourceId="@broker.Id" SummaryOnly="true" RefreshAt="@Context.UpdatedAt" />
-    <FluentAnchor Href="@OperationsNavigation.Pane(broker.Id, "streams")"
+    <FluentAnchor Appearance="Appearance.Stealth" Href="@OperationsNavigation.Pane(broker.Id, "streams")"
                   IconEnd="@(new Icons.Regular.Size20.ArrowRight())">View streams</FluentAnchor>
 }
 

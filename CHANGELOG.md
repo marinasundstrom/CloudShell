@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Link Event Broker dashboard readings to the exact latest stream and streams sorted by retained count. Distinguish missing timestamps from empty streams.
+
 - Link SQL Server state and Device Registry presence counts to filtered inventories with a reusable responsive summary link.
 
 - Link container capacity warnings to affected slots, including failed repairs on running replicas, and support overlapping inventory filters for UI extensions.

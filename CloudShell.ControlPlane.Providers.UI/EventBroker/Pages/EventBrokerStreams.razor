@@ -1,4 +1,5 @@
 @using CloudShell.Hosting.Components.Layout
+@using CloudShell.Hosting.ResourceManager
 @implements IDisposable
 @using System.Net.Http.Headers
 @using System.Security.Claims
@@ -39,13 +40,28 @@ else if (SummaryOnly)
     @if (Streams.Count > 0 || Error is null)
     {
         var latest = Streams.MaxBy(stream => stream.LastEventAt);
+        var total = Streams.Sum(stream => (decimal)stream.EventCount).ToString("N0");
+        var href = OperationsNavigation.Pane(Resource.Id, "streams");
         <SummaryMetricGrid Inline="true" AriaLabel="Stream activity">
             <SummaryMetricCard Compact="true" Title="Streams" Value="@Streams.Count" />
-            <SummaryMetricCard Compact="true" Title="Retained events" Value="@Streams.Sum(stream => (decimal)stream.EventCount).ToString("N0")" />
+            @if (Streams.Count > 1 && Streams.Any(stream => stream.EventCount > 0))
+            {
+                <SummaryMetricLink Title="Retained events" Value="@total" Href="@($"{href}?order=events")"
+                                   AriaLabel="@($"Retained events · {total} · Sort streams by most events")" />
+            }
+            else
+            {
+                <SummaryMetricCard Compact="true" Title="Retained events" Value="@total" />
+            }
         </SummaryMetricGrid>
         @if (latest?.LastEventAt is not null)
         {
-            <p class="latest-stream"><strong>@latest.Name</strong><br />Last event @FormatLastEvent(latest.LastEventAt)</p>
+            <div class="latest-stream">
+                <FluentAnchor Appearance="Appearance.Hypertext" Href="@($"{href}?stream={Uri.EscapeDataString(latest.Name)}")">
+                    <strong>@latest.Name</strong>
+                    <span>Last event @FormatLastEvent(latest)</span>
+                </FluentAnchor>
+            </div>
         }
     }
 }
@@ -115,7 +131,7 @@ else
                                 <ResourceTableCell Label="Stream" class="text-cell"><strong>@stream.Name</strong></ResourceTableCell>
                                 <ResourceTableCell Label="Events" class="numeric-value">@stream.EventCount.ToString("N0")</ResourceTableCell>
                                 <ResourceTableCell Label="Last sequence" class="numeric-value">@stream.LastSequence.ToString("N0")</ResourceTableCell>
-                                <ResourceTableCell Label="Last event" class="text-cell">@FormatLastEvent(stream.LastEventAt)</ResourceTableCell>
+                                <ResourceTableCell Label="Last event" class="text-cell">@FormatLastEvent(stream)</ResourceTableCell>
                             </tr>
                         }
                     </tbody>
@@ -168,13 +184,29 @@ else
     private bool HasSnapshot;
     private const int PageSize = 5;
     private int Page;
-    private string Search { get; set { field = value ?? ""; Page = 0; } } = "";
+    [SupplyParameterFromQuery(Name = "stream")] private string? StreamQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "order")] private string? OrderQuery { get; set; }
+    private (string? Broker, string? Stream, string? Order) Scope;
+    private bool ExactName;
+    private string Search
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value ?? "";
+            ExactName = false;
+            Page = 0;
+        }
+    } = "";
     private string Sort { get; set { field = value ?? "latest"; Page = 0; } } = "latest";
 
     private IReadOnlyList<EventBrokerStreamSummary> SelectStreams()
     {
         var query = Search.Trim();
-        var rows = Streams.Where(stream => stream.Name.Contains(query, StringComparison.OrdinalIgnoreCase));
+        var rows = Streams.Where(stream => ExactName
+            ? string.Equals(stream.Name, Search, StringComparison.Ordinal)
+            : stream.Name.Contains(query, StringComparison.OrdinalIgnoreCase));
         var ordered = Sort switch
         {
             "events" => rows.OrderByDescending(stream => stream.EventCount),
@@ -207,6 +239,13 @@ else
     {
         if (SummaryOnly && LoadingResourceId == ResourceId && LastWidgetRefresh == RefreshAt)
             return Task.CompletedTask;
+        if (!SummaryOnly && Scope != (ResourceId, StreamQuery, OrderQuery))
+        {
+            Scope = (ResourceId, StreamQuery, OrderQuery);
+            Search = StreamQuery ?? "";
+            ExactName = !string.IsNullOrWhiteSpace(Search);
+            Sort = OrderQuery == "events" ? "events" : "latest";
+        }
         LastWidgetRefresh = RefreshAt;
         return LoadAsync();
     }
@@ -230,8 +269,6 @@ else
             ProtocolRows = [];
             ClearSnapshot();
             LoadingResourceId = resourceId;
-            Search = "";
-            Sort = "latest";
         }
         Error = null;
         IsLoading = true;
@@ -377,10 +414,9 @@ else
             _ => "Not configured"
         };
 
-    private static string FormatLastEvent(DateTimeOffset? timestamp) =>
-        timestamp is null
-            ? "No events"
-            : timestamp.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss");
+    private static string FormatLastEvent(EventBrokerStreamSummary stream) =>
+        stream.LastEventAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") ??
+        (stream.EventCount == 0 ? "No events" : "Not reported");
 
     private static string FormatStreamReadFailure(Exception exception) =>
         exception switch
