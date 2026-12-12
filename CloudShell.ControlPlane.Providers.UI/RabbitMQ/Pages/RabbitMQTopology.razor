@@ -38,17 +38,8 @@ else
                 var results = Filter(topology, Search.Trim());
                 var count = Count(results, Selected);
                 var start = Math.Min(Page, Math.Max(0, count - 1) / PageSize) * PageSize;
-                <div class="topology-views" role="group" aria-label="Topology views">
-                    @foreach (var category in Enum.GetValues<Category>())
-                    {
-                        var active = Selected == category;
-                        <FluentButton Appearance="@(active ? Appearance.Accent : Appearance.Neutral)"
-                                      aria-pressed="@(active ? "true" : "false")"
-                                      OnClick="@(() => Select(category))">
-                            <span class="view-label">@category <strong>@FormatNumber(Count(results, category))</strong></span>
-                        </FluentButton>
-                    }
-                </div>
+                <ResourceViewSelector TValue="Category" Value="Selected" ValueChanged="Select"
+                                      AriaLabel="Topology views" Count="@(category => Count(results, category))" />
                 @if (count > PageSize)
                 {
                     <ResourcePager Start="start" Count="count" PageSize="PageSize"

@@ -23,6 +23,11 @@
         <SummaryMetricCard Compact="true" Title="Unacknowledged" Value="@Format(Snapshot.Totals.MessagesUnacknowledged)" />
         <SummaryMetricCard Compact="true" Title="Consumers" Value="@Format(Snapshot.Totals.Consumers)" />
     </SummaryMetricGrid>
+    var waiting = Snapshot.Queues.Count(BrokerQueues.HasWaitingMessages);
+    @if (waiting > 0 && Context.Resource is { } current)
+    {
+        <BrokerQueueAlert Count="waiting" Href="@($"{OperationsNavigation.Pane(current.Id, "broker-status")}?queues={BrokerQueues.WithoutConsumers}")" />
+    }
     <div class="broker-charts">
         <section>
             <h3>Message rates</h3>
@@ -47,7 +52,7 @@
         </section>
         <section>
             <h3>Queue depth</h3>
-            @foreach (var queue in Snapshot.Queues.OrderByDescending(q => q.Messages).Take(5))
+            @foreach (var queue in Snapshot.Queues.OrderByDescending(q => q.Messages).ThenBy(q => q.Name, StringComparer.Ordinal).Take(5))
             {
                 <div class="queue-heading"><span>@queue.Name</span><span>@Format(queue.Messages)</span></div>
                 <svg viewBox="0 0 400 10" role="img" aria-label="@($"{queue.Name}: {Format(queue.MessagesReady)} ready, {Format(queue.MessagesUnacknowledged)} unacknowledged")">

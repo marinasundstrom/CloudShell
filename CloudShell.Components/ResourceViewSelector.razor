@@ -1,0 +1,28 @@
+@typeparam TValue where TValue : struct, Enum
+
+<div class="resource-view-selector" role="group" aria-label="@AriaLabel">
+    @foreach (var item in Choices)
+    {
+        var active = EqualityComparer<TValue>.Default.Equals(item, Value);
+        <FluentButton Appearance="@(active ? Appearance.Accent : Appearance.Neutral)"
+                      aria-pressed="@(active ? "true" : "false")"
+                      OnClick="@(() => ValueChanged.InvokeAsync(item))">
+            <span class="view-label">
+                @(Label?.Invoke(item) ?? item.ToString())
+                @if (Count?.Invoke(item) is int count)
+                {
+                    <strong>@count.ToString("N0")</strong>
+                }
+            </span>
+        </FluentButton>
+    }
+</div>
+
+@code {
+    private static readonly TValue[] Choices = Enum.GetValues<TValue>();
+    [Parameter, EditorRequired] public string AriaLabel { get; set; } = string.Empty;
+    [Parameter] public TValue Value { get; set; }
+    [Parameter] public EventCallback<TValue> ValueChanged { get; set; }
+    [Parameter] public Func<TValue, string>? Label { get; set; }
+    [Parameter] public Func<TValue, int?>? Count { get; set; }
+}

@@ -1,0 +1,31 @@
+.resource-view-selector {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr));
+    gap: .35rem;
+    max-width: 32rem;
+    margin-bottom: .65rem;
+}
+
+.resource-view-selector ::deep fluent-button,
+.resource-view-selector ::deep fluent-button::part(control) {
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    min-height: 2.5rem;
+    padding-inline: 0;
+}
+
+.view-label {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .1rem .5rem;
+    padding-block: .3rem;
+    font-size: .85rem;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (pointer: coarse) {
+    .resource-view-selector ::deep fluent-button { min-height: 44px; }
+}

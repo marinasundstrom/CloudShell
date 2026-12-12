@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Link RabbitMQ dashboard queue backlogs without consumers to searchable, paged Broker status results. Share responsive view controls with Topology and handle disconnected browsers during chart cleanup.
+
 - Add searchable, paged Queues, Exchanges and Bindings views to RabbitMQ Topology with matching counts, full-width mobile text fields and larger touch paging targets.
 
 - Count direct inventory matches across filters and groups, sort resource types by display name and preserve branch expansion when clearing a search.

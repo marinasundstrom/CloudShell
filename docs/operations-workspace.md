@@ -177,7 +177,8 @@ has bounded, keyboard-accessible scrolling and wraps long messages and trace nam
 
 RabbitMQ contributes a default type-specific widget showing ready and
 unacknowledged messages, consumers, message-rate diagrams, and queue-depth
-bars. Broker status and Topology remain separate operational panes. The broker
+bars. When queues have ready messages and zero consumers, the widget links
+directly to those queues in Broker status. Topology remains a separate pane. The broker
 widget uses the existing `IRabbitMQBrokerDashboardProvider`; split UI hosts
 need a working provider adapter, just as the detailed RabbitMQ pane does. An
 unconfigured provider displays unavailable data rather than fabricated values.
@@ -487,6 +488,12 @@ Dashboard counters can use `SummaryMetricGrid Inline="true"` with compact metric
 cards, as RabbitMQ and SQL Server do, to avoid nesting decorative surfaces.
 The [extension authoring patterns](extensions.md#building-consistent-resource-views-without-custom-styling)
 show how to compose these with Fluent controls without custom CSS.
+
+Use `ResourceViewSelector` for a small set of related views within one pane.
+Bind `@bind-Value` to an enum and supply an `AriaLabel` for the group. Optional
+`Label` and `Count` functions provide display names and counts per choice.
+Return a null count to omit it. RabbitMQ uses this pattern for Broker status
+and Topology so users can switch views without losing their search.
 
 Widget headers render a decorative Fluent icon before the title. Widget and custom pane
 contributions choose a semantic icon name through `OperationsWorkspaceIds.Icon` (`operations.icon`);

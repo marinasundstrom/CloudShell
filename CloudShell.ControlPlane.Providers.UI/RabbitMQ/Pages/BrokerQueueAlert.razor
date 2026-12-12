@@ -1,0 +1,20 @@
+<div class="queue-alert">
+    @if (Href is not null)
+    {
+        <FluentAnchor Appearance="Appearance.Hypertext" IconStart="@(new Icons.Regular.Size16.Warning())"
+                      Href="@Href">@Label</FluentAnchor>
+    }
+    else
+    {
+        <FluentButton Appearance="Appearance.Stealth" IconStart="@(new Icons.Regular.Size16.Warning())"
+                      OnClick="OnClick">@Label</FluentButton>
+    }
+</div>
+
+@code {
+    [Parameter] public int Count { get; set; }
+    [Parameter] public string? Href { get; set; }
+    [Parameter] public EventCallback OnClick { get; set; }
+
+    private string Label => Count == 1 ? "1 queue waiting for consumers" : $"{Count:N0} queues waiting for consumers";
+}

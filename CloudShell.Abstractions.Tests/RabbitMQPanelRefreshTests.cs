@@ -9,6 +9,31 @@ namespace CloudShell.Abstractions.Tests;
 public sealed class RabbitMQPanelRefreshTests
 {
     [Fact]
+    public void WaitingQueuesRequireReportedReadyMessagesAndZeroConsumers()
+    {
+        var queue = new RabbitMQQueueDashboardInfo("orders", "/", "running", 5, 5, 0, 0, null, null, null);
+        RabbitMQQueueDashboardInfo[] queues =
+        [
+            queue,
+            queue with { Name = "orders.archive", Messages = 20, MessagesReady = 20 },
+            queue with { Name = "billing" },
+            queue with { Name = "active", Consumers = 1 },
+            queue with { Name = "empty", MessagesReady = 0 },
+            queue with { Name = "unknown-ready", MessagesReady = null },
+            queue with { Name = "unknown-consumers", Consumers = null }
+        ];
+        var select = typeof(RabbitMQDashboard).Assembly
+            .GetType("CloudShell.ControlPlane.Providers.UI.RabbitMQ.Pages.BrokerQueues")!
+            .GetMethod("Select", BindingFlags.Static | BindingFlags.NonPublic)!;
+        string[] Names(string search, bool waiting) =>
+            ((RabbitMQQueueDashboardInfo[])select.Invoke(null, [queues, search, waiting])!).Select(q => q.Name).ToArray();
+
+        Assert.Equal(["orders.archive", "billing", "orders"], Names("", true));
+        Assert.Equal(["orders.archive", "orders"], Names("  ORDERS ", true));
+        Assert.Equal(["unknown-consumers", "unknown-ready"], Names("unknown", false));
+    }
+
+    [Fact]
     public void TopologyFilterFindsObjectsAndRelatedBindingsWithoutChangingTheSnapshot()
     {
         var data = new RabbitMQBrokerTopologyResult("/",

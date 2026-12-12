@@ -360,10 +360,17 @@ key or properties key. For example, enter a queue name and select Bindings
 to find routes to that queue. Refresh keeps the view and search. Changing
 brokers resets both.
 
-**Broker status** shows message counts, throughput, queue depth and per-queue
-rates. The depth chart shows up to 12 queues with the most messages. The
-table includes all reported queues. On narrow screens, endpoint and broker
-tables stack fields under each record.
+In **Broker status**, **Overview** shows message counts, throughput and the
+12 deepest queues. **Queues** lists all reported queues and their rates,
+five per page, deepest first. Search by name across the loaded snapshot.
+Switching views or refreshing keeps the filters. Switching brokers clears them.
+On narrow screens, endpoint and broker tables stack fields under each record.
+
+The dashboard widget and Overview link to **Ready with no consumers** when
+the broker reports both a positive ready count and exactly zero consumers.
+The dashboard link opens Broker status with `?queues=without-consumers`.
+Missing counts are excluded. This observation does not change resource health.
+For example, a dead-letter queue may intentionally have no consumers.
 
 **Broker status** and **Topology** keep the last successful results visible
 during refresh and flag them if the provider read fails. Switching brokers
