@@ -89,8 +89,9 @@ else
                 @if (CanDeleteResource(resource))
                 {
                     <FluentButton Appearance="Appearance.Neutral" Disabled="@IsDeleting"
+                                  Title="@L["Delete"]" aria-label="@L["Delete"]"
                                   IconStart="new Icons.Regular.Size20.Delete()" OnClick="() => PromptDelete(resource)">
-                        @L["Delete"]
+                        <span class="delete-label">@L["Delete"]</span>
                     </FluentButton>
                 }
             }
@@ -101,9 +102,9 @@ else
             @if (canApplyResourceChanges)
             {
                 <FluentButton Appearance="Appearance.Accent" Disabled="@(!applyControlState.IsEnabled)"
-                              Title="@applyControlState.Title"
+                              Title="@applyControlState.Title" aria-label="@(IsApplying ? L["Applying"] : L["Apply"])"
                               IconStart="new Icons.Regular.Size20.Checkmark()" OnClick="ApplyChanges">
-                    @(IsApplying ? L["Applying"] : L["Apply"])
+                    <span class="apply-label">@(IsApplying ? L["Applying"] : L["Apply"])</span>
                 </FluentButton>
             }
         </div>
@@ -207,8 +208,7 @@ else
                 selectedTab.ComponentType != typeof(GeneratedResourceUsage) &&
                 selectedTab.ComponentType != typeof(GeneratedResourceRecovery))
             {
-                <ShellPanelHeader Title="@selectedTab.Title"
-                                  Description="@(resourceType?.DisplayName ?? resource.EffectiveTypeId)" />
+                <ShellPanelHeader Title="@selectedTab.Title" Class="resource-view-heading" />
             }
         </HeaderContent>
         <ChildContent Context="item">

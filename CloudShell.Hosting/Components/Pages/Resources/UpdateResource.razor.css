@@ -7,8 +7,42 @@
     margin-bottom: .75rem;
 }
 
-@container (max-width: 32rem) {
-    .resource-detail-actions { gap: .3rem; }
+@container (max-width: 38rem) {
+    .resource-detail-actions { gap: 4px; }
     .command-label { display: none; }
-    .resource-detail-actions ::deep fluent-button:has(.command-label) { min-width: 2.5rem; }
+    .resource-detail-actions ::deep fluent-button:has(.command-label)::part(start) { margin: 0; }
+    .resource-detail-actions ::deep fluent-button:has(.command-label)::part(control) {
+        padding-inline: 0;
+        min-width: 44px;
+    }
+}
+
+@container (max-width: 29rem) {
+    .delete-label { display: none; }
+    .resource-detail-actions ::deep fluent-button:has(.delete-label)::part(start) { margin: 0; }
+    .resource-detail-actions ::deep fluent-button:has(.delete-label)::part(control) {
+        padding-inline: 0;
+        min-width: 44px;
+    }
+}
+
+@container (max-width: 25rem) {
+    .apply-label { display: none; }
+    .resource-detail-actions ::deep fluent-button:has(.apply-label)::part(start) { margin: 0; }
+    .resource-detail-actions ::deep fluent-button:has(.apply-label)::part(control) {
+        padding-inline: 0;
+        min-width: 44px;
+    }
+}
+
+/* The compact navigation selector already displays the active view. */
+@container section-layout (max-width: 56.25rem) {
+    .resource-configuration ::deep .resource-view-heading {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
 }

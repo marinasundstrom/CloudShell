@@ -581,9 +581,13 @@ use the same icons as desktop links. Both navigate through the existing routes a
 guards; cancelling navigation retains the current view label and form data.
 
 Configuration commands and startup notices align with the combined width of
-the section navigation and content panel. At command widths up to 32rem,
-Logs and Close use icons with accessible names and tooltips. Delete and Apply
-keep their labels. The section list uses the same [responsive selector as
+the section navigation and content panel. At command widths up to 38rem,
+Logs and Close use icons with accessible names and tooltips. Delete switches
+to an icon at 29rem and Apply at 25rem. Delete still opens a confirmation.
+The shared resource header identifies the resource type. The compact view
+selector displays the current section, so its repeated heading is visually
+hidden and remains available to screen readers.
+The section list uses the same [responsive selector as
 Settings](extensions.md#building-consistent-resource-views-without-custom-styling)
 when space is limited.
 

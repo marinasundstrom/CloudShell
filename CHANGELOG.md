@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Keep Configuration commands together on narrow screens, remove repeated resource headings and shorten the startup declaration notice.
+
 - Add name search, source filtering and paging to read-only Environment panels. Keep incomplete references from disrupting other rows and mask additional credential names.
 
 - Group Device Registry enrollment profiles into responsive, paged cards with filters for kind, name, subject and grants.
