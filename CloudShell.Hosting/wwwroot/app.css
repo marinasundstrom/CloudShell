@@ -1234,8 +1234,20 @@ h3 {
 
 .generated-diagnostic-content {
     display: grid;
-    gap: .12rem;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: .25rem .5rem;
     min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.generated-diagnostic-content > span {
+    grid-column: 1 / -1;
+}
+
+.generated-diagnostic-content > span + span {
+    border-block-start: 1px solid var(--cloudshell-divider);
+    padding-block-start: .25rem;
 }
 
 .generated-list .generated-diagnostic.success {

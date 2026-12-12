@@ -98,7 +98,7 @@
 
         if (GetOverviewDiagnostics() is { Count: > 0 } diagnostics)
         {
-            sections.Add(new("diagnostics", L["Diagnostics"], 200, RenderDiagnostics(diagnostics)));
+            sections.Add(new("diagnostics", string.Empty, 200, RenderDiagnostics(diagnostics)));
         }
 
         if (Resource.DependsOn.Count > 0 || ChildResources.Count > 0 || DependentResources.Count > 0)
@@ -253,7 +253,7 @@
         @if (IsLoadBalancerResource)
         {
             <dt>@L["Load balancing"]</dt>
-            <dd>@FormatLoadBalancerRouteCounts(Resource)</dd>
+            <dd>@LoadBalancerRouteSummary.Format(Resource, L)</dd>
         }
         @if (IsNetworkResource && !IsLoadBalancerResource)
         {
@@ -263,7 +263,7 @@
     </dl>;
 
     private RenderFragment RenderDiagnostics(IReadOnlyList<ResourceDiagnosticView> diagnostics) =>
-        @<ResourceDiagnosticList Diagnostics="@diagnostics" />;
+        @<ResourceDiagnosticList @key="Resource.Id" Diagnostics="@diagnostics" />;
 
     private RenderFragment RenderRelationships() => @<text>
         @if (Resource.DependsOn.Count > 0 || DependentResources.Count > 0)
@@ -1023,16 +1023,6 @@
             string.Equals(hostResourceId, "default", StringComparison.OrdinalIgnoreCase)
                 ? null
                 : hostResourceId;
-    }
-
-    private string FormatLoadBalancerRouteCounts(Resource resource)
-    {
-        var routeCount = GetAttributeValue(
-            ResourceAttributeNames.LoadBalancerRouteCount,
-            resource.ResourceLoadBalancerRoutes.Count.ToString(CultureInfo.InvariantCulture));
-        var httpCount = GetAttributeValue(ResourceAttributeNames.LoadBalancerHttpRouteCount, "0");
-        var tcpCount = GetAttributeValue(ResourceAttributeNames.LoadBalancerTcpRouteCount, "0");
-        return L["{0} total ({1} HTTP, {2} TCP)", routeCount, httpCount, tcpCount].Value;
     }
 
     private string BuildResourceRoute(string resourceId) =>

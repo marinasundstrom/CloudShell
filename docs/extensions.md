@@ -28,7 +28,8 @@ revealed by conditional options, and retain `Required` for mandatory values.
 | Graph navigation | `GraphControls` with zoom-in, zoom-out, and reset callbacks |
 | Read-only property labels and values | `ResourceDetails` with semantic `dt`/`dd` pairs; long values wrap within the panel; narrow containers stack each label above its value |
 | Secondary metadata | `ResourceDetailsDisclosure` with a localized `Title` and the same `dt`/`dd` pairs as `ResourceDetails`. A native disclosure starts collapsed and supports keyboard and touch input. |
-| Searchable, paged inventory | `ResourceInventoryTable<TItem>` with `Items`, `SearchText`, `FilterValue`, `Columns` and `Cells` |
+| Searchable, paged list or cards | `ResourceInventory<TItem>` with `Items`, `SearchText`, `FilterValue` and a page template |
+| Searchable, paged table | `ResourceInventoryTable<TItem>` with `Items`, `SearchText`, `FilterValue`, `Columns` and `Cells` |
 | Resource inventory inside a panel | `ResourceTable` and `ResourceTableIdentity`; keep links and commands as Fluent controls |
 | No data or unavailable data | `EmptyState` with a specific title and explanation; do not substitute zero for missing values |
 | Short operational forms | `InlineFormRow` with `Fields` and `Actions` fragments. Wrap each labeled Fluent input in a div. The row stacks the fields and actions when its container is narrow. |
@@ -93,7 +94,12 @@ Use a component key for any additional context that must invalidate the snapshot
 such as a different Control Plane connection. Keep rendering errors under the
 shell's error boundary and handle authorization for commands separately.
 
-Use `ResourceInventoryTable` for a collection already loaded by the view.
+Use `ResourceInventory<TItem>` for collections already loaded by the view.
+Its child template receives the current page of matching items. For example,
+`ResourceDiagnosticList` groups messages on that page by severity and title
+so that search and page counts still apply to individual messages.
+
+For tabular data, `ResourceInventoryTable<TItem>` uses the same controls.
 Supply a text projection for search and one category per item for the filter.
 Use `ResourceTableCell` in the `Cells` fragment and supply the matching column
 headings in `Columns`. The table shows filters when the collection exceeds

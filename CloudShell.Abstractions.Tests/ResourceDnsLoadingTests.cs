@@ -254,6 +254,7 @@ public sealed class ResourceDnsLoadingTests
             var rendered = await renderer.RenderComponentAsync<GeneratedResourceEndpoints>(Parameters(state.Selected.Id));
             var html = rendered.ToHtmlString();
             Assert.Contains(inbound ? "Load balancer exposure" : "Load balancer routes", html);
+            if (!inbound) Assert.Contains("7 total (6 HTTP, 1 TCP)", html);
             Assert.Contains("Filter routes", html);
             Assert.Contains("Next routes", html);
             // Diagnostics may mention routes outside the current page.
@@ -266,6 +267,54 @@ public sealed class ResourceDnsLoadingTests
             Assert.DoesNotContain("Public route 5", rows);
             Assert.Contains("fluent-anchor", rows);
             Assert.Equal(1, state.NetworkReads);
+        });
+    }
+
+    [Theory]
+    [InlineData(null, null, "12 total")]
+    [InlineData("8", "4", "12 total (8 HTTP, 4 TCP)")]
+    [InlineData("0", "0", "12 total")]
+    public async Task RouteSummaryOnlyShowsKnownBreakdownsForPartialInventories(string? http, string? tcp, string expected)
+    {
+        var attributes = new Dictionary<string, string> { [ResourceAttributeNames.LoadBalancerRouteCount] = "12" };
+        if (http is not null) attributes[ResourceAttributeNames.LoadBalancerHttpRouteCount] = http;
+        if (tcp is not null) attributes[ResourceAttributeNames.LoadBalancerTcpRouteCount] = tcp;
+        var gateway = new Resource("gateway", "Gateway", "Network", "test", "local", null,
+            [], "1", DateTimeOffset.UtcNow, [], ResourceClass: ResourceClass.Network, Attributes: attributes,
+            Capabilities: [new(ResourceCapabilityIds.NetworkingLoadBalancer)]);
+        await Render(new Capture { Selected = gateway }, async renderer =>
+        {
+            var rendered = await renderer.RenderComponentAsync<GeneratedResourceEndpoints>(Parameters(gateway.Id));
+            Assert.Contains($">{expected}</dd>", rendered.ToHtmlString());
+        });
+    }
+
+    [Fact]
+    public async Task DiagnosticsPrioritizeErrorsAndGroupRepeatedWarningsWithinThePage()
+    {
+        ResourceDiagnosticView[] items =
+        [
+            new("Info", "Startup", "Starting"),
+            new("Warning", "Missing endpoint", "Route one"),
+            new("Warning", "Missing endpoint", "Route two"),
+            new("Warning", "Missing endpoint", "Route three"),
+            new("Warning", "Missing endpoint", "Route four"),
+            new("Error", "Gateway unavailable", "Check the gateway")
+        ];
+        await Render(new Capture(), async renderer =>
+        {
+            var rendered = await renderer.RenderComponentAsync<CloudShell.Hosting.Components.ResourceManager.ResourceDiagnosticList>(
+                ParameterView.FromDictionary(new Dictionary<string, object?> { ["Diagnostics"] = items }));
+            var html = rendered.ToHtmlString();
+            Assert.Contains("Filter diagnostics", html);
+            Assert.Contains("Next diagnostics", html);
+            Assert.Contains("Gateway unavailable", html);
+            Assert.Contains("Missing endpoint", html);
+            Assert.True(html.IndexOf("Gateway unavailable", StringComparison.Ordinal) < html.IndexOf("Missing endpoint", StringComparison.Ordinal));
+            Assert.Equal(html.IndexOf("Missing endpoint", StringComparison.Ordinal), html.LastIndexOf("Missing endpoint", StringComparison.Ordinal));
+            Assert.Contains("Route one", html);
+            Assert.Contains("Route four", html);
+            Assert.DoesNotContain("Starting", html);
         });
     }
 

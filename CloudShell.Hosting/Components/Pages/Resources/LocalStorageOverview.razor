@@ -24,8 +24,7 @@
     </ResourceDetails>
     @if (status.Diagnostics.Count > 0)
     {
-        <h4>Diagnostics</h4>
-        <ResourceDiagnosticList Diagnostics="@status.Diagnostics" />
+        <ResourceDiagnosticList @key="ResourceId" Diagnostics="@status.Diagnostics" />
     }
 </ResourceDataPanel>
 

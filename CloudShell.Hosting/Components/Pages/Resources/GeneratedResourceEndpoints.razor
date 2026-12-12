@@ -143,7 +143,7 @@
 
         if (ResourceDiagnosticDisplay.GetNetworkingDiagnostics(Resource, RelatedResources) is { Count: > 0 } diagnostics)
         {
-            sections.Add(new("diagnostics", L["Diagnostics"], 800, RenderDiagnostics(diagnostics)));
+            sections.Add(new("diagnostics", string.Empty, 800, RenderDiagnostics(diagnostics)));
         }
 
         return sections;
@@ -351,7 +351,7 @@
         <dt>@L["Entrypoints"]</dt>
         <dd>@GetAttributeValue(ResourceAttributeNames.LoadBalancerEntrypointCount, Resource.Endpoints.Count.ToString(CultureInfo.InvariantCulture))</dd>
         <dt>@L["Routes"]</dt>
-        <dd>@FormatLoadBalancerRouteCounts(Resource)</dd>
+        <dd>@LoadBalancerRouteSummary.Format(Resource, L)</dd>
         <dt>@L["TLS"]</dt>
         <dd>@FormatEnabled(Resource.HasCapability(ResourceCapabilityIds.NetworkingTls))</dd>
     </ResourceDetails>;
@@ -389,7 +389,7 @@
     </ResourceDetails>;
 
     private RenderFragment RenderDiagnostics(IReadOnlyList<ResourceDiagnosticView> diagnostics) =>
-        @<ResourceDiagnosticList Diagnostics="@diagnostics" />;
+        @<ResourceDiagnosticList @key="ResourceId" Diagnostics="@diagnostics" />;
 
     private CancellationTokenSource? Pending;
     private string? SelectedId;
@@ -729,16 +729,6 @@
         return string.IsNullOrWhiteSpace(route.Match.PathPrefix)
             ? host
             : $"{host}{route.Match.PathPrefix}";
-    }
-
-    private string FormatLoadBalancerRouteCounts(Resource resource)
-    {
-        var routeCount = GetAttributeValue(
-            ResourceAttributeNames.LoadBalancerRouteCount,
-            resource.ResourceLoadBalancerRoutes.Count.ToString(CultureInfo.InvariantCulture));
-        var httpCount = GetAttributeValue(ResourceAttributeNames.LoadBalancerHttpRouteCount, "0");
-        var tcpCount = GetAttributeValue(ResourceAttributeNames.LoadBalancerTcpRouteCount, "0");
-        return L["{0} total ({1} HTTP, {2} TCP)", routeCount, httpCount, tcpCount].Value;
     }
 
     private static bool HasLoadBalancerShape(Resource resource) =>

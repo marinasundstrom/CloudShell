@@ -190,6 +190,10 @@ provider, or search routes by match or destination and filter by protocol.
 Both inventories share one network read. The panel retains
 its last successful snapshot on refresh failure and offers a local retry.
 Networking diagnostics appear here. Overview retains all resource diagnostics.
+Overview, Endpoints and Storage status show errors first and group repeated
+diagnostics by severity and title. Above five messages, search by title or
+message and filter by severity. These controls are independent of any route
+or mapping filters on the page.
 
 For applications with several endpoints, choose a target under Application
 exposure. DNS, load-balancer and eligible development tunnel links all use

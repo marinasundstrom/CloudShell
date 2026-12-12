@@ -1,21 +1,40 @@
-<div class="generated-list">
-    @foreach (var diagnostic in Diagnostics)
-    {
-        <div class="@GetDiagnosticClass(diagnostic)">
-            <ResourceSeverityIcon Severity="diagnostic.Severity" />
-            <div class="generated-diagnostic-content">
-                <strong>@diagnostic.Title</strong>
-                <span>@diagnostic.Message</span>
-                <small>@diagnostic.Severity</small>
+@inject IStringLocalizer<SharedResource> L
+
+<ResourceInventory TItem="ResourceDiagnosticView" Embedded="true" Title="@L["Diagnostics"].Value"
+                   Items="@Ordered" SearchText="@(item => $"{item.Title} {item.Message}")"
+                   FilterValue="@(item => SeverityLabel(item.Severity))"
+                   SearchLabel="@L["Filter diagnostics"].Value" FilterLabel="@L["Severity"].Value"
+                   AllLabel="@L["All severities"].Value" PreviousLabel="@L["Previous diagnostics"].Value"
+                   NextLabel="@L["Next diagnostics"].Value" NoMatchLabel="@L["No matching diagnostics"].Value"
+                   ClearLabel="@L["Clear filters"].Value" Context="page">
+    <div class="generated-list">
+        @foreach (var group in page.GroupBy(item => (item.Severity, item.Title)))
+        {
+            <div class="generated-diagnostic @group.Key.Severity.ToString().ToLowerInvariant()">
+                <ResourceSeverityIcon Severity="@group.Key.Severity" />
+                <div class="generated-diagnostic-content">
+                    <strong>@group.Key.Title</strong>
+                    <small>@SeverityLabel(group.Key.Severity)</small>
+                    @foreach (var item in group)
+                    {
+                        <span>@item.Message</span>
+                    }
+                </div>
             </div>
-        </div>
-    }
-</div>
+        }
+    </div>
+</ResourceInventory>
 
 @code {
     [Parameter, EditorRequired]
     public IReadOnlyList<ResourceDiagnosticView> Diagnostics { get; set; } = [];
 
-    private static string GetDiagnosticClass(ResourceDiagnosticView diagnostic) =>
-        $"generated-diagnostic {diagnostic.Severity.ToString().ToLowerInvariant()}";
+    private IReadOnlyList<ResourceDiagnosticView> Ordered = [];
+
+    protected override void OnParametersSet() =>
+        Ordered = Diagnostics.OrderByDescending(item => item.Severity)
+            .GroupBy(item => (item.Severity, item.Title))
+            .SelectMany(group => group).ToArray();
+
+    private string SeverityLabel(ResourceSignalSeverity severity) => L[severity.ToString()].Value;
 }
