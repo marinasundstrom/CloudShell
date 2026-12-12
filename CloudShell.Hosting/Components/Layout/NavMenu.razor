@@ -21,12 +21,11 @@
     }
     <div class="brand-text">
         <div class="brand-name">@GetApplicationName()</div>
-        <div class="brand-subtitle">@(IsCompact ? GetEnvironmentName() : L["Platform control plane"].Value)</div>
+        <div class="brand-subtitle">
+            <span class="brand-description">@L["Platform control plane"]</span>
+            <span class="brand-environment">@GetEnvironmentName()</span>
+        </div>
     </div>
-    @if (IsCompact)
-    {
-        <div class="mobile-header-tools"><ShellHeaderTools /></div>
-    }
 </div>
 
 <nav class="nav-shell @(Density.Comfortable ? "density-comfortable" : "density-compact")" aria-label="@L["Primary"]">

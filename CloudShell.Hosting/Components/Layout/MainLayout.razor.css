@@ -193,9 +193,17 @@
         width: auto;
     }
 
+    .shell:not([data-drawer-open]) ::deep :is(.brand-name, .brand-subtitle) {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
     .shell:not([data-drawer-open]) ::deep .brand {
         justify-content: flex-start;
         padding: .75rem;
+        /* Two touch targets, their gap and clearance from the brand. */
+        padding-inline-end: calc(.75rem + 6rem + .75rem + .5rem);
         gap: .5rem;
     }
 

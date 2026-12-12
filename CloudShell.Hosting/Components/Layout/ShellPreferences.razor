@@ -12,13 +12,13 @@
     {
         <button class="settings-backdrop" aria-label="@L["Close quick settings"]" @onclick="Close" tabindex="-1"></button>
     }
-    <section id="shell-quick-settings-panel" class="settings-panel" hidden="@(!Open)"
+    <section id="shell-quick-settings-panel" class="settings-panel shell-flyout" hidden="@(!Open)"
              role="dialog" aria-label="@L["Quick settings"]">
         <ShellFlyoutHeader Title="@L["Quick settings"]" CloseId="shell-quick-settings-close"
                            CloseLabel="@L["Close quick settings"]" OnClose="Close" />
         <div class="settings-content">
         <div class="preference-row"><span>@L["Language"]</span><LanguageSelector /></div>
-        <div class="preference-row"><span>@L["Color scheme"]</span><ColorSchemeSelector Expanded="true" /></div>
+        <div class="preference-row"><span>@L["Color scheme"]</span><div class="scheme-field"><ColorSchemeSelector Expanded="true" /></div></div>
         <div class="preference-row"><span>@L["Density"]</span><DensitySelector /></div>
         <CloudShellCoreShellAnchor Appearance="Appearance.Stealth"
                                    Page="@ShellIds.SettingsPage"

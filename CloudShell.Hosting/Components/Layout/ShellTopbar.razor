@@ -7,17 +7,10 @@
         <span class="eyebrow">@L["Environment"]</span>
         <strong>@GetEnvironmentName()</strong>
     </div>
-    <div class="command-surface">
-        @if (ShowTools)
-        {
-            <ShellHeaderTools />
-        }
-    </div>
+    <ShellHeaderTools />
 </header>
 
 @code {
-    [Parameter] public bool ShowTools { get; set; } = true;
-
     private string GetEnvironmentName() =>
         string.IsNullOrWhiteSpace(DisplayOptions.CurrentValue.EnvironmentName)
             ? HostEnvironment.EnvironmentName

@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Quick settings and Notifications keep their open state and keyboard focus when switching between compact and desktop layouts. Both flyouts share positioning and scroll within short screens.
+
 - The Recent traces widget shows distinct requests and links to the resource waterfall. Resource telemetry panes reuse the workspace heading. Quick settings uses a native color scheme selector to avoid a keyboard navigation failure.
 
 - Trace waterfalls adapt to narrow panels, align the timeline with span bars and use consistent service colors in the inspector. Duplicate span IDs, cyclic parents and sub-millisecond spans are handled in the explorer.

@@ -1,6 +1,5 @@
 .quick-settings { position: relative; }
 .settings-backdrop { position: fixed; inset: 0; z-index: 39; border: 0; background: transparent; }
-.settings-panel { position: fixed; inset: 4.5rem 1rem auto auto; z-index: 40; width: min(24rem, calc(100vw - 2rem)); max-height: calc(100dvh - 5.5rem); overflow-y: auto; box-sizing: border-box; border-radius: var(--cloudshell-flyout-radius); border: 1px solid var(--cloudshell-flyout-border); background: var(--cloudshell-surface); box-shadow: var(--cloudshell-flyout-shadow); }
 .settings-panel[hidden] { display: none; }
 .preference-row { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
 .settings-content { padding: .25rem .9rem .9rem; }
@@ -12,6 +11,6 @@
 
 .preference-row > span { flex: 0 0 6rem; }
 .preference-row ::deep fluent-select { min-width: 0; width: 100%; }
-.preference-row ::deep .language-selector { min-width: 0; flex: 1; }
+.scheme-field, .preference-row ::deep .language-selector { min-width: 0; flex: 1; }
 
 .quick-settings ::deep #shell-quick-settings-trigger { position: relative; z-index: 41; }

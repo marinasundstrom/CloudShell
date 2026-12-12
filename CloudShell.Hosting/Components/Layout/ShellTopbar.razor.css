@@ -9,9 +9,8 @@
     min-height: 3.9rem;
     padding: .7rem 1.2rem;
     border-bottom: 1px solid var(--cloudshell-stroke);
-    background: var(--cloudshell-topbar-background, color-mix(in srgb, var(--cloudshell-surface) 92%, transparent));
+    background: var(--cloudshell-topbar-background, var(--cloudshell-surface));
     color: var(--cloudshell-topbar-foreground, var(--cloudshell-text));
-    backdrop-filter: blur(10px);
 }
 
 .environment-picker .eyebrow {
@@ -22,9 +21,17 @@
     display: block;
 }
 
-/* Reserve the desktop header immediately while Blazor moves the shared tools. */
+/* Keep the same controls and focused flyout mounted across breakpoints. */
 @media (max-width: 56.25rem) {
-    .shell-topbar { display: none; }
-}
+    .environment-picker { display: none; }
 
-.command-surface:empty { display: none; }
+    .shell-topbar {
+        position: absolute;
+        inset-block-start: .75rem;
+        inset-inline-end: .75rem;
+        min-height: 0;
+        padding: 0;
+        border: 0;
+        background: transparent;
+    }
+}

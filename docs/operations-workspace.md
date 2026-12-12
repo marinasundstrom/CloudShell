@@ -437,15 +437,16 @@ assistive technology because the adjacent title provides the accessible name.
 
 ### Compact shell controls
 
-On compact shell widths (up to 56.25rem), notifications and quick settings move
+On compact shell widths (up to 56.25rem), notifications and quick settings sit
 on the right of the header, with the navigation toggle on the left. The active
-environment replaces the mobile brand subtitle and is labeled in the main menu;
-the separate environment row is omitted. Quick settings
-contains labeled language and color-mode selectors and a link to the complete
-Settings page. Settings and Notifications share `ShellFlyoutHeader` and the
-`--cloudshell-flyout-*` border, radius, and shadow tokens. The same controls are reused in the desktop topbar; only one
-notification center and one theme controller are mounted at a time.
-`ShellHeaderTools` coordinates the pair so opening one dismisses the other.
+environment replaces the mobile brand subtitle and is labeled in the main menu.
+The separate environment row is omitted. Quick settings includes language,
+color scheme, density and a link to the complete Settings page.
+
+`ShellHeaderTools` stays mounted across viewport changes so an open flyout
+keeps its state and keyboard focus. Both panels use the same viewport bounds,
+`ShellFlyoutHeader` and `--cloudshell-flyout-*` tokens. Short screens scroll
+inside the panel. Opening one flyout dismisses the other.
 Both dismiss on outside click or completed navigation. Explicit close and Escape
 return focus to the owning trigger; switching flyouts or navigating does not
 return focus to the dismissed panel's trigger.

@@ -40,6 +40,19 @@ public sealed class AccessibilityContractTests
     }
 
     [Fact]
+    public void HeaderTools_KeepOneFocusTargetAcrossViewportChanges()
+    {
+        var layout = ReadHostingFile("Components/Layout/MainLayout.razor");
+        var topbar = ReadHostingFile("Components/Layout/ShellTopbar.razor");
+        var menu = ReadHostingFile("Components/Layout/NavMenu.razor");
+
+        Assert.Contains("<ShellTopbar />", layout);
+        Assert.Single(topbar.Split("<ShellHeaderTools").Skip(1));
+        Assert.DoesNotContain("ShowTools", topbar);
+        Assert.DoesNotContain("<ShellHeaderTools", menu);
+    }
+
+    [Fact]
     public void NotificationPopover_ExposesStateAndFocusRelationships()
     {
         var source = ReadHostingFile("Components/Layout/ShellNotifications.razor");

@@ -31,6 +31,8 @@
     font-size: .76rem;
 }
 
+.brand-environment { display: none; }
+
 .brand-text {
     min-width: 0;
 }
@@ -117,11 +119,12 @@
     }
 }
 
-.mobile-header-tools { display: flex; align-items: center; gap: .15rem; margin-inline-start: auto; }
 @media (max-width: 56.25rem) {
     .brand { gap: .5rem; padding: .75rem; }
     .brand-mark { flex-shrink: 0; }
     .brand-text { flex: 1; }
+    .brand-environment { display: inline; }
+    .brand-description { display: none; }
     .nav-toggle, .nav-toggle.collapsed { margin-left: 0; }
 }
 

@@ -3,3 +3,18 @@
     align-items: center;
     gap: .75rem;
 }
+
+.shell-header-tools ::deep .shell-flyout {
+    position: fixed;
+    top: 4.5rem;
+    right: 1rem;
+    box-sizing: border-box;
+    max-height: calc(100dvh - 5.5rem);
+    overflow-y: auto;
+    z-index: 40;
+    width: min(var(--flyout-width, 24rem), calc(100vw - 2rem));
+    border: 1px solid var(--cloudshell-flyout-border);
+    border-radius: var(--cloudshell-flyout-radius);
+    background: var(--cloudshell-surface);
+    box-shadow: var(--cloudshell-flyout-shadow);
+}
