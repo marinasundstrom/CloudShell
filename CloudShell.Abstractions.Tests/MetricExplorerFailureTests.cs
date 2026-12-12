@@ -133,6 +133,35 @@ public sealed class MetricExplorerFailureTests
     private static Task ApplyParameters(MetricExplorer explorer) => (Task)typeof(MetricExplorer)
         .GetMethod("OnParametersSetAsync", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(explorer, null)!;
 
+    [Fact]
+    public async Task DiscoveryCombinesDeclaredAndObservedVisibleSourcesAndKeepsSelection()
+    {
+        using var services = new ServiceCollection().AddOptions().BuildServiceProvider();
+        var manager = new RecordingMetricManager();
+        using var explorer = Create(manager);
+        var api = Assert.Single(Assert.IsAssignableFrom<IReadOnlyList<Resource>>(Get(explorer, "MetricResources")));
+        var worker = api with { Id = "worker", Name = "Worker", Observability = new ResourceObservability(Metrics: true) };
+        var other = api with { Id = "other", Name = "Another" };
+        Set(explorer, "DisplaySettings", new ResourceManagerDisplaySettings(
+            services.GetRequiredService<IOptionsMonitor<ResourceManagerUiOptions>>(),
+            Proxy<ICloudShellAuthorizationService>(() => true),
+            Proxy<ICloudShellUserSettingsProvider>(() => Task.FromResult<CloudShellUserSetting?>(null))));
+        Set(explorer, "ResourceManager", Proxy<IResourceManager>(() =>
+            Task.FromResult<IReadOnlyList<Resource>>([worker, api, other])));
+        Set(explorer, "ResourcesLoaded", false);
+        manager.Pending = Task.FromResult<IReadOnlyList<MetricPoint>>([
+            new("requests", "API", "API", 1, DateTimeOffset.UtcNow),
+            new("requests", "hidden", "Hidden", 1, DateTimeOffset.UtcNow)]);
+        await Load(explorer);
+        Assert.Equal([api, worker], Assert.IsAssignableFrom<IReadOnlyList<Resource>>(Get(explorer, "MetricResources")));
+        manager.Pending = Task.FromResult<IReadOnlyList<MetricPoint>>([
+            new("requests", "other", "Other", 2, DateTimeOffset.UtcNow)]);
+        Set(explorer, "ResourcesLoaded", false);
+        await Load(explorer);
+        Assert.Equal([other, api, worker], Assert.IsAssignableFrom<IReadOnlyList<Resource>>(Get(explorer, "MetricResources")));
+        Assert.Equal("api", manager.LastQuery?.ResourceId);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -197,8 +226,10 @@ public sealed class MetricExplorerFailureTests
         public Exception? Failure;
         public Task<IReadOnlyList<MetricPoint>>? Pending;
         public int Reads;
+        public MetricQuery? LastQuery;
         public Task<IReadOnlyList<MetricPoint>> ListMetricPointsAsync(MetricQuery? query = null, CancellationToken cancellationToken = default)
         {
+            LastQuery = query;
             Reads++;
             return Pending ?? (Failure is null ? Task.FromResult<IReadOnlyList<MetricPoint>>([new("requests", "api", "API", 20, DateTimeOffset.UtcNow)]) : Task.FromException<IReadOnlyList<MetricPoint>>(Failure));
         }

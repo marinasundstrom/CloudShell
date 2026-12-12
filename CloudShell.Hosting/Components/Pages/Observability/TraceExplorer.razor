@@ -427,17 +427,17 @@ else if (ShowHeading)
                                         {
                                             <mark class="trace-error-pill">
                                                 <FluentIcon Value="@(new Icons.Regular.Size16.ErrorCircle())" />
-                                                @L["{0} error span(s)", trace.ErrorSpanCount]
+                                                @L[trace.ErrorSpanCount == 1 ? "{0} error span" : "{0} error spans", trace.ErrorSpanCount]
                                             </mark>
                                         }
                                         else if (trace.NeedsAttention)
                                         {
                                             <mark class="trace-attention-pill">
-                                                @L["Needs attention: {0} error span(s)", trace.ErrorSpanCount]
+                                                @L[trace.ErrorSpanCount == 1 ? "Needs attention: {0} error span" : "Needs attention: {0} error spans", trace.ErrorSpanCount]
                                             </mark>
                                         }
                                     </span>
-                                    <em>@L["{0} spans", trace.SpanCount]</em>
+                                    <em>@L[trace.SpanCount == 1 ? "{0} span" : "{0} spans", trace.SpanCount]</em>
                                     <span class="recent-trace-duration">
                                         <span class="recent-trace-duration-track" aria-hidden="true">
                                             <span style="@GetRecentTraceDurationStyle(trace.Duration, longestTraceDuration)"></span>
@@ -761,8 +761,8 @@ else if (ShowHeading)
 
     private string GetSpanSummary(int spanCount) =>
         string.IsNullOrWhiteSpace(TraceId)
-            ? L["{0} spans retained in memory", spanCount].Value
-            : L["{0} spans retained in memory for trace {1}", spanCount, FormatTraceId(TraceId)].Value;
+            ? L[spanCount == 1 ? "{0} span retained in memory" : "{0} spans retained in memory", spanCount].Value
+            : L[spanCount == 1 ? "{0} span retained in memory for trace {1}" : "{0} spans retained in memory for trace {1}", spanCount, FormatTraceId(TraceId)].Value;
 
     private bool ShouldShowSourceHeader(IReadOnlyList<TelemetryScopeDescriptor> scopes) =>
         ShowSourceSummary ||

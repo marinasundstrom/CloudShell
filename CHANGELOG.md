@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Telemetry Metrics now lists visible resources with recent metric points even when their provider omits metric support. Refresh discovers new sources without switching the selected resource. Metrics and Traces use singular and plural counts in summary text.
+
 - Telemetry Traces preserves results and the inspected span across unchanged queries and presentation updates, while rejecting stale inventory reads after navigation or disposal.
 
 - Telemetry Metrics retains results when parent parameters or display mode change without changing the source, and ignores stale inventory reads after navigation or disposal.

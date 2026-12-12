@@ -308,6 +308,13 @@ resolves recorded display-name metadata per resource, so one provider's label
 cannot replace another resource's label for the same metric. Technical identifiers
 remain visible below friendly chart titles and in the detailed statistics.
 
+The telemetry Metrics source selector combines declared metric sources with
+visible resources found in the latest 200 metric points. Explicit resource links
+can also reach a visible source outside that window. Refresh repeats discovery
+while keeping the current source selected. Automatic refresh retries discovery
+when the list is empty. Embedded views without a source selector skip the
+workspace query. Only the selected resource's scoped query supplies chart data.
+
 The telemetry Metrics explorer retains its successful results and retry feedback
 when parent parameters are reapplied or only the display mode changes. Changing
 the resource or telemetry scope clears the old selection's data before loading the

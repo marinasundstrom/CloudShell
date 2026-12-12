@@ -35,7 +35,7 @@
                           IconStart="@(new Icons.Regular.Size20.ArrowSync())"
                           Title="@L["Refresh"]" aria-label="@L["Refresh"]"
                           Disabled="@(IsRefreshingPoints || (!HasLoadedPoints && LoadError is null))"
-                          OnClick="RefreshPointsAsync">
+                          OnClick="RefreshSourcesAsync">
                 <span class="mobile-button-label">@L["Refresh"]</span>
             </FluentButton>
         </Actions>
@@ -54,7 +54,7 @@ else if (ShowHeading)
                           IconStart="@(new Icons.Regular.Size20.ArrowSync())"
                           Title="@L["Refresh"]" aria-label="@L["Refresh"]"
                           Disabled="@(IsRefreshingPoints || (!HasLoadedPoints && LoadError is null))"
-                          OnClick="RefreshPointsAsync">
+                          OnClick="RefreshSourcesAsync">
                 <span class="mobile-button-label">@L["Refresh"]</span>
             </FluentButton>
         </Actions>
@@ -71,7 +71,7 @@ else if (ShowHeading)
                 {
                     <p>@L["Showing the last successful results. They may be out of date."]</p>
                 }
-                <FluentButton Appearance="Appearance.Neutral" OnClick="RefreshPointsAsync" Disabled="IsRefreshingPoints">@L["Retry"]</FluentButton>
+                <FluentButton Appearance="Appearance.Neutral" OnClick="RefreshSourcesAsync" Disabled="IsRefreshingPoints">@L["Retry"]</FluentButton>
             </ResourceCallout>
         }
         @if (!HasLoadedPoints)
@@ -92,7 +92,7 @@ else if (ShowHeading)
         else if (selected is null)
         {
             <EmptyState Title="@L["No resource selected"].Value"
-                        Message="@L["No visible resources currently declare metric support."].Value" />
+                        Message="@L["No visible resources declare metrics or have recent metric points."].Value" />
         }
         else
         {
@@ -189,7 +189,7 @@ else if (ShowHeading)
                         {
                             <SummaryMetricCard Title="@summary.Name"
                                                Value="@FormatMetricValue(summary.LatestValue, summary.Unit)"
-                                               Summary="@L["{0} point(s) / latest {1}", summary.PointCount, summary.LatestTimestamp.ToLocalTime().ToString("HH:mm:ss")].Value"
+                                               Summary="@L[summary.PointCount == 1 ? "{0} point / latest {1}" : "{0} points / latest {1}", summary.PointCount, summary.LatestTimestamp.ToLocalTime().ToString("HH:mm:ss")].Value"
                                                IconName="metrics" />
                         }
                     </SummaryMetricGrid>
@@ -252,7 +252,7 @@ else if (ShowHeading)
                                         <span>@L["latest {0}", FormatMetricValue(panel.DisplayValue, panel.Unit)]</span>
                                         <span>@L["min {0}", FormatMetricValue(panel.MinValue, panel.Unit)]</span>
                                         <span>@L["max {0}", FormatMetricValue(panel.MaxValue, panel.Unit)]</span>
-                                        <span>@L["{0} point(s)", panel.PointCount]</span>
+                                        <span>@L[panel.PointCount == 1 ? "{0} point" : "{0} points", panel.PointCount]</span>
                                     </div>
                                 }
                             </section>
@@ -407,19 +407,58 @@ else if (ShowHeading)
         if (HasRendered) await RefreshPointsAsync();
     }
 
+    private Task RefreshSourcesAsync()
+    {
+        ResourcesLoaded = false;
+        return RefreshPointsAsync();
+    }
+
+    private string? DefaultResourceId { get; set; }
+
     private async Task LoadResourcesAsync(int version)
     {
         var displaySelection = await DisplaySettings.GetAsync();
         var resources = ResourceCollectionProjection.DistinctById(await ResourceManager.ListResourcesAsync());
         if (version != SelectionVersion || IsDisposed) return;
+        var observed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (ShowResourceSelector && resources.Any(resource => !resource.EffectiveObservability.Metrics))
+        {
+            try
+            {
+                var recent = await MetricManager.ListMetricPointsAsync(new MetricQuery(MaxPoints: 200));
+                observed.UnionWith(recent.Select(point => point.ResourceId));
+            }
+            catch (Exception exception) when (resources.Any(resource =>
+                resource.EffectiveObservability.Metrics || resource.Id.Equals(ResourceId, StringComparison.OrdinalIgnoreCase)))
+            {
+                // A scoped read can still succeed when workspace discovery is unavailable.
+                Logger.LogWarning(exception, "Unable to discover recent metric sources.");
+            }
+
+            if (version != SelectionVersion || IsDisposed) return;
+        }
+
+        var previousId = GetSelectedResource(MetricResources)?.Id;
         DisplaySelection = displaySelection;
         ResourcesById = ResourceCollectionProjection.ToDictionaryById(resources);
         MetricResources = resources
-            .Where(resource => resource.EffectiveObservability.Metrics)
+            .Where(resource => resource.EffectiveObservability.Metrics ||
+                observed.Contains(resource.Id) ||
+                resource.Id.Equals(ResourceId, StringComparison.OrdinalIgnoreCase) ||
+                resource.Id.Equals(DefaultResourceId, StringComparison.OrdinalIgnoreCase))
             .OrderBy(DisplaySelection.GetResourceSortLabel, StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
-        ResourcesLoaded = true;
+        var selectedId = GetSelectedResource(MetricResources)?.Id;
+        if (string.IsNullOrWhiteSpace(ResourceId)) DefaultResourceId = selectedId;
+        if (!string.Equals(previousId, selectedId, StringComparison.OrdinalIgnoreCase))
+        {
+            RecentPoints = [];
+            MonitoringSnapshotPoints = [];
+            HasLoadedPoints = false;
+        }
+
+        ResourcesLoaded = MetricResources.Count > 0;
     }
 
     public void Dispose()
@@ -440,7 +479,8 @@ else if (ShowHeading)
             }
         }
 
-        return resources.FirstOrDefault();
+        return resources.FirstOrDefault(resource => resource.Id.Equals(DefaultResourceId, StringComparison.OrdinalIgnoreCase))
+            ?? resources.FirstOrDefault();
     }
 
     private TelemetrySelectionIssue? GetSelectionIssue(IReadOnlyList<Resource> resources)
@@ -661,7 +701,7 @@ else if (ShowHeading)
             : ResourceDisplayLabels.GetName(resourceId);
 
     private string GetPointSummary(int pointCount) =>
-        L["{0} points retained in memory", pointCount].Value;
+        L[pointCount == 1 ? "{0} point retained in memory" : "{0} points retained in memory", pointCount].Value;
 
     private bool ShouldShowSourceHeader(IReadOnlyList<TelemetryScopeDescriptor> scopes) =>
         ShowSourceSummary ||
