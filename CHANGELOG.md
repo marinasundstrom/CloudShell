@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Make the full relationship row tappable on both dashboards, respect phone density, and show pending lifecycle actions in the resource diagram.
+
 - Keep resource names and status indicators inside a single full-size relationship diagram link across touch and desktop layouts.
 
 - Link Event Broker dashboard readings to the exact latest stream and streams sorted by retained count. Distinguish missing timestamps from empty streams.

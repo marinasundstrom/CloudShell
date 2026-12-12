@@ -46,9 +46,4 @@
     .relationship-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; }
     .relationship-group + .relationship-group { border-top: 1px solid var(--neutral-stroke-divider-rest); padding-top: .75rem; }
     .relationship-target { margin-inline-start: .65rem; padding-inline-start: .875rem; border-inline-start: 1px solid var(--neutral-stroke-rest); }
-    .relationship-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: .5rem; min-height: 2rem; }
-    .relationship-row ::deep .resource-kind-icon { width: 22px; height: 22px; }
-    .relationship-row ::deep fluent-anchor { min-width: 0; height: auto; }
-    .relationship-row ::deep fluent-anchor::part(control) { display: block; height: auto; white-space: normal; overflow-wrap: anywhere; text-align: start; line-height: 1.4; }
-    .relationship-row ::deep fluent-anchor[aria-current="page"] { font-weight: 600; }
 }

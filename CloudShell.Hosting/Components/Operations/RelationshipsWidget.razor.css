@@ -25,25 +25,9 @@
 }
 
 .relationship-end {
-    display: grid;
-    grid-template-columns: 22px minmax(0, 1fr) auto;
-    align-items: center;
-    gap: .55rem;
-    padding: .35rem .65rem;
+    min-width: 0;
     border-radius: var(--cloudshell-control-radius);
     background: var(--cloudshell-inset-background);
-}
-
-.relationship-end ::deep .resource-kind-icon { width: 22px; height: 22px; }
-.relationship-end ::deep fluent-anchor { min-width: 0; height: auto; }
-.relationship-end ::deep fluent-anchor::part(control) {
-    display: block;
-    padding: 0;
-    height: auto;
-    line-height: 1.4;
-    text-align: start;
-    white-space: normal;
-    overflow-wrap: anywhere;
 }
 
 .relationship-direction {
@@ -62,10 +46,6 @@
     .relationship-pairs li { grid-template-columns: minmax(0, 1fr); gap: .15rem; }
     .relationship-direction { justify-content: start; padding-inline-start: .7rem; }
     .relationship-direction span { order: -1; transform: rotate(90deg); }
-}
-
-@media (pointer: coarse) {
-    .relationship-end ::deep fluent-anchor::part(control) { display: flex; min-height: 44px; justify-content: flex-start; }
 }
 
 @container relationship-footer (max-width: 21rem) {

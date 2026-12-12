@@ -42,6 +42,7 @@
         @foreach (var resource in byId.Values)
         {
             var position = positions[resource.Id];
+            var progress = GetProgressLabel?.Invoke(resource);
             <g class="resource-graph-node @(string.Equals(resource.Id, SelectedResourceId, StringComparison.OrdinalIgnoreCase) ? "selected" : null)">
                 <title>@GetLabel(resource) · @ResourceTypeDisplay.GetName(resource, Catalog)</title>
                 <rect class="resource-graph-node-card" x="@position.X" y="@position.Y"
@@ -53,9 +54,9 @@
                                 <ResourceKindIcon Resource="resource" />
                                 <span class="relationship-node-label">
                                     <span class="relationship-name">@GetLabel(resource)</span>
-                                    @if (resource.State is not null)
+                                    @if (resource.State is not null || !string.IsNullOrWhiteSpace(progress))
                                     {
-                                        <span class="relationship-node-state"><ResourceStateIndicator State="resource.State" />@resource.State</span>
+                                        <span class="relationship-node-state"><ResourceStateIndicator State="resource.State" ProgressLabel="@progress" />@(progress ?? resource.State?.ToString())</span>
                                     }
                                 </span>
                             </span>
@@ -91,12 +92,11 @@
     [Parameter, EditorRequired] public IReadOnlyList<Resource> Resources { get; set; } = [];
     [Parameter, EditorRequired] public Func<Resource, string> GetLabel { get; set; } = resource => resource.Name;
     [Parameter] public string? SelectedResourceId { get; set; }
-    private RenderFragment CompactNode(Resource resource) => @<div class="relationship-row" title="@ResourceTypeDisplay.GetName(resource, Catalog)">
-        <ResourceKindIcon Resource="resource" />
-        <FluentAnchor Href="@OperationsNavigation.Dashboard(resource.Id)" Appearance="Appearance.Hypertext"
-                      aria-current="@(string.Equals(resource.Id, SelectedResourceId, StringComparison.OrdinalIgnoreCase) ? "page" : null)">@GetLabel(resource)</FluentAnchor>
-        <ResourceStateIndicator State="resource.State" />
-    </div>;
+    [Parameter] public Func<Resource, string?>? GetProgressLabel { get; set; }
+
+    private RenderFragment CompactNode(Resource resource) => @<ResourceRelationshipLink
+        Resource="resource" Label="@GetLabel(resource)" ProgressLabel="@GetProgressLabel?.Invoke(resource)"
+        Current="@string.Equals(resource.Id, SelectedResourceId, StringComparison.OrdinalIgnoreCase)" />;
 
     private readonly string ArrowId = "relationship-arrow-" + Guid.NewGuid().ToString("N");
 }

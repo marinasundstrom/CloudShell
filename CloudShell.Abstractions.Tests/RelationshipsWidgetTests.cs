@@ -49,6 +49,31 @@ public sealed class RelationshipsWidgetTests
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RelationshipLinksIncludePendingActionsBeforeStateRefresh(bool system)
+    {
+        var app = Create("app") with { DependsOn = ["worker"] };
+        var worker = Create("worker") with { State = ResourceState.Running };
+        var context = new OperationsWorkspaceContext([app, worker], system ? null : app,
+            system ? null : app.Id, false, null, null, resource => resource.Name)
+        {
+            GetLifecycleProgressLabel = resource => resource.Id == worker.Id ? "Restarting" : null
+        };
+        var html = await RenderAsync(context);
+        var links = html.Split("<fluent-anchor").Skip(1)
+            .Select(part => part.Split("</fluent-anchor>")[0])
+            .Where(link => link.Contains("/resources/worker")).ToArray();
+        Assert.Equal(system ? 1 : 2, links.Length);
+        Assert.All(links, link =>
+        {
+            Assert.Contains("Restarting", link);
+            Assert.Contains("state-progress-indicator", link);
+            Assert.DoesNotContain("Running", link);
+        });
+    }
+
     [Fact]
     public async Task CompactRelationshipsGroupChildrenAndKeepDistinctDirections()
     {

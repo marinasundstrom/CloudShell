@@ -27,7 +27,7 @@ else if (Context.IsSystem && Total > 0)
 }
 else if (Nodes.Length > 0)
 {
-    <ResourceRelationshipDiagram @key="(Context.ResourceId, Start)" Resources="Nodes" GetLabel="Context.GetLabel" SelectedResourceId="@Context.ResourceId" />
+    <ResourceRelationshipDiagram @key="(Context.ResourceId, Start)" Resources="Nodes" GetProgressLabel="Context.GetLifecycleProgressLabel" GetLabel="Context.GetLabel" SelectedResourceId="@Context.ResourceId" />
 }
 else if (Context.Error is null)
 {
@@ -66,11 +66,9 @@ else if (Context.Error is null)
         _ => plural ? "Depend on" : "Depends on"
     }].Value;
 
-    private RenderFragment Node(Resource resource) => @<span class="relationship-end">
-        <ResourceKindIcon Resource="resource" />
-        <FluentAnchor Appearance="Appearance.Hypertext" Href="@Context.DashboardHref(resource.Id)">@Context.GetLabel(resource)</FluentAnchor>
-        <ResourceStateIndicator State="resource.State" ProgressLabel="@Context.GetLifecycleProgressLabel(resource)" />
-    </span>;
+    private RenderFragment Node(Resource resource) => @<div class="relationship-end">
+        <ResourceRelationshipLink Resource="resource" Label="@Context.GetLabel(resource)" ProgressLabel="@Context.GetLifecycleProgressLabel(resource)" />
+    </div>;
 
     protected override void OnParametersSet()
     {
