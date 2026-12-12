@@ -286,6 +286,15 @@ restore the full list. Switching tabs and refreshing preserve the current match
 while it remains available. Expand a ranked path to read both full names and
 its detailed timing and error metrics. Declared-only mode omits trace rankings.
 
+Dependencies shows six paths per page and pages its services independently.
+By default the busiest paths come first. Sort by highest p95 latency or most
+errors to investigate slow or failing calls. Errors only includes connections
+with at least one failed child span. A service's own failed spans do not mark
+every connection to it as failed. Sorting and filtering apply before paging.
+They leave the map and service totals unchanged. Declared-only mode hides
+traffic controls. The map's View connections action clears the errors filter
+so all paths for the selected service are available.
+
 ### Observed service discovery
 
 The service map includes services observed in trace spans even when they have no

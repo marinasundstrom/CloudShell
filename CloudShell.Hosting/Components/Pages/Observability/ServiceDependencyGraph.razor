@@ -153,7 +153,7 @@ else
     }
     @if (graph.Nodes.Count > 0)
     {
-        <GraphToolbar Finder="Finder" FocusMatch="StateHasChanged"
+        <GraphToolbar Finder="Finder" FocusMatch="ResetPages"
                       SummaryLabel="@L["Service connections"].Value"
                       SearchLabel="@(GraphMode == GraphModeDeclarations ? L["Find resource"].Value : L["Find service"].Value)"
                       EmptyLabel="@L["No matching nodes"].Value">
@@ -228,7 +228,7 @@ else
                     </svg>
                     </div>
 
-                    <GraphControls SelectorPrefix="service-map" Reset="@(() => Finder.SetSearch(string.Empty))" />
+                    <GraphControls SelectorPrefix="service-map" Reset="ResetFinder" />
                     <div class="dependency-map-legend" aria-label="@L["Graph legend"]">
                         @if (GraphMode != GraphModeDeclarations)
                         {
@@ -251,7 +251,7 @@ else
                 </aside>
             </div>
         }
-        else
+        else if (Finder.Match is not null || string.IsNullOrWhiteSpace(Finder.Search))
         {
             <div class="dependency-map-list-layout">
                 @if (connected.Edges.Count == 0)
@@ -260,7 +260,7 @@ else
                 }
                 else
                 {
-                    @RenderEdgeList(connected)
+                    @RenderDependencies(connected)
                 }
                 <aside class="dependency-map-sidebar" aria-label="@L["Service nodes"]">
                     @RenderNodeList(connected)
@@ -307,7 +307,7 @@ else
     {
         Graph = BuildGraph(Resources, Spans, GraphMode, DisplaySelection);
         Layout = BuildGraphLayout(Graph);
-        Finder.Refresh(FindServices, Graph.Nodes.Count == 0);
+        if (Finder.Refresh(FindServices, Graph.Nodes.Count == 0)) ResetPages();
     }
 
     private sealed record ServiceMatch(string Id, string Label, string Type, string? DetailUrl) : IGraphNode;
@@ -488,6 +488,9 @@ else
             GraphModeDeclarations => GraphModeDeclarations,
             _ => GraphModeAll
         };
+        PathOrder = "calls";
+        ErrorsOnly = false;
+        ResetPages();
         RebuildGraph();
     }
 
@@ -506,6 +509,81 @@ else
         </Icon>
     </GraphNodeCard>;
 
+    private const int PageSize = 6;
+    private int PathStart;
+    private int ServiceStart;
+    private string PathOrder { get; set { field = value; PathStart = 0; } } = "calls";
+    private bool ErrorsOnly { get; set { field = value; PathStart = 0; } }
+
+    private void ResetPages() => ServiceStart = PathStart = 0;
+
+    private void ViewConnections()
+    {
+        ErrorsOnly = false;
+        SelectedView = "dependencies";
+    }
+
+    private void ResetFinder()
+    {
+        Finder.SetSearch(string.Empty);
+        ResetPages();
+    }
+
+    private static int PageStart(int start, int count) =>
+        Math.Clamp(start, 0, Math.Max(0, count - 1) / PageSize * PageSize);
+
+    private static IReadOnlyList<DependencyEdge> OrderPaths(DependencyGraphViewModel graph, string order, bool errorsOnly)
+    {
+        // The graph is already ordered by observed call count, then by service labels.
+        // Stable ordering retains those tie breakers across automatic refreshes.
+        if (!errorsOnly && order == "calls") return graph.Edges;
+        var paths = errorsOnly ? graph.Edges.Where(edge => edge.ErrorSpanCount > 0) : graph.Edges;
+        return (order switch
+        {
+            "latency" => paths.OrderByDescending(edge => edge.P95Duration),
+            "errors" => paths.OrderByDescending(edge => edge.ErrorSpanCount),
+            _ => paths
+        }).ToArray();
+    }
+
+    private RenderFragment RenderDependencies(DependencyGraphViewModel graph) => @<div class="service-dependencies">
+        @{
+            var paths = OrderPaths(graph, PathOrder, ErrorsOnly);
+            var start = PageStart(PathStart, paths.Count);
+        }
+        <div class="service-path-controls">
+            @if (GraphMode != GraphModeDeclarations && (graph.Edges.Any(edge => edge.HasTrace) || ErrorsOnly || PathOrder != "calls"))
+            {
+                <FluentSelect TOption="string" @bind-Value="PathOrder" aria-label="@L["Sort request paths"]">
+                    <FluentOption Value="calls">@L["Most calls"]</FluentOption>
+                    <FluentOption Value="latency">@L["Highest p95 latency"]</FluentOption>
+                    <FluentOption Value="errors">@L["Most errors"]</FluentOption>
+                </FluentSelect>
+                <FluentCheckbox @bind-Value="ErrorsOnly">@L["Errors only"]</FluentCheckbox>
+            }
+            @if (paths.Count > PageSize)
+            {
+                <ResourcePager Start="start" PageSize="PageSize" Count="paths.Count"
+                               PreviousLabel="@L["Previous paths"].Value" NextLabel="@L["Next paths"].Value"
+                               OnMove="@(direction => PathStart = start + direction * PageSize)" />
+            }
+            else if (ErrorsOnly)
+            {
+                <span class="toolbar-meta" role="status">@paths.Count / @graph.Edges.Count</span>
+            }
+        </div>
+        @if (paths.Count == 0)
+        {
+            <EmptyState Title="@L["No paths with errors"].Value" Compact="true">
+                <FluentButton OnClick="@(() => ErrorsOnly = false)">@L["Show all paths"]</FluentButton>
+            </EmptyState>
+        }
+        else
+        {
+            @RenderEdgeList(graph with { Edges = paths.Skip(start).Take(PageSize).ToArray() })
+        }
+    </div>;
+
     private static IReadOnlyList<DependencyEdge> SelectTopPaths(DependencyGraphViewModel graph) =>
         graph.Edges.Where(edge => edge.HasTrace)
             .OrderByDescending(edge => edge.TraceSpanCount)
@@ -523,7 +601,7 @@ else
             }
             @if (ShowWorkspaceTabs)
             {
-                <FluentButton Appearance="Appearance.Stealth" OnClick='() => SelectedView = "dependencies"'>@(Finder.Match is null ? L["View all dependencies"] : L["View connections"])</FluentButton>
+                <FluentButton Appearance="Appearance.Stealth" OnClick="ViewConnections">@(Finder.Match is null ? L["View all dependencies"] : L["View connections"])</FluentButton>
             }
             else
             {
@@ -556,7 +634,7 @@ else
                             }
                             @if (edge.ErrorSpanCount > 0)
                             {
-                                <span> · @L["{0}% errors", (100d * edge.ErrorSpanCount / edge.TraceSpanCount).ToString("0.#", CultureInfo.CurrentCulture)]</span>
+                                <span> · @L["{0}% errors", ErrorPercentage(edge)]</span>
                             }
                         </small>
                         @if (BuildTraceRoute(edge) is { } traceRoute)
@@ -571,8 +649,15 @@ else
                         @RenderEdgeEndpoint(edge.Source)
                         <div class="dependency-map-link" aria-label="@FormatEdgeLabel(edge)">
                             <span class="dependency-map-line" aria-hidden="true"></span>
-                            <strong>@FormatEdgeKind(edge)</strong>
-                            <small>@FormatEdgeMetric(edge)</small>
+                            @if (GraphMode == GraphModeAll)
+                            {
+                                <strong>@FormatEdgeKind(edge)</strong>
+                            }
+                            @if (edge.HasTrace)
+                            {
+                                <strong>@FormatPathTotals(edge)</strong>
+                                <small>@FormatEdgeMetric(edge, includeErrorRate: false)</small>
+                            }
                             @if (BuildTraceRoute(edge) is { } traceRoute)
                             {
                                 <a class="resource-link" href="@traceRoute">@GetTraceLinkLabel(edge)</a>
@@ -593,7 +678,10 @@ else
                 <span>
                     <strong>@node.Label</strong>
                     <small>@node.Subtitle</small>
-                    <em class="dependency-map-status @node.StatusKind">@node.StatusLabel</em>
+                    @if (GraphMode == GraphModeDeclarations)
+                    {
+                        <em class="dependency-map-status @node.StatusKind">@node.StatusLabel</em>
+                    }
                 </span>
             </a>
         }
@@ -604,15 +692,29 @@ else
                 <span>
                     <strong>@node.Label</strong>
                     <small>@(node.Id.StartsWith("service:", StringComparison.Ordinal) ? node.Subtitle : L["Unavailable resource"].Value)</small>
-                    <em class="dependency-map-status @node.StatusKind">@node.StatusLabel</em>
+                    @if (GraphMode == GraphModeDeclarations)
+                    {
+                        <em class="dependency-map-status @node.StatusKind">@node.StatusLabel</em>
+                    }
                 </span>
             </span>
         }
     </text>;
 
     private RenderFragment RenderNodeList(DependencyGraphViewModel graph) => @<section class="dependency-map-node-list" aria-label="@L["Service nodes"]">
-        <h3>@(Finder.Match is null ? L["Services"] : L["Connected services"])</h3>
-        @foreach (var node in graph.Nodes)
+        @{
+            var start = PageStart(ServiceStart, graph.Nodes.Count);
+        }
+        <div class="service-path-controls">
+            <h3>@(Finder.Match is null ? L["Services"] : L["Connected services"])</h3>
+            @if (graph.Nodes.Count > PageSize)
+            {
+                <ResourcePager Start="start" PageSize="PageSize" Count="graph.Nodes.Count"
+                               PreviousLabel="@L["Previous services"].Value" NextLabel="@L["Next services"].Value"
+                               OnMove="@(direction => ServiceStart = start + direction * PageSize)" />
+            }
+        </div>
+        @foreach (var node in graph.Nodes.Skip(start).Take(PageSize))
         {
             <div class="dependency-map-node-summary @(node.IsMissing ? "missing" : null)">
                 <strong>@node.Label</strong>
@@ -649,7 +751,18 @@ else
         return edge.HasTrace ? L["trace"].Value : L["declared"].Value;
     }
 
-    private string FormatEdgeMetric(DependencyEdge edge)
+    private string FormatPathTotals(DependencyEdge edge)
+    {
+        var calls = edge.TraceSpanCount == 1 ? L["1 call"].Value : L["{0} calls", edge.TraceSpanCount].Value;
+        if (edge.ErrorSpanCount == 0) return calls;
+        var errors = edge.ErrorSpanCount == 1 ? L["1 error"].Value : L["{0} errors", edge.ErrorSpanCount].Value;
+        return $"{calls} · {errors} ({ErrorPercentage(edge)}%)";
+    }
+
+    private static string ErrorPercentage(DependencyEdge edge) =>
+        (100d * edge.ErrorSpanCount / edge.TraceSpanCount).ToString("0.#", CultureInfo.CurrentCulture);
+
+    private string FormatEdgeMetric(DependencyEdge edge, bool includeErrorRate = true)
     {
         if (!edge.HasTrace)
         {
@@ -663,9 +776,9 @@ else
         var tailLatency = edge.P95Duration is { } p95
             ? L["p95 {0}", FormatDuration(p95)].Value
             : string.Empty;
-        var errorRate = L["{0}% errors", (100d * edge.ErrorSpanCount / edge.TraceSpanCount).ToString("0.#", CultureInfo.CurrentCulture)].Value;
+        var errorRate = includeErrorRate ? " · " + L["{0}% errors", ErrorPercentage(edge)].Value : string.Empty;
         var activity = GetEdgeActivityClass(edge) == "is-active" ? L["Active"].Value : FormatEdgeActivity(edge);
-        return $"{activity} · {FormatLastRequest(edge)} · {FormatObservedRate(edge)} · {errorRate} · {latency} · {tailLatency}";
+        return $"{activity} · {FormatLastRequest(edge)} · {FormatObservedRate(edge)}{errorRate} · {latency} · {tailLatency}";
     }
 
     private string FormatEdgeLabel(DependencyEdge edge) =>

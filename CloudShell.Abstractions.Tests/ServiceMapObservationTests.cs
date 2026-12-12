@@ -10,6 +10,29 @@ namespace CloudShell.Abstractions.Tests;
 public sealed class ServiceMapObservationTests
 {
     [Fact]
+    public void PathRankingSeparatesVolumeLatencyAndFailures()
+    {
+        var graph = Build(
+            Span("root", null, "client", "Client"),
+            Span("a", "root", "api", "API"),
+            Span("b", "root", "api", "API"),
+            Span("c", "root", "api", "API"),
+            Span("d", "root", "worker", "Worker") with { Status = "Error" },
+            Span("e", "root", "worker", "Worker") with { Status = "Error" },
+            Span("f", "root", "db", "Database") with { Duration = TimeSpan.FromSeconds(2) });
+        var order = typeof(ServiceDependencyGraph)
+            .GetMethod("OrderPaths", BindingFlags.NonPublic | BindingFlags.Static)!;
+        string[] Targets(string key, bool errorsOnly = false) =>
+            ((IEnumerable)order.Invoke(null, [graph, key, errorsOnly])!).Cast<object>()
+                .Select(edge => (string)Value(Value(edge, "Target")!, "Label")!).ToArray();
+
+        Assert.Equal(["API", "Worker", "Database"], Targets("calls"));
+        Assert.Equal(["Database", "API", "Worker"], Targets("latency"));
+        Assert.Equal(["Worker", "API", "Database"], Targets("errors"));
+        Assert.Equal(["Worker"], Targets("latency", true));
+    }
+
+    [Fact]
     public void FocusedServiceIncludesDirectCallersAndCalleesWithoutUnrelatedTraffic()
     {
         var graph = Build(

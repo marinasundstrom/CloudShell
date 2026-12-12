@@ -3310,6 +3310,43 @@ input.application-package-file::file-selector-button:hover,
     }
 }
 
+.service-dependencies {
+    container: service-paths / inline-size;
+    min-width: 0;
+}
+
+.service-path-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .45rem .85rem;
+    min-width: 0;
+}
+
+.service-path-controls fluent-select {
+    max-width: 100%;
+    min-width: 0;
+    width: 13rem;
+}
+
+@container service-paths (width < 35rem) {
+    .service-path-controls {
+        column-gap: 0;
+    }
+
+    .service-dependencies .service-path-controls .page-controls {
+        gap: 0;
+    }
+
+    .service-path-controls fluent-select {
+        width: 100%;
+    }
+}
+
+.service-dependencies > .service-path-controls:not(:empty) {
+    margin-bottom: .65rem;
+}
+
 .dependency-map-edge-list {
     container: request-paths / inline-size;
     display: grid;
@@ -3460,8 +3497,8 @@ input.application-package-file::file-selector-button:hover,
 
 .dependency-map-link strong {
     color: var(--cloudshell-text);
-    font-size: .78rem;
-    text-transform: uppercase;
+    font-size: .82rem;
+    font-variant-numeric: tabular-nums;
 }
 
 .dependency-map-link small {
@@ -3539,7 +3576,7 @@ input.application-package-file::file-selector-button:hover,
         grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
     }
 
-    .dependency-map-node-list h3 {
+    .dependency-map-node-list .service-path-controls {
         grid-column: 1 / -1;
     }
 }

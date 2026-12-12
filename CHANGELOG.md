@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Page service connections and service cards independently in Telemetry. Rank dependencies by calls, p95 latency or failed calls and isolate paths with errors.
+
 - Find services and follow direct connections across the Service map and Dependencies tabs. Expand compact ranked paths to inspect full names, latency and errors.
 
 - Search the Environment map for resources, services, replicas and routes with the shared graph toolbar. Keep matches in focus across layer changes and reserve room for zoom controls.
