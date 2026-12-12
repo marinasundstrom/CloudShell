@@ -631,7 +631,10 @@ available for compact, static resource neighborhoods. Supply authorized `Resourc
 explicitly (for example `SelectedResourceId="@Context.ResourceId"`). It uses shared
 resource icons, state indicators, node styling, and resource dashboard links.
 Dependency, parent, and owner edges retain distinct line styles. Connections route
-between columns rather than behind unrelated cards. The region has a bounded
+between columns. Below 540 CSS pixels of diagram space, the component switches
+to a stacked list automatically. Incoming links to the selected resource appear
+as dependents, child resources or owned resources. Other links keep their
+original direction. Both layouts use the same visible resources. The region has a bounded
 height and supports keyboard scrolling; use the full resource graph for larger
 interactive exploration. The component renders supplied relationships and does
 not fetch resources or infer observed traffic. The built-in Relationships widget

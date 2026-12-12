@@ -27,6 +27,28 @@ public sealed class RelationshipsWidgetTests
         Assert.Contains("Scrollable resource relationships", html);
     }
 
+    [Fact]
+    public async Task CompactRelationshipsGroupChildrenAndKeepDistinctDirections()
+    {
+        var selected = Create("service") with { DependsOn = ["DB", "db", "hidden"] };
+        var context = new OperationsWorkspaceContext([selected, Create("db"),
+            Create("replica1") with { ParentResourceId = "SERVICE" },
+            Create("replica2") with { ParentResourceId = "service" },
+            Create("worker") with { DependsOn = ["service"] },
+            Create("owned") with { OwnerResourceId = "service" }],
+            selected, selected.Id, false, null, null, resource => resource.Name);
+        var html = await RenderAsync(context);
+        var stack = html.Split("class=\"relationship-stack\"").Last();
+        Assert.DoesNotContain("/resources/hidden", stack);
+        Assert.Contains("aria-current=\"page\"", stack);
+        Assert.Contains("Dependency", stack);
+        Assert.Contains("Dependents", stack);
+        Assert.Contains("Owned resources", stack);
+        Assert.Equal(2, stack.Split("Child resources").Length);
+        foreach (var id in new[] { "service", "db", "replica1", "replica2", "worker", "owned" })
+            Assert.Equal(2, stack.Split($"href=\"/resources/{id}\"").Length);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

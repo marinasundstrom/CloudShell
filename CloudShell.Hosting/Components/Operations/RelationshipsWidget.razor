@@ -1,11 +1,10 @@
 @inject IStringLocalizer<SharedResource> L
 @{ var neighborhood = Neighborhood; var nodes = neighborhood.Take(PreviewLimit).ToArray(); }
-<p class="graph-caption">@L["Declared relationships · lifecycle updates every 5 seconds"]</p>
 @if (nodes.Length > 0)
 {
+    <p class="graph-caption">@L["Declared relationships · lifecycle updates every 5 seconds"]</p>
     <ResourceRelationshipDiagram Resources="nodes" GetLabel="Context.GetLabel" SelectedResourceId="@Context.ResourceId" />
 }
-<p class="graph-caption">@L["Solid: dependency · dashed: parent · dotted: owner. These are declared relationships, not observed traffic."]</p>
 @if (neighborhood.Count > PreviewLimit)
 {
     <p class="graph-caption">@L["Showing {0} of {1} resources. Open the full graph to explore all relationships.", nodes.Length, neighborhood.Count]</p>

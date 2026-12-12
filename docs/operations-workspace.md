@@ -288,9 +288,10 @@ explorers even when a provider does not contribute a corresponding view tab.
 Relationship widgets render `ResourceRelationshipDiagram`, a static component
 using the full resource graph's shared node-card, edge, and arrow styles plus
 provider-aware resource icons and lifecycle indicators. Dependencies, parent,
-and owner links retain distinct line patterns. Nodes stay at a fixed readable
-size and the diagram scrolls within its widget; the full graph remains available
-for interactive exploration. Selected resources are retained when a neighborhood
+and owner links retain distinct line patterns. At 540 CSS pixels of available space and above,
+the diagram uses fixed-size cards with two-line labels. Narrower widgets group
+links by relationship to keep names, icons and lifecycle indicators visible
+without horizontal scrolling. The full graph remains available for exploration. Selected resources are retained when a neighborhood
 is limited to 24 nodes.
 
 Opening a child resource reveals its visible ancestors. Collapsing a branch

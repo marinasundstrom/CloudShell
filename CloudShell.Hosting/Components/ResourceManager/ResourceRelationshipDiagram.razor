@@ -1,11 +1,25 @@
 @inject IStringLocalizer<SharedResource> L
 @inject ShellCatalog Catalog
 @{
-    var positions = ResourceRelationshipLayout.Arrange(Resources.Select(resource => resource.Id), SelectedResourceId);
-    var edges = Resources.SelectMany(resource => resource.DependsOn.Select(id => (From: resource.Id, To: id, Kind: "Dependency"))
+    var byId = Resources.DistinctBy(resource => resource.Id, StringComparer.OrdinalIgnoreCase).ToDictionary(resource => resource.Id, StringComparer.OrdinalIgnoreCase);
+    var positions = ResourceRelationshipLayout.Arrange(byId.Keys, SelectedResourceId);
+    var edges = byId.Values.SelectMany(resource => resource.DependsOn.Select(id => (From: resource.Id, To: id, Kind: "Dependency"))
         .Concat(resource.ParentResourceId is null ? [] : new[] { (From: resource.Id, To: resource.ParentResourceId, Kind: "Parent") })
         .Concat(resource.OwnerResourceId is null ? [] : new[] { (From: resource.Id, To: resource.OwnerResourceId, Kind: "Owner") }))
-        .Where(edge => !string.Equals(edge.From, edge.To, StringComparison.OrdinalIgnoreCase) && positions.ContainsKey(edge.To)).Distinct().ToArray();
+        .Where(edge => !string.Equals(edge.From, edge.To, StringComparison.OrdinalIgnoreCase) && positions.ContainsKey(edge.To))
+        .Select(edge => (edge.From, To: byId[edge.To].Id, edge.Kind))
+        .Distinct().ToArray();
+    // Describe incoming edges from the selected resource's perspective in the stack.
+    var rows = edges.Select(edge => string.Equals(edge.To, SelectedResourceId, StringComparison.OrdinalIgnoreCase)
+        ? (From: edge.To, To: edge.From, Kind: edge.Kind switch
+        {
+            "Parent" => "Child resources",
+            "Owner" => "Owned resources",
+            _ => "Dependents"
+        })
+        : edge).ToArray();
+    var outgoing = rows.ToLookup(edge => edge.From, StringComparer.OrdinalIgnoreCase);
+    var targets = rows.Select(edge => edge.To).ToHashSet(StringComparer.OrdinalIgnoreCase);
     var width = positions.Count == 0 ? 258 : positions.Values.Max(position => position.X) + ResourceRelationshipLayout.NodeWidth + 24;
     var height = positions.Count == 0 ? 124 : positions.Values.Max(position => position.Y) + ResourceRelationshipLayout.NodeHeight + 24;
 }
@@ -23,10 +37,10 @@
             var path = ResourceRelationshipLayout.Connect(from, to).Path;
             <path d="@path"
                   class="resource-graph-link relationship-link @edge.Kind.ToLowerInvariant()" style="marker-end:url(#@ArrowId)">
-                <title>@L[edge.Kind]: @GetLabel(Resources.First(r => r.Id == edge.From)) → @GetLabel(Resources.First(r => string.Equals(r.Id, edge.To, StringComparison.OrdinalIgnoreCase)))</title>
+                <title>@L[edge.Kind]: @GetLabel(byId[edge.From]) → @GetLabel(byId[edge.To])</title>
             </path>
         }
-        @foreach (var resource in Resources)
+        @foreach (var resource in byId.Values)
         {
             var position = positions[resource.Id];
             <g class="resource-graph-node @(string.Equals(resource.Id, SelectedResourceId, StringComparison.OrdinalIgnoreCase) ? "selected" : null)">
@@ -35,7 +49,7 @@
                 <foreignObject x="@(position.X + 10)" y="@(position.Y + 10)" width="190" height="56">
                     <div xmlns="http://www.w3.org/1999/xhtml" class="relationship-node-content">
                         <ResourceKindIcon Resource="resource" />
-                        <FluentAnchor Href="@OperationsNavigation.Dashboard(resource.Id)" Appearance="Appearance.Stealth" Title="@GetLabel(resource)">@GetLabel(resource)</FluentAnchor>
+                        <FluentAnchor Href="@OperationsNavigation.Dashboard(resource.Id)" Appearance="Appearance.Stealth" Title="@GetLabel(resource)"><span class="relationship-name">@GetLabel(resource)</span></FluentAnchor>
                         @if (resource.State is not null)
                         {
                             <span class="relationship-node-state"><ResourceStateIndicator State="resource.State" />@resource.State</span>
@@ -45,11 +59,42 @@
             </g>
         }
     </svg>
+    @if (edges.Length > 0)
+    {
+        <div class="relationship-legend">@L["Solid: dependency · dashed: parent · dotted: owner"]</div>
+    }
+    <div class="relationship-stack">
+        @foreach (var resource in byId.Values)
+        {
+            // Leaf nodes are already shown under their source.
+            if (targets.Contains(resource.Id) && !outgoing.Contains(resource.Id)) continue;
+            <div class="relationship-group">
+                @CompactNode(resource)
+                @foreach (var group in outgoing[resource.Id].GroupBy(edge => edge.Kind))
+                {
+                    <div class="relationship-target">
+                        <span class="relationship-kind">@L[group.Key]</span>
+                        @foreach (var edge in group)
+                        {
+                            @CompactNode(byId[edge.To])
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </div>
 </div>
 
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<Resource> Resources { get; set; } = [];
     [Parameter, EditorRequired] public Func<Resource, string> GetLabel { get; set; } = resource => resource.Name;
     [Parameter] public string? SelectedResourceId { get; set; }
+    private RenderFragment CompactNode(Resource resource) => @<div class="relationship-row" title="@ResourceTypeDisplay.GetName(resource, Catalog)">
+        <ResourceKindIcon Resource="resource" />
+        <FluentAnchor Href="@OperationsNavigation.Dashboard(resource.Id)" Appearance="Appearance.Hypertext"
+                      aria-current="@(string.Equals(resource.Id, SelectedResourceId, StringComparison.OrdinalIgnoreCase) ? "page" : null)">@GetLabel(resource)</FluentAnchor>
+        <ResourceStateIndicator State="resource.State" />
+    </div>;
+
     private readonly string ArrowId = "relationship-arrow-" + Guid.NewGuid().ToString("N");
 }
