@@ -2,6 +2,31 @@ import './d3.v7.min.js';
 
 // Shared by the resource and environment maps. Each supplies its own bounds and highlights.
 export class GraphViewport {
+    // Retain searches only in this document, scoped to a single Back/Forward entry.
+    static searches = new Map();
+
+    restoreSearch() {
+        this.entry = globalThis.navigation?.currentEntry?.key;
+        if (!this.entry) {
+            // Older browsers only need an opaque key alongside Blazor's navigation state.
+            this.entry = history.state?.cloudShellGraph;
+            if (!this.entry) {
+                this.entry = Math.random().toString(36);
+                history.replaceState({ ...history.state, cloudShellGraph: this.entry }, "");
+            }
+        }
+        return GraphViewport.searches.get(this.entry) ?? null;
+    }
+
+    focusSearch(bookmark) {
+        this.focusNode(bookmark.matchId);
+        const searches = GraphViewport.searches;
+        searches.delete(this.entry);
+        if (!bookmark.search.trim()) return;
+        searches.set(this.entry, bookmark);
+        if (searches.size > 20) searches.delete(searches.keys().next().value);
+    }
+
     // Keep the identifying end of names such as replicas and numbered services.
     // Measure off-screen once per text style rather than forcing SVG layout per node.
     fitLabels(selection, read, width) {
@@ -71,6 +96,7 @@ export class GraphViewport {
     }
 
     resetZoom() {
+        GraphViewport.searches.delete(this.entry);
         this.svg.interrupt();
         this.focusedNode = null;
         this.selectedNode = null;

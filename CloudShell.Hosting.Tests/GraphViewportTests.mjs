@@ -61,3 +61,25 @@ test('card labels fit the available width and preserve identifying suffixes', ()
     const result = fit(emoji.repeat(12));
     assert.equal(result.replaceAll(emoji, ''), '…');
 });
+
+test('search follows the history entry and reset clears only that entry', () => {
+    context.navigation = { currentEntry: { key: 'first' } };
+    const view = viewport(320, 400);
+    view.nodes = [{ id: 'api', x: 8, y: 10 }];
+    view.fitNodes = () => {};
+    const bookmark = { search: 'service', matchId: 'api' };
+    assert.equal(view.restoreSearch(), null);
+    view.focusSearch(bookmark);
+    context.navigation.currentEntry.key = 'second';
+    assert.equal(view.restoreSearch(), null);
+    view.focusSearch({ search: 'absent', matchId: null });
+    context.navigation.currentEntry.key = 'first';
+    assert.equal(view.restoreSearch(), bookmark);
+    view.resetZoom();
+    assert.equal(view.restoreSearch(), null);
+    context.navigation.currentEntry.key = 'second';
+    assert.equal(view.restoreSearch().search, 'absent');
+    view.focusSearch({ search: '', matchId: null });
+    assert.equal(view.restoreSearch(), null);
+    delete context.navigation;
+});

@@ -32,7 +32,7 @@
     private async Task FocusMatchAsync()
     {
         if (Initialized && !Disposed && EnvironmentMapModule is not null)
-            await EnvironmentMapModule.InvokeVoidAsync("focusEnvironmentMapNode", Finder.Match?.Id);
+            await EnvironmentMapModule.InvokeVoidAsync("focusEnvironmentMapNode", new GraphSearchBookmark(Finder.Search, Finder.Match?.Id));
         else
             FocusChanged = true;
     }
@@ -59,9 +59,16 @@
                 }
                 EnvironmentMapModule = module;
                 EnvironmentMapReference = DotNetObjectReference.Create(this);
-                await module.InvokeVoidAsync("initializeEnvironmentStateMap",
+                var bookmark = await module.InvokeAsync<GraphSearchBookmark?>("initializeEnvironmentStateMap",
                     ".environment-state-map-canvas", EnvironmentMapReference);
+                if (Disposed) return;
                 Initialized = true;
+                if (bookmark is not null && Finder.Search.Length == 0)
+                {
+                    Finder.Restore(bookmark);
+                    FocusChanged = true;
+                    StateHasChanged();
+                }
             }
 
             if (!Initialized || EnvironmentMapModule is null ||

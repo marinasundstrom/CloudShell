@@ -5,6 +5,7 @@ let graph = null;
 export function initializeResourceDependencyGraph(selector, resourcesInterop) {
     disposeResourceDependencyGraph();
     graph = new ResourceDependencyGraph(selector, resourcesInterop);
+    return graph.restoreSearch();
 }
 
 export function updateResourceDependencyGraph(resources) {
@@ -13,8 +14,8 @@ export function updateResourceDependencyGraph(resources) {
     }
 }
 
-export function focusResourceGraphNode(id) {
-    graph?.focusNode(id);
+export function focusResourceGraphNode(bookmark) {
+    graph?.focusSearch(bookmark);
 }
 
 export function disposeResourceDependencyGraph() {
@@ -381,7 +382,6 @@ class ResourceDependencyGraph extends GraphViewport {
             .text(node => [node.label, node.type, node.endpointText, node.stateLabel]
                 .filter(value => typeof value === "string" && value.trim().length > 0)
                 .join("\n"));
-
     }
 
     selectNode(node) {

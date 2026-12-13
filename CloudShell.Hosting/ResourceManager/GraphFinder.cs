@@ -8,6 +8,8 @@ public interface IGraphNode
     string? DetailUrl { get; }
 }
 
+public sealed record GraphSearchBookmark(string Search, string? MatchId, bool IncludeImplicitResources = false);
+
 /// <summary>Tracks the current graph match by identity across layer and data changes.</summary>
 public sealed class GraphFinder
 {
@@ -23,7 +25,13 @@ public sealed class GraphFinder
     {
         var previousId = Match?.Id;
         find = search;
-        SetSearch(empty ? string.Empty : Search);
+        return Restore(new(empty ? string.Empty : Search, previousId));
+    }
+
+    public bool Restore(GraphSearchBookmark bookmark)
+    {
+        var previousId = bookmark.MatchId;
+        SetSearch(bookmark.Search);
         if (previousId is null) return Match is not null;
         for (var i = 0; i < Count; i++)
         {

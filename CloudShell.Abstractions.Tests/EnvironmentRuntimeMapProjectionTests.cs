@@ -33,12 +33,23 @@ public sealed class EnvironmentRuntimeMapProjectionTests
         Assert.Equal(finder.Count - 1, finder.MatchIndex);
         var selected = finder.Match!.Id;
 
+        var bookmark = new GraphSearchBookmark(finder.Search, selected);
+        var returning = new GraphFinder();
+        returning.Refresh(map.FindNodes, false);
+        returning.Restore(bookmark);
+        Assert.Equal(selected, returning.Match!.Id);
+        Assert.Equal(finder.Search, returning.Search);
+
         var reduced = map with { Nodes = map.Nodes.Where(node => node.Id == selected).ToArray() };
         Assert.False(finder.Refresh(reduced.FindNodes, false));
         Assert.Equal(0, finder.MatchIndex);
         Assert.Equal(selected, finder.Match!.Id);
 
         var removed = map with { Nodes = map.Nodes.Where(node => node.Id != selected).ToArray() };
+        returning.Refresh(removed.FindNodes, false);
+        returning.Restore(bookmark);
+        Assert.Equal(0, returning.MatchIndex);
+        Assert.NotEqual(selected, returning.Match!.Id);
         Assert.True(finder.Refresh(removed.FindNodes, false));
         Assert.NotEqual(selected, finder.Match!.Id);
         Assert.True(finder.Refresh(EnvironmentRuntimeMap.Empty.FindNodes, true));

@@ -5,6 +5,7 @@ let graph = null;
 export function initializeEnvironmentStateMap(selector, environmentInterop) {
     disposeEnvironmentStateMap();
     graph = new EnvironmentStateMap(selector, environmentInterop);
+    return graph.restoreSearch();
 }
 
 export function updateEnvironmentStateMap(map, layers) {
@@ -13,8 +14,8 @@ export function updateEnvironmentStateMap(map, layers) {
     }
 }
 
-export function focusEnvironmentMapNode(id) {
-    graph?.focusNode(id);
+export function focusEnvironmentMapNode(bookmark) {
+    graph?.focusSearch(bookmark);
 }
 
 export function disposeEnvironmentStateMap() {

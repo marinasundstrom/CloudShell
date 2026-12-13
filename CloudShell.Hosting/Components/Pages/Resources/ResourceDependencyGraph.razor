@@ -120,10 +120,11 @@
             "import",
             "./_content/CloudShell.Hosting/resource-dependency-graph.js");
 
-        await Module.InvokeVoidAsync(
+        PendingSearch = await Module.InvokeAsync<GraphSearchBookmark?>(
             "initializeResourceDependencyGraph",
             ".resource-dependency-graph-canvas",
             DotNetReference);
+        IncludeImplicitResources = PendingSearch?.IncludeImplicitResources ?? false;
         await RefreshAsync();
         if (!IsDisposed) StateHasChanged();
     }
@@ -187,11 +188,13 @@
     }
 
     private readonly GraphFinder Finder = new();
+    private GraphSearchBookmark? PendingSearch;
 
     private async Task FocusMatchAsync()
     {
         if (!IsDisposed && Module is not null)
-            await Module.InvokeVoidAsync("focusResourceGraphNode", Finder.Match?.Id);
+            await Module.InvokeVoidAsync("focusResourceGraphNode",
+                new GraphSearchBookmark(Finder.Search, Finder.Match?.Id, IncludeImplicitResources));
     }
 
     private async Task UpdateGraphAsync()
@@ -199,6 +202,12 @@
         if (!IsDisposed && Module is not null)
         {
             var changed = Finder.Refresh(Graph.FindResources, Graph.ResourceCount == 0);
+            if (HasLoaded && PendingSearch is not null)
+            {
+                Finder.Restore(PendingSearch);
+                PendingSearch = null;
+                changed = true;
+            }
             await Module.InvokeVoidAsync("updateResourceDependencyGraph", Graph);
             if (changed) await FocusMatchAsync();
         }
