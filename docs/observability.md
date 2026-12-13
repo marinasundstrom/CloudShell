@@ -236,6 +236,13 @@ Resource observability metadata can advertise telemetry sources and selectable
 scopes such as replicas, workers, partitions, or runtime containers. Views can
 use those scopes for trace and metric filtering.
 
+If the selected app has no direct spans or metric points, Recent traces and the
+Traces and Metrics explorers query the app's telemetry scope. They include only
+readable runtime resources owned by the app whose records carry its scope ID.
+The producer IDs stay intact. Explicit scope selections and trace detail queries
+keep their original filters. The fallback uses the current inventory, so it
+does not recover telemetry from producers that have already disappeared.
+
 The Traces explorer renders a shared loading indicator before its initial query.
 A failed refresh retains the last successful spans and selected span, with a local
 retry warning that identifies the displayed results as potentially stale. Changing

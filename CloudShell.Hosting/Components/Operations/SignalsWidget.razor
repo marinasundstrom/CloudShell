@@ -159,11 +159,11 @@ else if (HasLoaded)
             List<PreviewEntry> items;
             if (Kind == "traces")
             {
-                var spans = await Traces.ListTraceSpansAsync(new TraceQuery(ResourceId: resourceId, MaxSpans: 200), token);
+                var spans = await RuntimeTelemetry.ReadSpansAsync(Traces,
+                    new TraceQuery(ResourceId: resourceId, MaxSpans: 200), Context.ReadableResources, token);
                 token.ThrowIfCancellationRequested();
                 var visible = Context.Resources.Select(resource => resource.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                var allowed = spans.Where(span => visible.Contains(span.ResourceId) &&
-                    (resourceId is null || string.Equals(span.ResourceId, resourceId, StringComparison.OrdinalIgnoreCase)));
+                var allowed = spans.Where(span => visible.Contains(resourceId ?? span.ResourceId));
                 var summaries = RecentTraceSummary.FromSpans(RecentTraceSummary.UniqueSpans(allowed));
                 items = RecentTraceSummary.NewestFirst(summaries)
                     .Take(8)

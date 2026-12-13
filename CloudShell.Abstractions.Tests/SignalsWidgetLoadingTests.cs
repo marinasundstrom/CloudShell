@@ -6,6 +6,7 @@ using CloudShell.Abstractions.Observability;
 using CloudShell.Abstractions.ResourceManager;
 using CloudShell.Hosting.Components.Operations;
 using CloudShell.Hosting.ResourceManager;
+using CloudShell.Hosting.Observability;
 
 namespace CloudShell.Abstractions.Tests;
 
@@ -116,6 +117,36 @@ public sealed class SignalsWidgetLoadingTests
         count = 0;
         await Load(widget);
         Assert.Equal(0, Get<int>(widget, "Start"));
+    }
+
+    [Fact]
+    public async Task ResourcePreviewAndMetricsUseOnlyOwnedRuntimeProducersWithMatchingScope()
+    {
+        var attributes = new Dictionary<string, string> { [TelemetryAttributeNames.ScopeResourceId] = "test" };
+        var span = new TraceSpan("trace", "span", null, "Handle work", "replica", "API", "Server", "Ok",
+            DateTimeOffset.UtcNow, TimeSpan.FromMilliseconds(20), attributes);
+        using var widget = Create(() => Task.FromResult<IReadOnlyList<TraceSpan>>([]));
+        var owner = widget.Context.Resources.Single();
+        var replica = owner with { Id = "replica", OwnerResourceId = owner.Id, ManagementMode = ResourceManagementMode.RuntimeManaged };
+        Resource[] resources = [owner, replica, replica with { Id = "other", OwnerResourceId = "other-owner" }];
+        widget.Context = widget.Context with { ResourceId = owner.Id, ReadableResources = resources };
+        var manager = typeof(SignalsWidget).GetProperty("Traces", Flags)!.GetValue(widget)!;
+        ((ResourceHealthLoadingTests.ManagerProxy)manager).Handler = (_, args) =>
+            Task.FromResult<IReadOnlyList<TraceSpan>>(args![0] is TraceQuery { ResourceId: null, Scope.ScopeResourceId: "test" }
+                ? [span, span with { TraceId = "foreign", ResourceId = "other" }, span with { TraceId = "unscoped", Attributes = null }]
+                : []);
+
+        await Load(widget);
+        Assert.Equal("Handle work", SingleEntryProperty(widget, "Text"));
+
+        var point = new MetricPoint("requests", replica.Id, "API", 1, DateTimeOffset.UtcNow, Attributes: attributes);
+        var metrics = DispatchProxy.Create<IMetricManager, ResourceHealthLoadingTests.ManagerProxy>();
+        ((ResourceHealthLoadingTests.ManagerProxy)(object)metrics).Handler = (_, args) =>
+            Task.FromResult<IReadOnlyList<MetricPoint>>(args![0] is MetricQuery { ResourceId: null, Scope.ScopeResourceId: "test" }
+                ? [point, point with { ResourceId = "other" }, point with { Attributes = null }]
+                : []);
+        Assert.Equal(point, Assert.Single(await RuntimeTelemetry.ReadPointsAsync(metrics,
+            new MetricQuery(ResourceId: owner.Id), resources, CancellationToken.None)));
     }
 
     [Fact]

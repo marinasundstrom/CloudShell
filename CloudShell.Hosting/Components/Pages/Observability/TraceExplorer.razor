@@ -795,11 +795,11 @@ else if (ShowHeading)
             var selected = selectionIssue is null && !allSourcesSelected ? GetSelectedResource(TraceResources) : null;
             var spans = selectionIssue is not null || (selected is null && !allSourcesSelected)
                 ? []
-                : await TraceManager.ListTraceSpansAsync(new TraceQuery(
+                : await RuntimeTelemetry.ReadSpansAsync(TraceManager, new TraceQuery(
                     ResourceId: selected is not null && string.IsNullOrWhiteSpace(TraceId) ? selected.Id : null,
                     TraceId: NormalizeFilter(TraceId),
                     MaxSpans: 200,
-                    Scope: selected is null ? null : GetSelectedScope(selected)?.ToQueryScope()), token);
+                    Scope: selected is null ? null : GetSelectedScope(selected)?.ToQueryScope()), ResourcesById.Values, token);
             token.ThrowIfCancellationRequested();
             spans = UniqueSpans(spans).ToArray();
             RecentSpans = spans;

@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Show telemetry from scoped runtime producers in app dashboards and explorers when direct resource queries return no data.
+
 - Show short startup progress messages for preparation, replicas and routing while retaining detailed events and diagnostics.
 
 - Restore All logs and recent dashboard logs for container apps with live replica log sources.

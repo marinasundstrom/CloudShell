@@ -554,10 +554,10 @@ else if (ShowHeading)
             var selected = selectionIssue is null ? GetSelectedResource(MetricResources) : null;
             var points = selected is null
                 ? []
-                : await MetricManager.ListMetricPointsAsync(new MetricQuery(
+                : await RuntimeTelemetry.ReadPointsAsync(MetricManager, new MetricQuery(
                     ResourceId: selected.Id,
                     MaxPoints: GetMetricPointWindow(selected),
-                    Scope: GetSelectedScope(selected)?.ToQueryScope()), token);
+                    Scope: GetSelectedScope(selected)?.ToQueryScope()), ResourcesById.Values, token);
             token.ThrowIfCancellationRequested();
             var snapshot = selected is null || points.Count > 0
                 ? []
