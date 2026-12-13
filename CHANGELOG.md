@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Stop unrelated sample smoke tests from deleting live replicated API, SignalR
+  and RabbitMQ containers. Load balancer readiness checks remove only their own
+  temporary hosts file.
+
 - Show full node names and available detail links on tap in the resource graph and environment map, with arrow-key navigation and Escape to dismiss.
 
 - Center the full resource graph on the exact resource linked from a dashboard, and keep the system dashboard link at overview scale.

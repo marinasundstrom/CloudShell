@@ -41,177 +41,8 @@ namespace CloudShell.Sample.Tests;
 
 [CollectionDefinition(Name, DisableParallelization = true)]
 public sealed class SampleSmokeCollection
-    : ICollectionFixture<SampleSmokeRuntimeCleanupFixture>
 {
     public const string Name = "Sample smoke tests";
-}
-
-public sealed class SampleSmokeRuntimeCleanupFixture : IAsyncLifetime
-{
-    private static readonly TimeSpan DockerCleanupTimeout = TimeSpan.FromSeconds(5);
-
-    public async Task InitializeAsync() =>
-        await CleanupAsync();
-
-    public async Task DisposeAsync() =>
-        await CleanupAsync();
-
-    private static async Task CleanupAsync()
-    {
-        await RemoveContainerIfExistsAsync("cloudshell-replicated-health-api-ingress");
-        for (var replica = 1; replica <= 10; replica++)
-        {
-            await RemoveContainerIfExistsAsync(
-                $"cloudshell-replicated-health-api-replica-{replica.ToString(CultureInfo.InvariantCulture)}");
-        }
-
-        var signalRDefinition = LocalDockerContainerApplicationRuntimeDefinition.CreateDefault(
-            "application.container-app:signalr-api");
-        await RemoveContainerIfExistsAsync("cloudshell-signalr-api-ingress");
-        await RemoveContainerIfExistsAsync(
-            LocalDockerContainerApplicationRuntimeConventions.CreateIngressContainerName(signalRDefinition));
-        for (var replica = 1; replica <= 10; replica++)
-        {
-            await RemoveContainerIfExistsAsync(
-                $"cloudshell-signalr-api-replica-{replica.ToString(CultureInfo.InvariantCulture)}");
-            await RemoveContainerIfExistsAsync(
-                LocalDockerContainerApplicationRuntimeConventions.CreateReplicaContainerName(signalRDefinition, replica));
-        }
-
-        await RemoveContainersMatchingAsync(containerName =>
-            containerName.StartsWith("cloudshell-", StringComparison.OrdinalIgnoreCase) &&
-            containerName.EndsWith("-rabbitmq-rabbitmq", StringComparison.OrdinalIgnoreCase));
-
-        foreach (var path in Directory.EnumerateFiles(
-            Path.GetTempPath(),
-            "cloudshell-load-balancer-*.hosts"))
-        {
-            try
-            {
-                File.Delete(path);
-            }
-            catch
-            {
-                // Test cleanup should not hide the original test failure.
-            }
-        }
-    }
-
-    private static async Task RemoveContainersMatchingAsync(
-        Func<string, bool> predicate)
-    {
-        var output = new StringBuilder();
-        var startInfo = new ProcessStartInfo("docker")
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false
-        };
-        startInfo.ArgumentList.Add("ps");
-        startInfo.ArgumentList.Add("-a");
-        startInfo.ArgumentList.Add("--format");
-        startInfo.ArgumentList.Add("{{.Names}}");
-
-        try
-        {
-            using var process = Process.Start(startInfo);
-            if (process is null)
-            {
-                return;
-            }
-
-            var outputTask = process.StandardOutput.ReadToEndAsync();
-            var errorTask = process.StandardError.ReadToEndAsync();
-            try
-            {
-                await process.WaitForExitAsync().WaitAsync(DockerCleanupTimeout);
-                output.Append(await outputTask);
-                output.Append(await errorTask);
-            }
-            catch (TimeoutException)
-            {
-                if (!process.HasExited)
-                {
-                    process.Kill(entireProcessTree: true);
-                    await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(1));
-                }
-
-                return;
-            }
-
-            foreach (var containerName in output
-                .ToString()
-                .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Where(predicate))
-            {
-                await RemoveContainerIfExistsAsync(containerName);
-            }
-        }
-        catch (Exception exception) when (
-            exception is InvalidOperationException or
-            System.ComponentModel.Win32Exception or
-            TimeoutException)
-        {
-            // Docker may be unavailable for non-Docker sample tests.
-        }
-    }
-
-    private static async Task RemoveContainerIfExistsAsync(string containerName)
-    {
-        var output = new StringBuilder();
-        var startInfo = new ProcessStartInfo("docker")
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false
-        };
-        startInfo.ArgumentList.Add("rm");
-        startInfo.ArgumentList.Add("-f");
-        startInfo.ArgumentList.Add(containerName);
-
-        try
-        {
-            using var process = Process.Start(startInfo);
-            if (process is null)
-            {
-                return;
-            }
-
-            var outputTask = CaptureAsync(process.StandardOutput, output);
-            var errorTask = CaptureAsync(process.StandardError, output);
-            try
-            {
-                await process.WaitForExitAsync().WaitAsync(DockerCleanupTimeout);
-                await Task.WhenAll(outputTask, errorTask);
-            }
-            catch (TimeoutException)
-            {
-                if (!process.HasExited)
-                {
-                    process.Kill(entireProcessTree: true);
-                    await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(1));
-                }
-            }
-        }
-        catch (Exception exception) when (
-            exception is InvalidOperationException or
-            System.ComponentModel.Win32Exception or
-            TimeoutException)
-        {
-            // Docker may be unavailable for non-Docker sample tests.
-        }
-
-        static async Task CaptureAsync(StreamReader reader, StringBuilder output)
-        {
-            while (await reader.ReadLineAsync() is { } line)
-            {
-                lock (output)
-                {
-                    output.AppendLine(line);
-                }
-            }
-        }
-    }
 }
 
 [Collection(SampleSmokeCollection.Name)]
@@ -367,19 +198,14 @@ public sealed class SampleSmokeTests
         string[] readinessPaths)
     {
         var port = await GetFreePortAsync();
-        await CleanupSwitchReadinessRuntimeArtifactsAsync(projectPath);
-        var host = IsLauncherSampleProject(projectPath)
-            ? await SampleProcess.StartLauncherAsync(
-                projectPath,
-                port,
-                await CreateSampleHostLaunchEnvironmentAsync(projectPath, port))
-            : await SampleProcess.StartAsync(
-                projectPath,
-                port,
-                await CreateSampleHostLaunchEnvironmentAsync(projectPath, port));
-
+        var environment = await CreateSampleHostLaunchEnvironmentAsync(projectPath, port);
         try
         {
+            await CleanupSwitchReadinessRuntimeArtifactsAsync(projectPath);
+            using var host = IsLauncherSampleProject(projectPath)
+                ? await SampleProcess.StartLauncherAsync(projectPath, port, environment)
+                : await SampleProcess.StartAsync(projectPath, port, environment);
+
             if (projectPath.Contains("/RabbitMQMessaging/", StringComparison.Ordinal))
             {
                 using var discovery = JsonDocument.Parse(
@@ -418,7 +244,14 @@ public sealed class SampleSmokeTests
         }
         finally
         {
-            host.Dispose();
+            foreach (var (key, value) in environment)
+            {
+                if (key == "CLOUDSHELL_LOCAL_HOSTS_FILE")
+                {
+                    File.Delete(value);
+                }
+            }
+
             await CleanupSwitchReadinessRuntimeArtifactsAsync(projectPath);
         }
     }
@@ -843,7 +676,9 @@ public sealed class SampleSmokeTests
         var apiMetricsHtml = await host.GetStringAsync(
             $"/resources/{Uri.EscapeDataString(apiResourceId)}/details?tab={Uri.EscapeDataString(ResourcePredefinedViewIds.Metrics.Value)}");
         Assert.Contains("Telemetry", apiMetricsHtml);
-        Assert.Contains("http.server.requests", apiMetricsHtml);
+        // The interactive explorer fetches points after first render. The API assertion above verifies ingestion.
+        Assert.Contains("metric-workspace", apiMetricsHtml);
+        Assert.Contains("Loading metrics", apiMetricsHtml);
         Assert.Contains("project-reference-api", apiMetricsHtml);
 
         await host.SendAsync(
@@ -3475,6 +3310,7 @@ public sealed class SampleSmokeTests
             "samples/ReplicatedContainerHealth/CloudShell.ReplicatedContainerHealth.csproj",
             await GetFreePortAsync(),
             [
+                ("ReplicatedContainerHealth__RuntimeInstance", Guid.NewGuid().ToString("N")),
                 ("ReplicatedContainerHealth__ApiPort", apiPort.ToString(CultureInfo.InvariantCulture))
             ]);
 
@@ -4116,6 +3952,7 @@ public sealed class SampleSmokeTests
         }
         else if (sampleName == "ReplicatedContainerHealth")
         {
+            environment.Add(("ReplicatedContainerHealth__RuntimeInstance", Guid.NewGuid().ToString("N")));
             environment.Add(("ReplicatedContainerHealth__ApiPort", (await GetFreePortAsync()).ToString(CultureInfo.InvariantCulture)));
             environment.Add(("ReplicatedContainerHealth__RuntimeStatusCacheMilliseconds", "25"));
         }
@@ -4371,33 +4208,6 @@ public sealed class SampleSmokeTests
         {
             await DockerComposeStack.RemoveContainerIfExistsAsync(
                 "cloudshell-application-topology-sql-server");
-        }
-        else if (sampleName == "LoadBalancer")
-        {
-            foreach (var path in Directory.EnumerateFiles(
-                Path.GetTempPath(),
-                "cloudshell-load-balancer-*.hosts"))
-            {
-                try
-                {
-                    File.Delete(path);
-                }
-                catch
-                {
-                    // Test cleanup should not hide the original test failure.
-                }
-            }
-        }
-        else if (sampleName == "ReplicatedContainerHealth")
-        {
-            await DockerComposeStack.RemoveContainerIfExistsAsync(
-                "cloudshell-replicated-health-api-ingress");
-
-            for (var replica = 1; replica <= 10; replica++)
-            {
-                await DockerComposeStack.RemoveContainerIfExistsAsync(
-                    $"cloudshell-replicated-health-api-replica-{replica.ToString(CultureInfo.InvariantCulture)}");
-            }
         }
         else if (sampleName == "ThirdPartyIdentity")
         {

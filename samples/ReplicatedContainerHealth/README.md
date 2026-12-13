@@ -25,7 +25,10 @@ containers. Starting `application.container-app:api` creates runtime replica
 containers plus the `cloudshell-replicated-health-api-ingress` Traefik
 container. The stable endpoint points at that ingress container; replica probe
 ports are diagnostics and health targets. Set `ReplicatedContainerHealth:ApiPort`
-when another local app port is needed.
+when another local app port is needed. Set `ReplicatedContainerHealth:RuntimeInstance`
+to a unique GUID to isolate container names and ingress files from a live sample
+during declaration checks. Concurrent running instances also need distinct API
+and replica probe ports (`ReplicatedContainerHealth:RuntimeProbePortStart`).
 
 ## Resource Model Coverage
 
