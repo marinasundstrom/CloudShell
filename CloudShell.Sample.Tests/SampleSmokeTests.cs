@@ -409,10 +409,8 @@ public sealed class SampleSmokeTests
     public async Task ContainerHostSample_SqlRuntimeStartsWithStorageBackedVolume()
     {
         const string sqlServerResourceId = "application.sql-server:sql-server";
-        const string sqlContainerName = "cloudshell-container-host-sql-server";
         if (!await DockerComposeStack.IsAvailableAsync() ||
-            !await DockerComposeStack.IsImageAvailableAsync(SqlServerResources.ContainerImage) ||
-            await DockerComposeStack.ContainerExistsAsync(sqlContainerName))
+            !await DockerComposeStack.IsImageAvailableAsync(SqlServerResources.ContainerImage))
         {
             return;
         }
@@ -426,6 +424,7 @@ public sealed class SampleSmokeTests
                 ("ContainerHost__SqlServer__Port", sqlPort.ToString(CultureInfo.InvariantCulture))
             ]);
 
+        var sqlContainerName = host.SqlContainerName;
         try
         {
             await host.WaitForHttpOkAsync("/", StartupTimeout);
@@ -453,16 +452,7 @@ public sealed class SampleSmokeTests
             Assert.True(
                 await WaitForDockerContainerExistsAsync(sqlContainerName, StartupTimeout),
                 $"Expected Docker container '{sqlContainerName}' to be created.");
-            var sampleDataPath = Path.Combine(
-                SampleProcess.FindRepositoryRoot(),
-                "samples",
-                "CloudShell.ContainerHost",
-                "Data",
-                "storage",
-                "sql-server");
-            Assert.True(
-                Directory.Exists(sampleDataPath),
-                $"Expected storage-backed volume path '{sampleDataPath}' to be created.");
+            await DockerComposeStack.AssertSqlDataMountAsync(sqlContainerName, host.SqlDataPath);
 
             var startedSqlContainerId = await DockerComposeStack.GetContainerIdAsync(sqlContainerName) ??
                 throw new InvalidOperationException(
@@ -481,6 +471,7 @@ public sealed class SampleSmokeTests
                     startedSqlContainerId,
                     StartupTimeout),
                 $"Expected Docker container '{sqlContainerName}' to be recreated after SQL restart.");
+            await DockerComposeStack.AssertSqlDataMountAsync(sqlContainerName, host.SqlDataPath);
 
             await StopResourceIfRunningAsync(host, sqlServerResourceId);
             await WaitForResourceStateAsync(
@@ -508,23 +499,21 @@ public sealed class SampleSmokeTests
     public async Task ContainerHostSample_SqlRuntimeStopsOnGracefulHostShutdown()
     {
         const string sqlServerResourceId = "application.sql-server:sql-server";
-        const string sqlContainerName = "cloudshell-container-host-sql-server";
         if (!await DockerComposeStack.IsAvailableAsync() ||
             !await DockerComposeStack.IsImageAvailableAsync(SqlServerResources.ContainerImage))
         {
             return;
         }
 
-        await DockerComposeStack.RemoveContainerIfExistsAsync(sqlContainerName);
-
         var sqlPort = await GetFreePortAsync();
-        var host = await SampleProcess.StartAsync(
+        using var host = await SampleProcess.StartAsync(
             "samples/CloudShell.ContainerHost/CloudShell.ContainerHost.csproj",
             await GetFreePortAsync(),
             [
                 ("ContainerHost__SqlServer__Port", sqlPort.ToString(CultureInfo.InvariantCulture))
             ]);
 
+        var sqlContainerName = host.SqlContainerName;
         try
         {
             await host.WaitForHttpOkAsync("/", StartupTimeout);
@@ -552,7 +541,6 @@ public sealed class SampleSmokeTests
         }
         finally
         {
-            host.Dispose();
             await DockerComposeStack.RemoveContainerIfExistsAsync(sqlContainerName);
         }
     }
@@ -1092,10 +1080,8 @@ public sealed class SampleSmokeTests
     [Trait("Category", "DockerIntegration")]
     public async Task ApplicationTopologyHost_RunsSqlBackedWorkload()
     {
-        const string sqlContainerName = "cloudshell-application-topology-sql-server";
         if (!await DockerComposeStack.IsAvailableAsync() ||
-            !await DockerComposeStack.IsImageAvailableAsync(SqlServerResources.ContainerImage) ||
-            await DockerComposeStack.ContainerExistsAsync(sqlContainerName))
+            !await DockerComposeStack.IsImageAvailableAsync(SqlServerResources.ContainerImage))
         {
             return;
         }
@@ -1121,6 +1107,7 @@ public sealed class SampleSmokeTests
                 ("ApplicationTopology__SecretsServiceBasePort", secretsServiceBasePort.ToString(CultureInfo.InvariantCulture))
             ]);
 
+        var sqlContainerName = host.SqlContainerName;
         try
         {
             await host.WaitForHttpOkAsync("/", StartupTimeout);
@@ -1174,17 +1161,7 @@ public sealed class SampleSmokeTests
             Assert.True(
                 await WaitForDockerContainerExistsAsync(sqlContainerName, StartupTimeout),
                 $"Expected Docker container '{sqlContainerName}' to be created.");
-            var sampleDataPath = Path.Combine(
-                SampleProcess.FindRepositoryRoot(),
-                "samples",
-                "ApplicationTopology",
-                "Host",
-                "Data",
-                "storage",
-                "sql-server");
-            Assert.True(
-                Directory.Exists(sampleDataPath),
-                $"Expected resource-model storage-backed SQL data path '{sampleDataPath}' to be created.");
+            await DockerComposeStack.AssertSqlDataMountAsync(sqlContainerName, host.SqlDataPath);
 
             var ensureCreatedHref = graphDatabase
                 .GetProperty("resourceActions")
@@ -1259,14 +1236,11 @@ public sealed class SampleSmokeTests
     public async Task ApplicationTopologyHost_SqlRuntimeStopsOnGracefulHostShutdown()
     {
         const string graphSqlServerResourceId = "application.sql-server:application-topology-sql-server";
-        const string sqlContainerName = "cloudshell-application-topology-sql-server";
         if (!await DockerComposeStack.IsAvailableAsync() ||
             !await DockerComposeStack.IsImageAvailableAsync(SqlServerResources.ContainerImage))
         {
             return;
         }
-
-        await DockerComposeStack.RemoveContainerIfExistsAsync(sqlContainerName);
 
         var apiPort = await GetFreePortAsync();
         var frontendPort = await GetFreePortAsync();
@@ -1275,7 +1249,7 @@ public sealed class SampleSmokeTests
         var sqlPort = await GetFreePortAsync();
         var configurationServiceBasePort = await GetServiceBasePortAsync("configuration:application-topology");
         var secretsServiceBasePort = await GetServiceBasePortAsync("secrets-vault:application-topology");
-        var host = await SampleProcess.StartAsync(
+        using var host = await SampleProcess.StartAsync(
             "samples/ApplicationTopology/Host/CloudShell.ApplicationTopologyHost.csproj",
             await GetFreePortAsync(),
             [
@@ -1288,6 +1262,7 @@ public sealed class SampleSmokeTests
                 ("ApplicationTopology__SecretsServiceBasePort", secretsServiceBasePort.ToString(CultureInfo.InvariantCulture))
             ]);
 
+        var sqlContainerName = host.SqlContainerName;
         try
         {
             await host.WaitForHttpOkAsync("/", StartupTimeout);
@@ -1315,7 +1290,6 @@ public sealed class SampleSmokeTests
         }
         finally
         {
-            host.Dispose();
             await DockerComposeStack.RemoveContainerIfExistsAsync(sqlContainerName);
         }
     }
@@ -4207,20 +4181,10 @@ public sealed class SampleSmokeTests
     {
         var sampleName = GetSwitchReadinessSampleName(projectPath);
 
-        if (sampleName == "CloudShell.ContainerHost")
-        {
-            await DockerComposeStack.RemoveContainerIfExistsAsync(
-                "cloudshell-container-host-sql-server");
-        }
-        else if (sampleName == "ContainerAppDeployment")
+        if (sampleName == "ContainerAppDeployment")
         {
             await DockerComposeStack.RemoveContainerIfExistsAsync(
                 "cloudshell-container-app-deployment-registry");
-        }
-        else if (sampleName == "ApplicationTopology")
-        {
-            await DockerComposeStack.RemoveContainerIfExistsAsync(
-                "cloudshell-application-topology-sql-server");
         }
         else if (sampleName == "ThirdPartyIdentity")
         {
@@ -5562,6 +5526,23 @@ public sealed class SampleSmokeTests
             }
         }
 
+        public static async Task AssertSqlDataMountAsync(string containerName, string expectedPath)
+        {
+            var result = await RunDockerAsync(
+                SampleProcess.FindRepositoryRoot(),
+                ["container", "inspect", "--format", "{{json .Mounts}}", containerName],
+                null,
+                TimeSpan.FromSeconds(10),
+                throwOnError: true);
+            using var mounts = JsonDocument.Parse(result.Output);
+            var mount = Assert.Single(mounts.RootElement.EnumerateArray(),
+                item => item.GetProperty("Destination").GetString() == "/var/opt/mssql");
+            Assert.Equal("bind", mount.GetProperty("Type").GetString());
+            Assert.Equal(expectedPath, mount.GetProperty("Source").GetString());
+            Assert.True(mount.GetProperty("RW").GetBoolean());
+            Assert.True(Directory.Exists(expectedPath));
+        }
+
         public static async Task<string?> GetContainerIdAsync(string containerName)
         {
             try
@@ -5875,6 +5856,9 @@ public sealed class SampleSmokeTests
         public string DataDirectory => cleanupDirectory ??
             throw new InvalidOperationException("This sample has no temporary data directory.");
 
+        public string SqlContainerName => Path.GetFileName(DataDirectory) + "-sql";
+        public string SqlDataPath => Path.Combine(DataDirectory, "sql-server");
+
         public static Task<SampleProcess> StartAsync(
             string projectPath,
             int port,
@@ -5905,6 +5889,18 @@ public sealed class SampleSmokeTests
 
             // Keep development databases and other sample-owned files intact.
             var dataDirectory = Directory.CreateTempSubdirectory("cloudshell-smoke-").FullName;
+            var sqlSection = Path.GetFileName(projectPath) switch
+            {
+                "CloudShell.ApplicationTopologyHost.csproj" => "ApplicationTopology__SqlServer",
+                "CloudShell.ContainerHost.csproj" => "ContainerHost__SqlServer",
+                _ => null
+            };
+            if (sqlSection is not null)
+            {
+                startInfo.Environment[$"{sqlSection}__ContainerName"] = Path.GetFileName(dataDirectory) + "-sql";
+                startInfo.Environment[$"{sqlSection}__DataPath"] = Path.Combine(dataDirectory, "sql-server");
+            }
+
             startInfo.Environment["Samples__DataDirectory"] = dataDirectory;
             startInfo.Environment["CLOUDSHELL_LOCAL_HOSTS_FILE"] = Path.Combine(dataDirectory, "cloudshell.hosts");
             startInfo.Environment["Persistence__ConnectionString"] =

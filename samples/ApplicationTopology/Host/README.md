@@ -53,6 +53,10 @@ resolvable; use the localhost URL above.
 This remains a custom host sample because it configures seeded settings and
 secrets services, the development identity authority, and SQL runtime options.
 
+The SQL smoke tests set `ApplicationTopology__SqlServer__ContainerName` and
+`ApplicationTopology__SqlServer__DataPath` to use a unique container and a
+temporary data directory. They leave the local development database intact.
+
 ## SQL Server on a remote Docker host
 
 When the sample runs in a VM and Docker uses an SSH context on the host

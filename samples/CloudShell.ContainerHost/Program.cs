@@ -15,7 +15,8 @@ var builder = CloudShellApplication.CreateBuilder(args);
 
 const string resourceGroupId = "container-host";
 const string sqlServerResourceId = "application.sql-server:sql-server";
-const string sqlServerContainerName = "cloudshell-container-host-sql-server";
+var sqlServerContainerName = builder.Configuration["ContainerHost:SqlServer:ContainerName"] ??
+    "cloudshell-container-host-sql-server";
 var sqlServerPort = builder.Configuration.GetValue<int?>("ContainerHost:SqlServer:Port") ?? 14334;
 
 builder.AddCloudShellControlPlaneApplication(
@@ -32,7 +33,8 @@ builder.AddCloudShellControlPlaneApplication(
             var volumeResource = resources
                 .AddVolume(
                     "sql-data",
-                    path: "./Data/storage/sql-server")
+                    path: builder.Configuration["ContainerHost:SqlServer:DataPath"] ??
+                        "./Data/storage/sql-server")
                 .WithDisplayName("SQL Server Data")
                 .WithResourceGroup(resourceGroup);
             var containerHost = resources

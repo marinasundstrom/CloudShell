@@ -82,7 +82,8 @@ var sqlPassword = builder.Configuration["ApplicationTopology:SqlServer:Password"
 var sqlPort = builder.Configuration.GetValue("ApplicationTopology:SqlServer:Port", 14334);
 var sqlDockerHost = builder.Configuration.GetSection("ApplicationTopology:SqlServer:ContainerHost");
 const string sqlServerResourceId = "application.sql-server:application-topology-sql-server";
-const string sqlServerContainerName = "cloudshell-application-topology-sql-server";
+var sqlServerContainerName = builder.Configuration["ApplicationTopology:SqlServer:ContainerName"] ??
+    "cloudshell-application-topology-sql-server";
 const string identityProviderId = "identity:development";
 const string apiIdentityName = "application-topology-api";
 const string resourceGroupId = "group:application-topology";
