@@ -62,6 +62,12 @@ the log-source catalog. Consumers use `ILogManager`; providers implement
 reads, live streams, or both. A single-source consumer opens a session with one
 source ID; there is no separate source-read API.
 
+When a provider supplies readable default container logs for individual producers
+on the same resource, those sources replace an unbound provider-default process
+console in the catalog. Each replica keeps its source ID, format and capabilities.
+A separately bound process console remains available. This lets All logs and
+the dashboard open the same sources without requesting a nonexistent reader.
+
 Consumers that need a common view over several sources open an `ILogSession`
 through `ILogManager.OpenLogSessionAsync(...)`. The session is an
 operation-scoped fan-in boundary owned by the Control Plane: it opens the

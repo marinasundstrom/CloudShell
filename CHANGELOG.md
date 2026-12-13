@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Restore All logs and recent dashboard logs for container apps with live replica log sources.
+
 - Stop unrelated sample smoke tests from deleting live replicated API, SignalR
   and RabbitMQ containers. Load balancer readiness checks remove only their own
   temporary hosts file.
