@@ -2864,7 +2864,7 @@ public sealed class SampleSmokeTests
             await AssertSignalRRuntimeReplicaResourcesAsync(host);
             await AssertSignalRRuntimeReplicaMonitoringSnapshotsAsync(host);
             await AssertSignalRReplicaResourceLinksAsync(host);
-            await AssertSignalRReplicaMonitoringMetricsFallbackAsync(host);
+            await AssertSignalRMetricsWorkspaceAsync(host);
             await AssertSignalRReplicaLogSourcesAsync(host);
             await StartGraphResourceIfAvailableAsync(host, frontend, "SignalR Frontend");
             await WaitForHttpSuccessAsync(
@@ -3157,7 +3157,8 @@ public sealed class SampleSmokeTests
                             replicaResourceId,
                             StringComparison.OrdinalIgnoreCase) &&
                         string.Equals(snapshot.GetProperty("status").GetString(), "Available", StringComparison.OrdinalIgnoreCase) &&
-                        snapshot.GetProperty("metrics").GetArrayLength() > 0)
+                        snapshot.GetProperty("metrics").EnumerateArray().Any(metric => metric.GetProperty("name").GetString() == "resource.cpu.usage") &&
+                        snapshot.GetProperty("metrics").EnumerateArray().Any(metric => metric.GetProperty("name").GetString() == "resource.process.count"))
                     {
                         observed.Add(replica);
                     }
@@ -3182,15 +3183,15 @@ public sealed class SampleSmokeTests
             $"{Environment.NewLine}{lastSnapshotJson}{Environment.NewLine}{lastException?.Message}");
     }
 
-    private static async Task AssertSignalRReplicaMonitoringMetricsFallbackAsync(SampleProcess host)
+    private static async Task AssertSignalRMetricsWorkspaceAsync(SampleProcess host)
     {
         const string apiResourceId = "application.container-app:signalr-api";
         var metricsHtml = await host.GetStringAsync(
             $"/resources/{Uri.EscapeDataString(apiResourceId)}/details?tab={Uri.EscapeDataString(ResourcePredefinedViewIds.Metrics.Value)}");
 
-        Assert.Contains("Current monitoring snapshot", metricsHtml);
-        Assert.Contains("resource.cpu.usage", metricsHtml);
-        Assert.Contains("resource.process.count", metricsHtml);
+        // The explorer loads data after interactive render. Each replica's metrics are checked through the API.
+        Assert.Contains("metric-workspace", metricsHtml);
+        Assert.Contains("Loading metrics", metricsHtml);
     }
 
     private static async Task AssertSignalRReplicaResourceLinksAsync(SampleProcess host)

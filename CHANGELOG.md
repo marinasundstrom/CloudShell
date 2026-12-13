@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Verify CPU and process metrics for each SignalR Docker replica through the monitoring API and check the metrics loading state during server rendering.
+
 - Wait for a replicated Docker app’s published route to pass declared HTTP startup or readiness checks, falling back to health checks, before reporting startup complete.
 
 - Prevent background replica repair from recreating containers while a workload is stopping.
