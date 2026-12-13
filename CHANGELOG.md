@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Center the full resource graph on the exact resource linked from a dashboard, and keep the system dashboard link at overview scale.
+
 - Separate arrows on dashboard relationship cards, preserve identifying name suffixes, and show a line sample for each visible relationship type.
 
 - Restore resource graph and environment map searches and selected matches on browser Back and Forward.

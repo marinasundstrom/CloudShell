@@ -39,7 +39,7 @@ else if (Context.Error is null)
 }
 <div class="relationship-footer">
     <FluentAnchor Appearance="Appearance.Stealth" IconStart="@(new Icons.Regular.Size16.Branch())"
-                  Href="@ResourceManagerRoutes.ResourceGraph" aria-label="@L["Open full graph"].Value" Title="@L["Open full graph"].Value"><span class="graph-link-label">@L["Open full graph"]</span></FluentAnchor>
+                  Href="@OperationsNavigation.ResourceGraph(Context.ResourceId)" aria-label="@L["Open full graph"].Value" Title="@L["Open full graph"].Value"><span class="graph-link-label">@L["Open full graph"]</span></FluentAnchor>
     @if (Total > PageSize)
     {
         <ResourcePager Start="Start" PageSize="PageSize" Count="Total" OnMove="Move"

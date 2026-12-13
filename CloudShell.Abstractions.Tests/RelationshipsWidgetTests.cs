@@ -15,6 +15,17 @@ namespace CloudShell.Abstractions.Tests;
 
 public sealed class RelationshipsWidgetTests
 {
+    [Theory]
+    [InlineData(null, "/resources/graph")]
+    [InlineData("app:team/orders + Europe", "/resources/graph?resourceId=app%3Ateam%2Forders%20%2B%20Europe")]
+    public async Task GraphLinkRetainsDashboardScope(string? id, string expected)
+    {
+        var app = Create(id ?? "app") with { DependsOn = ["store"] };
+        var context = new OperationsWorkspaceContext([app, Create("store")], id is null ? null : app,
+            id, false, null, null, resource => resource.Name);
+        Assert.Contains($"href=\"{expected}\"", await RenderAsync(context));
+    }
+
     [Fact]
     public async Task SelectedResourceIsHighlightedAndBothDependenciesAreInTheOtherColumn()
     {

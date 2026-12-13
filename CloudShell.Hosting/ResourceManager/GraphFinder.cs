@@ -28,6 +28,18 @@ public sealed class GraphFinder
         return Restore(new(empty ? string.Empty : Search, previousId));
     }
 
+    // A linked resource stays pinned by ID across refreshes. The next edit uses
+    // normal text search, even if the linked resource is no longer visible.
+    internal bool RefreshTarget(Func<string, IReadOnlyList<IGraphNode>> search, IGraphNode? target, string requestedId)
+    {
+        var changed = Match?.Id != target?.Id;
+        find = search;
+        Search = target?.Label ?? requestedId;
+        matches = target is null ? [] : [target];
+        MatchIndex = 0;
+        return changed;
+    }
+
     public bool Restore(GraphSearchBookmark bookmark)
     {
         var previousId = bookmark.MatchId;

@@ -61,6 +61,11 @@ public static class OperationsNavigation
     public static string Dashboard(string? resourceId) => string.IsNullOrWhiteSpace(resourceId)
         ? "/resources?operation=dashboard" : $"/resources/{Uri.EscapeDataString(resourceId)}";
 
+    /// <summary>Opens the resource graph centered on the dashboard resource, or the full overview for system scope.</summary>
+    public static string ResourceGraph(string? resourceId) => string.IsNullOrWhiteSpace(resourceId)
+        ? ResourceManagerRoutes.ResourceGraph
+        : Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(ResourceManagerRoutes.ResourceGraph, "resourceId", resourceId);
+
     /// <summary>Links a widget to a contributed pane in the same resource or system scope.</summary>
     public static string CustomPane(string? resourceId, CoreShellSectionId section) =>
         Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(Dashboard(resourceId), "pane", section.Value);

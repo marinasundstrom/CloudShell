@@ -398,6 +398,10 @@ public sealed record ResourceDependencyGraphModel(
 {
     public static ResourceDependencyGraphModel Empty { get; } = new([], [], 0, 0, 0);
 
+    internal ResourceDependencyGraphNode? FindResourceById(string id) =>
+        Nodes.FirstOrDefault(node => node.NodeKind == ResourceDependencyGraphNodeKinds.Resource &&
+            string.Equals(node.ResourceId, id, StringComparison.OrdinalIgnoreCase));
+
     public ResourceDependencyGraphNode[] FindResources(string query)
     {
         var term = query.Trim();

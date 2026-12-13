@@ -384,12 +384,18 @@ matches an explicit unknown state. A fresh count link clears other filters so
 the results match the count. Returning to the same state with browser Back keeps
 in-memory refinements. Only the lifecycle scope is included in the URL.
 
-The resource graph and environment map restore the search and center the same
+Use `OperationsNavigation.ResourceGraph(resourceId)` for a dashboard link to
+the graph. System scope opens the overview. A resource link carries only the
+encoded `resourceId` query parameter and centers that exact visible resource.
+If it disappears, the graph shows no match until it returns or the user edits
+the search. Editing or resetting removes the resource scope from the URL.
+
+The resource graph and environment map restore free-text searches and center the same
 match on browser Back or Forward. They resolve the node ID against current
 results and fall back to the first match if the original node has disappeared.
-The last 20 searches on distinct history entries stay in page memory. Search
-text and node IDs stay out of URLs and browser history state. Reset clears the
-current entry, and opening a fresh page starts with an empty search.
+The last 20 searches on distinct history entries stay in page memory. Free-text
+queries stay out of URLs and browser history state. Reset clears the current
+entry, and opening a fresh overview starts with an empty search.
 
 Attention icons remain
 separate from lifecycle dots and visible alongside resource names. Active failures

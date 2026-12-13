@@ -16,6 +16,26 @@ public sealed class ResourceDependencyGraphProjectionTests
     }
 
     [Fact]
+    public void LinkedResourceUsesExactIdentityUntilTheUserEditsTheSearch()
+    {
+        var first = CreateResource("app:first", "first", ResourceClass.Executable) with { DisplayName = "API" };
+        var other = CreateResource("app:first-copy", "other", ResourceClass.Executable) with { DisplayName = "API" };
+        var graph = ResourceDependencyGraphProjection.Create([other, first], CreateOptions());
+        var finder = new GraphFinder();
+        Assert.True(finder.RefreshTarget(graph.FindResources, graph.FindResourceById("APP:FIRST"), first.Id));
+        Assert.Equal(first.Id, finder.Match!.Id);
+        Assert.Equal("API", finder.Search);
+        Assert.Equal(1, finder.Count);
+        Assert.False(finder.RefreshTarget(graph.FindResources, graph.FindResourceById(first.Id), first.Id));
+
+        var reduced = ResourceDependencyGraphProjection.Create([other], CreateOptions());
+        Assert.True(finder.RefreshTarget(reduced.FindResources, reduced.FindResourceById(first.Id), first.Id));
+        Assert.Null(finder.Match);
+        finder.SetSearch("API");
+        Assert.Equal(other.Id, finder.Match!.Id);
+    }
+
+    [Fact]
     public void FinderPrioritizesExactLabelsAndSearchesVisibleResources()
     {
         var api = CreateResource("app:orders", "orders", ResourceClass.Executable) with { DisplayName = "API" };

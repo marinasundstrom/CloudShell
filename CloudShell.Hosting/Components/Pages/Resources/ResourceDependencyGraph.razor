@@ -42,7 +42,7 @@
     }
     @if (HasLoaded)
     {
-        <GraphToolbar Finder="Finder" FocusMatch="FocusMatchAsync" ShowSearch="@(Graph.ResourceCount > 0)"
+        <GraphToolbar Finder="Finder" FocusMatch="OnSearchChangedAsync" ShowSearch="@(Graph.ResourceCount > 0)"
                       SummaryLabel="@L["Resource graph"].Value" SearchLabel="@L["Find resource"].Value"
                       EmptyLabel="@L["No matching resources"].Value">
             <Stats>
@@ -82,12 +82,30 @@
     @* Keep D3's canvas and event targets mounted while hidden. *@
     <div class="resource-graph-shell" hidden="@(Graph.Nodes.Count == 0)">
         <svg class="resource-dependency-graph-canvas" role="img" aria-label="@L["Resource dependency graph"]"></svg>
-        <GraphControls SelectorPrefix="resource-graph" Reset="@(() => Finder.SetSearch(string.Empty))" />
+        <GraphControls SelectorPrefix="resource-graph" Reset="ResetSearch" />
     </div>
 </section>
 </div>
 
 @code {
+    [SupplyParameterFromQuery(Name = "resourceId")] private string? ResourceId { get; set; }
+    private string? TargetId;
+    private bool RevealTarget;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var requested = string.IsNullOrWhiteSpace(ResourceId) ? null : ResourceId;
+        if (TargetId == requested) return;
+        TargetId = requested;
+        RevealTarget = requested is not null;
+        Finder.SetSearch(string.Empty);
+        if (Module is not null)
+        {
+            await RefreshAsync();
+            if (requested is null) await FocusMatchAsync();
+        }
+    }
+
     private IJSObjectReference? Module { get; set; }
 
     private DotNetObjectReference<ResourceDependencyGraph>? DotNetReference { get; set; }
@@ -124,6 +142,7 @@
             "initializeResourceDependencyGraph",
             ".resource-dependency-graph-canvas",
             DotNetReference);
+        if (TargetId is not null) PendingSearch = null;
         IncludeImplicitResources = PendingSearch?.IncludeImplicitResources ?? false;
         await RefreshAsync();
         if (!IsDisposed) StateHasChanged();
@@ -155,6 +174,13 @@
             var displaySelection = await DisplaySettings.GetAsync();
             var allResources = await ResourceManager.ListResourcesAsync();
             if (IsDisposed) return;
+            if (RevealTarget)
+            {
+                IncludeImplicitResources = allResources.Any(resource =>
+                    string.Equals(resource.Id, TargetId, StringComparison.OrdinalIgnoreCase) &&
+                    displaySelection.ShowsResource(resource) && ResourceGraphVisibility.IsImplicitDefaultResource(resource));
+                RevealTarget = false;
+            }
             var resources = allResources
                 .Where(displaySelection.ShowsResource)
                 .Where(resource => IncludeImplicitResources || !ResourceGraphVisibility.IsImplicitDefaultResource(resource))
@@ -190,6 +216,25 @@
     private readonly GraphFinder Finder = new();
     private GraphSearchBookmark? PendingSearch;
 
+    private void ClearTarget()
+    {
+        if (TargetId is null) return;
+        TargetId = null;
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("resourceId", (string?)null), replace: true);
+    }
+
+    private void ResetSearch()
+    {
+        Finder.SetSearch(string.Empty);
+        ClearTarget();
+    }
+
+    private Task OnSearchChangedAsync()
+    {
+        ClearTarget();
+        return FocusMatchAsync();
+    }
+
     private async Task FocusMatchAsync()
     {
         if (!IsDisposed && Module is not null)
@@ -201,7 +246,9 @@
     {
         if (!IsDisposed && Module is not null)
         {
-            var changed = Finder.Refresh(Graph.FindResources, Graph.ResourceCount == 0);
+            var changed = TargetId is null
+                ? Finder.Refresh(Graph.FindResources, Graph.ResourceCount == 0)
+                : Finder.RefreshTarget(Graph.FindResources, Graph.FindResourceById(TargetId), TargetId);
             if (HasLoaded && PendingSearch is not null)
             {
                 Finder.Restore(PendingSearch);
