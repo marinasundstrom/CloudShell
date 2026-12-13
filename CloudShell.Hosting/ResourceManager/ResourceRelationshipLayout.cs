@@ -36,6 +36,31 @@ internal static class ResourceRelationshipLayout
         return positions;
     }
 
+    // Give each edge a separate port, ordered by the opposite card. Stable edge
+    // order keeps parallel relationships in the same order at both ends.
+    internal static Route[] ConnectAll(IReadOnlyDictionary<string, Position> positions,
+        IReadOnlyList<(string From, string To, string Kind)> edges)
+    {
+        var routes = edges.Select(edge => Connect(positions[edge.From], positions[edge.To])).ToArray();
+        var ends = edges.SelectMany((edge, index) => new[]
+        {
+            (Id: edge.From, Other: edge.To, Index: index, Start: true),
+            (Id: edge.To, Other: edge.From, Index: index, Start: false)
+        });
+        foreach (var group in ends.GroupBy(end => end.Id, StringComparer.OrdinalIgnoreCase))
+        {
+            var ordered = group.OrderBy(end => positions[end.Other].Y).ToArray();
+            for (var i = 0; i < ordered.Length; i++)
+            {
+                var end = ordered[i];
+                var y = positions[end.Id].Y + NodeHeight * (i + 1) / (ordered.Length + 1);
+                var route = routes[end.Index];
+                routes[end.Index] = end.Start ? route with { Y1 = y } : route with { Y2 = y };
+            }
+        }
+        return routes;
+    }
+
     internal static Route Connect(Position from, Position to) => new(
         from.X + (from.Column == 0 ? NodeWidth : 0), from.Y + NodeHeight / 2,
         Padding + NodeWidth + (ColumnStride - NodeWidth) / 2,

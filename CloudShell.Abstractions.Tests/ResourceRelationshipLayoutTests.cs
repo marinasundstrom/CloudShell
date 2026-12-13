@@ -14,6 +14,19 @@ public sealed class ResourceRelationshipLayoutTests
         AssertEdgeAvoidsCards(positions, "tunnel", "second");
     }
 
+    [Fact]
+    public void ParallelAndIncomingConnectionsHaveSeparateOrderedArrowheads()
+    {
+        var positions = ResourceRelationshipLayout.Arrange(["app", "first", "second"], "app");
+        var routes = ResourceRelationshipLayout.ConnectAll(positions,
+            [("second", "app", "Dependency"), ("APP", "first", "Owner"), ("first", "app", "Parent")]);
+
+        Assert.True(routes[1].Y1 < routes[2].Y2);
+        Assert.True(routes[2].Y2 < routes[0].Y2);
+        Assert.True(routes[1].Y2 < routes[2].Y1);
+        Assert.Equal(positions["second"].Y + ResourceRelationshipLayout.NodeHeight / 2, routes[0].Y1);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("resource-7")]

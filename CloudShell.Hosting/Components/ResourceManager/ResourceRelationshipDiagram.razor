@@ -4,6 +4,7 @@
     var byId = Resources.DistinctBy(resource => resource.Id, StringComparer.OrdinalIgnoreCase).ToDictionary(resource => resource.Id, StringComparer.OrdinalIgnoreCase);
     var positions = ResourceRelationshipLayout.Arrange(byId.Keys, SelectedResourceId);
     var edges = ResourceRelationshipPreview.Connections(byId, SelectedResourceId).Distinct().ToArray();
+    var routes = ResourceRelationshipLayout.ConnectAll(positions, edges);
     // Describe incoming edges from the selected resource's perspective in the stack.
     var rows = edges.Select(edge => string.Equals(edge.To, SelectedResourceId, StringComparison.OrdinalIgnoreCase)
         ? (From: edge.To, To: edge.From, Kind: edge.Kind switch
@@ -21,7 +22,14 @@
 <div class="resource-relationship-diagram" tabindex="0" role="region" aria-label="@L["Scrollable resource relationships"]">
     @if (edges.Length > 0)
     {
-        <div class="relationship-legend">@L["Solid: dependency · dashed: parent · dotted: owner"]</div>
+        <div class="relationship-legend">
+            @foreach (var kind in edges.Select(edge => edge.Kind).Distinct())
+            {
+                <span><svg width="28" height="8" aria-hidden="true">
+                    <path d="M 0 4 H 28" class="relationship-link @kind.ToLowerInvariant()" stroke="currentColor" stroke-width="2" />
+                </svg>@L[kind]</span>
+            }
+        </div>
     }
     <svg width="@width" height="@height" viewBox="@($"0 0 {width} {height}")" role="group" aria-label="@L["Resource relationships"]">
         <defs>
@@ -29,12 +37,10 @@
                 <path d="M 0 0 L 10 5 L 0 10 z" class="resource-graph-arrow" />
             </marker>
         </defs>
-        @foreach (var edge in edges)
+        @for (var index = 0; index < edges.Length; index++)
         {
-            var from = positions[edge.From];
-            var to = positions[edge.To];
-            var path = ResourceRelationshipLayout.Connect(from, to).Path;
-            <path d="@path"
+            var edge = edges[index];
+            <path d="@routes[index].Path"
                   class="resource-graph-link relationship-link @edge.Kind.ToLowerInvariant()" style="marker-end:url(#@ArrowId)">
                 <title>@L[edge.Kind]: @GetLabel(byId[edge.From]) → @GetLabel(byId[edge.To])</title>
             </path>
@@ -43,20 +49,23 @@
         {
             var position = positions[resource.Id];
             var progress = GetProgressLabel?.Invoke(resource);
+            var label = GetLabel(resource);
+            var status = string.IsNullOrWhiteSpace(progress) ? resource.State?.ToString() : progress;
             <g class="resource-graph-node @(string.Equals(resource.Id, SelectedResourceId, StringComparison.OrdinalIgnoreCase) ? "selected" : null)">
-                <title>@GetLabel(resource) · @ResourceTypeDisplay.GetName(resource, Catalog)</title>
+                <title>@label · @ResourceTypeDisplay.GetName(resource, Catalog)</title>
                 <rect class="resource-graph-node-card" x="@position.X" y="@position.Y"
                       width="@ResourceRelationshipLayout.NodeWidth" height="@ResourceRelationshipLayout.NodeHeight" rx="10" />
                 <foreignObject x="@position.X" y="@position.Y" width="@ResourceRelationshipLayout.NodeWidth" height="@ResourceRelationshipLayout.NodeHeight">
                     <div xmlns="http://www.w3.org/1999/xhtml" class="relationship-node-content">
-                        <FluentAnchor Href="@OperationsNavigation.Dashboard(resource.Id)" Appearance="Appearance.Stealth" Title="@GetLabel(resource)">
+                        <FluentAnchor Href="@OperationsNavigation.Dashboard(resource.Id)" Appearance="Appearance.Stealth" Title="@label"
+                                      aria-label="@(status is null ? label : $"{label} · {status}")">
                             <span class="relationship-node-body">
                                 <ResourceKindIcon Resource="resource" />
                                 <span class="relationship-node-label">
-                                    <span class="relationship-name">@GetLabel(resource)</span>
-                                    @if (resource.State is not null || !string.IsNullOrWhiteSpace(progress))
+                                    <span class="relationship-name">@GraphNodeCard.CompactLabel(label, 36)</span>
+                                    @if (status is not null)
                                     {
-                                        <span class="relationship-node-state"><ResourceStateIndicator State="resource.State" ProgressLabel="@progress" />@(progress ?? resource.State?.ToString())</span>
+                                        <span class="relationship-node-state"><ResourceStateIndicator State="resource.State" ProgressLabel="@progress" />@status</span>
                                     }
                                 </span>
                             </span>

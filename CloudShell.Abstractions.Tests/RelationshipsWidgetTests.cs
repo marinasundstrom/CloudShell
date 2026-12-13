@@ -49,6 +49,26 @@ public sealed class RelationshipsWidgetTests
         }
     }
 
+    [Fact]
+    public async Task DiagramDistinguishesSimilarNamesAndExplainsOnlyVisibleConnections()
+    {
+        var app = Create("app") with { DependsOn = ["first", "second"] };
+        const string prefix = "InternationalFulfillmentWarehouseReservationServiceEuropeWest-";
+        var first = Create("first") with { Name = prefix + "01" };
+        var second = Create("second") with { Name = prefix + "02" };
+        var context = new OperationsWorkspaceContext([app, first, second], app,
+            app.Id, false, null, null, resource => resource.Name);
+        var html = System.Net.WebUtility.HtmlDecode(await RenderAsync(context, diagramOnly: true));
+        var legend = html.Split("class=\"relationship-legend\"")[1].Split("</div>")[0];
+        Assert.Contains("Dependency", legend);
+        Assert.DoesNotContain("Parent", legend);
+        Assert.DoesNotContain("Owner", legend);
+        Assert.Contains("West-01</span>", html);
+        Assert.Contains("West-02</span>", html);
+        Assert.Contains($"aria-label=\"{first.Name}", html);
+        Assert.Contains($"aria-label=\"{second.Name}", html);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

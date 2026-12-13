@@ -37,7 +37,8 @@
 .resource-relationship-diagram:focus-visible { outline: 2px solid var(--accent-fill-rest); outline-offset: 2px; }
 
 .relationship-legend, .relationship-kind { color: var(--cloudshell-text-muted); font-size: .75rem; }
-.relationship-legend { position: sticky; top: 0; z-index: 1; background: var(--cloudshell-panel-background); text-align: center; }
+.relationship-legend { position: sticky; top: 0; z-index: 1; background: var(--cloudshell-panel-background); display: flex; justify-content: center; gap: 1rem; }
+.relationship-legend span { display: inline-flex; align-items: center; gap: .375rem; }
 .relationship-stack { display: none; }
 
 /* Two fixed-size nodes, their connector and outer padding occupy 540px. */

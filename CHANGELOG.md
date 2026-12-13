@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Separate arrows on dashboard relationship cards, preserve identifying name suffixes, and show a line sample for each visible relationship type.
+
 - Restore resource graph and environment map searches and selected matches on browser Back and Forward.
 
 - Fit resource graph and environment map labels to their cards while keeping identifying suffixes, and omit lifecycle dots for unreported states and inferred host networks.
