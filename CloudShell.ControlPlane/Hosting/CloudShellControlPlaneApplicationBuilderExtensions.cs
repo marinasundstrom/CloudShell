@@ -162,6 +162,7 @@ public static class CloudShellControlPlaneApplicationBuilderExtensions
         builder.Services.TryAddSingleton<
             IResourceReplicaGroupReconciliationStore,
             InMemoryResourceReplicaGroupReconciliationStore>();
+        builder.Services.TryAddSingleton<ResourceReplicaRepairCoordination>();
         builder.Services.AddScoped<ResourceReplicaGroupReconciliationService>();
         builder.Services.AddScoped<ResourceDeploymentService>();
         builder.Services.AddScoped<IResourceOrchestratorDeploymentCoordinator>(

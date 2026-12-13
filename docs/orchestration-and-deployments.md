@@ -189,6 +189,11 @@ groups.
 Replica groups are runtime artifacts. The stable user-facing resource remains
 the container app or other workload resource that requested them.
 
+Stop and background replica repair share a per-resource gate within the Control
+Plane host. Stop waits for any ongoing repair, then suppresses new observations
+and replacements until teardown and slot cleanup finish. The poller checks
+lifecycle state under the same gate so it cannot act on a pre-stop snapshot.
+
 ## Resource Manager Responsibilities
 
 Resource Manager owns the deployment coordination concerns:

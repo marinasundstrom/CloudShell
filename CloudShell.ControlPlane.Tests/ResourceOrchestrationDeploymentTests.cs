@@ -1236,6 +1236,31 @@ public sealed class ResourceOrchestrationDeploymentTests
     }
 
     [Fact]
+    public async Task StopSuppressesReplicaRepairAcrossCommandAndPollingScopes()
+    {
+        var resource = CreateResource();
+        var provider = new RecordingServiceProcedureProvider(resource);
+        var coordination = new ResourceReplicaRepairCoordination();
+        var (command, store) = CreateReplicaGroupReconciliation(resource, provider, coordination: coordination);
+        var (poller, _) = CreateReplicaGroupReconciliation(resource, provider,
+            reconciliationStore: store, coordination: coordination);
+
+        poller.ObserveUnhealthyReplicaSlot(resource, 1);
+        using (await command.SuppressReplicaSlotRepairAsync(resource.Id))
+        {
+            poller.ObserveUnhealthyReplicaSlot(resource, 2);
+            Assert.Null(store.GetRuntimeState(resource.Id, 2));
+            await poller.ProcessPendingAsync();
+            Assert.Equal(0, store.GetRuntimeState(resource.Id, 1)!.AttemptCount);
+            command.ClearReplicaSlotStates(resource.Id);
+        }
+
+        Assert.Empty(store.ListRuntimeStates(resource.Id));
+        poller.ObserveUnhealthyReplicaSlot(resource, 2);
+        Assert.NotNull(store.GetRuntimeState(resource.Id, 2));
+    }
+
+    [Fact]
     public async Task ReplicaGroupReconciliationService_TracksSuccessfulSlotRepairState()
     {
         var resource = CreateResource();
@@ -1546,7 +1571,8 @@ public sealed class ResourceOrchestrationDeploymentTests
             RecordingServiceProcedureProvider provider,
             IResourceEventSink? resourceEvents = null,
             IResourceOrchestratorDeploymentStore? deploymentStore = null,
-            InMemoryResourceReplicaGroupReconciliationStore? reconciliationStore = null)
+            InMemoryResourceReplicaGroupReconciliationStore? reconciliationStore = null,
+            ResourceReplicaRepairCoordination? coordination = null)
     {
         var resourceManager = new TestResourceManagerStore([resource], provider);
         var registrations = new TestResourceRegistrationStore(
@@ -1569,7 +1595,8 @@ public sealed class ResourceOrchestrationDeploymentTests
                 resourceManager,
                 store,
                 deploymentStore,
-                resourceEvents),
+                resourceEvents,
+                coordination: coordination),
             store);
     }
 
