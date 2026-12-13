@@ -272,7 +272,7 @@ else if (ShowHeading)
                         }
                     </div>
                 }
-                else
+                else if (points.Count > 0 || monitoringSummaries.Count == 0)
                 {
                     @if (points.Count == 0)
                     {

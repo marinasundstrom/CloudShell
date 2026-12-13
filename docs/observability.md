@@ -243,6 +243,10 @@ The producer IDs stay intact. Explicit scope selections and trace detail queries
 keep their original filters. The fallback uses the current inventory, so it
 does not recover telemetry from producers that have already disappeared.
 
+When no retained points are available, Metrics can show a current monitoring
+snapshot from the resource and its replicas. A populated snapshot replaces the
+empty stream message. These live values do not create historical metric points.
+
 The Traces explorer renders a shared loading indicator before its initial query.
 A failed refresh retains the last successful spans and selected span, with a local
 retry warning that identifies the displayed results as potentially stale. Changing
