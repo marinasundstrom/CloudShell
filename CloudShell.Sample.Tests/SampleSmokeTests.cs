@@ -1322,6 +1322,25 @@ public sealed class SampleSmokeTests
 
 
     [Fact]
+    public async Task SettingsAndSecretsSample_UnconfiguredVaultDoesNotReadApplicationConfiguration()
+    {
+        using var api = await SampleProcess.StartAsync(
+            "samples/CloudShell.ExampleWebApi/CloudShell.ExampleWebApi.csproj",
+            await GetFreePortAsync(),
+            [
+                ("CLOUDSHELL_SECRETS_VAULT_NAME", "unconfigured-test-vault"),
+                ("SampleOnlySetting", "configuration-marker")
+            ]);
+        await api.WaitForHttpOkAsync("/health", StartupTimeout);
+
+        using var client = new HttpClient { BaseAddress = api.BaseAddress };
+        using var response = await client.GetAsync("/secrets/SampleOnlySetting");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("configuration-marker", body);
+    }
+
+    [Fact]
     public async Task SettingsAndSecretsSample_RunsServicesAndApiWithoutOldProviderRecords()
     {
         var configurationEndpoint = $"http://127.0.0.1:{await GetFreePortAsync()}";
@@ -1393,15 +1412,21 @@ public sealed class SampleSmokeTests
                 setting.GetProperty("name").GetString() == "Sample:Message" &&
                 setting.GetProperty("value").GetString() == "Hello from a configuration setting");
 
-        var secretJson = await host.GetAbsoluteStringAsync(
-            $"{apiEndpoint.TrimEnd('/')}/secrets/sample-api-key");
-        using var secretDocument = JsonDocument.Parse(secretJson);
-        Assert.Equal(
-            "connected",
-            secretDocument.RootElement.GetProperty("status").GetString());
-        Assert.Equal(
-            "local-development-api-key",
-            secretDocument.RootElement.GetProperty("value").GetString());
+        using var apiClient = new HttpClient();
+        foreach (var route in new[] { "secrets", "service-discovery/secrets-vault" })
+        {
+            var secretJson = await host.GetAbsoluteStringAsync($"{apiEndpoint}/{route}/sample-api-key");
+            using var secretDocument = JsonDocument.Parse(secretJson);
+            var result = secretDocument.RootElement;
+            Assert.Equal("connected", result.GetProperty("status").GetString());
+            Assert.Equal("sample-api-key", result.GetProperty("name").GetString());
+            Assert.True(result.GetProperty("hasValue").GetBoolean());
+            Assert.False(result.TryGetProperty("value", out _));
+            Assert.False(secretJson.Contains("local-development-api-key", StringComparison.Ordinal));
+
+            using var missing = await apiClient.GetAsync($"{apiEndpoint}/{route}/missing-key");
+            Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+        }
     }
 
     [Fact]

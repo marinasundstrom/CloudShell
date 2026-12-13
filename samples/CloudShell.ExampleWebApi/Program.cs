@@ -176,100 +176,50 @@ app.MapGet("/service-discovery/secrets-vault/{name}", async (
             statusCode: StatusCodes.Status503ServiceUnavailable);
     }
 
-    var logicalEndpoint =
-        $"https+http://secrets.vault-sample-app/api/secrets/vaults/{Uri.EscapeDataString(vaultId)}/secrets/{Uri.EscapeDataString(name)}";
-    var token = await credential.GetTokenAsync(
-        new CloudShellResourceTokenRequest([SecretsVaultClient.DefaultScope]),
-        cancellationToken);
-    using var request = new HttpRequestMessage(HttpMethod.Get, logicalEndpoint);
-    request.Headers.Authorization = new("Bearer", token.Token);
-
-    var httpClient = httpClientFactory.CreateClient();
-    using var response = await httpClient.SendAsync(request, cancellationToken);
-    response.EnsureSuccessStatusCode();
-    var secret = await response.Content.ReadFromJsonAsync<SecretValue>(
-        cancellationToken: cancellationToken);
-
-    return secret is null
-        ? Results.NotFound(new
-        {
-            status = "notFound",
-            source = logicalEndpoint,
-            name
-        })
-        : Results.Ok(new
-        {
-            status = "connected",
-            source = logicalEndpoint,
-            secret.Name,
-            secret.Value,
-            secret.Version
-        });
+    var endpoint = new Uri(
+        $"https+http://secrets.vault-sample-app/api/secrets/vaults/{Uri.EscapeDataString(vaultId)}/secrets");
+    using var httpClient = httpClientFactory.CreateClient();
+    return await ReadSecretStatusAsync(name, () => new SecretsVaultClient(endpoint, credential, httpClient), cancellationToken);
 });
 
-app.MapGet("/secrets/{name}", async (
+app.MapGet("/secrets/{name}", (
     string name,
     CloudShellServiceClients clients,
-    IConfiguration configuration,
     CancellationToken cancellationToken) =>
+    ReadSecretStatusAsync(name, clients.CreateSecretsVaultClient, cancellationToken));
+
+static async Task<IResult> ReadSecretStatusAsync(
+    string name,
+    Func<SecretsVaultClient> createClient,
+    CancellationToken cancellationToken)
 {
     try
     {
-        var client = clients.CreateSecretsVaultClient();
+        var client = createClient();
         var secret = await client.GetSecretAsync(name, cancellationToken: cancellationToken);
+        var source = client.SecretsEndpoint.ToString();
         return secret is null
-            ? Results.NotFound(new
-            {
-                status = "notFound",
-                source = client.SecretsEndpoint.ToString(),
-                name
-            })
+            ? Results.NotFound(new { status = "notFound", source, name })
             : Results.Ok(new
             {
                 status = "connected",
-                source = client.SecretsEndpoint.ToString(),
+                source,
                 secret.Name,
-                secret.Value,
-                secret.Version
+                secret.Version,
+                hasValue = !string.IsNullOrEmpty(secret.Value)
             });
     }
     catch (Exception exception) when (
         exception is CloudShellCredentialUnavailableException or
             CloudShellAuthenticationException or
             HttpRequestException or
+            System.Text.Json.JsonException or
             TaskCanceledException)
     {
-        if (!string.Equals(
-                configuration["CloudShell:SecretsVault:Status"],
-                "connected",
-                StringComparison.OrdinalIgnoreCase) &&
-            configuration is IConfigurationRoot root)
-        {
-            root.Reload();
-        }
-
-        var value = configuration[name];
-        if (!string.IsNullOrEmpty(value))
-        {
-            return Results.Ok(new
-            {
-                status = "connected",
-                source = configuration["CloudShell:SecretsVault:Source"],
-                name,
-                value,
-                version = (string?)null
-            });
-        }
-
-        return Results.Ok(new
-        {
-            status = configuration["CloudShell:SecretsVault:Status"] ?? "unavailable",
-            detail = exception.Message,
-            source = configuration["CloudShell:SecretsVault:Source"],
-            name
-        });
+        return Results.Problem("The Secrets Vault is unavailable.",
+            statusCode: StatusCodes.Status503ServiceUnavailable);
     }
-});
+}
 
 app.MapGet("/echo/{message}", (string message) => Results.Ok(new
 {

@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Return read status and metadata from the example API vault routes. Verify direct and service-discovery reads, missing keys and unavailable vaults without exposing secret values or falling back to arbitrary application settings.
+
 - Restore Resource Host sign-in and permission smoke coverage after the login color scheme selector rename.
 
 - Suppress the empty metrics prompt when the Metrics explorer displays live monitoring snapshots from a resource or its replicas.

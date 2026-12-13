@@ -101,5 +101,10 @@ Then start the Web API resource and open `/configuration`. If the API was alread
 running before identity provisioning, `/configuration` retries configuration
 loading on the next request.
 
-After the Web API is running, `/secrets/sample-api-key` reads the secret value
-from the protected Secrets Vault service with the Web API resource identity.
+After the Web API starts, use `/secrets/sample-api-key` for direct access or
+`/service-discovery/secrets-vault/sample-api-key` for service discovery.
+Both routes use the Web API resource identity to read the protected vault.
+They return the name, version, source, connection status and a `hasValue`
+flag. The secret stays in the API process. A missing secret returns HTTP 404.
+A failed vault connection returns HTTP 503 without falling back to application
+configuration.
