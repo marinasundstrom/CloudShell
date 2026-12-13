@@ -4,7 +4,9 @@ public enum SqlServerRuntimeStatus
 {
     Unknown,
     Stopped,
-    Running
+    Running,
+    Starting,
+    Stopping
 }
 
 public interface ISqlServerRuntimeHandler

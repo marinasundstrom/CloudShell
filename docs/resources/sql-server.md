@@ -243,6 +243,13 @@ explicit mappings should be retained while their containers exist. Unmapped
 resources are not automatically opted into the Docker runtime. See
 [Naming conventions](../naming-conventions.md#backing-containers).
 
+The local Docker handler reports `Starting` during startup and restart,
+including any configured readiness wait, and `Stopping` during removal on
+stop. Resource Manager exposes these states while the operation is in flight.
+A concurrent lifecycle command for the same server is rejected. Successful
+operations report `Running` or `Stopped`. A failed operation leaves the
+runtime state `Unknown` because Docker may already have changed the container.
+
 Detached/persistent production-like SQL Server management should eventually be
 modeled through the same top-level resource shape, but with provider-backed
 storage, clearer recovery behavior, and explicit persistence policy.

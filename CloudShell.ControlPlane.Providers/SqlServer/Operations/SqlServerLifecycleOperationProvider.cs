@@ -171,6 +171,7 @@ public sealed class SqlServerLifecycleOperation(
     private bool CanExecuteForStatus(SqlServerRuntimeStatus status) =>
         status switch
         {
+            SqlServerRuntimeStatus.Starting or SqlServerRuntimeStatus.Stopping => false,
             SqlServerRuntimeStatus.Running =>
                 OperationId == SqlServerResourceTypeProvider.Operations.Stop ||
                 OperationId == SqlServerResourceTypeProvider.Operations.Restart,

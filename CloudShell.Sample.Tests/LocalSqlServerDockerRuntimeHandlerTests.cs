@@ -124,6 +124,40 @@ public sealed class LocalSqlServerDockerRuntimeHandlerTests
         Assert.True(Directory.Exists(expectedVolumePath));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Readiness_ProjectsStartingAndRejectsConcurrentCommands(bool succeeds)
+    {
+        using var fixture = new SqlServerRuntimeFixture("application.sql-server:orders", "orders", 15433);
+        var runner = new RecordingSqlServerDockerCommandRunner();
+        runner.Enqueue(new(0, "running", string.Empty));
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var handler = fixture.CreateHandler(runner, "orders", waitUntilReady: true,
+            readinessProbe: new RecordingSqlServerReadinessProbe(ready.Task));
+        var state = new SqlServerResourceManagerStateProvider(handler);
+        var resource = await fixture.ResolveSqlServerAsync();
+
+        var start = handler.ExecuteLifecycleAsync(resource, SqlServerResourceTypeProvider.Operations.Start);
+        Assert.Equal(CloudShell.Abstractions.ResourceManager.ResourceState.Starting, state.GetState(resource));
+        var overlap = await handler.ExecuteLifecycleAsync(resource, SqlServerResourceTypeProvider.Operations.Restart);
+        Assert.Equal("application.sqlServer.lifecycleInProgress", Assert.Single(overlap).Code);
+        Assert.Single(runner.Commands);
+
+        if (succeeds)
+        {
+            ready.SetResult();
+            Assert.Empty(await start);
+            Assert.Equal(CloudShell.Abstractions.ResourceManager.ResourceState.Running, state.GetState(resource));
+        }
+        else
+        {
+            ready.SetException(new TimeoutException());
+            Assert.Single(await start);
+            Assert.Equal(CloudShell.Abstractions.ResourceManager.ResourceState.Unknown, state.GetState(resource));
+        }
+    }
+
     [Fact]
     public async Task ExecuteStart_WaitsUntilReadyWhenConfigured()
     {
@@ -463,7 +497,7 @@ public sealed class LocalSqlServerDockerRuntimeHandlerTests
         public string JoinedArguments => string.Join(' ', Arguments);
     }
 
-    private sealed class RecordingSqlServerReadinessProbe : ILocalSqlServerReadinessProbe
+    private sealed class RecordingSqlServerReadinessProbe(Task? readiness = null) : ILocalSqlServerReadinessProbe
     {
         public List<string> ResourceIds { get; } = [];
 
@@ -472,7 +506,7 @@ public sealed class LocalSqlServerDockerRuntimeHandlerTests
             CancellationToken cancellationToken)
         {
             ResourceIds.Add(resource.EffectiveResourceId);
-            return Task.CompletedTask;
+            return readiness ?? Task.CompletedTask;
         }
     }
 

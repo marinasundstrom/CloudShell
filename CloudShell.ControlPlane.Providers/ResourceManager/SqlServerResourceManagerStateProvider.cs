@@ -19,6 +19,8 @@ public sealed class SqlServerResourceManagerStateProvider(
 
         return _runtimeHandler.GetStatus(resource) switch
         {
+            SqlServerRuntimeStatus.Starting => ResourceManagerState.Starting,
+            SqlServerRuntimeStatus.Stopping => ResourceManagerState.Stopping,
             SqlServerRuntimeStatus.Running => ResourceManagerState.Running,
             SqlServerRuntimeStatus.Stopped => ResourceManagerState.Stopped,
             _ => ResourceManagerState.Unknown

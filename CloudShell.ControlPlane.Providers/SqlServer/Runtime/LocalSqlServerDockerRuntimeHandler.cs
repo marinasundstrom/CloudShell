@@ -83,11 +83,18 @@ public sealed class LocalSqlServerDockerRuntimeHandler(
     private readonly Dictionary<string, SqlServerRuntimeStatus> statusByResourceId =
         new(StringComparer.OrdinalIgnoreCase);
 
-    public SqlServerRuntimeStatus GetStatus(Resource resource) =>
-        TryGetDefinition(resource, out _) &&
-        statusByResourceId.TryGetValue(resource.EffectiveResourceId, out var status)
-            ? status
-            : SqlServerRuntimeStatus.Unknown;
+    public SqlServerRuntimeStatus GetStatus(Resource resource)
+    {
+        if (!TryGetDefinition(resource, out _))
+        {
+            return SqlServerRuntimeStatus.Unknown;
+        }
+
+        lock (statusByResourceId)
+        {
+            return statusByResourceId.GetValueOrDefault(resource.EffectiveResourceId);
+        }
+    }
 
     public async ValueTask<IReadOnlyList<ResourceDefinitionDiagnostic>> ExecuteLifecycleAsync(
         Resource resource,
@@ -100,6 +107,23 @@ public sealed class LocalSqlServerDockerRuntimeHandler(
         }
 
         var resourceId = resource.EffectiveResourceId;
+        lock (statusByResourceId)
+        {
+            if (statusByResourceId.GetValueOrDefault(resourceId) is
+                SqlServerRuntimeStatus.Starting or SqlServerRuntimeStatus.Stopping)
+            {
+                return [ResourceDefinitionDiagnostic.Error(
+                    "application.sqlServer.lifecycleInProgress",
+                    "A SQL Server lifecycle operation is already in progress.",
+                    resourceId)];
+            }
+
+            statusByResourceId[resourceId] = operationId.Value == ResourceActionIds.Stop
+                ? SqlServerRuntimeStatus.Stopping
+                : SqlServerRuntimeStatus.Starting;
+        }
+
+        var finalStatus = SqlServerRuntimeStatus.Unknown;
         try
         {
             if (string.IsNullOrWhiteSpace(definition.ContainerName))
@@ -111,16 +135,16 @@ public sealed class LocalSqlServerDockerRuntimeHandler(
             {
                 case ResourceActionIds.Start:
                     await StartAsync(resource, definition, cancellationToken);
-                    statusByResourceId[resource.EffectiveResourceId] = SqlServerRuntimeStatus.Running;
+                    finalStatus = SqlServerRuntimeStatus.Running;
                     break;
                 case ResourceActionIds.Stop:
                     await RemoveAsync(resourceId, definition, cancellationToken);
-                    statusByResourceId[resource.EffectiveResourceId] = SqlServerRuntimeStatus.Stopped;
+                    finalStatus = SqlServerRuntimeStatus.Stopped;
                     break;
                 case ResourceActionIds.Restart:
                     await RemoveAsync(resourceId, definition, cancellationToken);
                     await StartAsync(resource, definition, cancellationToken);
-                    statusByResourceId[resource.EffectiveResourceId] = SqlServerRuntimeStatus.Running;
+                    finalStatus = SqlServerRuntimeStatus.Running;
                     break;
                 default:
                     throw new NotSupportedException(
@@ -138,6 +162,13 @@ public sealed class LocalSqlServerDockerRuntimeHandler(
                     exception.Message,
                     resource.EffectiveResourceId)
             ];
+        }
+        finally
+        {
+            lock (statusByResourceId)
+            {
+                statusByResourceId[resourceId] = finalStatus;
+            }
         }
     }
 
