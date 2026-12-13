@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Restore Resource Host sign-in and permission smoke coverage after the login color scheme selector rename.
+
 - Suppress the empty metrics prompt when the Metrics explorer displays live monitoring snapshots from a resource or its replicas.
 
 - Verify CPU and process metrics for each SignalR Docker replica through the monitoring API and check the metrics loading state during server rendering.

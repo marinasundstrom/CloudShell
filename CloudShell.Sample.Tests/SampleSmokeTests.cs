@@ -2398,7 +2398,7 @@ public sealed class SampleSmokeTests
         var loginHtml = await client.GetStringAsync("/account/login");
         Assert.Contains("Sign in to CloudShell", loginHtml);
         Assert.Contains("data-cloudshell-language-select", loginHtml);
-        Assert.Contains("data-cloudshell-theme-select", loginHtml);
+        Assert.Contains("data-cloudshell-color-scheme-select", loginHtml);
         Assert.Contains("name=\"Input.Identifier\"", loginHtml);
         Assert.Contains("name=\"Input.Credential\"", loginHtml);
 
