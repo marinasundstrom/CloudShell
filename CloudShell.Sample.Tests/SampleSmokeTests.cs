@@ -3754,22 +3754,15 @@ public sealed class SampleSmokeTests
     [Fact]
     public async Task LoadBalancerSample_RunsLoadBalancerAndDnsPathsWithoutOldProviderRecords()
     {
-        var root = SampleProcess.FindRepositoryRoot();
-        var dataDirectory = Path.Combine(root, "samples", "LoadBalancer", "Data");
-        if (Directory.Exists(dataDirectory))
-        {
-            Directory.Delete(dataDirectory, recursive: true);
-        }
-
-        var hostsFilePath = Path.Combine(dataDirectory, "cloudshell.hosts");
         using var host = await SampleProcess.StartAsync(
             "samples/LoadBalancer/CloudShell.LoadBalancer.csproj",
             await GetFreePortAsync(),
             [
-                ("CLOUDSHELL_LOADBALANCER_SKIP_TRAEFIK_RUNTIME", "true"),
-                ("CLOUDSHELL_LOCAL_HOSTS_FILE", hostsFilePath)
+                ("CLOUDSHELL_LOADBALANCER_SKIP_TRAEFIK_RUNTIME", "true")
             ]);
 
+        var dataDirectory = host.DataDirectory;
+        var hostsFilePath = Path.Combine(dataDirectory, "cloudshell.hosts");
         await host.WaitForHttpOkAsync("/", StartupTimeout);
 
         var resourcesJson = await host.GetStringAsync("/api/control-plane/v1/resources");
@@ -3856,13 +3849,6 @@ public sealed class SampleSmokeTests
     [Fact]
     public async Task CertificateLoadBalancerSample_AppliesHttpsCertificateFromVault()
     {
-        var root = SampleProcess.FindRepositoryRoot();
-        var dataDirectory = Path.Combine(root, "samples", "CertificateLoadBalancer", "Data");
-        if (Directory.Exists(dataDirectory))
-        {
-            Directory.Delete(dataDirectory, recursive: true);
-        }
-
         using var host = await SampleProcess.StartAsync(
             "samples/CertificateLoadBalancer/CloudShell.CertificateLoadBalancer.csproj",
             await GetFreePortAsync(),
@@ -3870,6 +3856,7 @@ public sealed class SampleSmokeTests
                 ("CLOUDSHELL_CERTIFICATE_LOADBALANCER_SKIP_TRAEFIK_RUNTIME", "true")
             ]);
 
+        var dataDirectory = host.DataDirectory;
         await host.WaitForHttpOkAsync("/", StartupTimeout);
 
         var resourcesJson = await host.GetStringAsync("/api/control-plane/v1/resources");
@@ -5885,6 +5872,9 @@ public sealed class SampleSmokeTests
 
         public Uri BaseAddress { get; }
 
+        public string DataDirectory => cleanupDirectory ??
+            throw new InvalidOperationException("This sample has no temporary data directory.");
+
         public static Task<SampleProcess> StartAsync(
             string projectPath,
             int port,
@@ -5893,14 +5883,6 @@ public sealed class SampleSmokeTests
         {
             var root = FindRepositoryRoot();
             var projectFile = Path.Combine(root, projectPath);
-            var projectDirectory = Path.GetDirectoryName(projectFile) ??
-                throw new InvalidOperationException($"Could not resolve sample project directory for '{projectPath}'.");
-            var dataDirectory = Path.Combine(projectDirectory, "Data");
-            if (Directory.Exists(dataDirectory))
-            {
-                Directory.Delete(dataDirectory, recursive: true);
-            }
-
             var baseAddress = new Uri($"http://127.0.0.1:{port}");
             var listenAddress = bindToAnyAddress
                 ? new Uri($"http://0.0.0.0:{port}")
@@ -5921,6 +5903,15 @@ public sealed class SampleSmokeTests
             startInfo.ArgumentList.Add(listenAddress.ToString());
             startInfo.Environment["ASPNETCORE_ENVIRONMENT"] = "Development";
 
+            // Keep development databases and other sample-owned files intact.
+            var dataDirectory = Directory.CreateTempSubdirectory("cloudshell-smoke-").FullName;
+            startInfo.Environment["Samples__DataDirectory"] = dataDirectory;
+            startInfo.Environment["CLOUDSHELL_LOCAL_HOSTS_FILE"] = Path.Combine(dataDirectory, "cloudshell.hosts");
+            startInfo.Environment["Persistence__ConnectionString"] =
+                $"Data Source={Path.Combine(dataDirectory, "control-plane.db")}";
+            startInfo.Environment["Identity__BuiltIn__Persistence__ConnectionString"] =
+                $"Data Source={Path.Combine(dataDirectory, "identity.db")}";
+
             if (environment is not null)
             {
                 foreach (var (key, value) in environment)
@@ -5931,7 +5922,7 @@ public sealed class SampleSmokeTests
 
             var process = Process.Start(startInfo) ??
                 throw new InvalidOperationException($"Could not start sample project '{projectPath}'.");
-            var sample = new SampleProcess(process, baseAddress);
+            var sample = new SampleProcess(process, baseAddress, dataDirectory);
             sample.Capture(process.StandardOutput);
             sample.Capture(process.StandardError);
             return Task.FromResult(sample);
@@ -6606,6 +6597,7 @@ public sealed class SampleSmokeTests
             if (!process.HasExited)
             {
                 process.Kill(entireProcessTree: true);
+                process.WaitForExit();
             }
 
             process.Dispose();

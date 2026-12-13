@@ -30,3 +30,6 @@ Open `http://127.0.0.1:5012/resources`, start **HTTPS Web App**, then start
 **Certificate Load Balancer** or invoke **Apply load balancer configuration**.
 The sample uses a generated self-signed development certificate for
 `secure.cloudshell.local`.
+
+The smoke test sets `Samples:DataDirectory` to a temporary directory for
+generated Traefik files. Local runs default to the sample’s `Data` directory.

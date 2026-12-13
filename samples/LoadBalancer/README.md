@@ -92,3 +92,6 @@ The old Docker, container-app, load-balancer, DNS-zone, and name-mapping
 resource records are no longer declared by this sample. Traefik runtime
 container management still uses the existing Traefik provider path until that
 runtime support is moved into the new provider structure.
+
+The smoke test sets `Samples:DataDirectory` to a temporary directory for
+generated Traefik files. Local runs default to the sample’s `Data` directory.
