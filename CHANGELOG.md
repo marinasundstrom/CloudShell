@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Show short startup progress messages for preparation, replicas and routing while retaining detailed events and diagnostics.
+
 - Restore All logs and recent dashboard logs for container apps with live replica log sources.
 
 - Stop unrelated sample smoke tests from deleting live replicated API, SignalR
