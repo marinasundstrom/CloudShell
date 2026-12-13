@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Show full node names and available detail links on tap in the resource graph and environment map, with arrow-key navigation and Escape to dismiss.
+
 - Center the full resource graph on the exact resource linked from a dashboard, and keep the system dashboard link at overview scale.
 
 - Separate arrows on dashboard relationship cards, preserve identifying name suffixes, and show a line sample for each visible relationship type.

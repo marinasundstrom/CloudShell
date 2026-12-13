@@ -81,13 +81,23 @@
     }
     @* Keep D3's canvas and event targets mounted while hidden. *@
     <div class="resource-graph-shell" hidden="@(Graph.Nodes.Count == 0)">
-        <svg class="resource-dependency-graph-canvas" role="img" aria-label="@L["Resource dependency graph"]"></svg>
+        <svg class="resource-dependency-graph-canvas" role="group" aria-label="@L["Resource dependency graph"]"></svg>
+        <GraphSelection Node="@(SelectionId is null ? null : Graph.Nodes.FirstOrDefault(node => node.Id == SelectionId))" Module="Module" />
         <GraphControls SelectorPrefix="resource-graph" Reset="ResetSearch" />
     </div>
 </section>
 </div>
 
 @code {
+    private string? SelectionId;
+
+    [JSInvokable]
+    public void SelectGraphNode(string? id)
+    {
+        SelectionId = id;
+        StateHasChanged();
+    }
+
     [SupplyParameterFromQuery(Name = "resourceId")] private string? ResourceId { get; set; }
     private string? TargetId;
     private bool RevealTarget;

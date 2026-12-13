@@ -83,3 +83,34 @@ test('search follows the history entry and reset clears only that entry', () => 
     assert.equal(view.restoreSearch(), null);
     delete context.navigation;
 });
+
+test('keyboard traversal stays within the map and leaves Tab to the browser', () => {
+    const view = viewport(320, 400);
+    view.nodes = [{ id: 'api' }, { id: 'database' }, { id: 'queue' }];
+    assert.equal(view.keyboardTarget('Home', 2).id, 'api');
+    assert.equal(view.keyboardTarget('ArrowLeft', 0).id, 'api');
+    assert.equal(view.keyboardTarget('ArrowDown', 0).id, 'database');
+    assert.equal(view.keyboardTarget('ArrowRight', 1).id, 'queue');
+    assert.equal(view.keyboardTarget('ArrowUp', 1).id, 'api');
+    assert.equal(view.keyboardTarget('End', 0).id, 'queue');
+    assert.equal(view.keyboardTarget('Tab', 2), undefined);
+});
+
+test('selection follows a single tap and closes on removal, reset or a new search', () => {
+    const view = viewport(320, 400);
+    const calls = [];
+    view.interop = { invokeMethodAsync: (_, id) => calls.push(id) };
+    view.nodes = [{ id: 'a', x: 0, y: 0 }, { id: 'b', x: 0, y: 0 }];
+    view.fitNodes = () => {};
+    view.selectNode(view.nodes[0]);
+    view.refreshSelection(new Set(['a', 'b']));
+    assert.deepEqual(calls, ['a']);
+    view.refreshSelection(new Set(['b']));
+    view.selectNode(view.nodes[1]);
+    view.resetZoom();
+    view.selectNode(view.nodes[0]);
+    view.focusSearch({ search: 'b', matchId: 'b' });
+    assert.deepEqual(calls, ['a', null, 'b', null, 'a', null]);
+    assert.equal(view.selectedNode.id, 'b');
+    view.resetZoom();
+});

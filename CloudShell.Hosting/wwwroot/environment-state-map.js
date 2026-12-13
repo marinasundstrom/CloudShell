@@ -18,6 +18,10 @@ export function focusEnvironmentMapNode(bookmark) {
     graph?.focusSearch(bookmark);
 }
 
+export function clearGraphSelection() {
+    graph?.clearSelection();
+}
+
 export function disposeEnvironmentStateMap() {
     if (graph) {
         graph.dispose();
@@ -27,7 +31,7 @@ export function disposeEnvironmentStateMap() {
 
 class EnvironmentStateMap extends GraphViewport {
     constructor(selector, environmentInterop) {
-        super();
+        super(environmentInterop);
         this.environmentInterop = environmentInterop;
         this.map = { nodes: [], groups: [], links: [] };
         this.nodes = [];
@@ -540,6 +544,7 @@ class EnvironmentStateMap extends GraphViewport {
             .attr("opacity", 1);
 
         this.nodeElements = newNodes.merge(this.nodeElements);
+        this.bindKeyboard();
         this.nodeElements
             .attr("class", node => `environment-map-node ${getClassName(node.nodeKind)}`);
         this.nodeElements.select(".environment-map-node-icon-frame")
@@ -565,12 +570,6 @@ class EnvironmentStateMap extends GraphViewport {
             .text(formatNodeTitle);
     }
 
-    selectNode(node) {
-        this.focusedNode = null;
-        this.selectedNode = this.selectedNode?.id === node.id ? null : node;
-        this.updateHighlights();
-    }
-
     openNode(node) {
         if (node.detailUrl) {
             this.environmentInterop.invokeMethodAsync("OpenEnvironmentMapNode", node.detailUrl);
@@ -582,7 +581,8 @@ class EnvironmentStateMap extends GraphViewport {
         const neighborIds = activeNode ? new Set(this.getNeighborIds(activeNode)) : null;
 
         this.nodeElements
-            ?.classed("selected", node => this.selectedNode?.id === node.id)
+            ?.attr("aria-pressed", node => this.selectedNode?.id === node.id)
+            .classed("selected", node => this.selectedNode?.id === node.id)
             .classed("related", node => neighborIds?.has(node.id) === true)
             .classed("dimmed", node => neighborIds !== null && !neighborIds.has(node.id));
 

@@ -559,6 +559,28 @@ public sealed class PanelLoadingPresentationTests
         });
     }
 
+    private sealed record SelectedNode(string Id, string Label, string Type, string? DetailUrl)
+        : CloudShell.Hosting.ResourceManager.IGraphNode;
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("/resources/app%3Aprocessor")]
+    public async Task MapSelectionKeepsFullNamesAndLinksOnlyAvailableDestinations(string? href)
+    {
+        await Render(async renderer =>
+        {
+            var node = new SelectedNode("app:processor", "regional-fulfillment-processor-26", "Worker", href);
+            var rendered = await renderer.RenderComponentAsync<GraphSelection>(
+                ParameterView.FromDictionary(new Dictionary<string, object?> { ["Node"] = node }));
+            var html = rendered.ToHtmlString();
+            Assert.Contains(node.Label, html);
+            Assert.Contains(node.Type, html);
+            Assert.Contains("aria-live=\"polite\"", html);
+            if (href is null) Assert.DoesNotContain("fluent-anchor", html);
+            else Assert.Contains($"href=\"{href}\"", html);
+        });
+    }
+
     [Fact]
     public async Task GraphNodesPreserveDistinctSuffixesAndFullAccessibleNames()
     {

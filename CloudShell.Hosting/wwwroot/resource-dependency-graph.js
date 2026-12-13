@@ -18,6 +18,10 @@ export function focusResourceGraphNode(bookmark) {
     graph?.focusSearch(bookmark);
 }
 
+export function clearGraphSelection() {
+    graph?.clearSelection();
+}
+
 export function disposeResourceDependencyGraph() {
     if (graph) {
         graph.dispose();
@@ -27,7 +31,7 @@ export function disposeResourceDependencyGraph() {
 
 class ResourceDependencyGraph extends GraphViewport {
     constructor(selector, resourcesInterop) {
-        super();
+        super(resourcesInterop);
         this.resourcesInterop = resourcesInterop;
         this.resources = [];
         this.nodes = [];
@@ -357,6 +361,7 @@ class ResourceDependencyGraph extends GraphViewport {
             .attr("opacity", 1);
 
         this.nodeElements = newNodes.merge(this.nodeElements);
+        this.bindKeyboard();
         this.nodeElements
             .attr("class", node => `resource-graph-node ${getClassName(node.nodeKind)}`);
         this.nodeElements.select(".resource-graph-node-icon-frame")
@@ -384,12 +389,6 @@ class ResourceDependencyGraph extends GraphViewport {
                 .join("\n"));
     }
 
-    selectNode(node) {
-        this.focusedNode = null;
-        this.selectedNode = this.selectedNode?.id === node.id ? null : node;
-        this.updateHighlights();
-    }
-
     openResource(node) {
         if (node.resourceId) {
             this.resourcesInterop.invokeMethodAsync("OpenResource", node.resourceId);
@@ -401,7 +400,8 @@ class ResourceDependencyGraph extends GraphViewport {
         const neighborIds = activeNode ? new Set(this.getNeighborIds(activeNode)) : null;
 
         this.nodeElements
-            ?.classed("selected", node => this.selectedNode?.id === node.id)
+            ?.attr("aria-pressed", node => this.selectedNode?.id === node.id)
+            .classed("selected", node => this.selectedNode?.id === node.id)
             .classed("related", node => neighborIds?.has(node.id) === true)
             .classed("dimmed", node => neighborIds !== null && !neighborIds.has(node.id));
 

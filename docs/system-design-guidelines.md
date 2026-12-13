@@ -397,6 +397,14 @@ The last 20 searches on distinct history entries stay in page memory. Free-text
 queries stay out of URLs and browser history state. Reset clears the current
 entry, and opening a fresh overview starts with an empty search.
 
+The resource graph and environment map use one keyboard tab stop for their
+nodes. Arrow keys move through the nodes in map order, and Home and End reach
+the first and last nodes. A tap, click, Enter or Space toggles a compact
+selection panel with the full name and type. Tab reaches the detail link
+when the node has a destination. Escape closes the panel and returns focus
+to the node. Dragging still moves the node, and double-click still opens
+available details directly.
+
 Attention icons remain
 separate from lifecycle dots and visible alongside resource names. Active failures
 come from a bounded recent-event query (at most 1,000 events); later successful

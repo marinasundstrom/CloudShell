@@ -7,11 +7,21 @@
               SummaryLabel="@L["Environment map summary"].Value" SearchLabel="@L["Find on map"].Value"
               EmptyLabel="@L["No matching nodes"].Value" />
 <div class="resource-graph-shell environment-state-map-shell">
-    <svg class="environment-state-map-canvas" role="img" aria-label="@L["Environment state map"]"></svg>
+    <svg class="environment-state-map-canvas" role="group" aria-label="@L["Environment state map"]"></svg>
+    <GraphSelection Node="@(SelectionId is null ? null : Map.Nodes.FirstOrDefault(node => node.Id == SelectionId))" Module="EnvironmentMapModule" />
     <GraphControls SelectorPrefix="environment-map" Reset="@(() => Finder.SetSearch(string.Empty))" />
 </div>
 
 @code {
+    private string? SelectionId;
+
+    [JSInvokable]
+    public void SelectGraphNode(string? id)
+    {
+        SelectionId = id;
+        StateHasChanged();
+    }
+
     [Parameter, EditorRequired] public EnvironmentRuntimeMap Map { get; set; } = EnvironmentRuntimeMap.Empty;
     [Parameter] public bool ShowLinkLabels { get; set; }
 
