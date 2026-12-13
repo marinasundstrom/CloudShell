@@ -3445,10 +3445,10 @@ public sealed class SampleSmokeTests
                 resource => resource.GetProperty("id").GetString() == "application:api");
 
             await StartGraphResourceIfAvailableAsync(host, graphApp, "ReplicatedContainerHealth API");
-            await host.WaitForAbsoluteHttpOkAsync(
-                $"http://localhost:{apiPort.ToString(CultureInfo.InvariantCulture)}/health",
-                bearerToken: null,
-                graphOnlySmokeTimeout);
+            // Start must wait for Traefik to serve the declared check. Retrying here would hide a race.
+            using var initialHealth = JsonDocument.Parse(await host.GetAbsoluteStringAsync(
+                $"http://localhost:{apiPort.ToString(CultureInfo.InvariantCulture)}/health"));
+            Assert.Equal("healthy", initialHealth.RootElement.GetProperty("status").GetString());
             await host.WaitForAbsoluteHttpOkAsync(
                 $"http://localhost:{apiPort.ToString(CultureInfo.InvariantCulture)}/work",
                 bearerToken: null,

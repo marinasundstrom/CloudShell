@@ -983,6 +983,7 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
                     "docker",
                     ["start", LocalDockerContainerApplicationRuntimeConventions.CreateIngressContainerName(definition)],
                     cancellationToken);
+                await WaitForIngressAsync(definition, resource, endpoint, cancellationToken);
                 return;
             }
         }
@@ -1025,6 +1026,44 @@ public sealed class LocalDockerContainerApplicationRuntimeBridge(
             "docker",
             arguments,
             cancellationToken);
+        await WaitForIngressAsync(definition, resource, endpoint, cancellationToken);
+    }
+
+    private async Task WaitForIngressAsync(
+        LocalDockerContainerApplicationRuntimeDefinition definition,
+        GraphResource resource,
+        NetworkingEndpointRequestValue endpoint,
+        CancellationToken cancellationToken)
+    {
+        var declared = resource.Capabilities.Get<ResourceHealthCheckDefinitionSet>(
+            ResourceHealthCheckCapabilityIds.HealthChecks);
+        var checks = DockerIngressReadiness.SelectChecks(declared?.Checks ?? [], endpoint.Name);
+        if (checks.Count == 0) return;
+
+        try
+        {
+            var connectivity = GetConnectivity(resource);
+            var host = connectivity.ServiceHost ?? connectivity.PortBindAddress switch
+            {
+                null or "0.0.0.0" => "127.0.0.1",
+                "::" => "::1",
+                var address => address
+            };
+            var target = new UriBuilder("http", host, endpoint.Port!.Value).Uri;
+            using var client = new HttpClient(new HttpClientHandler
+            {
+                AllowAutoRedirect = false,
+                UseCookies = false,
+                UseProxy = false
+            });
+            await DockerIngressReadiness.WaitAsync(client, target, checks, TimeSpan.FromSeconds(30), cancellationToken);
+        }
+        catch
+        {
+            // Deployment rollback removes replica slots, but the bridge owns the ingress.
+            await RemoveIngressAsync(definition, CancellationToken.None);
+            throw;
+        }
     }
 
     private async Task<IReadOnlyList<InspectedReplica>> InspectReplicasAsync(

@@ -202,8 +202,7 @@ public sealed class ReplicatedContainerHealthContainerAppRuntimeHandlerTests
             options: options);
         var resource = await CreateGraphAppResourceAsync(
             replicas: 2,
-            endpointPort: 5092,
-            includeHealthChecks: true);
+            endpointPort: 5092);
         var definition = options.Applications[LocalDockerContainerApplicationRuntimeConventions.ApiResourceId];
         definition.ContainerPublishOperatingSystem = "linux";
         definition.ContainerPublishArchitecture = "arm64";

@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Wait for a replicated Docker app’s published route to pass declared HTTP startup or readiness checks, falling back to health checks, before reporting startup complete.
+
 - Prevent background replica repair from recreating containers while a workload is stopping.
 
 - Show telemetry from scoped runtime producers in app dashboards and explorers when direct resource queries return no data.

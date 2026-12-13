@@ -642,6 +642,18 @@ an operation. Missing hosts, missing credentials, unsupported capabilities, and
 occupied local ports should appear as action capability reasons or diagnostics
 instead of provider exception text.
 
+When the local Docker bridge starts a new or stopped Traefik ingress, it waits
+up to 30 seconds for the published HTTP route to serve the endpoint's relative
+startup and readiness paths. If neither is declared, it uses matching HTTP
+health checks. Each check must return a 2xx response. The bridge retries
+connection failures and non-success responses without following redirects.
+It removes the newly started ingress on failure. Liveness checks, absolute
+probe URLs and checks for other endpoints do not gate startup.
+
+This check covers the published route. Per-replica health is still reported
+separately. An already-running ingress, a direct single-replica binding or an
+endpoint without an applicable check has no additional wait.
+
 Local Docker runtime failures keep provider details such as publish, build,
 Docker, or Traefik errors, but wrap them with the runtime operation and target
 resource so lifecycle, image rollout, replica scaling, and orchestrator
