@@ -1076,9 +1076,11 @@ public sealed class SampleSmokeTests
             StartupTimeout);
     }
 
-    [Fact]
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     [Trait("Category", "DockerIntegration")]
-    public async Task ApplicationTopologyHost_RunsSqlBackedWorkload()
+    public async Task ApplicationTopologyHost_RunsSqlBackedWorkload(bool startDependencies)
     {
         if (!await DockerComposeStack.IsAvailableAsync() ||
             !await DockerComposeStack.IsImageAvailableAsync(SqlServerResources.ContainerImage))
@@ -1152,7 +1154,18 @@ public sealed class SampleSmokeTests
                     "cloudshell.storage:application-topology-local");
             Assert.Equal("cloudshell.volume", graphVolume.GetProperty("typeId").GetString());
 
-            await StartGraphResourceIfAvailableAsync(host, graphSqlServer, "ApplicationTopology SQL Server");
+            if (startDependencies)
+            {
+                var start = graphFrontend.GetProperty("resourceActions").GetProperty("start");
+                var href = start.GetProperty("href").GetString() ??
+                    throw new InvalidOperationException("The frontend start action did not include an href.");
+                await host.SendAsync(HttpMethod.Post, $"{href}?startDependencies=true", timeout: ResourceActionTimeout);
+            }
+            else
+            {
+                await StartGraphResourceIfAvailableAsync(host, graphSqlServer, "ApplicationTopology SQL Server");
+            }
+
             await WaitForResourceStateAsync(
                 host,
                 "application.sql-server:application-topology-sql-server",
@@ -1172,9 +1185,12 @@ public sealed class SampleSmokeTests
                 "/api/control-plane/v1/resources/application.sql-database%3Aapplication-topology-db/actions/application.sql-database.ensure-created",
                 ensureCreatedHref);
 
-            await StartGraphResourceIfAvailableAsync(host, graphSettings, "ApplicationTopology settings");
-            await StartGraphResourceIfAvailableAsync(host, graphSecrets, "ApplicationTopology secrets");
-            await StartGraphResourceIfAvailableAsync(host, graphApi, "ApplicationTopology API");
+            if (!startDependencies)
+            {
+                await StartGraphResourceIfAvailableAsync(host, graphSettings, "ApplicationTopology settings");
+                await StartGraphResourceIfAvailableAsync(host, graphSecrets, "ApplicationTopology secrets");
+                await StartGraphResourceIfAvailableAsync(host, graphApi, "ApplicationTopology API");
+            }
             await host.WaitForAbsoluteHttpOkAsync(
                 $"http://localhost:{apiPort}/health",
                 bearerToken: null,
@@ -1187,7 +1203,11 @@ public sealed class SampleSmokeTests
             Assert.Equal("mssql", graphDatabaseDocument.RootElement.GetProperty("provider").GetString());
             Assert.Equal("application_topology", graphDatabaseDocument.RootElement.GetProperty("database").GetString());
 
-            await StartGraphResourceIfAvailableAsync(host, graphFrontend, "ApplicationTopology frontend");
+            if (!startDependencies)
+            {
+                await StartGraphResourceIfAvailableAsync(host, graphFrontend, "ApplicationTopology frontend");
+            }
+
             await host.WaitForAbsoluteHttpOkAsync(
                 $"http://localhost:{frontendPort}/healthz",
                 bearerToken: null,

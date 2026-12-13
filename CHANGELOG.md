@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Verify the Application Topology frontend can reach its API and database both after explicit service starts and after a single start request with automatic dependencies.
+
 - Give Container Host and Application Topology smoke runs unique SQL Server containers and data directories. Check the actual writable Docker mount and preserve existing development containers during readiness and shutdown tests.
 
 - Run sample smoke hosts with temporary SQLite databases, hosts files and Traefik output directories so tests preserve developer data and certificates.
