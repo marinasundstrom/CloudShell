@@ -18,7 +18,7 @@ Run the **Publish website** workflow manually in GitHub Actions after the site c
 
 ## Reproduce the showcase screenshots
 
-The four carousel images are one coherent, high-resolution capture set. Replace all four when the product UI changes so navigation, data, and timestamps stay consistent.
+The four product tour images are one coherent, high-resolution capture set. Replace all four when the product UI changes so navigation, data, and timestamps stay consistent.
 
 1. Start Docker.
 2. From the repository root, run the SignalR container app sample on a fixed port:
@@ -39,7 +39,7 @@ The four carousel images are one coherent, high-resolution capture set. Replace 
    | `images/showcase-runtime-environment.png` | SignalR sample `/environment`; environment summary and the three-replica container runtime map visible |
    | `images/showcase-resource-graph.png` | SignalR sample `/resources/graph`; the declared frontend-to-API dependency visible |
 
-7. Rebuild the DocFX site. Verify the carousel controls, captions, image crops, accessible alternative text, and both site color modes.
+7. Rebuild the DocFX site. Verify the tour tabs with the arrow keys, Home and End. Check full-size image links, captions, image crops, accessible alternative text, and both site color modes.
 
 Screenshots must come from a fresh local run. Do not reuse historical images or include secrets, private endpoints, personal account information, or unrelated resources.
 
@@ -76,7 +76,7 @@ cd samples/RabbitMQMessaging
 ./cloudshell.sh start-apps
 ```
 
-For the container replica image, run the SignalR sample as described in the carousel procedure, start **SignalR API**, and wait until the Environment summary reports 7 resources, 1 deployment record, 1 replica group, and 0 replica issues. If the map composition changes, use its zoom controls to keep all three replica nodes visible before capturing.
+For the container replica image, run the SignalR sample as described in the product tour procedure, start **SignalR API**, and wait until the Environment summary reports 7 resources, 1 deployment record, 1 replica group, and 0 replica issues. If the map composition changes, use its zoom controls to keep all three replica nodes visible before capturing.
 
 For the SQL Server image:
 

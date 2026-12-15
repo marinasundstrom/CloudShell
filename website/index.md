@@ -9,67 +9,44 @@ _disableToc: true
 <div class="cs-landing">
   <section class="cs-hero" aria-labelledby="hero-title">
     <div class="cs-hero-copy">
-      <p class="cs-eyebrow"><span></span> Preview · Distributed applications · Built for hosting</p>
-      <h1 id="hero-title">Build distributed applications.<br><em>Host the whole system.</em></h1>
-      <p class="cs-lead">CloudShell is a tool for building, developing, and hosting distributed applications. Its resource-oriented control plane was designed for hosting from the start, with an integrated development workflow for running and diagnosing the same application model close to the code.</p>
+      <p class="cs-eyebrow"><span></span> CloudShell preview</p>
+      <h1 id="hero-title">Run your stack.<br><em>Trace a request.</em></h1>
+      <p class="cs-lead">CloudShell is a self-hosted control plane for distributed applications. Start services locally, inspect live replicas and follow requests across services in one workspace.</p>
       <div class="cs-actions">
-        <a class="cs-button cs-button-primary" href="get-started.md">Get started with the CLI <span aria-hidden="true">→</span></a>
-        <a class="cs-button cs-button-secondary" href="https://github.com/marinasundstrom/CloudShell">View on GitHub</a>
+        <a class="cs-button cs-button-primary" href="tutorials/first-app.md">Build your first app <span aria-hidden="true">→</span></a>
+        <a class="cs-button cs-button-secondary" href="get-started.md">Install the CLI</a>
       </div>
-      <p class="cs-stage"><strong>Preview software.</strong> CloudShell is evolving quickly and is not a committed product.</p>
     </div>
-    <div class="cs-hero-visual" aria-hidden="true">
-      <div class="cs-orbit cs-orbit-one"></div>
-      <div class="cs-orbit cs-orbit-two"></div>
-      <div class="cs-node cs-node-main"><span class="cs-logo">CS</span><strong>CloudShell</strong><small>Control Plane</small></div>
-      <div class="cs-node cs-node-app"><span class="cs-node-dot violet"></span><strong>Application</strong><small>Running</small></div>
-      <div class="cs-node cs-node-data"><span class="cs-node-dot teal"></span><strong>SQL database</strong><small>Healthy</small></div>
-      <div class="cs-node cs-node-telemetry"><span class="cs-node-dot blue"></span><strong>Telemetry</strong><small>Live signals</small></div>
-    </div>
-  </section>
-
-  <section class="cs-section cs-product" aria-labelledby="product-title">
-    <div class="cs-section-heading">
-      <div>
-        <p class="cs-kicker">One operational workspace</p>
-        <h2 id="product-title">See the system, not a pile of tools.</h2>
+    <div class="cs-tour">
+      <div class="cs-views" role="tablist" aria-label="Explore CloudShell">
+        <button type="button" role="tab" id="view-traces" aria-controls="panel-traces" aria-selected="true">Request trace</button>
+        <button type="button" role="tab" id="view-runtime-environment" aria-controls="panel-runtime-environment" aria-selected="false">Replicas</button>
+        <button type="button" role="tab" id="view-resource-graph" aria-controls="panel-resource-graph" aria-selected="false">Dependencies</button>
+        <button type="button" role="tab" id="view-resources" aria-controls="panel-resources" aria-selected="false">Inventory</button>
       </div>
-      <p>Follow resources from declared intent to live runtime state. Open endpoints, run lifecycle actions, trace dependencies, and diagnose failures without losing context.</p>
-    </div>
-    <div class="cs-carousel" data-carousel aria-roledescription="carousel" aria-label="CloudShell product highlights">
-      <div class="cs-carousel-stage" aria-live="polite">
-        <figure class="cs-slide is-active" data-carousel-slide data-title="Resource inventory" data-copy="Filter the environment, check health, open endpoints, and run lifecycle actions from a shared inventory.">
-          <img src="../images/showcase-resources.png" alt="CloudShell resource inventory showing two healthy, running application resources" loading="eager">
-        </figure>
-        <figure class="cs-slide" data-carousel-slide data-title="Request trace" data-copy="Break one request into its frontend and API spans, timings, operations, and failure path.">
-          <img src="../images/showcase-traces.png" alt="CloudShell trace detail showing an eight-span frontend-to-API request with a failed attempt and successful fallback" loading="lazy">
-        </figure>
-        <figure class="cs-slide" data-carousel-slide data-title="Runtime environment" data-copy="Move from declared resources into the active revision, replica group, routes, and individual container instances.">
-          <img src="../images/showcase-runtime-environment.png" alt="CloudShell environment map showing a container app, its replica group, and three running replicas" loading="lazy">
-        </figure>
-        <figure class="cs-slide" data-carousel-slide data-title="Resource graph" data-copy="Understand application services, infrastructure, and declared dependencies as one provider-neutral graph.">
-          <img src="../images/showcase-resource-graph.png" alt="CloudShell resource graph showing the SignalR frontend and its API dependency" loading="lazy">
-        </figure>
-        <button class="cs-carousel-arrow cs-carousel-prev" type="button" data-carousel-prev aria-label="Previous highlight">←</button>
-        <button class="cs-carousel-arrow cs-carousel-next" type="button" data-carousel-next aria-label="Next highlight">→</button>
+      <div role="tabpanel" id="panel-traces" aria-labelledby="view-traces">
+        <a href="../images/showcase-traces.png"><img src="../images/showcase-traces.png" alt="CloudShell trace detail showing an eight-span frontend-to-API request with a failed attempt and successful fallback" loading="eager"></a>
+        <p>The first API call failed. The eight-span trace shows where the fallback took over.</p>
       </div>
-      <div class="cs-carousel-caption">
-        <div><p class="cs-kicker" data-carousel-count>01 / 04</p><h3 data-carousel-title>Resource inventory</h3></div>
-        <p data-carousel-copy>Filter the environment, check health, open endpoints, and run lifecycle actions from a shared inventory.</p>
-        <div class="cs-carousel-dots" role="tablist" aria-label="Choose a product highlight">
-          <button class="is-active" type="button" role="tab" aria-selected="true" aria-label="Show resource inventory" data-carousel-dot></button>
-          <button type="button" role="tab" aria-selected="false" aria-label="Show request trace" data-carousel-dot></button>
-          <button type="button" role="tab" aria-selected="false" aria-label="Show runtime environment" data-carousel-dot></button>
-          <button type="button" role="tab" aria-selected="false" aria-label="Show resource graph" data-carousel-dot></button>
-        </div>
+      <div role="tabpanel" id="panel-runtime-environment" aria-labelledby="view-runtime-environment" hidden>
+        <a href="../images/showcase-runtime-environment.png"><img src="../images/showcase-runtime-environment.png" alt="CloudShell environment map showing a container app, its replica group, and three running replicas" loading="lazy"></a>
+        <p>One SignalR API runs on three containers. Inspect the active revision and each replica behind the route.</p>
+      </div>
+      <div role="tabpanel" id="panel-resource-graph" aria-labelledby="view-resource-graph" hidden>
+        <a href="../images/showcase-resource-graph.png"><img src="../images/showcase-resource-graph.png" alt="CloudShell resource graph showing the SignalR frontend and its API dependency" loading="lazy"></a>
+        <p>Follow the connection from the SignalR frontend to the API it needs.</p>
+      </div>
+      <div role="tabpanel" id="panel-resources" aria-labelledby="view-resources" hidden>
+        <a href="../images/showcase-resources.png"><img src="../images/showcase-resources.png" alt="CloudShell resource inventory showing the host, network and two running SignalR applications" loading="lazy"></a>
+        <p>See the host and network alongside both running apps. Open a local endpoint or stop a service.</p>
       </div>
     </div>
   </section>
 
   <section class="cs-section cs-resources" aria-labelledby="resources-title">
     <div class="cs-section-heading">
-      <div><p class="cs-kicker">Services and building blocks</p><h2 id="resources-title">Run the stack your application needs.</h2></div>
-      <p>CloudShell presents workloads and infrastructure as resources with consistent identity, relationships, state, operations, and diagnostics.</p>
+      <div><p class="cs-kicker">Services and building blocks</p><h2 id="resources-title">What can you run?</h2></div>
+      <p>Give an app a database, connect it to a queue and inspect each resource from the same workspace.</p>
     </div>
     <div class="cs-resource-grid">
       <article class="cs-resource-card"><span class="cs-card-index">01</span><h3>Applications</h3><p>.NET, JavaScript, Java, Go, Python, executables, and container apps.</p><a href="resources/applications.md">Application resources <span aria-hidden="true">→</span></a></article>
@@ -81,8 +58,8 @@ _disableToc: true
 
   <section class="cs-section cs-flow" aria-labelledby="flow-title">
     <div class="cs-section-heading">
-      <div><p class="cs-kicker">One application model</p><h2 id="flow-title">Develop close to the code. Host without changing the story.</h2></div>
-      <p>The same domain-shaped resource graph connects the developer workflow, Resource Manager, automation, and a standing self-hosted environment.</p>
+      <div><p class="cs-kicker">One application model</p><h2 id="flow-title">From local development to self-hosting.</h2></div>
+      <p>Define your services and dependencies once. Use that model on your laptop and on your own infrastructure.</p>
     </div>
     <ol class="cs-steps">
       <li><span>01</span><div><h3>Build</h3><p>Describe the distributed application with YAML, code-first launchers, resource templates, or the Control Plane API.</p></div></li>

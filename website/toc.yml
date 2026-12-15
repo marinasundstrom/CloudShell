@@ -21,5 +21,3 @@
   topicHref: resources/index.md
 - name: Telemetry
   href: observability.md
-- name: GitHub
-  href: https://github.com/marinasundstrom/CloudShell
