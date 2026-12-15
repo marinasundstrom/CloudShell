@@ -2686,9 +2686,8 @@ public sealed class SampleSmokeTests
     [Trait("DockerCi", "true")]
     public async Task ContainerAppDeploymentSample_StartsRegistryRuntime()
     {
-        const string registryContainerName = "cloudshell-container-app-deployment-registry";
-        if (!await DockerComposeStack.IsAvailableAsync() ||
-            await DockerComposeStack.ContainerExistsAsync(registryContainerName))
+        var registryContainerName = $"cloudshell-smoke-{Guid.NewGuid():N}-registry";
+        if (!await DockerComposeStack.IsAvailableAsync())
         {
             return;
         }
@@ -2700,6 +2699,7 @@ public sealed class SampleSmokeTests
             await GetFreePortAsync(),
             [
                 ("ContainerAppDeployment__EnableDockerRuntime", "true"),
+                ("ContainerAppDeployment__RegistryContainerName", registryContainerName),
                 ("ContainerAppDeployment__RegistryPort", registryPort.ToString(CultureInfo.InvariantCulture))
             ]);
 
@@ -2732,6 +2732,29 @@ public sealed class SampleSmokeTests
             var startedRegistryJson = await host.GetStringAsync(
                 $"/api/control-plane/v1/resources/{Uri.EscapeDataString(registryResourceId)}");
             using var startedRegistryDocument = JsonDocument.Parse(startedRegistryJson);
+            using var registryClient = new HttpClient { BaseAddress = new Uri($"http://localhost:{registryPort}") };
+            var payload = "CloudShell registry smoke test"u8.ToArray();
+            var digest = "sha256:" + Convert.ToHexStringLower(SHA256.HashData(payload));
+            const string blobs = "/v2/cloudshell/smoke/blobs";
+            using var upload = await registryClient.PostAsync($"{blobs}/uploads/", null);
+            Assert.Equal(HttpStatusCode.Accepted, upload.StatusCode);
+            var location = Assert.IsType<Uri>(upload.Headers.Location);
+            using var content = new ByteArrayContent(payload);
+            content.Headers.ContentType = new("application/octet-stream");
+            var uploadUrl = Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(
+                location.OriginalString, "digest", digest);
+            using var stored = await registryClient.PutAsync(uploadUrl, content);
+            Assert.Equal(HttpStatusCode.Created, stored.StatusCode);
+
+            var restartHref = startedRegistryDocument.RootElement.GetProperty("resourceActions")
+                .GetProperty("restart").GetProperty("href").GetString()!;
+            var originalId = await DockerComposeStack.GetContainerIdAsync(registryContainerName);
+            Assert.NotNull(originalId);
+            await host.SendAsync(HttpMethod.Post, $"{restartHref}?ignoreDependentWarning=true");
+            Assert.True(await WaitForDockerContainerIdChangedAsync(registryContainerName, originalId, StartupTimeout));
+            await host.WaitForAbsoluteHttpOkAsync($"http://localhost:{registryPort}/v2/", null, StartupTimeout);
+            Assert.Equal(payload, await registryClient.GetByteArrayAsync($"{blobs}/{digest}"));
+
             await StopGraphResourceIfAvailableAsync(
                 host,
                 startedRegistryDocument.RootElement,
@@ -2753,20 +2776,19 @@ public sealed class SampleSmokeTests
     public async Task ContainerAppDeploymentSample_RegistryRuntimeStopsOnGracefulHostShutdown()
     {
         const string registryResourceId = "docker.container:sample-registry";
-        const string registryContainerName = "cloudshell-container-app-deployment-registry";
+        var registryContainerName = $"cloudshell-smoke-{Guid.NewGuid():N}-registry";
         if (!await DockerComposeStack.IsAvailableAsync())
         {
             return;
         }
 
-        await DockerComposeStack.RemoveContainerIfExistsAsync(registryContainerName);
-
         var registryPort = await GetFreePortAsync();
-        var host = await SampleProcess.StartAsync(
+        using var host = await SampleProcess.StartAsync(
             "samples/ContainerAppDeployment/CloudShell.ContainerAppDeployment.csproj",
             await GetFreePortAsync(),
             [
                 ("ContainerAppDeployment__EnableDockerRuntime", "true"),
+                ("ContainerAppDeployment__RegistryContainerName", registryContainerName),
                 ("ContainerAppDeployment__RegistryPort", registryPort.ToString(CultureInfo.InvariantCulture))
             ]);
 
@@ -2800,7 +2822,6 @@ public sealed class SampleSmokeTests
         }
         finally
         {
-            host.Dispose();
             await DockerComposeStack.RemoveContainerIfExistsAsync(registryContainerName);
         }
     }
@@ -4201,12 +4222,7 @@ public sealed class SampleSmokeTests
     {
         var sampleName = GetSwitchReadinessSampleName(projectPath);
 
-        if (sampleName == "ContainerAppDeployment")
-        {
-            await DockerComposeStack.RemoveContainerIfExistsAsync(
-                "cloudshell-container-app-deployment-registry");
-        }
-        else if (sampleName == "ThirdPartyIdentity")
+        if (sampleName == "ThirdPartyIdentity")
         {
             await CleanupThirdPartyIdentityKeycloakStacksAsync();
         }

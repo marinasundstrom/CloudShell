@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Preserve uploaded blobs in the Container App Deployment sample across managed registry restarts. Smoke tests now verify the downloaded bytes after container recreation and leave existing registries and volumes alone.
+
 - Show Starting during local SQL Server startup and restart, including readiness checks, and Stopping during shutdown. Reject concurrent lifecycle commands for the same server and clear transient state on failure.
 
 - Verify the Application Topology frontend can reach its API and database both after explicit service starts and after a single start request with automatic dependencies.

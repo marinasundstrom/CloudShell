@@ -18,7 +18,8 @@ string registryAddress = $"{registryHost}:{registryPort}";
 const string sampleImage = "cloudshell/mock-api:20260608.1";
 const string resourceGroupId = "container-app-deployment";
 const string registryResourceId = "docker.container:sample-registry";
-const string registryContainerName = "cloudshell-container-app-deployment-registry";
+var registryContainerName = builder.Configuration["ContainerAppDeployment:RegistryContainerName"] ??
+    "cloudshell-container-app-deployment-registry";
 const string sampleApiResourceId = "application.container-app:sample-api";
 
 builder.AddCloudShellControlPlaneApplication(
@@ -58,12 +59,21 @@ builder.AddCloudShellControlPlaneApplication(
     });
 if (builder.Configuration.GetValue("ContainerAppDeployment:EnableDockerRuntime", false))
 {
+    var registryDirectory = Path.Combine(
+        builder.Configuration["Samples:DataDirectory"] ?? Path.Combine(builder.Environment.ContentRootPath, "Data"),
+        "registry");
+    Directory.CreateDirectory(registryDirectory);
     builder.Services
         .AddLocalDockerContainerRuntime(options =>
             options.AddContainer(
                 registryResourceId,
                 registryContainerName,
-                runtime => runtime.TargetPort = 5000),
+                runtime =>
+                {
+                    runtime.TargetPort = 5000;
+                    runtime.AdditionalRunArguments.Add("-v");
+                    runtime.AdditionalRunArguments.Add($"{registryDirectory}:/var/lib/registry");
+                }),
             descriptors => descriptors.AddResource(
                 registryResourceId,
                 "container-app-deployment.registry-runtime.v1"));
