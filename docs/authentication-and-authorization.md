@@ -357,8 +357,10 @@ client-credentials tokens issued by the Control Plane token authority, and the
 shared CloudShell resource credential chain. When configured for
 `ResourceCredential` or `CloudShellResourceCredential`, the remote adapter can
 use the same workload environment credential or active local profile credential
-as other service clients. Delegated current-user credentials with login,
-refresh, logout, and secure-store management are still directional.
+as other service clients. For opt-in environment connections, the
+[delegated WebUI adapter](hosting-model.md#delegated-webui-connections)
+binds requests to the signed-in user. The host extension supplies delegated
+tokens and owns provider login, refresh, logout and secure storage.
 
 Enable the built-in token authority for the Control Plane instance:
 

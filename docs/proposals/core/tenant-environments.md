@@ -5,7 +5,7 @@
 - Status: Partially implemented; catalog, destination-bound clients and configured membership available, UI switching not implemented.
 - Strategy fit: High; a business can manage several environments with independent Control Planes.
 - Canonical current behavior: [Hosting](../../hosting-model.md), [authentication](../../authentication-and-authorization.md), [persistence](../../persistence.md), and [resource metadata](../../resource-metadata.md).
-- Remaining action: wire delegated credentials and route/provider-view binding, then the switcher and remaining editor guard adoption.
+- Remaining action: validate a live provider and route/provider-view binding, then the switcher and remaining editor guard adoption.
 - Out of scope: multiple environments inside one Control Plane, multi-tenant Control Planes, automatic Control Plane provisioning, billing, and cross-environment resource sharing.
 
 ## Deployment model
@@ -229,7 +229,8 @@ destinations/callers, in-flight operations, denied and cancelled connection crea
 shared transport disposal, scopes, redirects, and cookies. Configured tenant
 admission is available. UI selection remains open.
 
-1. Integrate a host credential resolver with external sign-in. Preserve the
+1. Exercise the [delegated adapter](../../hosting-model.md#delegated-webui-connections)
+   with live external sign-in and destination token acquisition. Preserve the
    existing single-environment combined host as the default configuration.
 2. Destination-bound remote connection factory and scoped domain managers. Verify
    two Control Planes containing identical resource IDs, credential separation,

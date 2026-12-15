@@ -452,8 +452,9 @@ public sealed class RemoteControlPlaneAuthenticationTests
         return options;
     }
 
-    private static async Task<WebApplication> CreateProtectedAppAsync(bool includeLifecycleResource = false,
-        string? environment = null, string member = "cloudshell-test", string? externalIssuer = null)
+    internal static async Task<WebApplication> CreateProtectedAppAsync(bool includeLifecycleResource = false,
+        string? environment = null, string member = "cloudshell-test", string? externalIssuer = null,
+        Action<IConfiguration>? configure = null)
     {
         var contentRoot = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(contentRoot);
@@ -523,6 +524,7 @@ public sealed class RemoteControlPlaneAuthenticationTests
             builder.Services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, DirectoryHandler>("Directory", _ => { });
         }
 
+        configure?.Invoke(builder.Configuration);
         var controlPlane = builder.AddCloudShellControlPlane();
         if (includeLifecycleResource)
         {

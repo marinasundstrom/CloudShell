@@ -762,9 +762,42 @@ This prevents automatic credential forwarding and cookie reuse between connectio
 Host overrides of the transport must preserve these guarantees.
 
 This is an opt-in client factory, not a UI switcher. Existing default manager
-registrations remain unchanged. Membership checks, route and provider-view binding,
-and the environment switcher remain tracked in the
+registrations remain unchanged. Live provider validation, route and provider-view
+binding, and the environment switcher remain tracked in the
 [tenant environments proposal](proposals/core/tenant-environments.md).
+
+### Delegated WebUI connections
+
+Blazor hosts can use `AddDelegatedEnvironmentAccess<TProvider>` in place of
+`AddTenantEnvironmentAccess<TResolver>` to bind a connection to the signed-in
+user. The host supplies its normal `AuthenticationStateProvider` and an
+`IDelegatedEnvironmentTokenProvider` implementation. For example, with
+`DirectoryTokens` implemented by the host extension and a validated catalog
+already registered, configure the UI services as follows.
+
+```csharp
+builder.Services.AddControlPlaneEnvironmentConnections()
+    .AddDelegatedEnvironmentAccess<DirectoryTokens>(membershipOptions);
+```
+
+Resolve `TenantEnvironmentAccess` to list authorized destinations and
+`ControlPlaneEnvironmentConnectionFactory` to connect by ID in the same scope.
+Use the returned managers only for that connection and dispose the bundle
+when leaving the environment.
+
+- The client requires HTTPS and asks the token provider on each request for a
+  bearer access token for the captured user and catalog destination. The host
+  maps the connection profile to the target audience and required scopes.
+  It owns provider-specific acquisition, refresh and any secure token cache.
+  Never substitute a service identity or send the browser sign-in cookie.
+- A Blazor authentication state change invalidates existing connections,
+  including requests still acquiring a token. Reconnect after reauthorization.
+  Authentication providers must notify state changes. Already dispatched
+  operations and open streams are outside this invalidation mechanism.
+- An absent token or invalidated connection fails locally. No token is
+  persisted by this adapter. Destination membership and permissions still
+  apply independently. No production directory token provider or switcher
+  is installed automatically.
 
 ## Unsaved navigation protection
 

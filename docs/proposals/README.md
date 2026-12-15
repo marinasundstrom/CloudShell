@@ -35,7 +35,7 @@ for new features. Keep Launcher compatibility visible throughout this work.
 Active architecture increment: [Tenant environments](core/tenant-environments.md)
 is partially implemented. Each environment has its own Control Plane; the
 validated catalog, configured membership and destination-bound clients are available.
-Remaining work is delegated credentials, route/provider-view binding, and guarded UI switching
+Remaining work is live provider validation, route/provider-view binding, and guarded UI switching
 for shared installations. Host-scoped [environment customization](../environment-customization.md)
 is available through C# builders and configuration; tenant theme inheritance and
 branding administration remain planned.

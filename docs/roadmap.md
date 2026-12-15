@@ -357,8 +357,10 @@ Use one Control Plane per environment, with one or more environments belonging
 to the installation's tenant. Local development retains one environment without
 a switcher. A validated opt-in connection catalog and destination-bound client
 bundles support [configured membership](authentication-and-authorization.md#tenant-membership-and-environment-admission).
-Implement delegated credential resolution, route/provider-view
-binding, and remaining editor adoption before exposing the switcher. The shared
+The [delegated WebUI adapter](hosting-model.md#delegated-webui-connections)
+binds connections to the current user. Exercise a real token provider in split
+hosting, bind routes and provider views, and complete editor adoption before
+exposing the switcher. The shared
 unsaved-navigation guard now protects initial configuration and operational panels. Multiple
 environments inside one Control Plane are outside this work.
 

@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Added [delegated Blazor connections](docs/hosting-model.md#delegated-webui-connections)
+  with per-destination token acquisition and invalidation on user changes.
+
 - Added opt-in [tenant admission](docs/authentication-and-authorization.md#tenant-membership-and-environment-admission)
   for scoped environment connections, Control Plane management APIs and
   in-process permission checks. External schemes can supply a stable directory
