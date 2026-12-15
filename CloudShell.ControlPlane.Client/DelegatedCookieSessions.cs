@@ -9,6 +9,8 @@ namespace CloudShell.ControlPlane.Client;
 public interface IDelegatedCookieSessions
 {
     string GetAccessToken(ClaimsPrincipal caller);
+    /// <summary>Return the same cancellation token for the lifetime of one verified
+    /// login. Each replacement or independent login must have its own token.</summary>
     CancellationToken GetSessionEnded(ClaimsPrincipal caller);
 }
 

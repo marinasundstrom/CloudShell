@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Revalidate [routed circuits on reconnect](docs/hosting-model.md#routed-circuit-reconnects)
+  and preserve the provider view for the same active sign-in after fresh
+  admission. See [ADR-20261215-004](ADR.md#adr-20261215-004-revalidate-retained-circuits-on-transport-reconnect).
+
 - Verified [routed provider views](docs/hosting-model.md#routed-provider-views)
   against independent container apps and SQL databases with matching IDs.
   Routed Event Broker panels decline direct reads with anonymous or host

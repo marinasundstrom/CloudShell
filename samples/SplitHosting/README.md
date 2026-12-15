@@ -118,3 +118,23 @@ Preserve the public scheme and host at trusted proxies. The sample rejects
 unmapped origins before starting login. Visit `/resources` on either origin.
 Each host has a separate cookie. Follow a link to the other host to create a
 new circuit. Without the route map the original local sample remains active.
+
+## Browser reconnect check
+
+The optional Chromium test needs Docker and Playwright's Chromium browser.
+From the repository root, build with the optional test dependency and install
+the browser once if it is missing.
+
+```bash
+dotnet build CloudShell.Sample.Tests -p:BrowserTests=true
+pwsh CloudShell.Sample.Tests/bin/Debug/net11.0/playwright.ps1 install chromium
+dotnet test CloudShell.Sample.Tests -p:BrowserTests=true --no-build --filter "Category=BrowserIntegration"
+```
+
+The fixture runs a temporary HTTPS shell on loopback with an ephemeral
+certificate and a disposable Keycloak realm. It opens the container app
+Deployment pane, interrupts the WebSocket and checks the same circuit
+becomes interactive again. A second interruption sends the admission
+check to the wrong Control Plane. The pane must disappear. After reloading
+at the correct destination, signing out in another tab must clear the view.
+The default test build does not require Playwright.

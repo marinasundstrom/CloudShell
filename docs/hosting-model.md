@@ -790,8 +790,9 @@ when leaving the environment.
   maps the connection profile to the target audience and required scopes.
   It owns provider-specific acquisition, refresh and any secure token cache.
   Never substitute a service identity or send the browser sign-in cookie.
-- A Blazor authentication state change invalidates existing connections,
-  including requests still acquiring a token. Reconnect after reauthorization.
+- A new sign-in invalidates existing connections, including requests still
+  acquiring a token. Repeated notifications for the [same verified ticket](#routed-circuit-reconnects)
+  can preserve the original credentials.
   Authentication providers must notify state changes. Already dispatched
   operations and open streams are outside this invalidation mechanism.
 - An absent token or invalidated connection fails locally. No token is
@@ -831,7 +832,7 @@ the current user's tenant grants and the [destination identity](control-plane-ap
 before constructing routed layouts or pages. Login, setup, logout and access
 denied use the account layout independently. The navigation, heading and
 settings show the catalog display name. Failed admission shows a generic
-denial with a full reload option. A changed authentication state or ended
+denial with a full reload option. A changed sign-in or ended
 delegated cookie session disposes the bundle and removes routed content.
 Reload to establish a fresh binding.
 
@@ -843,6 +844,23 @@ Routed registration selects Control Plane settings storage. Custom provider clie
 streams, CLI and launchers need their own destination and caller checks.
 A previously dispatched operation can still finish. There is no in-place
 switcher or automatic migration of local drafts.
+
+### Routed circuit reconnects
+
+The scoped Blazor circuit handler rechecks a retained connection on each
+transport reconnect. The original, still-active server ticket must match the
+current principal. `IDelegatedCookieSessions.GetSessionEnded` supplies the
+unique lifetime token for that login. A second ticket for the same issuer
+and subject counts as a different sign-in. Providers without this proof and
+unresolved authentication notifications fail closed.
+
+The shell rechecks membership and calls the destination identity endpoint
+with the bound user's credential. Success keeps the current component tree
+and managers. Failure ends the binding and clears the routed view. Reload to
+start a new circuit. An expired or evicted circuit needs a fresh page load.
+A browser that is offline cannot receive sign-out or other server updates
+until it communicates with the host again. This check does not implement
+continuous roster synchronization or credential refresh.
 
 ### Routed provider views
 

@@ -6,6 +6,9 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using CloudShell.ControlPlane.Authentication;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,6 +23,49 @@ public sealed class DelegatedEnvironmentAccessTests
             ["test"] = "https://test.shell.example.org",
             ["http"] = "https://other.shell.example.org"
         });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ReconnectRequiresOriginalTicketAndFreshDestinationAdmission(bool replaceLogin)
+    {
+        using var services = CreateServices(collection =>
+        {
+            AddRoutes(collection);
+            collection.AddLogging().AddAuthentication("shell").AddCookie("shell");
+            collection.AddDelegatedCookieSessions("shell");
+        });
+        using var scope = services.CreateScope();
+        var provider = scope.ServiceProvider;
+        var store = provider.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get("shell").SessionStore!;
+        var login = (Login)provider.GetRequiredService<AuthenticationStateProvider>();
+        var user = (await login.GetAuthenticationStateAsync()).User;
+        var ticket = new AuthenticationTicket(user, new AuthenticationProperties
+            { ExpiresUtc = DateTimeOffset.UtcNow.AddMinutes(5) }, "shell");
+        var key = await store.StoreAsync(ticket);
+        login.Publish((await store.RetrieveAsync(key))!.Principal);
+        var handler = provider.GetRequiredService<CircuitHandler>();
+        await handler.OnConnectionUpAsync(null!, default);
+        var binding = provider.GetRequiredService<ICloudShellEnvironmentBinding>();
+        Assert.True(await binding.BindAsync(new("https://test.shell.example.org/resources")));
+        var transport = provider.GetRequiredService<Transport>();
+        var manager = provider.GetRequiredService<IResourceManager>();
+
+        login.Publish((await store.RetrieveAsync(key))!.Principal);
+        await handler.OnConnectionUpAsync(null!, default);
+        Assert.Equal("Test", binding.DisplayName);
+        await manager.ListResourceGroupsAsync();
+        Assert.Equal(3, transport.Headers.Count);
+
+        // A second login by the same subject must never inherit the first circuit.
+        if (replaceLogin) key = await store.StoreAsync(ticket);
+        else transport.Identity = new("acme", "production");
+        login.Publish((await store.RetrieveAsync(key))!.Principal);
+        await handler.OnConnectionUpAsync(null!, default);
+        Assert.Null(binding.DisplayName);
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => manager.ListResourceGroupsAsync());
+        Assert.Equal(replaceLogin ? 3 : 4, transport.Headers.Count);
+    }
 
     [Fact]
     public async Task ScopedManagersRequireAdmissionAndCannotFollowAnotherOriginOrUser()
@@ -213,6 +259,12 @@ public sealed class DelegatedEnvironmentAccessTests
         private static AuthenticationState SignedIn(string subject) => new(new ClaimsPrincipal(new ClaimsIdentity(
             [new Claim("sub", subject, ClaimValueTypes.String, "https://directory.example.org")], "external")));
         public override Task<AuthenticationState> GetAuthenticationStateAsync() => Task.FromResult(state);
+        public void Publish(ClaimsPrincipal caller)
+        {
+            state = new(caller);
+            NotifyAuthenticationStateChanged(Task.FromResult(state));
+        }
+
         public void Set(string? subject)
         {
             state = subject is null ? new(new ClaimsPrincipal()) : SignedIn(subject);

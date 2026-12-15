@@ -5,7 +5,7 @@
 - Status: Partially implemented; catalog, destination-bound clients and configured membership available, UI switching not implemented.
 - Strategy fit: High; a business can manage several environments with independent Control Planes.
 - Canonical current behavior: [Hosting](../../hosting-model.md), [authentication](../../authentication-and-authorization.md), [persistence](../../persistence.md), and [resource metadata](../../resource-metadata.md).
-- Remaining action: verify browser reconnects and provider views, then the switcher and remaining editor guard adoption.
+- Remaining action: audit remaining provider adapters and editor guards before adding the switcher.
 - Out of scope: multiple environments inside one Control Plane, multi-tenant Control Planes, automatic Control Plane provisioning, billing, and cross-environment resource sharing.
 
 ## Deployment model
@@ -229,14 +229,15 @@ destinations/callers, in-flight operations, denied and cancelled connection crea
 shared transport disposal, scopes, redirects, and cookies. Configured tenant
 admission is available. UI selection remains open.
 
-1. Verify [authorized shell routes](../../hosting-model.md#environment-bound-shell-routes)
-   through browser navigation and reconnects, including sign-out in another tab.
-2. Extend [routed provider coverage](../../hosting-model.md#routed-provider-views)
+[Routed reconnects](../../hosting-model.md#routed-circuit-reconnects) recheck
+the original login and destination.
+
+1. Extend [routed provider coverage](../../hosting-model.md#routed-provider-views)
    to other provider runtime adapters, custom caches and open streams.
-3. Shared unsaved-navigation guard and route-aware switcher. Verify Stay, discard,
+2. Shared unsaved-navigation guard and route-aware switcher. Verify Stay, discard,
    failed save, Back/Forward, refresh, draft restoration, and rapid switching in
    both light and dark mode and at narrow widths.
-4. Provider views, settings, palettes, telemetry, notifications, and runtime audit.
+3. Provider views, settings, palettes, telemetry, notifications, and runtime audit.
    Verify each view reaches the selected Control Plane; check shared-machine
    container/process ownership and recovery without duplicate adoption.
 

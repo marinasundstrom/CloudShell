@@ -1,0 +1,111 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Threading.Channels;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Components.Server.Circuits;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Playwright;
+
+namespace CloudShell.Sample.Tests;
+
+public sealed partial class LiveKeycloakDelegationTests
+{
+    [Fact]
+    [Trait("Category", "Integration")]
+    [Trait("Category", "DockerIntegration")]
+    [Trait("Category", "BrowserIntegration")]
+    public async Task ReconnectRetainsProviderViewOnlyForTheOriginalSession()
+    {
+        // Keycloak needs an exact callback origin before the shell starts.
+        using (var listener = new TcpListener(IPAddress.Loopback, 0))
+        {
+            listener.Start();
+            browserPort = ((IPEndPoint)listener.LocalEndpoint).Port;
+        }
+        using var key = RSA.Create(2048);
+        var request = new CertificateRequest("CN=test.localhost", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddHours(1));
+        var connections = new ConnectionTracker();
+
+        await WithShellAsync(async (shell, issuer, _, _, routes, ct) =>
+        {
+            shell.UseWebSockets();
+            shell.Use(async (context, next) =>
+            {
+                if (context.Request.Path == "/_blazor" && context.WebSockets.IsWebSocketRequest)
+                    connections.Sockets.Writer.TryWrite(context);
+                await next();
+            });
+            await shell.StartAsync(ct);
+            using var playwright = await Playwright.CreateAsync();
+            await using var browser = await playwright.Chromium.LaunchAsync();
+            await using var context = await browser.NewContextAsync(new() { IgnoreHTTPSErrors = true });
+            var page = await context.NewPageAsync();
+            // Only the interactive layout reads this preference, after prerender.
+            await page.AddInitScriptAsync("if (location.hostname === 'test.localhost') localStorage.setItem('cloudshell.navigation.collapsed', 'true')");
+            await page.GotoAsync(Shell("test") + AppDetails + "deployment");
+            Assert.Equal(issuer + "/protocol/openid-connect/auth", new Uri(page.Url).GetLeftPart(UriPartial.Path));
+            await page.FillAsync("#username", "alice");
+            await page.FillAsync("#password", alicePassword);
+            await page.ClickAsync("#kc-login");
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            deadline.CancelAfter(TimeSpan.FromSeconds(60));
+            var circuit = await connections.Circuits.Reader.ReadAsync(deadline.Token);
+            var socket = await connections.Sockets.Reader.ReadAsync(deadline.Token);
+            var image = page.GetByText("example/api:test", new() { Exact = true });
+            await image.WaitForAsync();
+            var toggle = page.Locator("#navmenu-toggle");
+            await page.WaitForSelectorAsync("#navmenu-toggle.collapsed");
+
+            socket.Abort();
+            var resumed = await connections.Circuits.Reader.ReadAsync(deadline.Token);
+            Assert.Same(circuit, resumed);
+            await page.WaitForSelectorAsync("#components-reconnect-modal", new() { State = WaitForSelectorState.Hidden });
+            await page.WaitForSelectorAsync("#navmenu-toggle, .account-panel h1");
+            Assert.Equal(0, await page.Locator(".account-panel h1").CountAsync());
+            await toggle.ClickAsync();
+            await page.WaitForSelectorAsync("#navmenu-toggle:not(.collapsed)");
+            await image.WaitForAsync();
+            Assert.Equal(0, await page.GetByText("example/api:production").CountAsync());
+
+            // The other Control Plane rejects the Test audience. On reconnect
+            // this must remove the old view even though the login is unchanged.
+            var denied = page.GetByRole(AriaRole.Heading, new() { Name = "Access denied" });
+            routes.MisrouteTestAdmission = true;
+            (await connections.Sockets.Reader.ReadAsync(deadline.Token)).Abort();
+            Assert.Same(circuit, await connections.Circuits.Reader.ReadAsync(deadline.Token));
+            await denied.WaitForAsync();
+            Assert.Equal(0, await image.CountAsync());
+            Assert.Equal(0, await toggle.CountAsync());
+
+            routes.MisrouteTestAdmission = false;
+            await page.ReloadAsync();
+            await page.WaitForSelectorAsync("#navmenu-toggle.collapsed");
+            await image.WaitForAsync();
+            var logout = await context.NewPageAsync();
+            await logout.GotoAsync(Shell("test") + "/account/logout");
+            await logout.Locator("fluent-button[type=submit]").ClickAsync();
+            await denied.WaitForAsync();
+            Assert.Equal(0, await image.CountAsync());
+            Assert.Equal(0, await toggle.CountAsync());
+        }, builder =>
+        {
+            builder.Services.AddSingleton<CircuitHandler>(connections);
+            builder.WebHost.ConfigureKestrel(options =>
+                options.Listen(IPAddress.Loopback, browserPort.Value, listener => listener.UseHttps(certificate)));
+        });
+    }
+
+    private sealed class ConnectionTracker : CircuitHandler
+    {
+        public Channel<Circuit> Circuits { get; } = Channel.CreateUnbounded<Circuit>();
+        public Channel<HttpContext> Sockets { get; } = Channel.CreateUnbounded<HttpContext>();
+
+        public override Task OnConnectionUpAsync(Circuit circuit, CancellationToken cancellationToken) =>
+            Circuits.Writer.WriteAsync(circuit, cancellationToken).AsTask();
+    }
+}

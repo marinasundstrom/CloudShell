@@ -329,8 +329,10 @@ destination-specific values. A direct deployment link for Alice on
 Production receives 403 without the resource layout. An unmapped origin is
 rejected before login. The test transfers the principal into a fresh Blazor server scope
 after the HTTP request ends. It verifies delegated calls with no current
-HTTP context and rejects reuse after cookie sign-out. Automated browser reconnect coverage,
-external provider logout notifications and directory federation remain open.
+HTTP context and rejects reuse after cookie sign-out. The optional
+[Chromium check](../samples/SplitHosting/README.md#browser-reconnect-check)
+exercises [retained circuits](hosting-model.md#routed-circuit-reconnects).
+External provider logout notifications and directory federation remain open.
 
 ## Hosting-specific authentication
 

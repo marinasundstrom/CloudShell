@@ -29,13 +29,15 @@ using static CloudShell.Sample.Tests.LiveKeycloakIdentitySetupTests;
 namespace CloudShell.Sample.Tests;
 
 [Collection(SampleSmokeCollection.Name)]
-public sealed class LiveKeycloakDelegationTests
+public sealed partial class LiveKeycloakDelegationTests
 {
     private const string Bob = "773647fe-3cc3-4214-9cb8-8c5a8492195a";
     private const string Alice = "a192310e-809c-4cce-b9f0-ec543fa10ef7";
     private const string AppDetails = "/resources/application.container-app%3Aapi/details?tab=application%3A";
     private static int Replicas(string id) => id == "test" ? 2 : 5;
-    private static string Shell(string id) => $"https://{id}.shell.example.org";
+    private int? browserPort = null;
+    private string Shell(string id) => browserPort is null
+        ? $"https://{id}.shell.example.org" : $"https://{id}.localhost:{browserPort}";
     private readonly string alicePassword = Guid.NewGuid().ToString("N");
     private readonly string bobPassword = Guid.NewGuid().ToString("N");
     private readonly string secret = Guid.NewGuid().ToString("N");
@@ -43,52 +45,9 @@ public sealed class LiveKeycloakDelegationTests
     [Fact]
     [Trait("Category", "Integration")]
     [Trait("Category", "DockerIntegration")]
-    public async Task KeycloakSignIn_DelegatesOnlyToAuthorizedDestinations()
-    {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(5));
-        var ct = timeout.Token;
-        var name = "cloudshell-delegation-" + Guid.NewGuid().ToString("N");
-        var root = Directory.CreateTempSubdirectory("cloudshell-delegation-");
-        try
+    public Task KeycloakSignIn_DelegatesOnlyToAuthorizedDestinations() =>
+        WithShellAsync(async (shell, issuer, test, production, routes, ct) =>
         {
-            var issuer = await StartKeycloakAsync(name, root, ct);
-            await using var test = await StartPlaneAsync(root, issuer, "test", ct);
-            await using var production = await StartPlaneAsync(root, issuer, "production", ct);
-            using var routes = new Destinations(test, production);
-            var builder = CreateBuilder(root, "shell");
-            var config = builder.Configuration;
-            config["Authentication:Mode"] = "OpenIdConnect";
-            config["Authentication:OpenIdConnect:Authority"] = issuer;
-            config["Authentication:OpenIdConnect:RequireHttpsMetadata"] = "false";
-            config["Authentication:OpenIdConnect:ClientId"] = "shell";
-            config["Authentication:OpenIdConnect:ClientSecret"] = secret;
-            config["CloudShell:EnvironmentConnections:DefaultEnvironmentId"] = "test";
-            config["CloudShell:EnvironmentAccess:TenantId"] = "team";
-            // Both shell grants are stale. Each destination must enforce its own roster.
-            foreach (var (index, id, subject) in new[] { (0, "test", Alice), (1, "production", Bob) })
-            {
-                config[$"CloudShell:EnvironmentRoutes:{id}"] = Shell(id);
-                var entry = $"CloudShell:EnvironmentConnections:Environments:{index}:";
-                config[entry + "Id"] = id;
-                config[entry + "DisplayName"] = "Team " + id;
-                config[entry + "ConnectionProfile"] = id;
-                config[entry + "BaseAddress"] = $"https://{id}.example.org";
-                var member = $"CloudShell:EnvironmentAccess:Members:{index}:";
-                config[member + "Issuer"] = issuer;
-                config[member + "Subject"] = subject;
-                config[member + "EnvironmentIds:0"] = "test";
-                config[member + "EnvironmentIds:1"] = "production";
-            }
-            builder.AddEnvironmentHosting();
-            builder.Services.Configure<OpenIdConnectOptions>(EnvironmentHosting.Scheme, options => options.ResponseMode = "query");
-            builder.AddCloudShellUi()
-                .AddExtension(new ResourceManagerExtension(includeSettings: false))
-                .AddExtension(new BuiltInProviderResourceManagerUiExtension());
-            builder.Services.AddSingleton<IHttpMessageHandlerFactory>(routes);
-            await using var shell = builder.Build();
-            shell.UseEnvironmentOrigins();
-            await shell.UseCloudShellUiAsync();
-            shell.MapCloudShellUi<App>().RequireAuthorization();
             var bothSignedIn = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var count = 0;
             var principals = new System.Collections.Concurrent.ConcurrentDictionary<string, ClaimsPrincipal>();
@@ -221,6 +180,57 @@ public sealed class LiveKeycloakDelegationTests
             Assert.Equal(3, routes.Denials);
             using var unknown = await browser.GetAsync("https://unknown.shell.example.org/resources", ct);
             Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
+        });
+
+    private async Task WithShellAsync(
+        Func<WebApplication, string, WebApplication, WebApplication, Destinations, CancellationToken, Task> exercise,
+        Action<WebApplicationBuilder>? configureHost = null)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+        var ct = timeout.Token;
+        var name = "cloudshell-delegation-" + Guid.NewGuid().ToString("N");
+        var root = Directory.CreateTempSubdirectory("cloudshell-delegation-");
+        try
+        {
+            var issuer = await StartKeycloakAsync(name, root, ct);
+            await using var test = await StartPlaneAsync(root, issuer, "test", ct);
+            await using var production = await StartPlaneAsync(root, issuer, "production", ct);
+            using var routes = new Destinations(test, production);
+            var builder = CreateBuilder(root, "shell", configureHost);
+            var config = builder.Configuration;
+            config["Authentication:Mode"] = "OpenIdConnect";
+            config["Authentication:OpenIdConnect:Authority"] = issuer;
+            config["Authentication:OpenIdConnect:RequireHttpsMetadata"] = "false";
+            config["Authentication:OpenIdConnect:ClientId"] = "shell";
+            config["Authentication:OpenIdConnect:ClientSecret"] = secret;
+            config["CloudShell:EnvironmentConnections:DefaultEnvironmentId"] = "test";
+            config["CloudShell:EnvironmentAccess:TenantId"] = "team";
+            // Both shell grants are stale. Each destination must enforce its own roster.
+            foreach (var (index, id, subject) in new[] { (0, "test", Alice), (1, "production", Bob) })
+            {
+                config[$"CloudShell:EnvironmentRoutes:{id}"] = Shell(id);
+                var entry = $"CloudShell:EnvironmentConnections:Environments:{index}:";
+                config[entry + "Id"] = id;
+                config[entry + "DisplayName"] = "Team " + id;
+                config[entry + "ConnectionProfile"] = id;
+                config[entry + "BaseAddress"] = $"https://{id}.example.org";
+                var member = $"CloudShell:EnvironmentAccess:Members:{index}:";
+                config[member + "Issuer"] = issuer;
+                config[member + "Subject"] = subject;
+                config[member + "EnvironmentIds:0"] = "test";
+                config[member + "EnvironmentIds:1"] = "production";
+            }
+            builder.AddEnvironmentHosting();
+            builder.Services.Configure<OpenIdConnectOptions>(EnvironmentHosting.Scheme, options => options.ResponseMode = "query");
+            builder.AddCloudShellUi()
+                .AddExtension(new ResourceManagerExtension(includeSettings: false))
+                .AddExtension(new BuiltInProviderResourceManagerUiExtension());
+            builder.Services.AddSingleton<IHttpMessageHandlerFactory>(routes);
+            await using var shell = builder.Build();
+            shell.UseEnvironmentOrigins();
+            await shell.UseCloudShellUiAsync();
+            shell.MapCloudShellUi<App>().RequireAuthorization();
+            await exercise(shell, issuer, test, production, routes, ct);
         }
         finally
         {
@@ -229,7 +239,7 @@ public sealed class LiveKeycloakDelegationTests
         }
     }
 
-    private static WebApplicationBuilder CreateBuilder(DirectoryInfo root, string id)
+    private static WebApplicationBuilder CreateBuilder(DirectoryInfo root, string id, Action<WebApplicationBuilder>? configureHost = null)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
@@ -237,7 +247,8 @@ public sealed class LiveKeycloakDelegationTests
             ContentRootPath = root.CreateSubdirectory(id).FullName,
             Args = ["--hostBuilder:reloadConfigOnChange=false"]
         });
-        builder.WebHost.UseTestServer();
+        if (configureHost is null) builder.WebHost.UseTestServer();
+        else configureHost(builder);
         builder.Logging.ClearProviders();
         builder.Configuration["Authentication:Enabled"] = "true";
         return builder;
@@ -300,6 +311,7 @@ public sealed class LiveKeycloakDelegationTests
         private readonly HttpMessageInvoker testApi = new(test.GetTestServer().CreateHandler());
         private readonly HttpMessageInvoker productionApi = new(production.GetTestServer().CreateHandler());
         private int denials;
+        public volatile bool MisrouteTestAdmission = false;
         public int Denials => Volatile.Read(ref denials);
         public HttpMessageHandler CreateHandler(string name) => this;
 
@@ -307,6 +319,8 @@ public sealed class LiveKeycloakDelegationTests
         {
             var target = request.RequestUri!.Host switch
             {
+                "test.example.org" when MisrouteTestAdmission &&
+                    request.RequestUri.AbsolutePath == "/api/control-plane/v1/environment" => productionApi,
                 "test.example.org" => testApi,
                 "production.example.org" => productionApi,
                 _ => throw new InvalidOperationException("Unknown test destination.")
@@ -328,7 +342,7 @@ public sealed class LiveKeycloakDelegationTests
         }
     }
 
-    private static async Task<CookieContainer> SignInAsync(WebApplication shell, string issuer, string username, string password,
+    private async Task<CookieContainer> SignInAsync(WebApplication shell, string issuer, string username, string password,
         string expectedTarget, CancellationToken ct, string? origin = null)
     {
         using var client = shell.GetTestClient();

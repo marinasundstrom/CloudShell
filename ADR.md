@@ -11,6 +11,16 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-15
 
+### ADR-20261215-004: Revalidate retained circuits on transport reconnect
+
+A Blazor transport reconnect can publish a fresh principal for the original
+sign-in. Retain the environment and its managers only when the server confirms
+the same active ticket, shell membership and destination identity. A new
+login for the same subject must start a fresh circuit. If verification fails,
+dispose the binding and require a reload. This preserves interactive state
+across a brief disconnect without allowing a circuit to follow another user
+or destination.
+
 ### ADR-20261215-003: Bind a split shell origin to one authorized destination
 
 Give each routed environment a stable HTTPS shell origin. Existing absolute
