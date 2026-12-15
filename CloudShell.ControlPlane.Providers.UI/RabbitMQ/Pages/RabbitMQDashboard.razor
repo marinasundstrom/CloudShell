@@ -8,7 +8,12 @@
 @inject IRabbitMQBrokerDashboardProvider DashboardProvider
 @inject IJSRuntime JS
 
-@if (Panel.Unsupported)
+@if (DashboardProvider is NoopRabbitMQBrokerDashboardProvider)
+{
+    <EmptyState Title="Broker counters unavailable"
+                Message="This UI host has no RabbitMQ Management API provider." />
+}
+else if (Panel.Unsupported)
 {
     <EmptyState Title="Dashboard is not supported"
                 Message="This resource type does not expose RabbitMQ dashboard data." />
@@ -206,6 +211,7 @@ else
 
     protected override Task OnParametersSetAsync()
     {
+        if (DashboardProvider is NoopRabbitMQBrokerDashboardProvider) return Task.CompletedTask;
         if (Scope != (ResourceId, QueueFilter, QueueName))
         {
             Scope = (ResourceId, QueueFilter, QueueName);
@@ -223,6 +229,7 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (DashboardProvider is NoopRabbitMQBrokerDashboardProvider) return;
         if (firstRender)
         {
             Module = await JS.InvokeAsync<IJSObjectReference>(

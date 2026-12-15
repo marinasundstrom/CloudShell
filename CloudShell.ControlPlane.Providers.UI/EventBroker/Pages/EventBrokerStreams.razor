@@ -303,6 +303,15 @@ else
                 return;
             }
 
+            // This direct client only supports local authority or anonymous access.
+            // Neither carries the routed user's destination-bound authorization.
+            if (Services.GetService<CloudShell.Abstractions.Shell.ICloudShellEnvironmentBinding>() is not null)
+            {
+                ClearSnapshot();
+                Error = "Stream inventory is unavailable for routed environments.";
+                return;
+            }
+
             using var httpClient = new HttpClient();
             var tokenService = Services.GetService<BuiltInAuthorityTokenService>();
             if (tokenService is not null)

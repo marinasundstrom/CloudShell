@@ -844,6 +844,28 @@ streams, CLI and launchers need their own destination and caller checks.
 A previously dispatched operation can still finish. There is no in-place
 switcher or automatic migration of local drafts.
 
+### Routed provider views
+
+When the UI host loads the built-in provider UI extension, container app
+`Deployment` and `Scale and replicas` use the admitted scope's resource, deployment,
+event, template and replica managers. [Live Keycloak coverage](authentication-and-authorization.md#live-keycloak-delegation)
+checks the same app ID against independent destinations. SQL Server database
+inventory reads child and visible database registrations through the scoped
+resource manager. The test verifies different database names for the same
+server and database IDs. The test host loads the extension explicitly. The
+minimal split UI keeps its original dependencies.
+
+Event Broker stream inventory uses a direct broker client. The routed pane and
+summary decline this request until a destination-bound delegated adapter exists.
+The authorized resource's protocol metadata remains visible. Device Registry,
+Configuration Store, Secrets Vault and RabbitMQ runtime views require separate
+provider services. The test verifies that missing adapters show an
+unavailable state for device inventory, setting values, secrets, certificates,
+broker counters and topology. The RabbitMQ dashboard skips chart loading
+when the Management API provider is absent. Do not register a shared runtime
+client or local authority to fill that gap. Custom providers must test their own data paths and caches with
+matching IDs and different grants before enabling them across environments.
+
 ## Unsaved navigation protection
 
 The shell owns one `UnsavedNavigationGuard` and a circuit-scoped

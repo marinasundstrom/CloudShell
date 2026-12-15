@@ -231,7 +231,8 @@ admission is available. UI selection remains open.
 
 1. Verify [authorized shell routes](../../hosting-model.md#environment-bound-shell-routes)
    through browser navigation and reconnects, including sign-out in another tab.
-2. Check provider-specific views, custom caches and open streams across origins.
+2. Extend [routed provider coverage](../../hosting-model.md#routed-provider-views)
+   to other provider runtime adapters, custom caches and open streams.
 3. Shared unsaved-navigation guard and route-aware switcher. Verify Stay, discard,
    failed save, Back/Forward, refresh, draft restoration, and rapid switching in
    both light and dark mode and at narrow widths.

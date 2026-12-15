@@ -6,7 +6,11 @@
 @implements IDisposable
 @inject IRabbitMQBrokerDashboardProvider DashboardProvider
 
-@if (IsLoading && Snapshot is null)
+@if (DashboardProvider is NoopRabbitMQBrokerDashboardProvider)
+{
+    <p role="status">Broker counters unavailable on this host.</p>
+}
+else if (IsLoading && Snapshot is null)
 {
     <PanelLoadingIndicator Label="Loading broker counters…" />
 }
@@ -87,7 +91,7 @@
             Error = null;
             SnapshotResourceId = resource?.Id;
         }
-        if (resource is null) return Task.CompletedTask;
+        if (resource is null || DashboardProvider is NoopRabbitMQBrokerDashboardProvider) return Task.CompletedTask;
         return Refresh.TryLoadAsync(async token =>
         {
             Error = null;

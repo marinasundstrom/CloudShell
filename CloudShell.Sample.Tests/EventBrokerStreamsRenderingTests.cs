@@ -7,6 +7,7 @@ using System.Reflection;
 using CloudShell.Abstractions.Authorization;
 using CloudShell.Abstractions.ControlPlane;
 using CloudShell.Abstractions.ResourceManager;
+using CloudShell.Abstractions.Shell;
 using CloudShell.ControlPlane.Authentication;
 using CloudShell.ControlPlane.Providers.UI.EventBroker.Pages;
 using Microsoft.AspNetCore.Components;
@@ -54,19 +55,23 @@ public sealed class EventBrokerStreamsRenderingTests
     }
 
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(false, true)]
-    [InlineData(true, true)]
-    public async Task PopulatedStreamsRenderInSharedPanelsWithEndpointLinks(bool signInEnabled, bool hasIssuer)
+    [InlineData(false, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, true, false)]
+    [InlineData(false, false, true)]
+    [InlineData(true, true, true)]
+    public async Task StreamInventoryUsesDirectBrokerAccessOnlyOutsideRoutedHosts(bool signInEnabled, bool hasIssuer, bool routed)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         await using var endpoint = builder.Build();
         const string longName = "production/orders/international-fulfillment-and-returns";
         var timestamp = new DateTimeOffset(2026, 12, 3, 10, 30, 0, TimeSpan.Zero);
+        var requests = 0;
         var receivedBearer = false;
         endpoint.MapGet("/api/events/brokers/broker/streams", (Microsoft.AspNetCore.Http.HttpRequest request) =>
         {
+            Interlocked.Increment(ref requests);
             receivedBearer = request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.Ordinal);
             return new[]
             {
@@ -85,6 +90,8 @@ public sealed class EventBrokerStreamsRenderingTests
         services.AddSingleton<IJSRuntime, PrerenderJs>();
             services.AddSingleton(Options.Create(new CloudShellAuthenticationOptions { Enabled = signInEnabled }));
             services.AddSingleton<ICloudShellAuthorizationService>(new Authorization(true));
+            if (routed)
+                services.AddSingleton(DispatchProxy.Create<ICloudShellEnvironmentBinding, ResourceManagerProxy>());
             if (hasIssuer)
                 services.AddSingleton<BuiltInAuthorityTokenService>();
             var manager = DispatchProxy.Create<IResourceManager, ResourceManagerProxy>();
@@ -98,6 +105,13 @@ public sealed class EventBrokerStreamsRenderingTests
                     new Dictionary<string, object?> { [nameof(EventBrokerStreams.ResourceId)] = "broker" }));
                 return rendered.ToHtmlString();
             });
+            if (routed)
+            {
+                Assert.Equal(0, requests);
+                Assert.Contains("Stream inventory is unavailable for routed environments.", html);
+                Assert.DoesNotContain(longName, html);
+                return;
+            }
             Assert.Equal(hasIssuer, receivedBearer);
             Assert.Contains("aria-label=\"Protocols\"", html);
             Assert.Contains("aria-label=\"Streams\"", html);

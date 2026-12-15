@@ -6,7 +6,12 @@
 @inject IResourceManager ResourceManager
 @inject IRabbitMQBrokerTopologyProvider TopologyProvider
 
-@if (Panel.Unsupported)
+@if (TopologyProvider is NoopRabbitMQBrokerTopologyProvider)
+{
+    <EmptyState Title="Broker topology unavailable"
+                Message="This UI host has no RabbitMQ Management API provider." />
+}
+else if (Panel.Unsupported)
 {
     <EmptyState Title="Topology is not supported"
                 Message="This resource type does not expose RabbitMQ topology." />
@@ -181,6 +186,7 @@ else
 
     protected override Task OnParametersSetAsync()
     {
+        if (TopologyProvider is NoopRabbitMQBrokerTopologyProvider) return Task.CompletedTask;
         if (BrokerId != ResourceId)
         {
             BrokerId = ResourceId;

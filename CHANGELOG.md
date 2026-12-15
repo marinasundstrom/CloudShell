@@ -10,6 +10,11 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Verified [routed provider views](docs/hosting-model.md#routed-provider-views)
+  against independent container apps and SQL databases with matching IDs.
+  Routed Event Broker panels decline direct reads with anonymous or host
+  credentials. RabbitMQ panels flag missing provider support explicitly.
+
 - Added [environment-bound shell routes](docs/hosting-model.md#environment-bound-shell-routes)
   to split hosting. Page rendering and scoped managers require matching
   destination admission. See [ADR-20261215-003](ADR.md#adr-20261215-003-bind-a-split-shell-origin-to-one-authorized-destination).

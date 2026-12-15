@@ -322,7 +322,10 @@ grant (403). Both destinations reject a valid token issued for the other
 audience (401).
 
 The live check opens the resource list on each [routed shell origin](hosting-model.md#environment-bound-shell-routes)
-and checks the server-rendered environment label. A direct link for Alice on
+and checks the server-rendered environment label. Both planes register the
+same container app ID with different images and replica counts. The test
+opens the built-in Deployment and Scale and replicas panes and checks their
+destination-specific values. A direct deployment link for Alice on
 Production receives 403 without the resource layout. An unmapped origin is
 rejected before login. The test transfers the principal into a fresh Blazor server scope
 after the HTTP request ends. It verifies delegated calls with no current

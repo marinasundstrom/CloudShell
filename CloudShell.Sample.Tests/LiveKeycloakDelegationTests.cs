@@ -12,6 +12,8 @@ using CloudShell.ControlPlane.Client;
 using CloudShell.ControlPlane.Hosting;
 using CloudShell.ControlPlane.ResourceModel;
 using CloudShell.ControlPlane.Providers;
+using CloudShell.ControlPlane.Providers.UI;
+using CloudShell.ResourceModel;
 using CloudShell.SplitHosting.UI;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
@@ -31,6 +33,8 @@ public sealed class LiveKeycloakDelegationTests
 {
     private const string Bob = "773647fe-3cc3-4214-9cb8-8c5a8492195a";
     private const string Alice = "a192310e-809c-4cce-b9f0-ec543fa10ef7";
+    private const string AppDetails = "/resources/application.container-app%3Aapi/details?tab=application%3A";
+    private static int Replicas(string id) => id == "test" ? 2 : 5;
     private static string Shell(string id) => $"https://{id}.shell.example.org";
     private readonly string alicePassword = Guid.NewGuid().ToString("N");
     private readonly string bobPassword = Guid.NewGuid().ToString("N");
@@ -77,7 +81,9 @@ public sealed class LiveKeycloakDelegationTests
             }
             builder.AddEnvironmentHosting();
             builder.Services.Configure<OpenIdConnectOptions>(EnvironmentHosting.Scheme, options => options.ResponseMode = "query");
-            builder.AddCloudShellUi().AddExtension(new ResourceManagerExtension(includeSettings: false));
+            builder.AddCloudShellUi()
+                .AddExtension(new ResourceManagerExtension(includeSettings: false))
+                .AddExtension(new BuiltInProviderResourceManagerUiExtension());
             builder.Services.AddSingleton<IHttpMessageHandlerFactory>(routes);
             await using var shell = builder.Build();
             shell.UseEnvironmentOrigins();
@@ -107,6 +113,46 @@ public sealed class LiveKeycloakDelegationTests
                 using var html = await browser.SendAsync(open, ct);
                 html.EnsureSuccessStatusCode();
                 Assert.Contains("Team " + target, await html.Content.ReadAsStringAsync(ct));
+
+                async Task<string> OpenPaneAsync(string resourceId, string pane)
+                {
+                    var uri = new Uri(Shell(target) +
+                        $"/resources/{Uri.EscapeDataString(resourceId)}/details?tab={Uri.EscapeDataString(pane)}");
+                    using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+                    request.Headers.Add("Cookie", cookies.GetCookieHeader(uri));
+                    using var response = await browser.SendAsync(request, ct);
+                    response.EnsureSuccessStatusCode();
+                    return await response.Content.ReadAsStringAsync(ct);
+                }
+
+                var deployment = await OpenPaneAsync("application.container-app:api", "application:deployment");
+                Assert.Contains($"example/api:{target}", deployment);
+                Assert.DoesNotContain($"example/api:{other}", deployment);
+                var scaling = await OpenPaneAsync("application.container-app:api", "application:scale-replicas");
+                Assert.Contains("graph-container-app-replicas", scaling);
+                Assert.Contains($">{Replicas(target)}</dd>", scaling);
+                Assert.DoesNotContain($">{Replicas(other)}</dd>", scaling);
+
+                var databases = await OpenPaneAsync("application.sql-server:sql", "application:databases");
+                Assert.Contains("SQL Server databases", databases);
+                Assert.Contains($"orders_{target}", databases);
+                Assert.DoesNotContain($"orders_{other}", databases);
+
+                // Runtime-specific services have no delegated adapter in this UI host.
+                foreach (var (resourceIdForPane, pane, expected) in new[]
+                {
+                    ("configuration.store:settings", "general:values", "Setting management unavailable"),
+                    ("secrets.vault:vault", "general:secrets", "Secret management unavailable"),
+                    ("secrets.vault:vault", "general:certificates", "Certificate management unavailable"),
+                    ("iot.device-registry:devices", "general:enrolled-devices", "Device inventory unavailable"),
+                    ("event.broker:events", "general:streams", "Stream inventory is unavailable for routed environments."),
+                    ("application.rabbitmq:queue", "messaging:broker-status", "Broker counters unavailable"),
+                    ("application.rabbitmq:queue", "messaging:topology", "Broker topology unavailable")
+                })
+                {
+                    var content = await OpenPaneAsync(resourceIdForPane, pane);
+                    Assert.True(content.Contains(expected, StringComparison.Ordinal), $"Expected unavailable state for {pane}.");
+                }
 
                 // The HTTP scope has ended. Only the authenticated principal crosses into the circuit.
                 await using var circuit = shell.Services.CreateAsyncScope();
@@ -163,7 +209,7 @@ public sealed class LiveKeycloakDelegationTests
             // A real sign-in at the wrong origin must never instantiate the resource layout.
             var deniedCookies = await SignInAsync(shell, issuer, "alice", alicePassword, "test", ct, "production");
             using var browser = shell.GetTestClient();
-            var page = new Uri(Shell("production") + "/resources");
+            var page = new Uri(Shell("production") + AppDetails + "deployment");
             using var deepLink = new HttpRequestMessage(HttpMethod.Get, page);
             deepLink.Headers.Add("Cookie", deniedCookies.GetCookieHeader(page));
             using var denied = await browser.SendAsync(deepLink, ct);
@@ -171,6 +217,7 @@ public sealed class LiveKeycloakDelegationTests
             var markup = await denied.Content.ReadAsStringAsync(ct);
             Assert.Contains("Access denied", markup);
             Assert.DoesNotContain("Team production", markup);
+            Assert.DoesNotContain("example/api:", markup);
             Assert.Equal(3, routes.Denials);
             using var unknown = await browser.GetAsync("https://unknown.shell.example.org/resources", ct);
             Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
@@ -219,9 +266,28 @@ public sealed class LiveKeycloakDelegationTests
         builder.AddCloudShellControlPlane().DefineResources(resources =>
         {
             var group = resources.AddResourceGroup("team", "Team", "Team");
+            var host = resources.AddDockerHost("sample").WithResourceGroup(group).WithAutoStart(false);
+            resources.AddContainerApplication("api").WithResourceGroup(group).WithAutoStart(false)
+                .UseDockerHost(host).WithImage($"example/api:{id}").WithReplicas(Replicas(id));
+            var server = resources.AddSqlServer("sql").WithResourceGroup(group).WithAutoStart(false)
+                .UseContainerHost(host);
+            resources.AddSqlDatabase("orders").WithResourceGroup(group).WithAutoStart(false)
+                .BelongsToServer(server).WithDatabaseName($"orders_{id}");
+            resources.AddConfigurationStore("settings").WithResourceGroup(group).WithAutoStart(false)
+                .WithEndpoint("https://settings.example.invalid");
+            resources.AddSecretsVault("vault").WithResourceGroup(group).WithAutoStart(false)
+                .WithEndpoint("https://vault.example.invalid");
+            resources.AddDeviceRegistry("devices").WithResourceGroup(group).WithAutoStart(false)
+                .WithEndpoint("https://devices.example.invalid");
+            resources.AddEventBroker("events").WithResourceGroup(group).WithAutoStart(false)
+                .WithHttpEndpoint("https://broker.example.invalid");
+            resources.AddRabbitMQ("queue").WithResourceGroup(group).WithAutoStart(false);
             resources.AddNetwork("orders").WithDisplayName(id).WithResourceGroup(group)
                 .WithNetworkKind("Logical").WithHostReadiness("logicalOnly");
-        }).UseNetworkResourceProvider();
+        }).UseNetworkResourceProvider().UseDockerHostResourceProvider().UseContainerApplicationResourceProvider()
+            .UseStorageBackedSqlServerResourceProvider().UseSqlDatabaseResourceProvider()
+            .UseConfigurationStoreResourceProvider().UseSecretsVaultResourceProvider()
+            .UseDeviceRegistryResourceProvider().UseEventBrokerResourceProvider().UseRabbitMQResourceProvider();
         var app = builder.Build();
         await app.UseCloudShellControlPlaneAsync();
         app.MapCloudShellControlPlane();
