@@ -5,7 +5,7 @@
 - Status: Partially implemented
 - Strategy fit: High. Teams need to deploy, operate and diagnose apps together.
 - Canonical feature docs: [Hosting](../../hosting-model.md), [authorization](../../authentication-and-authorization.md), [container apps](../../resources/container-apps.md) and [deployments](../../orchestration-and-deployments.md).
-- Remaining action: Validate isolation between concurrent users in the split WebUI.
+- Remaining action: Bind interactive WebUI sessions and routes to authorized destinations.
 - Out of scope: Shared multi-tenant Control Planes, cluster scheduling, host shells and autonomous changes.
 
 ## Environment admission follow-up
@@ -13,9 +13,9 @@
 [Configured membership](../../authentication-and-authorization.md#tenant-membership-and-environment-admission)
 and [scoped client access](../../hosting-model.md#destination-bound-clients)
 are available. Follow [tenant environments](tenant-environments.md#identity-and-access)
-and extend the [Keycloak check](../../authentication-and-authorization.md#live-keycloak-delegation)
-with two concurrent callers and identical Orders IDs in Test and Production. Test denial via a
-direct URL and verify no stale state survives a caller or environment change.
+and the [Keycloak check](../../authentication-and-authorization.md#live-keycloak-delegation)
+when moving from request scopes to interactive circuits. Test direct UI links
+and verify no stale state survives a caller or environment change.
 Define live revocation for credentials and streams before enabling switching.
 
 ## Access administration

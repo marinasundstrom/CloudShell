@@ -312,11 +312,18 @@ required.
 
 `LiveKeycloakDelegationTests` exercises a real Keycloak realm, OIDC code flow
 with PKCE, the authenticated cookie, Blazor server authentication state and
-two independently configured ASP.NET Core test hosts. It checks allowed
-access, a stale shell grant rejected by the destination (403), and a valid
-token sent to the wrong destination (401). This is an HTTP integration test.
-Browser rendering, live session revocation and directory federation remain
-separate work.
+two independently configured ASP.NET Core test hosts. Alice and Bob sign
+in concurrently with separate cookie jars and request-scoped tickets. Test
+admits only Alice and Production admits only Bob. Both environments have a
+`cloudshell.network:orders` resource with a different display name. Each user
+reads the correct resource and the other destination rejects the stale shell
+grant (403). Both destinations reject a valid token issued for the other
+audience (401).
+
+This HTTP integration test initializes Blazor authentication state from an
+authenticated request. A long-lived interactive circuit needs its own
+session binding. Browser rendering, live revocation and directory federation
+remain separate work.
 
 ## Hosting-specific authentication
 

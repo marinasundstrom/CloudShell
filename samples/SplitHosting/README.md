@@ -58,9 +58,13 @@ dotnet test CloudShell.Sample.Tests/CloudShell.Sample.Tests.csproj --filter Full
 ```
 
 The test imports a disposable realm into Keycloak 26.2 on a random loopback
-port. It generates temporary credentials, visits the login form, follows the
-CloudShell callback and exercises two in-process Control Plane hosts. The
-test removes its container and temporary files on exit. The loopback HTTP
+port. Two independent HTTP clients visit the login form and follow the
+CloudShell callback using generated credentials. The test keeps both sessions
+active while reading the same resource ID from two in-process Control Planes.
+Alice can read Test and Bob can read Production. Each must be denied at the
+other destination, even when the shell grants access to both.
+
+The test removes its container and temporary files on exit. The loopback HTTP
 exception is limited to the development fixture. Use HTTPS on shared hosts.
 
 The [provider](UI/KeycloakDelegatedTokenProvider.cs) demonstrates how a host

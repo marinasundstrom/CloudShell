@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Verified simultaneous Keycloak sign-ins with opposite environment grants
+  and identical resource IDs on two independent Control Planes.
+
 - Added a [Keycloak delegation sample and live sign-in check](samples/SplitHosting/README.md#keycloak-delegation-check)
   covering OIDC login, per-environment token exchange, destination membership
   and wrong-audience rejection.

@@ -6,6 +6,7 @@ using CloudShell.ControlPlane.Authentication;
 using CloudShell.ControlPlane.Client;
 using CloudShell.ControlPlane.Hosting;
 using CloudShell.ControlPlane.ResourceModel;
+using CloudShell.ControlPlane.Providers;
 using CloudShell.SplitHosting.UI;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
@@ -24,9 +25,11 @@ namespace CloudShell.Sample.Tests;
 [Collection(SampleSmokeCollection.Name)]
 public sealed class LiveKeycloakDelegationTests
 {
-    private const string Subject = "a192310e-809c-4cce-b9f0-ec543fa10ef7";
+    private const string Bob = "773647fe-3cc3-4214-9cb8-8c5a8492195a";
+    private const string Alice = "a192310e-809c-4cce-b9f0-ec543fa10ef7";
     private const string Shell = "https://localhost:5011";
-    private readonly string password = Guid.NewGuid().ToString("N");
+    private readonly string alicePassword = Guid.NewGuid().ToString("N");
+    private readonly string bobPassword = Guid.NewGuid().ToString("N");
     private readonly string secret = Guid.NewGuid().ToString("N");
 
     [Fact]
@@ -53,8 +56,9 @@ public sealed class LiveKeycloakDelegationTests
             config["Authentication:OpenIdConnect:ClientSecret"] = secret;
             var auth = builder.Services.AddCloudShellAuthentication(config);
             builder.Services.Configure<OpenIdConnectOptions>(auth.ChallengeScheme, options => options.ResponseMode = "query");
-            AuthenticationTicket? ticket = null;
-            builder.Services.AddScoped(_ => ticket ?? throw new InvalidOperationException("No signed-in session."));
+            builder.Services.AddScoped(sp => sp.GetRequiredService<IHttpContextAccessor>().HttpContext?
+                .Features.Get<IAuthenticateResultFeature>()?.AuthenticateResult?.Ticket
+                ?? throw new InvalidOperationException("No signed-in session."));
             builder.Services.AddScoped<AuthenticationStateProvider, ServerAuthenticationStateProvider>();
             builder.Services.AddControlPlaneEnvironmentCatalog(options =>
             {
@@ -64,37 +68,57 @@ public sealed class LiveKeycloakDelegationTests
             }).AddControlPlaneEnvironmentConnections().AddKeycloakDelegation(new()
             {
                 TenantId = "team",
-                // Deliberately stale shell grant. Production must check its own roster.
-                Members = [new() { Issuer = issuer, Subject = Subject, EnvironmentIds = ["test", "production"] }]
+                // Both shell grants are stale. Each destination must enforce its own roster.
+                Members =
+                [
+                    new() { Issuer = issuer, Subject = Alice, EnvironmentIds = ["test", "production"] },
+                    new() { Issuer = issuer, Subject = Bob, EnvironmentIds = ["test", "production"] }
+                ]
             });
             builder.Services.AddSingleton<IHttpMessageHandlerFactory>(routes);
             await using var shell = builder.Build();
             shell.UseAuthentication();
             shell.UseAuthorization();
+            var bothSignedIn = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var count = 0;
             shell.MapGet("/session", async (HttpContext context) =>
             {
-                ticket = (await context.AuthenticateAsync()).Ticket;
-                return Results.NoContent();
+                var services = context.RequestServices;
+                var state = services.GetRequiredService<AuthenticationStateProvider>();
+                ((IHostEnvironmentAuthenticationStateProvider)state).SetAuthenticationState(
+                    Task.FromResult(new AuthenticationState(context.User)));
+                var subject = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
+                Assert.True(subject is Alice or Bob);
+                var (target, other) = subject == Alice ? ("test", "production") : ("production", "test");
+                var connections = services.GetRequiredService<ControlPlaneEnvironmentConnectionFactory>();
+                using var allowed = await connections.ConnectAsync(target, ct);
+                using var denied = await connections.ConnectAsync(other, ct);
+
+                // Keep both user scopes alive while resolving their outbound credentials.
+                if (Interlocked.Increment(ref count) == 2)
+                    bothSignedIn.SetResult();
+                await bothSignedIn.Task.WaitAsync(TimeSpan.FromSeconds(45), ct);
+                const string resourceId = "cloudshell.network:orders";
+                var resource = await allowed.ControlPlane.GetResourceAsync(resourceId, ct);
+                Assert.NotNull(resource);
+                Assert.Equal(resourceId, resource.Id);
+                Assert.Equal(target, resource.EffectiveDisplayName);
+                await Assert.ThrowsAsync<UnauthorizedAccessException>(() => denied.ControlPlane.GetResourceAsync(resourceId, ct));
+
+                // Exercise audience validation independently of the shell's destination checks.
+                var provider = services.GetRequiredService<IDelegatedEnvironmentTokenProvider>();
+                var token = await provider.GetAccessTokenAsync(context.User, allowed.Environment, ct);
+                using var wrong = (other == "production" ? production : test).GetTestClient();
+                wrong.DefaultRequestHeaders.Authorization = new("Bearer", token);
+                using var response = await wrong.GetAsync("/api/control-plane/v1/resource-groups", ct);
+                Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+                return Results.Text(target);
             });
             await shell.StartAsync(ct);
-            await SignInAsync(shell, issuer, ct);
-            Assert.NotNull(ticket);
-            Assert.Equal(Subject, ticket.Principal.FindFirstValue(ClaimTypes.NameIdentifier));
-            await using var scope = shell.Services.CreateAsyncScope();
-            var state = scope.ServiceProvider.GetRequiredService<AuthenticationStateProvider>();
-            ((IHostEnvironmentAuthenticationStateProvider)state).SetAuthenticationState(
-                Task.FromResult(new AuthenticationState(ticket.Principal)));
-            var connections = scope.ServiceProvider.GetRequiredService<ControlPlaneEnvironmentConnectionFactory>();
-            using var allowed = await connections.ConnectAsync("test", ct);
-            using var denied = await connections.ConnectAsync("production", ct);
-            Assert.Equal("test", Assert.Single(await allowed.ControlPlane.ListResourceGroupsAsync(ct)).Id);
-            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => denied.ControlPlane.ListResourceGroupsAsync(ct));
-            Assert.Equal(HttpStatusCode.Forbidden, routes.LastStatus);
-
-            // Deliver the Test token to Production in the test transport only.
-            routes.Misroute = true;
-            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => allowed.ControlPlane.ListResourceGroupsAsync(ct));
-            Assert.Equal(HttpStatusCode.Unauthorized, routes.LastStatus);
+            await Task.WhenAll(
+                SignInAsync(shell, issuer, "alice", alicePassword, "test", ct),
+                SignInAsync(shell, issuer, "bob", bobPassword, "production", ct));
+            Assert.Equal(2, routes.Denials);
         }
         finally
         {
@@ -132,11 +156,16 @@ public sealed class LiveKeycloakDelegationTests
         config["CloudShell:EnvironmentAccess:TenantId"] = "team";
         config["CloudShell:EnvironmentAccess:EnvironmentId"] = id;
         config["CloudShell:EnvironmentAccess:Members:0:Issuer"] = issuer;
-        config["CloudShell:EnvironmentAccess:Members:0:Subject"] = Subject;
-        config["CloudShell:EnvironmentAccess:Members:0:EnvironmentIds:0"] = "test";
+        config["CloudShell:EnvironmentAccess:Members:0:Subject"] = id == "test" ? Alice : Bob;
+        config["CloudShell:EnvironmentAccess:Members:0:EnvironmentIds:0"] = id;
         config["Persistence:Provider"] = "Sqlite";
         config["Persistence:ConnectionString"] = "Data Source=Data/control-plane.db";
-        builder.AddCloudShellControlPlane().DefineResources(resources => resources.AddResourceGroup(id, id, "Team"));
+        builder.AddCloudShellControlPlane().DefineResources(resources =>
+        {
+            var group = resources.AddResourceGroup("team", "Team", "Team");
+            resources.AddNetwork("orders").WithDisplayName(id).WithResourceGroup(group)
+                .WithNetworkKind("Logical").WithHostReadiness("logicalOnly");
+        }).UseNetworkResourceProvider();
         var app = builder.Build();
         await app.UseCloudShellControlPlaneAsync();
         app.MapCloudShellControlPlane();
@@ -148,15 +177,21 @@ public sealed class LiveKeycloakDelegationTests
     {
         private readonly HttpMessageInvoker testApi = new(test.GetTestServer().CreateHandler());
         private readonly HttpMessageInvoker productionApi = new(production.GetTestServer().CreateHandler());
-        public HttpStatusCode LastStatus { get; private set; }
-        public bool Misroute { get; set; }
+        private int denials;
+        public int Denials => Volatile.Read(ref denials);
         public HttpMessageHandler CreateHandler(string name) => this;
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
-            var target = request.RequestUri!.Host == "test.example.org" && !Misroute ? testApi : productionApi;
+            var target = request.RequestUri!.Host switch
+            {
+                "test.example.org" => testApi,
+                "production.example.org" => productionApi,
+                _ => throw new InvalidOperationException("Unknown test destination.")
+            };
             var response = await target.SendAsync(request, ct);
-            LastStatus = response.StatusCode;
+            if (response.StatusCode == HttpStatusCode.Forbidden)
+                Interlocked.Increment(ref denials);
             return response;
         }
 
@@ -171,7 +206,8 @@ public sealed class LiveKeycloakDelegationTests
         }
     }
 
-    private async Task SignInAsync(WebApplication shell, string issuer, CancellationToken ct)
+    private static async Task SignInAsync(WebApplication shell, string issuer, string username, string password,
+        string expectedTarget, CancellationToken ct)
     {
         using var client = shell.GetTestClient();
         client.BaseAddress = new(Shell);
@@ -187,6 +223,8 @@ public sealed class LiveKeycloakDelegationTests
             if (response.Headers.TryGetValues("Set-Cookie", out var headers))
                 foreach (var header in headers)
                     cookies.SetCookies(url, header);
+            if (status == HttpStatusCode.OK)
+                Assert.Equal(expectedTarget, await response.Content.ReadAsStringAsync(ct));
             return response.Headers.Location;
         }
 
@@ -206,7 +244,7 @@ public sealed class LiveKeycloakDelegationTests
         {
             Content = new FormUrlEncodedContent(new Dictionary<string, string>
             {
-                ["username"] = "alice", ["password"] = password
+                ["username"] = username, ["password"] = password
             })
         };
         var localOrigin = new UriBuilder(login) { Scheme = Uri.UriSchemeHttps }.Uri;
@@ -216,7 +254,7 @@ public sealed class LiveKeycloakDelegationTests
         var callback = result.Headers.Location!;
         Assert.True(callback.GetLeftPart(UriPartial.Path) == Shell + "/signin-oidc");
         await Visit(callback.PathAndQuery, HttpStatusCode.Redirect);
-        await Visit("/session", HttpStatusCode.NoContent);
+        await Visit("/session", HttpStatusCode.OK);
     }
 
     private async Task<string> StartKeycloakAsync(string name, DirectoryInfo root, CancellationToken ct)
@@ -244,7 +282,13 @@ public sealed class LiveKeycloakDelegationTests
 
     private object Realm()
     {
-        object Audience(string id) => new
+        static object User(string id, string username, string password) => new
+        {
+            id, username, enabled = true, firstName = username, lastName = "Member",
+            email = $"{username}@example.org", emailVerified = true, realmRoles = new[] { "CloudShell.Reader" },
+            credentials = new[] { new { type = "password", value = password, temporary = false } }
+        };
+        static object Audience(string id) => new
         {
             name = id, protocol = "openid-connect", protocolMapper = "oidc-audience-mapper",
             config = new Dictionary<string, string> { ["included.client.audience"] = id, ["access.token.claim"] = "true" }
@@ -253,12 +297,7 @@ public sealed class LiveKeycloakDelegationTests
         {
             realm = "team", enabled = true, sslRequired = "none",
             roles = new { realm = new[] { new { name = "CloudShell.Reader" } } },
-            users = new[] { new
-            {
-                id = Subject, username = "alice", enabled = true, firstName = "Alice", lastName = "Member",
-                email = "alice@example.org", emailVerified = true, realmRoles = new[] { "CloudShell.Reader" },
-                credentials = new[] { new { type = "password", value = password, temporary = false } }
-            } },
+            users = new[] { User(Alice, "alice", alicePassword), User(Bob, "bob", bobPassword) },
             clients = new object[]
             {
                 new { clientId = "test", enabled = true, bearerOnly = true },
