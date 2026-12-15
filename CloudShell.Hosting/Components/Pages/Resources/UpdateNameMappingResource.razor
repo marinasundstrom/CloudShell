@@ -205,37 +205,37 @@ else
         ErrorMessage = null;
         if (NameMapping is null)
         {
-            return ResourceProcedureResult.Completed("Name mapping resource is unavailable.");
+            return ResourceConfigurationContext.Rejected("Name mapping resource is unavailable.");
         }
 
         if (DnsZone is null || string.IsNullOrWhiteSpace(NameMapping.ParentResourceId))
         {
-            return ResourceProcedureResult.Completed("Parent DNS zone is unavailable.");
+            return ResourceConfigurationContext.Rejected("Parent DNS zone is unavailable.");
         }
 
         if (string.IsNullOrWhiteSpace(HostName))
         {
             ErrorMessage = "Host name is required.";
-            return ResourceProcedureResult.Completed(ErrorMessage);
+            return ResourceConfigurationContext.Rejected(ErrorMessage);
         }
 
         if (string.IsNullOrWhiteSpace(TargetResourceId))
         {
             ErrorMessage = "Target resource is required.";
-            return ResourceProcedureResult.Completed(ErrorMessage);
+            return ResourceConfigurationContext.Rejected(ErrorMessage);
         }
 
         if (!GetTargetCandidates().Any(resource => string.Equals(resource.Id, TargetResourceId, StringComparison.OrdinalIgnoreCase)))
         {
             ErrorMessage = "Target resource must be in the DNS zone group and expose endpoints.";
-            return ResourceProcedureResult.Completed(ErrorMessage);
+            return ResourceConfigurationContext.Rejected(ErrorMessage);
         }
 
         if (!string.IsNullOrWhiteSpace(ProviderResourceId) &&
             !GetNamePublisherCandidates().Any(resource => string.Equals(resource.Id, ProviderResourceId, StringComparison.OrdinalIgnoreCase)))
         {
             ErrorMessage = "Publishing provider resource must be in the DNS zone group and support name publishing.";
-            return ResourceProcedureResult.Completed(ErrorMessage);
+            return ResourceConfigurationContext.Rejected(ErrorMessage);
         }
 
         var exposure = GetExposure();
@@ -247,7 +247,7 @@ else
                 NameMapping.Id) is { } conflict)
         {
             ErrorMessage = conflict.Message;
-            return ResourceProcedureResult.Completed(ErrorMessage);
+            return ResourceConfigurationContext.Rejected(ErrorMessage);
         }
 
         var name = string.IsNullOrWhiteSpace(Name)

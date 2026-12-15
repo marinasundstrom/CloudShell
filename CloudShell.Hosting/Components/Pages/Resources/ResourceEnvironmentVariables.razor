@@ -1,7 +1,6 @@
 @inject IResourceManager ResourceManager
-@inject IResourceRegistrationStore Registrations
-@inject IEnumerable<IResourceAppSettingConfigurationProvider> AppSettingProviders
-@inject IEnumerable<IResourceEnvironmentVariableConfigurationProvider> EnvironmentVariableProviders
+@using Microsoft.Extensions.DependencyInjection
+@inject IServiceProvider Services
 @inject IOptions<ResourceManagerUiOptions> ResourceManagerUiOptions
 @inject IStringLocalizer<SharedResource> L
 
@@ -275,6 +274,13 @@ else
     private async Task LoadAsync()
     {
         LoadedResourceId = ResourceId;
+        // These procedures require a local registration store. Never supply the
+        // UI host's store to a procedure targeting another Control Plane.
+        if (Services.GetService<ICloudShellEnvironmentBinding>() is not null)
+        {
+            ErrorMessage = L["Environment editing requires a local Control Plane."].Value;
+            return;
+        }
         ErrorMessage = null;
         Resource = string.IsNullOrWhiteSpace(ResourceId)
             ? null
@@ -291,11 +297,11 @@ else
 
         AppSettingProvider = Resource is null
             ? null
-            : AppSettingProviders.FirstOrDefault(provider =>
+            : Services.GetServices<IResourceAppSettingConfigurationProvider>().FirstOrDefault(provider =>
                 provider.CanConfigureAppSettings(Resource));
         EnvironmentVariableProvider = Resource is null
             ? null
-            : EnvironmentVariableProviders.FirstOrDefault(provider =>
+            : Services.GetServices<IResourceEnvironmentVariableConfigurationProvider>().FirstOrDefault(provider =>
                 provider.CanConfigureEnvironmentVariables(Resource));
 
         AppSettings.Clear();
@@ -319,25 +325,25 @@ else
     {
         if (IsReadOnly)
         {
-            return ResourceManagerUiState.ReadOnlyResult();
+            return ResourceConfigurationContext.Rejected(ResourceManagerUiState.ReadOnlyMessage);
         }
 
         if ((AppSettingProvider is null && EnvironmentVariableProvider is null) || Resource is null)
         {
-            return ResourceProcedureResult.Completed("No app setting or environment variable provider is available.");
+            return ResourceConfigurationContext.Rejected("No app setting or environment variable provider is available.");
         }
 
         var invalidSetting = AppSettings.FirstOrDefault(setting => !setting.IsValid());
         if (invalidSetting is not null)
         {
-            return ResourceProcedureResult.Completed(
+            return ResourceConfigurationContext.Rejected(
                 $"App setting '{invalidSetting.DisplayName}' is incomplete.");
         }
 
         var invalidVariable = Variables.FirstOrDefault(variable => !variable.IsValid());
         if (invalidVariable is not null)
         {
-            return ResourceProcedureResult.Completed(
+            return ResourceConfigurationContext.Rejected(
                 $"Environment variable '{invalidVariable.DisplayName}' is incomplete.");
         }
 
@@ -347,7 +353,7 @@ else
             Resource,
             registration,
             group?.Id,
-            Registrations);
+            Services.GetRequiredService<IResourceRegistrationStore>());
         var results = new List<ResourceProcedureResult>();
         if (AppSettingProvider is not null)
         {
@@ -380,13 +386,29 @@ else
             .Select(variable => variable.ToAssignment())
             .ToArray();
 
-    private void AddAppSetting() => AppSettings.Add(new());
+    private void AddAppSetting()
+    {
+        AppSettings.Add(new());
+        Configuration?.MarkChanged();
+    }
 
-    private void RemoveAppSetting(AppSettingInput setting) => AppSettings.Remove(setting);
+    private void RemoveAppSetting(AppSettingInput setting)
+    {
+        AppSettings.Remove(setting);
+        Configuration?.MarkChanged();
+    }
 
-    private void AddVariable() => Variables.Add(new());
+    private void AddVariable()
+    {
+        Variables.Add(new());
+        Configuration?.MarkChanged();
+    }
 
-    private void RemoveVariable(EnvironmentVariableInput variable) => Variables.Remove(variable);
+    private void RemoveVariable(EnvironmentVariableInput variable)
+    {
+        Variables.Remove(variable);
+        Configuration?.MarkChanged();
+    }
 
     private static bool IsConfigurationStore(Resource resource) =>
         resource.ResourceClass == ResourceClass.Configuration &&

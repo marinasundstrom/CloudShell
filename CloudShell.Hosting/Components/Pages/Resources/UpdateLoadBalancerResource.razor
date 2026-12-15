@@ -1,7 +1,7 @@
 @using System.Globalization
 @using System.Text.Json
 @inject IResourceManager ResourceManager
-@inject IEnumerable<ICertificateReferenceCatalog> CertificateCatalogs
+@inject IServiceProvider Services
 @inject NavigationManager Navigation
 
 @if (LoadBalancer is null)
@@ -281,20 +281,20 @@ else
         ErrorMessage = null;
         if (LoadBalancer is null)
         {
-            return ResourceProcedureResult.Completed("Load balancer resource is unavailable.");
+            return ResourceConfigurationContext.Rejected("Load balancer resource is unavailable.");
         }
 
         var entrypoints = BuildEntrypoints();
         if (entrypoints.Count == 0)
         {
             ErrorMessage = "Load balancer routes require at least one entrypoint.";
-            return ResourceProcedureResult.Completed(ErrorMessage);
+            return ResourceConfigurationContext.Rejected(ErrorMessage);
         }
 
         var route = BuildRoute();
         if (route is null)
         {
-            return ResourceProcedureResult.Completed(ErrorMessage ?? "Load balancer route was not updated.");
+            return ResourceConfigurationContext.Rejected(ErrorMessage ?? "Load balancer route was not updated.");
         }
 
         var routes = LoadBalancer.ResourceLoadBalancerRoutes
@@ -652,7 +652,7 @@ else
     private async Task<IReadOnlyList<CertificateOption>> LoadCertificateOptionsAsync()
     {
         var options = new List<CertificateOption>();
-        foreach (var catalog in CertificateCatalogs)
+        foreach (var catalog in Services.GetProviderAdapters<ICertificateReferenceCatalog>())
         {
             var certificates = await catalog.ListCertificatesAsync(Resources);
             options.AddRange(certificates.Select(descriptor =>

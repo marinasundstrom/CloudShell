@@ -561,12 +561,12 @@ else
     {
         if (ExistingResource is null)
         {
-            return ResourceProcedureResult.Completed("Application resource is unavailable.");
+            return ResourceConfigurationContext.Rejected("Application resource is unavailable.");
         }
 
         if (!CanEditExistingResource)
         {
-            return new ResourceProcedureResult(
+            return ResourceConfigurationContext.Rejected(
                 "Application source is read-only for this resource.",
                 signals:
                 [
@@ -577,7 +577,7 @@ else
 
         if (SelectedFile is null)
         {
-            return ResourceProcedureResult.Completed("Select an application package before applying.");
+            return ResourceConfigurationContext.Rejected("Select an application package before applying.");
         }
 
         IsBusy = true;
@@ -589,9 +589,7 @@ else
                 cancellationToken);
             if (revision is null)
             {
-                return new ResourceProcedureResult(
-                    "Application package validation failed.",
-                    signals: ValidationSignals);
+                return ResourceConfigurationContext.Rejected("Application package validation failed.", ValidationSignals);
             }
 
             var template = CreateTemplate(
@@ -604,7 +602,7 @@ else
                 cancellationToken);
             var signals = ToSignals(result.Diagnostics);
             return result.HasErrors || !result.IsCommitted
-                ? new ResourceProcedureResult("Application package was not accepted.", signals: signals)
+                ? ResourceConfigurationContext.Rejected("Application package was not accepted.", signals)
                 : ResourceProcedureResult.CompletedWithRestartRequired(
                     "Application package accepted.",
                     ExistingResource.Id,

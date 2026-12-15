@@ -14,6 +14,13 @@ public static class ProviderRuntimeAdapters
         return binding.DisplayName is null ? null : services.GetKeyedService<T>(typeof(ICloudShellEnvironmentBinding));
     }
 
+    public static IEnumerable<T> GetProviderAdapters<T>(this IServiceProvider services) where T : class
+    {
+        var binding = services.GetService<ICloudShellEnvironmentBinding>();
+        if (binding is null) return services.GetServices<T>();
+        return binding.DisplayName is null ? [] : services.GetKeyedServices<T>(typeof(ICloudShellEnvironmentBinding));
+    }
+
     public static Task<ResourceOrchestrationCatalogSnapshot> GetOrchestrationSnapshotAsync(
         this IServiceProvider services, CancellationToken cancellationToken = default) =>
         services.GetProviderAdapter<IResourceOrchestrationCatalog>()?.GetSnapshotAsync(cancellationToken)

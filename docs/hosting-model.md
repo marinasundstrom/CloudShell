@@ -890,8 +890,11 @@ a test reader that projects a destination-specific marker through the scoped
 resource manager. The default split UI ships no remote runtime adapters.
 Device Registry, Configuration Store, Secrets Vault and RabbitMQ show unavailable
 states without their respective managers or providers, even when local services
-exist. The RabbitMQ dashboard also skips polling and chart loading. Storage can
-show registered dependencies without a runtime catalog. Host orchestration
+exist. The RabbitMQ dashboard also skips polling and chart loading. Load balancer editors enumerate
+only admitted certificate catalogs through `GetProviderAdapters<T>()`.
+The generated environment-variable and app-setting editor requires a local
+registration store and declines routed access before resolving providers.
+Storage can show registered dependencies without a runtime catalog. Host orchestration
 configuration is unavailable in routed settings. With no scoped adapter, the
 shell uses an empty orchestration snapshot and default action and health settings.
 Test custom adapters with matching resource IDs and different grants before
@@ -935,6 +938,14 @@ its draft. Configuration editor parameters do not reload a draft on parent
 rerenders; changing the resource or editing context does reload it. Providers must
 register their own independently saved operational forms. This is not automatic
 form detection. Extensions must report changes and in-flight saves explicitly.
+
+Configuration panels with an Apply button use `ResourceConfigurationContext`.
+The shell watches input and change events. Call `MarkChanged()` for edits made
+by buttons or other controls, including adding or removing settings. Return
+`ResourceConfigurationContext.Rejected` for invalid input or a rejected update.
+A thrown exception, error signal or edit made while Apply is running retains
+the warning. Only a successful result for the submitted revision clears it.
+Use display-safe validation messages. This editor state stays in the UI.
 
 ### Registration drafts
 

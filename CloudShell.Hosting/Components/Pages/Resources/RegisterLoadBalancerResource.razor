@@ -1,6 +1,6 @@
 @using System.Text.Json
 @inject IResourceManager ResourceManager
-@inject IEnumerable<ICertificateReferenceCatalog> CertificateCatalogs
+@inject IServiceProvider Services
 @inject NavigationManager Navigation
 @inject ICloudShellAuthorizationService Authorization
 
@@ -579,7 +579,7 @@
     private async Task<IReadOnlyList<CertificateOption>> LoadCertificateOptionsAsync()
     {
         var options = new List<CertificateOption>();
-        foreach (var catalog in CertificateCatalogs)
+        foreach (var catalog in Services.GetProviderAdapters<ICertificateReferenceCatalog>())
         {
             var certificates = await catalog.ListCertificatesAsync(Resources);
             options.AddRange(certificates.Select(descriptor =>

@@ -156,7 +156,7 @@ else
     {
         if (Volume is null)
         {
-            return ResourceProcedureResult.Completed("Volume resource is unavailable.");
+            return ResourceConfigurationContext.Rejected("Volume resource is unavailable.");
         }
 
         var provider = IsStorageShapeLocked

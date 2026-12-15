@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Keep unsaved [resource configuration](docs/hosting-model.md#unsaved-navigation-protection)
+  after rejected updates and concurrent edits. Restrict certificate catalogs and
+  local registration procedures in [routed editors](docs/hosting-model.md#routed-provider-views).
+
 - Guard creation wizards and offer explicit [draft retention](docs/hosting-model.md#registration-drafts)
   within one authorized circuit. Cover Stay, restore and discard in Chromium
   ([ADR-20261215-006](ADR.md#adr-20261215-006-keep-registration-drafts-within-one-authorized-circuit)).

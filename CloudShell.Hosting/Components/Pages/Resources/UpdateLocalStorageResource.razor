@@ -92,7 +92,7 @@ else
     {
         if (Storage is null)
         {
-            return ResourceProcedureResult.Completed("Storage resource is unavailable.");
+            return ResourceConfigurationContext.Rejected("Storage resource is unavailable.");
         }
 
         var location = IsStorageShapeLocked

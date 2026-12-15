@@ -265,11 +265,11 @@ else
     [SupplyParameterFromQuery(Name = "scopeResourceId")]
     private string? RequestedScopeResourceId { get; set; }
 
-    private bool ConfigurationDirty;
+    private bool ConfigurationDirty => ConfigurationContext?.HasChanges == true;
     private UnsavedChangesState.Editor? NavigationEditor;
     private void MarkConfigurationDirty()
     {
-        if (ConfigurationContext?.CanApply == true) ConfigurationDirty = true;
+        ConfigurationContext?.MarkChanged();
         NavigationEditor?.Update(ConfigurationDirty, IsApplying);
     }
     protected override void OnAfterRender(bool firstRender) => NavigationEditor?.Update(ConfigurationDirty, IsApplying);
@@ -367,7 +367,6 @@ else
                     ConfigurationContext.StateChanged -= HandleConfigurationStateChanged;
                 }
 
-                ConfigurationDirty = false;
                 NavigationEditor?.Update(false);
                 ProcedureMessage = null;
                 ProcedureSignals = [];
@@ -475,7 +474,6 @@ else
         try
         {
             var result = await ConfigurationContext.ApplyAsync();
-            ConfigurationDirty = false;
             ProcedureMessage = result.Message;
             ProcedureSignals = result.Signals;
             PendingRestart = CreatePendingRestart(result);
@@ -612,7 +610,11 @@ else
         }
     }
 
-    private void HandleConfigurationStateChanged() => InvokeAsync(StateHasChanged);
+    private void HandleConfigurationStateChanged()
+    {
+        NavigationEditor?.Update(ConfigurationDirty, IsApplying);
+        _ = InvokeAsync(StateHasChanged);
+    }
 
     private void OnResourcesChanged(object? sender, ResourceChangeNotification notification)
     {
