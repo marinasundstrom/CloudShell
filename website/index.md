@@ -9,36 +9,47 @@ _disableToc: true
 <div class="cs-landing">
   <section class="cs-hero" aria-labelledby="hero-title">
     <div class="cs-hero-copy">
-      <p class="cs-eyebrow"><span></span> CloudShell 0.1.0-preview.6</p>
-      <h1 id="hero-title">Run your stack.<br><em>Trace a request.</em></h1>
-      <p class="cs-lead">CloudShell brings infrastructure as code and live operations into one self-hosted portal. Declare your stack in YAML or a language like C#, then inspect replicas and trace requests.</p>
-      <div class="cs-actions">
-        <a class="cs-button cs-button-primary" href="tutorials/first-app.md">Build your first app <span aria-hidden="true">→</span></a>
-        <a class="cs-button cs-button-secondary" href="get-started.md">Install the CLI</a>
+      <div>
+        <p class="cs-eyebrow"><span></span> CloudShell 0.1.0-preview.6</p>
+        <h1 id="hero-title">Run your stack.<br><em>Inspect any service.</em></h1>
+      </div>
+      <div>
+        <p class="cs-lead">CloudShell combines infrastructure as code with a self-hosted portal. Declare your stack in YAML or C# and inspect live services in one workspace.</p>
+        <div class="cs-actions">
+          <a class="cs-button cs-button-primary" href="tutorials/first-app.md">Build your first app <span aria-hidden="true">→</span></a>
+          <a class="cs-button cs-button-secondary" href="get-started.md">Install the CLI</a>
+        </div>
       </div>
     </div>
     <div class="cs-tour">
       <div class="cs-views" role="tablist" aria-label="Explore CloudShell">
-        <button type="button" role="tab" id="view-traces" aria-controls="panel-traces" aria-selected="true">Request trace</button>
+        <button type="button" role="tab" id="view-workspace" aria-controls="panel-workspace" aria-selected="true">Workspace</button>
+        <button type="button" role="tab" id="view-traces" aria-controls="panel-traces" aria-selected="false">Request trace</button>
         <button type="button" role="tab" id="view-runtime-environment" aria-controls="panel-runtime-environment" aria-selected="false">Replicas</button>
         <button type="button" role="tab" id="view-resource-graph" aria-controls="panel-resource-graph" aria-selected="false">Dependencies</button>
-        <button type="button" role="tab" id="view-resources" aria-controls="panel-resources" aria-selected="false">Inventory</button>
       </div>
-      <div role="tabpanel" id="panel-traces" aria-labelledby="view-traces">
-        <a href="../images/showcase-traces.png"><img src="../images/showcase-traces.png" alt="CloudShell trace detail showing an eight-span frontend-to-API request with a failed attempt and successful fallback" loading="eager"></a>
-        <p>The first API call failed. The eight-span trace shows where the fallback took over.</p>
+      <div role="tabpanel" id="panel-workspace" aria-labelledby="view-workspace">
+        <div class="cs-tour-caption">
+          <p>Switch resources in the compact list. The dashboard opens beside it, with no trip back to the full list.</p>
+          <div class="cs-switch" role="group" aria-label="Select a resource in the workspace preview" hidden>
+            <button type="button" aria-controls="workspace-api" aria-pressed="true">API</button>
+            <button type="button" aria-controls="workspace-frontend" aria-pressed="false">Frontend</button>
+          </div>
+        </div>
+        <a id="workspace-api" href="../images/showcase-workspace-api.png"><img src="../images/showcase-workspace-api.png" alt="API selected in the compact resource list beside its dashboard with two healthy checks and a local endpoint" fetchpriority="high"></a>
+        <a id="workspace-frontend" href="../images/showcase-workspace-frontend.png" hidden><img src="../images/showcase-workspace-frontend.png" alt="Frontend selected in the same list beside its dashboard, showing its dependency on the API" loading="lazy"></a>
+      </div>
+      <div role="tabpanel" id="panel-traces" aria-labelledby="view-traces" hidden>
+        <p class="cs-tour-caption">The first API call failed. The eight-span trace shows where the fallback took over.</p>
+        <a href="../images/resource-dotnet-trace.png"><img src="../images/resource-dotnet-trace.png" alt="Eight frontend and API spans showing the failed call and successful fallback" loading="lazy"></a>
       </div>
       <div role="tabpanel" id="panel-runtime-environment" aria-labelledby="view-runtime-environment" hidden>
-        <a href="../images/showcase-runtime-environment.png"><img src="../images/showcase-runtime-environment.png" alt="CloudShell environment map showing a container app, its replica group, and three running replicas" loading="lazy"></a>
-        <p>One SignalR API runs on three containers. Inspect the active revision and each replica behind the route.</p>
+        <p class="cs-tour-caption">Follow the route from the SignalR frontend to the API and its three running replicas.</p>
+        <a href="../images/resource-container-app-replicas.png"><img src="../images/resource-container-app-replicas.png" alt="Environment map connecting the SignalR frontend and API to three replicas" loading="lazy"></a>
       </div>
       <div role="tabpanel" id="panel-resource-graph" aria-labelledby="view-resource-graph" hidden>
-        <a href="../images/showcase-resource-graph.png"><img src="../images/showcase-resource-graph.png" alt="Java and .NET publishers connected to RabbitMQ and its data volume" loading="lazy"></a>
-        <p>Java and .NET publish to the same RabbitMQ broker. Follow the graph to the volume that stores its data.</p>
-      </div>
-      <div role="tabpanel" id="panel-resources" aria-labelledby="view-resources" hidden>
-        <a href="../images/showcase-resources.png"><img src="../images/showcase-resources.png" alt="CloudShell resource inventory showing the host, network and two running SignalR applications" loading="lazy"></a>
-        <p>See the host and network alongside both running apps. Open a local endpoint or stop a service.</p>
+        <p class="cs-tour-caption">Java and .NET publish to the same RabbitMQ broker. Follow the graph to the volume that stores its data.</p>
+        <a href="../images/resource-rabbitmq-graph.png"><img src="../images/resource-rabbitmq-graph.png" alt="Java and .NET publishers connected to RabbitMQ and its data volume" loading="lazy"></a>
       </div>
     </div>
   </section>

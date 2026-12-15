@@ -33,6 +33,8 @@ The Control Plane owns accepted resource state, registrations, grouping, operati
 
 Resource Manager is the browser UI for the environment. Use it to filter resources, open endpoints, invoke supported actions, inspect relationships and generated details, and move between resource context and telemetry.
 
+In the **Resources** workspace, selecting a row opens the resource beside a compact list. Select another row to switch resources without leaving the workspace. Use **Hide resources** for more room and **Show resources** to restore the list.
+
 ## Preview boundaries
 
 CloudShell is early preview software. The local CLI and YAML app-host workflow are the primary entry point today. C# launchers are the most complete code-first authoring path; launchers for other languages and hosted topologies are still evolving. Do not treat current APIs, packages, or resource shapes as stable compatibility commitments.

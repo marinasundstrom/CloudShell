@@ -16,34 +16,32 @@ Open `http://127.0.0.1:8097`. Check the landing page in both light and dark mode
 
 Run the **Publish website** workflow manually in GitHub Actions after the site changes have been reviewed. Repository pushes do not publish the website.
 
-## Reproduce the showcase screenshots
+## Screenshot conventions for the whole site
 
-The four product tour images are one coherent, high-resolution capture set. Replace all four when the product UI changes so navigation, data, and timestamps stay consistent.
+Keep the main navigation collapsed to the icon rail by default. Expand it only
+when menu labels or a navigation path are part of the example. The compact
+resource list belongs to the Resources workspace. Keep it visible to show how
+to switch resources in place. Use **Hide resources** when a single pane needs
+the space and **Show resources** to restore the list.
 
-1. Start Docker.
-2. From the repository root, run the SignalR container app sample on a fixed port:
+Use a fresh local sample, English, the light product theme and 2× pixel density.
+Wait for stable health and layout. Dismiss notifications and check for secrets,
+private endpoints, account details and unrelated resources before publishing.
 
-   ```bash
-   dotnet run --project samples/SignalRContainerApp/CloudShell.SignalRContainerApp.csproj --no-launch-profile --urls http://127.0.0.1:5094
-   ```
+## Reproduce the workspace tour
 
-3. Open `http://127.0.0.1:5094/resources`. Start **SignalR API**, wait until its three replicas are running and healthy, then start **SignalR Frontend**.
-4. For the trace-detail image, run the Application Topology sample instead. Start its API and Frontend resources, request `/upstream/fallback`, and open the resulting trace ID. This produces a frontend-to-API trace with a failed attempt, a successful fallback, and eight spans. Select the third error and scroll until both the failure and the successful fallback are visible. For the dependency graph, start the RabbitMQ Messaging sample and both publishers as described below.
-5. Use a 1280 × 720 browser viewport, English, the light product theme, and the expanded primary navigation. Capture at 2× pixel density (2560 × 1440 output), dismiss notifications, and wait for each view to become stable.
-6. Capture these routes and states:
-
-   | File | Route and state |
-   | --- | --- |
-   | `images/showcase-resources.png` | SignalR sample `/resources`; both declared applications running and healthy |
-   | `images/showcase-traces.png` | Application Topology `/telemetry/traces`; one `/upstream/fallback` request with its eight-span breakdown visible |
-   | `images/showcase-runtime-environment.png` | SignalR sample `/environment`; environment summary and the three-replica container runtime map visible |
-   | `images/showcase-resource-graph.png` | RabbitMQ Messaging `/resources/graph` on port 5112 with Java and .NET publishers, broker and volume visible |
-
-7. Rebuild the DocFX site. Verify the tour tabs with the arrow keys, Home and End. Check full-size image links, captions, image crops, accessible alternative text, and both site color modes.
-
-The December 2026 tour and all five guide images used 1280 × 720 browser captures at 1×. We cropped the guide views from those originals, then used macOS `sips` for one 2× resize to PNG per image.
-
-Screenshots must come from a fresh local run. Do not reuse historical images or include secrets, private endpoints, personal account information, or unrelated resources.
+1. Run the Application Topology host with the command below. Start Settings,
+   Secrets, API and Frontend. Wait for healthy application checks.
+2. At 1280 × 800 CSS pixels, open `/resources` and select API. Keep the compact
+   list at its default width. Capture `images/showcase-workspace-api.png`.
+3. Select Frontend in that list, without changing its scroll position or width.
+   Capture `images/showcase-workspace-frontend.png`. Both files should be
+   2560 × 1600. Refresh them as a pair so the list stays aligned when switching.
+4. Request trace, Replicas and Dependencies use the .NET trace, SignalR replica
+   map and RabbitMQ graph crops from the resource guides. Update each shared
+   asset once and review it in both places.
+5. Check the API and Frontend buttons, arrow keys, Home and End, full-size
+   links, mobile crops and alternative text in light and dark site themes.
 
 ## Reproduce resource guide screenshots
 
@@ -58,7 +56,7 @@ Resource guide images are feature crops, not full application screenshots. Each 
 5. Compare the result with the existing file before replacing it. Keep approximately the same subject, scale, aspect ratio, and surrounding context when the UI layout changes.
 6. Rebuild the DocFX site and inspect the image at its rendered page width in light and dark site themes.
 
-Crop coordinates below use `x, y, width, height` from the top-left of the source viewport in CSS pixels.
+The original crop coordinates below assume an expanded rail. With the rail collapsed, frame the same content and adjust the origin accordingly. Coordinates use `x, y, width, height` from the top-left of the source viewport in CSS pixels.
 
 | Output | Sample and state | Route | Source viewport | Feature crop | Output size |
 | --- | --- | --- | --- | --- | --- |
@@ -78,17 +76,17 @@ cd samples/RabbitMQMessaging
 ./cloudshell.sh start-apps
 ```
 
-For the container replica image, run the SignalR sample as described in the product tour procedure, start **SignalR API**, and wait until the Environment summary reports 7 resources, 1 deployment record, 1 replica group, and 0 replica issues. If the map composition changes, use its zoom controls to keep all three replica nodes visible before capturing.
+For the container replica image, run `dotnet run --project samples/SignalRContainerApp/CloudShell.SignalRContainerApp.csproj --no-launch-profile --urls http://127.0.0.1:5094`. Start **SignalR API** and **SignalR Frontend**, and wait until the Environment summary reports 7 resources, 1 deployment record, 1 replica group, and 0 replica issues. If the map composition changes, use its zoom controls to keep all three replica nodes visible before capturing.
 
-For the SQL Server image:
+For the workspace, SQL Server and .NET trace images:
 
 ```bash
 dotnet run --project samples/ApplicationTopology/Host -- --urls http://127.0.0.1:5104
 ```
 
-Start **SQL Server**, wait for its state to become **Running**, open **Databases**, and dismiss or wait out transient notifications before capturing. The declared database remains useful even when provider observation reports no additional state.
+For the database image, start **SQL Server**, wait for its state to become **Running**, open **Databases**, and dismiss or wait out transient notifications before capturing. The declared database remains useful even when provider observation reports no additional state.
 
-The .NET trace crop is derived from the same stable trace state used by `images/showcase-traces.png`. Update both files in the same session so service names, durations, trace ID, and timestamps remain consistent.
+For the .NET trace, start API and Frontend, request `/upstream/fallback` on the frontend and open the resulting trace under `/telemetry/traces`.
 
 ## Raven highlighting
 

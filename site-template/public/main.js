@@ -27,6 +27,20 @@ const initializeTour = () => {
     });
   });
   select(tabs[0]);
+
+  const picker = document.querySelector('.cs-switch');
+  if (!picker) return;
+  const resources = picker.querySelectorAll('button');
+  for (const resource of resources) {
+    resource.addEventListener('click', () => {
+      for (const button of resources) {
+        const active = button === resource;
+        button.setAttribute('aria-pressed', String(active));
+        document.getElementById(button.getAttribute('aria-controls')).hidden = !active;
+      }
+    });
+  }
+  picker.hidden = false;
 };
 
 const initializePrimaryNavigationLinks = () => {

@@ -11,12 +11,16 @@ For Preview 6, we refreshed the CloudShell UI and focused on stability in both t
 
 ## UI refresh
 
-In Resource Manager, resource panels show when data is loading, keep the last successful results visible during refresh and offer a retry when a request fails. The resource graph leaves more room for dependency labels.
+In the **Resources** workspace, select a resource to open its dashboard beside a compact version of the list. You can move directly from the frontend to the API it calls without going back to the inventory. The list stays in place while you inspect logs, traces and health checks.
+
+Drag the divider to resize the list. Choose **Hide resources** to give the active view more room and **Show resources** to bring the list back. **Widen resource list** returns to the full inventory.
 
 <figure class="cs-doc-shot">
-  <a href="../images/showcase-resource-graph.png"><img src="../images/showcase-resource-graph.png" alt="The refreshed CloudShell resource graph with Java and .NET publishers connected to one RabbitMQ broker"></a>
-  <figcaption>Follow either publisher to the shared broker and its storage volume.</figcaption>
+  <a href="../images/showcase-workspace-frontend.png"><img src="../images/showcase-workspace-frontend.png" alt="Frontend highlighted in the compact list beside its running status, health checks, endpoint and relationship to the API"></a>
+  <figcaption>The frontend dashboard is open. Select API in the left pane to inspect the service it calls.</figcaption>
 </figure>
+
+Resource panels show when data is loading, keep the last successful results visible during refresh and offer a retry when a request fails. The resource graph leaves more room for dependency labels.
 
 ## Control Plane stability
 
