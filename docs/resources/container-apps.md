@@ -636,6 +636,14 @@ and local host-published endpoint availability. Declared Docker container
 resources use the same local TCP/HTTP endpoint preflight path, which covers
 local registry resources used by container app deployment samples.
 
+For declared `docker.container` resources, the local runtime treats a missing
+container as stopped. A failed or timed-out Docker inspection reports
+`Unknown`. Start creates a container only when inspection confirms it is
+missing. Stop succeeds if the container is already absent. A failed removal
+blocks restart. Lifecycle command failures invalidate cached status and return
+`docker.container.localRuntimeLifecycleFailed` without exposing command
+arguments or daemon output.
+
 The application overview reports host placement and readiness so the user can
 see whether the default/local container-host path is available before invoking
 an operation. Missing hosts, missing credentials, unsupported capabilities, and

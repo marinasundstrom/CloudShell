@@ -2746,6 +2746,16 @@ public sealed class SampleSmokeTests
             using var stored = await registryClient.PutAsync(uploadUrl, content);
             Assert.Equal(HttpStatusCode.Created, stored.StatusCode);
 
+            var pauseHref = startedRegistryDocument.RootElement.GetProperty("resourceActions")
+                .GetProperty("pause").GetProperty("href").GetString()!;
+            await host.SendAsync(HttpMethod.Post, pauseHref);
+            var pausedRegistry = await WaitForResourceStateAsync(host, registryResourceId, ResourceState.Paused, StartupTimeout);
+            var resumeHref = pausedRegistry.GetProperty("resourceActions")
+                .GetProperty("docker.unpause").GetProperty("href").GetString()!;
+            await host.SendAsync(HttpMethod.Post, resumeHref);
+            await WaitForResourceStateAsync(host, registryResourceId, ResourceState.Running, StartupTimeout);
+            Assert.Equal(payload, await registryClient.GetByteArrayAsync($"{blobs}/{digest}"));
+
             var restartHref = startedRegistryDocument.RootElement.GetProperty("resourceActions")
                 .GetProperty("restart").GetProperty("href").GetString()!;
             var originalId = await DockerComposeStack.GetContainerIdAsync(registryContainerName);
