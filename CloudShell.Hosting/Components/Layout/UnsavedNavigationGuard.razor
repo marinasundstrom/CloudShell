@@ -1,3 +1,4 @@
+@using Departure = CloudShell.Components.UnsavedChangesState.Departure
 @implements IDisposable
 @inject UnsavedChangesState Changes
 @inject IStringLocalizer<SharedResource> L
@@ -7,11 +8,11 @@
 {
     <FluentDialog Hidden="false" Modal="true" TrapFocus="true" PreventScroll="true"
                   AriaLabel="@L["Unsaved changes"]" Style="width:min(28rem, calc(100vw - 2rem));"
-                  HiddenChanged="@(hidden => { if (hidden) Resolve(false); })" OnDialogResult="() => Resolve(false)"
-                  @onkeydown="@(e => { if (e.Key == "Escape") Resolve(false); })">
+                  HiddenChanged="@(hidden => { if (hidden) Resolve(Departure.Stay); })" OnDialogResult="() => Resolve(Departure.Stay)"
+                  @onkeydown="@(e => { if (e.Key == "Escape") Resolve(Departure.Stay); })">
         <FluentDialogHeader Style="padding:1.25rem 1.5rem 0;"><h2 style="margin:0;font-size:1.2rem;">@L["Unsaved changes"]</h2></FluentDialogHeader>
         <FluentDialogBody Style="padding:.75rem 1.5rem;">
-            <p>@L[Changes.IsBusy ? "A save is in progress. Wait for it to finish before leaving." : "Leaving this page will discard your unsaved changes."]</p>
+            <p>@L[Changes.IsBusy ? "A save is in progress. Wait for it to finish before leaving." : Changes.CanKeepDraft ? "You can keep this draft until you reload or sign out of this tab." : "Leaving this page will discard your unsaved changes."]</p>
             <FluentAccordion>
             <FluentAccordionItem Heading="@L["Review unsaved changes"]">
             <div style="max-height:35vh;overflow:auto;overflow-wrap:anywhere;">
@@ -40,33 +41,37 @@
             </FluentAccordion>
         </FluentDialogBody>
         <FluentDialogFooter Style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.5rem;padding:0 1.5rem 1.25rem;">
-            <FluentButton OnClick="() => Resolve(false)" Appearance="Appearance.Accent" Autofocus="true">@L["Stay on this page"]</FluentButton>
-            <FluentButton OnClick="() => Resolve(true)" Disabled="@Changes.IsBusy">@L["Leave without saving"]</FluentButton>
+            <FluentButton OnClick="() => Resolve(Departure.Stay)" Appearance="Appearance.Accent" Autofocus="true">@L["Stay on this page"]</FluentButton>
+            @if (Changes.CanKeepDraft)
+            {
+                <FluentButton OnClick="() => Resolve(Departure.KeepDraft)">@L["Keep draft and leave"]</FluentButton>
+            }
+            <FluentButton OnClick="() => Resolve(Departure.Discard)" Disabled="@Changes.IsBusy">@L["Leave without saving"]</FluentButton>
         </FluentDialogFooter>
     </FluentDialog>
 }
 
 @code {
-    private TaskCompletionSource<bool>? Pending;
+    private TaskCompletionSource<Departure>? Pending;
     private bool Disposed;
     protected override void OnInitialized() => Changes.Changed += Refresh;
     private void Refresh() { if (!Disposed) _ = InvokeAsync(StateHasChanged); }
-    private void Resolve(bool discard) => Pending?.TrySetResult(discard);
+    private void Resolve(Departure choice) => Pending?.TrySetResult(choice);
 
     private async Task CheckNavigationAsync(LocationChangingContext context)
     {
         try
         {
-            if (!await Changes.ConfirmNavigationAsync(ConfirmAsync, context.CancellationToken))
+            if (!await Changes.ConfirmDepartureAsync(ConfirmAsync, context.CancellationToken))
                 context.PreventNavigation();
         }
         catch (OperationCanceledException) { context.PreventNavigation(); }
     }
 
-    private async Task<bool> ConfirmAsync(CancellationToken cancellationToken)
+    private async Task<Departure> ConfirmAsync(CancellationToken cancellationToken)
     {
-        var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        Pending?.TrySetResult(false);
+        var completion = new TaskCompletionSource<Departure>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Pending?.TrySetResult(Departure.Stay);
         Pending = completion;
         using var registration = cancellationToken.Register(() => completion.TrySetCanceled(cancellationToken));
         await InvokeAsync(StateHasChanged);
@@ -82,6 +87,6 @@
     {
         Disposed = true;
         Changes.Changed -= Refresh;
-        Pending?.TrySetResult(false);
+        Pending?.TrySetResult(Departure.Stay);
     }
 }

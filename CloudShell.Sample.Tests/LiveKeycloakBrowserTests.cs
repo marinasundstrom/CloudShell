@@ -86,6 +86,10 @@ public sealed partial class LiveKeycloakDelegationTests
             await page.ReloadAsync();
             await page.WaitForSelectorAsync("#navmenu-toggle.collapsed");
             await image.WaitForAsync();
+            await VerifyRegistrationGuardAsync(page);
+            await page.GotoAsync(Shell("test") + AppDetails + "deployment");
+            await page.WaitForSelectorAsync("#navmenu-toggle.collapsed");
+            await image.WaitForAsync();
             var logout = await context.NewPageAsync();
             await logout.GotoAsync(Shell("test") + "/account/logout");
             await logout.Locator("fluent-button[type=submit]").ClickAsync();
@@ -98,6 +102,34 @@ public sealed partial class LiveKeycloakDelegationTests
             builder.WebHost.ConfigureKestrel(options =>
                 options.Listen(IPAddress.Loopback, browserPort.Value, listener => listener.UseHttps(certificate)));
         });
+    }
+
+    private async Task VerifyRegistrationGuardAsync(IPage page)
+    {
+        ILocator Button(string name) => page.GetByRole(AriaRole.Button, new() { Name = name, Exact = true });
+        await page.GotoAsync(Shell("test") + "/resources/add?type=cloudshell.network");
+        await page.WaitForSelectorAsync("#navmenu-toggle.collapsed");
+        var name = page.Locator("#network-resource-id input");
+        await name.FillAsync("team-draft");
+        await name.BlurAsync();
+        await Button("Resource types").ClickAsync();
+        await Button("Stay on this page").ClickAsync();
+        await Button("Stay on this page").WaitForAsync(new() { State = WaitForSelectorState.Hidden });
+        Assert.Equal("team-draft", await name.InputValueAsync());
+
+        await Button("Resource types").ClickAsync();
+        await Button("Keep draft and leave").ClickAsync();
+        var configure = page.Locator("fluent-anchor[href*='type=cloudshell.network']:visible").First;
+        await configure.ClickAsync();
+        await page.Locator(".draft-notice").WaitForAsync();
+        Assert.Equal("team-draft", await name.InputValueAsync());
+
+        await Button("Resource types").ClickAsync();
+        await Button("Leave without saving").ClickAsync();
+        await configure.ClickAsync();
+        await name.WaitForAsync();
+        Assert.Equal("", await name.InputValueAsync());
+        Assert.Equal(0, await page.Locator(".draft-notice").CountAsync());
     }
 
     private sealed class ConnectionTracker : CircuitHandler

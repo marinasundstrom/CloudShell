@@ -1,17 +1,13 @@
 @using Icons = Microsoft.FluentUI.AspNetCore.Components.Icons
-@using Microsoft.AspNetCore.Components.Routing
 @using System.Text.Json
-@using Microsoft.JSInterop
 @using Microsoft.Extensions.Logging
 @typeparam TDraft where TDraft : class
-@implements IAsyncDisposable
-@inject IJSRuntime JS
+@implements IDisposable
+@inject UnsavedChangesState Changes
 @inject NavigationManager Navigation
 @inject ILogger<ResourceRegistrationWizard<TDraft>> Logger
 
-<NavigationLock OnBeforeInternalNavigation="SaveBeforeNavigationAsync" />
-
-<div class="registration-wizard" aria-busy="@Busy">
+<div class="registration-wizard" aria-busy="@Busy" @oninput="TrackInput" @onchange="TrackChange" @onfocusout="TrackChange">
     @if (Restored)
     {
         <p class="draft-notice" role="status">Draft restored in this tab. <FluentButton Appearance="Appearance.Stealth" Disabled="@Busy" OnClick="ResetAsync">Start over</FluentButton></p>
@@ -34,7 +30,7 @@
                 @if (CurrentStep == Steps.Count - 1 && Draft is IResourceTagDraft tagged)
                 {
                     <h3>Tags</h3>
-                    <ResourceTagEditor @ref="TagEditor" @bind-Value="tagged.Tags" Disabled="@Busy" />
+                    <ResourceTagEditor @ref="TagEditor" @key="tagged" PendingChangesChanged="PendingTagsChanged" @bind-Value="tagged.Tags" Disabled="@Busy" />
                 }
                 <div class="wizard-actions">
                     <span class="step-count">Step @(CurrentStep + 1) of @Steps.Count</span>
@@ -68,68 +64,69 @@
     [Parameter] public Func<string, string>? TemplatePreview { get; set; }
     [Parameter] public string? TemplatePreviewNotice { get; set; }
     private FluentWizard Wizard = default!;
-    private IJSObjectReference? Module;
+    [Parameter] public string DraftId { get; set; } = "default";
+    [Parameter] public bool HasTransientInput { get; set; }
+    private UnsavedChangesState.Editor? Editor;
+    private bool PendingTags, UncommittedInput;
     private int CurrentStep;
     private bool Busy, Restored, Completed, ShowCreationError;
-    private string? ValidationError, LastSnapshot;
+    private string? ValidationError;
     private bool StepValidationFailed;
     private string? CurrentValidationError => StepValidationFailed && CurrentStep < Steps.Count
         ? Steps[CurrentStep].Validate?.Invoke() : ValidationError;
     private ResourceTagEditor? TagEditor;
-    private TDraft InitialDraft = default!;
-    private string DraftKey = "";
+    private string InitialDraft = "";
+    private (Type, string, string) DraftKey;
 
     protected override void OnInitialized()
     {
-        DraftKey = $"{typeof(TDraft).FullName}:{Navigation.ToBaseRelativePath(Navigation.Uri)}";
-        InitialDraft = JsonSerializer.Deserialize<TDraft>(JsonSerializer.Serialize(Draft))!;
+        DraftKey = (typeof(TDraft), Navigation.ToBaseRelativePath(Navigation.Uri), DraftId);
+        InitialDraft = JsonSerializer.Serialize(Draft);
+        Editor = Changes.Register("Resource registration");
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        try
+        if (firstRender && Changes.TakeDraft(DraftKey) is { } saved)
         {
-            if (firstRender)
-            {
-                Module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/CloudShell.Components/registrationDrafts.js");
-                var saved = await Module.InvokeAsync<string?>("read", DraftKey);
-                if (saved is not null)
-                {
-                    var snapshot = JsonSerializer.Deserialize<DraftSnapshot>(saved);
-                    if (snapshot?.Model is not null)
-                    {
-                        await DraftChanged.InvokeAsync(snapshot.Model);
-                        CurrentStep = Math.Clamp(snapshot.Step, 0, Math.Max(0, Steps.Count - 1));
-                        Restored = true;
-                        StateHasChanged();
-                        return;
-                    }
-                }
-            }
-            if (!Busy) await SaveDraftAsync();
+            var snapshot = JsonSerializer.Deserialize<DraftSnapshot>(saved)!;
+            CurrentStep = Math.Clamp(snapshot.Step, 0, Math.Max(0, Steps.Count - 1));
+            Restored = true;
+            await DraftChanged.InvokeAsync(snapshot.Model);
+            StateHasChanged();
         }
-        catch (JSDisconnectedException) { }
-        catch (JsonException) { /* An incompatible draft starts fresh. */ }
-        catch (JSException) { /* Draft caching must not block registration. */ }
+        TrackChanges();
     }
 
-    private async Task SaveBeforeNavigationAsync(Microsoft.AspNetCore.Components.Routing.LocationChangingContext context)
+    private void PendingTagsChanged(bool pending)
     {
-        if (Busy && !Completed) { context.PreventNavigation(); return; }
-        try { await SaveDraftAsync(); }
-        catch (JSDisconnectedException) { }
-        catch (JSException) { }
+        PendingTags = pending;
+        TrackChanges();
     }
-    private async Task SaveDraftAsync()
+
+    // Some custom controls update their bound model only on blur.
+    private void TrackInput()
     {
-        if (Module is null || Completed) return;
-        var snapshot = JsonSerializer.Serialize(new DraftSnapshot(Draft, CurrentStep));
-        if (snapshot != LastSnapshot)
-        {
-            await Module.InvokeVoidAsync("write", DraftKey, snapshot);
-            LastSnapshot = snapshot;
-        }
+        UncommittedInput = true;
+        TrackChanges();
     }
+
+    private void TrackChange()
+    {
+        UncommittedInput = false;
+        TrackChanges();
+    }
+
+    private void TrackChanges()
+    {
+        if (Completed) return;
+        var transient = PendingTags || HasTransientInput || UncommittedInput;
+        var dirty = transient || JsonSerializer.Serialize(Draft) != InitialDraft;
+        Editor?.UpdateRegistration(dirty, Busy, dirty && !transient && !Busy ? KeepDraft : null);
+    }
+
+    private void KeepDraft() =>
+        Changes.KeepDraft(DraftKey, JsonSerializer.Serialize(new DraftSnapshot(Draft, CurrentStep)));
 
     private void ValidateStep(ResourceRegistrationWizardStep step, FluentWizardStepChangeEventArgs args)
     {
@@ -155,43 +152,38 @@
         ValidationError = Steps.Select(step => step.Validate?.Invoke()).FirstOrDefault(error => error is not null);
         if (ValidationError is not null) return;
         Busy = true;
+        TrackChanges();
         ShowCreationError = true;
         try { await OnCreate.InvokeAsync(); }
-        catch (Exception exception)
+        catch (Exception)
         {
-            Logger.LogWarning(exception, "Resource registration could not complete");
+            Logger.LogWarning("Resource registration could not complete");
             ValidationError = "The resource could not be created. Review the configuration and try again.";
         }
-        finally { Busy = false; }
+        finally { Busy = false; TrackChanges(); }
     }
 
     /// <summary>Call after successful creation, before navigation, to remove this browser-tab draft.</summary>
-    public async Task CompleteAsync()
+    public Task CompleteAsync()
     {
         Completed = true;
-        if (Module is not null)
-        {
-            try { await Module.InvokeVoidAsync("remove", DraftKey); }
-            catch (JSDisconnectedException) { }
-            catch (JSException) { }
-        }
+        Changes.TakeDraft(DraftKey);
+        Editor?.UpdateRegistration(false, false, null);
+        return Task.CompletedTask;
     }
+
     private async Task ResetAsync()
     {
-        await DraftChanged.InvokeAsync(JsonSerializer.Deserialize<TDraft>(JsonSerializer.Serialize(InitialDraft))!);
+        Changes.TakeDraft(DraftKey);
+        PendingTags = UncommittedInput = false;
+        await DraftChanged.InvokeAsync(JsonSerializer.Deserialize<TDraft>(InitialDraft)!);
         CurrentStep = 0;
         Restored = false;
         ShowCreationError = false;
         ValidationError = null;
         StepValidationFailed = false;
     }
-    public async ValueTask DisposeAsync()
-    {
-        if (Module is not null)
-        {
-            try { await Module.DisposeAsync(); }
-            catch (JSDisconnectedException) { }
-        }
-    }
+    public void Dispose() => Editor?.Dispose();
+
     public sealed record DraftSnapshot(TDraft Model, int Step);
 }

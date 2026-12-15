@@ -81,7 +81,7 @@ Future providers, launchers and language SDKs should carry the explicit `tags`
 map unchanged and use the domain update operation. They must not encode tags as
 provider configuration or silently grant access based on a tag. UI extensions
 can use `ResourceTagEditor`; creation drafts opt into `IResourceTagDraft` so tags
-participate in browser-tab draft caching and the common wizard review step.
+participate in [circuit-scoped drafts](hosting-model.md#registration-drafts) and the common wizard review step.
 
 ## UI
 

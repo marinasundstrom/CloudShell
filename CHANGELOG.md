@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Guard creation wizards and offer explicit [draft retention](docs/hosting-model.md#registration-drafts)
+  within one authorized circuit. Cover Stay, restore and discard in Chromium
+  ([ADR-20261215-006](ADR.md#adr-20261215-006-keep-registration-drafts-within-one-authorized-circuit)).
+
 - Isolate [provider runtime views](docs/hosting-model.md#routed-provider-views)
   from UI-host services and signal cancellation when admission ends. Verify
   separate stream markers with live Keycloak and reject accidental local reads

@@ -10,7 +10,7 @@
 @if (IsCreateMode)
 {
     <ResourceRegistrationWizard TDraft="CreationDraft" @ref="CreationWizard" Steps="CreationSteps"
-                                Draft="Draft" DraftChanged="RestoreDraft" Error="@ErrorMessage" OnCreate="CreateResourceAsync"
+                                Draft="Draft" HasTransientInput="@(SelectedFile is not null)" DraftChanged="RestoreDraft" Error="@ErrorMessage" OnCreate="CreateResourceAsync"
                                 TemplatePreview="PreviewCreationTemplate"
                                 TemplatePreviewNotice="The uploaded package revision is added after validation on submission. A new group’s generated ID is also added at that point." />
     @if (StatusMessage is not null)

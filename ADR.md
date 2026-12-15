@@ -11,6 +11,14 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-15
 
+### ADR-20261215-006: Keep registration drafts within one authorized circuit
+
+A document-wide cache cannot express the lifetime of an admitted session.
+Let the user explicitly retain a non-secret wizard model in the circuit when
+leaving. Discard, sign-out, lost admission and fresh circuits cannot restore it.
+This limits restoration to the same live session and destination. See
+[registration drafts](docs/hosting-model.md#registration-drafts).
+
 ### ADR-20261215-005: Require explicit runtime adapters for routed views
 
 A UI process may host provider services with its own authority. Resolving those

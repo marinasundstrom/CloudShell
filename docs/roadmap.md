@@ -70,7 +70,7 @@ Add Resource now uses a searchable resource-class gallery and provider-composed
 Fluent wizards. The seven platform forms, five packaged application types,
 Configuration Store, Secrets Vault, Event Broker, Device Registry, container apps,
 Docker containers, SQL Server, SQL databases, RabbitMQ, Docker hosts, and container hosts
-share typed browser-tab draft restoration. Runtime-backed flows require explicit
+share [typed draft restoration](hosting-model.md#registration-drafts) within the current circuit. Runtime-backed flows require explicit
 host/server selection and SQL edition selection. Executable applications, Identity
 Provisioning, Host Configuration Source, Virtual Network, Local/macOS Host
 Networking, and Local Volume also have provider-owned declaration wizards with

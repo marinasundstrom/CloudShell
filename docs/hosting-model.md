@@ -934,8 +934,28 @@ refreshes preserve an intentionally empty image field. Collapsing the tag panel 
 its draft. Configuration editor parameters do not reload a draft on parent
 rerenders; changing the resource or editing context does reload it. Providers must
 register their own independently saved operational forms. This is not automatic
-form detection, and the remaining custom editors require adoption. Creation
-wizards retain their existing client draft cache and step-preservation behavior.
+form detection. Extensions must report changes and in-flight saves explicitly.
+
+### Registration drafts
+
+`ResourceRegistrationWizard<TDraft>` uses the shell guard. Stay preserves the
+live form. Leave without saving discards it. Keep draft and leave is offered
+for a single dirty wizard with a restorable model. It retains the model and
+step on disposal and consumes the snapshot on return. Start over restores the
+initial model. Failed creation keeps the form. Call `CompleteAsync` only after
+a successful create and before navigating. While creation is busy the guard
+blocks internal departure.
+
+Supply a non-secret model and bind `DraftChanged`. Set `HasTransientInput` for
+unrestorable state such as file selection. Pending tag text and transient input
+block draft retention. The scoped cache holds up to twenty snapshots in server
+memory, keyed by model type, relative route including resource type and query,
+and `DraftId` (default `default`). Use distinct IDs for multiple drafts on one
+route. The circuit supplies the login, tenant and environment boundary.
+Invalidation and route gate disposal clear the cache. A new tab, reload, login
+or destination starts fresh. A verified reconnect retains the same circuit.
+No draft is written to browser storage, user settings or the Control Plane.
+This UI-only behavior adds no template, API, launcher or SDK data.
 
 ## Persistence
 

@@ -4,6 +4,27 @@ namespace CloudShell.Components;
 public sealed class UnsavedChangesState
 {
     private readonly HashSet<Editor> editors = [];
+    // A circuit has one login and one admitted destination. Store only explicitly
+    // retained non-secret registration models, never arbitrary editor state.
+    private readonly Dictionary<(Type Model, string Route, string Id), string> drafts = [];
+    internal void KeepDraft((Type, string, string) key, string snapshot)
+    {
+        drafts.Remove(key);
+        if (drafts.Count >= 20) drafts.Remove(drafts.Keys.First());
+        drafts.Add(key, snapshot);
+    }
+
+    internal string? TakeDraft((Type, string, string) key) =>
+        drafts.Remove(key, out var snapshot) ? snapshot : null;
+
+    public void ClearDrafts()
+    {
+        drafts.Clear();
+        foreach (var editor in editors) editor.RetainOnDispose = false;
+    }
+
+    public bool CanKeepDraft => PendingEditors is [{ CanKeepDraft: true }] && !IsBusy;
+
     private long revision;
     public event Action? Changed;
     public bool HasChanges => editors.Any(editor => editor.IsDirty || editor.IsBusy);
@@ -35,6 +56,23 @@ public sealed class UnsavedChangesState
         return !IsBusy && (before == revision || !HasChanges);
     }
 
+    public async Task<bool> ConfirmDepartureAsync(Func<CancellationToken, Task<Departure>> confirm,
+        CancellationToken cancellationToken = default)
+    {
+        foreach (var editor in editors) editor.RetainOnDispose = false;
+        var choice = Departure.Stay;
+        if (!await ConfirmNavigationAsync(async token =>
+            (choice = await confirm(token)) != Departure.Stay, cancellationToken)) return false;
+        if (choice == Departure.KeepDraft && HasChanges)
+        {
+            if (!CanKeepDraft) return false;
+            PendingEditors[0].RetainOnDispose = true;
+        }
+        return true;
+    }
+
+    public enum Departure { Stay, Discard, KeepDraft }
+
     private void NotifyChanged() { revision++; Changed?.Invoke(); }
 
     public sealed class Editor : IDisposable
@@ -45,6 +83,18 @@ public sealed class UnsavedChangesState
         public string Name { get; }
         public bool IsDirty { get; private set; }
         public bool IsBusy { get; private set; }
+        private Action? KeepDraft;
+        internal bool RetainOnDispose { get; set; }
+        internal bool CanKeepDraft => KeepDraft is not null;
+
+        internal void UpdateRegistration(bool dirty, bool busy, Action? keepDraft)
+        {
+            if (disposed) return;
+            var changed = CanKeepDraft != (keepDraft is not null);
+            KeepDraft = keepDraft;
+            if (changed && IsDirty == dirty && IsBusy == busy) owner.NotifyChanged();
+            Update(dirty, busy);
+        }
 
         public IReadOnlyList<UnsavedFieldChange> Changes { get; private set; } = [];
 
@@ -69,6 +119,7 @@ public sealed class UnsavedChangesState
             if (disposed) return;
             disposed = true;
             owner.editors.Remove(this);
+            if (RetainOnDispose) KeepDraft?.Invoke();
             if (IsDirty || IsBusy) owner.NotifyChanged();
         }
     }

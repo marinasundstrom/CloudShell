@@ -1,6 +1,7 @@
 @implements IDisposable
 @inject IEnumerable<ICloudShellEnvironmentBinding> Bindings
 @inject NavigationManager Navigation
+@inject UnsavedChangesState Changes
 @inject IStringLocalizer<SharedResource> L
 
 @if (binding is null)
@@ -47,10 +48,15 @@ else if (checkedAccess)
             response.StatusCode = 403;
     }
 
-    private void OnInvalidated() => _ = InvokeAsync(StateHasChanged);
+    private void OnInvalidated() => _ = InvokeAsync(() =>
+    {
+        Changes.ClearDrafts();
+        StateHasChanged();
+    });
 
     public void Dispose()
     {
+        Changes.ClearDrafts();
         if (binding is not null) binding.Invalidated -= OnInvalidated;
     }
 }
