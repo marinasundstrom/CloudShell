@@ -34,10 +34,12 @@ _disableToc: true
           <div class="cs-switch" role="group" aria-label="Select a resource in the workspace preview" hidden>
             <button type="button" aria-controls="workspace-api" aria-pressed="true">API</button>
             <button type="button" aria-controls="workspace-frontend" aria-pressed="false">Frontend</button>
+            <button type="button" aria-controls="workspace-sql-server" aria-pressed="false">SQL Server</button>
           </div>
         </div>
-        <a id="workspace-api" href="../images/showcase-workspace-api.png"><img src="../images/showcase-workspace-api.png" alt="API selected in the compact resource list beside its dashboard with two healthy checks and a local endpoint" fetchpriority="high"></a>
-        <a id="workspace-frontend" href="../images/showcase-workspace-frontend.png" hidden><img src="../images/showcase-workspace-frontend.png" alt="Frontend selected in the same list beside its dashboard, showing its dependency on the API" loading="lazy"></a>
+        <a id="workspace-api" href="../images/showcase-workspace-api.png"><img src="../images/showcase-workspace-api.png" alt="API selected beside its dashboard, with Logs, Traces, Health and other panels across the top" fetchpriority="high"></a>
+        <a id="workspace-frontend" href="../images/showcase-workspace-frontend.png" hidden><img src="../images/showcase-workspace-frontend.png" alt="Frontend selected in the same list, with its panel links and dependency on the API visible" loading="lazy"></a>
+        <a id="workspace-sql-server" href="../images/showcase-workspace-sql-server.png" hidden><img src="../images/showcase-workspace-sql-server.png" alt="SQL Server selected in the same list, with its Databases panel link, registered database and recent activity" loading="lazy"></a>
       </div>
       <div role="tabpanel" id="panel-traces" aria-labelledby="view-traces" hidden>
         <p class="cs-tour-caption">The first API call failed. The eight-span trace shows where the fallback took over.</p>

@@ -31,16 +31,25 @@ private endpoints, account details and unrelated resources before publishing.
 ## Reproduce the workspace tour
 
 1. Run the Application Topology host with the command below. Start Settings,
-   Secrets, API and Frontend. Wait for healthy application checks.
-2. At 1280 × 800 CSS pixels, open `/resources` and select API. Keep the compact
-   list at its default width. Capture `images/showcase-workspace-api.png`.
-3. Select Frontend in that list, without changing its scroll position or width.
-   Capture `images/showcase-workspace-frontend.png`. Both files should be
-   2560 × 1600. Refresh them as a pair so the list stays aligned when switching.
-4. Request trace, Replicas and Dependencies use the .NET trace, SignalR replica
+   Secrets, API, Frontend and SQL Server. Wait for healthy application checks.
+2. Use Chrome for Testing at 1600 × 1000 CSS pixels, 2× device scale, 100%
+   zoom and **Compact** density. Collapse main navigation. Keep the resource
+   list at its default width and the dashboard at the top.
+3. Open `/resources/application.dotnet-app%3Aapplication-topology-api` and
+   capture the full viewport as `images/showcase-workspace-api.png`. Repeat
+   with the URL ending in `-frontend` for `images/showcase-workspace-frontend.png`.
+   Open `/resources/application.sql-server%3Aapplication-topology-sql-server`
+   for `images/showcase-workspace-sql-server.png`. Keep Dashboard selected
+   with the Databases card showing one registered database.
+   Confirm the heading, highlighted row and relationship diagram all match
+   the intended resource. All three PNGs should be 3200 × 2000.
+4. Verify the panel links run horizontally from Dashboard through Configuration
+   on all three images. If only a dropdown appears, widen the viewport, keeping
+   the 8:5 ratio. Refresh all three together so the list stays aligned.
+5. Request trace, Replicas and Dependencies use the .NET trace, SignalR replica
    map and RabbitMQ graph crops from the resource guides. Update each shared
    asset once and review it in both places.
-5. Check the API and Frontend buttons, arrow keys, Home and End, full-size
+6. Check the API, Frontend and SQL Server buttons, arrow keys, Home and End, full-size
    links, mobile crops and alternative text in light and dark site themes.
 
 ## Reproduce resource guide screenshots

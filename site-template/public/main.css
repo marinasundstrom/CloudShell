@@ -166,6 +166,8 @@ body:has(.cs-landing) .contribution {
 }
 .cs-switch {
   display: inline-flex;
+  flex-shrink: 0;
+  white-space: nowrap;
   background: #080f23;
   border-radius: .6rem;
   padding: .2rem;
@@ -312,7 +314,7 @@ body:has(.cs-landing) .contribution {
   .cs-tour { padding: .5rem .65rem .65rem; margin-inline: -.35rem; }
   .cs-tour .cs-tour-caption { flex-direction: column; align-items: start; font-size: .93rem; gap: .65rem; }
   .cs-switch { width: 100%; }
-  .cs-switch button { flex: 1; min-height: 2.5rem; }
+  .cs-switch button { flex: 1 1 auto; min-height: 2.5rem; padding-inline: .4rem; }
   #panel-workspace img { aspect-ratio: 1; object-fit: cover; object-position: left; }
   .cs-actions { gap: .5rem; }
   .cs-button { padding-inline: clamp(.45rem, 3vw, .75rem); font-size: clamp(.8rem, 4vw, .9rem); }
