@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Fixed repeat builds of the SignalR Container App host by excluding generated files from nested projects.
+
 - Enabled optional Dev Tunnels in the JavaScript Container App sample. Starting the sample leaves the frontend local until you configure a tunnel.
 
 - Resource actions use an operation-owned service scope so reloading the WebUI
