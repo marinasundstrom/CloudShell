@@ -114,16 +114,29 @@ public sealed class DevTunnelEndpointMappingProvisioner(
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { }
         finally
         {
-            await _gate.WaitAsync();
-            try
-            {
-                _stopped = true;
-                var sessions = _sessions.Values.ToArray();
-                _sessions.Clear();
-                await Task.WhenAll(sessions.Select(entry => entry.Session.DisposeAsync().AsTask()));
-            }
-            finally { _gate.Release(); }
+            await StopSessionsAsync(CancellationToken.None);
         }
+    }
+
+    public override async Task StopAsync(CancellationToken cancellationToken)
+    {
+        await base.StopAsync(cancellationToken);
+        // BackgroundService can be stopped before its worker enters ExecuteAsync.
+        await StopSessionsAsync(cancellationToken);
+    }
+
+    private async Task StopSessionsAsync(CancellationToken cancellationToken)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (_stopped) return;
+            _stopped = true;
+            var sessions = _sessions.Values.ToArray();
+            _sessions.Clear();
+            await Task.WhenAll(sessions.Select(entry => entry.Session.DisposeAsync().AsTask()));
+        }
+        finally { _gate.Release(); }
     }
 
     private bool IsTargetAvailable(Entry entry) => entry.Context.TargetResource.Id != CloudShellWebUiTunnelTarget.ResourceId ||

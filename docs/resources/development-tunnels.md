@@ -54,7 +54,9 @@ Reconciliation reuses matching sessions. Changing a mapping or access mode repla
 the owned session. A background cleanup checks accepted graph state every second
 and stops sessions whose mapping, target, or provider has been removed, or whose
 access policy or mapping target has changed. Explicit reconciliation is required
-to start a replacement. Host shutdown stops owned sessions. Reserved sessions attach to an existing reservation; the adapter never modifies
+to start a replacement. Host shutdown withdraws observations and disposes owned
+sessions even if shutdown precedes the first background reconciliation.
+Reserved sessions attach to an existing reservation. The adapter never modifies
 or deletes its ports or access policy. Temporary sessions are owned by the CLI.
 
 `IResourceEndpointMappingObservationSource` supplies current process-backed

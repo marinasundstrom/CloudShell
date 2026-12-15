@@ -227,6 +227,22 @@ public sealed class DevTunnelProvisionerTests
     }
 
     [Fact]
+    public async Task StopBeforeWorkerStartsDisposesProvisionedSession()
+    {
+        var runtime = new FakeRuntime();
+        using var provider = new DevTunnelEndpointMappingProvisioner(runtime,
+            new ResourceGraphModel(new InMemoryResourceStateProvider([])));
+        await provider.ProvisionEndpointMappingAsync(Context());
+
+        await provider.StopAsync(default);
+        await provider.StopAsync(default);
+
+        Assert.True(runtime.Session.Disposed);
+        Assert.Empty(provider.GetEndpointMappings());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => provider.ProvisionEndpointMappingAsync(Context()));
+    }
+
+    [Fact]
     public async Task ChangingAccessReplacesOwnedSession()
     {
         var runtime = new FakeRuntime();

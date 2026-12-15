@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Withdraw development tunnel observations and dispose provisioned sessions even if the host stops before the background worker starts.
+
 - Fix Windows cleanup in the redirected volume test while keeping the assertion that provisioning leaves the target untouched.
 
 - Exclude local sample Data directories from Git and check for tracked runtime data during cross-platform verification.
