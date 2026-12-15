@@ -88,16 +88,10 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Check Docker prerequisites
+      - name: Check Docker and pull the registry smoke test image
         run: |
           docker info
-          docker compose version
-
-      - name: Pull Docker test images
-        run: |
-          docker pull mcr.microsoft.com/mssql/server:2022-latest
           docker pull registry:2
-          docker pull quay.io/keycloak/keycloak:26.2
 
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4

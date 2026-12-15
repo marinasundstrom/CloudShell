@@ -34,8 +34,12 @@ builds it, and runs non-integration tests with
 `Category!=Integration&Category!=DockerIntegration`. Docker-dependent and
 executable-backed smoke tests remain explicit jobs so a missing runtime
 prerequisite is reported as an environment issue rather than a product
-regression. Docker CI starts with the
-`Category=DockerIntegration&DockerCi=true` smoke subset. The full
+regression. The Linux Docker job runs two registry tests selected by
+`Category=DockerIntegration&DockerCi=true`. Keep both checks because one
+exercises explicit lifecycle actions and upload persistence across restart,
+while the other checks container removal during graceful host shutdown.
+They require the Docker daemon and `registry:2` and run independently of
+Compose. Add image pulls and prerequisites when promoting new tests. The full
 `Category=DockerIntegration` suite remains the manual Tier 3 hardening target
 until those heavier runtime, telemetry, SQL, and identity scenarios are stable
 on hosted Linux runners.
@@ -146,7 +150,7 @@ For MVP, cross-platform support is accepted when:
     AppHost samples so emitted templates are applied in memory without shell
     scripts, host startup, or runtime processes.
 15. Split Docker-backed sample smoke coverage into an explicit Ubuntu Docker
-    integration job with Docker daemon, Compose, and image-pull prerequisite
+    integration job with Docker daemon and registry image prerequisite
     checks before running the `Category=DockerIntegration&DockerCi=true` smoke
     subset.
 16. Moved macOS host-network provider support checks behind an injectable host

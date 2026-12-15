@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Run both registry checks without a silent Compose skip and stop pulling unused SQL Server and Keycloak images for registry CI.
+
 - Check the identity registration wizard and provisioning target in the Keycloak smoke tests, and preserve other Compose projects during cleanup.
 
 - Prevent package verification from failing with a broken pipe when checking the CLI archive for its README.

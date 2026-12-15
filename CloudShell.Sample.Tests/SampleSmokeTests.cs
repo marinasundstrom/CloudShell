@@ -2683,11 +2683,6 @@ public sealed class SampleSmokeTests
     public async Task ContainerAppDeploymentSample_StartsRegistryRuntime()
     {
         var registryContainerName = $"cloudshell-smoke-{Guid.NewGuid():N}-registry";
-        if (!await DockerComposeStack.IsAvailableAsync())
-        {
-            return;
-        }
-
         const string registryResourceId = "docker.container:sample-registry";
         var registryPort = await GetFreePortAsync();
         using var host = await SampleProcess.StartAsync(
@@ -2784,11 +2779,6 @@ public sealed class SampleSmokeTests
     {
         const string registryResourceId = "docker.container:sample-registry";
         var registryContainerName = $"cloudshell-smoke-{Guid.NewGuid():N}-registry";
-        if (!await DockerComposeStack.IsAvailableAsync())
-        {
-            return;
-        }
-
         var registryPort = await GetFreePortAsync();
         using var host = await SampleProcess.StartAsync(
             "samples/ContainerAppDeployment/CloudShell.ContainerAppDeployment.csproj",
