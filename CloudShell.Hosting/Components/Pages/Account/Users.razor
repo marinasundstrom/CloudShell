@@ -1,5 +1,7 @@
 @page "/account/users"
 @rendermode InteractiveServer
+@implements IDisposable
+@inject UnsavedChangesState UnsavedChanges
 @inject IAccountService Accounts
 @inject ICloudShellAuthorizationService Authorization
 @inject IStringLocalizer<SharedResource> L
@@ -54,45 +56,50 @@ else
 
                 <label for="user-email">@L["Email"]</label>
                 <FluentTextField Id="user-email"
-                                 @bind-Value="Input.Email"
+                                 Immediate="true"
+                                 Disabled="@IsCreating" @bind-Value:after="TrackChanges" @bind-Value="Input.Email"
                                  AutoComplete="email" />
 
                 <label for="user-password">@L["Password"]</label>
                 <FluentTextField Id="user-password"
                                  TextFieldType="TextFieldType.Password"
-                                 @bind-Value="Input.Password"
+                                 Immediate="true"
+                                 Disabled="@IsCreating" @bind-Value:after="TrackChanges" @bind-Value="Input.Password"
                                  AutoComplete="new-password" />
 
                 <label for="user-confirm-password">@L["Confirm password"]</label>
                 <FluentTextField Id="user-confirm-password"
                                  TextFieldType="TextFieldType.Password"
-                                 @bind-Value="Input.ConfirmPassword"
+                                 Immediate="true"
+                                 Disabled="@IsCreating" @bind-Value:after="TrackChanges" @bind-Value="Input.ConfirmPassword"
                                  AutoComplete="new-password" />
 
                 <label for="user-role">@L["Role"]</label>
-                <FluentSelect TOption="string" Id="user-role" @bind-Value="Input.Role">
+                <FluentSelect TOption="string" Id="user-role" Disabled="@IsCreating" @bind-Value:after="TrackChanges" @bind-Value="Input.Role">
                     <FluentOption TOption="string" Value="">No role</FluentOption>
                     <FluentOption TOption="string" Value="CloudShell.Reader">CloudShell.Reader</FluentOption>
                     <FluentOption TOption="string" Value="CloudShell.Contributor">CloudShell.Contributor</FluentOption>
                     <FluentOption TOption="string" Value="CloudShell.Administrator">CloudShell.Administrator</FluentOption>
                 </FluentSelect>
 
-                <FluentCheckbox @bind-Value="Input.GrantAllResourceGroups">
+                <FluentCheckbox Disabled="@IsCreating" @bind-Value:after="TrackChanges" @bind-Value="Input.GrantAllResourceGroups">
                     @L["Grant all resource groups"]
                 </FluentCheckbox>
 
                 <label for="user-resource-group">@L["Resource group scope"]</label>
                 <FluentTextField Id="user-resource-group"
-                                 @bind-Value="Input.ResourceGroupScope"
+                                 Immediate="true"
+                                 Disabled="@IsCreating" @bind-Value:after="TrackChanges" @bind-Value="Input.ResourceGroupScope"
                                  Placeholder="__ungrouped or resource group id" />
 
                 <label for="user-resource-scope">@L["Resource scope"]</label>
                 <FluentTextField Id="user-resource-scope"
-                                 @bind-Value="Input.ResourceScope"
+                                 Immediate="true"
+                                 Disabled="@IsCreating" @bind-Value:after="TrackChanges" @bind-Value="Input.ResourceScope"
                                  Placeholder="application:api" />
 
                 <label for="user-direct-permission">@L["Resource permission"]</label>
-                <FluentSelect TOption="string" Id="user-direct-permission" @bind-Value="Input.DirectPermission">
+                <FluentSelect TOption="string" Id="user-direct-permission" Disabled="@IsCreating" @bind-Value:after="TrackChanges" @bind-Value="Input.DirectPermission">
                     <FluentOption TOption="string" Value="">No resource permission</FluentOption>
                     <FluentOption TOption="string" Value="@CloudShellPermissions.Resources.Reference">resources.reference</FluentOption>
                     <FluentOption TOption="string" Value="@CloudShellPermissions.Resources.Read">resources.read</FluentOption>
@@ -102,7 +109,8 @@ else
 
                 <label for="user-direct-resource">@L["Resource permission target"]</label>
                 <FluentTextField Id="user-direct-resource"
-                                 @bind-Value="Input.DirectPermissionResourceId"
+                                 Immediate="true"
+                                 Disabled="@IsCreating" @bind-Value:after="TrackChanges" @bind-Value="Input.DirectPermissionResourceId"
                                  Placeholder="application:api" />
 
                 <ValidationSummary />
@@ -175,6 +183,11 @@ else
 }
 
 @code {
+    private UnsavedChangesState.Editor? Editor;
+    public void Dispose() => Editor?.Dispose();
+
+    private void TrackChanges() => Editor?.Update(Input.HasChanges, IsCreating);
+
     private CreateUserInput Input { get; set; } = new();
     private List<CloudShellAccountUser> LocalUsers { get; set; } = [];
     private List<string> Errors { get; } = [];
@@ -189,6 +202,7 @@ else
         if (CanConfigureUsers &&
             Accounts.SupportsLocalUserAdministration)
         {
+            Editor = UnsavedChanges.Register("Create user");
             await LoadUsersAsync();
         }
     }
@@ -200,6 +214,7 @@ else
 
     private async Task CreateUserAsync()
     {
+        if (IsCreating) return;
         Errors.Clear();
         Message = null;
 
@@ -212,6 +227,7 @@ else
         }
 
         IsCreating = true;
+        TrackChanges();
         try
         {
             var result = await Accounts.CreateUserAsync(new CreateCloudShellAccountUserRequest(
@@ -229,9 +245,14 @@ else
             Input = new CreateUserInput();
             await LoadUsersAsync();
         }
+        catch (Exception)
+        {
+            Errors.Add(L[Message is null ? "Could not create the user." : "Could not refresh the user list."].Value);
+        }
         finally
         {
             IsCreating = false;
+            TrackChanges();
         }
     }
 
@@ -279,6 +300,11 @@ else
 
     private sealed class CreateUserInput
     {
+        public bool HasChanges => !string.IsNullOrEmpty(Email) || !string.IsNullOrEmpty(Password) ||
+            !string.IsNullOrEmpty(ConfirmPassword) || Role != "CloudShell.Reader" || !GrantAllResourceGroups ||
+            !string.IsNullOrEmpty(ResourceGroupScope) || !string.IsNullOrEmpty(ResourceScope) ||
+            !string.IsNullOrEmpty(DirectPermission) || !string.IsNullOrEmpty(DirectPermissionResourceId);
+
         [Required]
         [EmailAddress]
         public string Email { get; set; } = string.Empty;

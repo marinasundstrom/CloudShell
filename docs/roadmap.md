@@ -22,7 +22,7 @@ AI diagnosis can start as soon as authorized evidence is available.
 
 | Priority | Feature | First proof |
 | --- | --- | --- |
-| 1 | Authentication and tenancy | [Live Keycloak delegation](authentication-and-authorization.md#live-keycloak-delegation) covers concurrent callers and destination admission. [Retained circuits](hosting-model.md#routed-circuit-reconnects) recheck admission. Audit remaining runtime adapters and unsaved editors before switching. Keep Active Directory behind an extension. |
+| 1 | Authentication and tenancy | [Live Keycloak delegation](authentication-and-authorization.md#live-keycloak-delegation) covers concurrent callers and destination admission. [Retained circuits](hosting-model.md#routed-circuit-reconnects) recheck admission. [Provider adapters](hosting-model.md#routed-provider-views) and [editor guards](hosting-model.md#unsaved-navigation-protection) are in place. Next, connect authorized environment selection to guarded navigation. Keep Active Directory behind an extension. |
 | 2 | Access management | An administrator grants and revokes shell, Control Plane, group and resource permissions. UI and API agree on the result. |
 | 3 | Remote deployments | Create, update and verify a container app on a CloudShell target independently from Resource Manager and the CLI. Repeat with a packaged workload. |
 | 4 | Integrated terminal | An operator opens a temporary terminal on one authorized replica from Resource Manager. |

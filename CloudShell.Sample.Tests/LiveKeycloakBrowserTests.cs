@@ -87,6 +87,7 @@ public sealed partial class LiveKeycloakDelegationTests
             await page.WaitForSelectorAsync("#navmenu-toggle.collapsed");
             await image.WaitForAsync();
             await VerifyRegistrationGuardAsync(page);
+            await VerifyGroupGuardAsync(page);
             await page.GotoAsync(Shell("test") + AppDetails + "deployment");
             await page.WaitForSelectorAsync("#navmenu-toggle.collapsed");
             await image.WaitForAsync();
@@ -130,6 +131,26 @@ public sealed partial class LiveKeycloakDelegationTests
         await name.WaitForAsync();
         Assert.Equal("", await name.InputValueAsync());
         Assert.Equal(0, await page.Locator(".draft-notice").CountAsync());
+    }
+
+    private async Task VerifyGroupGuardAsync(IPage page)
+    {
+        ILocator Button(string name) => page.GetByRole(AriaRole.Button, new() { Name = name, Exact = true });
+        await page.GotoAsync(Shell("test") + "/resources/groups/new");
+        await page.WaitForSelectorAsync("#navmenu-toggle.collapsed");
+        var name = page.Locator("#group-name input");
+        await name.FillAsync("team-project");
+        await Button("Cancel").ClickAsync();
+        await Button("Stay on this page").WaitForAsync();
+        Assert.Equal(0, await Button("Keep draft and leave").CountAsync());
+        await Button("Stay on this page").PressAsync("Escape");
+        await Button("Stay on this page").WaitForAsync(new() { State = WaitForSelectorState.Hidden });
+        Assert.Equal("team-project", await name.InputValueAsync());
+        await Button("Cancel").ClickAsync();
+        await Button("Leave without saving").ClickAsync();
+        await Button("Stay on this page").WaitForAsync(new() { State = WaitForSelectorState.Hidden });
+        await page.Locator("#resource-inventory").WaitForAsync();
+        Assert.Equal("/resources", new Uri(page.Url).AbsolutePath);
     }
 
     private sealed class ConnectionTracker : CircuitHandler

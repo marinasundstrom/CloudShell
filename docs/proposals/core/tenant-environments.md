@@ -5,7 +5,7 @@
 - Status: Partially implemented; catalog, destination-bound clients and configured membership available, UI switching not implemented.
 - Strategy fit: High; a business can manage several environments with independent Control Planes.
 - Canonical current behavior: [Hosting](../../hosting-model.md), [authentication](../../authentication-and-authorization.md), [persistence](../../persistence.md), and [resource metadata](../../resource-metadata.md).
-- Remaining action: audit remaining provider adapters and editor guards before adding the switcher.
+- Remaining action: add the authorized environment switcher through the shared guard.
 - Out of scope: multiple environments inside one Control Plane, multi-tenant Control Planes, automatic Control Plane provisioning, billing, and cross-environment resource sharing.
 
 ## Deployment model
@@ -209,10 +209,9 @@ for normal navigation, browser history, environment switching, and sign-out.
 Offer Stay and Discard and leave; failed saves retain both the draft and current
 environment. Reload/external navigation uses browser unload confirmation.
 
-Wizard drafts and editor state are keyed by user, tenant, environment, resource/type,
-and draft ID. Preserve safe drafts when returning, without storing secrets in
-browser storage or silently applying a draft to another environment. Clear
-user-specific drafts and subscriptions on sign-out.
+[Registration drafts](../../hosting-model.md#registration-drafts) survive internal
+navigation in the same circuit. Switching origins starts a new circuit. Explain
+that boundary before leaving and do not offer to retain a draft across origins.
 
 After an accepted switch, cancel old subscriptions, invalidate destination-specific
 page state, and ignore late responses from the previous connection. Open the new
@@ -232,9 +231,9 @@ admission is available. UI selection remains open.
 [Routed reconnects](../../hosting-model.md#routed-circuit-reconnects) recheck
 the original login and destination.
 
-1. Extend [routed provider coverage](../../hosting-model.md#routed-provider-views)
-   to other provider runtime adapters, custom caches and open streams.
-2. Shared unsaved-navigation guard and route-aware switcher. Verify Stay, discard,
+1. Use [routed provider isolation](../../hosting-model.md#routed-provider-views)
+   for each new adapter and test cancellation of custom caches and open streams.
+2. Connect the shared unsaved-navigation guard to a route-aware switcher. Verify Stay, discard,
    failed save, Back/Forward, refresh, draft restoration, and rapid switching in
    both light and dark mode and at narrow widths.
 3. Provider views, settings, palettes, telemetry, notifications, and runtime audit.

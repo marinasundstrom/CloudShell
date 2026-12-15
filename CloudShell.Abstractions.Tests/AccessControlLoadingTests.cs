@@ -187,6 +187,26 @@ public sealed class AccessControlLoadingTests
         });
     }
 
+    [Fact]
+    public async Task FailedGrantKeepsDraftAndSuccessfulRetryClearsIt()
+    {
+        var pending = new TaskCompletionSource();
+        var state = new Capture { Command = () => pending.Task };
+        await Render(state, async renderer =>
+        {
+            await renderer.RenderComponentAsync<CapturedAccess>(Parameters());
+            var command = state.Component!.RunCommand(true);
+            Assert.True(state.Changes.IsBusy);
+            pending.SetException(new InvalidOperationException());
+            await command;
+            Assert.False(state.Changes.IsBusy);
+            Assert.True(state.Changes.HasChanges);
+            state.Command = () => Task.CompletedTask;
+            await state.Component.RunCommand(true);
+            Assert.False(state.Changes.HasChanges);
+        });
+    }
+
     private static ParameterView Parameters(string id = "store") => ParameterView.FromDictionary(new Dictionary<string, object?> { ["ResourceId"] = id });
     private static async Task Render(Capture state, Func<HtmlRenderer, Task> test)
     {
@@ -195,6 +215,7 @@ public sealed class AccessControlLoadingTests
         services.Configure<ResourceManagerUiOptions>(_ => { });
         services.AddSingleton<IJSRuntime, NoJs>();
         services.AddSingleton(state);
+        services.AddSingleton(state.Changes);
         var manager = DispatchProxy.Create<IResourceManager, ManagerProxy>();
         ((ManagerProxy)(object)manager).State = state;
         services.AddSingleton(manager);
@@ -226,6 +247,7 @@ public sealed class AccessControlLoadingTests
     }
     public sealed class Capture
     {
+        public CloudShell.Components.UnsavedChangesState Changes { get; } = new();
         public CapturedAccess? Component;
         public Func<Task> Read = () => Task.CompletedTask;
         public int Reads;

@@ -926,7 +926,10 @@ content, and only change selection after approval.
 Current coverage includes dashboard layout edits, resource tags (including text
 not yet added as a pill), resource configuration Apply forms, Configuration Store
 values, Secrets Vault secrets/certificates, and container application deployment,
-scaling, and routing, plus default container-host settings. Deployment, scaling,
+scaling, and routing, plus default container-host settings. Resource group and
+local user creation, access assignments and Resource Manager preferences also
+participate. The dialog lists only the editor name for these forms. Passwords
+and permission values never enter draft snapshots or the review dialog. Deployment, scaling,
 routing, and default host settings compare against their saved baseline: returning
 fields to their saved values clears the warning. Inactive cookie-only fields do not
 count as changes when session affinity is disabled. Other editors currently retain

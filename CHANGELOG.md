@@ -10,6 +10,11 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Protect [unsaved edits](docs/hosting-model.md#unsaved-navigation-protection)
+  when creating resource groups and local users, assigning access and changing
+  Resource Manager settings. Verify grant failure and retry, and exercise Escape
+  and discard in a signed-in browser.
+
 - Keep unsaved [resource configuration](docs/hosting-model.md#unsaved-navigation-protection)
   after rejected updates and concurrent edits. Restrict certificate catalogs and
   local registration procedures in [routed editors](docs/hosting-model.md#routed-provider-views).

@@ -1,5 +1,7 @@
 @page "/resources/groups/new"
 @rendermode InteractiveServer
+@implements IDisposable
+@inject UnsavedChangesState UnsavedChanges
 @inject IResourceManager ResourceManager
 @inject NavigationManager Navigation
 @inject ICloudShellAuthorizationService Authorization
@@ -25,18 +27,22 @@ else
 {
     <FormPanel RenderAsSection="true" Class="panel">
         <label for="group-name">@L["Name"]</label>
-        <FluentTextField Id="group-name" @bind-Value="Name" Placeholder="@L["Project development"]" />
+        <FluentTextField Id="group-name" Disabled="@IsCreating" Immediate="true" @bind-Value:after="TrackChanges" @bind-Value="Name" Placeholder="@L["Project development"]" />
 
         <label for="group-description">@L["Description"]</label>
-        <FluentTextArea Id="group-description" @bind-Value="Description" Rows="4" Placeholder="@L["Resources for the project development environment."]" />
+        <FluentTextArea Id="group-description" Disabled="@IsCreating" Immediate="true" @bind-Value:after="TrackChanges" @bind-Value="Description" Rows="4" Placeholder="@L["Resources for the project development environment."]" />
 
+        @if (Failed)
+        {
+            <ProcedureMessage Severity="ResourceSignalSeverity.Error" Role="alert">@L["Could not create the resource group. Check the name and your access, then try again."]</ProcedureMessage>
+        }
         <FormActions>
-            <FluentButton Appearance="Appearance.Neutral" OnClick="Cancel">
+            <FluentButton Appearance="Appearance.Neutral" Disabled="@IsCreating" OnClick="Cancel">
                 @L["Cancel"]
             </FluentButton>
             <FluentButton Appearance="Appearance.Accent"
                           IconStart="@(new Icons.Regular.Size20.FolderAdd())"
-                          Disabled="@string.IsNullOrWhiteSpace(Name)"
+                          Disabled="@(IsCreating || string.IsNullOrWhiteSpace(Name))"
                           OnClick="CreateGroup">
                 @L["Create"]
             </FluentButton>
@@ -45,6 +51,12 @@ else
 }
 
 @code {
+    private UnsavedChangesState.Editor? Editor;
+    public void Dispose() => Editor?.Dispose();
+
+    private bool IsCreating, Failed;
+    private void TrackChanges() => Editor?.Update(!string.IsNullOrEmpty(Name) || !string.IsNullOrEmpty(Description), IsCreating);
+
     private string Name { get; set; } = string.Empty;
     private string Description { get; set; } = string.Empty;
     private bool IsReadOnly => ResourceManagerUiOptions.Value.ReadOnly;
@@ -56,6 +68,7 @@ else
             return;
         }
 
+        Editor = UnsavedChanges.Register("Create resource group");
         if (!Authorization.CanAccessResourceGroup(
                 "__new_resource_group",
                 CloudShellPermissions.ResourceGroups.Create))
@@ -68,13 +81,25 @@ else
 
     private async Task CreateGroup()
     {
-        if (IsReadOnly)
+        if (IsReadOnly || IsCreating || string.IsNullOrWhiteSpace(Name)) return;
+        Failed = false;
+        IsCreating = true;
+        TrackChanges();
+        try
         {
+            await ResourceManager.CreateResourceGroupAsync(new CreateResourceGroupCommand(Name, Description));
+            Name = Description = string.Empty;
+        }
+        catch (Exception)
+        {
+            Failed = true;
             return;
         }
-
-        await ResourceManager.CreateResourceGroupAsync(
-            new CreateResourceGroupCommand(Name, Description));
+        finally
+        {
+            IsCreating = false;
+            TrackChanges();
+        }
         Navigation.NavigateTo(GetAddResourceRoute());
     }
 

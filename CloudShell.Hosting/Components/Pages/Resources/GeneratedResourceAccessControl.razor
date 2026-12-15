@@ -1,4 +1,5 @@
 @implements IDisposable
+@inject UnsavedChangesState UnsavedChanges
 @using CloudShell.Abstractions.Authorization
 @using CloudShell.Abstractions.ControlPlane
 @using CloudShell.Abstractions.ResourceManager
@@ -142,7 +143,7 @@
             }
 
             <label for="access-control-permission">@L["Permission"]</label>
-            <FluentSelect TOption="string" Disabled="@CommandsDisabled" Id="access-control-permission" aria-label="@L["Permission"].Value" @bind-Value="SelectedPermission">
+            <FluentSelect TOption="string" Disabled="@CommandsDisabled" Id="access-control-permission" aria-label="@L["Permission"].Value" @bind-Value="SelectedPermission" @bind-Value:after="TrackChanges">
                 <FluentOption TOption="string" Value="">@L["Select a permission"]</FluentOption>
                 @foreach (var option in AvailablePermissionOptions)
                 {
@@ -156,7 +157,7 @@
                 <FluentTextField Id="access-control-custom-permission"
                                  AriaLabel="@L["Custom permission"].Value"
                                  Disabled="@CommandsDisabled"
-                                 @bind-Value="CustomPermission"
+                                 Immediate="true" @bind-Value="CustomPermission" @bind-Value:after="TrackChanges"
                                  Placeholder="Provider.Namespace/resources/action" />
             }
 
@@ -230,7 +231,17 @@
     private string? LoadedResourceId;
     private string? LoadError;
 
-    public void Dispose() => IsDisposed = true;
+    private UnsavedChangesState.Editor? Editor;
+    protected override void OnInitialized() => Editor = UnsavedChanges.Register("Assign access");
+    private void TrackChanges() => Editor?.Update(
+        SelectedPrincipal is not null || !string.IsNullOrEmpty(SelectedPermission) || !string.IsNullOrEmpty(CustomPermission),
+        GrantingPermission || RevokingPermissionKey is not null);
+
+    public void Dispose()
+    {
+        IsDisposed = true;
+        Editor?.Dispose();
+    }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -244,6 +255,7 @@
             SelectedPermission = CustomPermission = string.Empty;
             ProcedureMessage = null;
             LoadedResourceId = ResourceId;
+            TrackChanges();
         }
         await LoadAsync();
     }
@@ -269,6 +281,7 @@
         finally
         {
             if (IsCurrentLoad(resourceId, version)) IsLoading = false;
+            TrackChanges();
         }
     }
 
@@ -381,6 +394,7 @@
         var selection = SelectionVersion;
         var resourceId = Resource.Id;
         GrantingPermission = true;
+        TrackChanges();
         ProcedureMessage = null;
         try
         {
@@ -404,6 +418,7 @@
         finally
         {
             if (IsCurrentSelection(selection)) GrantingPermission = false;
+            TrackChanges();
         }
     }
 
@@ -423,6 +438,7 @@
         var selection = SelectionVersion;
         var resourceId = Resource.Id;
         RevokingPermissionKey = GetPermissionKey(principal, permission);
+        TrackChanges();
         ProcedureMessage = null;
         try
         {
@@ -443,6 +459,7 @@
         finally
         {
             if (IsCurrentSelection(selection)) RevokingPermissionKey = null;
+            TrackChanges();
         }
     }
 
@@ -526,6 +543,7 @@
     private Task SetSelectedPrincipal(IEnumerable<PrincipalOption> principals)
     {
         SelectedPrincipal = principals.FirstOrDefault();
+        TrackChanges();
         return Task.CompletedTask;
     }
 

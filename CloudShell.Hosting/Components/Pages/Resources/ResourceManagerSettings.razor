@@ -1,6 +1,8 @@
 @using Microsoft.Extensions.DependencyInjection
 @page "/resources/settings"
 @rendermode InteractiveServer
+@implements IDisposable
+@inject UnsavedChangesState UnsavedChanges
 @inject IServiceProvider Services
 @inject ResourceManagerDisplaySettings DisplaySettings
 @inject ICloudShellUserSettingsProvider UserSettings
@@ -52,7 +54,7 @@
             <fieldset class="form-fieldset">
                 <legend>@L["Lifecycle actions"]</legend>
                 <div class="checkbox-stack">
-                    <FluentCheckbox @bind-Value="SelectedStartDependenciesAutomatically" Disabled="@IsReadOnly">
+                    <FluentCheckbox @bind-Value:after="TrackChanges" @bind-Value="SelectedStartDependenciesAutomatically" Disabled="@(IsReadOnly || Saving)">
                         @L["Start dependencies automatically"]
                     </FluentCheckbox>
                     <small>@L["Starts required resources first. Turn off to review each start before it runs. Enabled by default."]</small>
@@ -62,8 +64,8 @@
             <fieldset class="form-fieldset">
                 <legend>@L["Resource labels"]</legend>
                 <div class="checkbox-stack">
-                    <FluentCheckbox @bind-Value="SelectedEnableDisplayNames"
-                                    Disabled="@IsReadOnly">
+                    <FluentCheckbox @bind-Value:after="TrackChanges" @bind-Value="SelectedEnableDisplayNames"
+                                    Disabled="@(IsReadOnly || Saving)">
                         @L["Use display names"]
                     </FluentCheckbox>
                     <small>
@@ -75,8 +77,8 @@
             <fieldset class="form-fieldset">
                 <legend>@L["Inventory visibility"]</legend>
                 <div class="checkbox-stack">
-                    <FluentCheckbox @bind-Value="SelectedShowRuntimeManagedResources"
-                                    Disabled="@(IsReadOnly || !CanShowRuntimeManagedResources)">
+                    <FluentCheckbox @bind-Value:after="TrackChanges" @bind-Value="SelectedShowRuntimeManagedResources"
+                                    Disabled="@(IsReadOnly || Saving || !CanShowRuntimeManagedResources)">
                         @L["Show system-managed resources"]
                     </FluentCheckbox>
                     <small>
@@ -91,8 +93,8 @@
                     </small>
                 </div>
                 <div class="checkbox-stack">
-                    <FluentCheckbox @bind-Value="SelectedShowHiddenResources"
-                                    Disabled="@IsReadOnly">
+                    <FluentCheckbox @bind-Value:after="TrackChanges" @bind-Value="SelectedShowHiddenResources"
+                                    Disabled="@(IsReadOnly || Saving)">
                         @L["Show hidden resources"]
                     </FluentCheckbox>
                     <small>
@@ -140,8 +142,8 @@
             <label for="orchestrator-id">@L["Orchestrator"]</label>
             <FluentSelect TOption="string"
                           Id="orchestrator-id"
-                          @bind-Value="SelectedOrchestratorId"
-                          Disabled="@IsReadOnly"
+                          @bind-Value:after="TrackChanges" @bind-Value="SelectedOrchestratorId"
+                          Disabled="@(IsReadOnly || Saving)"
                           Appearance="Appearance.Outline">
                 @foreach (var orchestrator in GetOrchestrators())
                 {
@@ -152,8 +154,8 @@
             <label for="container-host-id">@L["Preferred container host"]</label>
             <FluentSelect TOption="string"
                           Id="container-host-id"
-                          @bind-Value="SelectedContainerHostId"
-                          Disabled="@IsReadOnly"
+                          @bind-Value:after="TrackChanges" @bind-Value="SelectedContainerHostId"
+                          Disabled="@(IsReadOnly || Saving)"
                           Appearance="Appearance.Outline">
                 <FluentOption TOption="string" Value="">@L["Host environment"]</FluentOption>
                 @foreach (var host in ContainerHosts)
@@ -163,13 +165,13 @@
             </FluentSelect>
 
             <label for="health-check-interval-seconds">@L["Health check interval"]</label>
-            <FluentNumberField TValue="int"
+            <FluentNumberField TValue="int" Immediate="true"
                                Id="health-check-interval-seconds"
                                Min="@ResourceOrchestratorSelectionDefaults.MinimumHealthCheckIntervalSeconds.ToString()"
                                Max="@ResourceOrchestratorSelectionDefaults.MaximumHealthCheckIntervalSeconds.ToString()"
                                Step="1"
-                               Disabled="@(IsReadOnly || IsHealthCheckIntervalConfigured)"
-                               @bind-Value="SelectedHealthCheckIntervalSeconds" />
+                               Disabled="@(IsReadOnly || Saving || IsHealthCheckIntervalConfigured)"
+                               @bind-Value:after="TrackChanges" @bind-Value="SelectedHealthCheckIntervalSeconds" />
             <small>
                 @if (IsHealthCheckIntervalConfigured)
                 {
@@ -184,8 +186,8 @@
             <label for="dependency-start-failure-behavior">@L["Dependency start failures"]</label>
             <FluentSelect TOption="string"
                           Id="dependency-start-failure-behavior"
-                          @bind-Value="SelectedDependencyStartFailureBehavior"
-                          Disabled="@(IsReadOnly || IsDependencyStartFailureBehaviorConfigured)"
+                          @bind-Value:after="TrackChanges" @bind-Value="SelectedDependencyStartFailureBehavior"
+                          Disabled="@(IsReadOnly || Saving || IsDependencyStartFailureBehaviorConfigured)"
                           Appearance="Appearance.Outline">
                 <FluentOption TOption="string" Value="@DependencyStartFailureBehavior.FailAction.ToString()">
                     @L["Stop requested action"]
@@ -208,16 +210,20 @@
     }
 
     <FormPanel>
+        @if (SaveFailed)
+        {
+            <ProcedureMessage Severity="ResourceSignalSeverity.Error" Role="alert">@L["Could not apply all settings. Review the changes and try again."]</ProcedureMessage>
+        }
         @if (PendingChange)
         {
             <div class="procedure-confirmation">
                 <strong>@L["Apply resource settings?"]</strong>
                 <span>@L["Existing resources are not migrated automatically when the orchestrator changes. The new settings apply to inventory display, future lifecycle actions, and health checks."]</span>
                 <FormActions>
-                    <FluentButton Appearance="Appearance.Neutral" OnClick="CancelChange">
+                    <FluentButton Appearance="Appearance.Neutral" Disabled="@Saving" OnClick="CancelChange">
                         @L["Cancel"]
                     </FluentButton>
-                    <FluentButton Appearance="Appearance.Accent" OnClick="ConfirmChange">
+                    <FluentButton Appearance="Appearance.Accent" Disabled="@Saving" OnClick="ConfirmChange">
                         @L["Apply settings"]
                     </FluentButton>
                 </FormActions>
@@ -234,6 +240,11 @@
 </section>
 
 @code {
+    private UnsavedChangesState.Editor? Editor;
+    private bool Saving, SaveFailed;
+    private void TrackChanges() => Editor?.Update(CanApply || SaveFailed, Saving);
+    public void Dispose() => Editor?.Dispose();
+
     private bool IsRouted => Services.GetService<ICloudShellEnvironmentBinding>() is not null;
     private IEnumerable<IResourceOrchestrator> Orchestrators => IsRouted ? [] : Services.GetServices<IResourceOrchestrator>();
     private IEnumerable<IContainerHostProvider> ContainerHostProviders => IsRouted ? [] : Services.GetServices<IContainerHostProvider>();
@@ -303,6 +314,7 @@
             return;
         }
 
+        Editor = UnsavedChanges.Register("Resource Manager settings");
         var selection = OrchestrationSettings.Get();
         SelectedOrchestratorId = selection.OrchestratorId;
         SelectedContainerHostId = selection.PreferredContainerHostId;
@@ -365,17 +377,33 @@
         SelectedDependencyStartFailureBehavior = GetEffectiveDependencyStartFailureBehavior().Behavior.ToString();
         await ApplyDisplaySelectionAsync();
         ConfigurationWarnings = GetConfigurationWarnings();
-        PendingChange = false;
+        PendingChange = SaveFailed = false;
+        TrackChanges();
     }
 
     private async Task ConfirmChange()
     {
-        if (IsReadOnly)
+        if (Saving || IsReadOnly) return;
+        Saving = true;
+        SaveFailed = false;
+        TrackChanges();
+        try
         {
-            PendingChange = false;
-            return;
+            await SaveSettingsAsync();
         }
+        catch (Exception)
+        {
+            SaveFailed = PendingChange;
+        }
+        finally
+        {
+            Saving = false;
+            TrackChanges();
+        }
+    }
 
+    private async Task SaveSettingsAsync()
+    {
         if (!IsRouted)
         {
             OrchestrationSettings.Select(
