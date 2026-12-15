@@ -45,7 +45,9 @@ Start **Sample Registry** and check `http://localhost:5023/v2/`. The managed
 registry stores uploaded content in `Data/registry` under the sample directory.
 Restart recreates the container and reuses that data. Use
 `ContainerAppDeployment__RegistryContainerName` to override the Docker name
-and `Samples__DataDirectory` to choose another data directory.
+and `Samples__DataDirectory` to choose another data directory. Set
+`ContainerAppDeployment__RegistryVolume` to a Docker volume name to store
+registry data in Docker instead.
 
 For a separately managed registry, leave the Docker runtime disabled and use
 `create-registry.sh`. The script uses the same default container name.
@@ -88,7 +90,8 @@ so normal sample projection and smoke coverage do not depend on Docker CLI
 availability or latency. The local Docker container runtime is provided by the
 Docker container provider and covered by deterministic command-construction
 tests and Docker smoke coverage. The tests use isolated container names
-and temporary data directories. They upload a blob, restart the registry,
+and same-named temporary Docker volumes so Linux runners can clean up
+registry-owned files. They upload a blob, restart the registry,
 verify the downloaded bytes and check container removal on stop. The runtime also
 contributes control-plane-scoped workload metadata so graceful host shutdown
 removes the registry container through the host-scoped shutdown service. It is

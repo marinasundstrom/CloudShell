@@ -2700,6 +2700,7 @@ public sealed class SampleSmokeTests
             [
                 ("ContainerAppDeployment__EnableDockerRuntime", "true"),
                 ("ContainerAppDeployment__RegistryContainerName", registryContainerName),
+                ("ContainerAppDeployment__RegistryVolume", registryContainerName),
                 ("ContainerAppDeployment__RegistryPort", registryPort.ToString(CultureInfo.InvariantCulture))
             ]);
 
@@ -2776,7 +2777,7 @@ public sealed class SampleSmokeTests
         }
         finally
         {
-            await DockerComposeStack.RemoveContainerIfExistsAsync(registryContainerName);
+            await DockerComposeStack.RemoveSmokeRegistryAsync(registryContainerName);
         }
     }
 
@@ -2799,6 +2800,7 @@ public sealed class SampleSmokeTests
             [
                 ("ContainerAppDeployment__EnableDockerRuntime", "true"),
                 ("ContainerAppDeployment__RegistryContainerName", registryContainerName),
+                ("ContainerAppDeployment__RegistryVolume", registryContainerName),
                 ("ContainerAppDeployment__RegistryPort", registryPort.ToString(CultureInfo.InvariantCulture))
             ]);
 
@@ -2832,7 +2834,7 @@ public sealed class SampleSmokeTests
         }
         finally
         {
-            await DockerComposeStack.RemoveContainerIfExistsAsync(registryContainerName);
+            await DockerComposeStack.RemoveSmokeRegistryAsync(registryContainerName);
         }
     }
 
@@ -5620,6 +5622,19 @@ public sealed class SampleSmokeTests
 
             return JsonSerializer.Deserialize<IReadOnlyList<string>>(result.Output.Trim())
                 ?? [];
+        }
+
+        public static async Task RemoveSmokeRegistryAsync(string name)
+        {
+            // The test owns a unique container and a same-named Docker volume. Linux
+            // registry files are owned by root, so let Docker remove the volume.
+            await RemoveContainerIfExistsAsync(name);
+            await RunDockerAsync(
+                SampleProcess.FindRepositoryRoot(),
+                ["volume", "rm", "--force", name],
+                null,
+                DockerCleanupTimeout,
+                throwOnError: true);
         }
 
         public static async Task RemoveContainerIfExistsAsync(string containerName)

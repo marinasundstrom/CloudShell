@@ -59,10 +59,15 @@ builder.AddCloudShellControlPlaneApplication(
     });
 if (builder.Configuration.GetValue("ContainerAppDeployment:EnableDockerRuntime", false))
 {
-    var registryDirectory = Path.Combine(
-        builder.Configuration["Samples:DataDirectory"] ?? Path.Combine(builder.Environment.ContentRootPath, "Data"),
-        "registry");
-    Directory.CreateDirectory(registryDirectory);
+    var registryStorage = builder.Configuration["ContainerAppDeployment:RegistryVolume"];
+    if (string.IsNullOrWhiteSpace(registryStorage))
+    {
+        registryStorage = Path.Combine(
+            builder.Configuration["Samples:DataDirectory"] ?? Path.Combine(builder.Environment.ContentRootPath, "Data"),
+            "registry");
+        Directory.CreateDirectory(registryStorage);
+    }
+
     builder.Services
         .AddLocalDockerContainerRuntime(options =>
             options.AddContainer(
@@ -72,7 +77,7 @@ if (builder.Configuration.GetValue("ContainerAppDeployment:EnableDockerRuntime",
                 {
                     runtime.TargetPort = 5000;
                     runtime.AdditionalRunArguments.Add("-v");
-                    runtime.AdditionalRunArguments.Add($"{registryDirectory}:/var/lib/registry");
+                    runtime.AdditionalRunArguments.Add($"{registryStorage}:/var/lib/registry");
                 }),
             descriptors => descriptors.AddResource(
                 registryResourceId,

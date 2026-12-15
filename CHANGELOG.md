@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Let Docker manage and remove smoke registry storage so root-owned uploads cannot prevent Linux test cleanup. Keep the sample directory as the default for local runs.
+
 - Withdraw development tunnel observations and dispose provisioned sessions even if the host stops before the background worker starts.
 
 - Fix Windows cleanup in the redirected volume test while keeping the assertion that provisioning leaves the target untouched.
