@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Refreshed five website screenshots from running samples and documented the capture settings for future updates.
+
 - Made the Resources workspace the first website tour view. Switch between API and Frontend dashboards to see how the compact list keeps other resources in reach.
 
 - Illustrated infrastructure as code with equivalent YAML and C# declarations, and documented the UI refresh and Control Plane fixes in Preview 6.
