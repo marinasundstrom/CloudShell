@@ -136,7 +136,7 @@ jobs:
             grep -Fq '<readme>README.md</readme>' <<< "$manifest"
             grep -Fq '<repository type="git" url="https://github.com/marinasundstrom/CloudShell"' <<< "$manifest"
             grep -Fq ' commit="' <<< "$manifest"
-            unzip -Z1 "$package" | grep -Fxq 'README.md'
+            unzip -Z1 "$package" | grep -Fx 'README.md' >/dev/null
           done
 
       - name: Verify clean consumer restore
