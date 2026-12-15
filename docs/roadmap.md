@@ -8,6 +8,32 @@ CloudShell is moving toward an on-premise control plane: a resource shell where
 teams can model applications first, then add environment infrastructure,
 networking, deployment, and operational control as the solution grows.
 
+## Team environments
+
+**Top product priority** is enabling a team to run apps together. A developer
+signs in, selects Test, and deploys an app from Resource Manager or the CLI. A teammate
+can explain a failed rollout with AI and, with separate permission, open a
+terminal on the affected replica. Neither user gains Production access.
+
+Use this queue for new feature work. The
+[team environments proposal](proposals/core/team-environments.md) tracks
+acceptance scenarios and open decisions. The order reflects dependencies.
+AI diagnosis can start as soon as authorized evidence is available.
+
+| Priority | Feature | First proof |
+| --- | --- | --- |
+| 1 | Authentication and tenancy | A member can connect to Test. Production rejects the same caller even through a direct API request. |
+| 2 | Access management | An administrator grants and revokes shell, Control Plane, group and resource permissions. UI and API agree on the result. |
+| 3 | Remote deployments | Create, update and verify a container app on a CloudShell target independently from Resource Manager and the CLI. Repeat with a packaged workload. |
+| 4 | Integrated terminal | An operator opens a temporary terminal on one authorized replica from Resource Manager. |
+| 5 | AI assistance | A teammate can ask why a deployment failed, inspect the supporting evidence and review a proposed fix. |
+
+**Launcher follow-up** stays visible outside the five primary features. Check
+[Launcher](launchers-and-app-hosts.md) compatibility at each contract change.
+After the remote deployment proof, exercise the same target and diagnostics
+from C# and a non-C# Launcher. Track missing support in
+[cross-language local development](proposals/core/cross-language-local-development.md).
+
 ## Current Foundation
 
 The current foundation is a resource model with programmatic declarations,
@@ -87,30 +113,12 @@ provider layouts and embedded pages without rebuilding their workflows;
 see [System design guidelines](system-design-guidelines.md) and the
 [theme/layout review](design-review-2026-11-26.md) for coverage and remaining runtime checks.
 
-## Current Direction
+## Local MVP release priorities
 
-CloudShell should now move in one clear line:
-
-1. **Ship a coherent local-development MVP.** The user should be able to run a
-   realistic app locally, understand it from Resource Manager, operate it,
-   diagnose expected failures, and decide whether the graph is ready to
-   persist.
-2. **Tie off the app-centric Resource Manager loop.** Prioritize application
-   overview, endpoints, discovery, names, storage, identity, configuration,
-   secrets, logs, traces, monitoring, lifecycle actions, and diagnostics in the
-   context of the app.
-3. **Keep cross-platform support as a release guardrail.** The platform
-   abstraction, command planning, host capability checks, and CI matrix should
-   prevent new macOS-only assumptions while the product remains local-first.
-4. **Prepare for agents and reconciliation only where it prevents a dead end.**
-   The MVP-relevant direction is to push host-local execution and observation
-   down behind typed, provider-owned execution boundaries. Do not build
-   clustering, remote placement, regions, or multi-host replica scheduling as
-   MVP work.
-5. **Move to on-premise hosting after the MVP is stable.** The first
-   post-MVP on-premise scenario should reuse the same resource model,
-   Control Plane boundary, provider contracts, and cross-platform host
-   capability model instead of introducing a parallel product shape.
+Keep the local single-environment workflow working while building team features.
+The release checks and stabilization backlog below apply to the local MVP.
+The broader on-premise milestone still owns distributed execution and placement.
+Deploying remotely to an existing Control Plane needs neither.
 
 Use this decision filter for new work:
 
@@ -139,11 +147,7 @@ runtimes; distributed recovery and container adoption remain separate work.
 See [Resource metadata](resource-metadata.md) and
 [Process supervision](resources/process-supervision.md).
 
-## Current Focus Stack
-
-Use this focus stack when choosing the next implementation slice. The roadmap
-is deliberately biased toward work that improves the current local
-app-development loop before broader platform expansion.
+## Local MVP stabilization priorities
 
 | Priority | Focus | Why now | Action |
 | --- | --- | --- | --- |
@@ -153,7 +157,7 @@ app-development loop before broader platform expansion.
 | 4 | Readiness and capability reasons | Supported actions should fail early with clear reasons. | Tighten host, credential, route, port, storage, identity, grant, and provider-readiness diagnostics for paths already exposed. |
 | 5 | Container app orchestration and runtime diagnostics | Container apps are the hardest proof of the resource/runtime boundary. | Consolidate first start, image update, replica-slot reconciliation, routing rebinding, cleanup, and readable failure diagnostics only where current samples expose them. |
 | 6 | ResourceDefinition apply/export convergence | The old provider path has mostly been retired; remaining compatibility should be explicit. | Remove or document remaining obsolete template/runtime bridges where graph-backed providers can round-trip definitions. |
-| 7 | Ecosystem-neutral authoring boundary | CloudShell should not become a C#-only local-development tool, but launchers, deployment artifact loading, and assistant drafting should not distract from MVP stabilization. | Treat the installed CLI, project-local `cloudshell.yaml`, and same-version foreground development host as the MVP path; keep future launchers and SDKs aligned with its ResourceDefinition and Control Plane boundary. |
+| 7 | Ecosystem-neutral authoring boundary | Team workflows must remain usable across languages. | Treat the installed CLI, project-local `cloudshell.yaml`, and same-version foreground development host as the MVP path; keep future launchers and SDKs aligned with its ResourceDefinition and Control Plane boundary. |
 | 8 | Cross-platform support guardrail | The baseline CI and platform abstraction are now in place; they must keep future MVP work portable. | Maintain the cross-platform CI matrix, support-tier docs, command planning, host capability checks, and diagnostics as guardrails around CLI, launcher, app-runtime, container-host, and host-networking changes. |
 | 9 | Agent/reconciliation preparation | Agents are the future execution boundary, but the MVP should not become a distributed-systems project. | Keep Configuration Store, Secrets Vault, and Device Registry modeled as stable resources while process/container realization remains provider-owned; shape later host-local execution as typed desired/observed work and defer remote agents, placement, regions, and clustering. |
 | 10 | CoreShell, UI composition, and shell structure | Useful only when it reduces current Resource Manager, Settings, notification, or shell drift. | Use the CoreShell Fluent UI sample as the reference shell and extract only proven common shell building blocks; pause persistence, marketplace, and user-personalized shell-platform work. |
@@ -338,16 +342,11 @@ Required outcome:
 
 ## MVP Execution Plan
 
-This section is the current task queue. Keep it focused on implementation
-slices that move the MVP forward; proposal documents remain the design
-trackers, [ADR](../ADR.md) remains the durable decision log, and
-[Changelog](../CHANGELOG.md) remains the landed-change history.
+Use the [team environments queue](#team-environments) for product priorities.
+This section tracks local release readiness and supporting work. The first team
+slice builds on [tenant environments](proposals/core/tenant-environments.md).
+Membership and access enforcement take precedence over branding follow-up.
 
-The projected focus order is a planning tool, not a constraint: re-evaluate it
-during implementation whenever a different slice better serves the immediate
-MVP goal described in [CloudShell goal](goal.md).
-
-Current requested architecture slice: [tenant environments](proposals/core/tenant-environments.md).
 The first [environment customization](environment-customization.md) slice provides
 checked-in C# launcher/host configuration, theme tokens, logo and stylesheet
 assets, and non-secret extension settings. Follow up with tenant defaults and
@@ -756,9 +755,9 @@ Verify each tie-off slice with targeted tests, relevant sample smoke coverage
 when practical, and `git diff --check`. Docker-dependent smoke tests remain
 conditional on a healthy local Docker daemon.
 
-### Immediate Execution Alignment
+### Local MVP execution order
 
-Treat this as an active queue plus an ordered backlog. The active queue is the
+For local stabilization, use this ordered backlog. The active queue is the
 first five items. Items after that remain ordered, but they should not displace
 the active queue unless a supported sample, security issue, or broken
 cross-platform guardrail makes them urgent. For MVP, implement only the slice
@@ -1610,7 +1609,7 @@ only when the active MVP tie-off queue or a supported sample exposes the need.
 The MVP execution plan above is the current task queue. The notes below explain
 the planning boundaries to preserve while the queue is worked.
 
-### Keep Convergence First
+### Local release readiness
 
 The release path should prefer completing and hardening already-started flows
 over starting new platform areas. The strongest proof remains a realistic

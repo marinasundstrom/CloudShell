@@ -29,6 +29,9 @@ design work or deferred options.
 
 ## Proposal Status
 
+The [team environments queue](../roadmap.md#team-environments) takes priority
+for new features. Keep Launcher compatibility visible throughout this work.
+
 Active architecture increment: [Tenant environments](core/tenant-environments.md)
 is partially implemented. Each environment has its own Control Plane; the
 validated catalog and destination-bound client bundles are available. Remaining
@@ -87,10 +90,11 @@ keep only the delta that affects remaining work.
 | 22 | [Resource graph and runtime separation](core/resource-graph-and-runtime-separation.md) | Migration in progress; active migration anchor | High; foundational to templates, graph apply, and orchestration. | Continue ResourceDefinition-based templates, graph-backed provider migration, and retirement of obsolete provider-template paths. |
 | 23 | [Cross-language local development](core/cross-language-local-development.md) | In progress | High; required to keep CloudShell ecosystem-neutral. | Harden the installed CLI, project-local YAML, and same-version foreground development-host MVP, then align launcher/profile and SDK work with that boundary. |
 | 24 | [Managed SQL Server resource](resources/managed-sql-server.md) | Partially implemented | Medium-high; valuable after MVP storage, identity, and database access stabilize. | Keep current SQL Server local-development bridge stable. Defer full managed database surface until provider-backed grants, storage, and backup/restore value are clear. |
-| 25 | [Intent-first resource authoring](core/intent-first-resource-authoring.md) | Proposed | Medium-high; broadens authoring without making CloudShell code-centric. | Defer until ResourceDefinition apply, provider diagnostics, and Resource Manager review/apply surfaces are stable; then start with draft-template review rather than autonomous apply. |
+| 25 | [Intent-first resource authoring](core/intent-first-resource-authoring.md) | Proposed | Medium-high; broadens authoring without making CloudShell code-centric. | Start AI operations work with deployment diagnosis in proposal 29. Use validated draft review for authoring once provider diagnostics and review/apply are ready. |
 | 26 | [Device registration and management](iot/device-registration-and-management.md) | Proposed | Medium-high; extends the existing Device Registry through one provider-neutral inventory and onboarding model. | Start with operator-initiated registration, stable external identifier bindings, and later enrollment reconciliation into the same device record. Keep update, deployment, and flashing execution deferred. |
 | 27 | [Operations workspace and customizable dashboards](core/operations-workspace.md) | Core implemented; follow-up | High; gives developers and operators a compact overview with persistent resource navigation. | Use the operations workspace spec for current behavior; validate provider coverage, large graphs, and multi-instance shared preferences. |
 | 28 | [Development tunnels](networking/development-tunnels.md) | Partially implemented | High; supports remote local-development access and explicit resource discovery. | Strengthen relay health and complete dedicated UI and non-C# launcher parity; use the feature specification for implemented behavior. |
+| 29 | [Running apps as a team](core/team-environments.md) | Proposed | High, current product priority | Start with tenant membership and destination enforcement. Prove scoped administration, direct UI and CLI deployment to CloudShell, interactive terminals and AI diagnosis. |
 
 ## Deferred Strategy Notes
 

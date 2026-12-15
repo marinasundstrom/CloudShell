@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Prioritized [team environments](docs/roadmap.md#team-environments) across
+  tenancy, access management, direct UI and CLI deployments, terminals and AI.
+  Tracked Launcher compatibility alongside those features.
+
 - Added a Get started guide to resource navigation and Compact and Comfortable spacing on desktop, tablet and phone.
 
 - Added SQL Server to the website workspace tour and widened all three desktop captures to show the full row of resource panels.

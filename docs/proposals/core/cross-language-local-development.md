@@ -43,6 +43,20 @@ proposal remains the tracker for CLI distribution, default local-development
 host packaging, remaining SDK hardening, package boundaries, generated
 clients, profile/credential behavior, and future ecosystems.
 
+## Team environment follow-up
+
+Track [Launcher compatibility](team-environments.md#launcher-checkpoint)
+alongside the main team features. Keep these checks separate from the local
+CLI release gate.
+
+- [ ] At each contract change, record affected Launcher packages, missing
+  support and the owner of each gap.
+- [ ] After the first remote container app rollout, exercise an explicit
+  environment target, scoped credentials, matching diagnostics and denied
+  access from C# and one non-C# Launcher.
+- [ ] Repeat for the first packaged workload and verify local startup and
+  attach still work.
+
 ## Problem
 
 CloudShell should not require a developer to write C# just to compose and run a
