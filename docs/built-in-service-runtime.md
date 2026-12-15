@@ -131,11 +131,17 @@ ghcr.io/marinasundstrom/cloudshell:secrets-vault-<version>
 ghcr.io/marinasundstrom/cloudshell:device-registry-<version>
 ```
 
-An explicit preview publication builds and verifies the NuGet artifacts first,
-publishes all three same-version images to GHCR, verifies clean registry pulls,
-and only then publishes the packages to MyGet. The installed CLI is finally
-smoke-tested against the published Configuration Store image. NuGet.org remains
-the stable release channel; MyGet is the development-build feed. Docker Hub can
+Choose the `nuget.org` target with an explicit `X.Y.Z-preview.N` or `X.Y.Z`
+version. The workflow verifies the packages, publishes all three matching GHCR
+images and checks clean pulls before publishing packages through NuGet trusted
+publishing. It waits for indexing, builds a clean consumer and starts the
+Configuration Store with the released CLI. MyGet is optional.
+
+If the images already shipped for the exact same service code and version,
+select `reuse_images` to skip rebuilding and pushing them. All three tags must
+still pass the clean pull check. Use a new version if service code changed.
+
+Docker Hub can
 later mirror the same repository and tags without changing the CLI contract.
 
 ## Container Lifecycle

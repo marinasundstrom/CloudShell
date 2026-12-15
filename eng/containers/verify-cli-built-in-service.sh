@@ -8,7 +8,7 @@ fi
 
 repository_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 package_version=$1
-package_source=${2:-https://www.myget.org/F/cloudshell/api/v3/index.json}
+package_source=${2:-https://api.nuget.org/v3/index.json}
 image_repository=${3:-ghcr.io/marinasundstrom/cloudshell}
 resource_id=configuration.store:yaml-sample-settings
 image="${image_repository}:configuration-store-${package_version}"

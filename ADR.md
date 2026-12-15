@@ -9,6 +9,17 @@ Decision IDs are stable enough to reference from changelog entries and related
 docs. When an implementation change follows a decision, the changelog should
 link to the decision so the dependency is visible.
 
+## 2026-12-15
+
+### ADR-20261215-001: Publish previews directly to NuGet.org
+
+NuGet.org accepts both stable and explicit preview releases. This supersedes
+the feed split in ADR-20260822-001. MyGet capacity no longer gates a release.
+Keep the same-version image requirement and verify clean pulls before package
+publication. A retry can reuse the three published images when service code
+and version are unchanged. Verify the installed CLI against the public image
+after NuGet indexing completes.
+
 ## 2026-12-10
 
 ### ADR-20261210-002: Preserve endpoint ownership when controlling tunnel mappings
