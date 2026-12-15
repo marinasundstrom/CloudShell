@@ -286,13 +286,6 @@ else
             }
 
             ProtocolRows = CreateProtocolRows(resource);
-            var endpoint = GetHttpEndpoint();
-            if (string.IsNullOrWhiteSpace(endpoint))
-            {
-                ClearSnapshot();
-                Error = "This broker has no HTTP event endpoint configured.";
-                return;
-            }
             if (!Authorization.CanAccessResource(
                     resource.Id,
                     resourceGroupId: null,
@@ -303,31 +296,44 @@ else
                 return;
             }
 
-            // This direct client only supports local authority or anonymous access.
-            // Neither carries the routed user's destination-bound authorization.
+            IReadOnlyList<EventBrokerStreamSummary> streams;
             if (Services.GetService<CloudShell.Abstractions.Shell.ICloudShellEnvironmentBinding>() is not null)
             {
-                ClearSnapshot();
-                Error = "Stream inventory is unavailable for routed environments.";
-                return;
+                var reader = Services.GetProviderAdapter<IEventBrokerStreamReader>();
+                if (reader is null)
+                {
+                    ClearSnapshot();
+                    Error = "Stream inventory is unavailable for routed environments.";
+                    return;
+                }
+                streams = await reader.ListStreamsAsync(resource.Id, request.Token);
             }
-
-            using var httpClient = new HttpClient();
-            var tokenService = Services.GetService<BuiltInAuthorityTokenService>();
-            if (tokenService is not null)
+            else
             {
-                // Managed brokers require service credentials even when local UI sign-in is disabled.
-                httpClient.DefaultRequestHeaders.Authorization =
-                    new AuthenticationHeaderValue("Bearer", CreateReadAccessToken(tokenService, resource.Id));
+                var endpoint = GetHttpEndpoint();
+                if (string.IsNullOrWhiteSpace(endpoint))
+                {
+                    ClearSnapshot();
+                    Error = "This broker has no HTTP event endpoint configured.";
+                    return;
+                }
+                using var httpClient = new HttpClient();
+                var tokenService = Services.GetService<BuiltInAuthorityTokenService>();
+                if (tokenService is not null)
+                {
+                    // Managed brokers require service credentials even when local UI sign-in is disabled.
+                    httpClient.DefaultRequestHeaders.Authorization =
+                        new AuthenticationHeaderValue("Bearer", CreateReadAccessToken(tokenService, resource.Id));
+                }
+                else if (AuthenticationOptions.Value.Enabled)
+                {
+                    ClearSnapshot();
+                    Error = "Stream access is not available with this host authentication setup.";
+                    return;
+                }
+                var client = new EventBrokerClient(new Uri(endpoint), httpClient);
+                streams = await client.ListStreamsAsync(resource.Id, request.Token);
             }
-            else if (AuthenticationOptions.Value.Enabled)
-            {
-                ClearSnapshot();
-                Error = "Stream access is not available with this host authentication setup.";
-                return;
-            }
-            var client = new EventBrokerClient(new Uri(endpoint), httpClient);
-            var streams = await client.ListStreamsAsync(resource.Id, request.Token);
             if (IsDisposed || version != LoadVersion) return;
             Streams.Clear();
             Streams.AddRange(streams);

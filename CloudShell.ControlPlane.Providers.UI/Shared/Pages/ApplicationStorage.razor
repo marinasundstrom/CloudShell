@@ -1,7 +1,8 @@
+@using CloudShell.Hosting.ResourceManager
 @using CloudShell.Hosting.Components.Layout
 @implements IDisposable
 @inject IResourceManager ResourceManager
-@inject IResourceOrchestrationCatalog OrchestrationCatalog
+@inject IServiceProvider Services
 
 @if ((!HasSnapshot && IsLoading) || LoadError is not null)
 {
@@ -172,7 +173,7 @@ else
             var supported = application is not null && BuiltInProviderResourceUiTypes.IsApplicationResource(application.EffectiveTypeId);
             var resources = supported ? await ResourceManager.ListResourcesAsync() : [];
             var resourcesById = resources.ToDictionary(resource => resource.Id, StringComparer.OrdinalIgnoreCase);
-            var orchestration = supported ? await OrchestrationCatalog.GetSnapshotAsync() : ResourceOrchestrationCatalogSnapshot.Empty;
+            var orchestration = supported ? await Services.GetOrchestrationSnapshotAsync() : ResourceOrchestrationCatalogSnapshot.Empty;
             var volumeMounts = application is not null && orchestration.Workloads.TryGetValue(application.Id, out var workload)
                 ? workload.WorkloadVolumeMounts.OrderBy(mount => mount.NormalizedTargetPath, StringComparer.OrdinalIgnoreCase).ToArray()
                 : [];

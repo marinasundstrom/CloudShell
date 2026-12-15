@@ -13,7 +13,6 @@
 @inject IJSRuntime JS
 @inject IResourceHealthManager HealthChecks
 @inject IResourceEventManager ResourceEvents
-@inject IResourceOrchestrationSettings OrchestrationSettings
 @inject IOptions<ResourceManagerUiOptions> ResourceManagerUiOptions
 @inject ResourceManagerDisplaySettings DisplaySettings
 @inject IStringLocalizer<SharedResource> L
@@ -237,6 +236,8 @@ else
 }
 
 @code {
+    private IResourceOrchestrationSettings OrchestrationSettings => Services.GetOrchestrationSettings();
+
     [Parameter]
     public string? ResourceId { get; set; }
 

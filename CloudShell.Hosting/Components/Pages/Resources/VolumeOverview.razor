@@ -1,5 +1,5 @@
 @inject IResourceManager ResourceManager
-@inject IResourceOrchestrationCatalog OrchestrationCatalog
+@inject IServiceProvider Services
 @inject ICoreShellRouteService ShellRoutes
 @inject IStringLocalizer<SharedResource> L
 
@@ -132,7 +132,7 @@
         var resources = await ResourceManager.ListResourcesAsync(cancellationToken: token);
         var volume = resources.FirstOrDefault(resource => string.Equals(resource.Id, id, StringComparison.OrdinalIgnoreCase));
         if (volume is null) return null;
-        var catalog = await OrchestrationCatalog.GetSnapshotAsync(token);
+        var catalog = await Services.GetOrchestrationSnapshotAsync(token);
         return StorageVolumeInventory.IndexConsumers([volume], resources, catalog)[id];
     }
 

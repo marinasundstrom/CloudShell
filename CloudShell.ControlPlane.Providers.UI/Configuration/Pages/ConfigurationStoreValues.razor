@@ -172,8 +172,7 @@ else
         EditorList.Refresh();
         Settings.Clear();
         RemovedExistingSettings.Clear();
-        SettingManager = Services.GetService(typeof(IConfigurationStoreRuntimeSettingManager))
-            as IConfigurationStoreRuntimeSettingManager;
+        SettingManager = Services.GetProviderAdapter<IConfigurationStoreRuntimeSettingManager>();
         try
         {
             var resource = string.IsNullOrWhiteSpace(resourceId)

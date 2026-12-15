@@ -1,10 +1,11 @@
+@using CloudShell.Hosting.ResourceManager
 <ProviderStyles />
 
 @using System.Globalization
 @using CloudShell.Hosting.Components.Layout
 @implements IDisposable
 @inject IResourceManager ResourceManager
-@inject IRabbitMQBrokerTopologyProvider TopologyProvider
+@inject IServiceProvider Services
 
 @if (TopologyProvider is NoopRabbitMQBrokerTopologyProvider)
 {
@@ -162,6 +163,7 @@ else
 }
 
 @code {
+    private IRabbitMQBrokerTopologyProvider TopologyProvider { get; set; } = default!;
     [Parameter]
     public string? ResourceId { get; set; }
 
@@ -183,6 +185,11 @@ else
             field = value;
         }
     } = "";
+
+    protected override void OnInitialized()
+    {
+        TopologyProvider = Services.GetProviderAdapter<IRabbitMQBrokerTopologyProvider>() ?? new NoopRabbitMQBrokerTopologyProvider();
+    }
 
     protected override Task OnParametersSetAsync()
     {

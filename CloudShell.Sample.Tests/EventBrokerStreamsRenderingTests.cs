@@ -141,6 +141,7 @@ public sealed class EventBrokerStreamsRenderingTests
         public string Endpoint { get; set; } = "https://broker.example.test";
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
         {
+            if (targetMethod?.Name == "get_DisplayName") return "Test";
             if (targetMethod?.Name != nameof(IResourceManager.GetResourceAsync))
                 throw new NotSupportedException(targetMethod?.Name);
             Resource resource = new("broker", "Broker", "Event Broker", "event.broker", "local", null,

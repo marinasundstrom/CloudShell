@@ -11,6 +11,15 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-15
 
+### ADR-20261215-005: Require explicit runtime adapters for routed views
+
+A UI process may host provider services with its own authority. Resolving those
+services by resource ID after remote admission could operate on the wrong host.
+Routed views resolve only scoped adapters created from the admitted connection.
+Ending the connection cancels the adapter lifetime. Missing capabilities remain
+unavailable. Local hosts keep their existing registrations. See
+[routed provider views](docs/hosting-model.md#routed-provider-views).
+
 ### ADR-20261215-004: Revalidate retained circuits on transport reconnect
 
 A Blazor transport reconnect can publish a fresh principal for the original

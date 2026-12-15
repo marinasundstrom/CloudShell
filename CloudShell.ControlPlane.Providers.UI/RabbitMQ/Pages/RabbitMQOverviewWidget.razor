@@ -4,7 +4,7 @@
 @using CloudShell.Hosting.Components.Layout
 @using CloudShell.Hosting.ResourceManager
 @implements IDisposable
-@inject IRabbitMQBrokerDashboardProvider DashboardProvider
+@inject IServiceProvider Services
 
 @if (DashboardProvider is NoopRabbitMQBrokerDashboardProvider)
 {
@@ -73,12 +73,18 @@ else if (IsLoading && Snapshot is null)
     </div>
 }
 @code {
+    private IRabbitMQBrokerDashboardProvider DashboardProvider { get; set; } = default!;
     [CascadingParameter] public OperationsWorkspaceContext Context { get; set; } = default!;
     private RabbitMQBrokerDashboardResult? Snapshot;
     private string? Error;
     private string? SnapshotResourceId;
     private readonly PanelRefresh Refresh = new();
     private bool IsLoading => Refresh.IsLoading;
+    protected override void OnInitialized()
+    {
+        DashboardProvider = Services.GetProviderAdapter<IRabbitMQBrokerDashboardProvider>() ?? new NoopRabbitMQBrokerDashboardProvider();
+    }
+
     protected override Task OnParametersSetAsync() => LoadAsync();
 
     private Task LoadAsync()

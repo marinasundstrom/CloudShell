@@ -5,7 +5,13 @@ using System.Text.Json;
 
 namespace CloudShell.EventBroker.Client;
 
-public sealed class EventBrokerClient
+public interface IEventBrokerStreamReader
+{
+    Task<IReadOnlyList<EventBrokerStreamSummary>> ListStreamsAsync(
+        string brokerId, CancellationToken cancellationToken = default);
+}
+
+public sealed class EventBrokerClient : IEventBrokerStreamReader
 {
     public const string DefaultScope = "ControlPlane.Access";
 

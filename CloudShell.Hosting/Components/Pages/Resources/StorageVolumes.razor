@@ -1,5 +1,5 @@
 @inject IResourceManager ResourceManager
-@inject IResourceOrchestrationCatalog OrchestrationCatalog
+@inject IServiceProvider Services
 @inject ICoreShellRouteService ShellRoutes
 @inject IStringLocalizer<SharedResource> L
 @using static CloudShell.Hosting.ResourceManager.StorageVolumeInventory
@@ -240,7 +240,7 @@
             if (volumes.Length > 0)
             {
                 var resources = await ResourceManager.ListResourcesAsync();
-                var catalog = await OrchestrationCatalog.GetSnapshotAsync();
+                var catalog = await Services.GetOrchestrationSnapshotAsync();
                 if (IsDisposed || version != LoadVersion) return;
                 var consumers = IndexConsumers(volumes, resources, catalog);
                 foreach (var volume in volumes.OrderBy(v => ResourceDisplayLabels.GetQualifiedLabel(v), StringComparer.OrdinalIgnoreCase))

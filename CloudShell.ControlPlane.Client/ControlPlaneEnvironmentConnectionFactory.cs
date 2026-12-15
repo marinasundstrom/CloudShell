@@ -109,7 +109,14 @@ public sealed class BoundControlPlaneEnvironment : IDisposable
     public Task<ControlPlaneEnvironmentIdentity?> GetIdentityAsync(CancellationToken cancellationToken = default) =>
         client.GetFromJsonAsync<ControlPlaneEnvironmentIdentity>("api/control-plane/v1/environment", cancellationToken);
 
-    public void Dispose() => client.Dispose();
+    private readonly CancellationTokenSource ended = new();
+    public CancellationToken Ended => ended.Token;
+
+    public void Dispose()
+    {
+        client.Dispose();
+        _ = ended.CancelAsync();
+    }
 }
 
 public static class ControlPlaneEnvironmentConnectionFactoryServiceCollectionExtensions

@@ -1,9 +1,7 @@
+@using Microsoft.Extensions.DependencyInjection
 @page "/resources/settings"
 @rendermode InteractiveServer
-@inject IEnumerable<IResourceOrchestrator> Orchestrators
-@inject IEnumerable<IContainerHostProvider> ContainerHostProviders
-@inject IResourceOrchestrationSettings OrchestrationSettings
-@inject IResourceOrchestrationCatalog OrchestrationCatalog
+@inject IServiceProvider Services
 @inject ResourceManagerDisplaySettings DisplaySettings
 @inject ICloudShellUserSettingsProvider UserSettings
 @inject ICoreShellToastService Toasts
@@ -105,7 +103,11 @@
         </FormPanel>
     }
 
-    @if (ShowOrchestrationSettings)
+    @if (ShowOrchestrationSettings && IsRouted)
+    {
+        <p>@L["Host orchestration settings are unavailable for routed environments."]</p>
+    }
+    else if (ShowOrchestrationSettings)
     {
         @if (!IsEmbedded)
         {
@@ -232,6 +234,11 @@
 </section>
 
 @code {
+    private bool IsRouted => Services.GetService<ICloudShellEnvironmentBinding>() is not null;
+    private IEnumerable<IResourceOrchestrator> Orchestrators => IsRouted ? [] : Services.GetServices<IResourceOrchestrator>();
+    private IEnumerable<IContainerHostProvider> ContainerHostProviders => IsRouted ? [] : Services.GetServices<IContainerHostProvider>();
+    private IResourceOrchestrationSettings OrchestrationSettings => Services.GetOrchestrationSettings();
+
     private const string ViewAll = "all";
     private const string ViewGeneral = "general";
     private const string ViewOrchestration = "orchestration";
@@ -302,7 +309,8 @@
         SelectedHealthCheckIntervalSeconds = selection.HealthCheckIntervalSeconds;
         SelectedDependencyStartFailureBehavior = GetEffectiveDependencyStartFailureBehavior().Behavior.ToString();
         await ApplyDisplaySelectionAsync();
-        OrchestrationSnapshot = await OrchestrationCatalog.GetSnapshotAsync();
+        if (IsRouted) return;
+        OrchestrationSnapshot = await Services.GetOrchestrationSnapshotAsync();
         ContainerHosts = GetContainerHosts();
         ConfigurationWarnings = GetConfigurationWarnings();
     }
@@ -368,11 +376,14 @@
             return;
         }
 
-        OrchestrationSettings.Select(
-            SelectedOrchestratorId,
-            SelectedContainerHostId,
-            SelectedHealthCheckIntervalSeconds,
-            GetSelectedDependencyStartFailureBehavior());
+        if (!IsRouted)
+        {
+            OrchestrationSettings.Select(
+                SelectedOrchestratorId,
+                SelectedContainerHostId,
+                SelectedHealthCheckIntervalSeconds,
+                GetSelectedDependencyStartFailureBehavior());
+        }
         await UserSettings.SetSettingAsync(CloudShellUserSettingKeys.ResourceManagerStartDependenciesAutomatically,
             SelectedStartDependenciesAutomatically ? "true" : "false");
         await DisplaySettings.SelectAsync(

@@ -1,3 +1,4 @@
+using CloudShell.EventBroker.Client;
 using System.Net;
 using System.Security.Claims;
 using System.Text.Json;
@@ -97,14 +98,17 @@ public sealed partial class LiveKeycloakDelegationTests
                 Assert.Contains($"orders_{target}", databases);
                 Assert.DoesNotContain($"orders_{other}", databases);
 
-                // Runtime-specific services have no delegated adapter in this UI host.
+                var streams = await OpenPaneAsync("event.broker:events", "general:streams");
+                Assert.Contains($"stream-{target}", streams);
+                Assert.DoesNotContain($"stream-{other}", streams);
+
+                // Other runtime-specific services have no delegated adapter in this UI host.
                 foreach (var (resourceIdForPane, pane, expected) in new[]
                 {
                     ("configuration.store:settings", "general:values", "Setting management unavailable"),
                     ("secrets.vault:vault", "general:secrets", "Secret management unavailable"),
                     ("secrets.vault:vault", "general:certificates", "Certificate management unavailable"),
                     ("iot.device-registry:devices", "general:enrolled-devices", "Device inventory unavailable"),
-                    ("event.broker:events", "general:streams", "Stream inventory is unavailable for routed environments."),
                     ("application.rabbitmq:queue", "messaging:broker-status", "Broker counters unavailable"),
                     ("application.rabbitmq:queue", "messaging:topology", "Broker topology unavailable")
                 })
@@ -225,6 +229,13 @@ public sealed partial class LiveKeycloakDelegationTests
             builder.AddCloudShellUi()
                 .AddExtension(new ResourceManagerExtension(includeSettings: false))
                 .AddExtension(new BuiltInProviderResourceManagerUiExtension());
+            // Local services must never be resolved, even when present in the UI process.
+            builder.Services.AddScoped<IConfigurationStoreRuntimeSettingManager>(_ => throw new InvalidOperationException());
+            builder.Services.AddScoped<ISecretsVaultRuntimeSecretManager>(_ => throw new InvalidOperationException());
+            builder.Services.AddScoped<IDeviceRegistryRuntimeDeviceManager>(_ => throw new InvalidOperationException());
+            builder.Services.AddScoped<IRabbitMQBrokerDashboardProvider>(_ => throw new InvalidOperationException());
+            builder.Services.AddScoped<IRabbitMQBrokerTopologyProvider>(_ => throw new InvalidOperationException());
+            builder.Services.AddRoutedProviderAdapter<IEventBrokerStreamReader>(connection => new StreamReaderAdapter(connection));
             builder.Services.AddSingleton<IHttpMessageHandlerFactory>(routes);
             await using var shell = builder.Build();
             shell.UseEnvironmentOrigins();
@@ -460,5 +471,16 @@ public sealed partial class LiveKeycloakDelegationTests
                 }
             }
         };
+    }
+
+    private sealed class StreamReaderAdapter(BoundControlPlaneEnvironment connection) : IEventBrokerStreamReader
+    {
+        public async Task<IReadOnlyList<EventBrokerStreamSummary>> ListStreamsAsync(
+            string brokerId, CancellationToken cancellationToken = default)
+        {
+            Assert.Equal("event.broker:events", brokerId);
+            var marker = await connection.ControlPlane.GetResourceAsync("cloudshell.network:orders", cancellationToken);
+            return [new($"stream-{marker!.EffectiveDisplayName}", 4, 4, DateTimeOffset.UtcNow)];
+        }
     }
 }

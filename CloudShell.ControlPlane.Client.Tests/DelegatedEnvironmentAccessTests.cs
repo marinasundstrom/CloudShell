@@ -24,6 +24,30 @@ public sealed class DelegatedEnvironmentAccessTests
             ["http"] = "https://other.shell.example.org"
         });
 
+    private sealed record Adapter(BoundControlPlaneEnvironment Connection);
+
+    [Fact]
+    public async Task ProviderAdaptersRequireAdmissionAndEndWithTheirBinding()
+    {
+        using var services = CreateServices(collection =>
+        {
+            AddRoutes(collection);
+            collection.AddRoutedProviderAdapter(connection => new Adapter(connection));
+        });
+        using var scope = services.CreateScope();
+        var provider = scope.ServiceProvider;
+        Adapter Resolve() => provider.GetRequiredKeyedService<Adapter>(typeof(ICloudShellEnvironmentBinding));
+        Assert.Throws<UnauthorizedAccessException>(Resolve);
+        var binding = provider.GetRequiredService<ICloudShellEnvironmentBinding>();
+        Assert.True(await binding.BindAsync(new("https://test.shell.example.org/resources")));
+        var adapter = Resolve();
+        Assert.Same(provider.GetRequiredService<IControlPlane>(), adapter.Connection.ControlPlane);
+        Assert.Same(adapter, Resolve());
+        Assert.False(adapter.Connection.Ended.IsCancellationRequested);
+        ((Login)provider.GetRequiredService<AuthenticationStateProvider>()).Set("bob");
+        Assert.True(adapter.Connection.Ended.IsCancellationRequested);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

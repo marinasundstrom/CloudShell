@@ -10,6 +10,11 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Isolate [provider runtime views](docs/hosting-model.md#routed-provider-views)
+  from UI-host services and signal cancellation when admission ends. Verify
+  separate stream markers with live Keycloak and reject accidental local reads
+  ([ADR-20261215-005](ADR.md#adr-20261215-005-require-explicit-runtime-adapters-for-routed-views)).
+
 - Revalidate [routed circuits on reconnect](docs/hosting-model.md#routed-circuit-reconnects)
   and preserve the provider view for the same active sign-in after fresh
   admission. See [ADR-20261215-004](ADR.md#adr-20261215-004-revalidate-retained-circuits-on-transport-reconnect).

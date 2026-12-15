@@ -69,7 +69,7 @@
             Failed = false;
         }
         Scope = next;
-        Manager = Services.GetService(typeof(IDeviceRegistryRuntimeDeviceManager)) as IDeviceRegistryRuntimeDeviceManager;
+        Manager = Services.GetProviderAdapter<IDeviceRegistryRuntimeDeviceManager>();
         return LoadAsync();
     }
 

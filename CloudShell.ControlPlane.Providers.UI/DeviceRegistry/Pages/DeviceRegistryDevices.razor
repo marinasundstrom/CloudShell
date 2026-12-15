@@ -1,3 +1,4 @@
+@using CloudShell.Hosting.ResourceManager
 @using static CloudShell.ControlPlane.Providers.UI.DeviceRegistry.Pages.DeviceDisplay
 @using CloudShell.Hosting.Components.Layout
 @implements IDisposable
@@ -207,8 +208,7 @@ else
         LoadError = null;
         try
         {
-            var manager = Services.GetService(typeof(IDeviceRegistryRuntimeDeviceManager))
-                as IDeviceRegistryRuntimeDeviceManager;
+            var manager = Services.GetProviderAdapter<IDeviceRegistryRuntimeDeviceManager>();
             var resource = string.IsNullOrWhiteSpace(resourceId)
                 ? null : await ResourceManager.GetResourceAsync(resourceId);
             var devices = manager is not null && resource is not null

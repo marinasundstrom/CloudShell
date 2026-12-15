@@ -6,7 +6,7 @@
 @inject IResourceHealthManager HealthManager
 @inject IResourceEventManager ResourceEvents
 @inject IResourceManager ResourceManager
-@inject IResourceOrchestrationSettings OrchestrationSettings
+@inject IServiceProvider Services
 @inject ResourceManagerDisplaySettings DisplaySettings
 @inject ResourceDensityPreferences Density
 @inject ICloudShellAuthorizationService Authorization
@@ -383,6 +383,8 @@
 }
 
 @code {
+    private IResourceOrchestrationSettings OrchestrationSettings => Services.GetOrchestrationSettings();
+
     private RenderFragment ActionFeedback => @<text>
         @if (ActionMessage is not null) { <p class="operation-confirmation" role="status">@ActionMessage</p> }
     </text>;

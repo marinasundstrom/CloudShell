@@ -32,6 +32,16 @@ public sealed class EnvironmentRoutes
 
 public static class EnvironmentRouteExtensions
 {
+    /// <summary>Creates one adapter per admitted scope. Use the supplied bundle for
+    /// operations and stop background work when its lifetime ends.</summary>
+    public static IServiceCollection AddRoutedProviderAdapter<T>(this IServiceCollection services,
+        Func<BoundControlPlaneEnvironment, T> create) where T : class
+    {
+        ArgumentNullException.ThrowIfNull(create);
+        return services.AddKeyedScoped<T>(typeof(ICloudShellEnvironmentBinding),
+            (provider, _) => create(provider.GetRequiredService<EnvironmentBinding>().Connection));
+    }
+
     public static IServiceCollection AddEnvironmentRoutedControlPlane(this IServiceCollection services,
         IReadOnlyDictionary<string, string> routes)
     {

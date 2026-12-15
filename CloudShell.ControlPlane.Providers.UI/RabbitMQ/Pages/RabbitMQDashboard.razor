@@ -1,3 +1,4 @@
+@using CloudShell.Hosting.ResourceManager
 <ProviderStyles />
 
 @using System.Globalization
@@ -5,7 +6,7 @@
 @using Microsoft.JSInterop
 @implements IAsyncDisposable
 @inject IResourceManager ResourceManager
-@inject IRabbitMQBrokerDashboardProvider DashboardProvider
+@inject IServiceProvider Services
 @inject IJSRuntime JS
 
 @if (DashboardProvider is NoopRabbitMQBrokerDashboardProvider)
@@ -168,6 +169,7 @@ else
 }
 
 @code {
+    private IRabbitMQBrokerDashboardProvider DashboardProvider { get; set; } = default!;
     [Parameter]
     public string? ResourceId { get; set; }
 
@@ -183,7 +185,8 @@ else
 
     protected override void OnInitialized()
     {
-        StartAutoRefresh();
+        DashboardProvider = Services.GetProviderAdapter<IRabbitMQBrokerDashboardProvider>() ?? new NoopRabbitMQBrokerDashboardProvider();
+        if (DashboardProvider is not NoopRabbitMQBrokerDashboardProvider) StartAutoRefresh();
     }
 
     private enum BrokerView { Overview, Queues }

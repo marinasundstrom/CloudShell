@@ -873,16 +873,29 @@ resource manager. The test verifies different database names for the same
 server and database IDs. The test host loads the extension explicitly. The
 minimal split UI keeps its original dependencies.
 
-Event Broker stream inventory uses a direct broker client. The routed pane and
-summary decline this request until a destination-bound delegated adapter exists.
-The authorized resource's protocol metadata remains visible. Device Registry,
-Configuration Store, Secrets Vault and RabbitMQ runtime views require separate
-provider services. The test verifies that missing adapters show an
-unavailable state for device inventory, setting values, secrets, certificates,
-broker counters and topology. The RabbitMQ dashboard skips chart loading
-when the Management API provider is absent. Do not register a shared runtime
-client or local authority to fill that gap. Custom providers must test their own data paths and caches with
-matching IDs and different grants before enabling them across environments.
+Provider views resolve runtime services through `GetProviderAdapter<T>()`.
+Single-destination hosts retain their ordinary service registrations. Routed
+hosts accept only scoped adapters registered with
+`AddRoutedProviderAdapter<T>(connection => ...)` after admission. The factory
+receives the same `BoundControlPlaneEnvironment` as the page's managers.
+Use those authorized managers for destination calls. Keep caches within the
+adapter scope, link subscription cancellation to `connection.Ended`, discard
+late results and release resources on disposal. A new circuit starts fresh.
+Provider-specific endpoints still require their own delegated authorization.
+Never forward a Control Plane credential to a resource endpoint.
+
+Event Broker requires `IEventBrokerStreamReader` in routed mode and skips
+direct broker HTTP and local token issuance. The Keycloak fixture supplies
+a test reader that projects a destination-specific marker through the scoped
+resource manager. The default split UI ships no remote runtime adapters.
+Device Registry, Configuration Store, Secrets Vault and RabbitMQ show unavailable
+states without their respective managers or providers, even when local services
+exist. The RabbitMQ dashboard also skips polling and chart loading. Storage can
+show registered dependencies without a runtime catalog. Host orchestration
+configuration is unavailable in routed settings. With no scoped adapter, the
+shell uses an empty orchestration snapshot and default action and health settings.
+Test custom adapters with matching resource IDs and different grants before
+enabling them. No new resource, persistence, launcher or SDK contract is required.
 
 ## Unsaved navigation protection
 

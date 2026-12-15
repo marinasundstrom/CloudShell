@@ -3,7 +3,7 @@
 @implements IDisposable
 @inject IResourceManager ResourceManager
 @inject IResourceHealthManager HealthChecks
-@inject IResourceOrchestrationSettings OrchestrationSettings
+@inject IServiceProvider Services
 @inject IStringLocalizer<SharedResource> L
 @inject ICoreShellRouteService ShellRoutes
 
@@ -143,6 +143,8 @@
 </div>
 
 @code {
+    private IResourceOrchestrationSettings OrchestrationSettings => Services.GetOrchestrationSettings();
+
     [SupplyParameterFromQuery(Name = "status")] public string? RequestedStatus { get; set; }
     private string? AppliedStatus;
 
