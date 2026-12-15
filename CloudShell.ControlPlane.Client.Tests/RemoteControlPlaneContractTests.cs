@@ -1863,6 +1863,8 @@ public sealed class RemoteControlPlaneContractTests
 
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
+            // Each test has a fresh content root and fixed in-memory settings.
+            Args = ["--hostBuilder:reloadConfigOnChange=false"],
             ContentRootPath = contentRoot,
             EnvironmentName = "Development"
         });

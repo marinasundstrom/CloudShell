@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Disabled configuration file watching in client contract and authentication tests that use fixed in-memory settings.
+
 - Fixed repeat builds of the SignalR Container App host by excluding generated files from nested projects.
 
 - Enabled optional Dev Tunnels in the JavaScript Container App sample. Starting the sample leaves the frontend local until you configure a tunnel.
