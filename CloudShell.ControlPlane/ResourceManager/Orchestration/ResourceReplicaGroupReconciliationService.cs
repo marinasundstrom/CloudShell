@@ -7,21 +7,26 @@ using System.Globalization;
 
 namespace CloudShell.ControlPlane.ResourceManager.Orchestration;
 
+// Lifecycle commands and the background poller run in different service scopes.
+public sealed class ResourceReplicaRepairCoordination
+{
+    internal ConcurrentDictionary<string, int> SuppressionCounts { get; } = new(StringComparer.OrdinalIgnoreCase);
+    internal ConcurrentDictionary<string, SemaphoreSlim> Gates { get; } = new(StringComparer.OrdinalIgnoreCase);
+}
+
 public sealed class ResourceReplicaGroupReconciliationService(
     ResourceOrchestrationService orchestration,
     IResourceManagerStore resourceManager,
     IResourceReplicaGroupReconciliationStore reconciliationStore,
     IResourceOrchestratorDeploymentStore? deploymentStore = null,
     IResourceEventSink? resourceEvents = null,
-    IEnumerable<IResourceReplicaSlotMaterializationProvider>? materializationProviders = null)
+    IEnumerable<IResourceReplicaSlotMaterializationProvider>? materializationProviders = null,
+    ResourceReplicaRepairCoordination? coordination = null)
 {
     private const string ReplicaManagementTriggeredBy = "replica-management";
     private readonly IReadOnlyList<IResourceReplicaSlotMaterializationProvider> materializationProviders =
         (materializationProviders ?? []).ToArray();
-    private readonly ConcurrentDictionary<string, int> repairSuppressionCounts =
-        new(StringComparer.OrdinalIgnoreCase);
-    private readonly ConcurrentDictionary<string, SemaphoreSlim> repairGates =
-        new(StringComparer.OrdinalIgnoreCase);
+    private readonly ResourceReplicaRepairCoordination repairs = coordination ?? new();
 
     public Task<IReadOnlyList<ResourceReplicaSlotState>> ListReplicaSlotStatesAsync(
         ResourceReplicaSlotStateQuery? query = null,
@@ -64,9 +69,9 @@ public sealed class ResourceReplicaGroupReconciliationService(
         }
 
         var key = resourceId.Trim();
-        var gate = repairGates.GetOrAdd(key, _ => new SemaphoreSlim(1, 1));
+        var gate = repairs.Gates.GetOrAdd(key, _ => new SemaphoreSlim(1, 1));
         await gate.WaitAsync(cancellationToken);
-        repairSuppressionCounts.AddOrUpdate(key, 1, (_, count) => count + 1);
+        repairs.SuppressionCounts.AddOrUpdate(key, 1, (_, count) => count + 1);
         return new RepairSuppression(this, key, gate);
     }
 
@@ -104,21 +109,12 @@ public sealed class ResourceReplicaGroupReconciliationService(
         foreach (var request in reconciliationStore.DequeuePending(maxCount))
         {
             cancellationToken.ThrowIfCancellationRequested();
+            using var repairGate = TryEnterReplicaSlotRepair(request.ResourceId);
+            if (repairGate is null) continue;
+
+            // Read state after acquiring the gate so a completed stop cannot leave a stale Running snapshot.
             var resource = resourceManager.GetResource(request.ResourceId);
-            if (resource is null)
-            {
-                continue;
-            }
-
-            if (!IsReplicaRepairEligible(resource))
-            {
-                reconciliationStore.DeleteRuntimeState(request.ResourceId, request.SlotOrdinal);
-                continue;
-            }
-
-            using var repairGate = TryEnterReplicaSlotRepair(resource.Id);
-            if (repairGate is null ||
-                !IsReplicaRepairEligible(resource))
+            if (resource is null || !IsReplicaRepairEligible(resource))
             {
                 reconciliationStore.DeleteRuntimeState(request.ResourceId, request.SlotOrdinal);
                 continue;
@@ -266,6 +262,9 @@ public sealed class ResourceReplicaGroupReconciliationService(
                 continue;
             }
 
+            using var observationGate = TryEnterReplicaSlotRepair(record.SourceResourceId);
+            if (observationGate is null) continue;
+
             var resource = resourceManager.GetResource(record.SourceResourceId);
             if (resource is null ||
                 !IsReplicaRepairEligible(resource))
@@ -309,7 +308,7 @@ public sealed class ResourceReplicaGroupReconciliationService(
 
     private bool IsReplicaRepairSuppressed(string resourceId) =>
         !string.IsNullOrWhiteSpace(resourceId) &&
-        repairSuppressionCounts.TryGetValue(resourceId, out var count) &&
+        repairs.SuppressionCounts.TryGetValue(resourceId, out var count) &&
         count > 0;
 
     private IDisposable? TryEnterReplicaSlotRepair(string resourceId)
@@ -319,7 +318,7 @@ public sealed class ResourceReplicaGroupReconciliationService(
             return null;
         }
 
-        var gate = repairGates.GetOrAdd(resourceId.Trim(), _ => new SemaphoreSlim(1, 1));
+        var gate = repairs.Gates.GetOrAdd(resourceId.Trim(), _ => new SemaphoreSlim(1, 1));
         return gate.Wait(0)
             ? new RepairGate(gate)
             : null;
@@ -327,16 +326,16 @@ public sealed class ResourceReplicaGroupReconciliationService(
 
     private void ReleaseReplicaSlotRepairSuppression(string resourceId)
     {
-        while (repairSuppressionCounts.TryGetValue(resourceId, out var count))
+        while (repairs.SuppressionCounts.TryGetValue(resourceId, out var count))
         {
             if (count <= 1)
             {
-                if (repairSuppressionCounts.TryUpdate(resourceId, 0, count))
+                if (repairs.SuppressionCounts.TryUpdate(resourceId, 0, count))
                 {
                     return;
                 }
             }
-            else if (repairSuppressionCounts.TryUpdate(resourceId, count - 1, count))
+            else if (repairs.SuppressionCounts.TryUpdate(resourceId, count - 1, count))
             {
                 return;
             }

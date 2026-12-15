@@ -9,15 +9,20 @@ public sealed class AuthorizedResourceRegistrationStore(
     ResourceDeclarationStore declarations,
     ICloudShellAuthorizationService authorization) : IResourceRegistrationStore
 {
-    public IReadOnlyList<ResourceRegistration> GetRegistrations() =>
-        inner.GetRegistrations()
+    public IReadOnlyList<ResourceRegistration> GetRegistrations()
+    {
+        // Persisted registrations take precedence even when access to them is denied.
+        var persisted = inner.GetRegistrations();
+        var persistedIds = persisted.Select(item => item.ResourceId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return persisted
             .Concat(declarations.GetDeclarations()
-                .Where(declaration => inner.GetRegistration(declaration.ResourceId) is null)
+                .Where(declaration => !persistedIds.Contains(declaration.ResourceId))
                 .Select(ToRegistration))
             .Where(registration => CanAccess(
                 registration,
                 CloudShellPermissions.Resources.Read))
             .ToArray();
+    }
 
     public ResourceRegistration? GetRegistration(string resourceId)
     {
@@ -117,6 +122,22 @@ public sealed class AuthorizedResourceRegistrationStore(
         await inner.SetDependenciesAsync(resourceId, dependsOn, cancellationToken);
     }
 
+    public async Task SetTagsAsync(string resourceId, IReadOnlyDictionary<string, string> tags, CancellationToken cancellationToken = default)
+    {
+        var validated = ResourceTags.Validate(tags);
+        var registration = inner.GetRegistration(resourceId);
+        if (registration is null)
+        {
+            var declaration = declarations.GetDeclaration(resourceId)
+                ?? throw new InvalidOperationException("Resource is not registered.");
+            EnsureAccess(ToRegistration(declaration), CloudShellPermissions.Resources.Manage);
+            declarations.SetTags(resourceId, validated);
+            return;
+        }
+        EnsureAccess(registration, CloudShellPermissions.Resources.Manage);
+        await inner.SetTagsAsync(resourceId, validated, cancellationToken);
+    }
+
     public async Task SetIdentityAsync(
         string resourceId,
         ResourceIdentityBinding? identity,
@@ -168,5 +189,5 @@ public sealed class AuthorizedResourceRegistrationStore(
             declaration.ResourceGroupId,
             declaration.DeclaredAt,
             declaration.DependsOn,
-            declaration.IdentityBinding);
+            declaration.IdentityBinding, declaration.Tags);
 }

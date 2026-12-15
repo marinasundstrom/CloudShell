@@ -29,6 +29,11 @@ startup configuration by default. They appear in Resource Manager without
 writing provider-owned configuration or core registration rows, so the
 checked-in code remains the source of truth.
 
+When listing registrations, the Control Plane reads the persisted registrations
+once and combines them with declarations by case-insensitive resource ID.
+Persisted registrations take precedence before access checks, so a declaration
+cannot restore access to a registration hidden from the caller.
+
 CloudShell does not serialize programmatic resource definitions into the
 database. Transient declarations are in-memory startup state only. The
 Resource Manager projects them into the resource graph for the current process,
@@ -96,8 +101,9 @@ provider-owned workload paths remain explicit and are not moved.
 
 The application applies EF Core migrations at startup. Existing databases
 created by the previous `EnsureCreated` startup path are baselined to the
-initial migration when their expected tables already exist. The Identity
-database is only migrated when `Authentication:Mode` is `Identity`.
+initial migration when their expected tables already exist. The new history row records
+the running EF Core version. Existing migration records keep their original versions.
+The Identity database is only migrated when `Authentication:Mode` is `Identity`.
 
 ## Telemetry
 

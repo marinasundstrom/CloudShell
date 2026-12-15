@@ -40,6 +40,19 @@ public sealed class AccessibilityContractTests
     }
 
     [Fact]
+    public void HeaderTools_KeepOneFocusTargetAcrossViewportChanges()
+    {
+        var layout = ReadHostingFile("Components/Layout/MainLayout.razor");
+        var topbar = ReadHostingFile("Components/Layout/ShellTopbar.razor");
+        var menu = ReadHostingFile("Components/Layout/NavMenu.razor");
+
+        Assert.Contains("<ShellTopbar />", layout);
+        Assert.Single(topbar.Split("<ShellHeaderTools").Skip(1));
+        Assert.DoesNotContain("ShowTools", topbar);
+        Assert.DoesNotContain("<ShellHeaderTools", menu);
+    }
+
+    [Fact]
     public void NotificationPopover_ExposesStateAndFocusRelationships()
     {
         var source = ReadHostingFile("Components/Layout/ShellNotifications.razor");
@@ -56,14 +69,14 @@ public sealed class AccessibilityContractTests
     [Fact]
     public void IconOnlyActions_KeepAccessibleText()
     {
-        var themeSource = ReadHostingFile("Components/Layout/ThemeSelector.razor");
-        var resourcesSource = ReadHostingFile("Components/Pages/Resources/Resources.razor");
+        var colorSchemeSource = ReadHostingFile("Components/Layout/ColorSchemeSelector.razor");
+        var dashboardSource = ReadHostingFile("Components/Operations/OperationsDashboard.razor");
         var updateSource = ReadHostingFile("Components/Pages/Resources/UpdateResource.razor");
 
-        Assert.Contains("<span class=\"visually-hidden\">", themeSource);
-        Assert.Contains("@L[\"Theme\"]", themeSource);
-        Assert.Contains("L[\"More actions for {0}\", GetResourceLabel(resource)]", resourcesSource);
-        Assert.Contains("builder.AddAttribute(sequence++, \"aria-label\", actionState.Label);", resourcesSource);
+        Assert.Contains("<span class=\"visually-hidden\">", colorSchemeSource);
+        Assert.Contains("@L[\"Color scheme\"]", colorSchemeSource);
+        Assert.Contains("aria-label=\"@L[\"Remove widget\"]\"", dashboardSource);
+        Assert.Contains("aria-label=\"@L[\"Move earlier\"]\"", dashboardSource);
         Assert.Contains("L[\"More actions for {0}\", GetResourceLabel(resource)]", updateSource);
         Assert.Contains("builder.AddAttribute(sequence++, \"aria-label\", actionState.Label);", updateSource);
     }

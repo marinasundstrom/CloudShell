@@ -29,7 +29,8 @@ public sealed class ResourceOrchestrationService(
     IResourceOrchestratorDeploymentStore? deploymentStore = null,
     ILoggerFactory? loggerFactory = null,
     ResourceDeploymentService? deployments = null,
-    ResourceOrchestratorDeploymentCleanupCoordinator? deploymentCleanup = null)
+    ResourceOrchestratorDeploymentCleanupCoordinator? deploymentCleanup = null,
+    ResourceStartupRecovery? startupRecovery = null)
 {
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web);
     private readonly IReadOnlyList<IResourceOrchestrator> orchestrators = orchestrators.ToArray();
@@ -256,6 +257,16 @@ public sealed class ResourceOrchestrationService(
         ResourceOrchestratorService Service,
         ResourceOrchestratorReplicaGroup ReplicaGroup);
 
+    private readonly AsyncLocal<bool> recoveringAtStartup = new();
+
+    internal async Task<ResourceProcedureResult> RecoverAtStartupAsync(Resource resource, ResourceAction action,
+        bool startDependencies, ICloudShellAuthorizationService authorization, CancellationToken cancellationToken)
+    {
+        recoveringAtStartup.Value = true;
+        try { return await ExecuteActionAsync(resource, action, startDependencies, authorization, cancellationToken, triggeredBy: "startup-recovery"); }
+        finally { recoveringAtStartup.Value = false; }
+    }
+
     public async Task<ResourceProcedureResult> ExecuteActionAsync(
         Resource resource,
         ResourceAction action,
@@ -267,6 +278,8 @@ public sealed class ResourceOrchestrationService(
         Action<ResourceChangeNotification>? notifyResourceChange = null,
         DependencyStartFailureBehavior dependencyStartFailureBehavior = DependencyStartFailureBehavior.FailAction)
     {
+        AuthorizeVolumeAttachments(resource, action, authorization);
+        if (recoveringAtStartup.Value) startupRecovery?.ValidateRecovery(resource, action);
         var dependencyWarnings = new List<string>();
         if (startDependencies && ShouldStartDependencies(action))
         {
@@ -384,7 +397,16 @@ public sealed class ResourceOrchestrationService(
         };
     }
 
-    private async Task<ResourceProcedureResult> ExecuteActionCoreAsync(
+    private Task<ResourceProcedureResult> ExecuteActionCoreAsync(
+        Resource resource, ResourceAction action, CancellationToken cancellationToken,
+        string? triggeredBy = null, string? cause = null, Action<ResourceChangeNotification>? notifyResourceChange = null) =>
+        // Stop must reach the runtime while startup is pending so abort remains available.
+        startupRecovery is null || action.Kind is not (ResourceActionKind.Start or ResourceActionKind.Restart)
+            ? ExecuteActionCoreOwnedAsync(resource, action, cancellationToken, triggeredBy, cause, notifyResourceChange)
+            : startupRecovery.SerializeAsync(resource.Id,
+                () => ExecuteActionCoreOwnedAsync(resource, action, cancellationToken, triggeredBy, cause, notifyResourceChange), cancellationToken);
+
+    private async Task<ResourceProcedureResult> ExecuteActionCoreOwnedAsync(
         Resource resource,
         ResourceAction action,
         CancellationToken cancellationToken,
@@ -393,13 +415,15 @@ public sealed class ResourceOrchestrationService(
         Action<ResourceChangeNotification>? notifyResourceChange = null)
     {
         var context = CreateContext(resource, triggeredBy, cause);
-        var unavailableReason = await GetActionUnavailableReasonAsync(context, action, cancellationToken);
+        var unavailableReason = recoveringAtStartup.Value ? null : await GetActionUnavailableReasonAsync(context, action, cancellationToken);
         if (unavailableReason is not null)
         {
             throw new ControlPlaneException(ControlPlaneError.ResourceActionUnavailable(unavailableReason));
         }
 
         var orchestrator = SelectActionOrchestrator(context, action);
+        if (startupRecovery is not null)
+            await startupRecovery.RecordAsync(resource, action, recoveringAtStartup.Value, cancellationToken);
         AppendResourceActionEvent(
             resource,
             GetActionEventType(action),
@@ -450,6 +474,12 @@ public sealed class ResourceOrchestrationService(
                 action);
 
             return result;
+        }
+        catch (OperationCanceledException)
+        {
+            AppendLifecycleEvent(resource, GetLifecycleEventTypes(action)?.Cancelled,
+                $"{action.DisplayName} was cancelled.", cause, triggeredBy);
+            throw;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -614,6 +644,33 @@ public sealed class ResourceOrchestrationService(
         return await GetActionUnavailableReasonAsync(context, action, cancellationToken);
     }
 
+    private void AuthorizeVolumeAttachments(Resource resource, ResourceAction action,
+        ICloudShellAuthorizationService authorization)
+    {
+        if (action.Kind is not (ResourceActionKind.Start or ResourceActionKind.Restart) &&
+            action.Id is not ("container.image.update" or "container.replicas.update")) return;
+        if (!resource.ResourceAttributes.TryGetValue("storage.volumeConsumer", out var payload)) return;
+        try
+        {
+            using var document = JsonDocument.Parse(payload);
+            foreach (var mount in document.RootElement.GetProperty("mounts").EnumerateArray())
+            {
+                var volumeId = mount.GetProperty("volume").GetString();
+                if (string.IsNullOrWhiteSpace(volumeId)) throw new JsonException();
+                var readOnly = mount.TryGetProperty("readOnly", out var flag) && flag.GetBoolean();
+                var permission = readOnly ? StorageVolumeResourceOperationPermissions.MountRead : StorageVolumeResourceOperationPermissions.MountWrite;
+                var group = resourceManager.GetGroupForResource(volumeId);
+                if (!authorization.CanAccessResource(volumeId, group?.Id, permission) &&
+                    !authorization.CanAccessResource(volumeId, group?.Id, CloudShellPermissions.Resources.Manage))
+                    throw ControlPlaneAccessDeniedException.ForResource(volumeId, permission);
+            }
+        }
+        catch (Exception exception) when (exception is JsonException or KeyNotFoundException or InvalidOperationException)
+        {
+            throw new ControlPlaneException(ControlPlaneError.InvalidRequest("The resource's volume attachment declaration is invalid."));
+        }
+    }
+
     private async Task StartResourceDependenciesAsync(
         Resource resource,
         Resource rootResource,
@@ -721,6 +778,7 @@ public sealed class ResourceOrchestrationService(
 
                     try
                     {
+                        AuthorizeVolumeAttachments(dependency, runAction, authorization);
                         await ExecuteActionCoreAsync(
                             dependency,
                             runAction,
@@ -1099,19 +1157,23 @@ public sealed class ResourceOrchestrationService(
             ResourceActionKind.Start => new(
                 ResourceEventTypes.Events.Lifecycle.Starting,
                 ResourceEventTypes.Events.Lifecycle.Started,
-                ResourceEventTypes.Events.Lifecycle.StartFailed),
+                ResourceEventTypes.Events.Lifecycle.StartFailed,
+                ResourceEventTypes.Events.Lifecycle.StartCancelled),
             ResourceActionKind.Stop => new(
                 ResourceEventTypes.Events.Lifecycle.Stopping,
                 ResourceEventTypes.Events.Lifecycle.Stopped,
-                ResourceEventTypes.Events.Lifecycle.StopFailed),
+                ResourceEventTypes.Events.Lifecycle.StopFailed,
+                ResourceEventTypes.Events.Lifecycle.StopCancelled),
             ResourceActionKind.Pause => new(
                 ResourceEventTypes.Events.Lifecycle.Pausing,
                 ResourceEventTypes.Events.Lifecycle.Paused,
-                ResourceEventTypes.Events.Lifecycle.PauseFailed),
+                ResourceEventTypes.Events.Lifecycle.PauseFailed,
+                ResourceEventTypes.Events.Lifecycle.PauseCancelled),
             ResourceActionKind.Restart => new(
                 ResourceEventTypes.Events.Lifecycle.Restarting,
                 ResourceEventTypes.Events.Lifecycle.Restarted,
-                ResourceEventTypes.Events.Lifecycle.RestartFailed),
+                ResourceEventTypes.Events.Lifecycle.RestartFailed,
+                ResourceEventTypes.Events.Lifecycle.RestartCancelled),
             _ => null
         };
 
@@ -1173,7 +1235,8 @@ public sealed class ResourceOrchestrationService(
     private sealed record ResourceLifecycleEventTypes(
         string Starting,
         string Completed,
-        string Failed);
+        string Failed,
+        string Cancelled);
 
     private static ControlPlaneException CreateDependencyAutoStartException(
         Resource rootResource,

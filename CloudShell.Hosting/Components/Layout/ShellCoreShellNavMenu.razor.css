@@ -1,5 +1,5 @@
 .nav-group {
-    margin-bottom: 1rem;
+    margin-bottom: var(--cloudshell-nav-group-gap, 1rem);
 }
 
 .nav-group-title {
@@ -18,15 +18,15 @@
 }
 
 .nav-parent-row.has-children ::deep .fluent-nav-link .positioning-region {
-    padding-inline-end: 2.2rem;
+    padding-inline-end: calc(var(--cloudshell-nav-toggle-width, 1.75rem) + .5rem);
 }
 
 .nav-group-toggle {
     position: absolute;
-    inset-block: .25rem;
+    inset-block: var(--cloudshell-nav-toggle-inset, .25rem);
     inset-inline-end: .25rem;
     z-index: 1;
-    width: 1.75rem;
+    width: var(--cloudshell-nav-toggle-width, 1.75rem);
     display: grid;
     place-items: center;
     border: 0;
@@ -76,7 +76,7 @@
 
 ::deep .fluent-nav-link {
     width: 100%;
-    min-height: 2.25rem;
+    min-height: 0;
     color: var(--cloudshell-text);
     font-size: .9rem;
     text-decoration: none;
@@ -99,10 +99,11 @@
 
 ::deep .fluent-nav-item.cloudshell-nav-link .positioning-region {
     display: flex;
+    box-sizing: border-box;
     align-items: center;
     width: 100%;
-    min-height: 2.25rem;
-    padding: .5rem .55rem;
+    min-height: var(--cloudshell-nav-row-height, 2.25rem);
+    padding: var(--cloudshell-nav-row-padding, .5rem) .55rem;
     border-radius: 4px;
     color: var(--cloudshell-text);
     gap: .6rem;
@@ -154,13 +155,13 @@
 }
 
 ::deep .nav-subitems .fluent-nav-link {
-    min-height: 2rem;
+    min-height: 0;
     font-size: .84rem;
 }
 
 ::deep .nav-subitems .fluent-nav-item.cloudshell-nav-link .positioning-region {
-    min-height: 2rem;
-    padding-block: .4rem;
+    min-height: var(--cloudshell-nav-row-height, 2rem);
+    padding-block: var(--cloudshell-nav-row-padding, .4rem);
 }
 
 ::deep .nav-subitems .fluent-nav-link .fluent-nav-text {

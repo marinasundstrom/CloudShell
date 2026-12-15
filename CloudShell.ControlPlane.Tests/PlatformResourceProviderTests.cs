@@ -23,6 +23,23 @@ public sealed class PlatformResourceProviderTests
     }
 
     [Fact]
+    public async Task NetworkResources_DoNotInventLifecycleState()
+    {
+        var provider = new PlatformResourceProvider(CreatePlatformStore(), new PlatformResourceOptions());
+        var registrations = new TestResourceRegistrationStore([]);
+        await provider.SetupNetworkAsync(
+            new NetworkResourceDefinition("network:host", "Host network", IsDefault: true),
+            null, registrations);
+        await provider.SetupNetworkAsync(
+            new NetworkResourceDefinition("network:logical", "Logical network"),
+            null, registrations);
+
+        var networks = provider.GetResources().Where(resource => resource.ResourceClass == ResourceClass.Network).ToArray();
+        Assert.Equal(2, networks.Length);
+        Assert.All(networks, resource => Assert.Null(resource.State));
+    }
+
+    [Fact]
     public async Task SetupNetworkAsync_UsesConventionalPortForImplicitEndpoint()
     {
         var conventionalPort = GetFreePort();

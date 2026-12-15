@@ -99,7 +99,8 @@ public interface ICloudShellExtensionBuilder
         string icon,
         int order,
         ResourceTypeProbeOptions? probeOptions = null,
-        ResourceClass resourceClass = ResourceClass.Generic);
+        ResourceClass resourceClass = ResourceClass.Generic,
+        bool requiresResourceDefinitionSupport = false);
 
     ICloudShellExtensionBuilder AddResourceType<TRegistrationComponent, TUpdateComponent>(
         string id,
@@ -108,11 +109,22 @@ public interface ICloudShellExtensionBuilder
         string icon,
         int order,
         ResourceTypeProbeOptions? probeOptions = null,
-        ResourceClass resourceClass = ResourceClass.Generic);
+        ResourceClass resourceClass = ResourceClass.Generic,
+        bool requiresResourceDefinitionSupport = false);
 
     ICloudShellExtensionBuilder AddResourceTypeEndpoint(
         string resourceTypeId,
         ResourceEndpointDescriptor descriptor);
+
+    /// <summary>Registers a view in the resource configuration UI.</summary>
+    ICloudShellExtensionBuilder AddResourceConfigurationView<TComponent>(
+        string resourceTypeId, ResourceViewId id, string title, int order,
+        bool showsApplyButton = false, string? groupTitle = null, string? icon = null);
+
+    /// <summary>Registers a resource operations pane alongside Logs and Traces.</summary>
+    ICloudShellExtensionBuilder AddResourceOperationsPane<TComponent>(
+        string resourceTypeId, ResourceViewId id, string title, int order,
+        string? groupTitle = null, string? icon = null, bool ownsLayout = true);
 
     ICloudShellExtensionBuilder AddResourceTab<TComponent>(
         string resourceTypeId,
@@ -121,7 +133,8 @@ public interface ICloudShellExtensionBuilder
         int order,
         bool showsApplyButton = false,
         string? groupTitle = null,
-        string? icon = null);
+        string? icon = null,
+        bool isOperational = false);
 
     ICloudShellExtensionBuilder AddResourcePredefinedViewSection<TComponent>(
         string resourceTypeId,

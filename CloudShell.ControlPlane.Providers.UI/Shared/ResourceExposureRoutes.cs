@@ -8,45 +8,51 @@ internal static class ResourceExposureRoutes
     private const string NameMappingResourceType = "cloudshell.nameMapping";
     private const string LoadBalancerResourceType = "cloudshell.loadBalancer";
 
+    public static string BuildAddDevTunnelRoute(ResourceManagerResource resource, string endpointName, ResourceViewId returnViewId) =>
+        BuildResourceAddRoute(BuildTargetResourceQuery("cloudshell.networking.devTunnel", resource.Id, endpointName, returnViewId));
+
     public static string BuildAddNameMappingRoute(
         ResourceManagerResource resource,
+        ResourceEndpoint endpoint,
         ResourceViewId returnViewId) =>
         BuildResourceAddRoute(BuildTargetResourceQuery(
             NameMappingResourceType,
             resource.Id,
-            GetTargetEndpoint(resource)?.Name,
+            endpoint.Name,
             returnViewId));
 
     public static string BuildAddLoadBalancerRoute(
         ResourceManagerResource resource,
+        ResourceEndpoint endpoint,
         ResourceViewId returnViewId) =>
         BuildResourceAddRoute(BuildLoadBalancerQuery(
             resource.Id,
-            GetTargetEndpoint(resource),
+            endpoint,
             returnViewId));
 
     public static string BuildUpdateLoadBalancerRoute(
         string loadBalancerResourceId,
         ResourceManagerResource resource,
+        ResourceEndpoint endpoint,
         ResourceViewId returnViewId) =>
         BuildResourceUpdateRoute(
             loadBalancerResourceId,
             BuildLoadBalancerRouteQuery(
                 resource.Id,
-                GetTargetEndpoint(resource),
+                endpoint,
                 returnViewId));
 
     private static Dictionary<string, string?> BuildLoadBalancerQuery(
         string resourceId,
-        EndpointSelection? endpoint,
+        ResourceEndpoint endpoint,
         ResourceViewId returnViewId)
     {
         var query = BuildTargetResourceQuery(
             LoadBalancerResourceType,
             resourceId,
-            endpoint?.Name,
+            endpoint.Name,
             returnViewId);
-        if (string.Equals(endpoint?.Protocol, "tcp", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(endpoint.Protocol, "tcp", StringComparison.OrdinalIgnoreCase))
         {
             query["routeKind"] = "tcp";
         }
@@ -56,7 +62,7 @@ internal static class ResourceExposureRoutes
 
     private static Dictionary<string, string?> BuildLoadBalancerRouteQuery(
         string resourceId,
-        EndpointSelection? endpoint,
+        ResourceEndpoint endpoint,
         ResourceViewId returnViewId)
     {
         var query = new Dictionary<string, string?>
@@ -64,12 +70,12 @@ internal static class ResourceExposureRoutes
             ["targetResourceId"] = resourceId,
             ["returnUrl"] = ResourceManagerRoutes.ResourceDetails(resourceId, returnViewId)
         };
-        if (!string.IsNullOrWhiteSpace(endpoint?.Name))
+        if (!string.IsNullOrWhiteSpace(endpoint.Name))
         {
             query["targetEndpointName"] = endpoint.Name;
         }
 
-        if (string.Equals(endpoint?.Protocol, "tcp", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(endpoint.Protocol, "tcp", StringComparison.OrdinalIgnoreCase))
         {
             query["routeKind"] = "tcp";
         }
@@ -97,12 +103,6 @@ internal static class ResourceExposureRoutes
         return query;
     }
 
-    private static EndpointSelection? GetTargetEndpoint(ResourceManagerResource resource) =>
-        resource.Endpoints
-            .Select(endpoint => new EndpointSelection(endpoint.Name, endpoint.Protocol))
-            .OrderByDescending(endpoint => string.Equals(endpoint.Protocol, "http", StringComparison.OrdinalIgnoreCase))
-            .FirstOrDefault();
-
     private static string BuildResourceAddRoute(Dictionary<string, string?> query) =>
         BuildRoute(ResourceManagerRoutes.AddResource, query);
 
@@ -124,6 +124,4 @@ internal static class ResourceExposureRoutes
             ? path
             : $"{path}{(path.Contains('?', StringComparison.Ordinal) ? '&' : '?')}{queryString}";
     }
-
-    private sealed record EndpointSelection(string Name, string Protocol);
 }

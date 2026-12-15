@@ -21,6 +21,29 @@ public static class ResourceManagerUiAccess
                 group => group.First().group,
                 StringComparer.OrdinalIgnoreCase);
 
+    internal static async Task<IReadOnlyDictionary<string, ResourceGroup>> LoadInventoryGroupsAsync(
+        IResourceManager manager, IReadOnlyList<Resource> inventory, CancellationToken cancellationToken)
+    {
+        if (inventory.Count == 0) return EmptyGroupLookup;
+
+        var groups = await manager.ListResourceGroupsAsync(cancellationToken);
+        var memberships = groups.SelectMany(group => group.ResourceIds.Select(id => (id, group)))
+            .ToLookup(item => item.id, item => item.group, StringComparer.OrdinalIgnoreCase);
+        var result = new Dictionary<string, ResourceGroup>(StringComparer.OrdinalIgnoreCase);
+        foreach (var resource in inventory)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var direct = memberships[resource.Id];
+            var group = direct.FirstOrDefault();
+            // The Control Plane resolves inherited membership and conflicting assignments.
+            if (group is null ? resource.ParentResourceId is not null : direct.Skip(1).Any())
+                group = await manager.GetResourceGroupForResourceAsync(resource.Id, cancellationToken);
+            if (group is not null) result[resource.Id] = group;
+        }
+
+        return result;
+    }
+
     public static async Task<IReadOnlyDictionary<string, ResourceGroup>> CreateGroupLookupAsync(
         IResourceManager resourceManager,
         IEnumerable<Resource> resources)

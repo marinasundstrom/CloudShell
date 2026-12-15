@@ -4,10 +4,48 @@ import unittest
 from pathlib import Path
 
 from cloudshell.launcher import CloudShellDistributedApplication, LauncherOptions
-from cloudshell.launcher import build_template_apply_command
+from cloudshell.launcher import build_template_apply_command, build_host_run_command
 
 
 class CloudShellPythonLauncherTests(unittest.TestCase):
+    def test_host_settings_reach_foreground_host(self):
+        options = LauncherOptions.from_args(["--host-project", "/host/app.csproj", "--host-settings", "/settings/remote.json"])
+        _, args = build_host_run_command(options, "http://localhost:5000")
+        self.assertEqual("/settings/remote.json", args[args.index("--CloudShell:HostSettingsPath") + 1])
+
+    def test_tunnel_choices(self):
+        app = CloudShellDistributedApplication.create_builder("sharing")
+        provider = app.add_dev_tunnels("sharing").with_reserved_url("my-shell.euw").with_public_access().with_restricted_access()
+        self.assertEqual({"urlMode": "reserved", "reservationId": "my-shell.euw", "access": "restricted"}, provider.build()["tunnel"])
+        provider.with_temporary_url()
+        self.assertEqual("", provider.build()["tunnel"]["reservationId"])
+        with self.assertRaises(ValueError):
+            provider.with_reserved_url("--help")
+
+    def test_development_tunnel_parity(self):
+        app = CloudShellDistributedApplication.create_builder("tunnel-parity")
+        provider = app.add_dev_tunnels("sharing")
+        network = app.add_virtual_network("remote-access")
+        website = app.add_python_app("website", ".").with_resource_id("app:website")
+        exposure = network.expose_endpoint("website-public", website, "http", provider)
+        consumer = app.add_python_app("consumer", ".").with_endpoint_reference(exposure, "remote-website")
+        actual = {"allowAnonymous": provider.build()["devTunnel"]["allowAnonymous"],
+                  "network": network.build()["network"],
+                  "networkDependencies": network.build()["dependsOn"],
+                  "discovery": consumer.build()["discovery"],
+                  "consumerDependencies": consumer.build().get("dependsOn", [])}
+        self.assertEqual(_load_parity_fixture("development-tunnel-parity.json"), _normalize_value(actual))
+        provider.with_anonymous_access()
+        self.assertTrue(provider.build()["devTunnel"]["allowAnonymous"])
+        with self.assertRaises(ValueError):
+            consumer.with_endpoint_reference(exposure, "REMOTE-WEBSITE")
+        with self.assertRaises(ValueError):
+            consumer.with_endpoint_reference(exposure, "bad__alias")
+        with self.assertRaises(ValueError):
+            network.expose_endpoint(" ", website, "http", provider)
+        network.expose_endpoint("website-public", website, "http", provider)
+        self.assertEqual(1, len(network.build()["network"]["endpointMappings"]))
+
     def test_builds_python_app_template(self):
         app = (
             CloudShellDistributedApplication.create_builder("python-app")
@@ -80,16 +118,16 @@ class CloudShellPythonLauncherTests(unittest.TestCase):
         self.assertEqual("api", api["project"]["serviceDiscoveryName"])
         self.assertEqual(
             {"value": "5188"},
-            api["project"]["environmentVariables"]["PORT"],
+            api["environmentVariables"]["PORT"],
         )
         self.assertEqual(
             "configuration.store:settings",
-            api["project"]["environmentVariables"]["Sample__Message"]
+            api["environmentVariables"]["Sample__Message"]
             ["configurationSettingRef"]["storeResourceId"],
         )
         self.assertEqual(
             "secrets.vault:vault",
-            api["project"]["environmentVariables"]["Sample__ApiKey"]
+            api["environmentVariables"]["Sample__ApiKey"]
             ["secretRef"]["vaultResourceId"],
         )
         self.assertEqual("required", api["attributes"]["identity.kind"])

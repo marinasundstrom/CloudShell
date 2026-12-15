@@ -10,9 +10,9 @@
 @inject IStringLocalizer<SharedResource> L
 
 @{
-    var panels = BuildUsagePanels();
-    var panelGroups = BuildUsagePanelGroups(panels);
-    var summaryCards = BuildSummaryCards();
+    var allPanels = BuildUsagePanels();
+    var panelGroups = BuildUsagePanelGroups(SelectTrends(allPanels));
+    var summaryCards = BuildSummaryCards(allPanels);
     var resourceOptions = GetResourceOptions();
     var usageNameOptions = GetUsageNameOptions();
 }
@@ -29,34 +29,53 @@
 }
 else
 {
+    <div class="usage-workspace">
     @if (ShowHeading)
     {
         <PageHeading Eyebrow="@L["Usage"].Value"
                      Title="@L["Usage workspace"].Value"
                      Description="@L["Review retained resource usage samples, aggregate statistics, and forecast trends."].Value">
             <Actions>
-                @if (ShowAllUsageAction)
+                @if (ShowAllUsageAction && (Inline || SelectedResourceId is not null || SelectedUsageName is not null))
                 {
-                    <FluentButton Appearance="Appearance.Neutral" OnClick="ShowAllUsage">
+                    <FluentAnchor Appearance="Appearance.Neutral" Href="/usage" IconStart="@(new Icons.Regular.Size20.DataUsage())">
                         @L["All usage"]
-                    </FluentButton>
+                    </FluentAnchor>
                 }
                 <FluentButton Appearance="Appearance.Neutral"
                               IconStart="@(new Icons.Regular.Size20.ArrowSync())"
                               Disabled="@IsLoading"
                               OnClick="RefreshUsageAsync">
-                    @(IsLoading ? L["Refreshing"] : L["Refresh"])
+                    @L["Refresh"]
                 </FluentButton>
             </Actions>
         </PageHeading>
     }
 
     <section class="@UsageDashboardCssClass">
+        @if (!ShowHeading)
+        {
+            <ShellPanelHeader Class="usage-view-header" Title="@(DashboardTitle ?? L["Usage overview"].Value)"
+                              Description="@(DashboardDescription ?? (Inline ? null : L["Retained resource usage samples from the active environment."].Value))">
+                <Actions>
+                    <FluentStack Orientation="Orientation.Horizontal" Width="auto" HorizontalGap="8" Wrap="true">
+                        @if (ShowAllUsageAction && (Inline || SelectedResourceId is not null || SelectedUsageName is not null))
+                        {
+                            <FluentAnchor Appearance="Appearance.Neutral" Href="/usage" IconStart="@(new Icons.Regular.Size20.DataUsage())">
+                                @L["All usage"]
+                            </FluentAnchor>
+                        }
+                        <FluentButton Appearance="Appearance.Neutral"
+                                      IconStart="@(new Icons.Regular.Size20.ArrowSync())"
+                                      Disabled="@IsLoading"
+                                      OnClick="RefreshUsageAsync">
+                            @L["Refresh"]
+                        </FluentButton>
+                    </FluentStack>
+                </Actions>
+            </ShellPanelHeader>
+        }
         <div class="usage-dashboard-toolbar">
-            <div class="usage-dashboard-title">
-                <h2>@(DashboardTitle ?? L["Usage overview"].Value)</h2>
-                <p>@(DashboardDescription ?? L["Retained resource usage samples from the active environment."].Value)</p>
-            </div>
             <div class="usage-dashboard-actions">
                 @if (ShowResourceFilter)
                 {
@@ -69,7 +88,7 @@ else
                             <option value="">@L["All resources"]</option>
                             @foreach (var resource in resourceOptions)
                             {
-                                <option value="@resource.ResourceId">@resource.Label</option>
+                                <option @key="resource.ResourceId" value="@resource.ResourceId">@resource.Label</option>
                             }
                         </select>
                     </label>
@@ -83,7 +102,7 @@ else
                         <option value="">@L["All usage metrics"]</option>
                         @foreach (var usageName in usageNameOptions)
                         {
-                            <option value="@usageName">@usageName</option>
+                            <option @key="usageName" value="@usageName" title="@usageName">@GetDefaultMetricLabel(usageName)</option>
                         }
                     </select>
                 </label>
@@ -96,37 +115,40 @@ else
                         <span>@L["Updated {0}", LastRefreshed.Value.ToLocalTime().ToString("HH:mm:ss", CultureInfo.CurrentCulture)]</span>
                     }
                 </div>
-                @if (!ShowHeading)
-                {
-                    @if (ShowAllUsageAction)
-                    {
-                        <FluentButton Appearance="Appearance.Neutral" OnClick="ShowAllUsage">
-                            @L["All usage"]
-                        </FluentButton>
-                    }
-                    <FluentButton Appearance="Appearance.Neutral"
-                                  IconStart="@(new Icons.Regular.Size20.ArrowSync())"
-                                  Disabled="@IsLoading"
-                                  OnClick="RefreshUsageAsync">
-                        @(IsLoading ? L["Refreshing"] : L["Refresh"])
-                    </FluentButton>
-                }
             </div>
         </div>
 
-            @if (IsLoading)
+            @if (IsLoading || (!HasLoaded && !LoadFailed))
             {
-                <EmptyState Title="@L["Loading usage"].Value"
-                            Message="@L["Fetching recorded usage samples and statistics."].Value"
-                            Compact="true" />
+                <PanelLoadingIndicator Label="@(HasLoaded ? L["Refreshing usage…"].Value : L["Loading usage…"].Value)" />
             }
-            else if (Statistics.Count == 0 && RecentSamples.Count == 0)
+            @if (LoadFailed)
             {
-                <EmptyState Title="@L["No usage recorded"].Value"
-                            Message="@L["Record usage samples through the Control Plane API to populate this view."].Value"
-                            Compact="true" />
+                <ResourceCallout Severity="ResourceSignalSeverity.Warning" Title="@L["Usage could not be loaded"].Value">
+                    <p>@L["Try again. Any previous results shown below may be out of date."]</p>
+                    <FluentButton OnClick="RefreshUsageAsync" Disabled="IsLoading">@L["Retry"]</FluentButton>
+                </ResourceCallout>
             }
-            else
+            @if (HasLoaded && Statistics.Count == 0 && RecentSamples.Count == 0)
+            {
+                @if (SelectedUsageName is not null)
+                {
+                    <EmptyState Title="@L["No matching usage samples"].Value"
+                                Message="@L["No retained samples match {0} in this scope.", GetDefaultMetricLabel(SelectedUsageName)].Value"
+                                Compact="true">
+                        <FluentButton Appearance="Appearance.Neutral" OnClick="@(() => SetUsageNameAsync(null))">
+                            @L["Clear metric filter"]
+                        </FluentButton>
+                    </EmptyState>
+                }
+                else
+                {
+                    <EmptyState Title="@L["No usage recorded"].Value"
+                                Message="@L["Record usage samples through the Control Plane API to populate this view."].Value"
+                                Compact="true" />
+                }
+            }
+            else if (HasLoaded)
             {
                 <SummaryMetricGrid AriaLabel="@L["Usage summary"].Value">
                     @foreach (var card in summaryCards)
@@ -134,56 +156,66 @@ else
                         <SummaryMetricCard Title="@card.Title"
                                            Value="@card.Value"
                                            Summary="@card.Summary"
-                                           Compact="true" />
+                                           IconName="@card.IconName" />
                     }
                 </SummaryMetricGrid>
 
-                @if (panels.Count > 0)
+                @if (panelGroups.Count > 0)
                 {
-                    <div class="usage-section-heading">
-                        <h3>@L["Priority usage trends"]</h3>
-                        <p>@L["Most relevant resource consumption signals for the current filter."]</p>
-                    </div>
+                    <ShellPanelHeader Title="@L["Usage trends"].Value" Class="usage-trends-header">
+                        <Actions>
+                            @if (allPanels.Length > TrendPageSize)
+                            {
+                                <ResourcePager Start="@TrendStart" Count="@allPanels.Length" PageSize="@TrendPageSize"
+                                               PreviousLabel="@L["Previous usage trends"].Value" NextLabel="@L["Next usage trends"].Value"
+                                               OnMove="MoveTrends" />
+                            }
+                        </Actions>
+                    </ShellPanelHeader>
                     <div class="usage-resource-groups" aria-label="@L["Usage trend panels"].Value">
                         @foreach (var panelGroup in panelGroups)
                         {
-                            <section class="usage-resource-group">
-                                <header class="usage-resource-group-header">
-                                    <h4>@panelGroup.ResourceLabel</h4>
-                                    <span>@L["{0} metrics", panelGroup.Panels.Count]</span>
-                                </header>
+                            <section @key="panelGroup.ResourceId" class="usage-resource-group">
+                                @if (ShowResourceColumn)
+                                {
+                                    <ShellPanelHeader Title="@panelGroup.ResourceLabel" Class="usage-resource-group-header" />
+                                }
                                 <div class="usage-panel-grid">
                                     @foreach (var panel in panelGroup.Panels)
                                     {
-                                        <section class="usage-panel">
-                                            <header>
-                                                <div>
-                                                    <h3>@panel.DisplayName</h3>
-                                                    @if (!string.Equals(panel.DisplayName, panel.Name, StringComparison.Ordinal))
-                                                    {
-                                                        <p>@panel.Name</p>
-                                                    }
-                                                </div>
-                                                <span>@(panel.Unit ?? L["unitless"].Value)</span>
-                                            </header>
+                                        <ShellPanel @key="(panel.Name, panel.Unit)" Class="usage-trend-panel">
+                                            <ShellPanelHeader Title="@panel.DisplayName"
+                                                              Description="@(string.Equals(panel.DisplayName, panel.Name, StringComparison.Ordinal) ? null : panel.Name)">
+                                                <Actions>
+                                                    <span class="usage-trend-unit">@(panel.Unit ?? L["unitless"].Value)</span>
+                                                </Actions>
+                                            </ShellPanelHeader>
 
-                                            <CloudShellLineChart Values="@panel.ChartValues"
-                                                                 AriaLabel="@L["{0} usage trend for {1}", panel.DisplayName, panel.ResourceLabel].Value" />
+                                            @if (panel.ChartValues.Count > 1)
+                                            {
+                                                <CloudShellLineChart Values="@panel.ChartValues"
+                                                                     AriaLabel="@L["{0} usage trend for {1}", panel.DisplayName, panel.ResourceLabel].Value" />
+                                            }
+                                            else
+                                            {
+                                                <span class="usage-trend-note">@L["Too few recent samples to show a trend."]</span>
+                                            }
                                             <div class="usage-panel-stats">
                                                 <span>@L["Latest {0}", FormatUsageValue(panel.LatestValue, panel.Unit)]</span>
-                                                <span>@L["Total {0}", FormatUsageValue(panel.Sum, panel.Unit)]</span>
                                                 <span>@L["Average {0}", FormatUsageValue(panel.Average, panel.Unit)]</span>
-                                                @if (panel.HasProjection)
-                                                {
-                                                    <span>@L["Forecast +1h {0}", FormatUsageValue(panel.ProjectedOneHour!.Value, panel.Unit)]</span>
-                                                    <span>@L["Forecast +24h {0}", FormatUsageValue(panel.ProjectedDay!.Value, panel.Unit)]</span>
-                                                }
-                                                else
-                                                {
-                                                    <span>@L["Forecast needs 2 samples"]</span>
-                                                }
                                             </div>
-                                        </section>
+                                            @if (panel.HasProjection)
+                                            {
+                                                <details class="usage-projection">
+                                                    <summary>@L["Linear estimates"]</summary>
+                                                    <p>@L["Extrapolated from the first and last retained samples. These estimates are not measurements and do not account for capacity limits or workload changes."]</p>
+                                                    <div class="usage-panel-stats">
+                                                        <span>@L["Estimate +1h {0}", FormatUsageValue(panel.ProjectedOneHour!.Value, panel.Unit)]</span>
+                                                        <span>@L["Estimate +24h {0}", FormatUsageValue(panel.ProjectedDay!.Value, panel.Unit)]</span>
+                                                    </div>
+                                                </details>
+                                            }
+                                        </ShellPanel>
                                     }
                                 </div>
                             </section>
@@ -193,113 +225,100 @@ else
 
                 @if (Statistics.Count > 0)
                 {
-                    <details class="usage-detail-section">
-                        <summary>
-                            <span>@L["Detailed usage statistics"]</span>
-                            <small>@L["{0} metric(s)", Statistics.Count]</small>
-                        </summary>
-                        <div class="usage-table-shell">
-                            <table class="usage-table" aria-label="@L["Usage statistics"]">
-                                <thead>
-                                    <tr>
-                                        <th scope="col">@L["Resource"]</th>
-                                        <th scope="col">@L["Usage metric"]</th>
-                                        <th scope="col">@L["Latest"]</th>
-                                        <th scope="col">@L["Sum"]</th>
-                                        <th scope="col">@L["Average"]</th>
-                                        <th scope="col">@L["Samples"]</th>
-                                        <th scope="col">@L["Window"]</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach (var statistic in Statistics)
-                                    {
-                                        <tr>
-                                            <td>@GetResourceLabel(statistic.ResourceId)</td>
-                                            <td>
-                                                <span class="usage-metric-name">@GetUsageDisplayName(statistic.Name)</span>
-                                                @if (!string.Equals(GetUsageDisplayName(statistic.Name), statistic.Name, StringComparison.Ordinal))
-                                                {
-                                                    <span class="usage-metric-id">@statistic.Name</span>
-                                                }
-                                            </td>
-                                            <td>@FormatUsageValue(statistic.LatestValue, statistic.Unit)</td>
-                                            <td>@FormatUsageValue(statistic.Sum, statistic.Unit)</td>
-                                            <td>@FormatUsageValue(statistic.Average, statistic.Unit)</td>
-                                            <td>@statistic.Count</td>
-                                            <td>@FormatWindow(statistic.FirstTimestamp, statistic.LastTimestamp)</td>
-                                        </tr>
-                                    }
-                                </tbody>
-                            </table>
-                        </div>
-                    </details>
+                    <ResourceTableDisclosure Title="@L["Detailed usage statistics"].Value" Items="@Statistics"
+                                             PreviousLabel="@L["Previous page"].Value" NextLabel="@L["Next page"].Value">
+                        <Columns>
+                            @if (ShowResourceColumn)
+                            {
+                                <th scope="col">@L["Resource"]</th>
+                            }
+                            <th scope="col">@L["Usage metric"]</th>
+                            <th scope="col">@L["Latest"]</th>
+                            <th scope="col">@L["Sample sum"]</th>
+                            <th scope="col">@L["Average"]</th>
+                            <th scope="col">@L["Samples"]</th>
+                            <th scope="col">@L["Window"]</th>
+                        </Columns>
+                        <Cells Context="statistic">
+                            @if (ShowResourceColumn)
+                            {
+                                <ResourceTableCell Label="@L["Resource"].Value">@GetResourceLabel(statistic.ResourceId)</ResourceTableCell>
+                            }
+                            <ResourceTableCell Label="@L["Usage metric"].Value">
+                                @{ var displayName = GetUsageDisplayName(statistic.Name, statistic.ResourceId); }
+                                <div>@displayName</div>
+                                @if (!string.Equals(displayName, statistic.Name, StringComparison.Ordinal))
+                                {
+                                    <div class="usage-metric-id">@statistic.Name</div>
+                                }
+                            </ResourceTableCell>
+                            <ResourceTableCell Label="@L["Latest"].Value">@FormatUsageValue(statistic.LatestValue, statistic.Unit)</ResourceTableCell>
+                            <ResourceTableCell Label="@L["Sample sum"].Value">@FormatUsageValue(statistic.Sum, statistic.Unit)</ResourceTableCell>
+                            <ResourceTableCell Label="@L["Average"].Value">@FormatUsageValue(statistic.Average, statistic.Unit)</ResourceTableCell>
+                            <ResourceTableCell Label="@L["Samples"].Value">@statistic.Count</ResourceTableCell>
+                            <ResourceTableCell Label="@L["Window"].Value">@FormatWindow(statistic.FirstTimestamp, statistic.LastTimestamp)</ResourceTableCell>
+                        </Cells>
+                    </ResourceTableDisclosure>
                 }
 
                 @if (RecentSamples.Count > 0)
                 {
-                    <details class="usage-detail-section">
-                        <summary>
-                            <span>@L["Recent usage samples"]</span>
-                            <small>@L["{0} sample(s)", RecentSamples.Count]</small>
-                        </summary>
-                        <div class="usage-table-shell usage-sample-table">
-                            <table class="usage-table usage-samples-table" aria-label="@L["Recent usage samples"]">
-                                <thead>
-                                    <tr>
-                                        <th class="usage-table-time" scope="col">@L["Time"]</th>
-                                        <th scope="col">@L["Resource"]</th>
-                                        <th scope="col">@L["Usage metric"]</th>
-                                        <th class="usage-table-value" scope="col">@L["Value"]</th>
-                                        <th scope="col">@L["Details"]</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach (var sample in RecentSamples)
-                                    {
-                                        <tr>
-                                            <td class="usage-table-time">
-                                                <time>@sample.Timestamp.ToLocalTime().ToString("HH:mm:ss", CultureInfo.CurrentCulture)</time>
-                                            </td>
-                                            <td>@GetResourceLabel(sample.ResourceId)</td>
-                                            <td>
-                                                <span class="usage-metric-name">@GetUsageDisplayName(sample.Name)</span>
-                                                @if (!string.Equals(GetUsageDisplayName(sample.Name), sample.Name, StringComparison.Ordinal))
-                                                {
-                                                    <span class="usage-metric-id">@sample.Name</span>
-                                                }
-                                            </td>
-                                            <td class="usage-table-value">@FormatUsageValue(sample.Value, sample.Unit)</td>
-                                            <td>
-                                                @{
-                                                    var visibleAttributes =
-                                                        UsageSampleAttributeDisplay.CreateVisibleAttributes(sample.UsageAttributes);
-                                                }
-                                                @if (visibleAttributes.Count == 0)
-                                                {
-                                                    <span class="usage-table-empty">@L["No details"]</span>
-                                                }
-                                                else
-                                                {
-                                                    <div class="usage-attributes">
-                                                        @foreach (var usageAttribute in visibleAttributes)
-                                                        {
-                                                            <span class="usage-attribute">
-                                                                <strong>@usageAttribute.Label</strong>: @usageAttribute.Value
-                                                            </span>
-                                                        }
-                                                    </div>
-                                                }
-                                            </td>
-                                        </tr>
-                                    }
-                                </tbody>
-                            </table>
-                        </div>
-                    </details>
+                    <ResourceTableDisclosure Title="@L["Recent usage samples"].Value" Items="@RecentSamples"
+                                             PreviousLabel="@L["Previous page"].Value" NextLabel="@L["Next page"].Value">
+                        <Columns>
+                            <th scope="col">@L["Time"]</th>
+                            @if (ShowResourceColumn)
+                            {
+                                <th scope="col">@L["Resource"]</th>
+                            }
+                            <th scope="col">@L["Usage metric"]</th>
+                            <th scope="col">@L["Value"]</th>
+                            <th scope="col">@L["Details"]</th>
+                        </Columns>
+                        <Cells Context="sample">
+                            <ResourceTableCell Label="@L["Time"].Value">
+                                <time datetime="@sample.Timestamp.ToString("O", CultureInfo.InvariantCulture)" title="@sample.Timestamp.ToLocalTime().ToString("F", CultureInfo.CurrentCulture)">@sample.Timestamp.ToLocalTime().ToString("HH:mm:ss", CultureInfo.CurrentCulture)</time>
+                            </ResourceTableCell>
+                            @if (ShowResourceColumn)
+                            {
+                                <ResourceTableCell Label="@L["Resource"].Value">@GetResourceLabel(sample.ResourceId)</ResourceTableCell>
+                            }
+                            <ResourceTableCell Label="@L["Usage metric"].Value">
+                                @{ var displayName = GetUsageDisplayName(sample.Name, sample.ResourceId); }
+                                <div>@displayName</div>
+                                @if (!string.Equals(displayName, sample.Name, StringComparison.Ordinal))
+                                {
+                                    <div class="usage-metric-id">@sample.Name</div>
+                                }
+                            </ResourceTableCell>
+                            <ResourceTableCell Label="@L["Value"].Value">@FormatUsageValue(sample.Value, sample.Unit)</ResourceTableCell>
+                            <ResourceTableCell Label="@L["Details"].Value">
+                                @{
+                                    var visibleAttributes =
+                                        UsageSampleAttributeDisplay.CreateVisibleAttributes(sample.UsageAttributes);
+                                }
+                                @if (visibleAttributes.Count == 0)
+                                {
+                                    <span>@L["No details"]</span>
+                                }
+                                else
+                                {
+                                    <div class="usage-attributes">
+                                        @foreach (var usageAttribute in visibleAttributes)
+                                        {
+                                            <div class="usage-attribute">
+                                                @usageAttribute.Label: @usageAttribute.Value
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                            </ResourceTableCell>
+                        </Cells>
+                    </ResourceTableDisclosure>
                 }
             }
     </section>
+    </div>
 }
 
 @code {
@@ -359,61 +378,80 @@ else
 
     private string UsageDashboardCssClass => Inline ? "usage-dashboard inline" : "usage-dashboard";
 
-    protected override void OnInitialized()
+    private bool ShowResourceColumn => !Inline || SelectedResourceId is null;
+
+    private bool HasLoaded;
+    private bool LoadFailed;
+    private bool Interactive;
+    private int RequestVersion;
+    private (string? Resource, string? Metric)? RequestScope;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (!firstRender) return;
+        Interactive = true;
+        await RefreshUsageAsync();
+        if (IsDisposed) return;
         RefreshTimer = new System.Threading.Timer(
             _ =>
             {
-                if (!IsDisposed && AutoRefresh)
-                {
-                    _ = InvokeAsync(RefreshUsageAsync);
-                }
-            },
-            null,
-            AutoRefreshInterval,
-            AutoRefreshInterval);
+                if (!IsDisposed && AutoRefresh) _ = InvokeAsync(RefreshUsageAsync);
+            }, null, AutoRefreshInterval, AutoRefreshInterval);
     }
 
-    protected override async Task OnParametersSetAsync()
-    {
-        DisplaySelection = await DisplaySettings.GetAsync();
-        ResourcesById = ResourceCollectionProjection.ToDictionaryById(
-            ResourceCollectionProjection.DistinctById(await ResourceManager.ListResourcesAsync()));
-
-        await RefreshUsageAsync();
-    }
+    protected override Task OnParametersSetAsync() => Interactive ? LoadUsageAsync(automatic: true) : Task.CompletedTask;
 
     private async Task RefreshUsageAsync()
     {
-        if (IsLoading || IsDisposed || !Authorization.CanReadUsage())
-        {
-            return;
-        }
+        var loading = LoadUsageAsync();
+        if (!IsDisposed) await InvokeAsync(StateHasChanged);
+        await loading;
+        if (!IsDisposed) await InvokeAsync(StateHasChanged);
+    }
 
+    private async Task LoadUsageAsync(bool automatic = false)
+    {
+        var scope = (SelectedResourceId, SelectedUsageName);
+        if (IsDisposed || !Authorization.CanReadUsage() || (IsLoading && RequestScope == scope)) return;
+        if (automatic && !AutoRefresh && RequestScope == scope) return;
+        if (RequestScope != scope)
+        {
+            TrendStart = 0;
+            Statistics = [];
+            RecentSamples = [];
+            HasLoaded = false;
+            LastRefreshed = null;
+        }
+        RequestScope = scope;
+        var version = ++RequestVersion;
         IsLoading = true;
+        LoadFailed = false;
         try
         {
-            AllStatistics = await UsageManager.ListUsageStatisticsAsync(
-                new UsageStatisticsQuery(MaxStatistics: 500));
-            Statistics = await UsageManager.ListUsageStatisticsAsync(
-                new UsageStatisticsQuery(
-                    SelectedResourceId,
-                    SelectedUsageName,
-                    MaxStatistics: 200));
-            RecentSamples = await UsageManager.ListUsageSamplesAsync(
-                new UsageQuery(
-                    SelectedResourceId,
-                    SelectedUsageName,
-                    MaxSamples: 500));
+            var display = await DisplaySettings.GetAsync();
+            var resources = await ResourceManager.ListResourcesAsync();
+            var all = await UsageManager.ListUsageStatisticsAsync(new UsageStatisticsQuery(MaxStatistics: 500));
+            var statistics = await UsageManager.ListUsageStatisticsAsync(
+                new UsageStatisticsQuery(scope.SelectedResourceId, scope.SelectedUsageName, MaxStatistics: 200));
+            var samples = await UsageManager.ListUsageSamplesAsync(
+                new UsageQuery(scope.SelectedResourceId, scope.SelectedUsageName, MaxSamples: 500));
+            if (IsDisposed || version != RequestVersion) return;
+            DisplaySelection = display;
+            ResourcesById = ResourceCollectionProjection.ToDictionaryById(ResourceCollectionProjection.DistinctById(resources));
+            AllStatistics = all;
+            Statistics = statistics;
+            MoveTrends(0);
+            RecentSamples = samples;
             LastRefreshed = DateTimeOffset.Now;
+            HasLoaded = true;
+        }
+        catch
+        {
+            if (!IsDisposed && version == RequestVersion) LoadFailed = true;
         }
         finally
         {
-            IsLoading = false;
-            if (!IsDisposed)
-            {
-                await InvokeAsync(StateHasChanged);
-            }
+            if (version == RequestVersion) IsLoading = false;
         }
     }
 
@@ -435,19 +473,19 @@ else
         NavigateToUsage(args.Value?.ToString(), SelectedUsageName);
     }
 
-    private async Task SelectUsageName(ChangeEventArgs args)
+    private Task SelectUsageName(ChangeEventArgs args) => SetUsageNameAsync(NormalizeFilter(args.Value?.ToString()));
+
+    private async Task SetUsageNameAsync(string? name)
     {
         if (Inline)
         {
-            UsageName = NormalizeFilter(args.Value?.ToString());
+            UsageName = name;
             await RefreshUsageAsync();
             return;
         }
 
-        NavigateToUsage(SelectedResourceId, args.Value?.ToString());
+        NavigateToUsage(SelectedResourceId, name);
     }
-
-    private void ShowAllUsage() => Navigation.NavigateTo("/usage");
 
     private void NavigateToUsage(string? resourceId, string? usageName)
     {
@@ -469,30 +507,36 @@ else
     {
         var resourceIds = AllStatistics
             .Select(statistic => statistic.ResourceId)
-            .Concat(RecentSamples.Select(sample => sample.ResourceId))
-            .Distinct(StringComparer.OrdinalIgnoreCase);
+            .Concat(RecentSamples.Select(sample => sample.ResourceId));
 
-        return resourceIds
+        return IncludeSelection(resourceIds, SelectedResourceId)
             .Select(resourceId => new UsageResourceOption(resourceId, GetResourceLabel(resourceId)))
             .OrderBy(option => option.Label, StringComparer.OrdinalIgnoreCase)
             .ToArray();
     }
 
     private IReadOnlyList<string> GetUsageNameOptions() =>
-        AllStatistics
+        IncludeSelection(AllStatistics
             .Where(statistic => SelectedResourceId is null ||
                 string.Equals(statistic.ResourceId, SelectedResourceId, StringComparison.OrdinalIgnoreCase))
             .Select(statistic => statistic.Name)
-            .Concat(RecentSamples.Select(sample => sample.Name))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+            .Concat(RecentSamples.Select(sample => sample.Name)), SelectedUsageName)
+            .OrderBy(GetDefaultMetricLabel, StringComparer.CurrentCultureIgnoreCase)
             .ToArray();
 
-    private IReadOnlyList<UsageSummaryCard> BuildSummaryCards()
+    // A deep link or a resource switch can select a value outside the retained statistics window.
+    // Keep its exact spelling so the browser can match the select value even before results arrive.
+    private static IEnumerable<string> IncludeSelection(IEnumerable<string> options, string? selected) =>
+        (selected is null ? options : options.Prepend(selected)).Distinct(StringComparer.OrdinalIgnoreCase);
+
+    private string GetDefaultMetricLabel(string name)
     {
-        var panels = Statistics
-            .Select(BuildUsagePanel)
-            .ToArray();
+        var label = ResourceMetricDisplayNames.GetDefault(name);
+        return label == name ? name : L[label].Value;
+    }
+
+    private IReadOnlyList<UsageSummaryCard> BuildSummaryCards(IReadOnlyList<UsageTrendPanel> panels)
+    {
         var cards = new List<UsageSummaryCard>();
         AddCategoryCard(cards, panels, UsageMetricCategory.Cpu, L["CPU"].Value);
         AddCategoryCard(cards, panels, UsageMetricCategory.Memory, L["Memory"].Value);
@@ -503,11 +547,11 @@ else
         cards.Add(new UsageSummaryCard(
             L["Usage samples"].Value,
             RecentSamples.Count.ToString(CultureInfo.InvariantCulture),
-            L["retained in current filter"].Value));
+            L["retained in current filter"].Value, "activity"));
         cards.Add(new UsageSummaryCard(
             L["Tracked metrics"].Value,
             Statistics.Select(statistic => statistic.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count().ToString(CultureInfo.InvariantCulture),
-            L["distinct usage signals"].Value));
+            L["distinct usage signals"].Value, "metrics"));
 
         return cards.Take(Inline ? 4 : 6).ToArray();
     }
@@ -530,27 +574,56 @@ else
             .OrderBy(panel => panel.CategoryRank)
             .ThenBy(panel => panel.DisplayName, StringComparer.OrdinalIgnoreCase)
             .First();
-        var value = ShouldAggregateLatest(category, primary.Unit)
-            ? FormatUsageValue(matching.Sum(panel => panel.LatestValue), primary.Unit)
-            : FormatUsageValue(matching.Average(panel => panel.LatestValue), primary.Unit);
-        var summary = matching.Length == 1
-            ? primary.ResourceLabel
-            : L["{0} series observed", matching.Length].Value;
-        cards.Add(new UsageSummaryCard(title, value, summary));
+        // A category can contain different measurements and units. Only combine
+        // the same signal across resources, never e.g. memory bytes and percent.
+        var comparable = matching
+            .Where(panel => string.Equals(panel.Name, primary.Name, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(panel.Unit, primary.Unit, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        var aggregate = ShouldAggregateLatest(category, primary.Unit);
+        var value = aggregate
+            ? FormatUsageValue(comparable.Sum(panel => panel.LatestValue), primary.Unit)
+            : FormatUsageValue(comparable.Average(panel => panel.LatestValue), primary.Unit);
+        var summary = comparable.Length == 1
+            ? $"{primary.DisplayName} · {primary.ResourceLabel}"
+            : L[aggregate ? "{0} · total across {1} series" : "{0} · average across {1} series",
+                primary.DisplayName, comparable.Length].Value;
+        if (!ShowResourceColumn && comparable.Length == 1)
+        {
+            summary = string.Equals(primary.DisplayName, title, StringComparison.OrdinalIgnoreCase)
+                ? null
+                : primary.DisplayName;
+        }
+        cards.Add(new UsageSummaryCard(title, value, summary, category switch
+        {
+            UsageMetricCategory.Network => "network",
+            UsageMetricCategory.Storage or UsageMetricCategory.Memory => "storage",
+            UsageMetricCategory.Process => "application",
+            _ => "metrics"
+        }));
     }
 
-    private IReadOnlyList<UsageTrendPanel> BuildUsagePanels()
+    private UsageTrendPanel[] BuildUsagePanels() => Statistics.Select(BuildUsagePanel).ToArray();
+
+    private const int TrendPageSize = 6;
+    private int TrendStart { get; set; }
+
+    private void MoveTrends(int direction)
     {
-        var panels = Statistics
-            .Select(BuildUsagePanel)
-            .OrderByDescending(panel => panel.Importance)
-            .ThenByDescending(panel => panel.LastTimestamp)
-            .ThenBy(panel => panel.ResourceLabel, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(panel => panel.DisplayName, StringComparer.OrdinalIgnoreCase);
-        return panels
-            .Take(SelectedUsageName is null ? 6 : 12)
-            .ToArray();
+        var lastPage = Math.Max(0, Statistics.Count - 1) / TrendPageSize;
+        TrendStart = Math.Clamp(TrendStart / TrendPageSize + direction, 0, lastPage) * TrendPageSize;
     }
+
+    private IReadOnlyList<UsageTrendPanel> SelectTrends(IEnumerable<UsageTrendPanel> panels) =>
+        panels.OrderByDescending(panel => panel.Importance)
+            .ThenBy(panel => panel.ResourceLabel, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(panel => panel.DisplayName, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(panel => panel.ResourceId, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(panel => panel.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(panel => panel.Unit, StringComparer.OrdinalIgnoreCase)
+            .Skip(TrendStart)
+            .Take(TrendPageSize)
+            .ToArray();
 
     private static IReadOnlyList<UsageResourcePanelGroup> BuildUsagePanelGroups(IReadOnlyList<UsageTrendPanel> panels) =>
         panels
@@ -563,7 +636,6 @@ else
                     .ThenBy(panel => panel.DisplayName, StringComparer.OrdinalIgnoreCase)
                     .ToArray()))
             .OrderByDescending(group => group.Panels.Max(panel => panel.Importance))
-            .ThenByDescending(group => group.Panels.Max(panel => panel.LastTimestamp))
             .ThenBy(group => group.ResourceLabel, StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
@@ -577,31 +649,17 @@ else
             .ToArray();
         var values = orderedSamples.Select(sample => sample.Value).ToList();
         var projection = BuildProjection(orderedSamples);
-        if (projection is not null)
-        {
-            for (var hour = 1; hour <= 4; hour++)
-            {
-                values.Add(projection.ProjectedValue(hour));
-            }
-        }
-
-        if (values.Count == 0)
-        {
-            values.Add(statistic.LatestValue);
-        }
 
         return new UsageTrendPanel(
             statistic.ResourceId,
             GetResourceLabel(statistic.ResourceId),
             statistic.Name,
-            GetUsageDisplayName(statistic.Name),
+            GetUsageDisplayName(statistic.Name, statistic.ResourceId),
             GetUsageMetricCategory(statistic.Name, statistic.Unit),
             GetUsageMetricCategoryRank(statistic.Name, statistic.Unit),
             statistic.Unit,
-            statistic.Sum,
             statistic.Average,
             statistic.LatestValue,
-            statistic.LastTimestamp,
             projection?.ProjectedValue(1),
             projection?.ProjectedValue(24),
             values);
@@ -632,16 +690,16 @@ else
             ? DisplaySelection.GetResourceLabel(resource)
             : ResourceDisplayLabels.GetName(resourceId);
 
-    private string GetUsageDisplayName(string name)
+    private string GetUsageDisplayName(string name, string resourceId)
     {
         var displayName = RecentSamples
-            .Where(sample => string.Equals(sample.Name, name, StringComparison.OrdinalIgnoreCase))
+            .Where(sample => string.Equals(sample.Name, name, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(sample.ResourceId, resourceId, StringComparison.Ordinal))
             .OrderByDescending(sample => sample.Timestamp)
             .Select(sample => sample.UsageAttributes.GetValueOrDefault(UsageAttributeNames.DisplayName))
             .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
-        return string.IsNullOrWhiteSpace(displayName)
-            ? name
-            : displayName;
+        if (!string.IsNullOrWhiteSpace(displayName)) return displayName;
+        return GetDefaultMetricLabel(name);
     }
 
     private static string? NormalizeFilter(string? value) =>
@@ -650,7 +708,7 @@ else
     private static string FormatUsageValue(double value, string? unit) =>
         string.Equals(unit, "bytes", StringComparison.OrdinalIgnoreCase)
             ? FormatBytes(value)
-            : string.IsNullOrWhiteSpace(unit)
+            : string.IsNullOrWhiteSpace(unit) || string.Equals(unit, "count", StringComparison.OrdinalIgnoreCase)
             ? value.ToString("0.###", CultureInfo.InvariantCulture)
             : $"{value.ToString("0.###", CultureInfo.InvariantCulture)} {unit}";
 
@@ -738,9 +796,11 @@ else
     }
 
     private static bool ShouldAggregateLatest(UsageMetricCategory category, string? unit) =>
-        category is UsageMetricCategory.Memory or UsageMetricCategory.Network or UsageMetricCategory.Process or UsageMetricCategory.Storage ||
-        string.Equals(unit, "bytes", StringComparison.OrdinalIgnoreCase) ||
-        string.Equals(unit, "count", StringComparison.OrdinalIgnoreCase);
+        !string.Equals(unit, "%", StringComparison.OrdinalIgnoreCase) &&
+        !string.Equals(unit, "percent", StringComparison.OrdinalIgnoreCase) &&
+        (category is UsageMetricCategory.Memory or UsageMetricCategory.Network or UsageMetricCategory.Process or UsageMetricCategory.Storage ||
+         string.Equals(unit, "bytes", StringComparison.OrdinalIgnoreCase) ||
+         string.Equals(unit, "count", StringComparison.OrdinalIgnoreCase));
 
     private static string FormatWindow(DateTimeOffset first, DateTimeOffset last)
     {
@@ -761,7 +821,8 @@ else
     private sealed record UsageSummaryCard(
         string Title,
         string Value,
-        string Summary);
+        string? Summary,
+        string IconName);
 
     private sealed record UsageResourcePanelGroup(
         string ResourceId,
@@ -776,10 +837,8 @@ else
         UsageMetricCategory Category,
         int CategoryRank,
         string? Unit,
-        double Sum,
         double Average,
         double LatestValue,
-        DateTimeOffset LastTimestamp,
         double? ProjectedOneHour,
         double? ProjectedDay,
         IReadOnlyList<double> ChartValues)

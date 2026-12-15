@@ -8,6 +8,8 @@ using CloudShell.ControlPlane.Hosting;
 using CloudShell.ControlPlane.ResourceManager;
 using CloudShell.Persistence;
 using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
@@ -402,6 +404,39 @@ public sealed class PersistenceDatabaseInitializationTests
             {
                 [UsageAttributeNames.Source] = UsageAttributeNames.SourceMonitoring
             });
+
+    [Fact]
+    public async Task InitializeCloudShellDatabase_BaselinesLegacyIdentityStoreWithCurrentEfVersion()
+    {
+        var directory = Directory.CreateTempSubdirectory("cloudshell-identity-").FullName;
+        try
+        {
+            var databasePath = Path.Combine(directory, "identity.db");
+            using var provider = BuildTelemetryPersistenceProvider(
+                Path.Combine(directory, "cloudshell.db"), databasePath);
+            using (var scope = provider.CreateScope())
+            {
+                var identity = scope.ServiceProvider.GetRequiredService<CloudShellIdentityDbContext>();
+                await identity.Database.EnsureCreatedAsync();
+            }
+
+            Assert.False(await TableExistsAsync(databasePath, "__EFMigrationsHistory"));
+            provider.InitializeCloudShellDatabase(initializeIdentityStore: true);
+
+            await using var connection = new SqliteConnection($"Data Source={databasePath}");
+            await connection.OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText = """
+                SELECT "ProductVersion" FROM "__EFMigrationsHistory"
+                WHERE "MigrationId" = '20260606102306_InitialCreate';
+                """;
+            Assert.Equal(ProductInfo.GetVersion(), await command.ExecuteScalarAsync());
+        }
+        finally
+        {
+            DeleteDatabaseDirectory(directory);
+        }
+    }
 
     [Fact]
     public async Task InitializeCloudShellDatabase_RepairsMissingRuntimeTablesInExistingDatabase()

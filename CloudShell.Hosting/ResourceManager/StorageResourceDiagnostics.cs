@@ -15,7 +15,7 @@ public static class StorageResourceDiagnostics
         ArgumentNullException.ThrowIfNull(resources);
 
         var ownedVolumeIds = ownedVolumes
-            .Where(volume => IsOwnedVolume(storage, volume))
+            .Where(volume => StorageVolumeInventory.IsOwnedVolume(volume, storage.Id))
             .Select(volume => volume.Id)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (ownedVolumeIds.Count == 0)
@@ -34,25 +34,14 @@ public static class StorageResourceDiagnostics
             return [];
         }
 
-        var consumerText = consumerSummaries.Length == 1
-            ? "1 consumer"
-            : $"{consumerSummaries.Length.ToString(CultureInfo.InvariantCulture)} consumers";
-        var verb = consumerSummaries.Length == 1 ? "reports" : "report";
-
         return
         [
             new ResourceDiagnosticView(
                 "Warning",
                 "Storage volume mounts not fully active",
-                $"{consumerText} of volumes owned by this Storage resource {verb} storage mounts that are not fully active: {string.Join("; ", consumerSummaries)}.")
+                string.Join("; ", consumerSummaries))
         ];
     }
-
-    private static bool IsOwnedVolume(Resource storage, Resource volume) =>
-        string.Equals(volume.EffectiveTypeId, "cloudshell.volume", StringComparison.OrdinalIgnoreCase) &&
-        (string.Equals(volume.ParentResourceId, storage.Id, StringComparison.OrdinalIgnoreCase) ||
-            volume.ResourceAttributes.TryGetValue(ResourceAttributeNames.VolumeStorageResourceId, out var storageResourceId) &&
-            string.Equals(storageResourceId, storage.Id, StringComparison.OrdinalIgnoreCase));
 
     private static bool IsVolumeConsumer(Resource resource, ISet<string> ownedVolumeIds) =>
         resource.DependsOn.Any(dependency => ownedVolumeIds.Contains(dependency));

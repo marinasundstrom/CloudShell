@@ -153,7 +153,7 @@ public sealed class JavaAppProcessRuntimeControllerTests
         var diagnostic = Assert.Single(diagnostics);
         Assert.Equal(ResourceDefinitionDiagnosticSeverity.Error, diagnostic.Severity);
         Assert.Equal("application.javaApp.buildFailed", diagnostic.Code);
-        Assert.Equal(JavaAppRuntimeStatus.Stopped, controller.GetStatus(resource));
+        Assert.Equal(JavaAppRuntimeStatus.Failed, controller.GetStatus(resource));
         Assert.Contains(
             controller.ReadOutput(resource.EffectiveResourceId),
             setting => setting.Stream == "build" &&

@@ -61,7 +61,8 @@ public interface IConfigurationStoreRuntimeMonitor
 }
 
 public sealed class ConfigurationStoreProcessRuntimeController(
-    ConfigurationStoreRuntimeOptions? options = null) :
+    ConfigurationStoreRuntimeOptions? options = null,
+    Microsoft.Extensions.Options.IOptions<ProcessRuntimeSupervisionOptions>? supervisionOptions = null) :
     IConfigurationStoreRuntimeController,
     IConfigurationStoreRuntimeMonitor,
     IDisposable,
@@ -69,7 +70,7 @@ public sealed class ConfigurationStoreProcessRuntimeController(
 {
     private readonly ConfigurationStoreRuntimeOptions _options =
         options ?? new ConfigurationStoreRuntimeOptions();
-    private readonly ResourceWebAppProcessRuntime _runtime = new();
+    private readonly ResourceWebAppProcessRuntime _runtime = new(supervisionOptions?.Value);
 
     public ResourceWebAppRuntimeStatus GetStatus(Resource resource) =>
         _runtime.GetStatus(resource);
@@ -202,7 +203,8 @@ public sealed class ConfigurationStoreProcessRuntimeController(
 
 public sealed class ConfigurationStoreContainerRuntimeController(
     IContainerHostRuntime containerHostRuntime,
-    ConfigurationStoreRuntimeOptions? options = null) :
+    ConfigurationStoreRuntimeOptions? options = null,
+    CloudShell.Abstractions.ResourceManager.ResourceEnvironmentScope? environmentScope = null) :
     IConfigurationStoreRuntimeController,
     IConfigurationStoreRuntimeMonitor,
     IDisposable,
@@ -210,7 +212,7 @@ public sealed class ConfigurationStoreContainerRuntimeController(
 {
     private readonly ConfigurationStoreRuntimeOptions _options =
         options ?? new ConfigurationStoreRuntimeOptions();
-    private readonly ResourceWebAppContainerRuntime _runtime = new(containerHostRuntime);
+    private readonly ResourceWebAppContainerRuntime _runtime = new(containerHostRuntime, environmentScope);
 
     public ResourceWebAppRuntimeStatus GetStatus(Resource resource) =>
         _runtime.GetStatus(resource);

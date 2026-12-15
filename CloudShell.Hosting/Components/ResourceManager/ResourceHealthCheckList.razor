@@ -1,0 +1,142 @@
+@inject IStringLocalizer<SharedResource> L
+
+<div class="health-check-list">
+    @foreach (var check in OrderedChecks)
+    {
+        var result = FindResult(check);
+        <article class="health-check" @key="check">
+            <FluentAccordion>
+                <FluentAccordionItem Expanded="@expanded.Contains(check)"
+                                     ExpandedChanged="@(value => SetExpanded(check, value))">
+                    <HeadingTemplate>
+                        <span class="check-summary">
+                            <span class="check-heading">
+                                <strong><HighlightedText Text="@check.Name" Search="@Search" /></strong>
+                                <HealthPill Status="result?.Status" Label="@StatusLabel(result?.Status)" />
+                            </span>
+                            @if (result?.ScopeObservations.Count > 1)
+                            {
+                                <span class="check-counts">@ObservationCounts(result.ScopeObservations)</span>
+                            }
+                            <span class="check-result">@(result?.Detail ?? L["No result yet"].Value)</span>
+                        </span>
+                    </HeadingTemplate>
+                    <ChildContent>
+                    @if (result?.ScopeObservations.Count > 0)
+                    {
+                        var observations = result.ScopeObservations.OrderBy(item => Rank(item.Status))
+                            .ThenBy(DisplayName, StringComparer.OrdinalIgnoreCase)
+                            .ThenBy(item => item.ScopeId, StringComparer.OrdinalIgnoreCase).ToArray();
+                        <ResourceInventory TItem="ResourceHealthScopeObservation" Embedded="true" Items="observations"
+                                           Title="@L["Scope observations"].Value" SearchText="ObservationText"
+                                           FilterValue="@(item => StatusLabel(item.Status))"
+                                           SearchLabel="@L["Search observations"].Value" FilterLabel="@L["Observation status"].Value"
+                                           AllLabel="@L["All statuses"].Value" NoMatchLabel="@L["No matching observations"].Value"
+                                           PreviousLabel="@L["Previous observations"].Value" NextLabel="@L["Next observations"].Value"
+                                           ClearLabel="@L["Clear filters"].Value" Context="page">
+                            <ul class="scope-observations" aria-label="@L["Scope observations"]">
+                                @foreach (var observation in page)
+                                {
+                                    <li>
+                                        <div class="check-heading">
+                                            <strong>@DisplayName(observation)</strong>
+                                            <HealthPill Status="observation.Status" Label="@StatusLabel(observation.Status)" />
+                                        </div>
+                                        <small>@observation.ScopeKind</small>
+                                        @if (DisplayName(observation) != observation.ScopeId)
+                                        {
+                                            <small> · @observation.ScopeId</small>
+                                        }
+                                        <p>@observation.Detail</p>
+                                    </li>
+                                }
+                            </ul>
+                        </ResourceInventory>
+                    }
+                    <ResourceDetails>
+                        <dt>@L["Probe"]</dt><dd>@check.Type · @check.EffectiveSource.Kind</dd>
+                        @if (check.HttpSource is { } http)
+                        {
+                            <dt>@L["Endpoint"]</dt><dd>@(http.EndpointName ?? L["Default endpoint"].Value)</dd>
+                            <dt>@L["Path"]</dt><dd>@(string.IsNullOrWhiteSpace(http.Path) ? "—" : http.Path)</dd>
+                            <dt>@L["Timeout"]</dt><dd>@(http.Timeout is { } timeout ? L["{0}s", timeout.TotalSeconds] : L["Default"])</dd>
+                        }
+                        <dt>@L["Interval"]</dt><dd>@(check.IntervalSeconds is { } seconds ? L["Every {0}s", seconds] : L["Shared interval"])</dd>
+                        @if (result is not null)
+                        {
+                            <dt>@L["Outcome"]</dt><dd>@result.Outcome</dd>
+                            @if (result.Uri is not null)
+                            {
+                                <dt>@L["Resolved URI"]</dt><dd><EndpointLink Address="@result.Uri.ToString()" /></dd>
+                            }
+                            @if (result.CheckedAt is { } checkedAt)
+                            {
+                                <dt>@L["Checked"]</dt><dd>@checkedAt.ToLocalTime().ToString("g")</dd>
+                            }
+                        }
+                    </ResourceDetails>
+                    </ChildContent>
+                </FluentAccordionItem>
+            </FluentAccordion>
+        </article>
+    }
+</div>
+
+@code {
+    [Parameter] public bool ExpandSingleFailure { get; set; }
+    [Parameter] public string? Search { get; set; }
+    [Parameter] public IReadOnlyList<ResourceHealthCheck> Checks { get; set; } = [];
+    [Parameter] public IReadOnlyList<ResourceHealthCheckResult> Results { get; set; } = [];
+
+    private readonly HashSet<ResourceHealthCheck> expanded = [];
+
+    protected override void OnInitialized()
+    {
+        if (!ExpandSingleFailure) return;
+
+        var failures = Checks.Where(check => FindResult(check)?.Status == ResourceHealthStatus.Unhealthy)
+            .Take(2).ToArray();
+        if (failures.Length == 1) expanded.Add(failures[0]);
+    }
+
+    private void SetExpanded(ResourceHealthCheck check, bool value)
+    {
+        if (value) expanded.Add(check);
+        else expanded.Remove(check);
+    }
+
+    private IEnumerable<ResourceHealthCheck> OrderedChecks => Checks
+        .OrderBy(check => Rank(FindResult(check)?.Status))
+        .ThenBy(check => check.Name, StringComparer.OrdinalIgnoreCase);
+
+    private ResourceHealthCheckResult? FindResult(ResourceHealthCheck check) =>
+        Results.FirstOrDefault(result => result.Check == check) ??
+        Results.FirstOrDefault(result => result.Check.Type == check.Type &&
+            string.Equals(result.Check.Name, check.Name, StringComparison.OrdinalIgnoreCase));
+
+    private static string DisplayName(ResourceHealthScopeObservation item) =>
+        string.IsNullOrWhiteSpace(item.DisplayName) ? item.ScopeId : item.DisplayName;
+
+    private static string ObservationText(ResourceHealthScopeObservation item) =>
+        $"{item.DisplayName} {item.ScopeId} {item.ScopeKind} {item.Detail}";
+
+    private string ObservationCounts(IReadOnlyList<ResourceHealthScopeObservation> items) =>
+        string.Join(" · ", items.GroupBy(item => item.Status).OrderBy(group => Rank(group.Key))
+            .Select(group => L["{0} {1}", group.Count(), StatusLabel(group.Key)].Value));
+
+    private static int Rank(ResourceHealthStatus? status) => status switch
+    {
+        ResourceHealthStatus.Unhealthy => 0,
+        ResourceHealthStatus.Unknown => 1,
+        null => 2,
+        _ => 3
+    };
+
+    private string StatusLabel(ResourceHealthStatus? status) => status switch
+    {
+        ResourceHealthStatus.Healthy => L["Healthy"].Value,
+        ResourceHealthStatus.Unhealthy => L["Unhealthy"].Value,
+        ResourceHealthStatus.Unknown => L["Unknown"].Value,
+        _ => L["Not checked"].Value
+    };
+}

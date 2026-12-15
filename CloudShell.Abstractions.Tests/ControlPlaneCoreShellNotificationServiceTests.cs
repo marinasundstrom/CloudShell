@@ -1,4 +1,5 @@
 using CloudShell.Abstractions.ControlPlane;
+using CloudShell.Abstractions.Logs;
 using CloudShell.Abstractions.Notifications;
 using CloudShell.Abstractions.ResourceManager;
 using CloudShell.Hosting.Shell;
@@ -32,6 +33,30 @@ public sealed class ControlPlaneCoreShellNotificationServiceTests
 
         Assert.Equal(CoreShellToastAutoDismissBehavior.AfterTimeToLive, notification.ToastAutoDismiss);
         Assert.Equal(CoreShellToastDefaults.NotificationTimeToLive, notification.ToastTimeToLive);
+    }
+
+    [Theory]
+    [InlineData(ResourceEventTypes.Events.Deployment.ServiceReconciling, "Preparing application:api for startup.")]
+    [InlineData(ResourceEventTypes.Events.Deployment.ReplicaMaterializing, "Starting replicas for application:api.")]
+    [InlineData(ResourceEventTypes.Events.Deployment.RoutingUpdating, "Setting up routing for application:api.")]
+    public async Task StartupProgress_SummarizesStagesAndPreservesDiagnostics(string stage, string expected)
+    {
+        var progress = new CloudShellNotificationInstance(
+            "progress", "user", "Start resource", "Detailed deployment event",
+            ResourceSignalSeverity.Info, CloudShellNotificationStatus.InProgress,
+            DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, ResourceId: "application:api",
+            EventType: stage, TemplateKey: CloudShellNotificationTemplateKeys.ResourceLifecycleOperation);
+        var manager = new TestCloudShellNotificationManager(
+            progress,
+            progress with { Id = "warning", Severity = ResourceSignalSeverity.Warning },
+            progress with { Id = "failure", Status = CloudShellNotificationStatus.Failed },
+            progress with { Id = "other", TemplateKey = null });
+        using var service = new ControlPlaneCoreShellNotificationService([manager], new StaticAuthenticationStateProvider());
+
+        var notifications = await service.GetNotificationsAsync();
+
+        Assert.Equal(expected, Assert.Single(notifications, n => n.Id == "progress").Message);
+        Assert.All(notifications.Where(n => n.Id != "progress"), n => Assert.Equal(progress.Message, n.Message));
     }
 
     private sealed class StaticAuthenticationStateProvider : AuthenticationStateProvider

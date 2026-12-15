@@ -1,5 +1,6 @@
 @page "/telemetry"
 @page "/observability"
+@implements IDisposable
 @inject IResourceManager ResourceManager
 @inject ILogManager LogManager
 @inject ITraceManager TraceManager
@@ -18,19 +19,28 @@
 }
 else
 {
-    <PageHeading Eyebrow="@L["Telemetry"].Value"
+    <div class="telemetry-workspace">
+    <PageHeading Eyebrow="@L["Workspace"].Value"
                  Title="@L["Telemetry workspace"].Value"
-                 Description="@L["Review telemetry coverage, recent service signals, and the shared telemetry views for this CloudShell environment."].Value"
-                 ShowActions="@Authorization.CanReadTraces()">
+                 Description="@L["Review telemetry coverage, recent service signals, and the shared telemetry views for this CloudShell environment."].Value">
         <Actions>
-            <FluentAnchor Appearance="Appearance.Neutral" Href="/telemetry/dependencies">
-                @L["Dependencies"]
-            </FluentAnchor>
-            <FluentAnchor Appearance="Appearance.Accent" Href="/telemetry/service-map">
-                @L["Service map"]
-            </FluentAnchor>
+            <FluentButton OnClick="LoadAsync" Disabled="@(IsLoading || (!HasLoaded && !LoadFailed))" Class="mobile-icon-only"
+                          IconStart="@(new Icons.Regular.Size20.ArrowSync())"
+                          Title="@L["Refresh"]" aria-label="@L["Refresh"]">
+                <span class="mobile-button-label">@L["Refresh"]</span>
+            </FluentButton>
         </Actions>
     </PageHeading>
+
+    @if (LoadFailed)
+    {
+        <ResourceCallout Severity="ResourceSignalSeverity.Warning" Title="@L["Telemetry could not be loaded"].Value">
+            <p>@L["Try again. Any previous results shown below may be out of date."]</p>
+            <FluentButton OnClick="LoadAsync" Disabled="IsLoading">@L["Retry"]</FluentButton>
+        </ResourceCallout>
+    }
+    @if (HasLoaded)
+    {
 
     <SummaryMetricGrid AriaLabel="@L["Telemetry summary"].Value">
         <SummaryMetricCard Title="@L["Telemetry resources"].Value"
@@ -59,9 +69,17 @@ else
                                IconName="metrics" />
         }
     </SummaryMetricGrid>
+    }
+    else if (!LoadFailed)
+    {
+        <ShellPanel aria-busy="true">
+            <ShellPanelHeader Title="@L["Telemetry summary"].Value" />
+            <PanelLoadingIndicator Label="@L["Loading telemetry summary…"].Value" />
+        </ShellPanel>
+    }
 
-    <section class="dashboard-grid">
-        <ShellPanel Wide="true">
+    <section class="telemetry-workspace-grid">
+        <ShellPanel>
             <ShellPanelHeader Title="@L["Workspace views"].Value"
                               Description="@L["Open the shared telemetry surfaces for logs, traces, metrics, and service request relationships."].Value" />
 
@@ -71,7 +89,7 @@ else
                     <ShellActivityLink Href="@view.Href"
                                        Title="@L[view.Title].Value"
                                        Summary="@L[view.Description].Value"
-                                       TrailingText="@view.Summary">
+                                       TrailingText="@(HasLoaded ? view.Summary : null)">
                         <Leading>
                             <ShellNavigationIcon Icon="@view.Icon" />
                         </Leading>
@@ -80,17 +98,21 @@ else
             </ShellActivityList>
         </ShellPanel>
 
-        <ShellPanel>
+        <ShellPanel aria-busy="@((IsLoading || (!HasLoaded && !LoadFailed)).ToString().ToLowerInvariant())">
             <ShellPanelHeader Title="@L["Observed services"].Value"
                               Description="@L["Services with trace spans or metric points in the current telemetry window."].Value" />
 
-            @if (ObservedServices.Count == 0)
+            @if (IsLoading || (!HasLoaded && !LoadFailed))
+            {
+                <PanelLoadingIndicator Label="@(HasLoaded ? L["Refreshing services…"].Value : L["Loading services…"].Value)" />
+            }
+            @if (HasLoaded && ObservedServices.Count == 0)
             {
                 <EmptyState Title="@L["No telemetry observed"].Value"
                             Message="@L["Start resources and send traffic to populate traces and metrics."].Value"
                             Compact="true" />
             }
-            else
+            else if (HasLoaded)
             {
                 <ShellActivityList>
                     @foreach (var service in ObservedServices.Take(8))
@@ -108,6 +130,7 @@ else
             }
         </ShellPanel>
     </section>
+    </div>
 }
 
 @code {
@@ -129,36 +152,64 @@ else
 
     private int RequestEdgeCount { get; set; }
 
-    protected override async Task OnInitializedAsync()
+    private bool IsLoading { get; set; }
+    private bool HasLoaded { get; set; }
+    private bool LoadFailed { get; set; }
+    private bool disposed;
+
+    protected override void OnInitialized() => WorkspaceViews = BuildWorkspaceViews();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!Authorization.CanReadAnyObservability())
-        {
-            return;
-        }
-
-        var resourcesTask = ResourceManager.ListResourcesAsync();
-        var logsTask = Authorization.CanReadLogs()
-            ? LogManager.ListLogSourcesAsync()
-            : Task.FromResult<IReadOnlyList<LogSource>>([]);
-        var spansTask = Authorization.CanReadTraces()
-            ? TraceManager.ListTraceSpansAsync(new TraceQuery(MaxSpans: 1000))
-            : Task.FromResult<IReadOnlyList<TraceSpan>>([]);
-        var metricsTask = Authorization.CanReadMetrics()
-            ? MetricManager.ListMetricPointsAsync(new MetricQuery(MaxPoints: 1000))
-            : Task.FromResult<IReadOnlyList<MetricPoint>>([]);
-
-        await Task.WhenAll(resourcesTask, logsTask, spansTask, metricsTask);
-
-        Resources = ResourceCollectionProjection.DistinctById(resourcesTask.Result);
-        Logs = logsTask.Result;
-        TraceSpans = spansTask.Result;
-        MetricPoints = metricsTask.Result;
-        ResourcesById = ResourceCollectionProjection.ToDictionaryById(Resources);
-        ObservedTelemetryResourceIds = BuildObservedTelemetryResourceIds();
-        RequestEdgeCount = CountRequestEdges(TraceSpans);
-        ObservedServices = BuildObservedServices();
-        WorkspaceViews = BuildWorkspaceViews();
+        if (!firstRender || !Authorization.CanReadAnyObservability()) return;
+        await LoadAsync();
+        if (!disposed) StateHasChanged();
     }
+
+    private async Task LoadAsync()
+    {
+        if (disposed || IsLoading || !Authorization.CanReadAnyObservability()) return;
+        IsLoading = true;
+        LoadFailed = false;
+        try
+        {
+            var resourcesTask = ResourceManager.ListResourcesAsync();
+            var logsTask = Authorization.CanReadLogs()
+                ? LogManager.ListLogSourcesAsync()
+                : Task.FromResult<IReadOnlyList<LogSource>>([]);
+            var spansTask = Authorization.CanReadTraces()
+                ? TraceManager.ListTraceSpansAsync(new TraceQuery(MaxSpans: 1000))
+                : Task.FromResult<IReadOnlyList<TraceSpan>>([]);
+            var metricsTask = Authorization.CanReadMetrics()
+                ? MetricManager.ListMetricPointsAsync(new MetricQuery(MaxPoints: 1000))
+                : Task.FromResult<IReadOnlyList<MetricPoint>>([]);
+
+            await Task.WhenAll(resourcesTask, logsTask, spansTask, metricsTask);
+
+            if (disposed) return;
+
+            Resources = ResourceCollectionProjection.DistinctById(resourcesTask.Result);
+            Logs = logsTask.Result;
+            TraceSpans = spansTask.Result;
+            MetricPoints = metricsTask.Result;
+            ResourcesById = ResourceCollectionProjection.ToDictionaryById(Resources);
+            ObservedTelemetryResourceIds = BuildObservedTelemetryResourceIds();
+            RequestEdgeCount = CountRequestEdges(TraceSpans);
+            ObservedServices = BuildObservedServices();
+            WorkspaceViews = BuildWorkspaceViews();
+            HasLoaded = true;
+        }
+        catch
+        {
+            if (!disposed) LoadFailed = true;
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    public void Dispose() => disposed = true;
 
     private IReadOnlyList<WorkspaceView> BuildWorkspaceViews()
     {
@@ -175,12 +226,6 @@ else
 
         if (Authorization.CanReadTraces())
         {
-            views.Add(new(
-                L["Dependencies"].Value,
-                L["Inspect OpenTelemetry service request relationships as edge data."].Value,
-                "/telemetry/dependencies",
-                "dependencies",
-                L["{0} edge(s)", RequestEdgeCount].Value));
             views.Add(new(
                 L["Service map"].Value,
                 L["Follow live request flow between mapped telemetry services."].Value,

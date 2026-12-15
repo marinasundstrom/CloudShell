@@ -24,21 +24,15 @@
 
     @if (IsPanelOpen)
     {
+        <button class="notifications-backdrop" aria-label="@L["Close notifications"]" @onclick="ClosePanelAsync" tabindex="-1"></button>
         <section id="shell-notifications-panel"
-                 class="shell-notifications-panel"
+                 class="shell-notifications-panel shell-flyout"
                  role="dialog"
                  aria-labelledby="shell-notifications-title"
                  @onkeydown="HandlePanelKeyDownAsync">
-            <div class="shell-notifications-panel-header">
-                <strong id="shell-notifications-title">@L["Notifications"]</strong>
-                <FluentButton Id="shell-notifications-close"
-                              Appearance="Appearance.Stealth"
-                              IconStart="@(new Icons.Regular.Size16.Dismiss())"
-                              OnClick="ClosePanelAsync"
-                              aria-label="@L["Close notifications"]">
-                    @L["Close"]
-                </FluentButton>
-            </div>
+            <ShellFlyoutHeader Title="@L["Notifications"]" TitleId="shell-notifications-title"
+                               CloseId="shell-notifications-close" CloseLabel="@L["Close notifications"]"
+                               OnClose="ClosePanelAsync" />
 
             @if (Items.Count == 0)
             {
@@ -164,6 +158,8 @@
 }
 
 @code {
+    [Parameter] public EventCallback Opening { get; set; }
+
     private const int NotificationCenterItemLimit = 10;
     private const int NotificationToastCandidateLimit = 100;
     private const int NotificationToastLimit = 3;
@@ -200,6 +196,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        Navigation.LocationChanged += OnLocationChanged;
         Notifications.NotificationsChanged += OnNotificationsChanged;
         Toasts.ToastsChanged += OnToastsChanged;
         RefreshTimerCancellation = new CancellationTokenSource();
@@ -227,6 +224,7 @@
         RefreshTimerCancellation?.Cancel();
         RefreshTimer?.Dispose();
         RefreshTimerCancellation?.Dispose();
+        Navigation.LocationChanged -= OnLocationChanged;
         Notifications.NotificationsChanged -= OnNotificationsChanged;
         Toasts.ToastsChanged -= OnToastsChanged;
     }
@@ -262,10 +260,21 @@
 
     private async Task TogglePanelAsync()
     {
+        if (!IsPanelOpen) await Opening.InvokeAsync();
         IsPanelOpen = !IsPanelOpen;
         FocusPanelOnRender = IsPanelOpen;
         ReturnFocusOnRender = !IsPanelOpen;
         await LoadAsync();
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs args) => _ = DismissAsync();
+
+    public Task DismissAsync()
+    {
+        IsPanelOpen = false;
+        FocusPanelOnRender = false;
+        ReturnFocusOnRender = false;
+        return InvokeAsync(StateHasChanged);
     }
 
     private Task ClosePanelAsync()

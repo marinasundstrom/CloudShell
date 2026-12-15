@@ -1,0 +1,19 @@
+.editor-list-tools {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .5rem;
+    min-width: 0;
+}
+
+.editor-list-tools ::deep fluent-search {
+    flex: 1 1 12rem;
+    max-width: 24rem;
+    min-width: 0;
+}
+
+.editor-list-tools span, .editor-list-note {
+    margin: 0;
+    font-size: .82rem;
+    color: var(--cloudshell-text-muted);
+}

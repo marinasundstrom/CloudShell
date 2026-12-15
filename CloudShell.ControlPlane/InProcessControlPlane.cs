@@ -15,6 +15,7 @@ using CloudShell.ControlPlane.ResourceManager.Platform;
 using CloudShell.ControlPlane.ResourceManager.Recovery;
 using CloudShell.ControlPlane.ResourceModel;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using System.Globalization;
 using System.Security.Claims;
@@ -72,7 +73,8 @@ public sealed class InProcessControlPlane(
     ICloudShellNotificationStore? notifications = null,
     IEnumerable<ICloudShellNotificationActionHandler>? notificationActionHandlers = null,
     IEnumerable<IResourceTypeProvider>? resourceTypeProviders = null,
-    ResourceDefinitionSchemaCatalog? resourceDefinitionSchemaCatalog = null) : IControlPlane
+    ResourceDefinitionSchemaCatalog? resourceDefinitionSchemaCatalog = null,
+    IServiceScopeFactory? operationScopes = null) : IControlPlane
 {
     private const string PreferredUsernameClaimType = "preferred_username";
     private const string UnauthenticatedRequestActor = "user";
@@ -194,6 +196,7 @@ public sealed class InProcessControlPlane(
         var resourceType = RequireValue(command.ResourceType, nameof(command.ResourceType));
         var resourceId = RequireValue(command.ResourceId, nameof(command.ResourceId));
         var name = RequireValue(command.Name, nameof(command.Name));
+        var tags = command.Tags is null ? null : ResourceTags.Validate(command.Tags);
         var configuration = RequireConfiguration(command.Configuration);
         var resourceGroupId = NormalizeOptional(command.ResourceGroupId);
         var resourceClass = ResolveCreationResourceClass(resourceId, resourceType, command.ResourceClass);
@@ -229,6 +232,7 @@ public sealed class InProcessControlPlane(
                 request,
                 new ResourceCreationContext(registrations),
                 cancellationToken);
+            if (tags is not null) await registrations.SetTagsAsync(resourceId, tags, cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -602,6 +606,18 @@ public sealed class InProcessControlPlane(
             AffectedResourceIds: [resourceId]));
     }
 
+    public async Task SetResourceTagsAsync(SetResourceTagsCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        EnsureRegisteredResourceExists(command.ResourceId);
+        var group = resourceManager.GetGroupForResource(command.ResourceId);
+        if (!authorization.CanAccessResource(command.ResourceId, group?.Id, CloudShellPermissions.Resources.Manage))
+            throw ControlPlaneAccessDeniedException.ForResource(command.ResourceId, CloudShellPermissions.Resources.Manage);
+        await registrations.SetTagsAsync(command.ResourceId, ResourceTags.Validate(command.Tags), cancellationToken);
+        NotifyResourcesChanged(new ResourceChangeNotification(ResourceChangeKind.ResourceTagsChanged,
+            command.ResourceId, AffectedResourceIds: [command.ResourceId]));
+    }
+
     public async Task SetResourceIdentityAsync(
         SetResourceIdentityCommand command,
         CancellationToken cancellationToken = default)
@@ -674,6 +690,30 @@ public sealed class InProcessControlPlane(
         ExecuteResourceActionCommand command,
         CancellationToken cancellationToken = default)
     {
+        if (operationScopes is null)
+            return await ExecuteResourceActionCoreAsync(command, cancellationToken);
+
+        // Resolve while the caller's authentication context is still available, then
+        // retain the operation's dependencies until dispatch and dependency startup finish.
+        await using var scope = operationScopes.CreateAsyncScope();
+        var executor = scope.ServiceProvider.GetRequiredService<InProcessControlPlane>();
+        void ForwardChange(object? sender, ResourceChangeNotification change) => NotifyResourcesChanged(change);
+        executor.ResourcesChanged += ForwardChange;
+        try
+        {
+            return await executor.ExecuteResourceActionCoreAsync(command, cancellationToken, this);
+        }
+        finally
+        {
+            executor.ResourcesChanged -= ForwardChange;
+        }
+    }
+
+    private async Task<ResourceProcedureResult> ExecuteResourceActionCoreAsync(
+        ExecuteResourceActionCommand command,
+        CancellationToken cancellationToken,
+        InProcessControlPlane? caller = null)
+    {
         var resourceId = RequireValue(command.ResourceId, nameof(command.ResourceId));
         var actionId = RequireValue(command.ActionId, nameof(command.ActionId));
         var resource = resourceManager.GetResource(resourceId)
@@ -685,7 +725,10 @@ public sealed class InProcessControlPlane(
         var group = resourceManager.GetGroupForResource(resource.Id);
         var actionPermission = ResourceActionPermissions.GetRequiredPermission(action);
         var triggeredBy = ResolveTriggeredBy(command.TriggeredBy);
-        if (!CanAccessResource(resource.Id, group?.Id, actionPermission, command.ActingIdentity))
+        // A newly resolved authorization service must never widen the caller's access.
+        // Consult the caller only before the first await, while its scope is still alive.
+        if (caller?.CanAccessResource(resource.Id, group?.Id, actionPermission, command.ActingIdentity) == false ||
+            !CanAccessResource(resource.Id, group?.Id, actionPermission, command.ActingIdentity))
         {
             RecordDeniedResourceAction(resource, action, actionPermission, triggeredBy);
             throw ControlPlaneAccessDeniedException.ForResource(
@@ -1227,7 +1270,8 @@ public sealed class InProcessControlPlane(
             cancellationToken: cancellationToken);
 
         return new ResourceTemplateExportResult(
-            result.Template,
+            result.Template with { Resources = result.Template.Resources.Select(definition => definition with
+            { Tags = resourceManager.GetResource(definition.EffectiveResourceId)?.ResourceTags ?? definition.Tags }).ToArray() },
             result.Diagnostics,
             ResolveExportResourceTypes(result.Template),
             ResolveExportCapabilityAttributeSchemas(result.Template),
@@ -1357,6 +1401,9 @@ public sealed class InProcessControlPlane(
                 IsCommitted: false,
                 localPathDiagnostics);
         }
+
+        foreach (var definition in request.Template.Resources)
+            if (definition.Tags is not null) ResourceTags.Validate(definition.Tags);
 
         var apply = await templates.ApplyTemplateAsync(
             request.Template,
@@ -1755,6 +1802,9 @@ public sealed class InProcessControlPlane(
                     cancellationToken);
                 existingRegistrations.Add(definition.EffectiveResourceId);
             }
+
+            if (definition.Tags is not null)
+                await registrations.SetTagsAsync(definition.EffectiveResourceId, definition.Tags, cancellationToken);
 
             if (identity is not null)
             {
@@ -3941,6 +3991,9 @@ public sealed class InProcessControlPlane(
             filtered = filtered.Where(resource => resource.ResourceClass == query.ResourceClass);
         }
 
+        if (query.State is not null) filtered = filtered.Where(resource => (resource.State ?? ResourceState.Unknown) == query.State);
+        if (!string.IsNullOrWhiteSpace(query.Provider)) filtered = filtered.Where(resource => string.Equals(resource.Provider, query.Provider, StringComparison.OrdinalIgnoreCase));
+        if (!string.IsNullOrWhiteSpace(query.Filter)) filtered = filtered.Where(resource => ResourceSystemLabels.Matches(resource, query.Filter));
         return filtered.ToArray();
     }
 

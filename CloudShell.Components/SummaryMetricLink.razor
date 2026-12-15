@@ -1,0 +1,15 @@
+<article class="metric-summary-card metric-link">
+    <FluentAnchor Appearance="Appearance.Hypertext" Href="@Href" aria-label="@AriaLabel">
+        <div class="metric-reading">
+            <span>@Title</span>
+            <strong>@Value</strong>
+        </div>
+    </FluentAnchor>
+</article>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public object? Value { get; set; }
+    [Parameter, EditorRequired] public string Href { get; set; } = "";
+    [Parameter, EditorRequired] public string AriaLabel { get; set; } = "";
+}

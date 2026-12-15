@@ -6,6 +6,14 @@ namespace CloudShell.Hosting.ResourceManager;
 
 internal static class ResourceManagerShellLinks
 {
+    internal static string TraceDetails(string path, string? resourceId, string traceId, string? spanId) =>
+        QueryHelpers.AddQueryString(path, new Dictionary<string, string?>
+        {
+            ["resourceId"] = string.IsNullOrWhiteSpace(resourceId) ? null : resourceId,
+            ["traceId"] = traceId,
+            ["spanId"] = string.IsNullOrWhiteSpace(spanId) ? null : spanId.Trim()
+        });
+
     public static string ResourceManagerPage(
         ICoreShellRouteService routes,
         CoreShellPageId pageId,
@@ -45,12 +53,14 @@ internal static class ResourceManagerShellLinks
     public static string ResourceDetails(
         ICoreShellRouteService routes,
         string resourceId) =>
-        ResourceDetails(routes, resourceId, ResourcePredefinedViewIds.Overview);
+        ResourceDetailsCore(routes, resourceId, null);
 
     public static string ResourceDetails(
         ICoreShellRouteService routes,
         string resourceId,
-        ResourceViewId viewId)
+        ResourceViewId viewId) => ResourceDetailsCore(routes, resourceId, viewId);
+
+    private static string ResourceDetailsCore(ICoreShellRouteService routes, string resourceId, ResourceViewId? viewId)
     {
         ArgumentNullException.ThrowIfNull(routes);
         ArgumentException.ThrowIfNullOrWhiteSpace(resourceId);
@@ -60,9 +70,9 @@ internal static class ResourceManagerShellLinks
             ["resourceId"] = resourceId
         };
 
-        if (viewId != ResourcePredefinedViewIds.Overview)
+        if (viewId.HasValue)
         {
-            routeParams["view"] = ResourceManagerRoutes.GetResourceViewSegment(viewId);
+            routeParams["view"] = ResourceManagerRoutes.GetResourceViewSegment(viewId.Value);
         }
 
         var href = ResolveHref(
@@ -71,7 +81,7 @@ internal static class ResourceManagerShellLinks
             routeParams);
 
         return href == "#"
-            ? ResourceManagerRoutes.ResourceDetails(resourceId, viewId)
+            ? (viewId.HasValue ? ResourceManagerRoutes.ResourceDetails(resourceId, viewId.Value) : ResourceManagerRoutes.ResourceDetails(resourceId))
             : href;
     }
 

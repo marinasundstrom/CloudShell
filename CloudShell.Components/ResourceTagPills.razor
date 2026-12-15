@@ -1,0 +1,49 @@
+@using Microsoft.Extensions.DependencyInjection
+@inject IServiceProvider Services
+@implements IDisposable
+<div class="tag-pills @(FitPreview ? "tag-pills-fit" : MaxTags > 0 ? null : "tag-pills-full")" aria-label="Resource tags">
+    @foreach (var tag in OrderedTags.Take(MaxTags > 0 ? MaxTags : Tags.Count))
+    {
+        <span @key="tag.Key" class="tag-pill @(Colors?.Resolve(tag.Key, tag.Value) ?? ResourceTagColors.Default(tag.Key, tag.Value))" title="@ResourceTags.Format(tag.Key, tag.Value)">
+            @if (OnEdit.HasDelegate)
+            {
+                <FluentButton Appearance="Appearance.Stealth" Disabled="@Disabled" OnClick="() => OnEdit.InvokeAsync(tag.Key)" aria-label="@($"Edit tag {ResourceTags.Format(tag.Key, tag.Value)}")"><span class="tag-text">@if (tag.Value.Length == 0) { <strong>@tag.Key</strong> } else { <span class="tag-key">@tag.Key:</span> <strong>@tag.Value</strong> }</span></FluentButton>
+            }
+            else
+            {
+                <span class="tag-text">@if (tag.Value.Length == 0) { <strong>@tag.Key</strong> } else { <span class="tag-key">@tag.Key:</span> <strong>@tag.Value</strong> }</span>
+            }
+            @if (OnRemove.HasDelegate)
+            {
+                <FluentButton Appearance="Appearance.Stealth" Disabled="@Disabled" OnClick="() => OnRemove.InvokeAsync(tag.Key)" aria-label="@($"Remove tag {tag.Key}")" IconStart="@(new Microsoft.FluentUI.AspNetCore.Components.Icons.Regular.Size12.Dismiss().WithColor("currentColor"))" />
+            }
+        </span>
+    }
+    @if (MaxTags > 0 && Tags.Count > MaxTags)
+    {
+        <span class="tag-pill tag-more" title="@RemainingTags(MaxTags)">+@(Tags.Count - MaxTags)</span>
+    }
+    @if (FitPreview && Tags.Count > 1)
+    {
+        <span class="tag-pill tag-more tag-more-single" title="@RemainingTags(1)">+@(Tags.Count - 1)</span>
+    }
+</div>
+@code {
+    private ResourceTagColorState? Colors;
+    protected override void OnInitialized() { Colors = Services.GetService<ResourceTagColorState>(); if (Colors is not null) Colors.Changed += Changed; }
+    protected override async Task OnParametersSetAsync() { if (Colors is not null) await Colors.LoadAsync(); }
+    private void Changed() => _ = InvokeAsync(StateHasChanged);
+    public void Dispose() { if (Colors is not null) Colors.Changed -= Changed; }
+    [Parameter] public IReadOnlyDictionary<string, string> Tags { get; set; } = ResourceTags.Empty;
+    [Parameter] public int MaxTags { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback<string> OnEdit { get; set; }
+    [Parameter] public EventCallback<string> OnRemove { get; set; }
+    /// <summary>Fit a read-only preview into a width supplied by the parent, reducing to one pill when narrow.</summary>
+    [Parameter] public bool FitWidth { get; set; }
+    private bool FitPreview => FitWidth && MaxTags > 1 && !OnEdit.HasDelegate && !OnRemove.HasDelegate;
+    private KeyValuePair<string, string>[] OrderedTags = [];
+    protected override void OnParametersSet() => OrderedTags = Tags.OrderBy(tag => tag.Key).ToArray();
+    private string RemainingTags(int shown) =>
+        string.Join(", ", OrderedTags.Skip(shown).Select(tag => ResourceTags.Format(tag.Key, tag.Value)));
+}

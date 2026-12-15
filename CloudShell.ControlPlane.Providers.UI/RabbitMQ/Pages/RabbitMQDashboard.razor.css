@@ -1,0 +1,53 @@
+.rabbitmq-dashboard-chart-shell {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+
+.rabbitmq-dashboard-chart {
+    width: 100%;
+}
+
+.rabbitmq-dashboard-chart ::deep svg {
+    display: block;
+    width: 100%;
+}
+
+.rabbitmq-dashboard-chart ::deep .axis text,
+.rabbitmq-dashboard-chart ::deep .legend-label {
+    fill: var(--cloudshell-text-muted);
+    font-family: var(--body-font);
+    font-size: .72rem;
+}
+
+.rabbitmq-dashboard-chart ::deep .axis line,
+.rabbitmq-dashboard-chart ::deep .axis path {
+    stroke: var(--cloudshell-divider);
+}
+
+.rabbitmq-dashboard-chart ::deep .throughput-publish {
+    stroke: var(--cloudshell-accent);
+    fill: var(--cloudshell-accent);
+}
+
+.rabbitmq-dashboard-chart ::deep .throughput-deliver {
+    stroke: var(--cloudshell-chart-delivery);
+    fill: var(--cloudshell-chart-delivery);
+}
+
+.rabbitmq-dashboard-chart ::deep .throughput-ack {
+    stroke: var(--cloudshell-chart-acknowledged);
+    fill: var(--cloudshell-chart-acknowledged);
+}
+
+.rabbitmq-dashboard-chart ::deep .legend-line {
+    stroke-width: 3;
+}
+
+.rabbitmq-dashboard-chart ::deep .throughput-line {
+    fill: none;
+}
+
+.rabbitmq-dashboard-chart ::deep :is(.legend-line, .throughput-line).throughput-deliver { stroke-dasharray: 6 3; }
+.rabbitmq-dashboard-chart ::deep :is(.legend-line, .throughput-line).throughput-ack { stroke-dasharray: 2 2; }

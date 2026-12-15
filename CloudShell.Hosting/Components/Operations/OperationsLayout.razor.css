@@ -1,0 +1,345 @@
+.operations-workspace { display:flex; flex:1; min-height:0; border:1px solid var(--cloudshell-stroke); border-radius:6px; background:var(--cloudshell-surface); overflow:hidden; --operation-gap:.65rem; }
+.operations-inventory { display:flex; flex-direction:column; gap:.4rem; width:20rem; min-width:15rem; max-width:35%; resize:horizontal; overflow:auto; flex-shrink:0; border-right:1px solid var(--cloudshell-stroke); padding:.6rem; }
+.inventory-heading, .inventory-footer, .operations-heading, .operations-tools { display:flex; align-items:center; justify-content:space-between; gap:.5rem; }
+.inventory-heading { padding:.3rem; } .inventory-heading span { color:var(--cloudshell-text-muted); }
+.inventory-body { display:contents; }
+.inventory-rows { flex:1; overflow:auto; min-height:min(12rem, 40vh); }
+.resource-row { display:flex; align-items:center; gap:.25rem; border-radius:4px; min-height:32px; }
+.resource-row.selected { background:var(--neutral-fill-secondary-rest); border-left:3px solid var(--cloudshell-accent); }
+.resource-row > ::deep fluent-anchor { min-width:0; flex:1; }
+.resource-row > ::deep fluent-anchor::part(control) { justify-content:flex-start; width:100%; padding:3px; }
+.resource-row ::deep .resource-kind-icon { width:16px; height:16px; flex-shrink:0; }
+.resource-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:10rem; font-size:.8rem; }
+.row-state { display:flex; align-items:center; gap:.25rem; font-size:.65rem; padding-right:.25rem; }
+.operations-main { flex:1; min-width:0; display:flex; flex-direction:column; }
+.operations-heading {
+    container-type: inline-size;
+    flex-wrap: wrap;
+    padding: .65rem .8rem;
+}
+.operations-tools { margin-inline-start: auto; justify-content: flex-end; flex-wrap: wrap; }
+h1 { font-size:1.2rem; margin:0; } .scope-label { font-size:.7rem; color:var(--cloudshell-text-muted); }
+.operations-views ::deep .panel-loading-indicator {
+    min-height: 32px;
+    box-sizing: content-box;
+    padding: .25rem .65rem;
+    border-block: 1px solid var(--cloudshell-divider, var(--neutral-stroke-rest));
+}
+.operations-freshness { font-size:.7rem; color:var(--cloudshell-text-muted); padding:.3rem .8rem; display:flex; flex-wrap:wrap; gap:.2rem 1rem; }
+.operations-content { overflow:auto; flex:1; min-height:0; padding:var(--operation-gap); }
+.comfortable { --operation-gap:1.2rem; } .comfortable .resource-row { min-height:44px; } .comfortable .resource-name { font-size:.9rem; }
+.operations-tools ::deep .resource-toggle { display:none; }
+.operations-content ::deep .operations-content-only { display:block; }
+.operations-content ::deep .page-heading { margin-bottom:.6rem; }
+.operations-content ::deep .page-heading h1 { font-size:1.1rem; }
+.compact .operations-content ::deep .panel { padding:.7rem; }
+.compact .operations-content { --cloudshell-section-gap: .6rem; }
+.inventory-backdrop { display:none; }
+@media(max-width:760px) {
+ .operations-workspace { position:relative; }
+ .operations-inventory { display:none; }
+ .inventory-backdrop { display:block; position:absolute; inset:0; z-index:4; border:0; padding:0; background:rgba(0,0,0,.42); }
+ .show-resources .operations-inventory { display:flex; box-sizing:border-box; min-width:0; resize:none; position:absolute; inset:0 auto 0 0; z-index:5; background:var(--cloudshell-surface); max-width:85%; width:22rem; box-shadow:4px 0 16px #0003; }
+ .operations-tools ::deep .resource-toggle { display:inline-flex; }
+ .operations-heading { padding: .5rem .65rem; row-gap: .35rem; }
+}
+
+.inventory-only .operations-main { display:none; }
+.inventory-only .operations-inventory { width:100%; max-width:none; resize:none; border:0; box-sizing:border-box; }
+.inventory-only .resource-row { gap:1rem; border-bottom:1px solid color-mix(in srgb, var(--cloudshell-stroke) 40%, transparent); }
+.inventory-only .resource-name { max-width:none; font-weight:600; }
+.inventory-type { flex:1; font-size:.8rem; }
+.inventory-only .row-state { width:7rem; } .inventory-heading nav { display:flex; gap:.3rem; }
+@media(max-width:760px) { .inventory-only .operations-inventory { display:flex; } .inventory-type { display:none; } }
+
+.resource-row { position:relative; }
+.row-actions { position:absolute; right:0; display:flex; gap:0; opacity:0; pointer-events:none; background:var(--cloudshell-surface); border-radius:4px; }
+.resource-row:is(:hover, :focus-within) .row-actions { position:static; flex-shrink:0; opacity:1; pointer-events:auto; }
+.operation-confirmation { padding:.5rem .8rem; display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; }
+@media(hover:none) {
+    .row-actions { position:static; opacity:1; pointer-events:auto; }
+    .row-actions ::deep fluent-button { min-width:44px; min-height:44px; }
+    /* The menu also contains the primary action. Keep abort directly available during transitions. */
+    .operations-workspace:not(.inventory-only) .resource-row:not(.transitioning) .row-actions ::deep .row-primary-action:not(:only-child) { display:none; }
+}
+
+.resource-icon-slot { display:contents; }
+.resource-label { display:flex; align-items:center; gap:.45rem; min-width:0; }
+.inventory-footer { flex-wrap:wrap; justify-content:flex-start; }
+.operations-inventory { overflow-x:hidden; }
+
+.resource-row { --tree-indent:1.5rem; --tree-gap:.25rem; --tree-icon-size:16px; --tree-anchor-padding:3px; padding-left:calc(var(--resource-depth, 0) * var(--tree-indent)); }
+.resource-branch-spacer { width: 1.35rem; flex-shrink: 0; }
+.resource-row ::deep .resource-branch-toggle { flex: 0 0 1.35rem; min-width: 1.35rem; }
+.resource-row ::deep .resource-branch-toggle::part(control) { padding: 0; min-width: 1.35rem; }
+.resource-child-count { color: var(--cloudshell-text-muted); background: var(--cloudshell-inset-background); border-radius: 1rem; padding: .05rem .35rem; font-size: .7rem; }
+
+.inventory-section-heading { display: flex; align-items: center; gap: .4rem; padding: .65rem .3rem .3rem; font-size: .75rem; font-weight: 600; color: var(--cloudshell-text-muted); }
+.resource-row > ::deep fluent-anchor { overflow: hidden; }
+.resource-row > ::deep fluent-anchor::part(control) { box-sizing: border-box; overflow: hidden; }
+.resource-row > ::deep fluent-anchor::part(content) { min-width:0; width:100%; }
+.resource-label { width: 100%; overflow: hidden; }
+.resource-name { min-width: 0; flex: 1; }
+.resource-name.numbered { display:flex; text-align:start; }
+.resource-name.numbered > :first-child { overflow:hidden; text-overflow:ellipsis; }
+.resource-name.numbered > :last-child { flex:none; white-space:pre; }
+.resource-child-count, .row-state { flex-shrink: 0; }
+
+.resource-row.contains-selection { box-shadow: inset 2px 0 var(--cloudshell-accent); background: var(--cloudshell-accent-subtle); }
+.resource-row.contains-selection .resource-child-count { color: var(--cloudshell-accent-foreground); }
+@media(max-width:760px) {
+    .inventory-heading { flex-wrap: wrap; }
+    .inventory-heading nav {
+        order:1;
+        flex:1 0 100%;
+        flex-wrap:wrap;
+    }
+    .inventory-heading nav ::deep fluent-anchor { flex:1 0 auto; }
+    .inventory-heading nav ::deep fluent-anchor::part(control) { padding-inline:.3rem; }
+    .inventory-only .resource-row { gap: .25rem; }
+}
+
+.operations-identity { max-width:100%; display:flex; align-items:center; gap:.65rem; min-width:0; }
+.operations-identity-text { display:flex; flex-direction:column; gap:.15rem; min-width:0; }
+.operations-identity h1 { margin:0; line-height:1.25; overflow-wrap:anywhere; }
+.resource-type-subtitle { overflow-wrap:anywhere; margin:0; font-size:.875rem; line-height:1.25; color:var(--cloudshell-text-muted); }
+
+/* Inventory rows share their identity and actions between the full list and sidebar. */
+.inventory-filter-bar { display:flex; gap:.4rem; flex-wrap:wrap; }
+.inventory-filter-bar ::deep fluent-search { flex:1; min-width:8rem; }
+.inventory-filter-bar ::deep fluent-select { max-width:100%; }
+.operations-inventory ::deep .inventory-all::part(control) { justify-content:flex-start; gap:.5rem; }
+@media (max-width: 600px) {
+    .inventory-filter-bar ::deep fluent-select { flex: 1 0 100%; min-width: 0; }
+}
+@media (max-width: 600px), (pointer: coarse) {
+    .operations-inventory ::deep .inventory-all,
+    .operations-inventory ::deep .inventory-all::part(control) { min-height: var(--cloudshell-phone-row-height, 44px); }
+}
+.operations-inventory ::deep .inventory-all.active { background:var(--cloudshell-accent-subtle); border-radius:4px; box-shadow:inset 3px 0 var(--cloudshell-accent); }
+.resource-name-block { display:flex; flex-direction:column; min-width:0; flex:1; gap:.2rem; }
+.resource-summary { display:flex; align-items:center; gap:.3rem; min-width:0; font-size:.75rem; font-weight:400; color:var(--cloudshell-text-muted); }
+.summary-state { display:inline-flex; align-items:center; gap:.3rem; }
+.resource-type { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.child-resource::before { content:""; position:absolute; left:calc((var(--resource-depth) - 1) * var(--tree-indent) + 1.35rem + var(--tree-gap) + var(--tree-anchor-padding) + var(--tree-icon-size) / 2); top:0; height:50%; width:calc(var(--tree-indent) - var(--tree-icon-size) / 2 - 3px); border-left:1px dotted var(--cloudshell-stroke); border-bottom:1px dotted var(--cloudshell-stroke); pointer-events:none; }
+.inventory-only .resource-row { --tree-gap:.6rem; --tree-icon-size:24px; --tree-anchor-padding:.4rem; gap:var(--tree-gap); min-height:60px; border-radius:0; padding-block:.25rem; }
+.inventory-only .resource-row > ::deep fluent-anchor { flex:0 1 min(45%, 32rem); }
+.inventory-only .resource-row > ::deep fluent-anchor::part(control) { padding:.4rem; }
+.inventory-only .resource-row ::deep .resource-kind-icon { width:24px; height:24px; }
+.inventory-only .resource-label { gap:.65rem; }
+.inventory-only .resource-name-block { flex:0 1 auto; }
+.inventory-only .resource-name { display:block; font-size:.875rem; }
+.inventory-only .inventory-endpoint { flex:1; min-width:0; font-size:.8rem; color:var(--cloudshell-text-muted); }
+.inventory-only .row-actions { position:static; opacity:1; pointer-events:auto; flex:0 0 4.5rem; justify-content:flex-end; background:transparent; }
+.inventory-only .inventory-rows { margin-top:.25rem; container: inventory / inline-size; }
+
+/* Keep addresses reachable when the list cannot fit a separate endpoint column. */
+@container inventory (max-width: 48rem) {
+    .inventory-only .resource-row {
+        display:grid;
+        grid-template-columns:1.35rem minmax(0, 1fr) auto;
+        --tree-gap:.25rem;
+        --tree-indent:1.25rem;
+        row-gap:0;
+    }
+    .inventory-only .resource-row > ::deep fluent-anchor { grid-area:1 / 2; }
+    .inventory-only .row-actions { grid-area:1 / 3; }
+    .inventory-only .inventory-endpoint {
+        grid-area:2 / 2 / auto / -1;
+        padding-inline-start:calc(var(--tree-anchor-padding) + var(--tree-icon-size) + .65rem);
+    }
+    /* Only the identity track determines the branch height. */
+    .inventory-only .child-resource::before {
+        grid-area:1 / 1 / 2 / 2;
+        left:calc(1.35rem + var(--tree-gap) + var(--tree-anchor-padding) + var(--tree-icon-size) / 2 - var(--tree-indent));
+    }
+    .inventory-only .resource-name,
+    .inventory-only .resource-type { white-space:normal; overflow-wrap:anywhere; text-align:start; line-height:1.3; }
+    .inventory-only .resource-summary { flex-wrap:wrap; gap:.1rem .6rem; }
+    .inventory-only .summary-separator { display:none; }
+    .inventory-only .resource-type { max-width:100%; }
+}
+
+@container inventory (max-width: 26rem) {
+    .inventory-only .inventory-endpoint {
+        grid-column:1 / -1;
+        padding-inline-start:var(--tree-anchor-padding);
+    }
+    .inventory-only .resource-label { gap:.35rem; }
+    .inventory-only .resource-row { --tree-indent:1rem; --tree-icon-size:20px; }
+    .inventory-only .resource-row ::deep .resource-kind-icon { width:var(--tree-icon-size); height:var(--tree-icon-size); }
+}
+.inventory-only .resource-row > ::deep fluent-anchor { height:auto; }
+.inventory-only .resource-row > ::deep fluent-anchor::part(control) { height:auto; min-height:48px; }
+
+.inventory-heading { justify-content:flex-start; }
+.inventory-heading nav, .inventory-heading > ::deep fluent-anchor:last-child { margin-left:auto; }
+
+.resource-row:hover { background:var(--cloudshell-hover); }
+.resource-row.selected { border-left:0; background:var(--cloudshell-selected); box-shadow:inset 3px 0 var(--cloudshell-accent); }
+.resource-row > ::deep fluent-anchor::part(control),
+.resource-row > ::deep fluent-anchor:hover::part(control),
+.resource-row > ::deep fluent-anchor:active::part(control) { background:transparent; }
+.resource-row:hover .row-actions { background:var(--cloudshell-hover); }
+.resource-row.selected .row-actions { background:var(--cloudshell-selected); }
+.operations-inventory ::deep .inventory-all.active::part(control) { background:var(--cloudshell-selected); box-shadow:inset 3px 0 var(--cloudshell-accent); }
+
+.resource-label ::deep .resource-failure-indicator { flex-shrink:0; margin-left:.15rem; }
+
+.inventory-hidden:not(.inventory-only):not(.show-resources) .operations-inventory { display:none; }
+.inventory-hidden .operations-tools ::deep .resource-toggle { display:inline-flex; }
+.inventory-heading > span { margin-right:auto; }
+.resource-name { max-width:none; }
+/* Stealth commands sit on the row surface; only the targeted command highlights. */
+.resource-row ::deep fluent-button:not(:hover):not(:active)::part(control) { background:transparent; }
+.resource-row ::deep fluent-button:hover::part(control) { background:color-mix(in srgb, var(--cloudshell-text) 8%, var(--cloudshell-hover)); }
+
+/* Keep lifecycle progress visible while the pointer remains on the row. */
+.resource-row.transitioning .row-actions { position:static; opacity:1; pointer-events:auto; flex-shrink:0; background:transparent; }
+.resource-row.transitioning .row-state { flex-wrap:wrap; }
+
+.resource-row ::deep .resource-kind-icon { box-sizing:border-box; flex-basis:var(--tree-icon-size); }
+
+.inventory-filter-panel { max-height:36vh;overflow-y:auto;flex:0 0 auto;align-content:start;align-items:end;display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:.5rem;padding:.75rem; background:var(--cloudshell-panel-background);box-shadow:var(--cloudshell-panel-shadow);border-radius:var(--cloudshell-panel-radius);margin:.4rem; }
+.inventory-filter-panel ::deep fluent-select { width:100%; min-width:0; }
+.resource-tags { display:block; font-size:.75rem; color:var(--neutral-foreground-hint); overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+/* Short screens need one scroll area for filters and results. Keep footer
+   commands outside it, and keep the drawer close control within reach. */
+@media (max-height: 48rem), (max-width: 760px) {
+    .inventory-body {
+        display:flex;
+        flex-direction:column;
+        flex:1 1 auto;
+        min-height:8rem;
+        gap:inherit;
+        overflow:auto;
+        overscroll-behavior:contain;
+    }
+    .inventory-body > * { flex:none; }
+    .inventory-body .inventory-rows { flex:1 0 auto; overflow:visible; min-height:0; }
+    .inventory-body .inventory-filter-panel {
+        max-height:none;
+        overflow:visible;
+        grid-template-columns:repeat(auto-fit,minmax(min(100%, 9rem), 1fr));
+        margin:.15rem;
+        padding:.5rem;
+    }
+    .inventory-footer { flex:none; }
+    .show-resources .inventory-body { scroll-padding-block-start:4rem; }
+    .show-resources .inventory-heading {
+        position:sticky;
+        top:0;
+        z-index:1;
+        background:var(--cloudshell-surface);
+    }
+}
+
+.resource-metadata { padding:.5rem var(--operation-gap); max-height:45vh; overflow:auto; flex-shrink:0; }
+.operations-identity-text ::deep .tag-pills { margin-top:.3rem; max-width:32rem; }
+@container (min-width: 30rem) {
+    .operations-identity { flex:1 1 16rem; }
+    .operations-identity-text { flex:1; }
+}
+.inventory-only .resource-name-block:has(> .tag-pills-fit) { flex:1; }
+.resource-name-block ::deep .tag-pills { margin-top:.2rem; }
+.resource-row > ::deep fluent-anchor { height:auto; }
+.resource-row > ::deep fluent-anchor::part(control) { height:auto;min-height:32px; }
+
+.inventory-filter-field { display:flex;flex-direction:column;gap:.2rem;min-width:0; }
+
+/* Keep hidden filter criteria visible and removable in either inventory layout. */
+.inventory-active-filters { display:flex;flex-wrap:wrap;gap:.3rem;flex-shrink:0;min-width:0; }
+.inventory-active-filters ::deep .inventory-filter-chip { max-width:100%;min-width:0;border-radius:1rem;background:var(--cloudshell-accent-subtle);color:var(--cloudshell-accent-foreground); }
+.inventory-active-filters ::deep .inventory-filter-chip::part(control) { width:100%;max-width:100%;min-width:0;box-sizing:border-box;border-radius:1rem; }
+.inventory-active-filters ::deep .inventory-filter-chip::part(content) { min-width:0;overflow:hidden;text-overflow:ellipsis; }
+.inventory-active-filters ::deep .inventory-filter-chip::part(end) { flex-shrink:0; }
+.inventory-filter-chip span { display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%; }
+.inventory-empty { display:flex;flex-direction:column;align-items:center;text-align:center;gap:.4rem;padding:1.2rem .75rem;margin-top:.5rem;border-radius:var(--cloudshell-panel-radius);background:var(--cloudshell-inset-background); }
+.inventory-empty p { margin:0;color:var(--cloudshell-text-muted);font-size:.8rem; }
+
+.operations-provider-pane,
+.operations-content ::deep .operations-content-only { width:100%; max-width:var(--cloudshell-tab-content-width); min-width:0; box-sizing:border-box; }
+
+.tag-count { display: none; }
+.operations-tools ::deep [aria-expanded="true"]::part(control) { background:var(--cloudshell-selected); }
+
+/* Keep the resource name intact and let the command group wrap as a unit. */
+@container (max-width: 54rem) {
+    .operations-tools { gap: .3rem; }
+    .operations-tools .action-label,
+    .operations-identity-text ::deep .tag-pills { display: none; }
+    .tag-count { display: inline; font-variant-numeric: tabular-nums; }
+    .operations-tools ::deep .compact-icon-action { min-width: 2.5rem; min-height: 2.5rem; }
+    .operations-tools ::deep .compact-icon-action::part(control) { width: 100%; min-height: 2.5rem; padding-inline: .35rem; }
+}
+@media (pointer: coarse) {
+    .operations-tools ::deep .compact-icon-action,
+    .operations-tools ::deep .compact-icon-action::part(control) { min-width: 44px; min-height: 44px; }
+}
+
+/* Density changes spacing, not which information is available. */
+.compact {
+    --cloudshell-panel-padding: .75rem;
+    --cloudshell-table-row-padding: .4rem;
+    --cloudshell-detail-row-gap: .4rem;
+    --cloudshell-summary-padding: .5rem .65rem;
+}
+.comfortable {
+    --cloudshell-panel-padding: 1.25rem;
+    --cloudshell-table-row-padding: .85rem;
+    --cloudshell-detail-row-gap: .85rem;
+    --cloudshell-summary-padding: .9rem 1rem;
+}
+.comfortable .resource-row { min-height: 48px; }
+.comfortable .resource-row > ::deep fluent-anchor::part(control) { min-height: 48px; }
+.comfortable.inventory-only .resource-row { min-height: 80px; padding-block: .6rem; }
+@media (pointer: coarse) {
+    .resource-row { min-height: 44px; }
+    .resource-row > ::deep fluent-anchor::part(control) { min-height: 44px; }
+}
+
+.comfortable { --base-height-multiplier: 11; }
+.comfortable ::deep fluent-button,
+.comfortable ::deep fluent-select,
+.comfortable ::deep fluent-text-field { min-height: 44px; }
+.comfortable ::deep fluent-button { min-width: 44px; }
+.comfortable ::deep fluent-button::part(control),
+.comfortable ::deep fluent-select::part(control),
+.comfortable ::deep fluent-text-field::part(control) { min-height: 44px; }
+
+/* On short displays a fixed header plus metadata can consume the whole pane.
+   Scroll them with the content and keep just the view switcher at the top. */
+@media (max-height: 40rem) {
+    .operations-main {
+        overflow:auto;
+        overscroll-behavior:contain;
+        scroll-padding-block-start:4rem;
+    }
+    .operations-main > * { flex:none; }
+    .operations-main .resource-metadata { max-height:none; overflow:visible; }
+    .operations-views {
+        position:sticky;
+        top:0;
+        z-index:2;
+        background:var(--cloudshell-surface);
+    }
+    .operations-main .operations-content {
+        flex:1 0 auto;
+        overflow:visible;
+        min-width:0;
+    }
+}
+
+@media (max-width: 600px) {
+    .operations-workspace {
+        --cloudshell-panel-padding: var(--cloudshell-phone-panel-padding, 8px);
+        border-inline: 0;
+        border-radius: 0;
+    }
+
+    .operations-content,
+    .operations-heading,
+    .operations-freshness {
+        padding-inline: var(--cloudshell-phone-gutter, 8px);
+    }
+}

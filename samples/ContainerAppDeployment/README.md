@@ -39,11 +39,20 @@ it is not the runtime materialization proof for replicas, ingress, or
 orchestrator behavior. Use the `ReplicatedContainerHealth` and
 `SignalRContainerApp` samples for local container-app runtime materialization.
 
-For local runs, use `create-registry.sh` to materialize the registry container
-in Docker before pushing images to it. The declared Docker container resource
-keeps the registry visible in CloudShell and preserves the dependency and
-endpoint relationship, but the current sample does not create the registry
-container from the resource declaration.
+For a local registry managed through Resource Manager, set
+`ContainerAppDeployment__EnableDockerRuntime=true` before starting the host.
+Start **Sample Registry** and check `http://localhost:5023/v2/`. The managed
+registry stores uploaded content in `Data/registry` under the sample directory.
+Restart recreates the container and reuses that data. Use
+`ContainerAppDeployment__RegistryContainerName` to override the Docker name
+and `Samples__DataDirectory` to choose another data directory. Set
+`ContainerAppDeployment__RegistryVolume` to a Docker volume name to store
+registry data in Docker instead.
+
+For a separately managed registry, leave the Docker runtime disabled and use
+`create-registry.sh`. The script uses the same default container name.
+To run both registries at once, choose a separate container name and port
+for the managed runtime.
 
 The app declaration keeps the lifecycle dependency explicit:
 
@@ -80,8 +89,10 @@ Docker registry container named
 so normal sample projection and smoke coverage do not depend on Docker CLI
 availability or latency. The local Docker container runtime is provided by the
 Docker container provider and covered by deterministic command-construction
-tests plus Docker smoke coverage that starts the registry, verifies `/v2/`, and
-stops/removes the container without old provider records. The runtime also
+tests and Docker smoke coverage. The tests use isolated container names
+and same-named temporary Docker volumes so Linux runners can clean up
+registry-owned files. They upload a blob, restart the registry,
+verify the downloaded bytes and check container removal on stop. The runtime also
 contributes control-plane-scoped workload metadata so graceful host shutdown
 removes the registry container through the host-scoped shutdown service. It is
 not the durable Docker provider runtime implementation. Registry status

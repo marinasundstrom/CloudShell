@@ -1,0 +1,25 @@
+@using Icons = Microsoft.FluentUI.AspNetCore.Components.Icons
+
+<div class="page-controls">
+    <FluentButton Appearance="Appearance.Stealth" Title="@PreviousLabel" aria-label="@PreviousLabel"
+                  IconStart="@(new Icons.Regular.Size16.ChevronLeft())"
+                  Disabled="@(Disabled || Start == 0)" OnClick="@(() => OnMove.InvokeAsync(-1))" />
+    <span aria-live="polite" aria-atomic="true">@RangeLabel / @Count</span>
+    <FluentButton Appearance="Appearance.Stealth" Title="@NextLabel" aria-label="@NextLabel"
+                  IconStart="@(new Icons.Regular.Size16.ChevronRight())"
+                  Disabled="@(Disabled || Start + PageSize >= Count)" OnClick="@(() => OnMove.InvokeAsync(1))" />
+</div>
+
+@code {
+    private string RangeLabel => PageSize == 1 || Start + 1 == Count
+        ? (Start + 1).ToString()
+        : $"{Start + 1}–{Math.Min(Start + PageSize, Count)}";
+
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter, EditorRequired] public int Start { get; set; }
+    [Parameter, EditorRequired] public int PageSize { get; set; }
+    [Parameter, EditorRequired] public int Count { get; set; }
+    [Parameter, EditorRequired] public EventCallback<int> OnMove { get; set; }
+    [Parameter] public string PreviousLabel { get; set; } = "Previous page";
+    [Parameter] public string NextLabel { get; set; } = "Next page";
+}

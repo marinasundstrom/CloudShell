@@ -1,0 +1,138 @@
+.usage-workspace {
+    max-width: 96rem;
+    min-width: 0;
+    container-type: inline-size;
+}
+
+.usage-panel-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+}
+
+.usage-workspace ::deep .empty-state {
+    overflow-wrap: anywhere;
+    justify-items: center;
+}
+
+.usage-dashboard-toolbar {
+    flex-wrap: wrap;
+}
+
+.usage-dashboard-actions {
+    flex: 1 1 auto;
+    justify-content: flex-start;
+    min-width: 0;
+}
+
+.usage-filter {
+    min-width: 0;
+    flex: 1 1 13rem;
+    max-width: 22rem;
+}
+
+.usage-filter-select {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+}
+
+@container (max-width: 42rem) {
+    .usage-dashboard-toolbar {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .usage-filter {
+        max-width: none;
+    }
+
+    .usage-refresh-controls {
+        flex-wrap: wrap;
+        white-space: normal;
+    }
+}
+
+.usage-projection {
+    margin-top: .75rem;
+    color: var(--cloudshell-text);
+}
+
+.usage-projection summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.usage-projection p {
+    max-width: 65ch;
+    color: var(--cloudshell-text-muted);
+}
+
+.usage-workspace ::deep .usage-trend-panel {
+    display: grid;
+    align-content: start;
+    gap: .75rem;
+}
+
+.usage-workspace ::deep .usage-trend-panel .panel-header {
+    margin-bottom: 0;
+}
+
+.usage-workspace ::deep .usage-trend-panel .panel-header h2,
+.usage-workspace ::deep .usage-trend-panel .panel-header p {
+    overflow-wrap: anywhere;
+}
+
+.usage-trend-note,
+.usage-trend-unit {
+    color: var(--cloudshell-text-muted);
+    font-size: .8rem;
+}
+
+.usage-workspace ::deep .usage-resource-group-header {
+    margin-bottom: 0;
+}
+
+.usage-workspace ::deep .usage-resource-group-header h2 {
+    overflow-wrap: anywhere;
+}
+
+.usage-workspace ::deep .usage-trends-header {
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .25rem .75rem;
+    margin-bottom: 0;
+}
+
+.usage-resource-groups {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+    align-items: start;
+}
+
+.usage-resource-group + .usage-resource-group {
+    padding-top: 0;
+    border-top: 0;
+}
+
+.usage-resource-group:only-child {
+    grid-column: 1 / -1;
+}
+
+.usage-workspace ::deep .usage-view-header {
+    flex-wrap: wrap;
+    margin-bottom: 0;
+}
+
+.usage-metric-id,
+.usage-attribute {
+    overflow-wrap: anywhere;
+    font-family: var(--font-family-monospace, monospace);
+    font-size: .78rem;
+}
+
+.usage-metric-id {
+    color: var(--cloudshell-text-muted);
+}
+
+.usage-attributes {
+    display: grid;
+    gap: .25rem;
+}

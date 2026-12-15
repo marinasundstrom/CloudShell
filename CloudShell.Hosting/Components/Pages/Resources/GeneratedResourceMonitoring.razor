@@ -1,4 +1,6 @@
 @using System.Globalization
+@using Microsoft.Extensions.Logging
+@inject ILogger<GeneratedResourceMonitoring> Logger
 @implements IDisposable
 @inject IResourceMonitoringManager MonitoringManager
 @inject IStringLocalizer<SharedResource> L
@@ -24,9 +26,16 @@
     private bool IsLoading { get; set; }
     private bool IsDisposed { get; set; }
     private bool AutoRefresh { get; set; } = true;
+    private long LoadVersion;
+    private string? SelectedResourceId;
+    private string? LoadingResourceId;
+    private string? LoadError;
 
-    protected override void OnInitialized()
+    protected override void OnAfterRender(bool firstRender)
     {
+        if (!firstRender) return;
+
+        // Start polling only after the interactive render, never during prerendering.
         RefreshTimer = new System.Threading.Timer(
             _ =>
             {
@@ -40,25 +49,53 @@
             AutoRefreshInterval);
     }
 
-    protected override Task OnParametersSetAsync() => Refresh();
+    protected override Task OnParametersSetAsync()
+    {
+        if (!string.Equals(SelectedResourceId, ResourceId, StringComparison.OrdinalIgnoreCase))
+        {
+            SelectedResourceId = ResourceId;
+            Snapshot = null;
+            LoadError = null;
+        }
+        else if (!AutoRefresh)
+        {
+            return Task.CompletedTask;
+        }
+        return Refresh();
+    }
 
     private async Task Refresh()
     {
-        if (string.IsNullOrWhiteSpace(ResourceId) || IsLoading || IsDisposed)
-        {
+        if (IsDisposed || (IsLoading && string.Equals(LoadingResourceId, ResourceId, StringComparison.OrdinalIgnoreCase)))
             return;
-        }
 
+        var resourceId = ResourceId;
+        var version = ++LoadVersion;
+        LoadingResourceId = resourceId;
         IsLoading = true;
+        LoadError = null;
+        await InvokeAsync(StateHasChanged);
         try
         {
-            Snapshot = await MonitoringManager.GetResourceMonitoringAsync(ResourceId);
+            var snapshot = string.IsNullOrWhiteSpace(resourceId)
+                ? null
+                : await MonitoringManager.GetResourceMonitoringAsync(resourceId);
+            if (!IsDisposed && version == LoadVersion)
+                Snapshot = snapshot;
+        }
+        catch (Exception exception)
+        {
+            if (!IsDisposed && version == LoadVersion)
+            {
+                Logger.LogWarning(exception, "Monitoring read failed for {ResourceId}", resourceId);
+                LoadError = L["Resource monitoring could not be loaded. Try again."].Value;
+            }
         }
         finally
         {
-            IsLoading = false;
-            if (!IsDisposed)
+            if (!IsDisposed && version == LoadVersion)
             {
+                IsLoading = false;
                 await InvokeAsync(StateHasChanged);
             }
         }
@@ -67,6 +104,7 @@
     public void Dispose()
     {
         IsDisposed = true;
+        LoadVersion++;
         RefreshTimer?.Dispose();
     }
 
@@ -76,80 +114,74 @@
     ];
 
     private RenderFragment RenderMonitoring() => @<text>
-        <ResourceActivityHeader Title="@L["Monitoring"].Value"
-                                Subtitle="@GetStatusText()"
-                                ActionsClass="resource-monitoring-actions">
+        <ResourcePanel Title="@L["Monitoring"].Value" Description="@GetStatusText()"
+                       Embedded="true" IsRefreshing="@IsLoading">
             <Actions>
                 <FluentCheckbox @bind-Value="AutoRefresh">
                     @L["Auto-refresh"]
                 </FluentCheckbox>
-                @if (!AutoRefresh)
-                {
-                    <FluentButton Appearance="Appearance.Neutral" IconStart="@(new Icons.Regular.Size20.ArrowSync())"
-                                  Disabled="@IsLoading" OnClick="Refresh">
-                        @(IsLoading ? L["Refreshing"] : L["Refresh"])
-                    </FluentButton>
-                }
+                <FluentButton Appearance="Appearance.Neutral" Class="mobile-icon-only"
+                              Title="@L["Refresh"]" aria-label="@L["Refresh"]"
+                              IconStart="@(new Icons.Regular.Size20.ArrowSync())" Disabled="@IsLoading" OnClick="Refresh">
+                    <span class="mobile-button-label">@L["Refresh"]</span>
+                </FluentButton>
             </Actions>
-        </ResourceActivityHeader>
-
-        @if (Snapshot is null)
-        {
-            <EmptyState Title="@L["Monitoring unavailable"].Value"
-                        Message="@L["No resource monitoring snapshot is available for this resource."].Value"
-                        Compact="true" />
-        }
-        else if (Snapshot.Metrics.Count == 0)
-        {
-            <EmptyState Title="@L["No metrics available"].Value"
-                        Message="@(Snapshot.Message ?? L["The provider did not return any resource metrics for this snapshot."].Value)"
-                        Compact="true" />
-        }
-        else
-        {
-            var quotaVisualization = BuildQuotaVisualization(Snapshot);
-
-            <dl class="detail-list">
-                <dt>@L["Provider"]</dt>
-                <dd>@Snapshot.Provider</dd>
-                <dt>@L["Last updated"]</dt>
-                <dd>@Snapshot.Timestamp.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.CurrentCulture)</dd>
-                @if (!string.IsNullOrWhiteSpace(Snapshot.Status))
+            <ChildContent>
+            <FluentStack Orientation="Orientation.Vertical" HorizontalAlignment="HorizontalAlignment.Stretch" VerticalGap="12">
+                @if (LoadError is not null)
                 {
-                    <dt>@L["Status"]</dt>
-                    <dd>@Snapshot.Status</dd>
+                    <ResourceCallout Severity="ResourceSignalSeverity.Warning" Title="@LoadError" Role="alert">
+                        @if (Snapshot is not null)
+                        {
+                            <p>@L["Showing the last successful results. They may be out of date."]</p>
+                        }
+                        <FluentButton Disabled="@IsLoading" OnClick="Refresh">@L["Retry"]</FluentButton>
+                    </ResourceCallout>
                 }
-            </dl>
-
-            @if (quotaVisualization is not null)
-            {
-                <CloudShellQuotaChart UsedBytes="@quotaVisualization.UsedBytes"
-                                      MaxSizeBytes="@quotaVisualization.MaxSizeBytes"
-                                      UsedLabel="@L["Used"].Value"
-                                      FreeLabel="@L["Unused"].Value"
-                                      MaxSizeLabel="@L["Max size"].Value"
-                                      WithinMaxSizeLabel="@L["Within max size"].Value"
-                                      ExceededMaxSizeLabel="@L["Max size reached"].Value"
-                                      AriaLabel="@L["Volume max-size utilization: {0} used of {1}.", FormatBytes(quotaVisualization.UsedBytes), FormatBytes(quotaVisualization.MaxSizeBytes)].Value" />
-
-                @if (quotaVisualization.IsAtOrAboveMaxSize)
+                @if (Snapshot is null && IsLoading)
                 {
-                    <ProcedureMessage Severity="ResourceSignalSeverity.Warning" Compact="true">
-                        @L["This volume has reached or exceeded its configured max size. Free space, increase the max size, or check the storage provider before restarting workloads that write to this volume."]
-                    </ProcedureMessage>
+                    <PanelLoadingIndicator Label="@L["Loading resource monitoring…"].Value" />
                 }
-            }
-
-            <SummaryMetricGrid AriaLabel="@L["Resource metrics"].Value">
-                @foreach (var metric in Snapshot.Metrics)
+                else if (Snapshot is null && LoadError is null)
                 {
-                    <SummaryMetricCard Title="@(metric.DisplayName ?? metric.Name)"
-                                       Value="@FormatValue(metric)"
-                                       Summary="@(metric.Description ?? metric.Name)"
-                                       Compact="true" />
+                    <EmptyState Title="@L["Monitoring unavailable"].Value"
+                                Message="@L["No resource monitoring snapshot is available for this resource."].Value"
+                                Compact="true" />
                 }
-            </SummaryMetricGrid>
-        }
+                else if (Snapshot is not null && Snapshot.Metrics.Count == 0)
+                {
+                    <EmptyState Title="@L["No metrics available"].Value"
+                                Message="@(Snapshot.Message ?? L["The provider did not return any resource metrics for this snapshot."].Value)"
+                                Compact="true" />
+                }
+                else if (Snapshot is not null)
+                {
+                    var quotaVisualization = BuildQuotaVisualization(Snapshot);
+
+                    @if (quotaVisualization is not null)
+                    {
+                        <CloudShellQuotaChart UsedBytes="@quotaVisualization.UsedBytes"
+                                              MaxSizeBytes="@quotaVisualization.MaxSizeBytes"
+                                              UsedLabel="@L["Used"].Value"
+                                              FreeLabel="@L["Unused"].Value"
+                                              MaxSizeLabel="@L["Max size"].Value"
+                                              WithinMaxSizeLabel="@L["Within max size"].Value"
+                                              ExceededMaxSizeLabel="@L["Max size reached"].Value"
+                                              AriaLabel="@L["Volume max-size utilization: {0} used of {1}.", FormatBytes(quotaVisualization.UsedBytes), FormatBytes(quotaVisualization.MaxSizeBytes)].Value" />
+
+                        @if (quotaVisualization.IsAtOrAboveMaxSize)
+                        {
+                            <ProcedureMessage Severity="ResourceSignalSeverity.Warning" Compact="true">
+                                @L["This volume has reached or exceeded its configured max size. Free space, increase the max size, or check the storage provider before restarting workloads that write to this volume."]
+                            </ProcedureMessage>
+                        }
+                    }
+
+                    <MonitoringMetrics Snapshot="Snapshot" Localize="@(name => L[name].Value)" />
+                }
+            </FluentStack>
+            </ChildContent>
+        </ResourcePanel>
     </text>;
 
     private string GetStatusText()
@@ -164,13 +196,6 @@
             ? L["Updated {0}", updated].Value
             : L["{0} / updated {1}", Snapshot.Status, updated].Value;
     }
-
-    private static string FormatValue(ResourceMetricSample metric) =>
-        string.Equals(metric.Unit, "bytes", StringComparison.OrdinalIgnoreCase)
-            ? FormatBytes(metric.Value)
-            : string.Equals(metric.Unit, "%", StringComparison.Ordinal)
-                ? $"{metric.Value.ToString("0.##", CultureInfo.InvariantCulture)}%"
-                : $"{metric.Value.ToString("0.###", CultureInfo.InvariantCulture)} {metric.Unit}".TrimEnd();
 
     private static VolumeQuotaVisualization? BuildQuotaVisualization(ResourceMonitoringSnapshot snapshot)
     {
@@ -195,18 +220,7 @@
     private static bool IsByteMetric(ResourceMetricSample metric) =>
         string.Equals(metric.Unit, "bytes", StringComparison.OrdinalIgnoreCase);
 
-    private static string FormatBytes(double value)
-    {
-        string[] units = ["B", "KB", "MB", "GB", "TB"];
-        var unitIndex = 0;
-        while (value >= 1024 && unitIndex < units.Length - 1)
-        {
-            value /= 1024;
-            unitIndex++;
-        }
-
-        return $"{value.ToString(unitIndex == 0 ? "0" : "0.##", CultureInfo.InvariantCulture)} {units[unitIndex]}";
-    }
+    private static string FormatBytes(double value) => MonitoringMetrics.FormatValue(value, "bytes");
 
     private sealed record VolumeQuotaVisualization(
         double UsedBytes,

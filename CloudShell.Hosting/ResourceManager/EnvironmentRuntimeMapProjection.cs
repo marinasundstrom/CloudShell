@@ -62,7 +62,7 @@ public static class EnvironmentRuntimeMapProjection
                     IsContainerReplicaResource(resource) ? "replica" : "resource",
                     CreateResourceMapSummary(resource),
                     resource.State?.ToString() ?? Text("No lifecycle status"),
-                    options.GetStateClass(resource.State),
+                    resource.State is null ? string.Empty : options.GetStateClass(resource.State),
                     options.CreateResourceDetailUrl(resource),
                     IsContainerReplicaResource(resource) ? EnvironmentRuntimeArtifactKinds.Replica : EnvironmentRuntimeArtifactKinds.Resource,
                     resource.Id,
@@ -85,7 +85,7 @@ public static class EnvironmentRuntimeMapProjection
                     resource.EffectiveDisplayName,
                     GetOptional(resource.ResourceAttributes.GetValueOrDefault(ResourceAttributeNames.ContainerImage)),
                     resource.State?.ToString() ?? Text("Container application"),
-                    options.GetStateClass(resource.State),
+                    resource.State is null ? string.Empty : options.GetStateClass(resource.State),
                     options.CreateResourceDetailUrl(resource),
                     resource.Id,
                     GetAttribute(resource, ResourceAttributeNames.DeploymentRevision),
@@ -262,7 +262,7 @@ public static class EnvironmentRuntimeMapProjection
                         ownerResource.EffectiveDisplayName,
                         GetOptional(ownerResource.ResourceAttributes.GetValueOrDefault(ResourceAttributeNames.ContainerImage)),
                         ownerResource.State?.ToString() ?? Text("Container application"),
-                        options.GetStateClass(ownerResource.State),
+                        ownerResource.State is null ? string.Empty : options.GetStateClass(ownerResource.State),
                         options.CreateResourceDetailUrl(ownerResource),
                         ownerResource.Id,
                         GetAttribute(ownerResource, ResourceAttributeNames.DeploymentRevision),
@@ -1049,7 +1049,7 @@ public static class EnvironmentRuntimeMapProjection
                     "topology",
                     Text("Implicit host network for local development"),
                     Text("Inferred"),
-                    "state-running",
+                    string.Empty,
                     null,
                     EnvironmentRuntimeArtifactKinds.Resource,
                     ResourceInternetReachabilityProjection.HostNetworkResourceId,
@@ -1452,6 +1452,20 @@ public sealed record EnvironmentRuntimeMap(
     int NetworkTopologyCount)
 {
     public static EnvironmentRuntimeMap Empty { get; } = new([], [], [], 0, 0, 0, 0);
+
+    public EnvironmentRuntimeMapNode[] FindNodes(string query)
+    {
+        var term = query.Trim();
+        return term.Length == 0 ? [] : Nodes
+            .Where(node => node.Label.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                node.Type.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                node.ResourceId?.Contains(term, StringComparison.OrdinalIgnoreCase) == true ||
+                node.ServiceId?.Contains(term, StringComparison.OrdinalIgnoreCase) == true ||
+                node.ReplicaGroupId?.Contains(term, StringComparison.OrdinalIgnoreCase) == true)
+            .OrderByDescending(node => node.Label.Equals(term, StringComparison.OrdinalIgnoreCase))
+            .ThenBy(node => node.Label, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
 }
 
 public sealed record EnvironmentRuntimeMapNode(
@@ -1471,7 +1485,7 @@ public sealed record EnvironmentRuntimeMapNode(
     string? ReplicaGroupId,
     string? RuntimeRevisionId,
     string? InternetReachability = null,
-    string? EndpointText = null);
+    string? EndpointText = null) : IGraphNode;
 
 public sealed record EnvironmentRuntimeMapGroup(
     string Id,

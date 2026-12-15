@@ -1,8 +1,32 @@
+@using CloudShell.Hosting.Components.Layout
+@implements IDisposable
 @using System.Globalization
 @inject IResourceDeploymentManager DeploymentManager
 @inject IResourceManager ResourceManager
 
-@if (Resource is null)
+@if ((!HasSnapshot && IsLoading) || Error is not null)
+{
+    <ResourcePanel Title="Revisions">
+        <Actions>
+            <FluentButton IconStart="@(new Icons.Regular.Size20.ArrowSync())" Disabled="@IsLoading" OnClick="LoadAsync">Retry</FluentButton>
+        </Actions>
+        <ChildContent>
+            @if (IsLoading)
+            {
+                <PanelLoadingIndicator Label="Loading revisions…" />
+            }
+            else
+            {
+                <p role="alert">@Error @(HasSnapshot ? "Showing the last available revision information." : null)</p>
+            }
+        </ChildContent>
+    </ResourcePanel>
+}
+
+@if (!HasSnapshot && (IsLoading || Error is not null))
+{
+}
+else if (Resource is null)
 {
     <EmptyState Title="Container app revisions are unavailable"
                 Message="The resource may have been removed or is no longer visible." />
@@ -14,117 +38,145 @@ else if (Revisions.Count == 0 && MaterializedReplicas.Count == 0)
 }
 else
 {
-    <section class="blade-section">
-        <div class="blade-section-header">
-            <div>
-                <h3>Current revision</h3>
-                <p>The active app state produced by the latest successful deployment.</p>
-            </div>
+    <ResourcePanel Title="Current revision" IsRefreshing="@IsLoading">
+        <Actions>
             <span class="@GetCurrentRevisionStatusCssClass()">
                 @GetCurrentRevisionStatus()
             </span>
-        </div>
-
-        @if (CurrentRevision is null && MaterializedReplicas.Count == 0)
-        {
-            <ProcedureMessage Message="No active revision is currently recorded for this app."
-                              Compact="true" />
-        }
-        else
-        {
-            <div class="container-app-deployment-summary">
-                <div class="container-app-deployment-primary">
-                    <small>Image</small>
-                    <strong>@GetCurrentRevisionImage()</strong>
-                    <span>@FormatCurrentRevisionCreated()</span>
-                </div>
-                <dl class="container-app-deployment-metrics">
-                    <div>
-                        <dt>Requested replicas</dt>
-                        <dd>@GetCurrentRequestedReplicas().ToString(CultureInfo.InvariantCulture)</dd>
-                    </div>
-                    <div>
-                        <dt>Change</dt>
-                        <dd>@FormatCurrentChangeKind()</dd>
-                    </div>
-                    <div>
-                        <dt>Revision</dt>
-                        <dd>@FormatCurrentRevisionNumber()</dd>
-                    </div>
-                    <div>
-                        <dt>Provisioned by</dt>
-                        <dd>@FormatCurrentProvisionedBy()</dd>
-                    </div>
-                </dl>
-            </div>
-        }
-    </section>
-
-    <section class="blade-section">
-        <div class="blade-section-header">
-            <div>
-                <h3>Revision history</h3>
-                <p>Current and previous app states.</p>
-            </div>
-        </div>
-        <div class="generated-list">
-            @if (Revisions.Count == 0)
+        </Actions>
+        <ChildContent>
+            @if (CurrentRevision is null && MaterializedReplicas.Count == 0)
             {
-                <div class="generated-diagnostic success">
-                    <FluentIcon Value="@GetSeverityIcon(ResourceSignalSeverity.Success)" />
-                    <div class="generated-diagnostic-content">
-                        <strong>@FormatCurrentRevisionNumber()</strong>
-                        <span>@FormatInferredRevisionHeadline()</span>
-                        <small>@FormatInferredRevisionMetadata()</small>
-                    </div>
-                </div>
+                <ProcedureMessage Message="No active revision is currently recorded for this app."
+                                  Compact="true" />
             }
             else
             {
-                @foreach (var revision in Revisions)
-                {
-                    <div class="@GetRevisionCssClass(revision)">
-                        <FluentIcon Value="@GetSeverityIcon(GetRevisionSeverity(revision))" />
-                        <div class="generated-diagnostic-content">
-                            <strong>@FormatRevisionNumber(revision)</strong>
-                            <span>@FormatRevisionHeadline(revision)</span>
-                            <small>@FormatRevisionMetadata(revision)</small>
-                        </div>
-                    </div>
-                }
+                <ResourceDetails>
+                    <dt>Revision</dt>
+                    <dd>@FormatCurrentRevisionNumber()</dd>
+                    <dt>Image</dt>
+                    <dd>@GetCurrentRevisionImage()</dd>
+                    <dt>Requested replicas</dt>
+                    <dd>@GetCurrentRequestedReplicas().ToString(CultureInfo.InvariantCulture)</dd>
+                    @if (CurrentRevision is { } current)
+                    {
+                        <dt>Created</dt>
+                        <dd>@GetRevisionTimestamp(current).ToLocalTime().ToString("g", CultureInfo.CurrentCulture)</dd>
+                        <dt>Provisioned by</dt>
+                        <dd>@FormatProvisionedBy(current)</dd>
+                    }
+                    else
+                    {
+                        <dt>Observed state</dt>
+                        <dd>Observed @MaterializedReplicas.Count replica@(Pluralize(MaterializedReplicas.Count)); @MaterializedReplicas.Count(replica => replica.State == ResourceState.Running) running.</dd>
+                    }
+                </ResourceDetails>
             }
-        </div>
-    </section>
+        </ChildContent>
+    </ResourcePanel>
+
+    <ResourcePanel Title="Revision history">
+        @if (Revisions.Count == 0)
+        {
+            <ProcedureMessage Message="No deployment record. The current details come from observed replicas." Compact="true" />
+        }
+        else
+        {
+            <ResourceHistory @key="ResourceId" TItem="ResourceDeploymentRecord" Items="Revisions" Context="revision"
+                             ItemKey="@(item => item.DeploymentId)" Severity="GetRevisionSeverity"
+                             PreviousLabel="Previous revisions" NextLabel="Next revisions">
+                <strong>@FormatRevisionNumber(revision)</strong>
+                <span>@GetRevisionStatus(revision) revision · @GetRevisionTimestamp(revision).ToLocalTime().ToString("g", CultureInfo.CurrentCulture)</span>
+                <small>@GetRequestedReplicas(revision) replica@(Pluralize(GetRequestedReplicas(revision))) · @FormatProvisionedBy(revision)</small>
+                <ResourceDetailsDisclosure Title="Revision details">
+                    @if (GetRevisionImage(revision) is { Length: > 0 } image)
+                    {
+                        <dt>Image</dt>
+                        <dd>@image</dd>
+                    }
+                    <dt>Change</dt>
+                    <dd>@FormatChangeKind(revision)</dd>
+                    @if (!string.IsNullOrWhiteSpace(revision.RuntimeRevisionId))
+                    {
+                        <dt>Runtime revision</dt>
+                        <dd>@revision.RuntimeRevisionId</dd>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(revision.EnvironmentRevisionId))
+                    {
+                        <dt>Environment revision</dt>
+                        <dd>@revision.EnvironmentRevisionId</dd>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(revision.BasedOnEnvironmentRevisionId))
+                    {
+                        <dt>Based on</dt>
+                        <dd>@revision.BasedOnEnvironmentRevisionId</dd>
+                    }
+                    <dt>Deployment</dt>
+                    <dd>@revision.DeploymentId</dd>
+                </ResourceDetailsDisclosure>
+            </ResourceHistory>
+        }
+    </ResourcePanel>
 }
 
 @code {
     [Parameter]
     public string? ResourceId { get; set; }
 
+    private bool IsLoading;
+    private bool HasSnapshot;
+    private bool IsDisposed;
+    private string? Error;
+    private string? DisplayedResourceId;
+    private int LoadVersion;
     private Resource? Resource { get; set; }
     private IReadOnlyList<ResourceDeploymentRecord> Revisions { get; set; } = [];
     private IReadOnlyList<Resource> MaterializedReplicas { get; set; } = [];
 
     private ResourceDeploymentRecord? CurrentRevision =>
-        Revisions.FirstOrDefault(revision =>
-            revision.EnvironmentRevisionStatus == ResourceOrchestratorRevisionStatus.Active ||
-            revision.Status == ResourceOrchestratorDeploymentStatus.Active) ??
-        Revisions.FirstOrDefault(revision =>
-            string.Equals(revision.RuntimeRevisionId, GetCurrentDeploymentRevision(), StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(revision.EnvironmentRevisionId, GetCurrentDeploymentRevision(), StringComparison.OrdinalIgnoreCase));
+        ContainerDeploymentSelection.Active(Revisions);
 
-    protected override async Task OnParametersSetAsync()
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
     {
-        Resource = string.IsNullOrWhiteSpace(ResourceId)
-            ? null
-            : await ResourceManager.GetResourceAsync(ResourceId);
-        Revisions = string.IsNullOrWhiteSpace(ResourceId)
-            ? []
-            : await LoadRevisionsAsync(ResourceId);
-        MaterializedReplicas = Resource is null
-            ? []
-            : await LoadMaterializedReplicasAsync(Resource.Id);
+        var resourceId = ResourceId;
+        if (IsDisposed || (IsLoading && DisplayedResourceId == resourceId)) return;
+        var version = ++LoadVersion;
+        if (DisplayedResourceId != resourceId)
+        {
+            Resource = null;
+            Revisions = [];
+            MaterializedReplicas = [];
+            HasSnapshot = false;
+            DisplayedResourceId = resourceId;
+        }
+        IsLoading = true;
+        Error = null;
+        try
+        {
+            var resource = string.IsNullOrWhiteSpace(resourceId) ? null : await ResourceManager.GetResourceAsync(resourceId);
+            var revisions = resource is null ? [] : await LoadRevisionsAsync(resource.Id);
+            var replicas = resource is null ? [] : await LoadMaterializedReplicasAsync(resource.Id);
+            if (IsDisposed || version != LoadVersion) return;
+            Resource = resource;
+            Revisions = revisions;
+            MaterializedReplicas = replicas;
+            HasSnapshot = true;
+        }
+        catch (Exception)
+        {
+            if (!IsDisposed && version == LoadVersion)
+                Error = "Unable to load revisions. Try again.";
+        }
+        finally
+        {
+            if (!IsDisposed && version == LoadVersion) IsLoading = false;
+        }
     }
+
+    public void Dispose() => IsDisposed = true;
 
     private async Task<IReadOnlyList<ResourceDeploymentRecord>> LoadRevisionsAsync(string resourceId)
     {
@@ -146,12 +198,12 @@ else
     private string GetCurrentRevisionStatus() =>
         CurrentRevision is not null
             ? GetRevisionStatus(CurrentRevision)
-            : "Active";
+            : MaterializedReplicas.Count > 0 ? "Observed replicas" : "No active revision";
 
     private string GetCurrentRevisionStatusCssClass() =>
         CurrentRevision is not null
             ? GetRevisionStatusCssClass(CurrentRevision)
-            : "container-app-status-pill success";
+            : "container-app-status-pill";
 
     private string GetCurrentRevisionImage()
     {
@@ -161,50 +213,17 @@ else
             : Resource?.ResourceAttributes.GetValueOrDefault(ResourceAttributeNames.ContainerImage) ?? string.Empty;
     }
 
-    private string FormatCurrentRevisionCreated() =>
-        CurrentRevision is not null
-            ? FormatRevisionCreated(CurrentRevision)
-            : string.Create(
-                CultureInfo.CurrentCulture,
-                $"Observed {MaterializedReplicas.Count.ToString(CultureInfo.InvariantCulture)} running replica{Pluralize(MaterializedReplicas.Count)}.");
-
     private int GetCurrentRequestedReplicas() =>
         CurrentRevision is not null
             ? GetRequestedReplicas(CurrentRevision)
             : GetReplicaCount(Resource);
-
-    private string FormatCurrentChangeKind() =>
-        CurrentRevision is not null
-            ? FormatChangeKind(CurrentRevision)
-            : "Running state";
 
     private string FormatCurrentRevisionNumber() =>
         CurrentRevision is not null
             ? FormatRevisionNumber(CurrentRevision)
             : GetCurrentDeploymentRevision() is { Length: > 0 } revision
                 ? revision
-                : Resource?.Version ?? "Revision";
-
-    private string FormatCurrentProvisionedBy() =>
-        CurrentRevision is not null
-            ? FormatProvisionedBy(CurrentRevision)
-            : "Running state";
-
-    private string FormatInferredRevisionHeadline() =>
-        string.Create(
-            CultureInfo.CurrentCulture,
-            $"Active revision inferred from {MaterializedReplicas.Count.ToString(CultureInfo.InvariantCulture)} running replica{Pluralize(MaterializedReplicas.Count)}.");
-
-    private string FormatInferredRevisionMetadata()
-    {
-        var parts = new List<string>
-        {
-            $"Requested replicas: {GetCurrentRequestedReplicas().ToString(CultureInfo.InvariantCulture)}",
-            $"Change: {FormatCurrentChangeKind()}",
-            $"Revision id: {FormatCurrentRevisionNumber()}"
-        };
-        return string.Join(" | ", parts);
-    }
+                : "Not recorded";
 
     private static string GetDeploymentRevision(Resource? resource) =>
         resource?.ResourceAttributes.GetValueOrDefault(ResourceAttributeNames.DeploymentRevision) ??
@@ -221,53 +240,12 @@ else
             .Select(replica => replica.ResourceAttributes.GetValueOrDefault(attributeName))
             .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
 
-    private static string FormatRevisionHeadline(ResourceDeploymentRecord revision) =>
-        string.Create(
-            CultureInfo.CurrentCulture,
-            $"{GetRevisionStatus(revision)} revision from {GetRevisionTimestamp(revision).ToLocalTime():g}");
-
-    private static string FormatRevisionMetadata(ResourceDeploymentRecord revision)
-    {
-        var parts = new List<string>
-        {
-            $"Requested replicas: {GetRequestedReplicas(revision).ToString(CultureInfo.InvariantCulture)}",
-            $"Change: {FormatChangeKind(revision)}",
-            $"Revision id: {revision.RuntimeRevisionId}"
-        };
-        if (revision.EnvironmentRevisionNumber is > 0)
-        {
-            parts.Add($"Revision number: {revision.EnvironmentRevisionNumber.Value.ToString(CultureInfo.InvariantCulture)}");
-        }
-        if (!string.IsNullOrWhiteSpace(revision.BasedOnEnvironmentRevisionId))
-        {
-            parts.Add($"Based on: {revision.BasedOnEnvironmentRevisionId}");
-        }
-        if (!string.IsNullOrWhiteSpace(revision.ProvisionedBy))
-        {
-            parts.Add($"Provisioned by: {revision.ProvisionedBy}");
-        }
-        if (!string.IsNullOrWhiteSpace(revision.DeploymentId))
-        {
-            parts.Add($"Deployment: {revision.DeploymentId}");
-        }
-
-        return string.Join(" | ", parts);
-    }
-
-    private static string FormatRevisionCreated(ResourceDeploymentRecord revision)
-    {
-        var actor = string.IsNullOrWhiteSpace(revision.ProvisionedBy)
-            ? "system"
-            : revision.ProvisionedBy;
-        return string.Create(
-            CultureInfo.CurrentCulture,
-            $"Created {GetRevisionTimestamp(revision).ToLocalTime():g}. Provisioned by {actor}.");
-    }
-
     private static string FormatRevisionNumber(ResourceDeploymentRecord revision) =>
         revision.EnvironmentRevisionNumber is > 0
             ? string.Create(CultureInfo.InvariantCulture, $"Revision {revision.EnvironmentRevisionNumber.Value}")
-            : revision.EnvironmentRevisionId ?? revision.RuntimeRevisionId;
+            : !string.IsNullOrWhiteSpace(revision.EnvironmentRevisionId) ? revision.EnvironmentRevisionId
+            : !string.IsNullOrWhiteSpace(revision.RuntimeRevisionId) ? revision.RuntimeRevisionId
+            : "Unnumbered revision";
 
     private static string FormatProvisionedBy(ResourceDeploymentRecord revision) =>
         string.IsNullOrWhiteSpace(revision.ProvisionedBy)
@@ -298,15 +276,6 @@ else
             null when revision?.Status == ResourceOrchestratorDeploymentStatus.Deleted => "Removed",
             null => "Unavailable",
             _ => "Unknown"
-        };
-
-    private static string GetRevisionCssClass(ResourceDeploymentRecord revision) =>
-        GetRevisionSeverity(revision) switch
-        {
-            ResourceSignalSeverity.Success => "generated-diagnostic success",
-            ResourceSignalSeverity.Error => "generated-diagnostic error",
-            ResourceSignalSeverity.Warning => "generated-diagnostic warning",
-            _ => "generated-diagnostic info"
         };
 
     private static string GetRevisionStatusCssClass(ResourceDeploymentRecord? revision) =>
@@ -399,14 +368,4 @@ else
 
     private static string Pluralize(int count) =>
         count == 1 ? string.Empty : "s";
-
-    private static Icon GetSeverityIcon(ResourceSignalSeverity severity) =>
-        severity switch
-        {
-            ResourceSignalSeverity.Success => new Icons.Regular.Size20.CheckmarkCircle(),
-            ResourceSignalSeverity.Error => new Icons.Regular.Size20.ErrorCircle(),
-            ResourceSignalSeverity.Warning => new Icons.Regular.Size20.Warning(),
-            _ => new Icons.Regular.Size20.Info()
-        };
-
 }

@@ -1,0 +1,789 @@
+@inherits LayoutComponentBase
+@layout CloudShell.Hosting.Components.Layout.MainLayout
+@implements IAsyncDisposable
+@using CoreShell.Blazor
+@inject IOptions<ResourceManagerUiOptions> UiOptions
+@inject IResourceHealthManager HealthManager
+@inject IResourceEventManager ResourceEvents
+@inject IResourceManager ResourceManager
+@inject IResourceOrchestrationSettings OrchestrationSettings
+@inject ResourceManagerDisplaySettings DisplaySettings
+@inject ResourceDensityPreferences Density
+@inject ICloudShellAuthorizationService Authorization
+@inject ICloudShellUserSettingsProvider Settings
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@inject ShellCatalog Catalog
+@inject ICoreShellBlazorSectionOutletProjectionService Outlets
+@inject IStringLocalizer<SharedResource> L
+@inject Microsoft.Extensions.Logging.ILogger<OperationsLayout> Logger
+
+@{
+    var candidates = FilteredResources;
+    var matches = OperationsInventoryTree.Matches(candidates, Filter, Display.GetResourceLabel);
+    var matchCount = matches?.Count ?? candidates.Count;
+}
+<FluentMenuProvider />
+<CascadingValue Value="Context">
+<div class="operations-workspace @(Comfortable ? "comfortable" : "compact") @(ShowResources ? "show-resources" : null) @(InventoryOnly ? "inventory-only" : null) @(InventoryHidden ? "inventory-hidden" : null)">
+    @if (ShowResources)
+    {
+        <button type="button" class="inventory-backdrop" tabindex="-1" aria-hidden="true"
+                @onclick="HideInventory"></button>
+    }
+    <aside id="resource-inventory" class="operations-inventory" aria-label="@L["Resources"]">
+        <div class="inventory-body">
+        <div class="inventory-heading"><h1>@L["Resources"]</h1><span class="inventory-count" role="status">@(ActiveFilterCount > 0 ? L["{0} of {1}", matchCount, Resources.Count].Value : Resources.Count.ToString())</span>
+        @if (InventoryOnly)
+        {
+            <nav aria-label="@L["System operations"]">
+                <FluentAnchor Href="@OperationsNavigation.Dashboard(null)" IconStart="@ResourceViewIcons.FromName("dashboard")">@L["Dashboard"]</FluentAnchor>
+                <FluentAnchor Href="@OperationsNavigation.Pane(null, "logs")" IconStart="@ResourceViewIcons.FromName("logs")">@L["Logs"]</FluentAnchor>
+                <FluentAnchor Href="@OperationsNavigation.Pane(null, "traces")" IconStart="@ResourceViewIcons.FromName("traces")">@L["Traces"]</FluentAnchor>
+            </nav>
+        }
+        @if (InventoryOnly)
+        {
+            <FluentAnchor Href="@InventoryReturnHref" Appearance="Appearance.Stealth"
+                          IconStart="@(new Icons.Regular.Size20.PanelLeftContract().WithColor("currentColor"))"
+                          Title="@L["Return to resource view"]" aria-label="@L["Return to resource view"]" />
+        }
+        else
+        {
+            <FluentAnchor Href="/resources" Appearance="Appearance.Stealth"
+                          IconStart="@(new Icons.Regular.Size20.ArrowExpand().WithColor("currentColor"))"
+                          Title="@L["Widen resource list"]" aria-label="@L["Widen resource list"]" />
+            <FluentButton Id="inventory-close" Appearance="Appearance.Stealth" IconStart="@(new Icons.Regular.Size20.PanelLeftContract().WithColor("currentColor"))"
+                          Title="@L["Hide resources"]" aria-label="@L["Hide resources"]"
+                          OnClick="HideInventory" />
+        }
+        </div>
+        @if (UiOptions.Value.ReadOnly)
+        {
+            <p role="status">@L["Resource Manager is in read-only mode. Resource creation, lifecycle actions, updates, and deletes are disabled in this UI."]</p>
+        }
+        <div class="inventory-filter-bar">
+        <FluentSearch @bind-Value="Filter" Immediate="true" Placeholder="@(InventoryOnly ? L["Name or tag"] : L["Filter resources"])" Title="Search names, tags such as production or team: payments, or system:key=value" aria-label="@L["Filter resources"]" />
+        <FluentButton Appearance="Appearance.Stealth" OnClick="() => FiltersOpen = !FiltersOpen" aria-expanded="@FiltersOpen" aria-controls="resource-inventory-filters" Title="Filters" aria-label="@($"Filters ({ActiveFilterCount} active)")" IconStart="@(new Icons.Regular.Size20.Filter().WithColor("currentColor"))">@(ActiveFilterCount == 0 ? "" : ActiveFilterCount.ToString())</FluentButton>
+        <FluentSelect TOption="string" @bind-Value="Grouping" aria-label="@L["Resource list grouping"]" Title="@L["Resource list grouping"]">
+            <FluentOption TOption="string" Value="hierarchy">@L["Resource hierarchy"]</FluentOption>
+            <FluentOption TOption="string" Value="types">@L["Resource types"]</FluentOption>
+            <FluentOption TOption="string" Value="groups">@L["Resource groups"]</FluentOption>
+        </FluentSelect>
+        </div>
+        @if (FiltersOpen)
+        {
+            <div id="resource-inventory-filters" class="inventory-filter-panel" role="region" aria-label="Resource filters">
+                <div class="inventory-filter-field">
+                <FluentSelect TOption="string" Label="@L["State"]" @bind-Value="StateFilter" @bind-Value:after="RemoveDashboardFilterQuery">
+                    <FluentOption Value="">@L["All states"]</FluentOption>
+                    <FluentOption Value="@OperationsNavigation.NoLifecycle">@L["No lifecycle"]</FluentOption>
+                    @foreach (var state in Enum.GetNames<ResourceState>()) { <FluentOption Value="@state">@L[state]</FluentOption> }
+                </FluentSelect>
+                </div>
+                <div class="inventory-filter-field">
+                <FluentSelect TOption="string" Label="Resource type" @bind-Value="TypeFilter">
+                    <FluentOption Value="">All types</FluentOption>
+                    @foreach (var type in Resources.DistinctBy(r => r.EffectiveTypeId, StringComparer.OrdinalIgnoreCase)
+                        .OrderBy(ResourceTypeLabel, StringComparer.CurrentCultureIgnoreCase))
+                    {
+                        <FluentOption Value="@type.EffectiveTypeId">@ResourceTypeLabel(type)</FluentOption>
+                    }
+                </FluentSelect>
+                </div>
+                <div class="inventory-filter-field">
+                <FluentSelect TOption="string" Label="Provider" @bind-Value="ProviderFilter">
+                    <FluentOption Value="">All providers</FluentOption>
+                    @foreach (var provider in Resources.Select(r => r.Provider).Distinct().Order()) { <FluentOption Value="@provider">@provider</FluentOption> }
+                </FluentSelect>
+                </div>
+                <div class="inventory-filter-field">
+                <FluentSelect TOption="string" Label="Resource group" @bind-Value="GroupFilter">
+                    <FluentOption Value="">All groups</FluentOption>
+                    <FluentOption Value="__ungrouped">Ungrouped</FluentOption>
+                    @foreach (var group in Groups.Values.DistinctBy(g => g.Id).OrderBy(g => g.Name)) { <FluentOption Value="@group.Id">@group.Name</FluentOption> }
+                </FluentSelect>
+                </div>
+                <FluentButton OnClick="ClearFilters" Disabled="@(ActiveFilterCount == 0)">@L["Clear filters"]</FluentButton>
+            </div>
+        }
+        @if (ActiveFilterCount > 0)
+        {
+            <div class="inventory-active-filters" role="group" aria-label="@L["Active resource filters"]">
+                @foreach (var activeFilter in ActiveFilters)
+                {
+                    <FluentButton @key="activeFilter.Key" Appearance="Appearance.Stealth" Class="inventory-filter-chip"
+                                  IconEnd="@(new Icons.Regular.Size12.Dismiss().WithColor("currentColor"))"
+                                  Title="@L["Remove filter: {0}", activeFilter.Label]" aria-label="@L["Remove filter: {0}", activeFilter.Label]"
+                                  OnClick="() => activeFilter.Clear()"><span>@activeFilter.Label</span></FluentButton>
+                }
+                @if (ActiveFilterCount > 1 && !FiltersOpen && matchCount > 0)
+                {
+                    <FluentButton Appearance="Appearance.Stealth" OnClick="ClearFilters">@L["Clear filters"]</FluentButton>
+                }
+            </div>
+        }
+        @if (InventoryOnly)
+        {
+            @ActionFeedback
+        }
+        else
+        {
+            <FluentAnchor Class="@(ResourceId is null ? "inventory-all active" : "inventory-all")" Href="@ScopeHref(null)"
+                          Appearance="Appearance.Stealth" aria-current="@(ResourceId is null ? "page" : null)"
+                          IconStart="@(new Icons.Regular.Size20.AppsList().WithColor("currentColor"))">
+                @L["All resources"] <span class="resource-child-count">@Resources.Count</span>
+            </FluentAnchor>
+        }
+        <div class="inventory-rows">
+            @foreach (var section in InventorySections(candidates, matches))
+            {
+                @if (Grouping != "hierarchy")
+                {
+                    <div class="inventory-section-heading"><span>@section.Name</span><span class="resource-child-count">@section.Count</span></div>
+                }
+            @foreach (var row in section.Rows)
+            {
+                var resource = row.Resource;
+                var progressLabel = GetProgressLabel(resource);
+                var name = Display.GetResourceLabel(resource);
+                var split = InventoryOnly ? name.Length : OperationsInventoryTree.NumberSuffixStart(name);
+                <div @key="resource.Id" class="resource-row @(progressLabel is not null ? "transitioning" : null) @(row.Depth > 0 ? "child-resource" : null) @(resource.Id == ResourceId ? "selected" : null) @(CollapsedResources.Contains(resource.Id) && SelectedAncestorIds.Contains(resource.Id) ? "contains-selection" : null)" style="--resource-depth:@row.Depth">
+                    @if (row.ChildCount > 0)
+                    {
+                        <FluentButton Appearance="Appearance.Stealth" Class="resource-branch-toggle"
+                                      IconStart="@(row.Expanded ? new Icons.Regular.Size16.ChevronDown().WithColor("currentColor") : new Icons.Regular.Size16.ChevronRight().WithColor("currentColor"))"
+                                      OnClick="() => ToggleChildren(resource.Id)" aria-expanded="@row.Expanded"
+                                      Title="@(row.Expanded ? L["Collapse {0}", Display.GetResourceLabel(resource)] : L["Expand {0}", Display.GetResourceLabel(resource)])"
+                                      aria-label="@(row.Expanded ? L["Collapse {0}", Display.GetResourceLabel(resource)] : L["Expand {0}", Display.GetResourceLabel(resource)])" />
+                    }
+                    else { <span class="resource-branch-spacer"></span> }
+                    <FluentAnchor Href="@ScopeHref(resource.Id)" Appearance="Appearance.Stealth" Title="@ResourceHoverLabel(resource)" aria-current="@(resource.Id == ResourceId ? "page" : null)">
+                        <span class="resource-label">
+                        <span class="resource-icon-slot" aria-hidden="true"><ResourceKindIcon Resource="resource" /></span>
+                        <span class="resource-name-block">
+                        @if (split < name.Length)
+                        {
+                            <span class="resource-name numbered"><span>@name[..split]</span><span>@name[split..]</span></span>
+                        }
+                        else if (InventoryOnly && name.Length > 16)
+                        {
+                            <span class="resource-name">@foreach (var part in OperationsInventoryTree.NameParts(name))
+                                {
+                                    @part<wbr />
+                                }</span>
+                        }
+                        else
+                        {
+                            <span class="resource-name">@name</span>
+                        }
+                        @if (InventoryOnly)
+                        {
+                            <span class="resource-summary">
+                                @if (resource.State is not null || progressLabel is not null)
+                                {
+                                    <span class="summary-state">
+                                        <ResourceStateIndicator State="resource.State" ProgressLabel="@progressLabel" />
+                                        <span aria-hidden="true">@(progressLabel ?? resource.State?.ToString())</span>
+                                    </span>
+                                    <span class="summary-separator" aria-hidden="true">·</span>
+                                }
+                                <span class="resource-type">@ResourceTypeLabel(resource)</span>
+                            </span>
+                        }
+                        else
+                        {
+                            <span class="visually-hidden">@ResourceTypeLabel(resource)</span>
+                        }
+                        @if (InventoryOnly && resource.ResourceTags.Count > 0)
+                        {
+                            <ResourceTagPills Tags="resource.ResourceTags" MaxTags="2" FitWidth="true" />
+                        }</span>
+                        <ResourceAttentionIndicator Signal="@ResourceAttentionSignalResolver.Resolve(resource, Health.GetValueOrDefault(resource.Id), Failures.GetValueOrDefault(resource.Id), L)" />
+                        @if (row.ChildCount > 0) { <span class="resource-child-count" title="@L["{0} child resources", row.ChildCount]">@row.ChildCount</span> }</span>
+                    </FluentAnchor>
+                    @if (InventoryOnly)
+                    {
+
+                        <div class="inventory-endpoint">
+                            <ResourceEndpointLinks Resource="resource" Resources="ReadableResources" Compact="true" />
+                        </div>
+                    }
+                    @if (!InventoryOnly)
+                    {
+                    <span class="row-state"><ResourceStateIndicator State="resource.State" ProgressLabel="@progressLabel" /></span>
+                    }
+                        <div class="row-actions">
+                            <ResourceRowActions Resource="resource" Capabilities="@(Capabilities.GetValueOrDefault(resource.Id) ?? ResourceOperationCapabilities.None(resource.Id))" ExecutingActionIds="@ExecutingActions.Where(a => a.Key.ResourceId == resource.Id).Select(a => a.Key.ActionId).ToArray()" Requested="RequestAction" />
+                        </div>
+                </div>
+            }
+            }
+            @if (Loading && Resources.Count == 0)
+            {
+                <p role="status">@L["Loading resources…"]</p>
+            }
+            else if (InventoryRefreshFailed && Resources.Count == 0)
+            {
+                <div class="inventory-empty" role="status">
+                    <strong>@L["Resources could not be loaded"]</strong>
+                    <p>@L["Retry with Refresh to load the resource list."]</p>
+                    <FluentButton Appearance="Appearance.Neutral" OnClick="RefreshAsync" Disabled="@Refreshing"
+                                  IconStart="@(new Icons.Regular.Size16.ArrowSync())">@L["Refresh"]</FluentButton>
+                </div>
+            }
+            else if (!Loading && Resources.Count == 0)
+            {
+                <p>@L["No visible resources"]</p>
+            }
+            else if (!Loading && matchCount == 0)
+            {
+                <div class="inventory-empty" role="status">
+                    <strong>@L["No matching resources"]</strong>
+                    <p>@L["Try a different search or clear the filters to see your resources."]</p>
+                    <FluentButton Appearance="Appearance.Stealth" OnClick="ClearFilters"
+                                  IconStart="@(new Icons.Regular.Size16.Dismiss().WithColor("currentColor"))">@L["Clear filters"]</FluentButton>
+                </div>
+            }
+        </div>
+        </div>
+        <div class="inventory-footer">
+            <FluentAnchor Href="@ResourceManagerRoutes.ResourceGraph" Appearance="Appearance.Stealth" IconStart="@(new Icons.Regular.Size16.Branch())">@L["Resource graph"]</FluentAnchor>
+            @if (!UiOptions.Value.ReadOnly)
+            {
+            <FluentAnchor Href="/resources/add" Appearance="Appearance.Stealth" IconStart="@(new Icons.Regular.Size16.Add())">@L["Add resource"]</FluentAnchor>
+            <FluentAnchor Href="/resources/groups/new" Appearance="Appearance.Stealth">@L["Create group"]</FluentAnchor>
+            }
+            <FluentAnchor Href="/resources/templates" Appearance="Appearance.Stealth">@L["Templates"]</FluentAnchor>
+        </div>
+    </aside>
+    <section class="operations-main" inert="@ShowResources">
+        <header class="operations-heading">
+            <div class="operations-identity">
+                @if (Selected is not null)
+                {
+                    <ResourceKindIcon Resource="Selected" Class="resource-kind-icon resource-title-icon" />
+                }
+                <div class="operations-identity-text">
+                    @if (Selected is null)
+                    {
+                        <span class="scope-label">@L[ResourceId is null ? "System" : "Resource"]</span>
+                    }
+                    <h1>@(Selected is null ? L[ResourceId is null ? "CloudShell" : Loading ? "Loading resource" : "Resource unavailable"].Value : Display.GetResourceLabel(Selected))</h1>
+                    @if (Selected is not null)
+                    {
+                        <p class="resource-type-subtitle">@ResourceTypeLabel(Selected)</p>
+                        @if (!MetadataOpen && Selected.ResourceTags.Count > 0) { <ResourceTagPills Tags="Selected.ResourceTags" MaxTags="3" FitWidth="true" /> }
+                    }
+                </div>
+            </div>
+            <div class="operations-tools">
+                @if (Selected is not null)
+                {
+                    var count = Selected.ResourceTags.Count;
+                    var tagsLabel = count == 0 ? L["Tags and labels"].Value : L["Tags and labels ({0})", count].Value;
+                    <FluentButton Class="compact-icon-action" Title="@tagsLabel" aria-label="@tagsLabel" Appearance="Appearance.Stealth"
+                                  OnClick="() => { MetadataInitialized = true; MetadataOpen = !MetadataOpen; }"
+                                  aria-expanded="@(MetadataOpen ? "true" : "false")" aria-controls="resource-metadata"
+                                  IconStart="@(new Icons.Regular.Size16.Tag().WithColor("currentColor"))">
+                        <span class="action-label">@L["Tags and labels"]</span>
+                        @if (count > 0) { <span class="tag-count" aria-hidden="true">@count</span> }
+                    </FluentButton>
+                }
+                <FluentButton Class="resource-toggle compact-icon-action" Title="@L["Show resources"]" aria-label="@L["Show resources"]" Id="inventory-open" OnClick="ShowInventoryAsync" aria-expanded="@(ShowResources ? "true" : "false")" IconStart="@(new Icons.Regular.Size16.PanelLeftExpand().WithColor("currentColor"))" aria-controls="resource-inventory"><span class="action-label">@L["Show resources"]</span></FluentButton>
+                <FluentButton Class="compact-icon-action" Title="@L["Refresh"]" aria-label="@L["Refresh"]" OnClick="RefreshAsync" Disabled="@Loading" IconStart="@(new Icons.Regular.Size16.ArrowSync())"><span class="action-label">@L["Refresh"]</span></FluentButton>
+            </div>
+        </header>
+        @if ((MetadataOpen || MetadataInitialized) && Selected is not null)
+        {
+            <div id="resource-metadata" class="resource-metadata" hidden="@(!MetadataOpen)" role="region" aria-label="Tags and labels">
+                <ResourceMetadataPanel @key="Selected.Id" Resource="Selected" ReadOnly="@UiOptions.Value.ReadOnly" OnSaved="TagsSaved" />
+            </div>
+        }
+        @{
+            var viewLinks = ViewLinks;
+            // Do not offer transient links while Blazor replaces the prerendered
+            // strip or resolves provider panes. Polling keeps the strip active.
+            var preparingViews = !RendererInfo.IsInteractive || Loading;
+        }
+        <div class="operations-views" aria-busy="@(preparingViews ? "true" : null)">
+            <div hidden="@preparingViews">
+                <ResourceViewNavigation Items="@viewLinks" Shortcut="@viewLinks.FirstOrDefault()" Label="@L["Resource views"].Value" />
+            </div>
+            @if (preparingViews)
+            {
+                <PanelLoadingIndicator Label="@L["Loading resources…"].Value" />
+            }
+        </div>
+        <div class="operations-freshness">
+            @if (Error is not null) { <span role="status">@L[Error]</span> }
+            else if (!preparingViews && UpdatedAt is not null) { <span>@L["Updated {0} · refreshes every 5 seconds", UpdatedAt.Value.ToLocalTime().ToString("HH:mm:ss")]</span> }
+            @if (Selected is not null && !(matches?.Contains(Selected.Id) ?? candidates.Any(r => r.Id == Selected.Id))) { <span role="status">@L["Selected resource is outside the list filter."]</span> }
+        </div>
+        @if (!InventoryOnly) { @ActionFeedback }
+        @* Preserve the resource page and its configuration menu when only the selected view changes. *@
+        <div class="operations-content" @key="ResourceId">
+            @if (InventoryOnly) { }
+            else if (ResourceId is not null && Selected is null)
+            {
+                @if (Loading)
+                {
+                    <div role="status">@L["Loading resource…"]</div>
+                }
+                else if (InventoryRefreshFailed)
+                {
+                    <EmptyState Title="@L["Resource could not be loaded"].Value"
+                                Message="@L["Retry with Refresh to load this resource."].Value" />
+                }
+                else
+                {
+                    <EmptyState Title="@L["Resource unavailable"].Value"
+                                Message="@L["The resource may have been removed or is not visible to your identity."].Value" />
+                }
+            }
+            else if (CustomPaneId is not null)
+            {
+                var custom = CustomPanes.FirstOrDefault(p => p.Section.Id.Value == CustomPaneId);
+                @if (custom is null) { <EmptyState Title="@L["Pane unavailable"].Value" Message="@L["This pane is not available in the current scope."].Value" /> }
+                else { <div class="operations-provider-pane"><ErrorBoundary @key="(ResourceId, CustomPaneId)"><ChildContent><DynamicComponent Type="custom.ContentType" /></ChildContent><ErrorContent><p role="alert">@L["This pane could not be loaded."]</p></ErrorContent></ErrorBoundary></div> }
+            }
+            else
+            {
+                @Body
+            }
+        </div>
+    </section>
+</div>
+</CascadingValue>
+@if (PendingAction is { } pending)
+{
+    <FluentDialog @onkeydown="@(e => { if (e.Key == "Escape") PendingAction = null; })" Hidden="false" HiddenChanged="@(hidden => { if (hidden) PendingAction = null; })" Modal="true" TrapFocus="true" PreventScroll="true"
+                  AriaLabel="@L["{0} {1}", pending.Action.DisplayName, Display.GetResourceLabel(pending.Resource)]"
+                  OnDialogResult="() => PendingAction = null" Style="width:min(28rem, calc(100vw - 2rem));">
+        <FluentDialogHeader Style="padding:1.25rem 1.5rem 0;"><h2 style="margin:0;font-size:1.2rem;overflow-wrap:anywhere;">@L["{0} {1}", pending.Action.DisplayName, Display.GetResourceLabel(pending.Resource)]</h2></FluentDialogHeader>
+        <FluentDialogBody Style="padding:.5rem 1.5rem 1.5rem;">
+            <p style="margin:0;color:var(--cloudshell-text-muted);">@ResourceTypeLabel(pending.Resource)</p>
+            @if (!string.IsNullOrWhiteSpace(pending.Action.Description))
+            {
+                <p>@L[pending.Action.Description]</p>
+            }
+            @if (pending.Action.Kind == ResourceActionKind.Start && pending.Resource.DependsOn.Count > 0)
+            {
+                <div style="margin-top:1.25rem;">
+                    <FluentCheckbox @bind-Value="StartDependencies" aria-describedby="dependency-start-help">@L["Also start dependencies"]</FluentCheckbox>
+                    <p id="dependency-start-help" style="margin:.5rem 0 0 1.75rem;color:var(--cloudshell-text-muted);font-size:.875rem;">@L["Required resources will start first, in dependency order."]</p>
+                </div>
+            }
+        </FluentDialogBody>
+        <FluentDialogFooter Style="display:flex;justify-content:flex-end;gap:.5rem;padding:0 1.5rem 1.25rem;">
+            <FluentButton OnClick="() => PendingAction = null">@L["Cancel"]</FluentButton>
+            <FluentButton Appearance="Appearance.Accent" IconStart="@OperationsActionIcons.From(pending.Action.EffectivePresentation.Icon).WithColor("currentColor")" OnClick="ConfirmActionAsync">@L[pending.Action.DisplayName]</FluentButton>
+        </FluentDialogFooter>
+    </FluentDialog>
+}
+
+@code {
+    private RenderFragment ActionFeedback => @<text>
+        @if (ActionMessage is not null) { <p class="operation-confirmation" role="status">@ActionMessage</p> }
+    </text>;
+
+    private readonly CancellationTokenSource Lifetime = new();
+    private Task? Polling;
+    private bool Refreshing;
+    private IReadOnlyDictionary<string, ResourceOperationCapabilities> Capabilities = new Dictionary<string, ResourceOperationCapabilities>();
+    private (Resource Resource, ResourceAction Action)? PendingAction;
+    private readonly Dictionary<(string ResourceId, string ActionId), ResourceActionKind> ExecutingActions = new();
+    private string? GetProgressLabel(Resource resource)
+    {
+        if (ExecutingActions.LastOrDefault(a => a.Key.ResourceId == resource.Id) is var executing && executing.Key.ResourceId is not null)
+        {
+            var label = executing.Value switch
+            {
+                ResourceActionKind.Start => "Starting",
+                ResourceActionKind.Stop => "Stopping",
+                ResourceActionKind.Restart => "Restarting",
+                ResourceActionKind.Pause => "Pausing",
+                _ => null
+            };
+            if (label is not null) return L[label].Value;
+        }
+        return resource.State switch
+        {
+            ResourceState.Starting => L["Starting"].Value,
+            ResourceState.Stopping => L["Stopping"].Value,
+            _ => null
+        };
+    }
+    private bool StartDependencies;
+    private string? ActionMessage;
+    private async Task RequestAction((Resource Resource, ResourceAction Action) request)
+    {
+        if (UiOptions.Value.ReadOnly || PendingAction is not null) return;
+        var automatic = await ResourceActionPreferences.StartDependenciesAutomaticallyAsync(Settings);
+        PendingAction = request;
+        StartDependencies = automatic && request.Action.Kind is ResourceActionKind.Start or ResourceActionKind.Restart;
+        ActionMessage = null;
+        if (request.Action.Kind == ResourceActionKind.Start && automatic && !request.Action.RequiresConfirmation)
+            await ConfirmActionAsync();
+        else
+            StateHasChanged();
+    }
+    private async Task ConfirmActionAsync()
+    {
+        if (PendingAction is not { } pending || UiOptions.Value.ReadOnly) return;
+        var key = (pending.Resource.Id, pending.Action.Id);
+        if (!ExecutingActions.TryAdd(key, pending.Action.Kind)) return;
+        var startDependencies = StartDependencies;
+        PendingAction = null;
+        StateHasChanged();
+        try
+        {
+            var result = await ResourceManager.ExecuteResourceActionAsync(new ExecuteResourceActionCommand(pending.Resource.Id, pending.Action.Id, StartDependencies: startDependencies, DependencyStartFailureBehavior: OrchestrationSettings.GetDependencyStartFailureSettings().Behavior));
+            ActionMessage = result.Message; await RefreshAsync();
+        }
+        catch (OperationCanceledException) { ActionMessage = L["Operation cancelled."].Value; await RefreshAsync(); }
+        catch (Exception) { ActionMessage = L["The operation could not complete. Open resource configuration for diagnostics or dependency choices."].Value; }
+        finally { ExecutingActions.Remove(key); StateHasChanged(); }
+    }
+    private IReadOnlyDictionary<string, ResourceFailureSignal> Failures = new Dictionary<string, ResourceFailureSignal>();
+    private bool FailureHistoryUnavailable;
+    private async Task RefreshFailuresAsync()
+    {
+        try
+        {
+            var resources = Resources.ToDictionary(resource => resource.Id, StringComparer.OrdinalIgnoreCase);
+            var events = resources.Count == 0 ? [] : await ResourceEvents.ListResourceEventsAsync(
+                new ResourceEventQuery(MaxEvents: Math.Clamp(resources.Count * 20, 100, 1000)), Lifetime.Token);
+            Failures = events.Where(item => resources.ContainsKey(item.ResourceId))
+                .GroupBy(item => item.ResourceId, StringComparer.OrdinalIgnoreCase)
+                .Select(group => (Id: group.Key, Failure: ResourceFailureSignalResolver.GetActiveFailure(resources[group.Key], group)))
+                .Where(item => item.Failure is not null)
+                .ToDictionary(item => item.Id, item => item.Failure!, StringComparer.OrdinalIgnoreCase);
+            FailureHistoryUnavailable = false;
+        }
+        catch (OperationCanceledException) when (Lifetime.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(Logger, ex, "Could not refresh inventory failure indicators");
+            FailureHistoryUnavailable = true;
+            Failures = new Dictionary<string, ResourceFailureSignal>();
+        }
+    }
+    private bool Loading = true;
+    private bool InventoryRefreshFailed;
+    private bool Comfortable => Density.Comfortable;
+    private bool ShowResources;
+    private bool InventoryHidden;
+    private string Filter
+    {
+        get;
+        set
+        {
+            if (field != value) SearchCollapsed.Clear();
+            field = value;
+        }
+    } = "";
+    private string? Error;
+    private DateTimeOffset? UpdatedAt;
+    private IReadOnlyList<Resource> Resources = [];
+    private IReadOnlyList<Resource> ReadableResources = [];
+    private readonly HashSet<string> InventoryCollapsed = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> SearchCollapsed = new(StringComparer.OrdinalIgnoreCase);
+    private HashSet<string> CollapsedResources => string.IsNullOrWhiteSpace(Filter) ? InventoryCollapsed : SearchCollapsed;
+    private string Grouping = "hierarchy";
+    private IReadOnlyDictionary<string, ResourceGroup> Groups = ResourceManagerUiAccess.EmptyGroupLookup;
+    private bool FiltersOpen, MetadataOpen, MetadataInitialized;
+    private int ActiveFilterCount => new[] { StateFilter, TypeFilter, ProviderFilter, GroupFilter }.Count(value => value.Length > 0) + (!string.IsNullOrWhiteSpace(Filter) ? 1 : 0);
+    private string StateFilter = "", TypeFilter = "", ProviderFilter = "", GroupFilter = "";
+    private void ClearFilters()
+    {
+        Filter = StateFilter = TypeFilter = ProviderFilter = GroupFilter = string.Empty;
+        RemoveDashboardFilterQuery();
+    }
+
+    private void RemoveDashboardFilterQuery()
+    {
+        if (!InventoryOnly) return;
+        var target = Navigation.GetUriWithQueryParameter("state", (string?)null);
+        if (target != Navigation.Uri) Navigation.NavigateTo(target, replace: true);
+    }
+
+    private IEnumerable<(string Key, string Label, Action Clear)> ActiveFilters
+    {
+        get
+        {
+            if (!string.IsNullOrWhiteSpace(Filter)) yield return ("search", L["Search: {0}", Filter.Trim()].Value, () => Filter = "");
+            if (StateFilter.Length > 0)
+            {
+                var label = L[StateFilter == OperationsNavigation.NoLifecycle ? "No lifecycle" : StateFilter].Value;
+                yield return ("state", L["State: {0}", label].Value, () => { StateFilter = ""; RemoveDashboardFilterQuery(); });
+            }
+            if (TypeFilter.Length > 0) yield return ("type", L["Type: {0}", Resources.FirstOrDefault(r => string.Equals(r.EffectiveTypeId, TypeFilter, StringComparison.OrdinalIgnoreCase)) is { } resource ? ResourceTypeLabel(resource) : TypeFilter].Value, () => TypeFilter = "");
+            if (ProviderFilter.Length > 0) yield return ("provider", L["Provider: {0}", ProviderFilter].Value, () => ProviderFilter = "");
+            if (GroupFilter.Length > 0) yield return ("group", L["Group: {0}", GroupFilter == "__ungrouped" ? L["Ungrouped"].Value : Groups.Values.FirstOrDefault(g => g.Id == GroupFilter)?.Name ?? GroupFilter].Value, () => GroupFilter = "");
+        }
+    }
+    private IReadOnlyList<Resource> FilteredResources => Resources.Where(r =>
+        (StateFilter.Length == 0 || (r.State?.ToString() ?? OperationsNavigation.NoLifecycle) == StateFilter) &&
+        (TypeFilter.Length == 0 || string.Equals(r.EffectiveTypeId, TypeFilter, StringComparison.OrdinalIgnoreCase)) &&
+        (ProviderFilter.Length == 0 || r.Provider == ProviderFilter) &&
+        (GroupFilter.Length == 0 || (Groups.GetValueOrDefault(r.Id)?.Id ?? "__ungrouped") == GroupFilter)).ToArray();
+    private IEnumerable<(string Name, int Count, IReadOnlyList<OperationsInventoryRow> Rows)> InventorySections(
+        IReadOnlyList<Resource> candidates, IReadOnlySet<string>? matches)
+    {
+        if (Grouping == "hierarchy")
+            return [("", matches?.Count ?? candidates.Count,
+                OperationsInventoryTree.CreateRows(candidates, CollapsedResources, matches, Display.GetResourceLabel))];
+
+        return candidates.GroupBy(resource => Grouping == "types" ? resource.EffectiveTypeId :
+                Groups.GetValueOrDefault(resource.Id)?.Id ?? "__ungrouped", StringComparer.OrdinalIgnoreCase)
+            .Select(group => (
+                Name: Grouping == "types" ? ResourceTypeLabel(group.First()) :
+                    Groups.GetValueOrDefault(group.First().Id)?.Name ?? L["Ungrouped"].Value,
+                Count: matches is null ? group.Count() : group.Count(r => matches.Contains(r.Id)),
+                Rows: OperationsInventoryTree.CreateRows(group.ToArray(), CollapsedResources, matches, Display.GetResourceLabel)))
+            .Where(section => section.Count > 0).OrderBy(section => section.Name, StringComparer.CurrentCultureIgnoreCase);
+    }
+    private string? RevealedResourceId;
+    private IReadOnlySet<string> SelectedAncestorIds => OperationsInventoryTree.Ancestors(Resources, ResourceId);
+    private void RevealSelection()
+    {
+        if (ResourceId is null) { RevealedResourceId = null; return; }
+        if (ResourceId == RevealedResourceId || Selected is null) return;
+        foreach (var id in SelectedAncestorIds) CollapsedResources.Remove(id);
+        RevealedResourceId = ResourceId;
+    }
+    private void ToggleChildren(string id) { if (!CollapsedResources.Add(id)) CollapsedResources.Remove(id); }
+    private IReadOnlyDictionary<string, ResourceHealthSummary> Health = new Dictionary<string, ResourceHealthSummary>();
+    private ResourceManagerDisplaySelection Display = ResourceManagerDisplaySelection.Default;
+    private IReadOnlyList<CoreShellBlazorSection> Sections = [];
+    private string? ResourceId;
+    private string Pane = "dashboard";
+    private string? CustomPaneId;
+    private Resource? Selected => ReadableResources.FirstOrDefault(r => string.Equals(r.Id, ResourceId, StringComparison.OrdinalIgnoreCase));
+    private IReadOnlyList<Resource> ContextResources => Selected is { } selected && !Resources.Any(r => r.Id == selected.Id)
+        ? [.. Resources, selected] : Resources;
+    private OperationsWorkspaceContext Context => new(ContextResources, Selected, ResourceId, Loading, Error, UpdatedAt, Display.GetResourceLabel) { ReadableResources = ReadableResources, Health = Health, Failures = Failures, FailureHistoryUnavailable = FailureHistoryUnavailable, Pane = Pane, GetLifecycleProgressLabel = GetProgressLabel, RequestActionAsync = (resource, action) => RequestAction((resource, action)), IsActionExecuting = (resourceId, actionId) => ExecutingActions.ContainsKey((resourceId, actionId)) };
+    private (string Id, string Title)[] StandardPanes => [("dashboard", "Dashboard"), ("logs", "Logs"), ("traces", "Traces")];
+    private IEnumerable<ResourceTabContribution> ProviderPanes => Selected is null ? [] : OperationalTabs(Selected);
+    private IEnumerable<ResourceTabContribution> OperationalTabs(Resource resource) => ResourceTabResolver.Resolve(
+        resource, Catalog.ResourceTypes.FirstOrDefault(t => t.Id == resource.EffectiveTypeId),
+        true, resource.ResourceCapabilities.Any(c => c.Id == ResourceCapabilityIds.Monitoring), Authorization.CanReadUsage(), false).Tabs
+        .Where(OperationsNavigation.IsOperational).Where(t => t.Id != ResourcePredefinedViewIds.Logs && t.Id != ResourcePredefinedViewIds.Traces);
+    private IReadOnlyList<ResourceViewLink> ViewLinks
+    {
+        get
+        {
+            var links = new List<ResourceViewLink>();
+            void AddStandard((string Id, string Title) pane) => links.Add(new(
+                L[pane.Title].Value, OperationsNavigation.Pane(ResourceId, pane.Id),
+                CustomPaneId is null && Pane == pane.Id,
+                ResourceViewIcons.FromName(pane.Id)?.WithColor("currentColor")));
+            void AddProvider(ResourceTabContribution tab) => links.Add(new(
+                L[tab.Title].Value, ResourceManagerRoutes.ResourceDetails(Selected!.Id, tab.Id),
+                CustomPaneId is null && Pane == tab.Id.Identifier,
+                ResourceViewIcons.FromName(tab.Icon)?.WithColor("currentColor")));
+
+            AddStandard(StandardPanes[0]);
+            foreach (var tab in ProviderPanes.Where(tab => !OperationsNavigation.IsOperational(tab.Id))) AddProvider(tab);
+            foreach (var pane in CustomPanes)
+                links.Add(new(L[pane.Section.Title].Value, OperationsNavigation.CustomPane(ResourceId, pane.Section.Id), CustomPaneId == pane.Section.Id.Value,
+                    ResourceViewIcons.FromName(pane.Section.Attributes.GetValueOrDefault(OperationsWorkspaceIds.Icon)).WithColor("currentColor")));
+            foreach (var pane in StandardPanes.Skip(1)) AddStandard(pane);
+            foreach (var tab in ProviderPanes.Where(tab => OperationsNavigation.IsOperational(tab.Id))) AddProvider(tab);
+            if (Selected is not null)
+                links.Add(new(L["Configuration"].Value, ConfigurationHref(Selected), CustomPaneId is null && IsConfiguration,
+                    new Icons.Regular.Size16.Settings().WithColor("currentColor")));
+            return links;
+        }
+    }
+
+    private string InventoryReturnHref = OperationsNavigation.Dashboard(null);
+    private bool InventoryOnly => ResourceId is null && Pane == "resources";
+    private bool IsConfiguration => Pane is not ("dashboard" or "logs" or "traces" or "metrics" or "health" or "monitoring" or "activity" or "usage") && !ProviderPanes.Any(t => t.Id.Identifier == Pane);
+    private IEnumerable<CoreShellBlazorSection> CustomPanes => Sections.Where(s => OperationsContributions.Applies(s.Section.Attributes, Context));
+    private string ResourceHoverLabel(Resource resource) => string.Join("\n",
+        new[] { Display.GetResourceLabel(resource), ResourceTypeLabel(resource), GetProgressLabel(resource) ?? resource.State?.ToString() }
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Concat(resource.ResourceTags.Select(tag => ResourceTags.Format(tag.Key, tag.Value)))
+            .Concat(ResourceEndpointDisplay.GetDistinctMappings(resource).Select(mapping =>
+            {
+                var owner = ReadableResources.FirstOrDefault(item => item.Id == mapping.NetworkResourceId);
+                var target = ReadableResources.FirstOrDefault(item => item.Id == mapping.Target.ResourceId);
+                var label = mapping.Target.ResourceId == resource.Id
+                    ? mapping.Target.EndpointName
+                    : $"{mapping.SourceEndpointName ?? mapping.Name} → {target?.Name ?? mapping.Target.ResourceId} · {mapping.Target.EndpointName}";
+                if (owner is not null && owner.Id != resource.Id && owner.HasCapability("networking.developmentTunnel"))
+                    label += $" · {L["Via"]} {owner.Name}";
+                return $"{label}: {mapping.Address}";
+            })));
+    private string ResourceTypeLabel(Resource resource) =>
+        ResourceTypeDisplay.GetName(resource, Catalog);
+    private string ConfigurationHref(Resource resource) =>
+        Catalog.ResourceTypes.FirstOrDefault(t => t.Id == resource.EffectiveTypeId)?.UpdateComponentType is not null
+            ? ResourceManagerRoutes.ResourceDetails(resource.Id, ResourcePredefinedViewIds.Configuration)
+            : OperationsNavigation.Pane(resource.Id, "overview");
+    private string ScopeHref(string? id)
+    {
+        var resource = id is null ? null : Resources.FirstOrDefault(r => r.Id == id);
+        var target = OperationsNavigation.Pane(id, Pane is "logs" or "traces" or "metrics" ? Pane : "dashboard");
+        if (resource is not null && CustomPaneId is null)
+        {
+            if (!InventoryOnly && IsConfiguration)
+                target = ConfigurationHref(resource);
+            else if (OperationalTabs(resource).FirstOrDefault(tab => tab.Id.Identifier == Pane) is { } matchingTab)
+                target = ResourceManagerRoutes.ResourceDetails(resource.Id, matchingTab.Id);
+        }
+        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(Navigation.Uri).Query);
+        foreach (var key in new[] { "since", "before", "timeRange" })
+            if (query.TryGetValue(key, out var value)) target = Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(target, key, value.ToString());
+        return target;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Navigation.LocationChanged += LocationChanged;
+        ReadLocation();
+        Density.Changed += DensityChanged;
+        try { await Density.InitializeAsync(); }
+        catch (Exception ex) { Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(Logger, ex, "Could not load operations density"); }
+        await RefreshAsync();
+    }
+
+    private string? InventoryFocus;
+
+    private async Task ShowInventoryAsync()
+    {
+        if (await JS.InvokeAsync<bool>("cloudShellNav.isInventoryDrawer"))
+            ShowResources = true;
+        else
+            InventoryHidden = false;
+
+        InventoryFocus = "inventory-close";
+    }
+
+    private void HideInventory()
+    {
+        if (ShowResources)
+            ShowResources = false;
+        else
+            InventoryHidden = true;
+
+        InventoryFocus = "inventory-open";
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Prerendering must reach quiescence before periodic inventory refreshes begin.
+        if (firstRender) Polling = PollAsync();
+        if (InventoryFocus is { } target)
+        {
+            InventoryFocus = null;
+            try { await JS.InvokeVoidAsync("cloudShellFocus.focusById", target); }
+            catch (JSDisconnectedException) { }
+        }
+    }
+
+    private void ReadLocation()
+    {
+        var fromSystemDashboard = ResourceId is null && Pane == "dashboard";
+        (ResourceId, Pane) = OperationsNavigation.Parse(Navigation.ToBaseRelativePath(Navigation.Uri));
+        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(Navigation.Uri).Query);
+        // A dashboard link starts from its full count. History navigation back to the
+        // same scope keeps local refinements, including searches and collapsed branches.
+        if (InventoryOnly && query.TryGetValue("state", out var state) &&
+            OperationsNavigation.InventoryStateFilter(state.ToString(), fromSystemDashboard ? null : StateFilter) is { } filter)
+        {
+            Filter = TypeFilter = ProviderFilter = GroupFilter = "";
+            StateFilter = filter;
+            InventoryCollapsed.Clear();
+        }
+        CustomPaneId = query.TryGetValue("pane", out var pane) ? pane.ToString() : null;
+        RevealSelection();
+        if (!InventoryOnly) InventoryReturnHref = "/" + Navigation.ToBaseRelativePath(Navigation.Uri);
+    }
+
+    private void LocationChanged(object? sender, LocationChangedEventArgs args) => _ = InvokeAsync(() =>
+    {
+        ReadLocation();
+        // Navigation has passed the shared guard. Dispose any discarded tag draft;
+        // merely collapsing the metadata panel above must keep that draft alive.
+        MetadataOpen = MetadataInitialized = false;
+        PendingAction = null;
+        ActionMessage = null;
+        ShowResources = false;
+        InventoryFocus = null;
+        StateHasChanged();
+    });
+
+    private void DensityChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private int TagRevision;
+
+    private void TagsSaved(SetResourceTagsCommand change)
+    {
+        Resource Update(Resource resource) => string.Equals(resource.Id, change.ResourceId, StringComparison.OrdinalIgnoreCase)
+            ? resource with { Tags = change.Tags } : resource;
+
+        TagRevision++;
+        ReadableResources = ReadableResources.Select(Update).ToArray();
+        Resources = Resources.Select(Update).ToArray();
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (Refreshing || Lifetime.IsCancellationRequested) return;
+        Refreshing = true;
+        try
+        {
+            var display = await DisplaySettings.GetAsync(Lifetime.Token);
+            var tagRevision = TagRevision;
+            var inventory = await ResourceManager.ListResourcesAsync(cancellationToken: Lifetime.Token);
+            var groups = await ResourceManagerUiAccess.LoadInventoryGroupsAsync(ResourceManager, inventory, Lifetime.Token);
+            // The next poll will include tags saved while this older read was in flight.
+            if (tagRevision != TagRevision) return;
+            ReadableResources = inventory.Where(r => ResourceManagerUiAccess.CanReadResource(Authorization, r, groups)).ToArray();
+            Resources = ReadableResources.Where(display.ShowsResource)
+                .OrderBy(display.GetResourceSortLabel, StringComparer.OrdinalIgnoreCase).ToArray();
+            Groups = groups;
+            Display = display;
+            RevealSelection();
+            var readableIds = ReadableResources.Select(resource => resource.Id).ToHashSet(StringComparer.Ordinal);
+            Health = (await HealthManager.ListResourceHealthAsync(Lifetime.Token))
+                .Where(pair => readableIds.Contains(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value);
+            Sections = (await Outlets.ResolveSectionOutletAsync(OperationsWorkspaceIds.Page, OperationsWorkspaceIds.Panes, Lifetime.Token))?.Sections ?? [];
+            var actionableIds = Resources.Where(resource => resource.ResourceActions.Count > 0)
+                .Select(resource => resource.Id).ToArray();
+            Capabilities = actionableIds.Length == 0 ? new Dictionary<string, ResourceOperationCapabilities>()
+                : await ResourceManager.GetResourceOperationCapabilitiesAsync(actionableIds, Lifetime.Token);
+            await RefreshFailuresAsync();
+            UpdatedAt = DateTimeOffset.Now;
+            InventoryRefreshFailed = false;
+            Error = null;
+        }
+        catch (OperationCanceledException) when (Lifetime.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(Logger, ex, "Could not refresh operations inventory");
+            InventoryRefreshFailed = true;
+            Error = "Resource refresh failed. Information may be stale; retry with Refresh.";
+        }
+        finally { Loading = false; Refreshing = false; }
+    }
+
+    private async Task PollAsync()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
+        try { while (await timer.WaitForNextTickAsync(Lifetime.Token)) await InvokeAsync(async () => { await RefreshAsync(); StateHasChanged(); }); }
+        catch (OperationCanceledException) when (Lifetime.IsCancellationRequested) { }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Navigation.LocationChanged -= LocationChanged;
+        Density.Changed -= DensityChanged;
+        await Lifetime.CancelAsync();
+        if (Polling is not null) await Polling;
+        Lifetime.Dispose();
+    }
+}

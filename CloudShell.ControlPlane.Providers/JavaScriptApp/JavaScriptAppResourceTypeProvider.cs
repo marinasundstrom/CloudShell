@@ -40,6 +40,8 @@ public sealed class JavaScriptAppResourceTypeProvider :
         DefaultProviderId: ProviderId,
         Attributes: new Dictionary<ResourceAttributeId, ResourceAttributeDefinition>
         {
+            [EndpointDiscovery.References] = EndpointDiscovery.AttributeDefinition,
+            [ApplicationDevelopmentBuild.BuildScript] = new(ValueType: ResourceAttributeValueType.String),
             [Attributes.ProjectPath] = new(
                 Path: "project.path",
                 ValueType: ResourceAttributeValueType.String),
@@ -89,6 +91,8 @@ public sealed class JavaScriptAppResourceTypeProvider :
         ],
         Operations:
         [
+            new(ApplicationDevelopmentBuild.Rebuild),
+            new(ApplicationDevelopmentBuild.RebuildAndRestart),
             new(Operations.Start),
             new(Operations.Stop),
             new(Operations.Restart)

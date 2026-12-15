@@ -40,6 +40,7 @@ public sealed class GoAppResourceTypeProvider :
         DefaultProviderId: ProviderId,
         Attributes: new Dictionary<ResourceAttributeId, ResourceAttributeDefinition>
         {
+            [EndpointDiscovery.References] = EndpointDiscovery.AttributeDefinition,
             [Attributes.ProjectPath] = new(
                 Path: "project.path",
                 ValueType: ResourceAttributeValueType.String),
@@ -88,6 +89,8 @@ public sealed class GoAppResourceTypeProvider :
         ],
         Operations:
         [
+            new(ApplicationDevelopmentBuild.Rebuild),
+            new(ApplicationDevelopmentBuild.RebuildAndRestart),
             new(Operations.Start),
             new(Operations.Stop),
             new(Operations.Restart)

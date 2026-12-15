@@ -151,8 +151,15 @@ the resource shape and actions, but lifecycle actions are unavailable with a
 missing-runtime-handler reason. Direct provider-execution calls return the same
 diagnostic instead of reporting a successful no-op.
 `CloudShell.LocalDevelopmentHost` registers the local Docker runtime and uses a
-host-scoped deterministic container name for launcher-authored RabbitMQ
-resources that do not have explicit runtime mappings.
+shared default container name for resources without explicit runtime mappings:
+`cloudshell-<environment>-<resource-name>-<identity>-rabbitmq` (at most 63 characters).
+The stable identity includes the resource ID and registered environment/instance;
+standalone hosts fall back to their content-root scope. Existing explicit mappings
+are unchanged. Lifecycle actions and container logs discover owned legacy names
+and current names after resource renames before using a container. Discovery
+errors, multiple matches, or missing/conflicting ownership labels block access
+instead of creating duplicates or operating on an unrelated container. See
+[Naming conventions](../naming-conventions.md#backing-containers).
 
 Credentials for the local Docker bootstrap user are provider-owned runtime
 configuration. The local runtime leaves the Docker image defaults in effect
@@ -345,6 +352,49 @@ host. The view is diagnostic and operational: it shows broker-native names,
 durability, auto-delete/internal flags, queue state, message counts, consumer
 counts, and binding source/destination relationships without creating
 CloudShell child resources for those broker objects.
+
+Select **Queues**, **Exchanges** or **Bindings** to view five entries at a time.
+The search filters the loaded snapshot across all three views and updates
+their counts. Search by object name, binding source or destination, routing
+key or properties key. For example, enter a queue name and select Bindings
+to find routes to that queue. Refresh keeps the view and search. Changing
+brokers resets both.
+
+The RabbitMQ dashboard widget shows the three deepest queues. Selecting a
+queue opens **Broker status → Queues** with its name in the search field
+(`?queue=<encoded name>`). An exact name match appears first, followed by
+other matching queues by depth. Clear the search to see the full inventory.
+The message-rate chart shows up to 100 recent samples. A gap means a rate
+was unreported. A measured zero appears on the baseline.
+
+In **Broker status**, **Overview** shows message counts, throughput and the
+12 deepest queues. Select a queue in either depth chart to open its filtered
+list. Overview includes the ready, unacknowledged and consumer counts in
+each row. Missing counts appear as **Not reported**. A stacked bar appears
+only when both message counts are available. **Queues** lists all reported queues and their rates,
+five per page, deepest first. Search by name across the loaded snapshot.
+Switching views or refreshing keeps the filters. Switching brokers clears them.
+On narrow screens, endpoint and broker tables stack fields under each record.
+
+The dashboard widget and Overview link to **Ready with no consumers** when
+the broker reports both a positive ready count and exactly zero consumers.
+The dashboard link opens Broker status with `?queues=without-consumers`.
+Missing counts are excluded. This observation does not change resource health.
+For example, a dead-letter queue may intentionally have no consumers.
+
+**Broker status** and **Topology** keep the last successful results visible
+during refresh and flag them if the provider read fails. Switching brokers
+clears the previous results and cancels pending reads.
+
+The dashboard and topology readers resolve the broker's private resource graph
+configuration inside the Control Plane. Both `.WithUser(username, password)`
+and `.WithCloudShellManagedUser()` supply management credentials through the
+same provider boundary. Public resource attributes and API responses omit the
+password; UI extensions must never recover credentials from those projections.
+Host management-access settings remain the fallback for brokers without a
+declared user. Authentication failures return an unavailable view result.
+The readers do not require CloudShell workload grants merely to authenticate
+to a broker with a conventional management user.
 
 The Broker and Topology tabs are intentionally not a RabbitMQ-native
 administration console. They do not create, update, or delete queues,

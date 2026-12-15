@@ -1,0 +1,30 @@
+<span class="resource-table-state">
+    <span class="state-dot @GetPresenceClass(Device)" aria-hidden="true"></span>
+    <span>@Label(Device)</span>
+</span>
+
+@code {
+    [Parameter, EditorRequired] public DeviceRegistryRuntimeDevice Device { get; set; } = default!;
+
+    internal static string Label(DeviceRegistryRuntimeDevice device) =>
+        FilterLabel(device.Presence) ?? "Unknown";
+
+    internal static string? FilterLabel(string? presence) =>
+        presence?.Trim().ToLowerInvariant() switch
+        {
+            "online" => "Online",
+            "stale" => "Stale",
+            "disabled" => "Disabled",
+            "revoked" => "Revoked",
+            "unknown" => "Unknown",
+            _ => null
+        };
+
+    private static string GetPresenceClass(DeviceRegistryRuntimeDevice device) =>
+        Label(device).ToLowerInvariant() switch
+        {
+            "online" => "health-healthy",
+            "stale" or "disabled" or "revoked" => "health-unhealthy",
+            _ => "health-unknown"
+        };
+}

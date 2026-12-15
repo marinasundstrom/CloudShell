@@ -4,6 +4,9 @@ using CloudShell.Abstractions.ControlPlane;
 using CloudShell.Abstractions.ResourceManager;
 using CloudShell.ControlPlane.Providers;
 using CloudShell.Hosting.Components.Pages.Resources;
+using CloudShell.Hosting.ResourceManager;
+using CoreShell;
+using CoreShell.Blazor;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using ContainerAppPages = CloudShell.ControlPlane.Providers.UI.ContainerApplication.Pages;
 using ConfigurationPages = CloudShell.ControlPlane.Providers.UI.Configuration.Pages;
@@ -54,14 +57,75 @@ public sealed class BuiltInProviderResourceManagerUiExtension(
         builder.Services.TryAddSingleton<IRabbitMQBrokerTopologyProvider, NoopRabbitMQBrokerTopologyProvider>();
         builder.Services.TryAddSingleton<IRabbitMQBrokerDashboardProvider, NoopRabbitMQBrokerDashboardProvider>();
 
+        builder.AddCoreShellModule(CoreShellModuleId.Create("cloudshell.container-app.operations"), module =>
+            module.ExtendSections(OperationsWorkspaceIds.Page, OperationsWorkspaceIds.Widgets)
+                .AddSection<ContainerAppPages.ContainerCapacityWidget>(
+                    CoreShellSectionId.Create(OperationsWorkspaceIds.Widgets, "container-capacity"), "Capacity", 15,
+                    new Dictionary<string, string>
+                    {
+                        [OperationsWorkspaceIds.Icon] = "scale",
+                        [OperationsWorkspaceIds.Scope] = "resource",
+                        [OperationsWorkspaceIds.ResourceType] = ContainerApplicationResourceTypeProvider.ResourceTypeId.ToString(),
+                        [OperationsWorkspaceIds.DefaultWidget] = "true"
+                    }));
+
+        builder.AddCoreShellModule(CoreShellModuleId.Create("cloudshell.rabbitmq.operations"), module =>
+            module.ExtendSections(OperationsWorkspaceIds.Page, OperationsWorkspaceIds.Widgets)
+                .AddSection<RabbitMQPages.RabbitMQOverviewWidget>(
+                    CoreShellSectionId.Create(OperationsWorkspaceIds.Widgets, "rabbitmq-counters"), "RabbitMQ", 25,
+                    new Dictionary<string, string>
+                    {
+                        [OperationsWorkspaceIds.Icon] = "broker",
+                        [OperationsWorkspaceIds.Scope] = "resource",
+                        [OperationsWorkspaceIds.ResourceType] = RabbitMQResourceTypeProvider.ResourceTypeId.ToString(),
+                        [OperationsWorkspaceIds.DefaultWidget] = "true",
+                        ["operations.wide"] = "true"
+                    }));
+
+        builder.AddCoreShellModule(CoreShellModuleId.Create("cloudshell.sql-server.operations"), module =>
+            module.ExtendSections(OperationsWorkspaceIds.Page, OperationsWorkspaceIds.Widgets)
+                .AddSection<SqlServerPages.SqlServerOverviewWidget>(
+                    CoreShellSectionId.Create(OperationsWorkspaceIds.Widgets, "sql-server-databases"), "Databases", 25,
+                    new Dictionary<string, string>
+                    {
+                        [OperationsWorkspaceIds.Icon] = "databases",
+                        [OperationsWorkspaceIds.Scope] = "resource",
+                        [OperationsWorkspaceIds.ResourceType] = SqlServerResourceTypeProvider.ResourceTypeId.ToString(),
+                        [OperationsWorkspaceIds.DefaultWidget] = "true"
+                    }));
+
+        builder.AddCoreShellModule(CoreShellModuleId.Create("cloudshell.device-registry.operations"), module =>
+            module.ExtendSections(OperationsWorkspaceIds.Page, OperationsWorkspaceIds.Widgets)
+                .AddSection<DeviceRegistryPages.DeviceRegistryOverviewWidget>(
+                    CoreShellSectionId.Create(OperationsWorkspaceIds.Widgets, "registry-devices"), "Devices", 25,
+                    new Dictionary<string, string>
+                    {
+                        [OperationsWorkspaceIds.Icon] = "devices",
+                        [OperationsWorkspaceIds.Scope] = "resource",
+                        [OperationsWorkspaceIds.ResourceType] = DeviceRegistryResourceTypeProvider.ResourceTypeId.ToString(),
+                        [OperationsWorkspaceIds.DefaultWidget] = "true"
+                    }));
+
+        builder.AddCoreShellModule(CoreShellModuleId.Create("cloudshell.event-broker.operations"), module =>
+            module.ExtendSections(OperationsWorkspaceIds.Page, OperationsWorkspaceIds.Widgets)
+                .AddSection<EventBrokerPages.EventBrokerOverviewWidget>(
+                    CoreShellSectionId.Create(OperationsWorkspaceIds.Widgets, "event-broker-streams"), "Streams", 25,
+                    new Dictionary<string, string>
+                    {
+                        [OperationsWorkspaceIds.Icon] = "queue",
+                        [OperationsWorkspaceIds.Scope] = "resource",
+                        [OperationsWorkspaceIds.ResourceType] = EventBrokerResourceTypeProvider.ResourceTypeId.ToString(),
+                        [OperationsWorkspaceIds.DefaultWidget] = "false"
+                    }));
+
         var resourceTypes = builder;
         if (_options.EnableHostRunApplicationResourceTypes)
         {
             resourceTypes = resourceTypes
-                .AddResourceType<SharedPages.RegisterApplicationResource>(
+                .AddResourceType<SharedPages.RegisterInfrastructureResource>(
                 ExecutableApplicationResourceTypeProvider.ResourceTypeId.ToString(),
                 "Executable application",
-                "Inspect executable applications managed through Resource Manager.",
+                "Register an executable on the Control Plane host.",
                 "application",
                 20,
                 resourceClass: ResourceManagerResourceClass.Executable)
@@ -173,18 +237,18 @@ public sealed class BuiltInProviderResourceManagerUiExtension(
         }
 
         resourceTypes
-            .AddResourceType<ContainerAppPages.RegisterContainerApplicationResource>(
+            .AddResourceType<SharedPages.RegisterProviderResource>(
                 ContainerApplicationResourceTypeProvider.ResourceTypeId.ToString(),
                 "Container app",
-                "Inspect container applications managed through Resource Manager.",
+                "Create a container application on a selected runtime host.",
                 "container",
                 26,
                 probeOptions: new ResourceTypeProbeOptions(SupportsHealth: true),
                 resourceClass: ResourceManagerResourceClass.Container)
-            .AddResourceType<SharedPages.RegisterApplicationResource>(
+            .AddResourceType<SharedPages.RegisterProviderResource>(
                 SqlServerResourceTypeProvider.ResourceTypeId.ToString(),
                 "SQL Server",
-                "Inspect SQL Server resources managed through Resource Manager.",
+                "Create SQL Server on a selected runtime host.",
                 "database-server",
                 27,
                 probeOptions: new ResourceTypeProbeOptions(
@@ -195,153 +259,158 @@ public sealed class BuiltInProviderResourceManagerUiExtension(
                             "liveness")
                 ]),
                 resourceClass: ResourceManagerResourceClass.Service)
-            .AddResourceType<SharedPages.RegisterApplicationResource>(
+            .AddResourceType<SharedPages.RegisterProviderResource>(
                 RabbitMQResourceTypeProvider.ResourceTypeId.ToString(),
                 "RabbitMQ",
-                "Inspect RabbitMQ broker resources managed through Resource Manager.",
+                "Create a RabbitMQ broker on a selected runtime host.",
                 "queue",
                 28,
                 resourceClass: ResourceManagerResourceClass.Service)
-            .AddResourceType<SharedPages.RegisterResource>(
+            .AddResourceType<ConfigurationPages.RegisterConfigurationService>(
                 EventBrokerResourceTypeProvider.ResourceTypeId.ToString(),
                 "Event Broker",
-                "Inspect event broker resources managed through Resource Manager.",
+                "Create an Event Broker with a service endpoint.",
                 "queue",
                 29,
                 resourceClass: ResourceManagerResourceClass.Service)
-            .AddResourceType<SharedPages.RegisterResource>(
+            .AddResourceType<SharedPages.RegisterProviderResource>(
                 SqlDatabaseResourceTypeProvider.ResourceTypeId.ToString(),
                 "SQL Database",
-                "Inspect SQL database child resources managed through Resource Manager.",
+                "Register a database under an existing SQL Server.",
                 "database-item",
                 30,
                 resourceClass: ResourceManagerResourceClass.Service)
-            .AddResourceType<SharedPages.RegisterResource>(
+            .AddResourceType<ConfigurationPages.RegisterConfigurationService>(
                 ConfigurationStoreResourceTypeProvider.ResourceTypeId.ToString(),
                 "Configuration Store",
-                "Inspect configuration store resources managed through Resource Manager.",
+                "Create a Configuration Store with a service endpoint.",
                 "settings",
                 31,
                 resourceClass: ResourceManagerResourceClass.Configuration)
-            .AddResourceType<SharedPages.RegisterResource>(
+            .AddResourceType<ConfigurationPages.RegisterConfigurationService>(
                 SecretsVaultResourceTypeProvider.ResourceTypeId.ToString(),
                 "Secrets Vault",
-                "Inspect secrets vault resources managed through Resource Manager.",
+                "Create a Secrets Vault with a service endpoint.",
                 "key",
                 32,
                 resourceClass: ResourceManagerResourceClass.SecretsVault)
-            .AddResourceType<SharedPages.RegisterResource>(
+            .AddResourceType<ConfigurationPages.RegisterConfigurationService>(
                 DeviceRegistryResourceTypeProvider.ResourceTypeId.ToString(),
                 "Device Registry",
-                "Inspect device registry resources managed through Resource Manager.",
+                "Create a Device Registry with a service endpoint.",
                 "devices",
                 33,
                 resourceClass: ResourceManagerResourceClass.Service)
-            .AddResourceTab<ConfigurationPages.ConfigurationStoreSettings>(
+            .AddResourceOperationsPane<ConfigurationPages.ConfigurationStoreValues>(
                 ConfigurationStoreResourceTypeProvider.ResourceTypeId.ToString(),
-                new ResourceViewId(ResourceTabGroupIds.General, "settings"),
-                "Settings",
+                new ResourceViewId(ResourceTabGroupIds.General, "values"),
+                "Values",
                 20,
-                showsApplyButton: true,
                 groupTitle: ResourceTabGroupTitles.General,
                 icon: "settings")
-            .AddResourceTab<ConfigurationPages.SecretsVaultSecrets>(
+            .AddResourceOperationsPane<ConfigurationPages.SecretsVaultSecrets>(
                 SecretsVaultResourceTypeProvider.ResourceTypeId.ToString(),
                 new ResourceViewId(ResourceTabGroupIds.General, "secrets"),
                 "Secrets",
                 20,
-                showsApplyButton: true,
                 groupTitle: ResourceTabGroupTitles.General,
                 icon: "secrets")
-            .AddResourceTab<ConfigurationPages.SecretsVaultCertificates>(
+            .AddResourceOperationsPane<ConfigurationPages.SecretsVaultCertificates>(
                 SecretsVaultResourceTypeProvider.ResourceTypeId.ToString(),
                 new ResourceViewId(ResourceTabGroupIds.General, "certificates"),
                 "Certificates",
                 30,
-                showsApplyButton: true,
                 groupTitle: ResourceTabGroupTitles.General,
                 icon: "certificates")
-            .AddResourceTab<DeviceRegistryPages.DeviceRegistryDevices>(
+            .AddResourceOperationsPane<DeviceRegistryPages.DeviceRegistryDevices>(
                 DeviceRegistryResourceTypeProvider.ResourceTypeId.ToString(),
                 new ResourceViewId(ResourceTabGroupIds.General, "enrolled-devices"),
                 "Devices",
                 20,
                 groupTitle: ResourceTabGroupTitles.General,
                 icon: "devices")
-            .AddResourceTab<DeviceRegistryPages.DeviceRegistryEnrollmentProfiles>(
+            .AddResourceConfigurationView<DeviceRegistryPages.DeviceRegistryEnrollmentProfiles>(
                 DeviceRegistryResourceTypeProvider.ResourceTypeId.ToString(),
                 new ResourceViewId(ResourceTabGroupIds.General, "enrollment-profiles"),
                 "Enrollment profiles",
                 30,
                 groupTitle: ResourceTabGroupTitles.General,
                 icon: "identity")
-            .AddResourceTab<EventBrokerPages.EventBrokerStreams>(
+            .AddResourceOperationsPane<EventBrokerPages.EventBrokerStreams>(
                 EventBrokerResourceTypeProvider.ResourceTypeId.ToString(),
                 new ResourceViewId(ResourceTabGroupIds.General, "streams"),
                 "Streams",
                 20,
                 groupTitle: ResourceTabGroupTitles.General,
                 icon: "queue")
-            .AddResourceType<SharedPages.RegisterResource>(
+            .AddResourceType<SharedPages.RegisterInfrastructureResource>(
                 IdentityProvisioningResourceTypeProvider.ResourceTypeId.ToString(),
                 "Identity Provisioning",
-                "Inspect identity provisioning resources managed through Resource Manager.",
+                "Register provisioning for a host-configured identity provider.",
                 "identity",
                 34,
                 resourceClass: ResourceManagerResourceClass.Infrastructure)
-            .AddResourceType<SharedPages.RegisterResource>(
+            .AddResourceType<SharedPages.RegisterProviderResource>(
                 ContainerHostResourceTypeProvider.ResourceTypeId.ToString(),
                 "Container Host",
-                "Inspect container host resources managed through Resource Manager.",
+                "Register a container host and its published service address.",
                 "container-host",
                 35,
                 resourceClass: ResourceManagerResourceClass.Infrastructure)
-            .AddResourceType<SharedPages.RegisterResource>(
+            .AddResourceType<SharedPages.RegisterProviderResource>(
                 DockerHostResourceTypeProvider.ResourceTypeId.ToString(),
                 "Docker Host",
-                "Inspect Docker host resources managed through Resource Manager.",
+                "Register a Docker host and its published service address.",
                 "container-host",
                 35,
                 resourceClass: ResourceManagerResourceClass.Infrastructure)
-            .AddResourceType<SharedPages.RegisterResource>(
+            .AddResourceType<SharedPages.RegisterProviderResource>(
                 DockerContainerResourceTypeProvider.ResourceTypeId.ToString(),
                 "Docker Container",
-                "Inspect Docker container resources managed through Resource Manager.",
+                "Create a container on a selected Docker host.",
                 "container",
                 36,
                 resourceClass: ResourceManagerResourceClass.Container)
-            .AddResourceType<SharedPages.RegisterResource>(
+            .AddResourceType<SharedPages.RegisterInfrastructureResource>(
                 HostConfigurationSourceResourceTypeProvider.ResourceTypeId.ToString(),
                 "Host Configuration Source",
-                "Inspect host configuration source resources managed through Resource Manager.",
+                "Register a configuration source inspected by the Control Plane host.",
                 "settings",
                 37,
                 resourceClass: ResourceManagerResourceClass.Configuration)
-            .AddResourceType<SharedPages.RegisterResource>(
+            .AddResourceType<SharedPages.RegisterInfrastructureResource>(
+                DevTunnelResourceTypeProvider.ResourceTypeId.ToString(),
+                "Development Tunnel",
+                "Expose a local endpoint using a temporary or reserved URL and explicit access policy.",
+                "network",
+                38,
+                resourceClass: ResourceManagerResourceClass.Network,
+                requiresResourceDefinitionSupport: true)
+            .AddResourceType<SharedPages.RegisterInfrastructureResource>(
                 VirtualNetworkResourceTypeProvider.ResourceTypeId.ToString(),
                 "Virtual Network",
-                "Inspect virtual network resources managed through Resource Manager.",
+                "Create a logical network with an optional host networking resource.",
                 "network",
                 38,
                 resourceClass: ResourceManagerResourceClass.Network)
-            .AddResourceType<SharedPages.RegisterResource>(
+            .AddResourceType<SharedPages.RegisterInfrastructureResource>(
                 LocalHostNetworkResourceTypeProvider.ResourceTypeId.ToString(),
                 "Local Host Networking",
-                "Inspect local host networking resources managed through Resource Manager.",
+                "Register local host networking for an installed mapping adapter.",
                 "network",
                 39,
                 resourceClass: ResourceManagerResourceClass.Infrastructure)
-            .AddResourceType<SharedPages.RegisterResource>(
+            .AddResourceType<SharedPages.RegisterInfrastructureResource>(
                 MacOSHostNetworkResourceTypeProvider.ResourceTypeId.ToString(),
                 "macOS Host Networking",
-                "Inspect macOS host networking resources managed through Resource Manager.",
+                "Register networking for a macOS host mapping adapter.",
                 "network",
                 40,
                 resourceClass: ResourceManagerResourceClass.Infrastructure)
-            .AddResourceType<SharedPages.RegisterResource>(
+            .AddResourceType<SharedPages.RegisterInfrastructureResource>(
                 LocalVolumeResourceTypeProvider.ResourceTypeId.ToString(),
                 "Local Volume",
-                "Inspect local volume resources managed through Resource Manager.",
+                "Register a local volume managed by a host provisioner.",
                 "storage",
                 41,
                 resourceClass: ResourceManagerResourceClass.Storage)
@@ -369,100 +438,106 @@ public sealed class BuiltInProviderResourceManagerUiExtension(
             .AddResourceTypeEndpoint(
                 RabbitMQResourceTypeProvider.ResourceTypeId.ToString(),
                 ResourceEndpointDescriptor.Http("management", 15672, supportsPortRemapping: false))
-            .AddResourceTab<SharedPages.ApplicationConfiguration>(
+            .AddResourceConfigurationView<SharedPages.ApplicationConfiguration>(
                 ExecutableApplicationResourceTypeProvider.ResourceTypeId.ToString(),
                 ResourcePredefinedViewIds.Configuration,
                 "Configuration",
                 20,
                 groupTitle: ResourceTabGroupTitles.General)
-            .AddResourceTab<SharedPages.ApplicationConfiguration>(
+            .AddResourceConfigurationView<SharedPages.ApplicationConfiguration>(
                 AspNetCoreProjectResourceTypeProvider.ResourceTypeId.ToString(),
                 ResourcePredefinedViewIds.Configuration,
                 "Configuration",
                 20,
                 groupTitle: ResourceTabGroupTitles.General)
-            .AddResourceTab<SharedPages.ApplicationConfiguration>(
+            .AddResourceConfigurationView<SharedPages.ApplicationConfiguration>(
                 JavaScriptAppResourceTypeProvider.ResourceTypeId.ToString(),
                 ResourcePredefinedViewIds.Configuration,
                 "Configuration",
                 20,
                 groupTitle: ResourceTabGroupTitles.General)
-            .AddResourceTab<SharedPages.ApplicationConfiguration>(
+            .AddResourceConfigurationView<SharedPages.ApplicationConfiguration>(
                 JavaAppResourceTypeProvider.ResourceTypeId.ToString(),
                 ResourcePredefinedViewIds.Configuration,
                 "Configuration",
                 20,
                 groupTitle: ResourceTabGroupTitles.General)
-            .AddResourceTab<SharedPages.ApplicationConfiguration>(
+            .AddResourceConfigurationView<SharedPages.ApplicationConfiguration>(
                 GoAppResourceTypeProvider.ResourceTypeId.ToString(),
                 ResourcePredefinedViewIds.Configuration,
                 "Configuration",
                 20,
                 groupTitle: ResourceTabGroupTitles.General)
-            .AddResourceTab<SharedPages.ApplicationEnvironment>(
+            .AddResourceConfigurationView<SharedPages.ApplicationEnvironment>(
                 ExecutableApplicationResourceTypeProvider.ResourceTypeId.ToString(),
                 ResourcePredefinedViewIds.Environment,
                 "Environment",
                 25,
                 groupTitle: ResourceTabGroupTitles.Management)
-            .AddResourceTab<SharedPages.ApplicationStorage>(
+            .AddResourceOperationsPane<SharedPages.ApplicationStorage>(
                 ExecutableApplicationResourceTypeProvider.ResourceTypeId.ToString(),
                 ResourcePredefinedViewIds.Storage,
                 "Storage",
                 30,
-                groupTitle: ResourceTabGroupTitles.Storage)
-            .AddResourceTab<SharedPages.ApplicationStorage>(
+                groupTitle: ResourceTabGroupTitles.Storage,
+                icon: "storage")
+            .AddResourceOperationsPane<SharedPages.ApplicationStorage>(
                 AspNetCoreProjectResourceTypeProvider.ResourceTypeId.ToString(),
                 ResourcePredefinedViewIds.Storage,
                 "Storage",
                 30,
-                groupTitle: ResourceTabGroupTitles.Storage)
-            .AddResourceTab<SharedPages.ApplicationStorage>(
+                groupTitle: ResourceTabGroupTitles.Storage,
+                icon: "storage")
+            .AddResourceOperationsPane<SharedPages.ApplicationStorage>(
                 JavaScriptAppResourceTypeProvider.ResourceTypeId.ToString(),
                 ResourcePredefinedViewIds.Storage,
                 "Storage",
                 30,
-                groupTitle: ResourceTabGroupTitles.Storage)
-            .AddResourceTab<SharedPages.ApplicationStorage>(
+                groupTitle: ResourceTabGroupTitles.Storage,
+                icon: "storage")
+            .AddResourceOperationsPane<SharedPages.ApplicationStorage>(
                 JavaAppResourceTypeProvider.ResourceTypeId.ToString(),
                 ResourcePredefinedViewIds.Storage,
                 "Storage",
                 30,
-                groupTitle: ResourceTabGroupTitles.Storage)
-            .AddResourceTab<SharedPages.ApplicationStorage>(
+                groupTitle: ResourceTabGroupTitles.Storage,
+                icon: "storage")
+            .AddResourceOperationsPane<SharedPages.ApplicationStorage>(
                 GoAppResourceTypeProvider.ResourceTypeId.ToString(),
                 ResourcePredefinedViewIds.Storage,
                 "Storage",
                 30,
-                groupTitle: ResourceTabGroupTitles.Storage)
-            .AddResourceTab<ContainerAppPages.ApplicationDeployment>(
+                groupTitle: ResourceTabGroupTitles.Storage,
+                icon: "storage")
+            .AddResourceOperationsPane<ContainerAppPages.ApplicationDeployment>(
                 ContainerApplicationResourceTypeProvider.ResourceTypeId.ToString(),
                 new ResourceViewId(ResourceTabGroupIds.Application, "deployment"),
                 "Deployment",
                 20,
                 groupTitle: ResourceTabGroupTitles.Application,
                 icon: "deployment")
-            .AddResourceTab<ContainerAppPages.ApplicationRevisions>(
+            .AddResourceOperationsPane<ContainerAppPages.ApplicationRevisions>(
                 ContainerApplicationResourceTypeProvider.ResourceTypeId.ToString(),
                 new ResourceViewId(ResourceTabGroupIds.Application, "revisions"),
                 "Revisions",
                 25,
                 groupTitle: ResourceTabGroupTitles.Application,
                 icon: "runtime")
-            .AddResourceTab<ContainerAppPages.ContainerApplicationScaling>(
+            .AddResourceOperationsPane<ContainerAppPages.ContainerApplicationScaling>(
                 ContainerApplicationResourceTypeProvider.ResourceTypeId.ToString(),
                 new ResourceViewId(ResourceTabGroupIds.Application, "scale-replicas"),
                 "Scale and replicas",
                 30,
                 groupTitle: ResourceTabGroupTitles.Application,
                 icon: "scale")
-            .AddResourceTab<ContainerAppPages.ApplicationMonitoring>(
+            .AddResourceOperationsPane<ContainerAppPages.ApplicationMonitoring>(
                 ContainerApplicationResourceTypeProvider.ResourceTypeId.ToString(),
                 ResourcePredefinedViewIds.Monitoring,
                 "Monitoring",
                 45,
-                groupTitle: ResourceTabGroupTitles.Management)
-            .AddResourceTab<SharedPages.ApplicationConfiguration>(
+                groupTitle: ResourceTabGroupTitles.Management,
+                icon: "metrics")
+            .AddResourceConfigurationView<SharedPages.ApplicationConfiguration>(
                 ContainerApplicationResourceTypeProvider.ResourceTypeId.ToString(),
                 ResourcePredefinedViewIds.Configuration,
                 "Configuration",
@@ -504,71 +579,73 @@ public sealed class BuiltInProviderResourceManagerUiExtension(
                 "application.exposure-actions",
                 "Application exposure",
                 10)
-            .AddResourceTab<SharedPages.ApplicationStorage>(
+            .AddResourceOperationsPane<SharedPages.ApplicationStorage>(
                 ContainerApplicationResourceTypeProvider.ResourceTypeId.ToString(),
                 ResourcePredefinedViewIds.Storage,
                 "Storage",
                 60,
                 groupTitle: ResourceTabGroupTitles.Storage,
                 icon: "storage")
-            .AddResourceTab<SharedPages.ApplicationStorage>(
+            .AddResourceOperationsPane<SharedPages.ApplicationStorage>(
                 SqlServerResourceTypeProvider.ResourceTypeId.ToString(),
                 ResourcePredefinedViewIds.Storage,
                 "Storage",
                 30,
-                groupTitle: ResourceTabGroupTitles.Storage)
-            .AddResourceTab<SharedPages.ApplicationConfiguration>(
+                groupTitle: ResourceTabGroupTitles.Storage,
+                icon: "storage")
+            .AddResourceConfigurationView<SharedPages.ApplicationConfiguration>(
                 SqlServerResourceTypeProvider.ResourceTypeId.ToString(),
                 ResourcePredefinedViewIds.Configuration,
                 "Configuration",
                 20,
                 groupTitle: ResourceTabGroupTitles.General)
-            .AddResourceTab<SharedPages.ApplicationEnvironment>(
+            .AddResourceConfigurationView<SharedPages.ApplicationEnvironment>(
                 SqlServerResourceTypeProvider.ResourceTypeId.ToString(),
                 ResourcePredefinedViewIds.Environment,
                 "Environment",
                 25,
                 groupTitle: ResourceTabGroupTitles.Management)
-            .AddResourceTab<SharedPages.ApplicationConfiguration>(
+            .AddResourceConfigurationView<SharedPages.ApplicationConfiguration>(
                 RabbitMQResourceTypeProvider.ResourceTypeId.ToString(),
                 ResourcePredefinedViewIds.Configuration,
                 "Configuration",
                 20,
                 groupTitle: ResourceTabGroupTitles.General)
-            .AddResourceTab<SharedPages.ApplicationEnvironment>(
+            .AddResourceConfigurationView<SharedPages.ApplicationEnvironment>(
                 RabbitMQResourceTypeProvider.ResourceTypeId.ToString(),
                 ResourcePredefinedViewIds.Environment,
                 "Environment",
                 25,
                 groupTitle: ResourceTabGroupTitles.Management)
-            .AddResourceTab<SharedPages.ApplicationStorage>(
+            .AddResourceOperationsPane<SharedPages.ApplicationStorage>(
                 RabbitMQResourceTypeProvider.ResourceTypeId.ToString(),
                 ResourcePredefinedViewIds.Storage,
                 "Storage",
                 30,
-                groupTitle: ResourceTabGroupTitles.Storage)
-            .AddResourceTab<RabbitMQPages.RabbitMQBroker>(
+                groupTitle: ResourceTabGroupTitles.Storage,
+                icon: "storage")
+            .AddResourceOperationsPane<RabbitMQPages.RabbitMQBroker>(
                 RabbitMQResourceTypeProvider.ResourceTypeId.ToString(),
                 new ResourceViewId(ResourceTabGroupIds.Messaging, "broker"),
                 "Broker",
                 35,
                 groupTitle: ResourceTabGroupTitles.Messaging,
                 icon: "queue")
-            .AddResourceTab<RabbitMQPages.RabbitMQDashboard>(
+            .AddResourceOperationsPane<RabbitMQPages.RabbitMQDashboard>(
                 RabbitMQResourceTypeProvider.ResourceTypeId.ToString(),
-                new ResourceViewId(ResourceTabGroupIds.Messaging, "dashboard"),
-                "Dashboard",
+                new ResourceViewId(ResourceTabGroupIds.Messaging, "broker-status"),
+                "Broker status",
                 37,
                 groupTitle: ResourceTabGroupTitles.Messaging,
                 icon: "metrics")
-            .AddResourceTab<RabbitMQPages.RabbitMQTopology>(
+            .AddResourceOperationsPane<RabbitMQPages.RabbitMQTopology>(
                 RabbitMQResourceTypeProvider.ResourceTypeId.ToString(),
                 new ResourceViewId(ResourceTabGroupIds.Messaging, "topology"),
                 "Topology",
                 40,
                 groupTitle: ResourceTabGroupTitles.Messaging,
                 icon: "queue")
-            .AddResourceTab<SqlServerPages.SqlServerDatabases>(
+            .AddResourceOperationsPane<SqlServerPages.SqlServerDatabases>(
                 SqlServerResourceTypeProvider.ResourceTypeId.ToString(),
                 new ResourceViewId(ResourceTabGroupIds.Application, "databases"),
                 "Databases",

@@ -30,6 +30,23 @@ public sealed class LogSourceCatalog(
                 {
                     matchedSourceIds.Add(contributedSource.Id);
                 }
+                else if (source is
+                    {
+                        Kind: ResourceLogSourceKind.ProcessOutput,
+                        Origin: ResourceLogSourceOrigin.ProviderDefault,
+                        Purpose: ResourceLogSourcePurpose.Default,
+                        ProducerResourceId: null
+                    } && contributedSources.Any(candidate =>
+                        string.Equals(candidate.ResourceId, resource.Id, StringComparison.OrdinalIgnoreCase) &&
+                        candidate.Kind == ResourceLogSourceKind.Container &&
+                        candidate.Purpose == ResourceLogSourcePurpose.Default &&
+                        candidate.Origin == ResourceLogSourceOrigin.ProviderProjected &&
+                        !string.IsNullOrWhiteSpace(candidate.ProducerResourceId) &&
+                        candidate.SupportsReading))
+                {
+                    // Replica sources supply the console. Keep their individual IDs and capabilities.
+                    continue;
+                }
 
                 projected.Add(ToLogSource(resource, source, contributedSource));
             }

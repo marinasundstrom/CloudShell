@@ -31,6 +31,7 @@
             <FluentButton Appearance="Appearance.Neutral" Class="mobile-icon-only"
                           IconStart="@(new Icons.Regular.Size20.ArrowSync())"
                           Title="@L["Refresh"]" aria-label="@L["Refresh"]"
+                          Disabled="@(IsLoadingSources || IsLoading)"
                           OnClick="RefreshSelectedLog">
                 <span class="mobile-button-label">@L["Refresh"]</span>
             </FluentButton>
@@ -39,7 +40,7 @@
 }
 else if (ShowHeading)
 {
-    <PageHeading Eyebrow="@L["Logs"].Value"
+    <PageHeading Eyebrow="@L["Telemetry"].Value"
                  Title="@L["Logs"].Value"
                  Description="@L["Browse log sources registered by resources, providers, and extensions."].Value">
         <Actions>
@@ -52,6 +53,7 @@ else if (ShowHeading)
             <FluentButton Appearance="Appearance.Neutral" Class="mobile-icon-only"
                           IconStart="@(new Icons.Regular.Size20.ArrowSync())"
                           Title="@L["Refresh"]" aria-label="@L["Refresh"]"
+                          Disabled="@(IsLoadingSources || IsLoading)"
                           OnClick="RefreshSelectedLog">
                 <span class="mobile-button-label">@L["Refresh"]</span>
             </FluentButton>
@@ -59,9 +61,20 @@ else if (ShowHeading)
     </PageHeading>
 }
 
-<section class="trace-workspace">
-    <div class="log-viewer @(UsePanel ? "panel" : null)">
-        @if (selectionIssue is not null)
+<section class="trace-workspace log-workspace">
+    <div class="log-viewer log-explorer @(UsePanel ? "panel" : null)">
+        @if (!HasLoadedSources || IsLoadingSources)
+        {
+            <PanelLoadingIndicator Label="@L["Loading log sources…"].Value" />
+        }
+        else if (SourceLoadFailed)
+        {
+            <ResourceCallout Severity="ResourceSignalSeverity.Warning" Title="@L["Log sources could not be loaded"].Value">
+                <p>@L["Try again to reconnect to the available log sources."]</p>
+                <FluentButton OnClick="RefreshSelectedLog">@L["Retry"]</FluentButton>
+            </ResourceCallout>
+        }
+        else if (selectionIssue is not null)
         {
             <EmptyState Title="@selectionIssue.Title" Message="@selectionIssue.Message">
                 <FluentAnchor Appearance="Appearance.Neutral" Href="@selectionIssue.RecoveryHref">
@@ -71,8 +84,8 @@ else if (ShowHeading)
         }
         else if (selected is null)
         {
-            <EmptyState Title="@L["No log selected"].Value"
-                        Message="@L["Select a log source to inspect recent entries."].Value" />
+            <EmptyState Title="@L["No log sources available"].Value"
+                        Message="@L["No logs are registered for this view. Refresh after starting a resource that provides logs."].Value" />
         }
         else
         {
@@ -93,26 +106,29 @@ else if (ShowHeading)
 
             @if (selectedLogView == LogSourcesView)
             {
-                <TelemetryExplorerHeader ShowSummary="@ShowSourceSummary"
-                                         Title="@L["Log sources"].Value"
-                                         Description="@L["{0} source(s) available", GetInventoryLogSources().Count].Value">
-                    <Actions>
-                        @if (!Inline)
-                        {
-                            <ResourceSourceSelect Id="log-resource-filter"
-                                                  Label="@L["Resource"]"
-                                                  Options="LogResourceFilters"
-                                                  SelectedResourceId="selectedResourceFilterId"
-                                                  SelectedResourceIdChanged="SelectResourceFilter"
-                                                  AllOptionLabel="@L["All resources"].Value" />
-                        }
-                    </Actions>
-                </TelemetryExplorerHeader>
-
                 var inventorySources = GetInventoryLogSources();
+                @if (ShowSourceSummary || (!Inline && ShowResourceSelector))
+                {
+                    <TelemetryExplorerHeader ShowSummary="@ShowSourceSummary"
+                                             Title="@L["Log sources"].Value"
+                                             Description="@L[inventorySources.Count == 1 ? "{0} source available" : "{0} sources available", inventorySources.Count].Value">
+                        <Actions>
+                            @if (!Inline && ShowResourceSelector)
+                            {
+                                <ResourceSourceSelect Id="log-resource-filter"
+                                                      Label="@L["Resource"]"
+                                                      Options="LogResourceFilters"
+                                                      SelectedResourceId="@selectedResourceFilterId"
+                                                      SelectedResourceIdChanged="SelectResourceFilter"
+                                                      AllOptionLabel="@L["All resources"].Value" />
+                            }
+                        </Actions>
+                    </TelemetryExplorerHeader>
+                }
+
                 @if (ShowSourceInventory && inventorySources.Count > 0)
                 {
-                    <div class="log-source-inventory-shell">
+                    <div class="log-source-inventory-shell" role="region" aria-label="@L["Log sources"].Value" tabindex="0">
                         <table class="log-source-inventory" aria-label="@L["Log sources"]">
                             <thead>
                                 <tr>
@@ -131,7 +147,7 @@ else if (ShowHeading)
                                     var isSelected = string.Equals(source.Id, selected.Id, StringComparison.OrdinalIgnoreCase);
                                     var isSelectable = IsSelectableLogSource(source, logs);
                                     var activityRoute = BuildActivityRoute(source);
-                                    <tr class="@(isSelected ? "selected" : null)">
+                                    <tr @key="source.Id" class="@(isSelected ? "selected" : null)" aria-current="@(isSelected ? "true" : null)">
                                         <td class="log-source-inventory-source">
                                             <span title="@GetLogSourceLabel(source)">@GetLogSourceLabel(source)</span>
                                         </td>
@@ -139,21 +155,35 @@ else if (ShowHeading)
                                             <span title="@source.Name">@source.Name</span>
                                             @if (!string.IsNullOrWhiteSpace(source.Description))
                                             {
-                                                <small>@source.Description</small>
+                                                <small title="@source.Description">@source.Description</small>
                                             }
+                                            <div class="log-source-metadata">
+                                                <ResourceDetailsDisclosure Title="@L["Source details"].Value">
+                                                    @if (!string.IsNullOrWhiteSpace(source.Description))
+                                                    {
+                                                        <dt>@L["Description"]</dt>
+                                                        <dd>@source.Description</dd>
+                                                    }
+                                                    <dt>@L["Kind"]</dt>
+                                                    <dd>@FormatLogSourceKind(source.Kind)</dd>
+                                                    <dt>@L["Format"]</dt>
+                                                    <dd>@FormatLogFormat(source.Format)</dd>
+                                                    <dt>@L["Availability"]</dt>
+                                                    <dd>@FormatAvailability(source.Availability)</dd>
+                                                    <dt>@L["Capabilities"]</dt>
+                                                    <dd>@FormatCapabilities(source.Capabilities)</dd>
+                                                </ResourceDetailsDisclosure>
+                                            </div>
                                         </td>
                                         <td>@FormatLogSourceKind(source.Kind)</td>
                                         <td>@FormatLogFormat(source.Format)</td>
                                         <td>@FormatAvailability(source.Availability)</td>
                                         <td>@FormatCapabilities(source.Capabilities)</td>
                                         <td class="log-source-inventory-action">
-                                            @if (isSelected)
-                                            {
-                                                <span>@L["Selected"]</span>
-                                            }
-                                            else if (isSelectable)
+                                            @if (isSelectable)
                                             {
                                                 <FluentAnchor Appearance="Appearance.Neutral"
+                                                              aria-label="@L["Open {0}", GetLogOptionLabel(source)].Value"
                                                               Href="@BuildLogSourceRoute(source, TraceId)">
                                                     @L["Open"]
                                                 </FluentAnchor>
@@ -185,6 +215,7 @@ else if (ShowHeading)
             }
             else
             {
+                var loadingEntries = IsLoading || !IsLoadedSource(selected);
                 <TelemetryExplorerHeader ShowSummary="@ShowSourceSummary"
                                          Title="@GetLogSourceLabel(selected)"
                                          Description="@GetLogMetadataLabel(selected)">
@@ -195,12 +226,12 @@ else if (ShowHeading)
                                 @L["Clear trace filter"]
                             </FluentButton>
                         }
-                        @if (!Inline)
+                        @if (!Inline && ShowResourceSelector)
                         {
                             <ResourceSourceSelect Id="log-resource-filter"
                                                   Label="@L["Resource"]"
                                                   Options="LogResourceFilters"
-                                                  SelectedResourceId="selectedResourceFilterId"
+                                                  SelectedResourceId="@selectedResourceFilterId"
                                                   SelectedResourceIdChanged="SelectResourceFilter"
                                                   AllOptionLabel="@L["All resources"].Value" />
                         }
@@ -244,13 +275,13 @@ else if (ShowHeading)
                             @L["Wrap"]
                         </FluentCheckbox>
                         <FluentCheckbox Class="log-wrap-toggle" @bind-Value="ShowStructuredOnly"
-                                        Disabled="@(GetStructuredEntryCount() == 0)">
+                                        Disabled="@(loadingEntries || (!ShowStructuredOnly && GetStructuredEntryCount() == 0))">
                             @L["Structured only"]
                         </FluentCheckbox>
                         @if (selected.SupportsStreaming)
                         {
                             <FluentCheckbox Class="log-stream-toggle" Value="@IsSelectedLogStreaming(selected)"
-                                            ValueChanged="enabled => SetStreamingEnabled(selected, enabled)" Disabled="@IsLoading">
+                                            ValueChanged="enabled => SetStreamingEnabled(selected, enabled)" Disabled="@loadingEntries">
                                 @(IsSelectedLogStreaming(selected) ? L["Streaming"] : L["Stream"])
                             </FluentCheckbox>
                         }
@@ -267,11 +298,9 @@ else if (ShowHeading)
                     <p class="log-description">@L["Showing entries correlated with trace {0}.", FormatTraceId(TraceId)]</p>
                 }
 
-                @if (IsLoading)
+                @if (loadingEntries)
                 {
-                    <EmptyState Title="@L["Loading log entries"].Value"
-                                Message="@L["Reading recent output from {0}.", selected.Provider].Value"
-                                Compact="true" />
+                    <PanelLoadingIndicator Label="@L["Loading log entries…"].Value" />
                 }
                 else if (ReadError is not null)
                 {
@@ -289,27 +318,44 @@ else if (ShowHeading)
                     {
                         var visibleEntries = GetVisibleEntries();
 
-                        <div class="log-history-bar">
-                            <FluentButton Appearance="Appearance.Neutral" Disabled="@(!CanLoadOlderEntries || IsLoadingOlder)"
-                                          OnClick="LoadOlderEntriesAsync">
-                                @(IsLoadingOlder ? L["Loading older"] : L["Load older"])
-                            </FluentButton>
-                            <span>@GetEntryCountLabel(visibleEntries.Count)</span>
+                        <div class="signal-filter-bar">
+                            <ResourceInventoryFilters @bind-Search="WindowFilter.Search" @bind-Filter="WindowFilter.Level"
+                                                      SearchLabel="@L["Search loaded log entries"].Value" Placeholder="@L["Search"].Value"
+                                                      FilterLabel="@L["Log severity"].Value" AllLabel="@L["All levels"].Value"
+                                                      Options="@Entries.Select(SignalFilter.Severity)" />
+                            @if (CanLoadOlderEntries || IsLoadingOlder)
+                            {
+                                <FluentButton Appearance="Appearance.Neutral" Disabled="@IsLoadingOlder"
+                                              OnClick="LoadOlderEntriesAsync">
+                                    @(IsLoadingOlder ? L["Loading older"] : L["Load older"])
+                                </FluentButton>
+                            }
+                            <span role="status">@GetEntryCountLabel(visibleEntries.Count)</span>
                         </div>
 
                         @if (visibleEntries.Count == 0)
                         {
-                            <EmptyState Title="@GetEmptyFilteredTitle()"
-                                        Message="@GetEmptyFilteredMessage()"
-                                        Compact="true" />
+                            @if (WindowFilter.Active)
+                            {
+                                <EmptyState Title="@L["No matching log entries"].Value" Compact="true">
+                                    <FluentButton OnClick="WindowFilter.Clear">@L["Clear search and level"]</FluentButton>
+                                </EmptyState>
+                            }
+                            else
+                            {
+                                <EmptyState Title="@GetEmptyFilteredTitle()"
+                                            Message="@GetEmptyFilteredMessage()"
+                                            Compact="true" />
+                            }
                         }
                         else
                         {
                             <LogViewer @ref="LogViewerComponent"
                                        Entries="visibleEntries"
+                                       Search="@WindowFilter.Search"
                                        WrapMessages="WrapLogMessages"
                                        AriaLabel="@selected.Name"
-                                       TraceRouteFactory="entry => BuildTraceRoute(selected.ResourceId, entry.TraceId!)" />
+                                       TraceRouteFactory="entry => BuildTraceRoute(selected.ResourceId, entry)" />
                         }
                     }
                 }
@@ -318,6 +364,8 @@ else if (ShowHeading)
     </section>
 
 @code {
+    [CascadingParameter] public OperationsWorkspaceContext? Workspace { get; set; }
+    private string LogsHome => Workspace is null ? "/logs" : OperationsNavigation.Pane(null, "logs");
     [Parameter]
     public string? ResourceId { get; set; }
 
@@ -346,6 +394,9 @@ else if (ShowHeading)
     public bool ShowSourceSummary { get; set; } = true;
 
     [Parameter]
+    public bool ShowResourceSelector { get; set; } = true;
+
+    [Parameter]
     public bool ShowSourceDescription { get; set; } = true;
 
     [Parameter]
@@ -368,6 +419,7 @@ else if (ShowHeading)
     private bool CanLoadOlderEntries { get; set; }
     private bool IsStreaming { get; set; }
     private bool WrapLogMessages { get; set; }
+    private readonly SignalFilter WindowFilter = new();
     private bool ShowStructuredOnly { get; set; }
     private bool ShouldScrollToLatest { get; set; }
     private int ScrollToLatestAttemptCount { get; set; }
@@ -391,10 +443,47 @@ else if (ShowHeading)
     private const int MaxWindowEntries = 500;
     private const int MaxScrollToLatestAttempts = 8;
 
-    protected override async Task OnParametersSetAsync()
+    private bool HasLoadedSources;
+    private bool HasRendered;
+    private bool IsLoadingSources { get; set; }
+    private bool SourceLoadFailed { get; set; }
+
+    protected override Task OnParametersSetAsync() =>
+        HasRendered ? LoadParametersAsync() : Task.CompletedTask;
+
+    private readonly SemaphoreSlim LoadGate = new(1, 1);
+    private LogLoadSelection? LoadedSelection;
+    private sealed record LogLoadSelection(string? ResourceId, string? SourceId, string? TraceId,
+        string? View, string? SourceIds, bool Inline, IReadOnlyList<LogSource>? Sources);
+
+    private async Task LoadParametersAsync()
+    {
+        await LoadGate.WaitAsync();
+        try
+        {
+            if (IsDisposed) return;
+            var selection = new LogLoadSelection(ResourceId, LogSourceId, TraceId, View, SourceIds, Inline, LogSources);
+            if (selection == LoadedSelection) return;
+            if (LoadedSelection is { } prior && (prior.ResourceId != ResourceId || prior.SourceId != LogSourceId ||
+                prior.TraceId != TraceId || prior.SourceIds != SourceIds))
+            {
+                WindowFilter.Clear();
+                ShowStructuredOnly = false;
+            }
+            LoadedSelection = selection;
+            await LoadParametersCoreAsync();
+        }
+        finally { LoadGate.Release(); }
+    }
+
+    private async Task LoadParametersCoreAsync()
     {
         DisplaySelection = await DisplaySettings.GetAsync();
-        await LoadVisibleLogsAsync();
+        if (!await TryLoadVisibleLogsAsync())
+        {
+            await StopStreamingAsync();
+            return;
+        }
         if (Inline && !IsDisposed)
         {
             await InvokeAsync(StateHasChanged);
@@ -418,8 +507,7 @@ else if (ShowHeading)
             return;
         }
 
-        if (!string.Equals(LoadedLogId, selected.Id, StringComparison.OrdinalIgnoreCase) ||
-            IsLoadedMergedSourceFilterStale(selected))
+        if (!IsLoadedSource(selected))
         {
             await StopStreamingAsync();
             await LoadLogAsync(selected);
@@ -433,6 +521,17 @@ else if (ShowHeading)
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (firstRender)
+        {
+            HasRendered = true;
+            await LoadParametersAsync();
+            if (!IsDisposed)
+            {
+                await InvokeAsync(StateHasChanged);
+            }
+            return;
+        }
+
         if (!ShouldScrollToLatest)
         {
             if (PreservePrependedScrollHeight is { } previousScrollHeight)
@@ -588,9 +687,10 @@ else if (ShowHeading)
                 .Select(source => source.Id)
                 .OrderBy(id => id, StringComparer.OrdinalIgnoreCase));
 
-    private bool IsLoadedMergedSourceFilterStale(LogSource selected) =>
-        IsCombinedLog(selected) &&
-        !string.Equals(LoadedMergedSourceFilterKey, GetMergedSourceFilterKey(), StringComparison.Ordinal);
+    private bool IsLoadedSource(LogSource selected) =>
+        string.Equals(LoadedLogId, selected.Id, StringComparison.OrdinalIgnoreCase) &&
+        (!IsCombinedLog(selected) ||
+         string.Equals(LoadedMergedSourceFilterKey, GetMergedSourceFilterKey(), StringComparison.Ordinal));
 
     private void SelectAllMergedSources() =>
         NavigateToMergedSourceFilter(null);
@@ -640,7 +740,7 @@ else if (ShowHeading)
             entries = entries.Where(LogView.HasStructuredMetadata);
         }
 
-        return entries.ToArray();
+        return WindowFilter.Active ? entries.Where(WindowFilter.Matches).ToArray() : entries.ToArray();
     }
 
     private int GetStructuredEntryCount() =>
@@ -648,10 +748,33 @@ else if (ShowHeading)
 
     private string GetEntryCountLabel(int visibleEntryCount)
     {
+        if (WindowFilter.Active) return L["{0} of {1} entries", visibleEntryCount, Entries.Count].Value;
         var structuredCount = GetStructuredEntryCount();
         return ShowStructuredOnly
-            ? L["{0} structured entries in view", visibleEntryCount].Value
-            : L["{0} entries in view / {1} structured", visibleEntryCount, structuredCount].Value;
+            ? L[visibleEntryCount == 1 ? "{0} structured entry in view" : "{0} structured entries in view", visibleEntryCount].Value
+            : L[visibleEntryCount == 1 ? "{0} entry in view / {1} structured" : "{0} entries in view / {1} structured", visibleEntryCount, structuredCount].Value;
+    }
+
+    private async Task<bool> TryLoadVisibleLogsAsync()
+    {
+        IsLoadingSources = true;
+        SourceLoadFailed = false;
+        try
+        {
+            await LoadVisibleLogsAsync();
+            return true;
+        }
+        catch (Exception exception)
+        {
+            SourceLoadFailed = true;
+            Logger.LogWarning("Log source discovery failed ({ExceptionType}).", exception.GetType().Name);
+            return false;
+        }
+        finally
+        {
+            IsLoadingSources = false;
+            HasLoadedSources = true;
+        }
     }
 
     private async Task LoadVisibleLogsAsync()
@@ -670,12 +793,8 @@ else if (ShowHeading)
         }
 
         var allLogSources = await LogManager.ListLogSourcesAsync();
-        var resourceIds = allLogSources
-            .Select(log => log.ResourceId)
-            .Where(resourceId => !string.IsNullOrWhiteSpace(resourceId))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-        IReadOnlyList<Resource> resources = resourceIds.Length == 0 &&
+        var resourceIds = LogSourceResourceFilter.GetResourceIds(allLogSources);
+        IReadOnlyList<Resource> resources = resourceIds.Count == 0 &&
             string.IsNullOrWhiteSpace(ResourceId)
             ? []
             : await ResourceManager.ListResourcesAsync();
@@ -687,7 +806,7 @@ else if (ShowHeading)
                 resourceId!,
                 resourcesById.TryGetValue(resourceId!, out var resource)
                     ? GetResourceLabel(resource)
-                    : allLogSources.First(log => string.Equals(log.ResourceId, resourceId, StringComparison.OrdinalIgnoreCase)).SourceName))
+                    : allLogSources.First(log => LogSourceResourceFilter.Matches(log, resourceId!)).SourceName))
             .OrderBy(option => option.Name, StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
@@ -699,7 +818,7 @@ else if (ShowHeading)
         VisibleLogSources = selectedResourceFilterId is null
             ? allLogSources
             : allLogSources
-                .Where(log => string.Equals(log.ResourceId, selectedResourceFilterId, StringComparison.OrdinalIgnoreCase))
+                .Where(log => LogSourceResourceFilter.Matches(log, selectedResourceFilterId))
                 .ToArray();
     }
 
@@ -797,7 +916,7 @@ else if (ShowHeading)
             query["traceId"] = TraceId.Trim();
         }
 
-        Navigation.NavigateTo(Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString("/logs", query));
+        Navigation.NavigateTo(Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(LogsHome, query));
     }
 
     private void SelectLog(string? logId)
@@ -817,7 +936,7 @@ else if (ShowHeading)
     }
 
     private string GetLogOptionLabel(LogSource log) =>
-        IsCombinedLog(log)
+        !ShowResourceSelector || IsCombinedLog(log)
             ? log.Name
             : $"{GetLogSourceLabel(log)} / {log.Name}";
 
@@ -828,7 +947,14 @@ else if (ShowHeading)
             return $"{log.Name} / {log.Provider} / {log.SourceKind}";
         }
 
-        return $"{log.Name} / {log.Provider} / {FormatLogSourceKind(log.Kind)} / {FormatLogFormat(log.Format)} / {FormatAvailability(log.Availability)}";
+        return string.Join(" · ", new[]
+        {
+            log.Name,
+            log.Provider,
+            FormatLogSourceKind(log.Kind),
+            FormatLogFormat(log.Format),
+            FormatAvailability(log.Availability)
+        }.Where(value => !string.IsNullOrWhiteSpace(value)).Distinct(StringComparer.OrdinalIgnoreCase));
     }
 
     private string GetLogSourceLabel(LogSource log) =>
@@ -934,7 +1060,7 @@ else if (ShowHeading)
                     query["resourceId"] = resourceId;
                 }
 
-                Navigation.NavigateTo(Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString("/logs", query));
+                Navigation.NavigateTo(Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(LogsHome, query));
             }
 
             return;
@@ -945,7 +1071,26 @@ else if (ShowHeading)
 
     private async Task RefreshSelectedLog()
     {
-        await LoadVisibleLogsAsync();
+        await LoadGate.WaitAsync();
+        try
+        {
+            if (!IsDisposed) await RefreshSelectedLogCoreAsync();
+        }
+        finally { LoadGate.Release(); }
+    }
+
+    private async Task RefreshSelectedLogCoreAsync()
+    {
+        if (!await TryLoadVisibleLogsAsync())
+        {
+            await StopStreamingAsync();
+            return;
+        }
+        if (ResolveLogView() == LogSourcesView)
+        {
+            await StopStreamingAsync();
+            return;
+        }
         var selected = GetSelectedLog(GetSelectableLogs());
         if (selected is not null)
         {
@@ -957,16 +1102,25 @@ else if (ShowHeading)
 
     private async Task LoadLogAsync(LogSource log)
     {
+        if (IsDisposed) return;
+        var requestedFilter = IsCombinedLog(log) ? GetMergedSourceFilterKey() : null;
         IsLoading = true;
         ReadError = null;
         try
         {
             ActiveLogSession = await OpenLogSessionAsync(log);
-            Entries = ActiveLogSession is null
+            if (IsDisposed)
+            {
+                await StopStreamingAsync();
+                return;
+            }
+            var entries = ActiveLogSession is null
                 ? []
                 : (await ActiveLogSession.ReadAsync(InitialWindowEntries))
                     .Select(entry => ToDisplayEntry(log, entry))
                     .ToArray();
+            if (IsDisposed) return;
+            Entries = entries;
             if (!log.SupportsStreaming && ActiveLogSession is { } readSession)
             {
                 ActiveLogSession = null;
@@ -978,7 +1132,7 @@ else if (ShowHeading)
                 RequestScrollToLatest();
             }
             LoadedLogId = log.Id;
-            LoadedMergedSourceFilterKey = IsCombinedLog(log) ? GetMergedSourceFilterKey() : null;
+            LoadedMergedSourceFilterKey = requestedFilter;
         }
         catch (Exception exception)
         {
@@ -987,6 +1141,7 @@ else if (ShowHeading)
                 ActiveLogSession = null;
                 await failedSession.DisposeAsync();
             }
+            if (IsDisposed) return;
             Entries = [];
             CanLoadOlderEntries = false;
             ReadError = FormatLogReadFailure(exception, "load log entries");
@@ -995,7 +1150,7 @@ else if (ShowHeading)
                 "Failed to load log source {LogSourceId}.",
                 log.Id);
             LoadedLogId = log.Id;
-            LoadedMergedSourceFilterKey = IsCombinedLog(log) ? GetMergedSourceFilterKey() : null;
+            LoadedMergedSourceFilterKey = requestedFilter;
             CancelScrollToLatest();
         }
         finally
@@ -1126,7 +1281,7 @@ else if (ShowHeading)
 
     private async Task StartStreamingAsync(LogSource log)
     {
-        if (!log.SupportsStreaming ||
+        if (IsDisposed || !log.SupportsStreaming ||
             IsSelectedLogStreaming(log))
         {
             return;
@@ -1136,7 +1291,22 @@ else if (ShowHeading)
         ActiveLogSession = null;
         await StopStreamingAsync();
 
-        ActiveLogSession = loadedSession ?? await OpenLogSessionAsync(log);
+        try
+        {
+            ActiveLogSession = loadedSession ?? await OpenLogSessionAsync(log);
+            if (IsDisposed)
+            {
+                await StopStreamingAsync();
+                return;
+            }
+        }
+        catch (Exception exception)
+        {
+            ReadError = FormatLogReadFailure(exception, "start log streaming");
+            Logger.LogWarning(exception, "Failed to open log stream {LogSourceId}.", log.Id);
+            return;
+        }
+
         if (ActiveLogSession is null)
         {
             return;
@@ -1367,7 +1537,7 @@ else if (ShowHeading)
             query["traceId"] = traceId.Trim();
         }
 
-        return Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString("/logs", query);
+        return Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(LogsHome, query);
     }
 
     private string BuildLogSourceRoute(LogSource log, string? traceId = null)
@@ -1382,13 +1552,17 @@ else if (ShowHeading)
             ["logSourceId"] = log.Id
         };
         AddLogViewQuery(query, LogStreamView);
+        if (GetSelectedResourceFilterId() is { Length: > 0 } resourceId)
+        {
+            query["resourceId"] = resourceId;
+        }
 
         if (!string.IsNullOrWhiteSpace(traceId))
         {
             query["traceId"] = traceId.Trim();
         }
 
-        return Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString("/logs", query);
+        return Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(LogsHome, query);
     }
 
     private string BuildLogViewRoute(string view, LogSource? selected)
@@ -1422,7 +1596,7 @@ else if (ShowHeading)
             query["resourceId"] = resourceId;
         }
 
-        return Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString("/logs", query);
+        return Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(LogsHome, query);
     }
 
     private void AddLogViewQuery(Dictionary<string, string?> query, string view)
@@ -1484,28 +1658,17 @@ else if (ShowHeading)
             ? L["Select at least one source to read merged log entries."].Value
             : L["This log source did not return recent entries."].Value;
 
-    private string BuildTraceRoute(string? resourceId, string traceId)
+    private string BuildTraceRoute(string? resourceId, LogEntry entry)
     {
-        var query = new Dictionary<string, string?>
+        if ((Inline || Workspace is { IsSystem: false }) && !string.IsNullOrWhiteSpace(resourceId))
         {
-            ["traceId"] = traceId
-        };
-
-        if (Inline && !string.IsNullOrWhiteSpace(resourceId))
-        {
-            return Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(
-                ResourceManagerShellLinks.ResourceDetails(ShellRoutes, resourceId, ResourcePredefinedViewIds.Traces),
-                query);
+            var path = ResourceManagerShellLinks.ResourceDetails(ShellRoutes, resourceId, ResourcePredefinedViewIds.Traces);
+            return ResourceManagerShellLinks.TraceDetails(path, null, entry.TraceId!, entry.SpanId);
         }
 
-        if (!string.IsNullOrWhiteSpace(resourceId))
-        {
-            query["resourceId"] = resourceId;
-        }
-
-        return Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(
-            "/telemetry/traces",
-            query);
+        return ResourceManagerShellLinks.TraceDetails(
+            Workspace is null ? "/telemetry/traces" : OperationsNavigation.Pane(null, "traces"),
+            resourceId, entry.TraceId!, entry.SpanId);
     }
 
     private static string FormatTraceId(string traceId) =>
@@ -1547,7 +1710,7 @@ else if (ShowHeading)
         !LogResourceFilters.Any(option =>
             string.Equals(option.ResourceId, ResourceId, StringComparison.OrdinalIgnoreCase));
 
-    private static string BuildAllLogsRoute() => "/logs";
+    private string BuildAllLogsRoute() => LogsHome;
 
     private sealed record LogSelectionIssue(
         string Title,

@@ -147,7 +147,8 @@ public sealed class RabbitMQManagementApiAccessReconciler(
     IConfiguration configuration,
     IOptions<RabbitMQManagementAccessOptions> options,
     IRabbitMQPrincipalCredentialProvider credentialProvider,
-    IRabbitMQBootstrapCredentialProvider bootstrapCredentials) :
+    IRabbitMQBootstrapCredentialProvider bootstrapCredentials,
+    IContainerHostCommandPlatform? commandPlatform = null) :
     IRabbitMQAccessReconciler
 {
     public const string HttpClientName = "CloudShell.RabbitMQ.Management";
@@ -298,10 +299,11 @@ public sealed class RabbitMQManagementApiAccessReconciler(
             cancellationToken);
     }
 
-    private static bool TryGetManagementUri(
+    private bool TryGetManagementUri(
         Resource resource,
         out Uri managementUri) =>
-        RabbitMQManagementApiHttp.TryGetResourceModelManagementUri(resource, out managementUri);
+        RabbitMQManagementApiHttp.TryGetResourceModelManagementUri(
+            resource, out managementUri, commandPlatform?.CreatePlan(resource.EffectiveResourceId).Connectivity);
 
     private static bool IsBrokerPermission(string permission) =>
         RabbitMQManagementAccessRules.IsBrokerPermission(permission);
@@ -545,7 +547,8 @@ internal static class RabbitMQManagementApiHttp
 
     public static bool TryGetResourceModelManagementUri(
         Resource resource,
-        out Uri managementUri)
+        out Uri managementUri,
+        ContainerHostConnectivity? connectivity = null)
     {
         var endpoint = resource.Attributes
             .GetObject<NetworkingEndpointRequestValue[]>(
@@ -553,11 +556,12 @@ internal static class RabbitMQManagementApiHttp
             .FirstOrDefault(endpoint =>
                 string.Equals(endpoint.Name, "management", StringComparison.OrdinalIgnoreCase) &&
                 string.Equals(endpoint.Protocol, "http", StringComparison.OrdinalIgnoreCase) &&
-                !string.IsNullOrWhiteSpace(endpoint.Host) &&
                 endpoint.Port is > 0);
-        if (endpoint is not null &&
+        var requestedHost = endpoint?.Host ?? endpoint?.IpAddress;
+        var host = (connectivity ?? ContainerHostConnectivity.Local).ResolveServiceHost(requestedHost);
+        if (endpoint is not null && host is not null &&
             Uri.TryCreate(
-                $"http://{endpoint.Host!.Trim()}:{endpoint.Port!.Value}",
+                $"http://{ContainerHostConnectivity.FormatHost(host)}:{endpoint.Port!.Value}",
                 UriKind.Absolute,
                 out var endpointUri))
         {

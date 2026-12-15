@@ -1,10 +1,29 @@
+@using CloudShell.Hosting.Components.Layout
 @using CloudShell.Abstractions.Observability
 @using System.Globalization
 @implements IDisposable
 @inject IResourceManager ResourceManager
 @inject IResourceMonitoringManager MonitoringManager
 
-@if (Application is null)
+@if (Application is null && (IsLoading || Error is not null))
+{
+    <ResourcePanel Title="Monitoring">
+        <Actions>
+            <FluentButton IconStart="@(new Icons.Regular.Size20.ArrowSync())" Disabled="@IsLoading" OnClick="RefreshAsync">Retry</FluentButton>
+        </Actions>
+        <ChildContent>
+            @if (IsLoading)
+            {
+                <PanelLoadingIndicator Label="Loading monitoring…" />
+            }
+            else
+            {
+                <p role="alert">@Error</p>
+            }
+        </ChildContent>
+    </ResourcePanel>
+}
+else if (Application is null)
 {
     <EmptyState Title="Monitoring is unavailable"
                 Message="The resource may have been removed or is no longer visible." />
@@ -16,44 +35,38 @@ else if (!BuiltInProviderResourceUiTypes.IsContainerApplication(Application.Effe
 }
 else
 {
-    <section class="blade-section">
-        <div class="resource-activity-header">
-            <div>
-                <h3>Monitoring</h3>
-                <span>@GetStatusText()</span>
-            </div>
-            <div class="resource-monitoring-actions">
-                <FluentCheckbox @bind-Value="AutoRefresh">
-                    Auto-refresh
-                </FluentCheckbox>
-                @if (!AutoRefresh)
-                {
-                    <FluentButton Appearance="Appearance.Neutral" IconStart="@(new Icons.Regular.Size20.ArrowSync())"
-                                  Disabled="@IsLoading" OnClick="RefreshAsync">
-                        @(IsLoading ? "Refreshing" : "Refresh")
-                    </FluentButton>
-                }
-            </div>
-        </div>
-
-        <dl class="detail-list">
-            <dt>Mode</dt>
-            <dd>@(IsReplicaModeEnabled(Application) ? "Replicated" : "Single instance")</dd>
-            <dt>Configured replicas</dt>
-            <dd>@GetConfiguredReplicas(Application)</dd>
-            <dt>Running replicas</dt>
-            <dd>@Replicas.Count</dd>
-            <dt>Observed replicas</dt>
-            <dd>@ObservedReplicaCount</dd>
-            <dt>Revision</dt>
-            <dd>@GetCurrentRevision(Application)</dd>
-        </dl>
-    </section>
+    <ResourcePanel Title="Monitoring" IsRefreshing="@IsLoading" Description="@GetStatusText()">
+        <Actions>
+            <FluentCheckbox @bind-Value="AutoRefresh">Auto-refresh</FluentCheckbox>
+            <FluentButton Appearance="Appearance.Neutral" Class="mobile-icon-only" Title="Refresh" aria-label="Refresh"
+                          IconStart="@(new Icons.Regular.Size20.ArrowSync())" Disabled="@IsLoading" OnClick="RefreshAsync">
+                <span class="mobile-button-label">Refresh</span>
+            </FluentButton>
+        </Actions>
+        <ChildContent>
+            @if (Error is not null)
+            {
+                <p role="alert">@Error Showing the last available readings.</p>
+            }
+            @if (IsReplicaModeEnabled(Application))
+            {
+                <div class="resource-activity-groups" aria-label="Replicas">
+                    <span class="resource-activity-group">Configured <strong>@GetConfiguredReplicas(Application)</strong></span>
+                    <span class="resource-activity-group">Running <strong>@Replicas.Count(replica => replica.State == ResourceState.Running)</strong></span>
+                </div>
+            }
+            <ResourceDetailsDisclosure Title="Deployment details">
+                <dt>Mode</dt>
+                <dd>@(IsReplicaModeEnabled(Application) ? "Replicated" : "Single instance")</dd>
+                <dt>Revision</dt>
+                <dd>@GetCurrentRevision(Application)</dd>
+            </ResourceDetailsDisclosure>
+        </ChildContent>
+    </ResourcePanel>
 
     @if (!IsReplicaModeEnabled(Application))
     {
-        <section class="blade-section">
-            <h3>Resource metrics</h3>
+        <ResourcePanel Title="Resource metrics">
             @if (ApplicationSnapshot is null)
             {
                 <EmptyState Title="No monitoring snapshot"
@@ -68,130 +81,101 @@ else
             }
             else
             {
-                <SummaryMetricGrid AriaLabel="Container app resource metrics">
-                    @foreach (var metric in ApplicationSnapshot.Metrics)
-                    {
-                        <SummaryMetricCard Title="@(metric.DisplayName ?? metric.Name)"
-                                           Value="@FormatValue(metric.Value, metric.Unit)"
-                                           Summary="@(metric.Description ?? metric.Name)"
-                                           Compact="true" />
-                    }
-                </SummaryMetricGrid>
+                <MonitoringMetrics Snapshot="ApplicationSnapshot" />
             }
-        </section>
+        </ResourcePanel>
     }
     else
     {
-        <section class="blade-section">
-            <h3>Replica summary</h3>
+        <ResourcePanel Title="Replica summary" Description="Totals across observed replicas.">
             @if (Rows.Count == 0)
             {
-                <EmptyState Title="No running replicas"
-                            Message="CloudShell has not observed running replicas for this app."
+                <EmptyState Title="No replica resources"
+                            Message="CloudShell has not observed replica resources for this app."
                             Compact="true" />
             }
             else
             {
-                <SummaryMetricGrid AriaLabel="Container app replica metrics">
-                    <SummaryMetricCard Title="CPU usage"
-                                       Value="@FormatOptionalSumMetric(CpuUsageMetricName, PercentUnit, NotCollected)"
-                                       Summary="Sum of observed replica CPU usage."
-                                       Compact="true" />
-                    <SummaryMetricCard Title="Memory usage"
-                                       Value="@FormatOptionalSumMetric(MemoryUsageMetricNames, BytesUnit, NotCollected)"
-                                       Summary="Sum of observed replica memory usage."
-                                       Compact="true" />
-                    <SummaryMetricCard Title="Network received"
-                                       Value="@FormatOptionalSumMetric(NetworkReceivedMetricName, BytesUnit, NotCollected)"
-                                       Summary="Total observed replica network bytes received."
-                                       Compact="true" />
-                    <SummaryMetricCard Title="Network sent"
-                                       Value="@FormatOptionalSumMetric(NetworkSentMetricName, BytesUnit, NotCollected)"
-                                       Summary="Total observed replica network bytes sent."
-                                       Compact="true" />
-                    <SummaryMetricCard Title="Process count"
-                                       Value="@FormatOptionalSumMetric(ProcessCountMetricName, CountUnit, NotCollected)"
-                                       Summary="Sum of observed replica process counts."
-                                       Compact="true" />
+                <SummaryMetricGrid Compact="true" AriaLabel="Container app replica metrics">
+                    @foreach (var metric in ReplicaMetrics)
+                    {
+                        var values = Rows.Select(metric.Read).OfType<double>().ToArray();
+                        var total = values.Length == 0 ? NotCollected : MonitoringMetrics.FormatValue(values.Sum(), metric.Unit);
+                        var coverage = values.Length < ObservedReplicaCount ? $"{values.Length} of {Rows.Count} replicas" : null;
+                        <SummaryMetricCard Title="@metric.Title" Value="@total" Summary="@coverage" Compact="true" />
+                    }
                 </SummaryMetricGrid>
             }
-        </section>
+        </ResourcePanel>
 
-        <section class="blade-section">
-            <h3>Replicas</h3>
-            @if (Rows.Count == 0)
-            {
-                <EmptyState Title="No running replicas"
-                            Message="Replica monitoring will appear after CloudShell observes running replicas."
-                            Compact="true" />
-            }
-            else
-            {
-                <ResourceTable>
-                        <thead>
-                            <tr>
-                                <th>Replica</th>
-                                <th>State</th>
-                                <th>Monitoring</th>
-                                <th>CPU</th>
-                                <th>Memory</th>
-                                <th>Network</th>
-                                <th>Processes</th>
+        @if (Rows.Count > 0)
+        {
+            <ResourceInventory @key="Application.Id" TItem="ReplicaMonitoringRow" Title="Replicas" Items="@Rows"
+                               SearchText="MonitoringSearchText" FilterValue="MonitoringStatus"
+                               SearchLabel="Search replicas" FilterLabel="Monitoring status" AllLabel="All statuses"
+                               NoMatchLabel="No matching replicas" Context="page">
+                <ResourceTable StackOnNarrow="true" AriaLabel="Replica monitoring">
+                    <thead>
+                        <tr>
+                            <th scope="col">Replica</th>
+                            <th scope="col">State</th>
+                            <th scope="col">Monitoring</th>
+                            <th scope="col">CPU</th>
+                            <th scope="col">Memory</th>
+                            <th scope="col">Network</th>
+                            <th scope="col">Processes</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in page)
+                        {
+                            <tr @key="row.Resource.Id">
+                                <ResourceTableCell Label="Replica">
+                                    <ResourceTableIdentity IconName="replica"
+                                                           IconTitle="Replica"
+                                                           Summary="@FormatReplicaOrdinal(row.Resource)">
+                                        <TitleContent>
+                                            <FluentAnchor Appearance="Appearance.Hypertext" Href="@ResourceManagerRoutes.ResourceDetails(row.Resource.Id)">
+                                                @ResourceDisplayLabels.GetQualifiedLabel(row.Resource)
+                                            </FluentAnchor>
+                                        </TitleContent>
+                                    </ResourceTableIdentity>
+                                </ResourceTableCell>
+                                <ResourceTableCell Label="State">
+                                    <span class="resource-table-state">
+                                        <ResourceStateIndicator State="row.Resource.State" />
+                                        <span>@row.Resource.State</span>
+                                    </span>
+                                </ResourceTableCell>
+                                <ResourceTableCell Label="Monitoring">
+                                    <strong>@MonitoringStatus(row)</strong>
+                                    <div class="table-subtext">@GetMonitoringMessage(row)</div>
+                                </ResourceTableCell>
+                                <ResourceTableCell Label="CPU" class="numeric-value">@CpuUsage.Format(row)</ResourceTableCell>
+                                <ResourceTableCell Label="Memory" class="numeric-value">@MemoryUsage.Format(row)</ResourceTableCell>
+                                <ResourceTableCell Label="Network" class="numeric-value">
+                                    <div>Received @NetworkReceived.Format(row)</div>
+                                    <div>Sent @NetworkSent.Format(row)</div>
+                                </ResourceTableCell>
+                                <ResourceTableCell Label="Processes" class="numeric-value">@ProcessCount.Format(row)</ResourceTableCell>
                             </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var row in Rows)
-                            {
-                                <tr>
-                                    <td>
-                                        <ResourceTableIdentity IconName="replica"
-                                                               IconTitle="Replica"
-                                                               Summary="@FormatReplicaOrdinal(row.Resource)">
-                                            <TitleContent>
-                                                <FluentAnchor Href="@ResourceManagerRoutes.ResourceDetails(row.Resource.Id)">
-                                                    @ResourceDisplayLabels.GetQualifiedLabel(row.Resource)
-                                                </FluentAnchor>
-                                            </TitleContent>
-                                        </ResourceTableIdentity>
-                                    </td>
-                                    <td>
-                                        <ResourceStateIndicator State="row.Resource.State" Variant="pill" />
-                                    </td>
-                                    <td>
-                                        <strong>@FormatMonitoringStatus(row.Snapshot)</strong>
-                                        <span>@GetMonitoringMessage(row)</span>
-                                    </td>
-                                    <td>@FormatMetric(row, CpuUsageMetricName, NotCollected)</td>
-                                    <td>@FormatMetric(row, MemoryUsageMetricNames, NotCollected)</td>
-                                    <td>
-                                        <strong>@FormatMetric(row, NetworkReceivedMetricName, NotCollected)</strong>
-                                        <span>Sent @FormatMetric(row, NetworkSentMetricName, NotCollected)</span>
-                                    </td>
-                                    <td>@FormatMetric(row, ProcessCountMetricName, NotCollected)</td>
-                                </tr>
-                            }
-                        </tbody>
+                        }
+                    </tbody>
                 </ResourceTable>
-            }
-        </section>
+            </ResourceInventory>
+        }
     }
 }
 
 @code {
     private static readonly TimeSpan AutoRefreshInterval = TimeSpan.FromSeconds(5);
-    private const string CpuUsageMetricName = "resource.cpu.usage";
-    private static readonly string[] MemoryUsageMetricNames =
-    [
-        "resource.memory.usage",
-        "resource.memory.workingSet",
-        "resource.memory.private"
-    ];
-    private const string NetworkReceivedMetricName = "resource.network.rxBytes";
-    private const string NetworkSentMetricName = "resource.network.txBytes";
-    private const string ProcessCountMetricName = "resource.process.count";
-    private const string PercentUnit = "%";
-    private const string BytesUnit = "bytes";
-    private const string CountUnit = "count";
+    private static readonly ReplicaMetric CpuUsage = new("CPU usage", "%", "resource.cpu.usage");
+    private static readonly ReplicaMetric MemoryUsage = new("Memory usage", "bytes",
+        "resource.memory.usage", "resource.memory.workingSet", "resource.memory.private");
+    private static readonly ReplicaMetric NetworkReceived = new("Network received", "bytes", "resource.network.rxBytes");
+    private static readonly ReplicaMetric NetworkSent = new("Network sent", "bytes", "resource.network.txBytes");
+    private static readonly ReplicaMetric ProcessCount = new("Process count", "count", "resource.process.count");
+    private static readonly ReplicaMetric[] ReplicaMetrics = [CpuUsage, MemoryUsage, NetworkReceived, NetworkSent, ProcessCount];
     private const string NotCollected = "Not collected";
 
     [Parameter]
@@ -202,6 +186,10 @@ else
     private IReadOnlyList<Resource> Replicas { get; set; } = [];
     private IReadOnlyList<ReplicaMonitoringRow> Rows { get; set; } = [];
     private System.Threading.Timer? RefreshTimer { get; set; }
+    private string? Error { get; set; }
+    private string? LoadingResourceId;
+    private string? DisplayedResourceId;
+    private int LoadVersion;
     private bool IsLoading { get; set; }
     private bool IsDisposed { get; set; }
     private bool AutoRefresh { get; set; } = true;
@@ -217,8 +205,11 @@ else
                 .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value)) ??
                 resource.Version;
 
-    protected override void OnInitialized()
+    protected override void OnAfterRender(bool firstRender)
     {
+        if (!firstRender) return;
+
+        // Start polling only after the interactive render, never during prerendering.
         RefreshTimer = new System.Threading.Timer(
             _ =>
             {
@@ -232,57 +223,82 @@ else
             AutoRefreshInterval);
     }
 
-    protected override Task OnParametersSetAsync() => RefreshAsync();
+    protected override Task OnParametersSetAsync() =>
+        !AutoRefresh && DisplayedResourceId == ResourceId ? Task.CompletedTask : RefreshAsync();
 
     private async Task RefreshAsync()
     {
-        if (string.IsNullOrWhiteSpace(ResourceId) || IsLoading || IsDisposed)
-        {
-            return;
-        }
+        var resourceId = ResourceId;
+        if (IsDisposed || (IsLoading && LoadingResourceId == resourceId)) return;
 
-        IsLoading = true;
-        try
+        var version = ++LoadVersion;
+        LoadingResourceId = resourceId;
+        if (DisplayedResourceId != resourceId)
         {
-            Application = await ResourceManager.GetResourceAsync(ResourceId);
+            Application = null;
             ApplicationSnapshot = null;
             Replicas = [];
             Rows = [];
-
-            if (Application is null ||
-                !BuiltInProviderResourceUiTypes.IsContainerApplication(Application.EffectiveTypeId))
-            {
-                return;
-            }
-
-            if (!IsReplicaModeEnabled(Application))
-            {
-                ApplicationSnapshot = await MonitoringManager.GetResourceMonitoringAsync(Application.Id);
-                return;
-            }
-
-            Replicas = (await ResourceManager.ListResourceChildrenAsync(Application.Id))
-                .Where(IsReplicaResource)
-                .OrderBy(GetReplicaOrdinal)
-                .ThenBy(ResourceDisplayLabels.GetQualifiedLabel, StringComparer.OrdinalIgnoreCase)
-                .ToArray();
-
+            DisplayedResourceId = resourceId;
+        }
+        Error = null;
+        IsLoading = true;
+        await InvokeAsync(StateHasChanged);
+        try
+        {
+            var application = string.IsNullOrWhiteSpace(resourceId)
+                ? null
+                : await ResourceManager.GetResourceAsync(resourceId);
+            ResourceMonitoringSnapshot? applicationSnapshot = null;
+            IReadOnlyList<Resource> replicas = [];
             var rows = new List<ReplicaMonitoringRow>();
-            foreach (var replica in Replicas)
+            if (application is not null && BuiltInProviderResourceUiTypes.IsContainerApplication(application.EffectiveTypeId))
             {
-                var snapshot = replica.HasCapability(ResourceCapabilityIds.Monitoring)
-                    ? await MonitoringManager.GetResourceMonitoringAsync(replica.Id)
-                    : null;
-                rows.Add(new ReplicaMonitoringRow(replica, snapshot));
+                if (!IsReplicaModeEnabled(application))
+                {
+                    applicationSnapshot = await MonitoringManager.GetResourceMonitoringAsync(application.Id);
+                }
+                else
+                {
+                    replicas = (await ResourceManager.ListResourceChildrenAsync(application.Id))
+                        .Where(IsReplicaResource)
+                        .OrderBy(GetReplicaOrdinal)
+                        .ThenBy(ResourceDisplayLabels.GetQualifiedLabel, StringComparer.OrdinalIgnoreCase)
+                        .ToArray();
+                    foreach (var replica in replicas)
+                    {
+                        if (IsDisposed || version != LoadVersion) return;
+                        try
+                        {
+                            var snapshot = replica.HasCapability(ResourceCapabilityIds.Monitoring)
+                                ? await MonitoringManager.GetResourceMonitoringAsync(replica.Id)
+                                : null;
+                            rows.Add(new ReplicaMonitoringRow(replica, snapshot));
+                        }
+                        catch (Exception)
+                        {
+                            rows.Add(new ReplicaMonitoringRow(replica, null, ReadFailed: true));
+                        }
+                    }
+                }
             }
 
+            if (IsDisposed || version != LoadVersion) return;
+            Application = application;
+            ApplicationSnapshot = applicationSnapshot;
+            Replicas = replicas;
             Rows = rows;
+        }
+        catch (Exception)
+        {
+            if (!IsDisposed && version == LoadVersion)
+                Error = "Unable to load monitoring. Try again.";
         }
         finally
         {
-            IsLoading = false;
-            if (!IsDisposed)
+            if (!IsDisposed && version == LoadVersion)
             {
+                IsLoading = false;
                 await InvokeAsync(StateHasChanged);
             }
         }
@@ -319,60 +335,34 @@ else
             : $"{ObservedReplicaCount} of {Rows.Count} replicas observed";
     }
 
-    private double SumMetric(string name) =>
-        Rows.Sum(row => GetMetricValue(row.Snapshot, name));
-
-    private double SumMetric(IReadOnlyList<string> names) =>
-        Rows.Sum(row => GetMetricValue(row.Snapshot, names));
-
-    private string FormatOptionalSumMetric(string name, string unit, string fallback) =>
-        Rows.Any(row => HasMetric(row.Snapshot, name))
-            ? FormatValue(SumMetric(name), unit)
-            : fallback;
-
-    private string FormatOptionalSumMetric(IReadOnlyList<string> names, string unit, string fallback) =>
-        Rows.Any(row => HasMetric(row.Snapshot, names))
-            ? FormatValue(SumMetric(names), unit)
-            : fallback;
-
-    private static string FormatMetric(ReplicaMonitoringRow row, string name, string fallback)
+    private sealed record ReplicaMetric(string Title, string Unit, params string[] Names)
     {
-        var metric = row.Snapshot?.Metrics.FirstOrDefault(metric =>
-            string.Equals(metric.Name, name, StringComparison.OrdinalIgnoreCase));
-        return metric is null
-            ? fallback
-            : FormatValue(metric.Value, metric.Unit);
+        public double? Read(ReplicaMonitoringRow row)
+        {
+            if (!IsAvailable(row.Snapshot)) return null;
+            foreach (var name in Names)
+            {
+                var sample = row.Snapshot!.Metrics.FirstOrDefault(metric =>
+                    string.Equals(metric.Name, name, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(metric.Unit, Unit, StringComparison.OrdinalIgnoreCase));
+                if (sample is not null) return sample.Value;
+            }
+            return null;
+        }
+
+        public string Format(ReplicaMonitoringRow row) =>
+            Read(row) is double value ? MonitoringMetrics.FormatValue(value, Unit) : NotCollected;
     }
 
-    private static string FormatMetric(ReplicaMonitoringRow row, IReadOnlyList<string> names, string fallback)
-    {
-        var metric = FindMetric(row.Snapshot, names);
-        return metric is null
-            ? fallback
-            : FormatValue(metric.Value, metric.Unit);
-    }
+    private static string MonitoringStatus(ReplicaMonitoringRow row) =>
+        row.ReadFailed ? "Read failed" : FormatMonitoringStatus(row.Snapshot);
 
-    private static double GetMetricValue(ResourceMonitoringSnapshot? snapshot, string name) =>
-        snapshot?.Metrics.FirstOrDefault(metric =>
-            string.Equals(metric.Name, name, StringComparison.OrdinalIgnoreCase))?.Value ?? 0;
-
-    private static double GetMetricValue(ResourceMonitoringSnapshot? snapshot, IReadOnlyList<string> names) =>
-        FindMetric(snapshot, names)?.Value ?? 0;
-
-    private static bool HasMetric(ResourceMonitoringSnapshot? snapshot, string name) =>
-        snapshot?.Metrics.Any(metric =>
-            string.Equals(metric.Name, name, StringComparison.OrdinalIgnoreCase)) == true;
-
-    private static bool HasMetric(ResourceMonitoringSnapshot? snapshot, IReadOnlyList<string> names) =>
-        snapshot?.Metrics.Any(metric =>
-            names.Any(name => string.Equals(metric.Name, name, StringComparison.OrdinalIgnoreCase))) == true;
-
-    private static ResourceMetricSample? FindMetric(ResourceMonitoringSnapshot? snapshot, IReadOnlyList<string> names) =>
-        snapshot?.Metrics.FirstOrDefault(metric =>
-            names.Any(name => string.Equals(metric.Name, name, StringComparison.OrdinalIgnoreCase)));
+    private static string MonitoringSearchText(ReplicaMonitoringRow row) =>
+        $"{ResourceDisplayLabels.GetQualifiedLabel(row.Resource)} {FormatReplicaOrdinal(row.Resource)} {row.Resource.State} {MonitoringStatus(row)} {GetMonitoringMessage(row)}";
 
     private static string GetMonitoringMessage(ReplicaMonitoringRow row)
     {
+        if (row.ReadFailed) return "Refresh to retry.";
         if (row.Snapshot is null)
         {
             return "No snapshot";
@@ -387,18 +377,15 @@ else
     }
 
     private static string FormatMonitoringStatus(ResourceMonitoringSnapshot? snapshot) =>
-        snapshot?.Status switch
-        {
-            null => "Unavailable",
-            var status when string.Equals(status, "Available", StringComparison.OrdinalIgnoreCase) => "Available",
-            var status when string.Equals(status, "Unavailable", StringComparison.OrdinalIgnoreCase) => "Unavailable",
-            { Length: > 0 } => "Unknown",
-            _ => "Unknown"
-        };
+        IsAvailable(snapshot) ? "Available" :
+        snapshot is null || string.IsNullOrWhiteSpace(snapshot.Status) ||
+        string.Equals(snapshot.Status, "Unavailable", StringComparison.OrdinalIgnoreCase)
+            ? "Unavailable" : snapshot.Status;
 
     private static bool IsAvailable(ResourceMonitoringSnapshot? snapshot) =>
-        string.Equals(snapshot?.Status, "Available", StringComparison.OrdinalIgnoreCase) &&
-        snapshot?.Metrics.Count > 0;
+        snapshot is { Metrics.Count: > 0 } &&
+        (string.IsNullOrWhiteSpace(snapshot.Status) ||
+         string.Equals(snapshot.Status, "Available", StringComparison.OrdinalIgnoreCase));
 
     private static bool IsReplicaResource(Resource resource) =>
         string.Equals(resource.EffectiveTypeId, "runtime.container", StringComparison.OrdinalIgnoreCase) &&
@@ -444,29 +431,8 @@ else
             ? value
             : fallback;
 
-    private static string FormatValue(double value, string unit) =>
-        string.Equals(unit, "bytes", StringComparison.OrdinalIgnoreCase)
-            ? FormatBytes(value)
-            : string.Equals(unit, "%", StringComparison.Ordinal)
-                ? $"{value.ToString("0.##", CultureInfo.InvariantCulture)}%"
-                : string.Equals(unit, CountUnit, StringComparison.OrdinalIgnoreCase)
-                    ? value.ToString("0.###", CultureInfo.InvariantCulture)
-                    : $"{value.ToString("0.###", CultureInfo.InvariantCulture)} {unit}".TrimEnd();
-
-    private static string FormatBytes(double value)
-    {
-        string[] units = ["B", "KB", "MB", "GB", "TB"];
-        var unitIndex = 0;
-        while (value >= 1024 && unitIndex < units.Length - 1)
-        {
-            value /= 1024;
-            unitIndex++;
-        }
-
-        return $"{value.ToString(unitIndex == 0 ? "0" : "0.##", CultureInfo.InvariantCulture)} {units[unitIndex]}";
-    }
-
     private sealed record ReplicaMonitoringRow(
         Resource Resource,
-        ResourceMonitoringSnapshot? Snapshot);
+        ResourceMonitoringSnapshot? Snapshot,
+        bool ReadFailed = false);
 }

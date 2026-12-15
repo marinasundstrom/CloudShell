@@ -43,7 +43,9 @@ public sealed record ContainerHostDescriptor(
     ContainerRegistryCredentials? RegistryCredentials = null,
     bool CredentialsAvailable = true,
     IReadOnlyDictionary<string, string>? Metadata = null,
-    IReadOnlyList<string>? Capabilities = null)
+    IReadOnlyList<string>? Capabilities = null,
+    string? ServiceHost = null,
+    string? PortBindAddress = null)
 {
     public IReadOnlyDictionary<string, string> HostMetadata => Metadata ?? EmptyMetadata;
 

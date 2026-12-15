@@ -1,16 +1,25 @@
-import './d3.v7.min.js';
+import { GraphViewport } from './graph-viewport.js';
 
 let graph = null;
 
 export function initializeResourceDependencyGraph(selector, resourcesInterop) {
     disposeResourceDependencyGraph();
     graph = new ResourceDependencyGraph(selector, resourcesInterop);
+    return graph.restoreSearch();
 }
 
 export function updateResourceDependencyGraph(resources) {
     if (graph) {
         graph.update(resources || []);
     }
+}
+
+export function focusResourceGraphNode(bookmark) {
+    graph?.focusSearch(bookmark);
+}
+
+export function clearGraphSelection() {
+    graph?.clearSelection();
 }
 
 export function disposeResourceDependencyGraph() {
@@ -20,8 +29,9 @@ export function disposeResourceDependencyGraph() {
     }
 }
 
-class ResourceDependencyGraph {
+class ResourceDependencyGraph extends GraphViewport {
     constructor(selector, resourcesInterop) {
+        super(resourcesInterop);
         this.resourcesInterop = resourcesInterop;
         this.resources = [];
         this.nodes = [];
@@ -47,18 +57,15 @@ class ResourceDependencyGraph {
             .attr("d", "M0,-5L10,0L0,5")
             .attr("class", "resource-graph-arrow");
 
-        this.zoom = d3.zoom()
-            .scaleExtent([0.25, 4])
-            .on("zoom", event => {
-                this.baseGroup.attr("transform", event.transform);
-            });
-        this.svg.call(this.zoom);
+        this.initializeZoom();
 
         this.linkForce = d3.forceLink()
             .id(node => node.id)
             .strength(0.9)
             .distance(link => {
                 const degree = Math.max(link.source.degree || 1, link.target.degree || 1);
+                // Two 168px cards need room for the label between them after centering.
+                if (degree === 1 && link.label) return 340;
                 return Math.min(180 + degree * 12, 280);
             });
 
@@ -73,6 +80,7 @@ class ResourceDependencyGraph {
 
         this.drag = d3.drag()
             .on("start", event => {
+                this.focusedNode = null;
                 if (!event.active) {
                     this.simulation.alphaTarget(0.15).restart();
                 }
@@ -106,12 +114,13 @@ class ResourceDependencyGraph {
         d3.select(".resource-graph-reset").on("click.resourceGraph", () => this.resetZoom());
     }
 
-    zoomBy(scale) {
-        this.svg.transition().duration(160).call(this.zoom.scaleBy, scale);
-    }
-
-    resetZoom() {
-        this.svg.transition().duration(180).call(this.zoom.transform, d3.zoomIdentity);
+    fitNodes() {
+        if (!this.nodes.length || !this.viewportWidth || !this.viewportHeight) return;
+        const minX = Math.min(...this.nodes.map(node => node.x)) - 100;
+        const maxX = Math.max(...this.nodes.map(node => node.x)) + 100;
+        const minY = Math.min(...this.nodes.map(node => node.y)) - 70;
+        const maxY = Math.max(...this.nodes.map(node => node.y)) + 70;
+        this.fitBounds(minX, minY, maxX, maxY);
     }
 
     resize() {
@@ -121,9 +130,13 @@ class ResourceDependencyGraph {
             return;
         }
 
-        const width = Math.max(container.clientWidth, 320);
-        const height = Math.max(container.clientHeight, 360);
+        const width = container.clientWidth;
+        const height = container.clientHeight;
+        if (!width || !height) return;
+        this.viewportWidth = width;
+        this.viewportHeight = height;
         this.svg.attr("viewBox", `${-width / 2} ${-height / 2} ${width} ${height}`);
+        if (this.autoFit) this.fitNodes();
     }
 
     update(graph) {
@@ -156,6 +169,7 @@ class ResourceDependencyGraph {
         });
 
         const visibleIds = new Set(this.nodes.map(node => node.id));
+        this.refreshSelection(visibleIds);
         this.links = links
             .filter(link => visibleIds.has(link.source) && visibleIds.has(link.target))
             .map(link => ({
@@ -181,7 +195,9 @@ class ResourceDependencyGraph {
             }
         }
 
-        this.simulation.alpha(0.55).restart();
+        this.onTick();
+        if (this.autoFit) this.fitNodes();
+        if (changed) this.simulation.alpha(0.55).restart();
         this.updateHighlights();
     }
 
@@ -347,6 +363,7 @@ class ResourceDependencyGraph {
             .attr("opacity", 1);
 
         this.nodeElements = newNodes.merge(this.nodeElements);
+        this.bindKeyboard();
         this.nodeElements
             .attr("class", node => `resource-graph-node ${getClassName(node.nodeKind)}`);
         this.nodeElements.select(".resource-graph-node-icon-frame")
@@ -354,6 +371,7 @@ class ResourceDependencyGraph {
         this.nodeElements.select(".resource-graph-node-icon-glyph")
             .attr("d", node => getResourceIconPath(node.iconName || node.type || node.resourceClass));
         this.nodeElements.select(".resource-graph-status")
+            .attr("display", node => node.stateClass ? null : "none")
             .attr("class", node => `resource-graph-status ${node.stateClass}`)
             .select("title")
             .text(node => node.stateLabel);
@@ -364,24 +382,13 @@ class ResourceDependencyGraph {
             .text("↗");
         this.nodeElements.select(".resource-graph-internet-badge title")
             .text(node => node.internetReachability === "inferred" ? "Possible internet connectivity inferred" : "Internet connectivity projected");
-        this.nodeElements.select(".resource-graph-node-label")
-            .text(node => trimText(node.label, 24));
-        this.nodeElements.select(".resource-graph-node-type")
-            .text(node => trimText(node.type, 28));
-        this.nodeElements.select(".resource-graph-node-endpoint")
-            .text(node => trimText(node.endpointText, 28));
+        this.fitLabels(this.nodeElements.select(".resource-graph-node-label"), node => node.label, 152);
+        this.fitLabels(this.nodeElements.select(".resource-graph-node-type"), node => node.type, 152);
+        this.fitLabels(this.nodeElements.select(".resource-graph-node-endpoint"), node => node.endpointText, 152);
         this.nodeElements.select(".resource-graph-node-title")
-            .text(node => `${node.label}\n${node.type}\n${node.endpointText}\n${node.stateLabel}`);
-
-        function trimText(value, maxLength) {
-            const text = String(value || "");
-            return text.length > maxLength ? `${text.slice(0, maxLength - 1)}...` : text;
-        }
-    }
-
-    selectNode(node) {
-        this.selectedNode = this.selectedNode?.id === node.id ? null : node;
-        this.updateHighlights();
+            .text(node => [node.label, node.type, node.endpointText, node.stateLabel]
+                .filter(value => typeof value === "string" && value.trim().length > 0)
+                .join("\n"));
     }
 
     openResource(node) {
@@ -395,7 +402,8 @@ class ResourceDependencyGraph {
         const neighborIds = activeNode ? new Set(this.getNeighborIds(activeNode)) : null;
 
         this.nodeElements
-            ?.classed("selected", node => this.selectedNode?.id === node.id)
+            ?.attr("aria-pressed", node => this.selectedNode?.id === node.id)
+            .classed("selected", node => this.selectedNode?.id === node.id)
             .classed("related", node => neighborIds?.has(node.id) === true)
             .classed("dimmed", node => neighborIds !== null && !neighborIds.has(node.id));
 
@@ -427,6 +435,8 @@ class ResourceDependencyGraph {
     }
 
     onTick() {
+        // A topology change can move a match far from its initial position as forces settle.
+        this.centerFocusedNode();
         this.nodeElements?.attr("transform", node => `translate(${node.x},${node.y})`);
         this.linkElements
             ?.attr("x1", link => link.source.x)

@@ -17,8 +17,7 @@ var builder = CloudShellApplication.CreateBuilder(args);
 
 const string resourceGroupId = "certificate-load-balancer";
 var dynamicConfigurationDirectory = Path.Combine(
-    builder.Environment.ContentRootPath,
-    "Data",
+    builder.Configuration["Samples:DataDirectory"] ?? Path.Combine(builder.Environment.ContentRootPath, "Data"),
     "traefik");
 var developmentCertificate = CreateDevelopmentCertificate();
 

@@ -1,0 +1,325 @@
+@implements IDisposable
+@inject CloudShell.Components.UnsavedChangesState UnsavedChanges
+@using CloudShell.Abstractions.Authorization
+@using CloudShell.Hosting.ResourceManager
+@inject ICloudShellAuthorizationService Authorization
+@inject Microsoft.Extensions.Options.IOptions<ResourceManagerUiOptions> UiOptions
+@inject IResourceManager ResourceManager
+@inject IServiceProvider Services
+
+@if (IsLoading)
+{
+    <ResourcePanel Title="Values" IsRefreshing="true">
+        <p role="status">Loading configuration values…</p>
+    </ResourcePanel>
+}
+else if (LoadError is not null)
+{
+    <ResourcePanel Title="Values">
+        <Actions>
+            <FluentButton IconStart="@(new Icons.Regular.Size20.ArrowSync())" OnClick="LoadAsync">Retry</FluentButton>
+        </Actions>
+        <ChildContent><p role="alert">@LoadError</p></ChildContent>
+    </ResourcePanel>
+}
+else if (SettingManager is null)
+{
+    <EmptyState Title="Setting management unavailable"
+                Message="This UI host cannot manage settings for this Configuration Store." />
+}
+else if (Resource is null)
+{
+    <EmptyState Title="Configuration Store is unavailable"
+                Message="The resource may have been removed or is no longer visible." />
+}
+else
+{
+    <div class="configuration-values-panel">
+        <ResourcePanel Title="Values" Description="@GetSettingSummary()">
+            <Actions>
+                <FluentButton Appearance="Appearance.Neutral"
+                              IconStart="new Icons.Regular.Size20.Add()"
+                              Disabled="@(!CanEdit || IsSaving)" OnClick="AddSetting">
+                    Add value
+                </FluentButton>
+                <FluentButton Appearance="Appearance.Accent" IconStart="@(new Icons.Regular.Size20.Save().WithColor("currentColor"))"
+                              Disabled="@(!CanEdit || IsSaving)" OnClick="SaveAsync">
+                    @(IsSaving ? "Saving…" : "Save changes")
+                </FluentButton>
+            </Actions>
+            <ChildContent>
+                @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+                {
+                    <ProcedureMessage Message="@ErrorMessage" Severity="ResourceSignalSeverity.Error" Role="alert" />
+                }
+                @if (Saved)
+                {
+                    <ProcedureMessage Compact="true" Severity="ResourceSignalSeverity.Info" Role="status">
+                        Values saved.
+                    </ProcedureMessage>
+                }
+                @if (RemovedExistingSettings.Count > 0)
+                {
+                    <ProcedureMessage Compact="true" Severity="ResourceSignalSeverity.Warning" Role="status">
+                        @GetRemovedSettingSummary()
+                    </ProcedureMessage>
+                }
+
+                <ResourceEditorSection Class="configuration-store-setting-editor">
+                    <ChildContent>
+                        <ResourceEditorList TItem="SettingInput" Items="Settings" Context="setting"
+                                            State="EditorList" Name="@(row => row.Name)" Dirty="@Dirty" Busy="@IsSaving"
+                                            SearchLabel="Filter by value name">
+                            <div @key="setting" class="environment-row configuration-entry-row configuration-setting-runtime-row">
+                                <div class="configuration-field">
+                                    <FluentTextField Disabled="@(!CanEdit || IsSaving)" Label="Name" AriaLabel="Configuration setting name"
+                                                     Placeholder="Name"
+                                                     @bind-Value="setting.Name" @bind-Value:after="ClearSaved" />
+                                </div>
+                                <div class="configuration-field">
+                                    <FluentTextField Disabled="@(!CanEdit || IsSaving)" Label="Value" AriaLabel="Configuration setting value"
+                                                     Placeholder="Value"
+                                                     @bind-Value="setting.Value" @bind-Value:after="ClearSaved" />
+                                </div>
+                                <FluentButton Appearance="Appearance.Neutral"
+                                              IconStart="new Icons.Regular.Size20.Delete()"
+                                              Disabled="@(!CanEdit || IsSaving)" OnClick="() => RemoveSetting(setting)">
+                                    Remove
+                                </FluentButton>
+                            </div>
+                        </ResourceEditorList>
+                    </ChildContent>
+                </ResourceEditorSection>
+            </ChildContent>
+        </ResourcePanel>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public string? ResourceId { get; set; }
+
+    private CloudShell.Abstractions.ResourceManager.Resource? Resource { get; set; }
+    private IConfigurationStoreRuntimeSettingManager? SettingManager { get; set; }
+    private readonly ResourceEditorListState<SettingInput> EditorList = new(5);
+    private List<SettingInput> Settings { get; } = [];
+    private List<string> RemovedExistingSettings { get; } = [];
+    private string? ResourceGroupId { get; set; }
+    private bool IsSaving { get; set; }
+    private bool Saved { get; set; }
+    private bool CanEdit => !IsLoading && LoadError is null && Resource is not null && !UiOptions.Value.ReadOnly &&
+        Authorization.CanAccessResource(Resource.Id, ResourceGroupId, CloudShellPermissions.Resources.Manage);
+    private string? ErrorMessage { get; set; }
+
+    private bool Dirty;
+    private (string Name, string Value)[] SavedValues = [];
+    private CloudShell.Components.UnsavedChangesState.Editor? NavigationEditor;
+    protected override void OnInitialized() => NavigationEditor = UnsavedChanges.Register("Configuration values");
+    protected override void OnAfterRender(bool firstRender) => NavigationEditor?.Update(Dirty, IsSaving);
+    public void Dispose() { IsDisposed = true; NavigationEditor?.Dispose(); }
+    private void ClearSaved()
+    {
+        Saved = false;
+        Dirty = !CurrentValues().SequenceEqual(SavedValues);
+        RemovedExistingSettings.Clear();
+        RemovedExistingSettings.AddRange(SavedValues
+            .Where(saved => !Settings.Any(setting => string.Equals(setting.Name?.Trim(), saved.Name, StringComparison.OrdinalIgnoreCase)))
+            .Select(saved => saved.Name));
+        NavigationEditor?.Update(Dirty, IsSaving);
+    }
+
+    private (string Name, string Value)[] CurrentValues() => Settings
+        .Where(setting => !string.IsNullOrWhiteSpace(setting.Name) || !string.IsNullOrEmpty(setting.Value))
+        .Select(setting => (Name: setting.Name?.Trim() ?? string.Empty, Value: setting.Value ?? string.Empty))
+        .OrderBy(setting => setting.Name, StringComparer.Ordinal)
+        .ThenBy(setting => setting.Value, StringComparer.Ordinal)
+        .ToArray();
+
+    private void AcceptChanges()
+    {
+        SavedValues = CurrentValues();
+        Dirty = false;
+        RemovedExistingSettings.Clear();
+    }
+
+    private string? LoadedResourceId;
+    private bool IsLoading;
+    private bool IsDisposed;
+    private int LoadVersion;
+    private string? LoadingResourceId;
+    private string? LoadError;
+    protected override async Task OnParametersSetAsync()
+    {
+        if (LoadedResourceId == ResourceId) return;
+        LoadedResourceId = ResourceId;
+        EditorList.Filter(null);
+        Dirty = false;
+        NavigationEditor?.Update(false);
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var resourceId = ResourceId;
+        if (IsDisposed || (IsLoading && LoadingResourceId == resourceId)) return;
+        var version = ++LoadVersion;
+        LoadingResourceId = resourceId;
+        IsLoading = true;
+        LoadError = null;
+        ErrorMessage = null;
+        Saved = false;
+        Resource = null;
+        EditorList.Refresh();
+        Settings.Clear();
+        RemovedExistingSettings.Clear();
+        SettingManager = Services.GetService(typeof(IConfigurationStoreRuntimeSettingManager))
+            as IConfigurationStoreRuntimeSettingManager;
+        try
+        {
+            var resource = string.IsNullOrWhiteSpace(resourceId)
+                ? null : await ResourceManager.GetResourceAsync(resourceId);
+            var groupId = resource is null ? null : (await ResourceManager.GetResourceGroupForResourceAsync(resource.Id))?.Id;
+            var settings = SettingManager is not null && resource is not null
+                ? await SettingManager.ListSettingsAsync(resource.Id) : [];
+            if (IsDisposed || version != LoadVersion) return;
+            Resource = resource;
+            ResourceGroupId = groupId;
+            Settings.AddRange(settings.Select(SettingInput.FromSetting));
+            if (Settings.Count == 0) Settings.Add(new());
+            AcceptChanges();
+        }
+        catch (Exception)
+        {
+            if (!IsDisposed && version == LoadVersion)
+                LoadError = "Configuration values could not be loaded. Try again.";
+        }
+        finally
+        {
+            if (!IsDisposed && version == LoadVersion) IsLoading = false;
+        }
+    }
+
+    private string GetSettingSummary()
+    {
+        var count = Settings.Count(setting => !string.IsNullOrWhiteSpace(setting.Name));
+        return count == 1
+            ? "1 value"
+            : $"{count} values";
+    }
+
+    private void AddSetting()
+    {
+        EditorList.Reveal(Settings.Count);
+        Settings.Add(new());
+        ClearSaved();
+        ErrorMessage = null;
+    }
+
+    private void RemoveSetting(SettingInput setting)
+    {
+        Settings.Remove(setting);
+        if (Settings.Count == 0)
+        {
+            Settings.Add(new());
+        }
+
+        ClearSaved();
+        ErrorMessage = null;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (!CanEdit || IsSaving || SettingManager is null || Resource is null) return;
+        Saved = false;
+        ErrorMessage = null;
+        var settings = BuildSettings();
+        if (settings is null) return;
+
+        var savedResourceId = Resource.Id;
+        IsSaving = true;
+        NavigationEditor?.Update(Dirty, true);
+        try
+        {
+            await SettingManager.UpdateSettingsAsync(CreateRuntimeContext(Resource), settings);
+            if (IsDisposed || ResourceId != savedResourceId) return;
+            EditorList.Refresh();
+            Settings.Clear();
+            Settings.AddRange(settings.Select(SettingInput.FromSetting));
+            if (Settings.Count == 0) Settings.Add(new());
+            AcceptChanges();
+            Saved = true;
+        }
+        catch (Exception)
+        {
+            if (IsDisposed || ResourceId != savedResourceId) return;
+            ErrorMessage = "Values could not be saved. Your changes are still available; try again.";
+        }
+        finally
+        {
+            IsSaving = false;
+            NavigationEditor?.Update(Dirty);
+        }
+    }
+
+    private string GetRemovedSettingSummary()
+    {
+        var names = string.Join(", ", RemovedExistingSettings.Order(StringComparer.OrdinalIgnoreCase));
+        return RemovedExistingSettings.Count == 1
+            ? $"Setting {names} will be deleted when you save changes."
+            : $"Settings {names} will be deleted when you save changes.";
+    }
+
+    private IReadOnlyList<ConfigurationStoreRuntimeSetting>? BuildSettings()
+    {
+        var unnamed = Settings.FindIndex(setting => string.IsNullOrWhiteSpace(setting.Name) && !string.IsNullOrEmpty(setting.Value));
+        if (unnamed >= 0)
+        {
+            EditorList.Reveal(unnamed);
+            ErrorMessage = "Enter a name for each configuration value before saving.";
+            return null;
+        }
+
+        var settings = Settings
+            .Where(setting => !string.IsNullOrWhiteSpace(setting.Name))
+            .Select(setting => new ConfigurationStoreRuntimeSetting(
+                setting.Name!.Trim(),
+                setting.Value ?? string.Empty))
+            .ToArray();
+
+        var duplicate = settings
+            .GroupBy(setting => setting.Name, StringComparer.OrdinalIgnoreCase)
+            .FirstOrDefault(group => group.Count() > 1)
+            ?.Key;
+        if (!string.IsNullOrWhiteSpace(duplicate))
+        {
+            EditorList.Reveal(Settings.FindLastIndex(row => string.Equals(row.Name?.Trim(), duplicate, StringComparison.OrdinalIgnoreCase)));
+            ErrorMessage = $"Configuration setting '{duplicate}' is defined more than once.";
+            return null;
+        }
+
+        return settings;
+    }
+
+    private static ProviderRuntimeResourceContext CreateRuntimeContext(
+        CloudShell.Abstractions.ResourceManager.Resource resource) =>
+        new(
+            resource.Id,
+            resource.Name,
+            resource.EffectiveDisplayName,
+            resource.ResourceAttributes.GetValueOrDefault(
+                ConfigurationStoreResourceTypeProvider.Attributes.Endpoint.ToString()));
+
+    private sealed class SettingInput
+    {
+        public string? Name { get; set; }
+
+        public string? Value { get; set; }
+
+        public static SettingInput FromSetting(ConfigurationStoreRuntimeSetting setting) =>
+            new()
+            {
+                Name = setting.Name,
+                Value = setting.Value
+            };
+    }
+}

@@ -13,6 +13,14 @@ through consistent CloudShell concepts first, then let provider-specific
 implementation details remain inspectable where they help users diagnose or
 operate the environment.
 
+Built-in logical network resources, including the host network, do not report a
+lifecycle state. Their domain and API `State` is null, so resource lists and
+relationship diagrams omit the lifecycle indicator. A configured network is not
+proof of runtime availability or internet connectivity. Providers that observe a
+meaningful lifecycle state may report it; explicit Unknown remains distinct from
+an absent state. Endpoint reconciliation and health diagnostics remain available
+independently of lifecycle state.
+
 ## Terminology
 
 CloudShell uses these terms deliberately:
@@ -666,3 +674,11 @@ reason as its unavailable reason before dispatch.
 - [Programmatic resources](programmatic-resources.md)
 - [Domain model](domain-model.md)
 - [Roadmap](roadmap.md)
+
+## Development tunnels
+
+[Development tunnels](resources/development-tunnels.md) reuse network-owned endpoint
+mappings with a Dev Tunnels provider and explicit discovery selection. The first
+slice supports temporary CLI sessions, C# launcher authoring, and observed resource
+projection. Relay health, dedicated management UI, and other launcher convenience
+builders remain tracked in the [proposal](proposals/networking/development-tunnels.md).

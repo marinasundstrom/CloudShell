@@ -31,6 +31,7 @@ Commands:
   host names             Add or remove local hosts-file mappings.
 
 Options:
+  -h, --help             Show CLI usage without running the command.
   --control-plane        Control Plane base URL. Defaults to recorded daemon state.
   --bearer-token         Bearer token for Control Plane API calls. Defaults to CLOUDSHELL_CONTROL_PLANE_TOKEN, then the active CloudShell profile.
   --host-project         Custom CloudShell host project. Run uses its bundled development host by default.

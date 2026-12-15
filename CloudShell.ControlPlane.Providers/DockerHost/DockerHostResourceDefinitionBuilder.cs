@@ -15,6 +15,12 @@ public sealed class DockerHostResourceDefinitionBuilder(string name) :
     public DockerHostResourceDefinitionBuilder WithEndpoint(string endpoint) =>
         SetScalarAttribute(DockerHostResourceTypeProvider.Attributes.Endpoint, endpoint);
 
+    public DockerHostResourceDefinitionBuilder WithServiceHost(string hostname) =>
+        SetScalarAttribute(DockerHostResourceTypeProvider.Attributes.ServiceHost, hostname);
+
+    public DockerHostResourceDefinitionBuilder WithPortBindAddress(string address) =>
+        SetScalarAttribute(DockerHostResourceTypeProvider.Attributes.PortBindAddress, address);
+
     public DockerHostResourceDefinitionBuilder WithRegistry(string registry) =>
         SetScalarAttribute(DockerHostResourceTypeProvider.Attributes.Registry, registry);
 

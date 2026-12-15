@@ -7,17 +7,23 @@
     @for (var entryIndex = 0; entryIndex < Entries.Count; entryIndex++)
     {
         var entry = Entries[entryIndex];
+        var message = WrapMessages ? entry.Message : entry.Message.Trim('\r', '\n');
+        var firstBreak = WrapMessages ? -1 : message.AsSpan().IndexOfAny('\r', '\n');
         var isStructured = HasStructuredMetadata(entry);
         var isSelectedEntry = IsEntrySelected?.Invoke(entry) == true;
         <button
             class="log-entry @(isStructured ? "structured" : null) @(isSelectedEntry ? "selected" : null)"
             type="button" aria-pressed="@isSelectedEntry" @onclick="() => SelectEntry(entry)">
             <span class="log-entry-line" aria-hidden="true">@(entryIndex + 1)</span>
-            <time>@entry.Timestamp.ToLocalTime().ToString("HH:mm:ss")</time>
+            <time datetime="@entry.Timestamp.ToString("O")" title="@entry.Timestamp.ToLocalTime().ToString("F")">@entry.Timestamp.ToLocalTime().ToString("HH:mm:ss")</time>
             <span class="log-entry-source @GetSourceClass(entry.Source)" title="@entry.Source">@entry.Source</span>
             <span class="log-entry-severity @GetSeverityClass(entry.Severity)">@entry.Severity</span>
             <div class="log-entry-body">
-                <pre>@entry.Message</pre>
+                    <pre>@(firstBreak < 0 ? message : message[..firstBreak])</pre>
+                @if (firstBreak >= 0)
+                {
+                    <span class="structured-log-summary">@L["More lines in details"]</span>
+                }
                 @if (isStructured)
                 {
                     <span class="structured-log-summary">
@@ -48,6 +54,16 @@
     private ElementReference LogEntryList { get; set; }
     private IJSObjectReference? LogModule { get; set; }
     private bool IsDisposed { get; set; }
+
+    internal async Task FocusSelectionAsync(int? returnIndex)
+    {
+        try
+        {
+            var module = await GetLogModuleAsync();
+            await module.InvokeVoidAsync("focusSelection", LogEntryList, returnIndex);
+        }
+        catch (Exception exception) when (IsRecoverableJsInteropException(exception)) { }
+    }
 
     public async Task<bool> IsAtLatestAsync()
     {
@@ -108,11 +124,11 @@
     private Task SelectEntry(LogEntry entry) =>
         EntrySelected.InvokeAsync(entry);
 
-    private static string GetSeverityClass(string? severity) =>
+    internal static string GetSeverityClass(string? severity) =>
         severity?.Trim().ToLowerInvariant() switch
         {
             "critical" or "fatal" => "critical",
-            "error" => "error",
+            "error" or "err" => "error",
             "warning" or "warn" => "warning",
             "debug" or "trace" => "verbose",
             _ => "information"

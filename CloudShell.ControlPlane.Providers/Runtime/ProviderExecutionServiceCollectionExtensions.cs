@@ -10,6 +10,8 @@ public static class ProviderExecutionServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
 
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<CloudShell.Abstractions.ResourceManager.IResourceStartupRecoveryPolicy, ProcessStartupRecoveryPolicy>());
+
         services.TryAddSingleton<
             IProviderExecutionObservationStore,
             InMemoryProviderExecutionObservationStore>();

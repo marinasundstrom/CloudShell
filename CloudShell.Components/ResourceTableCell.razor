@@ -1,0 +1,12 @@
+<td role="cell" @attributes="AdditionalAttributes">
+    <div class="resource-cell-label" aria-hidden="true">@Label</div>
+    <div class="resource-cell-value">@ChildContent</div>
+</td>
+
+@code {
+    /// <summary>Localized column heading shown when a row stacks.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+}

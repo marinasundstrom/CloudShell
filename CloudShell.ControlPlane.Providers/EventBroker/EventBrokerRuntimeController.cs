@@ -39,7 +39,8 @@ public interface IEventBrokerRuntimeMonitor
 }
 
 public sealed class EventBrokerProcessRuntimeController(
-    EventBrokerRuntimeOptions? options = null) :
+    EventBrokerRuntimeOptions? options = null,
+    Microsoft.Extensions.Options.IOptions<ProcessRuntimeSupervisionOptions>? supervisionOptions = null) :
     IEventBrokerRuntimeController,
     IEventBrokerRuntimeMonitor,
     IDisposable,
@@ -47,7 +48,7 @@ public sealed class EventBrokerProcessRuntimeController(
 {
     private readonly EventBrokerRuntimeOptions _options =
         options ?? new EventBrokerRuntimeOptions();
-    private readonly ResourceWebAppProcessRuntime _runtime = new();
+    private readonly ResourceWebAppProcessRuntime _runtime = new(supervisionOptions?.Value);
 
     public ResourceWebAppRuntimeStatus GetStatus(Resource resource) =>
         _runtime.GetStatus(resource);

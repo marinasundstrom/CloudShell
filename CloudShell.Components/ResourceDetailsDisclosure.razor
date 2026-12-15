@@ -1,0 +1,11 @@
+<details class="resource-details-disclosure">
+    <summary>@Title</summary>
+    <ResourceDetails>@ChildContent</ResourceDetails>
+</details>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    /// <summary>Pairs of dt labels and dd values, displayed on demand.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

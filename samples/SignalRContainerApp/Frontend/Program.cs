@@ -19,8 +19,7 @@ builder.Services
 var app = builder.Build();
 
 app.UseWebSockets();
-app.UseBlazorFrameworkFiles();
-app.UseStaticFiles();
+app.MapStaticAssets();
 
 app.MapGet("/health", () => Results.Ok(new
 {

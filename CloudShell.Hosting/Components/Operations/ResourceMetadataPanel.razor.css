@@ -1,0 +1,13 @@
+.dashboard-widget { max-width:var(--cloudshell-tab-content-width); box-sizing:border-box; container-type:inline-size; border:1px solid var(--cloudshell-panel-border);border-radius:var(--cloudshell-panel-radius);padding:.8rem;background:var(--cloudshell-panel-background);box-shadow:var(--cloudshell-panel-shadow);min-width:0; }
+.dashboard-widget ::deep .panel-header { align-items:center; flex-wrap:wrap; gap:.3rem; margin-bottom:.45rem; }
+.dashboard-widget ::deep .panel-header h2 { font-size:.9rem; margin:0; }
+.dashboard-widget ::deep fluent-accordion { margin-top:.6rem; }
+.empty-tags, p { font-size:.85rem; color:var(--cloudshell-text-muted); }
+
+.system-label-value {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    flex-wrap: wrap;
+}
+.system-label-value span { min-width: 0; overflow-wrap: anywhere; }

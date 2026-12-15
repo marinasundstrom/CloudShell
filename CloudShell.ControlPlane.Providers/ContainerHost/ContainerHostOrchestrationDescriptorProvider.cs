@@ -4,7 +4,8 @@ using ResourceManagerResource = CloudShell.Abstractions.ResourceManager.Resource
 
 namespace CloudShell.ControlPlane.Providers;
 
-public sealed class ContainerHostOrchestrationDescriptorProvider : IResourceOrchestrationDescriptorProvider
+public sealed class ContainerHostOrchestrationDescriptorProvider(
+    IDefaultContainerHostSettingsProvider? defaultHostSettings = null) : IResourceOrchestrationDescriptorProvider
 {
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web);
 
@@ -25,7 +26,25 @@ public sealed class ContainerHostOrchestrationDescriptorProvider : IResourceOrch
             ResolveEndpoint(resource),
             IsDefault: ResolveDefault(resource),
             Registry: ResolveRegistry(resource),
-            Capabilities: ResolveCapabilities(resource));
+            Capabilities: ResolveCapabilities(resource),
+            ServiceHost: NormalizeOptional(GetAttribute(resource, ContainerHostResourceTypeProvider.Attributes.ServiceHost)),
+            PortBindAddress: NormalizeOptional(GetAttribute(resource, ContainerHostResourceTypeProvider.Attributes.PortBindAddress)));
+
+        if (defaultHostSettings is not null &&
+            descriptor.Id == ContainerHostResourceDefinitionBuilderExtensions.DefaultContainerHostResourceId &&
+            descriptor.Kind == ContainerHostKind.Docker &&
+            descriptor.Endpoint == "unix:///var/run/docker.sock" &&
+            descriptor.ServiceHost is null && descriptor.PortBindAddress is null)
+        {
+            var settings = defaultHostSettings.Get();
+            descriptor = descriptor with
+            {
+                Kind = settings.Kind,
+                Endpoint = settings.Endpoint ?? descriptor.Endpoint,
+                ServiceHost = settings.ServiceHost,
+                PortBindAddress = settings.PortBindAddress
+            };
+        }
 
         return Task.FromResult(new ResourceOrchestrationDescriptor(
             resource.Id,

@@ -86,6 +86,74 @@ does need custom layout or representation components, follow the component
 placement, naming, and component-scoped styling rules in
 [UI structure and component organization](ui-structure.md).
 
+CloudShell's shared panel language uses rounded surfaces. In light mode,
+white panels are separated primarily by soft shadows and a faint outer border;
+dashboards inherit the same default background as other content panes, without
+a dashboard-specific canvas color.
+Dark mode retains contrasting surface colors and visually borderless panels. Use `ShellPanel` or the shared
+`.panel` class; custom widget containers use `--cloudshell-panel-background`,
+`--cloudshell-panel-radius`, `--cloudshell-panel-border`, and
+`--cloudshell-panel-shadow`. These tokens
+derive from Fluent theme colors for light and dark modes. Separate panel
+headings with spacing rather than decorative rules. Keep meaningful table
+separators, input outlines, focus indicators, and edit-mode drop indicators.
+Selected navigation icons must inherit the link foreground so they remain
+legible on an accent background.
+
+The shared language also applies to existing pages without replacing their
+workflows:
+
+Standard third-party resource views should require no styling code. Compose
+Fluent UI controls with CloudShell presentation components; put recurring
+spacing, surfaces, responsive behavior, and theme decisions in those components,
+not in each provider. Dashboard widgets answer immediate status questions and
+link to operational tabs for depth. See the [authoring patterns](extensions.md#building-consistent-resource-views-without-custom-styling).
+Extract recurring patterns into components for maintainability whether their
+current consumers are built-in or third-party. A clear, reusable component may
+be public from the outset; an internal-only phase is not required. Prefer proven
+compositions over a parallel replacement for Fluent UI controls.
+
+- Page canvases use `--cloudshell-page`; top-level summary, metric, and usage
+  cards use the panel tokens. Nested tiles, extension cards, trace details,
+  and empty states use `--cloudshell-inset-background` to separate levels.
+  Provider sections and charts embedded in an existing card remain flat: no
+  additional panel background, border, or shadow. Use spacing and headings
+  to organize them; retain inset surfaces only for distinct supporting items.
+- Hover feedback belongs to actionable links, buttons, and navigation items.
+  Read-only table rows do not change background or use a pointer cursor merely
+  because they contain a link or action button; those controls own their hover
+  and keyboard-focus feedback. Selection remains distinct from hover.
+- Compact resource navigation shows state through the shared indicator, with
+  state text in the resource hover information and an accessible label. A missing
+  state renders no indicator; explicitly reported Unknown and lifecycle progress
+  remain distinct. Expanded inventories retain visible state text.
+- Resource creation names use `ResourceIdentityFields`, which provides Fluent
+  labeling and immediate value updates. Wizard validation must read the displayed
+  value, retain it across steps, and keep required-value checks effective. Prefer
+  the Fluent input label so the inner control has an accessible name.
+- Familiar secondary commands may use icons alone when their meaning is clear.
+  Supply accessible names and hover hints, retain labels for ambiguous choices,
+  and do not make essential information or actions depend on hover on touch screens.
+- Selection uses a restrained accent tint plus an edge marker, rather than
+  another outlined box. Icon tiles use `--cloudshell-accent-subtle`; reserve
+  semantic colors for resource state, health, warnings, and errors.
+- Muted text is derived from the active foreground and surface, not a fixed
+  gray. Semantic text colors have separate light/dark values selected by the
+  shell's effective color scheme, including System mode. Check normal text
+  against its actual surface for at least 4.5:1 contrast.
+- Page titles are compact (1.4rem); panel headings are 1rem and subsections
+  .9rem in sentence case. Uppercase is limited to navigation group labels
+  and small contextual labels. Keep headings and actions usable when wrapped.
+- Shared spacing tokens are .25, .5, .75, and 1rem; panel padding and corner
+  radius have dedicated tokens. Shared components provide fallback geometry
+  when consumed by another host.
+
+This is inspired by Aspire's dense, glanceable surfaces while retaining
+CloudShell's blue accent, primary navigation, and provider-owned content.
+Specialized provider layouts and data visualizations can adopt these tokens
+incrementally; do not blanket-remove meaningful table, input, or diagram
+boundaries.
+
 Internal Control Plane services can use lower-level provider and store
 interfaces such as `IResourceManagerStore`, `IResourceRegistrationStore`, and
 `ILogStore`. These are implementation contracts for the service process, not
@@ -283,3 +351,67 @@ Cover behavior at the same layer where it is owned.
 For MVP stabilization, every model change should include at least one test that
 guards the intended behavior and one test that guards an important invalid or
 edge state.
+
+## Structured JSON editors
+
+Use `CloudShell.Components.JsonCodeEditor` for editing JSON and for read-only
+JSON inspection. It uses locally served BlazorMonaco assets, loads on demand,
+and follows the shell theme. Set `ReadOnly` for inspection. Supply `InitialValue`
+and a stable resource/device key; call `GetValueAsync` when saving so the latest
+keystroke is included. Refreshes must not replace an in-progress draft. For
+read-only values, include the source version in the component key to refresh
+without affecting a neighboring editor.
+
+Monaco provides syntax diagnostics, but domain validation and authorization
+remain mandatory at the operation boundary. External JSON schema fetching is
+disabled. Editors do not reveal masked secret/certificate values. A text-area
+fallback remains available if editor assets fail to load.
+
+Resource inventory uses a compact identity column with name above lifecycle state
+and friendly type name in its expanded view. Parent/child guides describe resource
+hierarchy; grouping by resource group remains a separate choice. Endpoint links
+use Fluent Hypertext appearance for HTTP/HTTPS addresses, with copy actions for
+all displayed protocols. Lifecycle commands retain their capability checks and
+show confirmation within the active list or pane.
+
+The resource sidebar provides separate controls for widening the inventory and
+hiding the sidebar; hide/show is rightmost. Widening retains the in-memory filter
+and grouping. The sidebar’s **All resources** link switches to system scope.
+The expanded inventory has a **Dashboard** link in its header. System dashboard
+lifecycle counts open the expanded inventory with the corresponding state filter.
+**No lifecycle** matches resources without a reported state and **Unknown**
+matches an explicit unknown state. A fresh count link clears other filters so
+the results match the count. Returning to the same state with browser Back keeps
+in-memory refinements. Only the lifecycle scope is included in the URL.
+
+Use `OperationsNavigation.ResourceGraph(resourceId)` for a dashboard link to
+the graph. System scope opens the overview. A resource link carries only the
+encoded `resourceId` query parameter and centers that exact visible resource.
+If it disappears, the graph shows no match until it returns or the user edits
+the search. Editing or resetting removes the resource scope from the URL.
+
+The resource graph and environment map restore free-text searches and center the same
+match on browser Back or Forward. They resolve the node ID against current
+results and fall back to the first match if the original node has disappeared.
+The last 20 searches on distinct history entries stay in page memory. Free-text
+queries stay out of URLs and browser history state. Reset clears the current
+entry, and opening a fresh overview starts with an empty search.
+
+The resource graph and environment map use one keyboard tab stop for their
+nodes. Arrow keys move through the nodes in map order, and Home and End reach
+the first and last nodes. A tap, click, Enter or Space toggles a compact
+selection panel with the full name and type. Tab reaches the detail link
+when the node has a destination. Escape closes the panel and returns focus
+to the node. Dragging still moves the node, and double-click still opens
+available details directly.
+
+Attention icons remain
+separate from lifecycle dots and visible alongside resource names. Active failures
+come from a bounded recent-event query (at most 1,000 events); later successful
+lifecycle events clear resolved failures, and successful creation retries clear
+earlier creation failures. Health warnings use existing summaries
+and never treat a normally stopped resource as a failure by itself.
+
+Resource inventory lifecycle progress uses the same state indicator in expanded and compact lists. Starting/stopping states and locally executing lifecycle actions stay visible on hover. Only the executing action is suppressed; other actions remain governed by Control Plane capabilities, including provider-supported stop/abort operations during startup.
+
+Resource action confirmations use a modal Fluent dialog without navigation, shared by the list, dashboard commands, and embedded Configuration. The saved user preference **Start dependencies automatically** (Settings → Resource Management → General) defaults to enabled: Start requests dependency-first execution immediately unless the provider explicitly requires confirmation. Turning the preference off asks before each start, with a one-time dependency-first choice for resources with declared dependencies. This is a confirmation preference, not an authorization boundary; Control Plane permissions and dependency validation still apply. Confirming and cancelling preserve the current list, filters, and selection. Cancellation is an expected outcome, not a generic operation failure; provider capabilities still determine whether startup can be aborted.

@@ -3,7 +3,8 @@ using CloudShell.ControlPlane.ResourceModel;
 
 namespace CloudShell.ControlPlane.Providers;
 
-public sealed class ContainerApplicationResourceManagerEndpointProjectionProvider :
+public sealed class ContainerApplicationResourceManagerEndpointProjectionProvider(
+    IContainerHostCommandPlatform? commandPlatform = null) :
     IResourceModelResourceManagerEndpointProjectionProvider
 {
     public ResourceModelResourceManagerEndpointProjection? GetEndpointProjection(
@@ -35,8 +36,13 @@ public sealed class ContainerApplicationResourceManagerEndpointProjectionProvide
                 ParseExposure(request.Exposure),
                 request.TargetPort ?? request.Port))
             .ToArray();
+        var connectivity = string.IsNullOrWhiteSpace(resource.Attributes.GetString(
+            ContainerApplicationResourceTypeProvider.Attributes.ContainerImage))
+            ? ContainerHostConnectivity.Local
+            : commandPlatform?.CreatePlan(resource.EffectiveResourceId).Connectivity ??
+            ContainerHostConnectivity.Local;
         var endpointNetworkMappings = requests
-            .Select(request => CreateEndpointNetworkMapping(resource, request))
+            .Select(request => CreateEndpointNetworkMapping(resource, request, connectivity))
             .Where(mapping => mapping is not null)
             .Cast<ResourceEndpointNetworkMapping>()
             .ToArray();
@@ -50,7 +56,8 @@ public sealed class ContainerApplicationResourceManagerEndpointProjectionProvide
 
     private static ResourceEndpointNetworkMapping? CreateEndpointNetworkMapping(
         Resource resource,
-        NetworkingEndpointRequestValue request)
+        NetworkingEndpointRequestValue request,
+        ContainerHostConnectivity connectivity)
     {
         if (string.IsNullOrWhiteSpace(request.Name) ||
             string.IsNullOrWhiteSpace(request.Protocol) ||
@@ -59,12 +66,13 @@ public sealed class ContainerApplicationResourceManagerEndpointProjectionProvide
             return null;
         }
 
-        var host = FirstNonEmpty(request.Host, request.IpAddress);
+        var host = connectivity.ResolveServiceHost(FirstNonEmpty(request.Host, request.IpAddress));
         if (host is null)
         {
             return null;
         }
 
+        host = ContainerHostConnectivity.FormatHost(host);
         var protocol = NormalizeProtocol(request.Protocol);
         var address = protocol is "http" or "https"
             ? $"{protocol}://{host}:{request.Port.Value}"

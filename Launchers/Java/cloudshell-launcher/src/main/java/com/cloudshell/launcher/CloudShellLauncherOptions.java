@@ -11,6 +11,9 @@ public final class CloudShellLauncherOptions {
     private Path dataDirectory;
     private Path hostProject;
     private String hostUrl;
+    private Path hostSettingsPath;
+    public Path hostSettingsPath() { return hostSettingsPath; }
+    public CloudShellLauncherOptions withHostSettingsPath(Path path) { hostSettingsPath = path; return this; }
     private boolean noBuild;
     private int timeoutSeconds = 60;
     private String mode = "create-or-update";

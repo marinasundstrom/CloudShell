@@ -16,6 +16,8 @@ public sealed class ContainerHostResourceTypeProvider :
         public static readonly ResourceAttributeId InfrastructureKind = "infrastructure.kind";
         public static readonly ResourceAttributeId HostKind = "container.host.kind";
         public static readonly ResourceAttributeId Endpoint = "container.host.endpoint";
+        public static readonly ResourceAttributeId ServiceHost = "container.host.serviceHost";
+        public static readonly ResourceAttributeId PortBindAddress = "container.host.portBindAddress";
         public static readonly ResourceAttributeId Registry = "container.registry";
         public static readonly ResourceAttributeId IsDefault = "container.host.default";
     }
@@ -53,6 +55,8 @@ public sealed class ContainerHostResourceTypeProvider :
                 Required: true,
                 RequiredMessage: "Container host endpoint is required.",
                 ValueType: ResourceAttributeValueType.String),
+            [Attributes.ServiceHost] = new(ValueType: ResourceAttributeValueType.String),
+            [Attributes.PortBindAddress] = new(ValueType: ResourceAttributeValueType.String),
             [Attributes.Registry] = new(
                 DefaultValue: "docker.io",
                 ValueType: ResourceAttributeValueType.String),

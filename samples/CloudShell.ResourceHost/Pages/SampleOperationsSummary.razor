@@ -1,0 +1,17 @@
+@using CloudShell.Components
+@using CloudShell.Hosting.ResourceManager
+@using Microsoft.FluentUI.AspNetCore.Components
+
+@if (Context.Resource is { } resource)
+{
+    <SummaryMetricGrid Inline="true" AriaLabel="Service summary">
+        <SummaryMetricCard Compact="true" Title="Dependencies" Value="@resource.DependsOn.Count" />
+        <SummaryMetricCard Compact="true" Title="Endpoints" Value="@resource.Endpoints.Count" />
+    </SummaryMetricGrid>
+    <FluentAnchor Appearance="Appearance.Hypertext"
+                  Href="@OperationsNavigation.CustomPane(resource.Id, SampleResourceManagerUiExtension.DetailsPane)">Service details</FluentAnchor>
+}
+
+@code {
+    [CascadingParameter] public OperationsWorkspaceContext Context { get; set; } = default!;
+}

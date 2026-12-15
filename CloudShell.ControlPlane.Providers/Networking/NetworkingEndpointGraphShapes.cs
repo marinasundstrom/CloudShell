@@ -88,6 +88,13 @@ public static class NetworkingEndpointShapes
     public static IReadOnlyDictionary<ResourceAttributeValueShapeId, ResourceAttributeValueShapeDefinition> All { get; } =
         new Dictionary<ResourceAttributeValueShapeId, ResourceAttributeValueShapeDefinition>
         {
+            [EndpointDiscovery.ShapeId] = new(new(new Dictionary<ResourceAttributeId, ResourceAttributeDefinition>
+            {
+                ["alias"] = RequiredString("Discovery alias is required."),
+                ["target"] = EndpointReferenceAttribute("Discovery target is required."),
+                ["network"] = new(Required: true, ValueType: ResourceAttributeValueType.ResourceReference),
+                ["mappingId"] = RequiredString("Discovery mapping ID is required.")
+            })),
             [NetworkingEndpointShapeIds.Endpoint] = Endpoint,
             [NetworkingEndpointShapeIds.EndpointRequest] = EndpointRequest,
             [NetworkingEndpointShapeIds.EndpointReference] = EndpointReference,

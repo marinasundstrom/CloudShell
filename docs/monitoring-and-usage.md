@@ -53,8 +53,16 @@ provider-owned process is running.
 
 Container apps use a provider-owned Monitoring tab. The tab summarizes
 single-instance app metrics or replicated app metrics by materialized runtime
-replica/container. Missing CPU, memory, network, process, or provider counters
-are displayed as not collected rather than mixed with zero values.
+replica/container. Each total sums available readings in the expected unit.
+A failed read affects only that replica. The summary shows how many replicas
+reported data and flags counters with fewer contributing replicas. Missing
+counters show as "Not collected". Expand Deployment details for the revision.
+
+In both the shared and container Monitoring tabs, turning off auto-refresh
+pauses polling and parent-page updates for the selected resource. Refresh
+still fetches readings manually. Selecting another resource loads its own
+data. For individual snapshots, expand Source details for the provider,
+timestamp, metric identifiers and descriptions.
 
 Storage and volume providers can report used bytes, configured max size,
 remaining bytes, utilization, and max-size-reached observations. A volume max
@@ -81,6 +89,30 @@ database-backed sample persistence with per-resource retention settings; see
 Usage records must not contain secrets. Metric metadata can include non-secret
 facts such as provider name, metric display name, unit, scope, and resource ID
 so dashboards can summarize usage without depending on one provider shape.
+
+The generated resource Usage tab owns its panel layout, matching the standalone
+workspace without an extra enclosing card. Provider-contributed sections remain
+available; replacement Usage tabs retain their own layout choice. The All usage
+link returns to the unfiltered workspace. Clearing just the metric filter
+preserves the selected resource. Both selectors retain the active selection
+even when it falls outside the available statistics or no samples match.
+The metric selector uses stable labels for built-in signals and keeps unknown
+provider identifiers intact. Charts and sample details use resource-specific
+display metadata when available.
+
+Usage summaries use the shared metric cards in both themes. Phones show
+expandable summary rows. Both Usage views page through the loaded series
+(up to 200 statistics) six at a time, prioritizing common metrics. The latest
+sample time does not change the page order. Refresh keeps the current page
+when possible. Changing resource or metric returns to the first page.
+Each chart needs at least two matching points from the 500 most recent
+samples in scope. With fewer points, the panel still shows the latest value
+and average from the statistics. Linear estimates are available only when
+the samples span at least two distinct times.
+Detailed statistics and recent samples open independently and render 20 rows
+at a time from the current results. Small panels stack labeled fields within
+each row. The standalone workspace identifies the resource in every row.
+The resource Usage tab keeps that context in its shared header.
 
 Usage views should be summary-first. The default overview should explain usage
 through aggregate cards and trend charts, while detailed metric inventories and

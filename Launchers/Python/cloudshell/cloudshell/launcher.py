@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -108,6 +109,7 @@ class LauncherOptions:
     data_dir: str | None = None
     host_project: str | None = None
     host_url: str | None = None
+    host_settings_path: str | None = None
     no_build: bool = False
     timeout_seconds: int = 60
     mode: str = "create-or-update"
@@ -151,6 +153,8 @@ class LauncherOptions:
                 options.state_dir = value
             elif arg == "--data-dir":
                 options.data_dir = value
+            elif arg == "--host-settings":
+                options.host_settings_path = value
             elif arg == "--host-project":
                 options.host_project = value
             elif arg == "--url":
@@ -213,6 +217,7 @@ class ResourceBuilder(ResourceHandle):
         self.effective_resource_id = f"{self.resource_type}:{self.name}"
         self.display_name: str | None = None
         self.dependencies: list[dict[str, Any]] = []
+        self.endpoint_references: list[dict[str, Any]] = []
         self.metadata: dict[str, str] = {}
         self.declaration_attributes: dict[str, Any] = {}
         self.auto_start: bool | None = None
@@ -323,6 +328,15 @@ class ResourceBuilder(ResourceHandle):
         self.dependencies.append(_reference(resource, "dependsOn"))
         return self
 
+    def with_endpoint_reference(self, exposure: "EndpointExposureHandle", alias: str) -> "ResourceBuilder":
+        if not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?", alias) or "--" in alias:
+            raise ValueError("Discovery aliases use ASCII letters, digits, and single hyphens (maximum 63 characters)")
+        if any(reference["alias"].lower() == alias.lower() for reference in self.endpoint_references):
+            raise ValueError("Discovery alias is already configured")
+        self.endpoint_references.append({"alias": alias, "target": exposure.target,
+            "network": exposure.network, "mappingId": exposure.mapping_id})
+        return self
+
     def _common_document(self) -> dict[str, Any]:
         return _prune(
             {
@@ -334,11 +348,82 @@ class ResourceBuilder(ResourceHandle):
                 "dependsOn": self.dependencies,
                 "attributes": self.declaration_attributes,
                 "metadata": self.metadata,
+                "discovery": {"endpointReferences": self.endpoint_references} if self.endpoint_references else None,
             }
         )
 
     def build(self) -> dict[str, Any]:
         return self._common_document()
+
+
+@dataclass(frozen=True)
+class EndpointExposureHandle:
+    target: dict[str, Any]
+    network: dict[str, Any]
+    mapping_id: str
+
+
+class DevTunnelResource(ResourceBuilder):
+    def __init__(self, name: str) -> None:
+        super().__init__(name, "cloudshell.networking.devTunnel", "cloudshell.dev-tunnels")
+        self.allow_anonymous = False
+        self.tunnel = {"urlMode": "temporary", "reservationId": "", "access": "restricted"}
+
+    def with_anonymous_access(self, enabled: bool = True) -> "DevTunnelResource":
+        self.allow_anonymous = bool(enabled)
+        self.tunnel["access"] = "public" if enabled else "restricted"
+        return self
+
+    def with_temporary_url(self) -> "DevTunnelResource":
+        self.tunnel.update(urlMode="temporary", reservationId="")
+        return self
+
+    def with_reserved_url(self, reservation_id: str) -> "DevTunnelResource":
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]{0,199}", reservation_id):
+            raise ValueError("Invalid reservation ID.")
+        self.tunnel.update(urlMode="reserved", reservationId=reservation_id)
+        return self
+
+    def with_restricted_access(self) -> "DevTunnelResource":
+        self.tunnel["access"] = "restricted"
+        return self
+
+    def with_public_access(self) -> "DevTunnelResource":
+        self.tunnel["access"] = "public"
+        return self
+
+    def build(self) -> dict[str, Any]:
+        return {**self._common_document(), "devTunnel": {"allowAnonymous": self.allow_anonymous}, "tunnel": dict(self.tunnel)}
+
+
+class VirtualNetworkResource(ResourceBuilder):
+    def __init__(self, name: str) -> None:
+        super().__init__(name, "cloudshell.virtualNetwork", "cloudshell.network")
+        self.endpoints: list[dict[str, Any]] = []
+        self.mappings: list[dict[str, Any]] = []
+        self.mapping_dependencies: set[str] = set()
+
+    def expose_endpoint(self, name: str, target: ResourceHandle, endpoint_name: str,
+                        provider: ResourceHandle) -> EndpointExposureHandle:
+        name = _require(name, "exposure name")
+        endpoint_name = _require(endpoint_name, "target endpoint name")
+        network = _reference(self, "reference")
+        endpoint = {"resource": _reference(target, "reference"), "endpointName": endpoint_name}
+        mapping_id = f"{self.effective_resource_id}:exposure:{name}"
+        self.endpoints = [item for item in self.endpoints if item["name"] != name]
+        self.endpoints.append({"name": name, "protocol": "https", "exposure": "Public"})
+        self.mappings = [item for item in self.mappings if item["id"] != mapping_id]
+        self.mappings.append({"id": mapping_id, "name": name,
+            "source": {"resource": network, "endpointName": name}, "target": endpoint,
+            "network": network, "provider": _reference(provider, "reference")})
+        for resource in (target, provider):
+            if resource.effective_resource_id not in self.mapping_dependencies:
+                self.depends_on(resource)
+                self.mapping_dependencies.add(resource.effective_resource_id)
+        return EndpointExposureHandle(endpoint, network, mapping_id)
+
+    def build(self) -> dict[str, Any]:
+        return {**self._common_document(), "network": {"endpoints": self.endpoints, "endpointMappings": self.mappings}}
 
 
 class NetworkResource(ResourceBuilder):
@@ -685,12 +770,13 @@ class ProjectApplicationResource(ResourceBuilder):
             {
                 "path": self.project_path,
                 "serviceDiscoveryName": self.service_discovery_name,
-                "environmentVariables": self.environment_variables,
                 "references": self.references,
             }
         )
         if project:
             document["project"] = project
+        if self.environment_variables:
+            document["environmentVariables"] = self.environment_variables
         if self.endpoints:
             document["endpoints"] = self.endpoints
         if self.container is not None:
@@ -767,12 +853,13 @@ class JavaScriptAppResource(ProjectApplicationResource):
             {
                 "path": self.project_path,
                 "serviceDiscoveryName": self.service_discovery_name,
-                "environmentVariables": self.environment_variables,
                 "references": self.references,
             }
         )
         if project:
             document["project"] = project
+        if self.environment_variables:
+            document["environmentVariables"] = self.environment_variables
         if self.endpoints:
             document["endpoints"] = self.endpoints
         if self.container is not None:
@@ -880,6 +967,12 @@ class CloudShellDistributedApplication:
         resource._use_graph(self)
         self.resources.append(resource)
         return resource
+
+    def add_dev_tunnels(self, name: str) -> DevTunnelResource:
+        return self.add(DevTunnelResource(name))  # type: ignore[return-value]
+
+    def add_virtual_network(self, name: str) -> VirtualNetworkResource:
+        return self.add(VirtualNetworkResource(name))  # type: ignore[return-value]
 
     def add_network(self, name: str) -> NetworkResource:
         return self.add(NetworkResource(name))  # type: ignore[return-value]
@@ -1058,6 +1151,7 @@ def build_template_apply_command(
     _add_option(args, "--state-dir", options.state_dir)
     _add_option(args, "--host-project", options.host_project)
     _add_option(args, "--data-dir", options.data_dir)
+    _add_option(args, "--host-settings", options.host_settings_path)
     _add_option(args, "--url", options.host_url)
     if options.timeout_seconds > 0:
         _add_option(args, "--timeout-seconds", options.timeout_seconds)
@@ -1079,6 +1173,7 @@ def build_host_run_command(options: LauncherOptions, host_url: str) -> tuple[str
     args.extend(["--project", _require(options.host_project, "host project"), "--", "--urls", host_url])
     if options.data_dir:
         args.extend(["--CloudShell:DataDirectory", options.data_dir])
+    _add_option(args, "--CloudShell:HostSettingsPath", options.host_settings_path)
     return "dotnet", args
 
 

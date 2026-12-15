@@ -1,82 +1,143 @@
+@implements IDisposable
 @using System.Text.Json
+@using Microsoft.Extensions.Logging
 @using CloudShell.ResourceModel
 @inject IResourceManager ResourceManager
+@inject ILogger<DeviceRegistryEnrollmentProfiles> Logger
 
-@if (Resource is null)
+<ProviderStyles />
+
+@if ((!HasSnapshot && Loading) || LoadFailed)
+{
+    <ResourcePanel Title="Enrollment profiles" Embedded="true">
+        <Actions>
+            <FluentButton IconStart="@(new Icons.Regular.Size20.ArrowSync())" Disabled="@Loading" OnClick="LoadAsync">Retry</FluentButton>
+        </Actions>
+        <ChildContent>
+            @if (Loading)
+            {
+                <div role="status">Loading enrollment profiles…</div>
+            }
+            else
+            {
+                <p role="alert">Unable to load enrollment profiles. Try again. @(HasSnapshot ? "Showing the last available enrollment information." : null)</p>
+            }
+        </ChildContent>
+    </ResourcePanel>
+}
+
+@if (!HasSnapshot && (Loading || LoadFailed))
+{
+}
+else if (Resource is null)
 {
     <EmptyState Title="Device Registry is unavailable"
                 Message="The resource may have been removed or is no longer visible." />
 }
 else
 {
-    <section class="blade-section">
-        <div class="blade-section-header">
-            <div>
-                <h3>Enrollment policy</h3>
-                <p>@GetPolicySummary()</p>
-            </div>
-        </div>
-
-        <ResourceTable AriaLabel="Device Registry enrollment policy">
-            <tbody>
-                <tr>
-                    <th scope="row">Trusted certificates</th>
-                    <td>@FormatTrustedCertificates(TrustedCertificates)</td>
-                </tr>
-                <tr>
-                    <th scope="row">Allowed subject prefixes</th>
-                    <td>@FormatValues(AllowedSubjectPrefixes)</td>
-                </tr>
-                <tr>
-                    <th scope="row">Required claims</th>
-                    <td>@FormatRequiredClaims(RequiredClaims)</td>
-                </tr>
-            </tbody>
-        </ResourceTable>
-    </section>
-
-    <section class="blade-section">
-        <div class="blade-section-header">
-            <div>
-                <h3>Enrollment profiles</h3>
-                <p>@GetProfileSummary(Profiles)</p>
-            </div>
-        </div>
-
-        @if (Profiles.Count == 0)
-        {
-            <EmptyState Title="No enrollment profiles"
-                        Message="This registry uses the base enrollment policy without profile-specific grants." />
-        }
-        else
-        {
-            <ResourceTable AriaLabel="Device enrollment profiles">
-                <thead>
-                    <tr>
-                        <th>Name</th>
-                        <th>Kind</th>
-                        <th>Subjects</th>
-                        <th>Required claims</th>
-                        <th>Grants</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var profile in Profiles)
+    var profiles = Profiles;
+    var matches = FilterProfiles(profiles);
+    var start = Math.Min(Page, Math.Max(0, matches.Count - 1) / PageSize) * PageSize;
+    <div class="enrollment-content">
+        <ResourcePanel Title="Enrollment policy" Embedded="true" IsRefreshing="@Loading">
+            <ResourceDetails>
+                <dt>Trusted certificates</dt>
+                <dd>
+                    @if (TrustedCertificates.Count == 0)
                     {
-                        <tr>
-                            <td>
-                                <strong>@profile.Name</strong>
-                            </td>
-                            <td>@FormatProfileKind(profile.Kind)</td>
-                            <td>@FormatPolicySubjects(profile.Policy)</td>
-                            <td>@FormatRequiredClaims(profile.Policy.RequiredClaims)</td>
-                            <td>@FormatGrants(profile.PermissionGrants)</td>
-                        </tr>
+                        <span>None</span>
                     }
-                </tbody>
-            </ResourceTable>
-        }
-    </section>
+                    else
+                    {
+                        <ul class="enrollment-values">
+                            @foreach (var certificate in TrustedCertificates)
+                            {
+                                <li class="enrollment-reference">
+                                    <FluentAnchor Appearance="Appearance.Hypertext" Href="@ResourceUrl(certificate.VaultResourceId)"><span>@GetResourceLabel(certificate.VaultResourceId)</span></FluentAnchor>
+                                    <span class="reference-detail">@certificate.Name@(string.IsNullOrWhiteSpace(certificate.Version) ? null : $" @{certificate.Version}")</span>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </dd>
+                <dt>Allowed subject prefixes</dt>
+                <dd>@RenderValues(AllowedSubjectPrefixes)</dd>
+                <dt>Required claims</dt>
+                <dd>@RenderValues(GetRequiredClaims(RequiredClaims))</dd>
+            </ResourceDetails>
+        </ResourcePanel>
+
+        <ResourcePanel Title="Enrollment profiles" Description="@GetProfileSummary(matches.Count, profiles.Count)" Embedded="true">
+            <Actions>
+                @if (profiles.Count > 1 || HasFilters)
+                {
+                    <ResourceInventoryFilters @bind-Search="Search" @bind-Filter="KindFilter"
+                                              SearchLabel="Filter enrollment profiles" Placeholder="Name, subject or grant"
+                                              FilterLabel="Profile kind" AllLabel="All kinds"
+                                              Options="@profiles.Select(profile => FormatProfileKind(profile.Kind))" />
+                }
+                @if (matches.Count > PageSize)
+                {
+                    <ResourcePager Start="start" Count="matches.Count" PageSize="PageSize"
+                                   PreviousLabel="Previous profiles" NextLabel="Next profiles"
+                                   OnMove="@(direction => Page = start / PageSize + direction)" />
+                }
+            </Actions>
+            <ChildContent>
+                @if (profiles.Count == 0)
+                {
+                    <EmptyState Title="No enrollment profiles"
+                                Message="This registry uses the base enrollment policy without profile-specific grants." />
+                }
+                else if (matches.Count == 0)
+                {
+                    <EmptyState Title="No matching profiles">
+                        <FluentButton OnClick="ClearFilters">Clear filters</FluentButton>
+                    </EmptyState>
+                }
+                else
+                {
+                    <div class="enrollment-profiles">
+                        @foreach (var profile in matches.Skip(start).Take(PageSize))
+                        {
+                            <section class="enrollment-profile" aria-label="@profile.Name">
+                                <header>
+                                    <h4>@profile.Name</h4>
+                                    <span>@FormatProfileKind(profile.Kind)</span>
+                                </header>
+                                <ResourceDetails>
+                                    <dt>Subjects</dt>
+                                    <dd>@RenderValues(GetPolicySubjects(profile.Policy))</dd>
+                                    <dt>Required claims</dt>
+                                    <dd>@RenderValues(GetRequiredClaims(profile.Policy.RequiredClaims))</dd>
+                                    <dt>Grants</dt>
+                                    <dd>
+                                        @if (profile.PermissionGrants.Count == 0)
+                                        {
+                                            <span>None</span>
+                                        }
+                                        else
+                                        {
+                                            <ul class="enrollment-values">
+                                                @foreach (var grant in profile.PermissionGrants)
+                                                {
+                                                    <li class="enrollment-reference">
+                                                        <FluentAnchor Appearance="Appearance.Hypertext" Href="@ResourceUrl(grant.TargetResourceId)"><span>@GetResourceLabel(grant.TargetResourceId)</span></FluentAnchor>
+                                                        <span class="reference-detail">@grant.Permission</span>
+                                                    </li>
+                                                }
+                                            </ul>
+                                        }
+                                    </dd>
+                                </ResourceDetails>
+                            </section>
+                        }
+                    </div>
+                }
+            </ChildContent>
+        </ResourcePanel>
+    </div>
 }
 
 @code {
@@ -106,34 +167,92 @@ else
         GetAttributeValues<DeviceEnrollmentRequiredClaim>(
             DeviceRegistryResourceTypeProvider.Attributes.RequiredClaims);
 
-    protected override async Task OnParametersSetAsync()
-    {
-        Resource = null;
-        ResourcesById = new Dictionary<string, CloudShell.Abstractions.ResourceManager.Resource>(StringComparer.OrdinalIgnoreCase);
-        if (string.IsNullOrWhiteSpace(ResourceId))
-        {
-            return;
-        }
+    private bool Loading = true;
+    private bool LoadFailed;
+    private int LoadVersion;
+    private bool HasSnapshot;
+    private bool IsDisposed;
+    private string? DisplayedResourceId;
 
-        Resource = await ResourceManager.GetResourceAsync(ResourceId);
-        if (Resource is not null)
+    public void Dispose() => IsDisposed = true;
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var resourceId = ResourceId;
+        if (IsDisposed || (Loading && DisplayedResourceId == resourceId && LoadVersion > 0)) return;
+        var version = ++LoadVersion;
+        if (DisplayedResourceId != resourceId)
         {
-            ResourcesById = (await ResourceManager.ListResourcesAsync())
-                .ToDictionary(resource => resource.Id, StringComparer.OrdinalIgnoreCase);
+            ClearFilters();
+            Resource = null;
+            ResourcesById = new Dictionary<string, CloudShell.Abstractions.ResourceManager.Resource>(StringComparer.OrdinalIgnoreCase);
+            HasSnapshot = false;
+            DisplayedResourceId = resourceId;
+        }
+        Loading = true;
+        LoadFailed = false;
+        try
+        {
+            var resource = string.IsNullOrWhiteSpace(resourceId) ? null : await ResourceManager.GetResourceAsync(resourceId);
+            var resources = resource is null ? [] : await ResourceManager.ListResourcesAsync();
+            if (IsDisposed || version != LoadVersion)
+            {
+                return;
+            }
+
+            var resourcesById = resources.ToDictionary(item => item.Id, StringComparer.OrdinalIgnoreCase);
+            Resource = resource;
+            ResourcesById = resourcesById;
+            HasSnapshot = true;
+        }
+        catch (Exception exception)
+        {
+            if (!IsDisposed && version == LoadVersion)
+            {
+                LoadFailed = true;
+                Logger.LogWarning(exception, "Unable to load device enrollment profiles.");
+            }
+        }
+        finally
+        {
+            if (!IsDisposed && version == LoadVersion)
+            {
+                Loading = false;
+            }
         }
     }
 
-    private string GetPolicySummary()
+    private static string ResourceUrl(string resourceId) => $"/resources/{Uri.EscapeDataString(resourceId)}";
+
+    private const int PageSize = 4;
+    private int Page;
+    private string Search { get; set { field = value ?? ""; Page = 0; } } = "";
+    private string KindFilter { get; set { field = value ?? "all"; Page = 0; } } = "all";
+    private bool HasFilters => KindFilter != "all" || !string.IsNullOrWhiteSpace(Search);
+
+    private void ClearFilters()
     {
-        var certificateCount = TrustedCertificates.Count;
-        var claimCount = RequiredClaims.Count;
-        return $"{certificateCount} trusted certificate{Plural(certificateCount)} and {claimCount} required claim{Plural(claimCount)} configured.";
+        Search = "";
+        KindFilter = "all";
     }
 
-    private static string GetProfileSummary(IReadOnlyList<DeviceEnrollmentProfile> profiles) =>
-        profiles.Count == 1
-            ? "1 enrollment profile is configured for this registry."
-            : $"{profiles.Count} enrollment profiles are configured for this registry.";
+    private IReadOnlyList<DeviceEnrollmentProfile> FilterProfiles(IReadOnlyList<DeviceEnrollmentProfile> profiles)
+    {
+        if (!HasFilters) return profiles;
+        var query = Search.Trim();
+        bool Contains(string? value) => value?.Contains(query, StringComparison.OrdinalIgnoreCase) == true;
+        return profiles.Where(profile =>
+            (KindFilter == "all" || FormatProfileKind(profile.Kind) == KindFilter) &&
+            (query.Length == 0 || Contains(profile.Name) || profile.Policy.Subjects.Any(Contains) ||
+             profile.Policy.SubjectPrefixes.Any(Contains) || profile.PermissionGrants.Any(grant =>
+                 Contains(grant.Permission) || Contains(grant.TargetResourceId) || Contains(GetResourceLabel(grant.TargetResourceId)))))
+            .ToArray();
+    }
+
+    private string? GetProfileSummary(int count, int total) =>
+        total == 0 ? null : HasFilters ? $"{count} of {total} profiles" : $"{total} profile{Plural(total)}";
 
     private static string FormatProfileKind(string? kind) =>
         kind?.Trim().ToLowerInvariant() switch
@@ -144,7 +263,7 @@ else
             _ => "Custom"
         };
 
-    private static string FormatPolicySubjects(DeviceEnrollmentPolicy policy)
+    private static IEnumerable<string> GetPolicySubjects(DeviceEnrollmentPolicy policy)
     {
         var subjects = policy.Subjects
             .Where(subject => !string.IsNullOrWhiteSpace(subject))
@@ -153,64 +272,38 @@ else
             .Where(prefix => !string.IsNullOrWhiteSpace(prefix))
             .Select(prefix => $"Prefix {prefix.Trim()}");
 
-        return FormatValues(subjects.Concat(prefixes));
+        return subjects.Concat(prefixes);
     }
 
-    private static string FormatRequiredClaims(IReadOnlyList<DeviceEnrollmentRequiredClaim> claims) =>
-        claims.Count == 0
-            ? "None"
-            : string.Join(
-                ", ",
-                claims
-                    .OrderBy(claim => claim.Name, StringComparer.OrdinalIgnoreCase)
-                    .Select(claim => $"{claim.Name}={claim.Value}"));
-
-    private string FormatGrants(IReadOnlyList<DeviceEnrollmentPermissionGrant> grants) =>
-        grants.Count == 0
-            ? "None"
-            : string.Join(
-                ", ",
-                grants
-                    .OrderBy(grant => GetResourceLabel(grant.TargetResourceId), StringComparer.OrdinalIgnoreCase)
-                    .ThenBy(grant => grant.TargetResourceId, StringComparer.OrdinalIgnoreCase)
-                    .ThenBy(grant => grant.Permission, StringComparer.OrdinalIgnoreCase)
-                    .Select(grant => $"{GetResourceLabel(grant.TargetResourceId)}: {grant.Permission}"));
-
-    private string FormatTrustedCertificates(IReadOnlyList<ResourceCertificateReference> certificates) =>
-        certificates.Count == 0
-            ? "None"
-            : string.Join(
-                ", ",
-                certificates
-                    .OrderBy(certificate => GetResourceLabel(certificate.VaultResourceId), StringComparer.OrdinalIgnoreCase)
-                    .ThenBy(certificate => certificate.VaultResourceId, StringComparer.OrdinalIgnoreCase)
-                    .ThenBy(certificate => certificate.Name, StringComparer.OrdinalIgnoreCase)
-                    .Select(FormatTrustedCertificate));
-
-    private string FormatTrustedCertificate(ResourceCertificateReference certificate)
-    {
-        var label = $"{GetResourceLabel(certificate.VaultResourceId)}/{certificate.Name}";
-        return string.IsNullOrWhiteSpace(certificate.Version)
-            ? label
-            : $"{label}@{certificate.Version}";
-    }
+    private static IEnumerable<string> GetRequiredClaims(IReadOnlyList<DeviceEnrollmentRequiredClaim> claims) =>
+        claims.Select(claim => $"{claim.Name}={claim.Value}");
 
     private string GetResourceLabel(string resourceId) =>
         ResourcesById.TryGetValue(resourceId, out var resource)
             ? ResourceDisplayLabels.GetQualifiedLabel(resource)
             : ResourceDisplayLabels.GetName(resourceId);
 
-    private static string FormatValues(IEnumerable<string> values)
+    private static RenderFragment RenderValues(IEnumerable<string> values)
     {
-        var normalized = values
-            .Where(value => !string.IsNullOrWhiteSpace(value))
+        var entries = values.Where(value => !string.IsNullOrWhiteSpace(value))
             .Select(value => value.Trim())
             .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
             .ToArray();
-
-        return normalized.Length == 0
-            ? "None"
-            : string.Join(", ", normalized);
+        return @<text>
+            @if (entries.Length == 0)
+            {
+                <span>None</span>
+            }
+            else
+            {
+                <ul class="enrollment-values">
+                    @foreach (var entry in entries)
+                    {
+                        <li>@entry</li>
+                    }
+                </ul>
+            }
+        </text>;
     }
 
     private static string Plural(int count) =>

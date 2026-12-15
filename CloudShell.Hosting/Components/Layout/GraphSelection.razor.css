@@ -1,0 +1,46 @@
+.graph-selection {
+    position: absolute;
+    inset-block-start: .5rem;
+    inset-inline-start: .5rem;
+    max-width: min(25rem, 100% - 1rem);
+}
+
+.graph-selection-body {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .375rem .5rem .375rem .75rem;
+    background: var(--cloudshell-surface);
+    border: 1px solid var(--cloudshell-divider);
+    border-radius: var(--cloudshell-control-radius);
+    box-shadow: 0 4px 12px rgb(0 0 0 / 12%);
+}
+
+.graph-selection-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
+    max-height: 7rem;
+    overflow: auto;
+}
+
+.graph-selection-text ::deep fluent-anchor,
+.graph-selection-text ::deep fluent-anchor::part(control) {
+    display: block;
+    height: auto;
+    line-height: 1.35;
+    white-space: normal;
+    text-align: start;
+}
+
+.graph-selection-text ::deep fluent-anchor span {
+    display: block;
+    text-wrap: balance;
+}
+
+.graph-selection-type {
+    display: block;
+    margin-top: .125rem;
+    font-size: .8rem;
+    color: var(--cloudshell-text-muted);
+}

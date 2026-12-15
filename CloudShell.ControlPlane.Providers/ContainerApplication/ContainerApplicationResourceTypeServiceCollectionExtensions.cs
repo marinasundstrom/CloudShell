@@ -142,7 +142,10 @@ public static class ContainerApplicationResourceTypeServiceCollectionExtensions
         }
 
         services.TryAddSingleton<IConfiguration>(_ => new ConfigurationManager());
+        services.AddOptions<ProcessRuntimeSupervisionOptions>();
         services.TryAddSingleton<LocalContainerApplicationProcessRuntimeBridge>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<Microsoft.Extensions.Hosting.IHostedService,
+            ProcessRuntimeHostLifetime<LocalContainerApplicationProcessRuntimeBridge>>());
         services.TryAddEnumerable(
             ServiceDescriptor.Scoped<IResourceProvider, LocalContainerApplicationProcessRuntimeResourceProvider>());
         services.TryAddEnumerable(
@@ -200,6 +203,7 @@ public static class ContainerApplicationResourceTypeServiceCollectionExtensions
             services.Configure(configure);
         }
 
+        services.AddFileSystemVolumeMountResolver();
         services.TryAddSingleton<ILocalDockerContainerApplicationRuntimeBridge, LocalDockerContainerApplicationRuntimeBridge>();
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IContainerApplicationRuntimeTarget, LocalDockerContainerApplicationRuntimeTarget>());

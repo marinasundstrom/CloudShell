@@ -6,7 +6,8 @@ public sealed record ResourceRegistration(
     string? ResourceGroupId,
     DateTimeOffset RegisteredAt,
     IReadOnlyList<string> DependsOn,
-    ResourceIdentityBinding? Identity = null)
+    ResourceIdentityBinding? Identity = null,
+    IReadOnlyDictionary<string, string>? Tags = null)
 {
     public ResourceIdentityBinding? IdentityBinding => Identity;
 }

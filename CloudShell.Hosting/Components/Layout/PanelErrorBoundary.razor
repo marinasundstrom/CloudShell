@@ -1,0 +1,25 @@
+@inherits ErrorBoundaryBase
+@using Microsoft.Extensions.Logging
+@inject ILogger<PanelErrorBoundary> Logger
+@inject IStringLocalizer<SharedResource> L
+
+@if (CurrentException is null)
+{
+    @ChildContent
+}
+else
+{
+    <div role="alert">
+        <p>@L["This panel could not be displayed."]</p>
+        <FluentButton OnClick="Recover">@L["Retry panel"]</FluentButton>
+    </div>
+}
+
+@code {
+    // Never project exception details into an extension-hosted UI surface.
+    protected override Task OnErrorAsync(Exception exception)
+    {
+        Logger.LogWarning("A panel failed to render ({ExceptionType}).", exception.GetType().Name);
+        return Task.CompletedTask;
+    }
+}

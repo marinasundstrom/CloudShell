@@ -47,7 +47,7 @@ bun run dev
 Requirements:
 
 - Bun is required to run the app process.
-- .NET 11 preview is required to run the launcher.
+- .NET 11 is required to run the launcher.
 
 `reset` removes generated launcher and host state. Use it when clearing stale
 resources from earlier sample runs.

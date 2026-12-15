@@ -503,7 +503,7 @@ public sealed class ResourceIdentityProvisioningServiceTests
 
         Assert.Equal("identity:entra", result.ProviderId);
         var diagnostic = Assert.Single(result.SetupDiagnostics);
-        Assert.Equal(ResourceIdentityProvisioningDiagnosticSeverity.Warning, diagnostic.Severity);
+        Assert.Equal(ResourceIdentityProvisioningDiagnosticSeverity.Error, diagnostic.Severity);
         Assert.Equal("identity:entra", diagnostic.ProviderId);
     }
 

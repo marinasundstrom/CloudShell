@@ -709,6 +709,79 @@ public sealed class RabbitMQManagementApiAccessReconcilerTests
             new InMemoryRabbitMQBootstrapCredentialProvider());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task BrokerViews_ResolvePrivateGraphCredentials(bool managed)
+    {
+        var graph = new ResourceGraphBuilder();
+        var broker = graph.AddRabbitMQ("rabbitmq");
+        if (managed)
+        {
+            broker.WithCloudShellManagedUser();
+        }
+        else
+        {
+            broker.WithUser("sample-user", "private-password");
+        }
+
+        var state = CloudShell.ResourceModel.ResourceState.FromDefinition(
+            graph.BuildGraph().Resources.Single(resource =>
+                resource.TypeId == RabbitMQResourceTypeProvider.ResourceTypeId));
+        var model = new ResourceGraphModel(new InMemoryResourceStateProvider([state]));
+        var resolver = new ResourceGraphResolver(new ResourceResolver(
+            [RabbitMQResourceTypeProvider.ClassDefinition],
+            [new RabbitMQResourceTypeProvider().TypeDefinition]));
+        var credentials = new InMemoryRabbitMQBootstrapCredentialProvider();
+        var configuration = new ConfigurationBuilder().Build();
+        var options = Options.Create(new RabbitMQManagementAccessOptions());
+        var privateResource = resolver.ResolveResource(await model.GetSnapshotAsync(), state.EffectiveResourceId).Resource!;
+        var expected = credentials.ResolveManagementCredentials(privateResource, configuration, options.Value);
+        // Neither view receives the broker password through its public projection.
+        var projected = CreateResourceManagerRabbitMQResource(true);
+        var handler = new RecordingHttpMessageHandler
+        {
+            OnSend = request => JsonResponse(request.RequestUri!.AbsolutePath == "/api/overview" ? "{}" : "[]")
+        };
+        var factory = new SingleHttpClientFactory(new HttpClient(handler));
+        var topology = await new RabbitMQManagementApiBrokerTopologyProvider(
+            factory, configuration, options, credentials, model, resolver).GetTopologyAsync(projected);
+        var dashboard = await new RabbitMQManagementApiBrokerDashboardProvider(
+            new SingleHttpClientFactory(new HttpClient(handler)), configuration, options, credentials, model, resolver).GetDashboardAsync(projected);
+
+        Assert.True(topology.Succeeded, topology.ErrorMessage);
+        Assert.True(dashboard.Succeeded, dashboard.ErrorMessage);
+        Assert.Equal(5, handler.Requests.Count);
+        Assert.All(handler.Requests, request => Assert.Equal(
+            Convert.ToBase64String(Encoding.UTF8.GetBytes($"{expected.UserName}:{expected.Password}")),
+            request.Authorization?.Parameter));
+        Assert.DoesNotContain(RabbitMQResourceTypeProvider.Attributes.UserPassword.ToString(), projected.ResourceAttributes.Keys);
+    }
+
+    [Fact]
+    public async Task BrokerViews_ReportUnavailableWhenCredentialsAreRejected()
+    {
+        var handler = new RecordingHttpMessageHandler
+        {
+            OnSend = _ => new HttpResponseMessage(HttpStatusCode.Unauthorized)
+        };
+        var factory = new SingleHttpClientFactory(new HttpClient(handler));
+        var configuration = new ConfigurationBuilder().Build();
+        var options = Options.Create(new RabbitMQManagementAccessOptions());
+        var credentials = new InMemoryRabbitMQBootstrapCredentialProvider();
+        var projected = CreateResourceManagerRabbitMQResource(true);
+
+        var topology = await new RabbitMQManagementApiBrokerTopologyProvider(
+            factory, configuration, options, credentials).GetTopologyAsync(projected);
+        var dashboard = await new RabbitMQManagementApiBrokerDashboardProvider(
+            new SingleHttpClientFactory(new HttpClient(handler)), configuration, options, credentials).GetDashboardAsync(projected);
+
+        Assert.False(topology.Succeeded);
+        Assert.False(dashboard.Succeeded);
+        Assert.Contains("RabbitMQ", topology.ErrorMessage!);
+        Assert.Contains("RabbitMQ", dashboard.ErrorMessage!);
+    }
+
     private static RabbitMQManagementApiBrokerTopologyProvider CreateTopologyProvider(
         RecordingHttpMessageHandler handler)
     {

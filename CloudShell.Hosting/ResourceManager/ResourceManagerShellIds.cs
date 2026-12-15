@@ -53,5 +53,8 @@ public static class ResourceManagerShellIds
     public static readonly CoreShellSectionId SettingsOrchestrationSection =
         CoreShellSectionId.Create(ShellIds.SettingsMainOutlet, "resource-manager-orchestration");
 
+    public static readonly CoreShellSectionId SettingsContainerHostSection =
+        CoreShellSectionId.Create(ShellIds.SettingsMainOutlet, "resource-manager-container-host");
+
     public static readonly CoreShellSectionId SettingsSection = SettingsGeneralSection;
 }

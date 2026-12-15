@@ -114,6 +114,7 @@ public final class CloudShellLauncher {
         addOption(applyArguments, "--state-dir", options.stateDirectory());
         addOption(applyArguments, "--host-project", options.hostProject());
         addOption(applyArguments, "--data-dir", options.dataDirectory());
+        addOption(applyArguments, "--host-settings", options.hostSettingsPath());
         addOption(applyArguments, "--url", options.hostUrl());
         addOption(applyArguments, "--timeout-seconds", Integer.toString(options.timeoutSeconds()));
         addOption(applyArguments, "--mode", options.mode());
@@ -157,6 +158,7 @@ public final class CloudShellLauncher {
         arguments.add("--");
         arguments.add("--urls");
         arguments.add(hostUrl);
+        addOption(arguments, "--CloudShell:HostSettingsPath", options.hostSettingsPath());
         if (options.dataDirectory() != null) {
             arguments.add("--CloudShell:DataDirectory");
             arguments.add(options.dataDirectory().toString());

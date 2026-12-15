@@ -250,7 +250,7 @@ public sealed class ResourceDefinitionGraphValidationPipelineTests
                     new LocalVolumeResourceTypeProvider()
                 ],
                 capabilityProviders: [new VolumeConsumerCapabilityProvider()],
-                operationProviders: [new ExecutableStartOperationProvider()]),
+                operationProviders: [new ExecutableStartOperationProvider(), new CloudShell.ControlPlane.Providers.ExecutableStopOperationProvider(), new CloudShell.ControlPlane.Providers.ExecutableRestartOperationProvider()]),
             [new VolumeConsumerGraphValidator()]);
 
     private static ResourceDefinitionGraphValidationPipeline CreateAspNetCoreProjectGraphPipeline() =>
@@ -266,7 +266,9 @@ public sealed class ResourceDefinitionGraphValidationPipelineTests
                 [
                     new AspNetCoreProjectStartOperationProvider(),
                     new AspNetCoreProjectStopOperationProvider(),
-                    new AspNetCoreProjectRestartOperationProvider()
+                    new AspNetCoreProjectRestartOperationProvider(),
+                    new ApplicationRebuildOperationProvider(),
+                    new ApplicationRebuildAndRestartOperationProvider()
                 ]),
             [new AspNetCoreProjectReferenceGraphValidator()]);
 
@@ -277,7 +279,7 @@ public sealed class ResourceDefinitionGraphValidationPipelineTests
         new(
             [new(ExecutableApplicationResourceTypeProvider.ClassId)],
             [new ExecutableApplicationResourceTypeProvider()],
-            operationProviders: [new ExecutableStartOperationProvider()]);
+            operationProviders: [new ExecutableStartOperationProvider(), new CloudShell.ControlPlane.Providers.ExecutableStopOperationProvider(), new CloudShell.ControlPlane.Providers.ExecutableRestartOperationProvider()]);
 
     private static ResourceDefinition CreateExecutableDefinition(
         string name,

@@ -80,7 +80,9 @@ public sealed class RabbitMQManagementApiBrokerTopologyProvider(
     IHttpClientFactory httpClientFactory,
     IConfiguration configuration,
     IOptions<RabbitMQManagementAccessOptions> options,
-    IRabbitMQBootstrapCredentialProvider bootstrapCredentials) :
+    IRabbitMQBootstrapCredentialProvider bootstrapCredentials,
+    ResourceGraphModel? graphModel = null,
+    ResourceGraphResolver? graphResolver = null) :
     IRabbitMQBrokerTopologyProvider
 {
     private readonly RabbitMQManagementAccessOptions options = options.Value;
@@ -101,17 +103,16 @@ public sealed class RabbitMQManagementApiBrokerTopologyProvider(
                 "RabbitMQ broker topology requires a resolved management endpoint.");
         }
 
-        var client = httpClientFactory.CreateClient(RabbitMQManagementApiAccessReconciler.HttpClientName);
-        client.BaseAddress = managementUri;
-        client.DefaultRequestHeaders.Authorization =
-            RabbitMQManagementApiHttp.CreateAuthorizationHeader(
-                bootstrapCredentials.ResolveManagementCredentials(
-                    resource,
-                    configuration,
-                    options));
-
         try
         {
+            var credentials = await RabbitMQResourceConfiguration.ResolveManagementCredentialsAsync(
+                resource, configuration, options, bootstrapCredentials,
+                graphModel, graphResolver, cancellationToken);
+            var client = httpClientFactory.CreateClient(RabbitMQManagementApiAccessReconciler.HttpClientName);
+            client.BaseAddress = managementUri;
+            client.DefaultRequestHeaders.Authorization =
+                RabbitMQManagementApiHttp.CreateAuthorizationHeader(credentials);
+
             var encodedVirtualHost = Uri.EscapeDataString(virtualHost);
             var queues = await ReadAsync<RabbitMQQueueResponse>(
                 client,

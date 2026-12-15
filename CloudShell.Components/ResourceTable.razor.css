@@ -1,5 +1,11 @@
 .table-wrap {
     overflow: auto;
+    max-width: 100%;
+}
+
+.table-wrap:focus-visible {
+    outline: 2px solid var(--accent-fill-rest);
+    outline-offset: -2px;
 }
 
 .resource-table {
@@ -12,7 +18,7 @@
     position: sticky;
     top: 0;
     z-index: 1;
-    padding: .55rem .6rem;
+    padding: var(--cloudshell-table-row-padding, .55rem) .6rem;
     border-bottom: 1px solid var(--cloudshell-stroke);
     background: var(--cloudshell-surface-muted);
     color: var(--cloudshell-text-muted);
@@ -21,7 +27,7 @@
 }
 
 .resource-table ::deep td {
-    padding: .48rem .6rem;
+    padding: var(--cloudshell-table-row-padding, .48rem) .6rem;
     border-bottom: 1px solid var(--cloudshell-divider);
     vertical-align: middle;
 }
@@ -33,11 +39,6 @@
     white-space: nowrap;
 }
 
-.resource-table ::deep tr {
-    cursor: pointer;
-}
-
-.resource-table ::deep tbody tr:hover,
 .resource-table ::deep tbody tr.selected {
     background: var(--cloudshell-selected);
 }
@@ -70,4 +71,134 @@
 
 .resource-table ::deep td .menu-action-content .action-icon {
     display: inline-flex;
+}
+
+/* Keep semantic status dots and labels together inside otherwise stacked cells. */
+.resource-table ::deep td .resource-table-state {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    color: var(--cloudshell-text);
+}
+.resource-table ::deep td .resource-table-state .state-dot {
+    flex: 0 0 auto;
+}
+
+/* Property tables use row headings, not the narrow trailing action column. */
+.resource-table ::deep th[scope="row"] {
+    position: static;
+    width: 12rem;
+    min-width: 0;
+    white-space: normal;
+    vertical-align: top;
+    background: transparent;
+    border-bottom-color: var(--cloudshell-divider);
+}
+
+.resource-table ::deep tr:has(> th[scope="row"]) > td {
+    width: auto;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.resource-table ::deep td.numeric-value {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Descriptive trailing columns must not inherit the compact action-column layout. */
+.resource-table ::deep th.text-cell,
+.resource-table ::deep td.text-cell {
+    width: auto;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.resource-table ::deep .resource-cell-label {
+    display: none;
+}
+
+.table-wrap[data-stack="narrow"] {
+    container-type: inline-size;
+}
+
+.table-wrap[data-stack="narrow"] ::deep :is(th, td) {
+    min-width: 0;
+    width: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+@container (width > 64rem) {
+    .table-wrap[data-stack="narrow"] ::deep th {
+        min-width: 5.5rem;
+        overflow-wrap: normal;
+    }
+}
+
+@container (max-width: 64rem) {
+    .table-wrap[data-stack="narrow"] .resource-table {
+        display: block;
+    }
+
+    /* Preserve the header associations for assistive technology. */
+    .table-wrap[data-stack="narrow"] ::deep thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .table-wrap[data-stack="narrow"] ::deep tbody {
+        display: grid;
+        gap: .75rem;
+    }
+
+    .table-wrap[data-stack="narrow"] ::deep tbody tr {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+        column-gap: 1rem;
+        padding: .35rem .65rem;
+        border: 1px solid var(--cloudshell-divider);
+        border-radius: var(--cloudshell-control-radius, 6px);
+    }
+
+    .table-wrap[data-stack="narrow"] ::deep tbody td {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+        gap: .5rem;
+        align-items: start;
+        padding-inline: 0;
+        border: 0;
+    }
+
+    .table-wrap[data-stack="narrow"] ::deep tbody td:first-child {
+        grid-column: 1 / -1;
+        border-bottom: 1px solid var(--cloudshell-divider);
+    }
+
+    .table-wrap[data-stack="narrow"] ::deep .resource-cell-label {
+        display: block;
+        color: var(--cloudshell-text-muted);
+        font-weight: 600;
+    }
+}
+
+@container (max-width: 24rem) {
+    .table-wrap[data-stack="narrow"] ::deep tbody td:is(:first-child, .text-cell, :has(.resource-table-identity)) {
+        grid-template-columns: minmax(0, 1fr);
+        gap: .25rem;
+    }
+}
+
+.table-wrap[data-stack="narrow"] ::deep .resource-cell-value fluent-anchor,
+.table-wrap[data-stack="narrow"] ::deep .resource-cell-value fluent-anchor::part(control) {
+    max-width: 100%;
+    min-width: 0;
+    height: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
 }

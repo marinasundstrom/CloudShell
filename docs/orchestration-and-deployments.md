@@ -1,5 +1,24 @@
 # Orchestration and Deployments
 
+## Resource-action lifetime
+
+The registered in-process Control Plane gives each resource action its own service
+scope. It resolves the executor while the caller's authentication context is
+available and retains the scope until dependency startup and action execution
+finish. Reloading the WebUI or disposing its circuit therefore does not dispose
+the providers and graph readers used by an in-flight action. Explicit caller
+cancellation is still honored. Both the caller and the operation scope must
+authorize the requested action before it can run. Resource-change events are
+forwarded to current subscribers on the originating manager.
+
+Providers should keep action work within the awaited action task. Detached work
+must not retain scoped services after that task completes. Custom authorization
+services must resolve caller identity from the host's authentication context when
+created in the operation scope. This does not persist operations across host
+termination or replace startup reconciliation.
+
+## Resource definitions and runtime materialization
+
 CloudShell separates user-authored resource state from runtime materialization.
 Users and tools author `ResourceDefinition` entries, usually grouped in a
 `ResourceTemplate`. Resource Manager validates and accepts those definitions
@@ -188,6 +207,11 @@ groups.
 
 Replica groups are runtime artifacts. The stable user-facing resource remains
 the container app or other workload resource that requested them.
+
+Stop and background replica repair share a per-resource gate within the Control
+Plane host. Stop waits for any ongoing repair, then suppresses new observations
+and replacements until teardown and slot cleanup finish. The poller checks
+lifecycle state under the same gate so it cannot act on a pre-stop snapshot.
 
 ## Resource Manager Responsibilities
 

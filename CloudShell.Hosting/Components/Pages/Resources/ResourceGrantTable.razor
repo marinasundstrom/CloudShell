@@ -1,0 +1,55 @@
+@using CloudShell.Abstractions.ResourceManager
+@inject IStringLocalizer<SharedResource> L
+
+<ResourceInventoryTable TItem="ResourcePermissionGrant" Embedded="true" Title="@Title" Items="@Grants"
+                        SearchText="GrantSearch" FilterValue="grant => grant.Permission"
+                        SearchLabel="@L["Search grants"].Value" FilterLabel="@L["Filter by permission"].Value"
+                        AllLabel="@L["All permissions"].Value" NoMatchLabel="@L["No matching grants"].Value"
+                        EmptyLabel="@L["No assigned principals"].Value" ClearLabel="@L["Clear filters"].Value"
+                        PreviousLabel="@L["Previous grants"].Value" NextLabel="@L["Next grants"].Value">
+    <Columns>
+        <th scope="col" class="text-cell">@SubjectLabel</th>
+        @if (ShowIdentity)
+        {
+            <th scope="col" class="text-cell">@L["Identity"]</th>
+        }
+        <th scope="col" class="text-cell">@L["Permission"]</th>
+        @if (Actions is not null)
+        {
+            <th scope="col">@L["Actions"]</th>
+        }
+    </Columns>
+    <Cells Context="grant">
+        <ResourceTableCell Label="@SubjectLabel" class="text-cell">@Subject(grant)</ResourceTableCell>
+        @if (ShowIdentity)
+        {
+            <ResourceTableCell Label="@L["Identity"].Value" class="text-cell">@IdentityLabel(grant)</ResourceTableCell>
+        }
+        <ResourceTableCell Label="@L["Permission"].Value" class="text-cell">
+            @grant.Permission
+            @Detail?.Invoke(grant)
+        </ResourceTableCell>
+        @if (Actions is not null)
+        {
+            <ResourceTableCell Label="@L["Actions"].Value">@Actions(grant)</ResourceTableCell>
+        }
+    </Cells>
+</ResourceInventoryTable>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public string SubjectLabel { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<ResourcePermissionGrant> Grants { get; set; } = [];
+    [Parameter, EditorRequired] public Func<ResourcePermissionGrant, string> SubjectSearch { get; set; } = default!;
+    [Parameter, EditorRequired] public RenderFragment<ResourcePermissionGrant> Subject { get; set; } = default!;
+    [Parameter] public RenderFragment<ResourcePermissionGrant>? Detail { get; set; }
+    [Parameter] public RenderFragment<ResourcePermissionGrant>? Actions { get; set; }
+
+    [Parameter] public bool ShowIdentity { get; set; }
+
+    private string IdentityLabel(ResourcePermissionGrant grant) =>
+        string.IsNullOrWhiteSpace(grant.ResourceIdentity?.Name) ? L["Default identity"].Value : grant.ResourceIdentity.Name;
+
+    private string GrantSearch(ResourcePermissionGrant grant) =>
+        $"{SubjectSearch(grant)} {grant.Permission} {(ShowIdentity ? IdentityLabel(grant) : string.Empty)}";
+}

@@ -44,7 +44,7 @@ public static class ResourceDependencyGraphProjection
                     ? ResourceEndpointDisplay.GetPreferredEndpointText(resource, relationshipResources)
                     : null,
                 resource.State?.ToString() ?? "No lifecycle status",
-                projectionOptions.GetStateClass(resource.State),
+                resource.State is null ? string.Empty : projectionOptions.GetStateClass(resource.State),
                 projectionOptions.CreateResourceDetailUrl(resource),
                 resource.Id);
         }
@@ -255,7 +255,7 @@ public static class ResourceDependencyGraphProjection
                 ? "Implicit host network"
                 : null,
             "Inferred",
-            "state-running",
+            string.Empty,
             null,
             null,
             internetReachability.GetValueOrDefault(ResourceInternetReachabilityProjection.HostNetworkResourceId) ??
@@ -397,6 +397,24 @@ public sealed record ResourceDependencyGraphModel(
     int TopologyCount)
 {
     public static ResourceDependencyGraphModel Empty { get; } = new([], [], 0, 0, 0);
+
+    internal ResourceDependencyGraphNode? FindResourceById(string id) =>
+        Nodes.FirstOrDefault(node => node.NodeKind == ResourceDependencyGraphNodeKinds.Resource &&
+            string.Equals(node.ResourceId, id, StringComparison.OrdinalIgnoreCase));
+
+    public ResourceDependencyGraphNode[] FindResources(string query)
+    {
+        var term = query.Trim();
+        return term.Length == 0 ? [] : Nodes
+            .Where(node => node.NodeKind == ResourceDependencyGraphNodeKinds.Resource &&
+                (node.Label.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                 node.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                 node.Id.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                 node.Type.Contains(term, StringComparison.OrdinalIgnoreCase)))
+            .OrderByDescending(node => node.Label.Equals(term, StringComparison.OrdinalIgnoreCase))
+            .ThenBy(node => node.Label, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
 }
 
 public sealed record ResourceDependencyGraphNode(
@@ -412,7 +430,7 @@ public sealed record ResourceDependencyGraphNode(
     string StateClass,
     string? DetailUrl,
     string? ResourceId,
-    string? InternetReachability = null);
+    string? InternetReachability = null) : IGraphNode;
 
 public sealed record ResourceDependencyGraphLink(
     string Source,

@@ -47,7 +47,8 @@ public static class SqlServerCredentialApiExtensions
         ISqlDatabaseCreationHandler databaseCreationHandler,
         IConfiguration configuration,
         IResourceEventSink? resourceEvents,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromServices] IContainerHostCommandPlatform? commandPlatform = null)
     {
         try
         {
@@ -63,6 +64,7 @@ public static class SqlServerCredentialApiExtensions
                 databaseCreationHandler,
                 configuration,
                 resourceEvents,
+                commandPlatform,
                 cancellationToken);
 
             return Results.Ok(result);
@@ -101,6 +103,7 @@ public static class SqlServerCredentialApiExtensions
         ISqlDatabaseCreationHandler databaseCreationHandler,
         IConfiguration configuration,
         IResourceEventSink? resourceEvents,
+        IContainerHostCommandPlatform? commandPlatform,
         CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(request.SqlServerResourceName);
@@ -174,7 +177,8 @@ public static class SqlServerCredentialApiExtensions
                 server,
                 configuration,
                 "master",
-                out var masterConnectionString))
+                out var masterConnectionString,
+                commandPlatform))
         {
             AppendCredentialEvent(
                 resourceEvents,
@@ -202,6 +206,7 @@ public static class SqlServerCredentialApiExtensions
             configuration,
             databaseName,
             userName,
+            commandPlatform,
             cancellationToken);
 
         if (!ResourceModelSqlServerConnectionSupport.TryCreateCredentialConnectionString(
@@ -209,7 +214,8 @@ public static class SqlServerCredentialApiExtensions
                 databaseName,
                 userName,
                 password,
-                out var connectionString))
+                out var connectionString,
+                commandPlatform))
         {
             throw new InvalidOperationException(
                 $"SQL Server resource '{server.Name}' cannot create a credential connection string.");
@@ -335,13 +341,15 @@ public static class SqlServerCredentialApiExtensions
         IConfiguration configuration,
         string databaseName,
         string userName,
+        IContainerHostCommandPlatform? commandPlatform,
         CancellationToken cancellationToken)
     {
         if (!ResourceModelSqlServerConnectionSupport.TryCreateAdministratorConnectionString(
                 server,
                 configuration,
                 databaseName,
-                out var connectionString))
+                out var connectionString,
+                commandPlatform))
         {
             throw new InvalidOperationException(
                 $"SQL Server resource '{server.Name}' cannot map database access for '{databaseName}' because its TDS endpoint or administrator password is not available.");

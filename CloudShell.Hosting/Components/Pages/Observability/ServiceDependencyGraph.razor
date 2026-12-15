@@ -1,4 +1,7 @@
 @using System.Globalization
+@implements IDisposable
+@implements IAsyncDisposable
+@inject IJSRuntime JS
 @inject IResourceManager ResourceManager
 @inject ITraceManager TraceManager
 @inject ResourceManagerDisplaySettings DisplaySettings
@@ -6,34 +9,18 @@
 @inject IStringLocalizer<SharedResource> L
 
 @{
-    var graph = BuildGraph(Resources, Spans, GraphMode, DisplaySelection);
-    var layout = BuildGraphLayout(graph);
+    var graph = Graph;
+    var layout = Layout;
+    var errorCount = Spans.Count(IsErrorSpan);
 }
 
+<div class="service-graph-workspace">
 @if (ShowHeading)
 {
     <PageHeading Eyebrow="@L["Telemetry"].Value"
                  Title="@HeadingTitle"
                  Description="@HeadingDescription">
-        <Actions>
-            <label class="trace-source-filter" for="@GraphModeSelectId">
-                <span>@L["Graph source"]</span>
-                <select id="@GraphModeSelectId"
-                        class="trace-source-select"
-                        value="@GraphMode"
-                        @onchange="SelectGraphMode">
-                    <option value="@GraphModeTraces">@L["Trace calls"]</option>
-                    <option value="@GraphModeAll">@L["Trace calls + topology"]</option>
-                    <option value="@GraphModeDeclarations">@L["Declared dependencies"]</option>
-                </select>
-            </label>
-            <FluentButton Appearance="Appearance.Neutral" Class="mobile-icon-only"
-                          IconStart="@(new Icons.Regular.Size20.ArrowSync())"
-                          Title="@L["Refresh"]" aria-label="@L["Refresh"]"
-                          OnClick="RefreshAsync">
-                <span class="mobile-button-label">@L["Refresh"]</span>
-            </FluentButton>
-        </Actions>
+        <Actions>@SourceControls</Actions>
     </PageHeading>
 }
 else
@@ -41,63 +28,159 @@ else
     <ResourceActivityHeader Title="@HeadingTitle"
                             Subtitle="@L["OpenTelemetry service requests"].Value"
                             ActionsClass="heading-actions">
-        <Actions>
-            <label class="trace-source-filter" for="@GraphModeSelectId">
-                <span>@L["Graph source"]</span>
-                <select id="@GraphModeSelectId"
-                        class="trace-source-select"
-                        value="@GraphMode"
-                        @onchange="SelectGraphMode">
-                    <option value="@GraphModeTraces">@L["Trace calls"]</option>
-                    <option value="@GraphModeAll">@L["Trace calls + topology"]</option>
-                    <option value="@GraphModeDeclarations">@L["Declared dependencies"]</option>
-                </select>
-            </label>
-            <FluentButton Appearance="Appearance.Neutral" Class="mobile-icon-only"
-                          IconStart="@(new Icons.Regular.Size20.ArrowSync())"
-                          Title="@L["Refresh"]" aria-label="@L["Refresh"]"
-                          OnClick="RefreshAsync">
-                <span class="mobile-button-label">@L["Refresh"]</span>
-            </FluentButton>
-        </Actions>
+        <Actions>@SourceControls</Actions>
     </ResourceActivityHeader>
 }
 
-<section class="dependency-map-summary" aria-label="@L["Service graph summary"]">
-    <div>
-        <span>@L["CloudShell resources"]</span>
-        <strong>@Resources.Count</strong>
-    </div>
-    <div>
-        <span>@L["Services"]</span>
-        <strong>@graph.Nodes.Count</strong>
-    </div>
-    <div>
-        <span>@L["Request edges"]</span>
-        <strong>@graph.Edges.Count</strong>
-    </div>
-    <div>
-        <span>@L["Trace spans"]</span>
-        <strong>@Spans.Count</strong>
-    </div>
-</section>
+<div class="heading-actions service-map-observation-controls">
+    <FluentCheckbox @bind-Value="AutoRefresh">@L["Auto refresh"]</FluentCheckbox>
+    @if (ObservedAt is { } observedAt)
+    {
+        <span class="muted">
+            @if (GraphMode != GraphModeDeclarations)
+            {
+                <span>@L["Last 5 minutes"] · </span>
+            }
+            @L["Updated {0}", observedAt.ToLocalTime().ToString("T")]
+        </span>
+    }
+</div>
+@if (HasLoaded && GraphMode != GraphModeDeclarations)
+{
+    <p class="muted">@L["Sampling and missing spans can lower observed rates."]</p>
+    @if (ReachedSpanLimit)
+    {
+        <ResourceCallout Severity="ResourceSignalSeverity.Warning" Title="@L["Trace limit reached"].Value">
+            <p>@L["Only the latest 1,000 spans are included. Traffic rates and connections may be incomplete."]</p>
+        </ResourceCallout>
+    }
+}
 
-<section class="panel panel-wide">
-    <ShellPanelHeader Title="@PanelTitle"
-                      Description="@GetGraphSummary(graph)" />
+@if (LoadFailed)
+{
+    <ResourceCallout Severity="ResourceSignalSeverity.Warning" Title="@L["Service graph could not be loaded"].Value">
+        <p>@L["Try again. Any previous results shown below may be out of date."]</p>
+        <FluentButton OnClick="RefreshAsync" Disabled="IsLoading">@L["Retry"]</FluentButton>
+    </ResourceCallout>
+}
+@if (!HasLoaded)
+{
+    @if (!LoadFailed)
+    {
+        <section class="panel panel-wide" aria-busy="true">
+            <ShellPanelHeader Title="@PanelTitle" />
+            <PanelLoadingIndicator Label="@L["Loading service graph…"].Value" />
+        </section>
+    }
+}
+else
+{
+<div class="service-graph-counts">
+    <SummaryMetricGrid Inline="true" AriaLabel="@L["Service graph summary"].Value">
+        @if (GraphMode == GraphModeDeclarations)
+        {
+            <SummaryMetricCard Compact="true" Title="@L["Resources"].Value" Value="@Resources.Count" />
+            <SummaryMetricCard Compact="true" Title="@L["Dependencies"].Value" Value="@graph.Edges.Count" />
+        }
+        else
+        {
+            <SummaryMetricCard Compact="true" Title="@L["Services"].Value" Value="@graph.Nodes.Count" />
+            <SummaryMetricCard Compact="true" Title="@L["Connections"].Value" Value="@graph.Edges.Count" />
+            <SummaryMetricCard Compact="true" Title="@L["Spans"].Value" Value="@Spans.Count" />
+            <SummaryMetricCard Compact="true" Title="@L["Error spans"].Value" Value="@errorCount" Warning="@(errorCount > 0)" />
+        }
+    </SummaryMetricGrid>
+</div>
 
-    @if (graph.Edges.Count == 0)
+@if (ShowWorkspaceTabs)
+{
+    <FluentTabs @bind-ActiveTabId="SelectedView">
+        <FluentTab Id="map" Label="@L["Map"].Value">
+            <Header><span class="service-graph-tab-label"><ShellNavigationIcon Icon="service-map" /><span>@L["Map"]</span></span></Header>
+            <Content>@if (SelectedView == "map") { @RenderGraphPanel(graph, layout, true) }</Content>
+        </FluentTab>
+        <FluentTab Id="dependencies" Label="@L["Dependencies"].Value">
+            <Header><span class="service-graph-tab-label"><ShellNavigationIcon Icon="dependencies" /><span>@L["Dependencies"]</span></span></Header>
+            <Content>@if (SelectedView == "dependencies") { @RenderGraphPanel(graph, layout, false) }</Content>
+        </FluentTab>
+    </FluentTabs>
+}
+else
+{
+    @RenderGraphPanel(graph, layout, ShowMap)
+}
+}
+
+</div>
+
+@code {
+    [Parameter] public bool ShowWorkspaceTabs { get; set; }
+    private string? selectedView;
+    private string SelectedView { get => selectedView ?? (ShowMap ? "map" : "dependencies"); set => selectedView = value; }
+    private bool IsMapVisible => ShowWorkspaceTabs ? SelectedView == "map" : ShowMap;
+
+    private RenderFragment SourceControls => @<div class="service-graph-controls">
+        <label class="trace-source-filter" for="@GraphModeSelectId">
+            <span>@L["Graph source"]</span>
+            <select id="@GraphModeSelectId"
+                    class="trace-source-select"
+                    value="@GraphMode"
+                    @onchange="SelectGraphMode">
+                <option value="@GraphModeTraces">@L["Trace calls"]</option>
+                <option value="@GraphModeAll">@L["Trace calls + topology"]</option>
+                <option value="@GraphModeDeclarations">@L["Declared dependencies"]</option>
+            </select>
+        </label>
+        <FluentButton Appearance="Appearance.Neutral" Class="mobile-icon-only"
+                      IconStart="@(new Icons.Regular.Size20.ArrowSync())"
+                      Title="@L["Refresh"]" aria-label="@L["Refresh"]"
+                      Disabled="@(IsLoading || (!HasLoaded && !LoadFailed))"
+                      OnClick="RefreshAsync">
+            <span class="mobile-button-label">@L["Refresh"]</span>
+        </FluentButton>
+    </div>;
+
+    private RenderFragment RenderGraphPanel(DependencyGraphViewModel graph, DependencyGraphLayout layout, bool showMap) => @<section class="panel panel-wide" aria-busy="@IsLoading">
+    @if (IsLoading)
+    {
+        <PanelLoadingIndicator Label="@L["Refreshing service graph…"].Value" />
+    }
+    <ShellPanelHeader Title="@(ShowWorkspaceTabs ? L[showMap ? "Live request flow" : "Dependencies"].Value : PanelTitle)"
+                      Description="@(GraphMode == GraphModeAll ? GetGraphSummary(graph) : null)" />
+
+    @{
+        var connected = ConnectedServices(graph, Finder.Match?.Id);
+    }
+    @if (graph.Nodes.Count > 0)
+    {
+        <GraphToolbar Finder="Finder" FocusMatch="ResetPages"
+                      SummaryLabel="@L["Service connections"].Value"
+                      SearchLabel="@(GraphMode == GraphModeDeclarations ? L["Find resource"].Value : L["Find service"].Value)"
+                      EmptyLabel="@L["No matching nodes"].Value">
+            <Stats>
+                @if (Finder.Match is { } match)
+                {
+                    <div class="resource-graph-stat"><span>@L["Incoming"]</span><strong>@connected.Edges.Count(edge => edge.Target.Id == match.Id)</strong></div>
+                    <div class="resource-graph-stat"><span>@L["Outgoing"]</span><strong>@connected.Edges.Count(edge => edge.Source.Id == match.Id)</strong></div>
+                }
+            </Stats>
+        </GraphToolbar>
+    }
+    @if (showMap ? graph.Nodes.Count == 0 : graph.Edges.Count == 0)
     {
         <EmptyState Title="@L["No service edges"].Value"
-                    Message="@L["Start traced services and send traffic between them to populate this map."].Value" />
+                    Message="@(GraphMode == GraphModeDeclarations
+                        ? L["Add resource dependencies to populate this view."].Value
+                        : L["Start traced services and send traffic between them to populate this view."].Value)" />
     }
     else
     {
-        @if (ShowMap)
+        @if (showMap)
         {
             <div class="dependency-map-layout">
-                <div class="dependency-map-canvas" role="img" aria-label="@L["Service dependency map"]">
-                    <svg class="dependency-map-visual"
+                <div class="dependency-map-canvas">
+                    <div class="dependency-map-scroll" role="region" aria-label="@L["Service dependency map"]" tabindex="0">
+                    <svg @ref="MapCanvas" class="dependency-map-visual" data-match-id="@Finder.Match?.Id"
                          viewBox="@GetViewBox(layout)"
                          preserveAspectRatio="xMidYMid meet">
                         <defs>
@@ -112,21 +195,18 @@ else
                             </marker>
                         </defs>
 
+                        <g class="service-map-stage">
                         @foreach (var edge in layout.Edges)
                         {
-                            <g class="dependency-map-svg-edge @(edge.Edge.HasTrace ? "has-trace" : null) @(edge.Edge.ErrorSpanCount > 0 ? "has-errors" : null)">
-                                <line x1="@FormatNumber(edge.X1)"
+                            <g data-source="@edge.Edge.Source.Id" data-target="@edge.Edge.Target.Id" class="dependency-map-svg-edge @(edge.Edge.HasTrace ? "has-trace" : null) @GetEdgeActivityClass(edge.Edge) @(edge.Edge.ErrorSpanCount > 0 ? "has-errors" : null)">
+                                <title>@FormatEdgeLabel(edge.Edge)</title>
+                                <line style="@GetEdgeFlowStyle(edge.Edge)" x1="@FormatNumber(edge.X1)"
                                       y1="@FormatNumber(edge.Y1)"
                                       x2="@FormatNumber(edge.X2)"
                                       y2="@FormatNumber(edge.Y2)"></line>
-                                @foreach (var marker in edge.Markers)
+                                @if (edge.Edge.HasTrace)
                                 {
-                                    <circle class="@marker.ClassName"
-                                            cx="@FormatNumber(marker.X)"
-                                            cy="@FormatNumber(marker.Y)"
-                                            r="@FormatNumber(marker.Radius)">
-                                        <title>@FormatEdgeLabel(edge.Edge)</title>
-                                    </circle>
+                                    <g><text class="dependency-map-rate" x="@FormatNumber((edge.X1 + edge.X2) / 2)" y="@FormatNumber((edge.Y1 + edge.Y2) / 2 - 9)" text-anchor="middle">@FormatEdgeActivity(edge.Edge)</text></g>
                                 }
                             </g>
                         }
@@ -144,34 +224,52 @@ else
                                 @RenderMapNode(node)
                             }
                         }
+                        </g>
                     </svg>
+                    </div>
 
+                    <GraphControls SelectorPrefix="service-map" Reset="ResetFinder" />
                     <div class="dependency-map-legend" aria-label="@L["Graph legend"]">
-                        <span><i class="success"></i>@L["Telemetry active"]</span>
-                        <span><i class="error"></i>@L["Error spans"]</span>
-                        <span><i class="topology"></i>@L["Topology overlay"]</span>
+                        @if (GraphMode != GraphModeDeclarations)
+                        {
+                            <span><i class="success"></i>@L["Traces observed"]</span>
+                            <span><i class="error"></i>@L["Error spans"]</span>
+                        }
+                        @if (GraphMode != GraphModeTraces)
+                        {
+                            <span><i class="topology"></i>@L["Topology overlay"]</span>
+                        }
                     </div>
                 </div>
 
                 <aside class="dependency-map-sidebar" aria-label="@L["Service nodes"]">
-                    @RenderEdgeList(graph, compact: true)
-                    @RenderNodeList(graph)
+                    @if (GraphMode != GraphModeDeclarations)
+                    {
+                        @RenderEdgeList(connected, compact: true)
+                    }
+                    @RenderNodeList(connected)
                 </aside>
             </div>
         }
-        else
+        else if (Finder.Match is not null || string.IsNullOrWhiteSpace(Finder.Search))
         {
             <div class="dependency-map-list-layout">
-                @RenderEdgeList(graph)
+                @if (connected.Edges.Count == 0)
+                {
+                    <p class="muted">@L["No connections for this service."]</p>
+                }
+                else
+                {
+                    @RenderDependencies(connected)
+                }
                 <aside class="dependency-map-sidebar" aria-label="@L["Service nodes"]">
-                    @RenderNodeList(graph)
+                    @RenderNodeList(connected)
                 </aside>
             </div>
         }
     }
-</section>
+</section>;
 
-@code {
     private const string GraphModeAll = "all";
     private const string GraphModeTraces = "traces";
     private const string GraphModeDeclarations = "declarations";
@@ -201,16 +299,185 @@ else
         ResourceManagerDisplaySelection.Default;
     private string GraphMode { get; set; } = GraphModeTraces;
 
-    protected override async Task OnInitializedAsync()
+    private DependencyGraphViewModel Graph = new([], []);
+    private DependencyGraphLayout Layout = new(600, 360, [], []);
+    private readonly GraphFinder Finder = new();
+
+    private void RebuildGraph()
     {
+        Graph = BuildGraph(Resources, Spans, GraphMode, DisplaySelection);
+        Layout = BuildGraphLayout(Graph);
+        if (Finder.Refresh(FindServices, Graph.Nodes.Count == 0)) ResetPages();
+    }
+
+    private sealed record ServiceMatch(string Id, string Label, string Type, string? DetailUrl) : IGraphNode;
+
+    private IReadOnlyList<IGraphNode> FindServices(string query)
+    {
+        var term = query.Trim();
+        return Graph.Nodes.Where(node =>
+                node.Label.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                node.Subtitle.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                node.Resource?.Id.Contains(term, StringComparison.OrdinalIgnoreCase) == true)
+            .OrderByDescending(node => node.Label.Equals(term, StringComparison.OrdinalIgnoreCase))
+            .Select(node => new ServiceMatch(node.Id, node.Label, node.StatusLabel,
+                node.Resource is null ? null : BuildResourceRoute(node.Resource.Id)))
+            .ToArray();
+    }
+
+    private static DependencyGraphViewModel ConnectedServices(DependencyGraphViewModel graph, string? id)
+    {
+        if (id is null) return graph;
+        var related = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { id };
+        var connections = graph.Edges.Where(edge => edge.Source.Id == id || edge.Target.Id == id).ToArray();
+        foreach (var edge in connections)
+        {
+            related.Add(edge.Source.Id);
+            related.Add(edge.Target.Id);
+        }
+        return new(graph.Nodes.Where(node => related.Contains(node.Id)).ToArray(), connections);
+    }
+
+    private bool IsLoading { get; set; }
+    private bool HasLoaded { get; set; }
+    private bool LoadFailed { get; set; }
+    private bool disposed;
+    private bool AutoRefresh { get; set; } = true;
+    private ElementReference MapCanvas;
+    private IJSObjectReference? MapModule;
+    private IJSObjectReference? MapInteraction;
+    private DateTimeOffset? ObservedAt { get; set; }
+    private bool ReachedSpanLimit { get; set; }
+    private System.Threading.Timer? refreshTimer;
+    private static readonly TimeSpan ObservationWindow = TimeSpan.FromMinutes(5);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            if (IsMapVisible && HasLoaded && !disposed)
+            {
+                try
+                {
+                    MapModule ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/CloudShell.Hosting/service-map.js");
+                    if (MapInteraction is null)
+                        MapInteraction = await MapModule.InvokeAsync<IJSObjectReference>("createServiceMap", MapCanvas);
+                    else
+                        await MapInteraction.InvokeVoidAsync("update", MapCanvas);
+                }
+                catch (Exception exception) when (exception is JSException or JSDisconnectedException or ObjectDisposedException) { }
+            }
+            return;
+        }
         await RefreshAsync();
+        if (disposed) return;
+        StateHasChanged();
+        refreshTimer = new System.Threading.Timer(_ =>
+        {
+            if (!disposed) _ = InvokeAsync(async () =>
+            {
+                if (disposed || !AutoRefresh || IsLoading) return;
+                await RefreshAsync();
+                if (!disposed) StateHasChanged();
+            });
+        }, null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
     }
 
     private async Task RefreshAsync()
     {
-        DisplaySelection = await DisplaySettings.GetAsync();
-        Resources = await ResourceManager.ListResourcesAsync();
-        Spans = await TraceManager.ListTraceSpansAsync(new TraceQuery(MaxSpans: 1000));
+        if (disposed || IsLoading) return;
+        IsLoading = true;
+        LoadFailed = false;
+        try
+        {
+            var selection = await DisplaySettings.GetAsync();
+            var resourcesTask = ResourceManager.ListResourcesAsync();
+            var spansTask = TraceManager.ListTraceSpansAsync(new TraceQuery(MaxSpans: 1000));
+            await Task.WhenAll(resourcesTask, spansTask);
+            if (disposed) return;
+
+            DisplaySelection = selection;
+            Resources = ResourceCollectionProjection.DistinctById(resourcesTask.Result);
+            var observedAt = DateTimeOffset.UtcNow;
+            Spans = SelectWindowSpans(spansTask.Result, observedAt);
+            ObservedAt = observedAt;
+            ReachedSpanLimit = spansTask.Result.Count >= 1000;
+            RebuildGraph();
+            HasLoaded = true;
+        }
+        catch
+        {
+            if (!disposed) LoadFailed = true;
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        disposed = true;
+        refreshTimer?.Dispose();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Dispose();
+        try
+        {
+            if (MapInteraction is not null)
+            {
+                await MapInteraction.InvokeVoidAsync("dispose");
+                await MapInteraction.DisposeAsync();
+            }
+            if (MapModule is not null) await MapModule.DisposeAsync();
+        }
+        catch (Exception exception) when (exception is JSException or JSDisconnectedException or ObjectDisposedException) { }
+    }
+
+    private static IReadOnlyList<TraceSpan> SelectWindowSpans(IReadOnlyList<TraceSpan> spans, DateTimeOffset observedAt) =>
+        spans.Where(span => span.StartTime >= observedAt - ObservationWindow && span.StartTime <= observedAt)
+            .GroupBy(span => (span.TraceId, span.SpanId))
+            .Select(group => group.First()).ToArray();
+
+    private static bool IsRecentlyActive(DateTimeOffset? lastRequest, DateTimeOffset observedAt) =>
+        lastRequest is { } last && last <= observedAt && observedAt - last <= TimeSpan.FromSeconds(30);
+
+    private string GetEdgeActivityClass(DependencyEdge edge) => !edge.HasTrace ? string.Empty
+        : LoadFailed || !AutoRefresh ? "is-stale"
+        : IsRecentlyActive(edge.LastRequestAt, ObservedAt ?? DateTimeOffset.UtcNow) ? "is-active" : "is-idle";
+
+    private string FormatEdgeActivity(DependencyEdge edge) => GetEdgeActivityClass(edge) switch
+    {
+        "is-stale" => L[LoadFailed ? "Data out of date" : "Updates paused"].Value,
+        "is-idle" => L["Idle"].Value,
+        _ => FormatObservedRate(edge)
+    };
+
+    private string FormatLastRequest(DependencyEdge edge)
+    {
+        if (edge.LastRequestAt is not { } last) return string.Empty;
+        var age = (ObservedAt ?? DateTimeOffset.UtcNow) - last;
+        return age.TotalSeconds < 60
+            ? L["Last request {0}s ago", Math.Max(0, (int)age.TotalSeconds)].Value
+            : L["Last request {0}m ago", (int)age.TotalMinutes].Value;
+    }
+
+    private string FormatObservedRate(DependencyEdge edge) =>
+        L["{0} observed calls/s", (edge.TraceSpanCount / ObservationWindow.TotalSeconds).ToString("0.###", CultureInfo.CurrentCulture)].Value;
+
+    private static double GetFlowIntensity(int spanCount) =>
+        Math.Clamp(Math.Log10(1 + Math.Max(0, spanCount) / ObservationWindow.TotalSeconds * 10) / 2, 0, 1);
+
+    private static string GetEdgeFlowStyle(DependencyEdge edge)
+    {
+        if (!edge.HasTrace) return string.Empty;
+        var intensity = GetFlowIntensity(edge.TraceSpanCount);
+        var gap = 24 - 16 * intensity;
+        var step = 5 + gap;
+        var duration = step / (12 + 8 * intensity);
+        return $"stroke-width:{FormatNumber(Math.Clamp(1.5 + Math.Log10(1 + edge.TraceSpanCount), 1.5, 5))};--flow-gap:{FormatNumber(gap)};--flow-step:{FormatNumber(-step)};--flow-duration:{FormatNumber(duration)}s";
     }
 
     private void SelectGraphMode(ChangeEventArgs args)
@@ -221,40 +488,156 @@ else
             GraphModeDeclarations => GraphModeDeclarations,
             _ => GraphModeAll
         };
+        PathOrder = "calls";
+        ErrorsOnly = false;
+        ResetPages();
+        RebuildGraph();
     }
 
-    private RenderFragment RenderMapNode(DependencyGraphNodeLayout node) => @<g class="dependency-map-svg-node @node.Node.StatusKind @(node.Node.IsMissing ? "missing" : null)">
-        <circle cx="@FormatNumber(node.X)"
-                cy="@FormatNumber(node.Y)"
-                r="@FormatNumber(node.Radius)">
-            <title>@node.Node.Label / @node.Node.StatusLabel</title>
-        </circle>
-        <rect x="@FormatNumber(node.LabelX)"
-              y="@FormatNumber(node.LabelY)"
-              width="@FormatNumber(node.LabelWidth)"
-              height="24"
-              rx="2"></rect>
-        <text x="@FormatNumber(node.LabelX + 8)"
-              y="@FormatNumber(node.LabelY + 16)">
-            @node.DisplayLabel
-        </text>
-    </g>;
+    private RenderFragment RenderMapNode(DependencyGraphNodeLayout node) => @<GraphNodeCard
+        NodeId="@node.Node.Id" X="node.X" Y="node.Y" Label="@node.Node.Label" Subtitle="@node.Node.StatusLabel"
+        StatusLabel="@node.Node.StatusLabel" StatusKind="@node.Node.StatusKind">
+        <Icon>
+            @if (node.Node.Resource is { } resource)
+            {
+                <ResourceKindIcon Resource="resource" />
+            }
+            else
+            {
+                <ShellNavigationIcon Icon="service" />
+            }
+        </Icon>
+    </GraphNodeCard>;
+
+    private const int PageSize = 6;
+    private int PathStart;
+    private int ServiceStart;
+    private string PathOrder { get; set { field = value; PathStart = 0; } } = "calls";
+    private bool ErrorsOnly { get; set { field = value; PathStart = 0; } }
+
+    private void ResetPages() => ServiceStart = PathStart = 0;
+
+    private void ViewConnections()
+    {
+        ErrorsOnly = false;
+        SelectedView = "dependencies";
+    }
+
+    private void ResetFinder()
+    {
+        Finder.SetSearch(string.Empty);
+        ResetPages();
+    }
+
+    private static int PageStart(int start, int count) =>
+        Math.Clamp(start, 0, Math.Max(0, count - 1) / PageSize * PageSize);
+
+    private static IReadOnlyList<DependencyEdge> OrderPaths(DependencyGraphViewModel graph, string order, bool errorsOnly)
+    {
+        // The graph is already ordered by observed call count, then by service labels.
+        // Stable ordering retains those tie breakers across automatic refreshes.
+        if (!errorsOnly && order == "calls") return graph.Edges;
+        var paths = errorsOnly ? graph.Edges.Where(edge => edge.ErrorSpanCount > 0) : graph.Edges;
+        return (order switch
+        {
+            "latency" => paths.OrderByDescending(edge => edge.P95Duration),
+            "errors" => paths.OrderByDescending(edge => edge.ErrorSpanCount),
+            _ => paths
+        }).ToArray();
+    }
+
+    private RenderFragment RenderDependencies(DependencyGraphViewModel graph) => @<div class="service-dependencies">
+        @{
+            var paths = OrderPaths(graph, PathOrder, ErrorsOnly);
+            var start = PageStart(PathStart, paths.Count);
+        }
+        <div class="service-path-controls">
+            @if (GraphMode != GraphModeDeclarations && (graph.Edges.Any(edge => edge.HasTrace) || ErrorsOnly || PathOrder != "calls"))
+            {
+                <FluentSelect TOption="string" @bind-Value="PathOrder" aria-label="@L["Sort request paths"]">
+                    <FluentOption Value="calls">@L["Most calls"]</FluentOption>
+                    <FluentOption Value="latency">@L["Highest p95 latency"]</FluentOption>
+                    <FluentOption Value="errors">@L["Most errors"]</FluentOption>
+                </FluentSelect>
+                <FluentCheckbox @bind-Value="ErrorsOnly">@L["Errors only"]</FluentCheckbox>
+            }
+            @if (paths.Count > PageSize)
+            {
+                <ResourcePager Start="start" PageSize="PageSize" Count="paths.Count"
+                               PreviousLabel="@L["Previous paths"].Value" NextLabel="@L["Next paths"].Value"
+                               OnMove="@(direction => PathStart = start + direction * PageSize)" />
+            }
+            else if (ErrorsOnly)
+            {
+                <span class="toolbar-meta" role="status">@paths.Count / @graph.Edges.Count</span>
+            }
+        </div>
+        @if (paths.Count == 0)
+        {
+            <EmptyState Title="@L["No paths with errors"].Value" Compact="true">
+                <FluentButton OnClick="@(() => ErrorsOnly = false)">@L["Show all paths"]</FluentButton>
+            </EmptyState>
+        }
+        else
+        {
+            @RenderEdgeList(graph with { Edges = paths.Skip(start).Take(PageSize).ToArray() })
+        }
+    </div>;
+
+    private static IReadOnlyList<DependencyEdge> SelectTopPaths(DependencyGraphViewModel graph) =>
+        graph.Edges.Where(edge => edge.HasTrace)
+            .OrderByDescending(edge => edge.TraceSpanCount)
+            .ThenBy(edge => edge.Source.Label, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(edge => edge.Target.Label, StringComparer.OrdinalIgnoreCase)
+            .Take(10).ToArray();
 
     private RenderFragment RenderEdgeList(DependencyGraphViewModel graph, bool compact = false) => @<section class="dependency-map-edge-list" aria-label="@L["Request edges"]">
-        <h3>@L["Request paths"]</h3>
+        @if (compact)
+        {
+            <h3>@L["Top request paths"]</h3>
+            @if (graph.Edges.Count(edge => edge.HasTrace) > 10)
+            {
+                <p class="muted">@L["Up to 10 paths ranked by observed calls in the last 5 minutes."]</p>
+            }
+            @if (ShowWorkspaceTabs)
+            {
+                <FluentButton Appearance="Appearance.Stealth" OnClick="ViewConnections">@(Finder.Match is null ? L["View all dependencies"] : L["View connections"])</FluentButton>
+            }
+            else
+            {
+                <FluentAnchor Href="/telemetry/dependencies">@L["View all dependencies"]</FluentAnchor>
+            }
+            @if (!graph.Edges.Any(edge => edge.HasTrace))
+            {
+                <p class="muted">@L["No observed request paths in this window."]</p>
+            }
+        }
         <div role="list">
-            @foreach (var edge in graph.Edges)
+            @foreach (var edge in compact ? SelectTopPaths(graph) : graph.Edges)
             {
                 @if (compact)
                 {
-                    <div class="dependency-map-edge-row @(edge.ErrorSpanCount > 0 ? "has-errors" : null)" role="listitem">
-                        <strong>@edge.Source.Label -> @edge.Target.Label</strong>
-                        <span>@FormatEdgeKind(edge)</span>
-                        <small>@FormatEdgeMetric(edge)</small>
-                        @if (BuildTraceRoute(edge) is { } traceRoute)
-                        {
-                            <a class="resource-link" href="@traceRoute">@GetTraceLinkLabel(edge)</a>
-                        }
+                    <div @key="(edge.Source.Id, edge.Target.Id)" class="dependency-map-edge-row @(edge.ErrorSpanCount > 0 ? "has-errors" : null)" role="listitem">
+                        <details class="service-path">
+                            <summary aria-label="@FormatEdgeLabel(edge)">
+                                <strong>@GraphNodeCard.CompactLabel(edge.Source.Label, 31)</strong>
+                                <strong>→ @GraphNodeCard.CompactLabel(edge.Target.Label, 31)</strong>
+                            </summary>
+                            <span>@edge.Source.Label → @edge.Target.Label</span>
+                            <small>@FormatEdgeMetric(edge)</small>
+                        </details>
+                        <small>
+                            @FormatEdgeActivity(edge)
+                            @if (edge.P95Duration is { } p95)
+                            {
+                                <span> · @L["p95 {0}", FormatDuration(p95)]</span>
+                            }
+                            @if (edge.ErrorSpanCount > 0)
+                            {
+                                <span> · @L["{0}% errors", ErrorPercentage(edge)]</span>
+                            }
+                        </small>
+                        @RenderTraceLinks(edge)
                     </div>
                 }
                 else
@@ -263,12 +646,16 @@ else
                         @RenderEdgeEndpoint(edge.Source)
                         <div class="dependency-map-link" aria-label="@FormatEdgeLabel(edge)">
                             <span class="dependency-map-line" aria-hidden="true"></span>
-                            <strong>@FormatEdgeKind(edge)</strong>
-                            <small>@FormatEdgeMetric(edge)</small>
-                            @if (BuildTraceRoute(edge) is { } traceRoute)
+                            @if (GraphMode == GraphModeAll)
                             {
-                                <a class="resource-link" href="@traceRoute">@GetTraceLinkLabel(edge)</a>
+                                <strong>@FormatEdgeKind(edge)</strong>
                             }
+                            @if (edge.HasTrace)
+                            {
+                                <strong>@FormatPathTotals(edge)</strong>
+                                <small>@FormatEdgeMetric(edge, includeErrorRate: false)</small>
+                            }
+                            @RenderTraceLinks(edge)
                         </div>
                         @RenderEdgeEndpoint(edge.Target)
                     </div>
@@ -285,7 +672,10 @@ else
                 <span>
                     <strong>@node.Label</strong>
                     <small>@node.Subtitle</small>
-                    <em class="dependency-map-status @node.StatusKind">@node.StatusLabel</em>
+                    @if (GraphMode == GraphModeDeclarations)
+                    {
+                        <em class="dependency-map-status @node.StatusKind">@node.StatusLabel</em>
+                    }
                 </span>
             </a>
         }
@@ -295,22 +685,36 @@ else
                 <span class="dependency-map-node-placeholder"></span>
                 <span>
                     <strong>@node.Label</strong>
-                    <small>@L["Unavailable resource"]</small>
-                    <em class="dependency-map-status @node.StatusKind">@node.StatusLabel</em>
+                    <small>@(node.Id.StartsWith("service:", StringComparison.Ordinal) ? node.Subtitle : L["Unavailable resource"].Value)</small>
+                    @if (GraphMode == GraphModeDeclarations)
+                    {
+                        <em class="dependency-map-status @node.StatusKind">@node.StatusLabel</em>
+                    }
                 </span>
             </span>
         }
     </text>;
 
     private RenderFragment RenderNodeList(DependencyGraphViewModel graph) => @<section class="dependency-map-node-list" aria-label="@L["Service nodes"]">
-        <h3>@L["Services"]</h3>
-        @foreach (var node in graph.Nodes)
+        @{
+            var start = PageStart(ServiceStart, graph.Nodes.Count);
+        }
+        <div class="service-path-controls">
+            <h3>@(Finder.Match is null ? L["Services"] : L["Connected services"])</h3>
+            @if (graph.Nodes.Count > PageSize)
+            {
+                <ResourcePager Start="start" PageSize="PageSize" Count="graph.Nodes.Count"
+                               PreviousLabel="@L["Previous services"].Value" NextLabel="@L["Next services"].Value"
+                               OnMove="@(direction => ServiceStart = start + direction * PageSize)" />
+            }
+        </div>
+        @foreach (var node in graph.Nodes.Skip(start).Take(PageSize))
         {
             <div class="dependency-map-node-summary @(node.IsMissing ? "missing" : null)">
                 <strong>@node.Label</strong>
                 <span>@node.Subtitle</span>
                 <em class="dependency-map-status @node.StatusKind">@node.StatusLabel</em>
-                <small>@GetNodeSummary(node, graph)</small>
+                <small>@GetNodeSummary(node, Graph)</small>
             </div>
         }
     </section>;
@@ -320,7 +724,7 @@ else
         var traceEdges = graph.Edges.Count(edge => edge.HasTrace);
         var declaredEdges = graph.Edges.Count(edge => edge.HasDeclaredDependency);
 
-        return L["{0} service request edge(s), {1} topology edge(s)", traceEdges, declaredEdges].Value;
+        return L["Observed connections · {0} / Declared dependencies · {1}", traceEdges, declaredEdges].Value;
     }
 
     private string GetNodeSummary(DependencyNode node, DependencyGraphViewModel graph)
@@ -341,7 +745,18 @@ else
         return edge.HasTrace ? L["trace"].Value : L["declared"].Value;
     }
 
-    private string FormatEdgeMetric(DependencyEdge edge)
+    private string FormatPathTotals(DependencyEdge edge)
+    {
+        var calls = edge.TraceSpanCount == 1 ? L["1 call"].Value : L["{0} calls", edge.TraceSpanCount].Value;
+        if (edge.ErrorSpanCount == 0) return calls;
+        var errors = edge.ErrorSpanCount == 1 ? L["1 error"].Value : L["{0} errors", edge.ErrorSpanCount].Value;
+        return $"{calls} · {errors} ({ErrorPercentage(edge)}%)";
+    }
+
+    private static string ErrorPercentage(DependencyEdge edge) =>
+        (100d * edge.ErrorSpanCount / edge.TraceSpanCount).ToString("0.#", CultureInfo.CurrentCulture);
+
+    private string FormatEdgeMetric(DependencyEdge edge, bool includeErrorRate = true)
     {
         if (!edge.HasTrace)
         {
@@ -352,16 +767,36 @@ else
             ? L["avg {0}", FormatDuration(average)].Value
             : L["no latency"].Value;
 
-        return edge.ErrorSpanCount == 0
-            ? L["{0} span(s) / {1}", edge.TraceSpanCount, latency].Value
-            : L["{0} span(s) / {1} error(s) / {2}", edge.TraceSpanCount, edge.ErrorSpanCount, latency].Value;
+        var tailLatency = edge.P95Duration is { } p95
+            ? L["p95 {0}", FormatDuration(p95)].Value
+            : string.Empty;
+        var errorRate = includeErrorRate ? " · " + L["{0}% errors", ErrorPercentage(edge)].Value : string.Empty;
+        var activity = GetEdgeActivityClass(edge) == "is-active" ? L["Active"].Value : FormatEdgeActivity(edge);
+        return $"{activity} · {FormatLastRequest(edge)} · {FormatObservedRate(edge)}{errorRate} · {latency} · {tailLatency}";
     }
 
     private string FormatEdgeLabel(DependencyEdge edge) =>
         L["{0} to {1}: {2}", edge.Source.Label, edge.Target.Label, FormatEdgeMetric(edge)].Value;
 
-    private string GetTraceLinkLabel(DependencyEdge edge) =>
-        edge.TraceIds.Count == 1 ? L["Open trace"].Value : L["Open traces"].Value;
+    private RenderFragment RenderTraceLinks(DependencyEdge edge) => @<text>
+        @if (edge.LatestCall is { } call)
+        {
+            <div class="service-trace-links">
+                @if (edge.LatestError is { } error)
+                {
+                    <FluentAnchor Appearance="Appearance.Hypertext" Href="@BuildTraceRoute(error)">
+                        @L["Latest error"]
+                    </FluentAnchor>
+                }
+                @if (call != edge.LatestError)
+                {
+                    <FluentAnchor Appearance="Appearance.Hypertext" Href="@BuildTraceRoute(call)">
+                        @(edge.TraceSpanCount == 1 ? L["Open trace"] : L["Latest call"])
+                    </FluentAnchor>
+                }
+            </div>
+        }
+    </text>;
 
     private static string FormatDuration(TimeSpan duration) =>
         duration.TotalSeconds >= 1
@@ -377,39 +812,14 @@ else
     private string BuildResourceRoute(string resourceId) =>
         ResourceManagerShellLinks.ResourceDetails(ShellRoutes, resourceId);
 
-    private static string? BuildTraceRoute(DependencyEdge edge)
-    {
-        if (!edge.HasTrace)
-        {
-            return null;
-        }
-
-        var resourceId = edge.Target.Resource?.Id ?? edge.Source.Resource?.Id;
-        if (string.IsNullOrWhiteSpace(resourceId))
-        {
-            return null;
-        }
-
-        var query = new Dictionary<string, string?>
-        {
-            ["resourceId"] = resourceId
-        };
-
-        if (edge.TraceIds.Count == 1)
-        {
-            query["traceId"] = edge.TraceIds[0];
-        }
-
-        return Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(
-            "/telemetry/traces",
-            query);
-    }
+    private static string BuildTraceRoute(ObservedCall call) =>
+        ResourceManagerShellLinks.TraceDetails("/telemetry/traces", call.ResourceId, call.TraceId, call.SpanId);
 
     private static DependencyGraphLayout BuildGraphLayout(DependencyGraphViewModel graph)
     {
-        const double minWidth = 900;
+        const double minWidth = 600;
         const double minHeight = 360;
-        const double leftPadding = 80;
+        const double leftPadding = 120;
         const double rightPadding = 120;
         const double topPadding = 55;
         const double bottomPadding = 70;
@@ -425,7 +835,7 @@ else
             .OrderBy(group => group.Key)
             .ToArray();
         var maxRows = Math.Max(1, levels.Max(group => group.Count()));
-        var width = Math.Max(minWidth, levels.Length * 230);
+        var width = Math.Max(minWidth, levels.Length * 330);
         var height = Math.Max(minHeight, maxRows * 96 + topPadding + bottomPadding);
         var columnStep = levels.Length <= 1
             ? 0
@@ -450,24 +860,7 @@ else
                 var y = nodes.Length == 1
                     ? height / 2
                     : topPadding + row * rowStep;
-                var radius = GetNodeRadius(node, graph);
-                var displayLabel = AbbreviateLabel(node.Label, 22);
-                var labelWidth = Math.Clamp(displayLabel.Length * 7.2 + 16, 58, 160);
-                var labelX = x + radius + 8;
-                if (labelX + labelWidth > width - 10)
-                {
-                    labelX = x - radius - labelWidth - 8;
-                }
-
-                positionedNodes[node.Id] = new DependencyGraphNodeLayout(
-                    node,
-                    x,
-                    y,
-                    radius,
-                    labelX,
-                    y - 12,
-                    labelWidth,
-                    displayLabel);
+                positionedNodes[node.Id] = new DependencyGraphNodeLayout(node, x, y);
             }
         }
 
@@ -530,48 +923,13 @@ else
         var length = Math.Max(Math.Sqrt(dx * dx + dy * dy), 1);
         var unitX = dx / length;
         var unitY = dy / length;
-        var x1 = source.X + unitX * (source.Radius + 3);
-        var y1 = source.Y + unitY * (source.Radius + 3);
-        var x2 = target.X - unitX * (target.Radius + 5);
-        var y2 = target.Y - unitY * (target.Radius + 5);
-        var markerCount = edge.HasTrace
-            ? Math.Clamp(edge.TraceSpanCount, 1, 28)
-            : 0;
-        var markers = Enumerable.Range(0, markerCount)
-            .Select(index =>
-            {
-                var percent = (index + 1d) / (markerCount + 1d);
-                var isError = edge.ErrorSpanCount > 0 && index < Math.Min(edge.ErrorSpanCount, markerCount);
-                return new DependencyGraphEdgeMarker(
-                    x1 + (x2 - x1) * percent,
-                    y1 + (y2 - y1) * percent,
-                    isError ? "error" : "request",
-                    isError ? 3.2 : 2.5);
-            })
-            .ToArray();
-
-        return new DependencyGraphEdgeLayout(edge, x1, y1, x2, y2, markers);
-    }
-
-    private static double GetNodeRadius(DependencyNode node, DependencyGraphViewModel graph)
-    {
-        var requestCount = graph.Edges
-            .Where(edge => string.Equals(edge.Source.Id, node.Id, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(edge.Target.Id, node.Id, StringComparison.OrdinalIgnoreCase))
-            .Sum(edge => edge.TraceSpanCount);
-
-        return Math.Clamp(11 + Math.Sqrt(Math.Max(requestCount, 1)) * 1.6, 11, 23);
-    }
-
-    private static string AbbreviateLabel(string label, int maxLength)
-    {
-        if (label.Length <= maxLength)
-        {
-            return label;
-        }
-
-        var keep = Math.Max(3, maxLength - 3);
-        return $"{label[..keep]}...";
+        // Intersect the direction with the shared 200 x 64 card boundary.
+        var boundary = Math.Min(104 / Math.Max(Math.Abs(unitX), .0001), 36 / Math.Max(Math.Abs(unitY), .0001));
+        var x1 = source.X + unitX * boundary;
+        var y1 = source.Y + unitY * boundary;
+        var x2 = target.X - unitX * boundary;
+        var y2 = target.Y - unitY * boundary;
+        return new DependencyGraphEdgeLayout(edge, x1, y1, x2, y2);
     }
 
     private static DependencyGraphViewModel BuildGraph(
@@ -698,7 +1056,7 @@ else
                     .ToDictionary(group => group.Key, group => group.OrderBy(span => span.StartTime).First(),
                         StringComparer.OrdinalIgnoreCase);
 
-                foreach (var child in traceGroup)
+                foreach (var child in spansById.Values)
                 {
                     if (string.IsNullOrWhiteSpace(child.ParentSpanId) ||
                         !spansById.TryGetValue(child.ParentSpanId, out var parent))
@@ -707,14 +1065,12 @@ else
                         continue;
                     }
 
-                    if (string.Equals(parent.ServiceName, child.ServiceName, StringComparison.OrdinalIgnoreCase))
-                    {
-                        GetServiceNode(child);
-                        continue;
-                    }
-
                     var source = GetServiceNode(parent);
                     var target = GetServiceNode(child);
+                    if (string.Equals(source.Id, target.Id, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
                     GetEdge(edges, source, target).AddTraceSpan(child);
                 }
             }
@@ -765,7 +1121,7 @@ else
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var graphNodes = nodes.Values
-            .Where(node => connectedNodeIds.Contains(node.Id))
+            .Where(node => connectedNodeIds.Contains(node.Id) || spansByNodeId.ContainsKey(node.Id))
             .OrderBy(node => node.IsMissing)
             .ThenBy(node => node.Label, StringComparer.OrdinalIgnoreCase)
             .ToArray();
@@ -816,12 +1172,12 @@ else
         var errorCount = spans.Count(IsErrorSpan);
         if (errorCount > 0)
         {
-            return new NodeStatus($"{errorCount} error span(s)", "error");
+            return new NodeStatus(errorCount == 1 ? "1 error span" : $"{errorCount} error spans", "error");
         }
 
         if (spans.Count > 0)
         {
-            return new NodeStatus("Telemetry active", "success");
+            return new NodeStatus("Traces observed", "info");
         }
 
         return new NodeStatus(GetResourceStatusLabel(resource), GetResourceStatusKind(resource));
@@ -845,26 +1201,14 @@ else
     private sealed record DependencyGraphNodeLayout(
         DependencyNode Node,
         double X,
-        double Y,
-        double Radius,
-        double LabelX,
-        double LabelY,
-        double LabelWidth,
-        string DisplayLabel);
+        double Y);
 
     private sealed record DependencyGraphEdgeLayout(
         DependencyEdge Edge,
         double X1,
         double Y1,
         double X2,
-        double Y2,
-        IReadOnlyList<DependencyGraphEdgeMarker> Markers);
-
-    private sealed record DependencyGraphEdgeMarker(
-        double X,
-        double Y,
-        string ClassName,
-        double Radius);
+        double Y2);
 
     private sealed record DependencyNode(
         string Id,
@@ -877,6 +1221,8 @@ else
         public bool IsMissing => Resource is null;
     }
 
+    private sealed record ObservedCall(string TraceId, string SpanId, string? ResourceId);
+
     private sealed record DependencyEdge(
         DependencyNode Source,
         DependencyNode Target,
@@ -885,7 +1231,10 @@ else
         int TraceSpanCount,
         int ErrorSpanCount,
         TimeSpan? AverageDuration,
-        IReadOnlyList<string> TraceIds);
+        TimeSpan? P95Duration,
+        ObservedCall? LatestCall,
+        ObservedCall? LatestError,
+        DateTimeOffset? LastRequestAt);
 
     private sealed record NodeStatus(string Label, string Kind);
 
@@ -908,6 +1257,18 @@ else
             var resolvedSource = nodes.GetValueOrDefault(source.Id) ?? source;
             var resolvedTarget = nodes.GetValueOrDefault(target.Id) ?? target;
 
+            ObservedCall? Latest(IEnumerable<TraceSpan> calls)
+            {
+                var span = calls.Where(item => !string.IsNullOrWhiteSpace(item.TraceId) &&
+                        !string.IsNullOrWhiteSpace(item.SpanId))
+                    .MaxBy(item => item.StartTime);
+                if (span is null) return null;
+                // Unregistered services still have a trace, but no selectable resource.
+                var resourceId = string.Equals(span.ResourceId, resolvedTarget.Resource?.Id, StringComparison.OrdinalIgnoreCase)
+                    ? resolvedTarget.Resource?.Id : null;
+                return new(span.TraceId, span.SpanId, resourceId);
+            }
+
             return new DependencyEdge(
                 resolvedSource,
                 resolvedTarget,
@@ -916,12 +1277,10 @@ else
                 traceSpans.Count,
                 traceSpans.Count(IsErrorSpan),
                 averageDuration,
-                traceSpans
-                    .Select(span => span.TraceId)
-                    .Where(traceId => !string.IsNullOrWhiteSpace(traceId))
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .Order(StringComparer.OrdinalIgnoreCase)
-                    .ToArray());
+                traceSpans.Count == 0 ? null : traceSpans.Select(span => span.Duration).Order().ElementAt((int)Math.Ceiling(traceSpans.Count * .95) - 1),
+                Latest(traceSpans),
+                Latest(traceSpans.Where(IsErrorSpan)),
+                traceSpans.Count == 0 ? null : traceSpans.Max(span => span.StartTime));
         }
     }
 }

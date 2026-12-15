@@ -15,12 +15,12 @@ namespace CloudShell.Persistence.Migrations.Identity
         // If you encounter a merge conflict in the line below, it means you need to
         // discard one of the migration branches and recreate its migrations on top of
         // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-        public override string LatestMigrationId => "20260606102306_InitialCreate";
+        public override string LastMigrationId => "20260606102306_InitialCreate";
 
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "11.0.0-preview.4.26230.115");
+            modelBuilder.HasAnnotation("ProductVersion", "11.0.1");
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
                 {

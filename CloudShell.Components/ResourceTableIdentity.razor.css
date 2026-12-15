@@ -10,3 +10,17 @@
     gap: .1rem;
     min-width: 0;
 }
+
+.resource-table-identity ::deep fluent-anchor {
+    min-width: 0;
+    max-width: 100%;
+    height: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.resource-table-identity ::deep fluent-anchor::part(control) {
+    height: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}

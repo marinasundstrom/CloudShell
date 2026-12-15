@@ -74,9 +74,11 @@ public sealed class ContainerApplicationResourceModelGraphDeploymentDescriptor(
                 ContainerHostId: container.ContainerHostResourceId,
                 Replicas: container.Replicas,
                 ReplicasEnabled: container.Replicas > 1,
-                EnvironmentVariables: await ResolveEnvironmentVariablesAsync(
+                EnvironmentVariables: await ContainerizedProjectEnvironmentVariables.ResolveAsync(
                     context.GraphResource,
-                    cancellationToken),
+                    cancellationToken,
+                    aspNetCoreEnvironmentProviders, javaScriptEnvironmentProviders,
+                    javaEnvironmentProviders, goEnvironmentProviders, pythonEnvironmentProviders),
                 Ports: ToServicePorts(container),
                 VolumeMounts: ToVolumeMounts(await container.GetVolumesAsync(cancellationToken))),
             DependsOn: context.GraphResource.State.ResourceDependencyIds,
@@ -138,71 +140,6 @@ public sealed class ContainerApplicationResourceModelGraphDeploymentDescriptor(
         }
 
         return inputs;
-    }
-
-    private async ValueTask<IReadOnlyList<EnvironmentVariableAssignment>> ResolveEnvironmentVariablesAsync(
-        Resource resource,
-        CancellationToken cancellationToken)
-    {
-        var variables = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var variable in ContainerizedProjectEnvironmentVariables.Read(resource))
-        {
-            Add(variables, variable.Name, variable.Value);
-        }
-
-        await AddResolvedAsync(variables, aspNetCoreEnvironmentProviders, resource, cancellationToken);
-        await AddResolvedAsync(variables, javaScriptEnvironmentProviders, resource, cancellationToken);
-        await AddResolvedAsync(variables, javaEnvironmentProviders, resource, cancellationToken);
-        await AddResolvedAsync(variables, goEnvironmentProviders, resource, cancellationToken);
-        await AddResolvedAsync(variables, pythonEnvironmentProviders, resource, cancellationToken);
-
-        return variables
-            .Select(variable => new EnvironmentVariableAssignment(variable.Key, variable.Value))
-            .ToArray();
-    }
-
-    private static async ValueTask AddResolvedAsync<TProvider>(
-        Dictionary<string, string> variables,
-        IReadOnlyList<TProvider> providers,
-        Resource resource,
-        CancellationToken cancellationToken)
-        where TProvider : class
-    {
-        foreach (var provider in providers)
-        {
-            IReadOnlyDictionary<string, string> resolved = provider switch
-            {
-                IAspNetCoreProjectRuntimeEnvironmentProvider typed =>
-                    await typed.ResolveAsync(resource, cancellationToken),
-                IJavaScriptAppRuntimeEnvironmentProvider typed =>
-                    await typed.ResolveAsync(resource, cancellationToken),
-                IJavaAppRuntimeEnvironmentProvider typed =>
-                    await typed.ResolveAsync(resource, cancellationToken),
-                IGoAppRuntimeEnvironmentProvider typed =>
-                    await typed.ResolveAsync(resource, cancellationToken),
-                IPythonAppRuntimeEnvironmentProvider typed =>
-                    await typed.ResolveAsync(resource, cancellationToken),
-                _ => new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-            };
-
-            foreach (var (name, value) in resolved)
-            {
-                Add(variables, name, value);
-            }
-        }
-    }
-
-    private static void Add(
-        Dictionary<string, string> variables,
-        string name,
-        string? value)
-    {
-        if (!string.IsNullOrWhiteSpace(name) &&
-            value is not null)
-        {
-            variables[name.Trim()] = value;
-        }
     }
 
     private static IReadOnlyList<ServicePort> ToServicePorts(

@@ -103,11 +103,17 @@ public sealed class ResourceIdentityProvisioningResourceProvider(
             .Select(diagnostic => diagnostic.Message)
             .Where(message => !string.IsNullOrWhiteSpace(message))
             .ToArray();
-        var message = messages.Length == 0
+        var failed = result.SetupDiagnostics.Any(diagnostic => diagnostic.Severity == ResourceIdentityProvisioningDiagnosticSeverity.Error);
+        var message = failed ? "Identity provider setup failed. " + string.Join(" ", messages) : messages.Length == 0
             ? $"Set up identity provider '{provider.Id}'."
             : $"Set up identity provider '{provider.Id}'. {string.Join(" ", messages)}";
 
-        return ResourceProcedureResult.Completed(message);
+        return new ResourceProcedureResult(message, signals: result.SetupDiagnostics
+            .Where(diagnostic => diagnostic.Severity != ResourceIdentityProvisioningDiagnosticSeverity.Information)
+            .Select(diagnostic => new ResourceProcedureSignal(
+                diagnostic.Severity == ResourceIdentityProvisioningDiagnosticSeverity.Error
+                    ? ResourceSignalSeverity.Error : ResourceSignalSeverity.Warning,
+                diagnostic.Message)).ToArray());
     }
 
     private static string GetResourceName(string resourceId) =>

@@ -1,134 +1,22 @@
+<ProviderStyles />
+
 @using System.Globalization
+@using CloudShell.Hosting.Components.Layout
 @using Microsoft.JSInterop
 @implements IAsyncDisposable
 @inject IResourceManager ResourceManager
 @inject IRabbitMQBrokerDashboardProvider DashboardProvider
 @inject IJSRuntime JS
 
-@if (Broker is null)
-{
-    <EmptyState Title="RabbitMQ broker is unavailable"
-                Message="The resource may have been removed or is no longer visible." />
-}
-else if (!BuiltInProviderResourceUiTypes.IsRabbitMQ(Broker.EffectiveTypeId))
+@if (Panel.Unsupported)
 {
     <EmptyState Title="Dashboard is not supported"
                 Message="This resource type does not expose RabbitMQ dashboard data." />
 }
 else
 {
-    <style>
-        .rabbitmq-dashboard-actions {
-            display: flex;
-            align-items: center;
-            justify-content: flex-end;
-            gap: .65rem;
-        }
-
-        .rabbitmq-dashboard-metrics {
-            grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
-        }
-
-        .rabbitmq-dashboard-metrics strong {
-            color: var(--cloudshell-text);
-            font-size: .78rem;
-            font-weight: 600;
-        }
-
-        .rabbitmq-dashboard-metrics span {
-            font-size: 1rem;
-            font-weight: 600;
-        }
-
-        .rabbitmq-dashboard-chart-shell {
-            min-width: 0;
-            padding: .65rem;
-            border: 1px solid var(--cloudshell-divider);
-            border-radius: 4px;
-            background: var(--cloudshell-surface-muted);
-        }
-
-        .rabbitmq-dashboard-chart {
-            min-height: 18rem;
-            width: 100%;
-        }
-
-        .rabbitmq-dashboard-chart svg {
-            display: block;
-            width: 100%;
-            min-height: 18rem;
-        }
-
-        .rabbitmq-dashboard-chart .axis text,
-        .rabbitmq-dashboard-chart .queue-label,
-        .rabbitmq-dashboard-chart .queue-value,
-        .rabbitmq-dashboard-chart .legend-label {
-            fill: var(--cloudshell-text-muted);
-            font-family: var(--body-font);
-            font-size: .72rem;
-        }
-
-        .rabbitmq-dashboard-chart .queue-label {
-            fill: var(--cloudshell-text);
-            font-weight: 600;
-        }
-
-        .rabbitmq-dashboard-chart .queue-ready {
-            fill: var(--cloudshell-accent);
-        }
-
-        .rabbitmq-dashboard-chart .queue-unacknowledged {
-            fill: color-mix(in srgb, var(--cloudshell-warning-text) 82%, var(--cloudshell-text));
-        }
-
-        .rabbitmq-dashboard-chart .queue-track {
-            fill: var(--cloudshell-surface);
-            stroke: var(--cloudshell-divider);
-        }
-
-        .rabbitmq-dashboard-chart .axis line,
-        .rabbitmq-dashboard-chart .axis path {
-            stroke: var(--cloudshell-divider);
-        }
-
-        .rabbitmq-dashboard-chart .legend-swatch.ready {
-            fill: var(--cloudshell-accent);
-        }
-
-        .rabbitmq-dashboard-chart .legend-swatch.unacknowledged {
-            fill: color-mix(in srgb, var(--cloudshell-warning-text) 82%, var(--cloudshell-text));
-        }
-
-        .rabbitmq-dashboard-chart .throughput-publish {
-            stroke: var(--cloudshell-accent);
-            fill: var(--cloudshell-accent);
-        }
-
-        .rabbitmq-dashboard-chart .throughput-deliver {
-            stroke: color-mix(in srgb, #0f766e 78%, var(--cloudshell-text));
-            fill: color-mix(in srgb, #0f766e 78%, var(--cloudshell-text));
-        }
-
-        .rabbitmq-dashboard-chart .throughput-ack {
-            stroke: color-mix(in srgb, var(--cloudshell-warning-text) 82%, var(--cloudshell-text));
-            fill: color-mix(in srgb, var(--cloudshell-warning-text) 82%, var(--cloudshell-text));
-        }
-
-        .rabbitmq-dashboard-chart .legend-line {
-            stroke-width: 3;
-        }
-
-        .rabbitmq-dashboard-chart .throughput-line {
-            fill: none;
-        }
-    </style>
-
-    <div class="blade-section-header">
-        <div>
-            <h3>Dashboard</h3>
-            <p>@GetDashboardSummary()</p>
-        </div>
-        <div class="rabbitmq-dashboard-actions">
+    <ResourcePanel Embedded="true" IsRefreshing="@(IsLoading && Panel.Data is not null)" Title="Broker status">
+        <Actions>
             <FluentCheckbox Value="@AutoRefreshEnabled"
                             ValueChanged="OnAutoRefreshChanged">
                 Auto refresh
@@ -139,178 +27,138 @@ else
                           OnClick="RefreshDashboardAsync">
                 @(IsLoading ? "Refreshing" : "Refresh")
             </FluentButton>
+        </Actions>
+    </ResourcePanel>
+
+    @if (IsLoading && Panel.Data is null)
+    {
+        <PanelLoadingIndicator Label="Loading broker counters…" />
+    }
+    @if (Panel.Failed)
+    {
+        <p role="alert">Could not load broker counters. @(Panel.Data is null ? "Check broker availability and refresh." : "Showing the last successful results.")</p>
+    }
+    @if (Dashboard is { } dashboard)
+    {
+        var waiting = dashboard.Queues.Count(BrokerQueues.HasWaitingMessages);
+        <ResourceViewSelector TValue="BrokerView" @bind-Value="View" AriaLabel="Broker views"
+                              Count="@(item => item == BrokerView.Queues ? dashboard.Queues.Count : null)" />
+        @if (View == BrokerView.Overview && waiting > 0)
+        {
+            <BrokerQueueAlert Count="waiting" OnClick="ShowWaiting" />
+        }
+        <div hidden="@(View != BrokerView.Overview)">
+            <ResourcePanel Title="Broker summary" Description="@($"Virtual host {FormatVirtualHost(dashboard.VirtualHost)} · {FormatTimestamp(dashboard.ObservedAt)}")">
+                <SummaryMetricGrid Compact="true" AriaLabel="Broker counters">
+                    <SummaryMetricCard Compact="true" Title="Ready messages" Value="@FormatNumber(dashboard.Totals.MessagesReady)" />
+                    <SummaryMetricCard Compact="true" Title="Unacknowledged" Value="@FormatNumber(dashboard.Totals.MessagesUnacknowledged)" />
+                    <SummaryMetricCard Compact="true" Title="Total messages" Value="@FormatNumber(dashboard.Totals.Messages)" />
+                    <SummaryMetricCard Compact="true" Title="Consumers" Value="@FormatNumber(dashboard.Totals.Consumers)" />
+                    <SummaryMetricCard Compact="true" Title="Queues" Value="@FormatNumber(dashboard.Totals.Queues)" />
+                    <SummaryMetricCard Compact="true" Title="Exchanges" Value="@FormatNumber(dashboard.Totals.Exchanges)" />
+                    <SummaryMetricCard Compact="true" Title="Connections" Value="@FormatNumber(dashboard.Totals.Connections)" />
+                    <SummaryMetricCard Compact="true" Title="Channels" Value="@FormatNumber(dashboard.Totals.Channels)" />
+                    <SummaryMetricCard Compact="true" Title="Publish rate" Value="@FormatRate(dashboard.Totals.PublishRate)" />
+                    <SummaryMetricCard Compact="true" Title="Deliver/Get rate" Value="@FormatRate(dashboard.Totals.DeliverGetRate)" />
+                    <SummaryMetricCard Compact="true" Title="Ack rate" Value="@FormatRate(dashboard.Totals.AckRate)" />
+                </SummaryMetricGrid>
+            </ResourcePanel>
+
+            <ResourcePanel Title="Throughput" Description="Recent broker message rates from RabbitMQ management samples.">
+                @if (HasThroughput(dashboard))
+                {
+                    <div class="rabbitmq-dashboard-chart-shell">
+                        <div @ref="ThroughputChartElement"
+                             class="rabbitmq-dashboard-chart rabbitmq-throughput-chart"
+                             role="img"
+                             aria-label="RabbitMQ throughput chart"></div>
+                    </div>
+                }
+                else
+                {
+                    <EmptyState Title="No throughput samples"
+                                Message="RabbitMQ did not report recent message-rate samples for this broker." />
+                }
+            </ResourcePanel>
+
+            <ResourcePanel Title="Queue depth" Description="@GetQueueDepthSummary()">
+                @if (dashboard.Queues.Count > 0 && ResourceId is not null)
+                {
+                    <BrokerQueueDepth ResourceId="@ResourceId" Queues="dashboard.Queues" Limit="12" Detailed="true" />
+                }
+                else
+                {
+                    <EmptyState Title="No queue load"
+                                Message="RabbitMQ did not report queue depth for this virtual host." />
+                }
+            </ResourcePanel>
+
         </div>
-    </div>
-
-    @if (IsLoading)
-    {
-        <EmptyState Title="Loading dashboard"
-                    Message="CloudShell is reading RabbitMQ broker counters." />
-    }
-    else if (Dashboard?.Succeeded == false)
-    {
-        <EmptyState Title="Dashboard is unavailable"
-                    Message="@Dashboard.ErrorMessage" />
-    }
-    else
-    {
-        <section class="blade-section">
-            <div class="blade-section-header">
-                <div>
-                    <h3>Broker summary</h3>
-                    <p>Observed broker-native counters for @FormatVirtualHost(Dashboard?.VirtualHost).</p>
-                </div>
-            </div>
-            <div class="generated-list rabbitmq-dashboard-metrics">
-                <div>
-                    <strong>Ready messages</strong>
-                    <span>@FormatNumber(Dashboard?.Totals.MessagesReady)</span>
-                </div>
-                <div>
-                    <strong>Unacknowledged</strong>
-                    <span>@FormatNumber(Dashboard?.Totals.MessagesUnacknowledged)</span>
-                </div>
-                <div>
-                    <strong>Total messages</strong>
-                    <span>@FormatNumber(Dashboard?.Totals.Messages)</span>
-                </div>
-                <div>
-                    <strong>Consumers</strong>
-                    <span>@FormatNumber(Dashboard?.Totals.Consumers)</span>
-                </div>
-                <div>
-                    <strong>Queues</strong>
-                    <span>@FormatNumber(Dashboard?.Totals.Queues)</span>
-                </div>
-                <div>
-                    <strong>Exchanges</strong>
-                    <span>@FormatNumber(Dashboard?.Totals.Exchanges)</span>
-                </div>
-                <div>
-                    <strong>Connections</strong>
-                    <span>@FormatNumber(Dashboard?.Totals.Connections)</span>
-                </div>
-                <div>
-                    <strong>Channels</strong>
-                    <span>@FormatNumber(Dashboard?.Totals.Channels)</span>
-                </div>
-                <div>
-                    <strong>Publish rate</strong>
-                    <span>@FormatRate(Dashboard?.Totals.PublishRate)</span>
-                </div>
-                <div>
-                    <strong>Deliver/Get rate</strong>
-                    <span>@FormatRate(Dashboard?.Totals.DeliverGetRate)</span>
-                </div>
-                <div>
-                    <strong>Ack rate</strong>
-                    <span>@FormatRate(Dashboard?.Totals.AckRate)</span>
-                </div>
-                <div>
-                    <strong>Observed</strong>
-                    <span>@FormatTimestamp(Dashboard?.ObservedAt)</span>
-                </div>
-            </div>
-        </section>
-
-        <section class="blade-section">
-            <div class="blade-section-header">
-                <div>
-                    <h3>Throughput</h3>
-                    <p>Recent broker message rates from RabbitMQ management samples.</p>
-                </div>
-            </div>
-            @if (Dashboard?.Throughput.Count > 0)
-            {
-                <div class="rabbitmq-dashboard-chart-shell">
-                    <div @ref="ThroughputChartElement"
-                         class="rabbitmq-dashboard-chart rabbitmq-throughput-chart"
-                         role="img"
-                         aria-label="RabbitMQ throughput chart"></div>
-                </div>
-            }
-            else
-            {
-                <EmptyState Title="No throughput samples"
-                            Message="RabbitMQ did not report recent message-rate samples for this broker." />
-            }
-        </section>
-
-        <section class="blade-section">
-            <div class="blade-section-header">
-                <div>
-                    <h3>Queue depth</h3>
-                    <p>@GetQueueDepthSummary()</p>
-                </div>
-            </div>
-            @if (Dashboard?.Queues.Count > 0)
-            {
-                <div class="rabbitmq-dashboard-chart-shell">
-                    <div @ref="QueueChartElement"
-                         class="rabbitmq-dashboard-chart"
-                         role="img"
-                         aria-label="RabbitMQ queue depth chart"></div>
-                </div>
-            }
-            else
-            {
-                <EmptyState Title="No queue load"
-                            Message="RabbitMQ did not report queue depth for this virtual host." />
-            }
-        </section>
-
-        <section class="blade-section">
-            <div class="blade-section-header">
-                <div>
-                    <h3>Queues</h3>
-                    <p>Per-queue depth, consumers, and broker-reported rates.</p>
-                </div>
-            </div>
-            @if (Dashboard?.Queues.Count > 0)
-            {
-                <ResourceTable AriaLabel="RabbitMQ dashboard queues">
-                    <thead>
-                        <tr>
-                            <th>Name</th>
-                            <th>State</th>
-                            <th>Total</th>
-                            <th>Ready</th>
-                            <th>Unacknowledged</th>
-                            <th>Consumers</th>
-                            <th>Publish/s</th>
-                            <th>Deliver/Get/s</th>
-                            <th>Ack/s</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var queue in Dashboard.Queues)
-                        {
-                            <tr>
-                                <td>
-                                    <ResourceTableIdentity IconName="queue"
-                                                           IconTitle="Queue"
-                                                           Title="@FormatName(queue.Name)"
-                                                           Summary="@FormatVirtualHost(queue.VirtualHost)" />
-                                </td>
-                                <td>@FormatQueueState(queue.State)</td>
-                                <td>@FormatNumber(queue.Messages)</td>
-                                <td>@FormatNumber(queue.MessagesReady)</td>
-                                <td>@FormatNumber(queue.MessagesUnacknowledged)</td>
-                                <td>@FormatNumber(queue.Consumers)</td>
-                                <td>@FormatRate(queue.IncomingRate)</td>
-                                <td>@FormatRate(queue.DeliverGetRate)</td>
-                                <td>@FormatRate(queue.AckRate)</td>
-                            </tr>
-                        }
-                    </tbody>
-                </ResourceTable>
-            }
-            else
-            {
-                <EmptyState Title="No queues"
-                            Message="RabbitMQ did not report queues for this virtual host." />
-            }
-        </section>
+        @if (View == BrokerView.Queues)
+        {
+            var queues = BrokerQueues.Select(dashboard.Queues, Search, WaitingOnly);
+            var start = Math.Min(Page, Math.Max(0, queues.Length - 1) / PageSize) * PageSize;
+            <ResourcePanel Title="Queues" Description="@($"Virtual host {FormatVirtualHost(dashboard.VirtualHost)} · {queues.Length} of {dashboard.Queues.Count}")">
+                <Actions>
+                    <FluentSearch @bind-Value="Search" Immediate="true" Placeholder="Filter queues" aria-label="Filter queues" />
+                    <FluentCheckbox @bind-Value="WaitingOnly">Ready with no consumers (@waiting)</FluentCheckbox>
+                </Actions>
+                <ChildContent>
+                    @if (queues.Length > PageSize)
+                    {
+                        <ResourcePager Start="start" PageSize="PageSize" Count="queues.Length"
+                                       PreviousLabel="Previous queues" NextLabel="Next queues"
+                                       OnMove="@(direction => Page = start / PageSize + direction)" />
+                    }
+                    @if (queues.Length > 0)
+                    {
+                        <ResourceTable StackOnNarrow="true" AriaLabel="RabbitMQ dashboard queues">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Name</th>
+                                    <th scope="col">Total</th>
+                                    <th scope="col">Ready</th>
+                                    <th scope="col">Unacknowledged</th>
+                                    <th scope="col">Consumers</th>
+                                    <th scope="col">Publish</th>
+                                    <th scope="col">Deliver/Get</th>
+                                    <th scope="col">Ack</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var queue in queues.Skip(start).Take(PageSize))
+                                {
+                                    <tr>
+                                        <ResourceTableCell Label="Name">
+                                            <ResourceTableIdentity IconName="queue"
+                                                                   IconTitle="Queue"
+                                                                   Title="@FormatName(queue.Name)"
+                                                                   Summary="@FormatQueueState(queue.State)" />
+                                        </ResourceTableCell>
+                                        <ResourceTableCell Label="Total">@FormatNumber(queue.Messages)</ResourceTableCell>
+                                        <ResourceTableCell Label="Ready">@FormatNumber(queue.MessagesReady)</ResourceTableCell>
+                                        <ResourceTableCell Label="Unacknowledged">@FormatNumber(queue.MessagesUnacknowledged)</ResourceTableCell>
+                                        <ResourceTableCell Label="Consumers">@FormatNumber(queue.Consumers)</ResourceTableCell>
+                                        <ResourceTableCell Label="Publish">@FormatRate(queue.IncomingRate)</ResourceTableCell>
+                                        <ResourceTableCell Label="Deliver/Get">@FormatRate(queue.DeliverGetRate)</ResourceTableCell>
+                                        <ResourceTableCell Label="Ack">@FormatRate(queue.AckRate)</ResourceTableCell>
+                                    </tr>
+                                }
+                            </tbody>
+                        </ResourceTable>
+                    }
+                    else if (dashboard.Queues.Count > 0)
+                    {
+                        <EmptyState Title="No matching queues" Message="Try another queue name or clear the filters." />
+                        <FluentButton OnClick="ClearFilters">Clear filters</FluentButton>
+                    }
+                    else
+                    {
+                        <EmptyState Title="No queues" Message="RabbitMQ did not report queues for this virtual host." />
+                    }
+                </ChildContent>
+            </ResourcePanel>
+        }
     }
 }
 
@@ -320,11 +168,10 @@ else
 
     private static readonly TimeSpan AutoRefreshInterval = TimeSpan.FromSeconds(10);
 
-    private Resource? Broker { get; set; }
-    private RabbitMQBrokerDashboardResult? Dashboard { get; set; }
-    private bool IsLoading { get; set; }
+    private readonly BrokerPanelSnapshot<RabbitMQBrokerDashboardResult> Panel = new();
+    private RabbitMQBrokerDashboardResult? Dashboard => Panel.Data;
+    private bool IsLoading => Panel.IsLoading;
     private bool AutoRefreshEnabled { get; set; } = true;
-    private ElementReference QueueChartElement { get; set; }
     private ElementReference ThroughputChartElement { get; set; }
     private IJSObjectReference? Module { get; set; }
     private CancellationTokenSource? AutoRefreshCancellation { get; set; }
@@ -334,7 +181,45 @@ else
         StartAutoRefresh();
     }
 
-    protected override Task OnParametersSetAsync() => RefreshDashboardAsync();
+    private enum BrokerView { Overview, Queues }
+    private const int PageSize = 5;
+    private BrokerView View;
+    private int Page;
+    private string Search { get; set { field = value; Page = 0; } } = "";
+    private bool WaitingOnly { get; set { field = value; Page = 0; } }
+    [SupplyParameterFromQuery(Name = "queues")] private string? QueueFilter { get; set; }
+    [SupplyParameterFromQuery(Name = "queue")] private string? QueueName { get; set; }
+    private (string? Broker, string? Filter, string? Queue) Scope;
+
+    private void ClearFilters()
+    {
+        Search = "";
+        WaitingOnly = false;
+    }
+
+    private void ShowWaiting()
+    {
+        Search = "";
+        WaitingOnly = true;
+        View = BrokerView.Queues;
+    }
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (Scope != (ResourceId, QueueFilter, QueueName))
+        {
+            Scope = (ResourceId, QueueFilter, QueueName);
+            ClearFilters();
+            View = BrokerView.Overview;
+            if (QueueFilter == BrokerQueues.WithoutConsumers) ShowWaiting();
+            if (!string.IsNullOrEmpty(QueueName))
+            {
+                Search = QueueName;
+                View = BrokerView.Queues;
+            }
+        }
+        return RefreshDashboardAsync();
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -348,29 +233,8 @@ else
         await RenderChartAsync();
     }
 
-    private async Task RefreshDashboardAsync()
-    {
-        if (IsLoading)
-        {
-            return;
-        }
-
-        IsLoading = true;
-        try
-        {
-            Broker = string.IsNullOrWhiteSpace(ResourceId)
-                ? null
-                : await ResourceManager.GetResourceAsync(ResourceId);
-            Dashboard = Broker is null ||
-                !BuiltInProviderResourceUiTypes.IsRabbitMQ(Broker.EffectiveTypeId)
-                    ? null
-                    : await DashboardProvider.GetDashboardAsync(Broker);
-        }
-        finally
-        {
-            IsLoading = false;
-        }
-    }
+    private Task RefreshDashboardAsync() =>
+        Panel.LoadAsync(ResourceId, ResourceManager, DashboardProvider.GetDashboardAsync, result => result.Succeeded);
 
     private void OnAutoRefreshChanged(bool enabled)
     {
@@ -412,7 +276,9 @@ else
             {
                 await InvokeAsync(async () =>
                 {
-                    await RefreshDashboardAsync();
+                    var refresh = RefreshDashboardAsync();
+                    if (!refresh.IsCompleted) StateHasChanged();
+                    await refresh;
                     StateHasChanged();
                 });
             }
@@ -424,29 +290,22 @@ else
 
     private async Task RenderChartAsync()
     {
-        if (Module is null || Dashboard?.Succeeded != true)
+        if (View != BrokerView.Overview || Module is not { } module || Dashboard?.Succeeded != true)
         {
             return;
         }
 
-        if (Dashboard.Throughput.Count > 0)
+        if (HasThroughput(Dashboard))
         {
-            await Module.InvokeVoidAsync(
+            await module.InvokeVoidAsync(
                 "renderRabbitMQThroughput",
                 ThroughputChartElement,
                 GetThroughputChartData());
         }
-
-        if (Dashboard.Queues.Count == 0)
-        {
-            return;
-        }
-
-        await Module.InvokeVoidAsync(
-            "renderRabbitMQQueueDepth",
-            QueueChartElement,
-            GetQueueChartData());
     }
+
+    private static bool HasThroughput(RabbitMQBrokerDashboardResult dashboard) =>
+        dashboard.Throughput.Any(s => s.PublishRate.HasValue || s.DeliverGetRate.HasValue || s.AckRate.HasValue);
 
     private object[] GetThroughputChartData() =>
         Dashboard?.Throughput
@@ -459,34 +318,6 @@ else
             })
             .ToArray<object>() ??
         [];
-
-    private object[] GetQueueChartData() =>
-        Dashboard?.Queues
-            .Take(12)
-            .Select(queue => new
-            {
-                name = FormatName(queue.Name),
-                ready = queue.MessagesReady ?? 0,
-                unacknowledged = queue.MessagesUnacknowledged ?? 0,
-                consumers = queue.Consumers ?? 0
-            })
-            .ToArray<object>() ??
-        [];
-
-    private string GetDashboardSummary()
-    {
-        if (Dashboard is null)
-        {
-            return "Read-only RabbitMQ broker counters from the management API.";
-        }
-
-        if (!Dashboard.Succeeded)
-        {
-            return $"CloudShell could not read RabbitMQ dashboard data for virtual host {FormatVirtualHost(Dashboard.VirtualHost)}.";
-        }
-
-        return $"Showing queue depth and broker counters for virtual host {FormatVirtualHost(Dashboard.VirtualHost)}.";
-    }
 
     private string GetQueueDepthSummary()
     {
@@ -530,12 +361,20 @@ else
     public async ValueTask DisposeAsync()
     {
         StopAutoRefresh();
+        Panel.Dispose();
 
-        if (Module is not null)
+        if (Module is not { } module) return;
+        Module = null;
+        try
         {
-            await Module.InvokeVoidAsync("disposeRabbitMQChart", QueueChartElement);
-            await Module.InvokeVoidAsync("disposeRabbitMQChart", ThroughputChartElement);
-            await Module.DisposeAsync();
+            await using (module)
+            {
+                await module.InvokeVoidAsync("disposeRabbitMQChart", ThroughputChartElement);
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // The browser has already discarded the charts on a full navigation.
         }
     }
 }

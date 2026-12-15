@@ -45,7 +45,23 @@ public sealed class BuiltInProviderResourceManagerUiExtensionTests
     }
 
     [Fact]
-    public void ContainerApplicationStorage_ReplacesPredefinedStorageView()
+    public void DevelopmentTunnelCreationRequiresRegisteredControlPlaneSupport()
+    {
+        var type = CreateCatalog().ResourceTypes.Single(type => type.Id == "cloudshell.networking.devTunnel");
+        Assert.True(type.RequiresResourceDefinitionSupport);
+    }
+
+    [Fact]
+    public void ContainerApplicationsContributeEndpointExposureActions()
+    {
+        var type = CreateCatalog().ResourceTypes.Single(type => type.Id == "application.container-app");
+        var section = Assert.Single(type.ResourcePredefinedViewSections,
+            section => section.ViewId == ResourcePredefinedViewIds.Endpoints && section.Id == "application.exposure-actions");
+        Assert.Equal(typeof(CloudShell.ControlPlane.Providers.UI.Shared.Pages.ApplicationEndpointActions), section.ComponentType);
+    }
+
+    [Fact]
+    public void ContainerApplicationStorage_IsAnOperationsPane()
     {
         var resourceType = CreateCatalog()
             .ResourceTypes
@@ -56,7 +72,52 @@ public sealed class BuiltInProviderResourceManagerUiExtensionTests
             tab => tab.Id.Identifier == ResourcePredefinedViewIds.Storage.Identifier);
 
         Assert.Equal(ResourcePredefinedViewIds.Storage, storageTab.Id);
+        Assert.True(storageTab.IsOperational);
+        Assert.True(storageTab.OwnsLayout);
         Assert.Equal(ResourceTabGroupTitles.Storage, storageTab.GroupTitle);
+    }
+
+    [Theory]
+    [InlineData("application.rabbitmq", "broker")]
+    [InlineData("application.rabbitmq", "broker-status")]
+    [InlineData("application.rabbitmq", "topology")]
+    [InlineData("application.sql-server", "databases")]
+    public void ProviderInspectionViewsAreOperationsPanes(string typeId, string paneId)
+    {
+        var type = CreateCatalog().ResourceTypes.Single(type => type.Id == typeId);
+        var pane = Assert.Single(type.ResourceTabs, tab => tab.ViewId == paneId);
+        Assert.True(pane.IsOperational);
+        Assert.False(pane.ShowsApplyButton);
+        Assert.NotNull(pane.Icon);
+        Assert.Contains(type.ResourceTabs, tab => tab.Id == ResourcePredefinedViewIds.Configuration && !tab.IsOperational);
+    }
+
+    [Theory]
+    [InlineData("cloudshell.storage", "storage-status", "configuration")]
+    [InlineData("cloudshell.storage", "volumes", "configuration")]
+    [InlineData("cloudshell.volume", "volume-status", "configuration")]
+    [InlineData("cloudshell.dnsZone", "name-mappings", null)]
+    [InlineData("application.sql-server", "storage", "configuration")]
+    [InlineData("application.rabbitmq", "storage", "configuration")]
+    [InlineData("iot.device-registry", "enrolled-devices", "enrollment-profiles")]
+    [InlineData("secrets.vault", "secrets", null)]
+    [InlineData("secrets.vault", "certificates", null)]
+    [InlineData("configuration.store", "values", null)]
+    [InlineData("event.broker", "streams", null)]
+    [InlineData("application.container-app", "deployment", "configuration")]
+    [InlineData("application.container-app", "revisions", "configuration")]
+    [InlineData("application.container-app", "scale-replicas", "configuration")]
+    [InlineData("application.container-app", "monitoring", "configuration")]
+    public void OperationalProviderViewsLeaveConfigurationSettingsAvailable(string typeId, string paneId, string? configurationId)
+    {
+        var type = CreateCatalog().ResourceTypes.Single(type => type.Id == typeId);
+        var pane = Assert.Single(type.ResourceTabs, tab => tab.ViewId == paneId);
+        Assert.True(pane.IsOperational);
+        Assert.True(pane.OwnsLayout);
+        Assert.False(pane.ShowsApplyButton);
+        Assert.NotNull(pane.Icon);
+        if (configurationId is not null)
+            Assert.Contains(type.ResourceTabs, tab => tab.ViewId == configurationId && !tab.IsOperational);
     }
 
     private static ShellCatalog CreateCatalog()

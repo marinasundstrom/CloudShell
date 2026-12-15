@@ -1,0 +1,72 @@
+@using CloudShell.Abstractions.Observability
+@using System.Globalization
+
+<SummaryMetricGrid Compact="true" AriaLabel="@Text("Resource metrics")">
+    @foreach (var metric in Snapshot.Metrics)
+    {
+        <SummaryMetricCard Title="@Label(metric)" Value="@FormatValue(metric.Value, metric.Unit)" Compact="true" />
+    }
+</SummaryMetricGrid>
+<ResourceDetailsDisclosure Title="@Text("Source details")">
+    <dt>@Text("Provider")</dt>
+    <dd>@Snapshot.Provider</dd>
+    <dt>@Text("Last updated")</dt>
+    <dd>@Snapshot.Timestamp.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.CurrentCulture)</dd>
+    @if (!string.IsNullOrWhiteSpace(Snapshot.Status))
+    {
+        <dt>@Text("Status")</dt>
+        <dd>@Snapshot.Status</dd>
+    }
+    @foreach (var metric in Snapshot.Metrics)
+    {
+        var label = Label(metric);
+        @if (label != metric.Name || !string.IsNullOrWhiteSpace(metric.Description))
+        {
+            <dt>@label</dt>
+            <dd>
+                @if (label != metric.Name)
+                {
+                    <code>@metric.Name</code>
+                }
+                @if (!string.IsNullOrWhiteSpace(metric.Description))
+                {
+                    <div>@metric.Description</div>
+                }
+            </dd>
+        }
+    }
+</ResourceDetailsDisclosure>
+
+@code {
+    [Parameter, EditorRequired] public ResourceMonitoringSnapshot Snapshot { get; set; } = default!;
+    [Parameter] public Func<string, string>? Localize { get; set; }
+
+    private string Text(string key) => Localize?.Invoke(key) ?? key;
+
+    private string Label(ResourceMetricSample metric)
+    {
+        if (!string.IsNullOrWhiteSpace(metric.DisplayName)) return metric.DisplayName;
+        var fallback = ResourceMetricDisplayNames.GetDefault(metric.Name);
+        return fallback == metric.Name ? fallback : Text(fallback);
+    }
+
+    public static string FormatValue(double value, string unit)
+    {
+        if (string.Equals(unit, "bytes", StringComparison.OrdinalIgnoreCase))
+        {
+            string[] units = ["B", "KB", "MB", "GB", "TB"];
+            var index = 0;
+            while (Math.Abs(value) >= 1024 && index < units.Length - 1)
+            {
+                value /= 1024;
+                index++;
+            }
+            return $"{value.ToString(index == 0 ? "0" : "0.##", CultureInfo.InvariantCulture)} {units[index]}";
+        }
+
+        if (unit == "%") return $"{value.ToString("0.##", CultureInfo.InvariantCulture)}%";
+        var number = value.ToString("0.###", CultureInfo.InvariantCulture);
+        return string.IsNullOrWhiteSpace(unit) || string.Equals(unit, "count", StringComparison.OrdinalIgnoreCase)
+            ? number : $"{number} {unit}";
+    }
+}

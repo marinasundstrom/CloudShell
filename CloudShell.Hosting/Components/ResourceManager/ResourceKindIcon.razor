@@ -19,7 +19,7 @@
         $"{(string.IsNullOrWhiteSpace(Class) ? "resource-kind-icon" : Class)} resource-class-{Resource.ResourceClass.ToString().ToLowerInvariant()}";
 
     private string TitleText =>
-        string.IsNullOrWhiteSpace(Title) ? Resource.Kind : Title;
+        string.IsNullOrWhiteSpace(Title) ? ResourceTypeDisplay.GetName(Resource, ShellCatalog) : Title;
 
     private string? ResolveIconName()
     {

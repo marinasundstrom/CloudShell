@@ -121,6 +121,17 @@ public sealed class LocalDockerContainerApplicationRuntimeDefinition(
         };
     }
 
+    public static LocalDockerContainerApplicationRuntimeDefinition CreateNamed(
+        string resourceId, string resourceName, string environmentName,
+        string? projectPath = null, string? nameScope = null, string? instanceId = null)
+    {
+        var definition = CreateDefault(resourceId, projectPath, nameScope);
+        var prefix = ResourceContainerNames.CreatePrefix(resourceId, resourceName, environmentName, nameScope, instanceId);
+        definition.IngressContainerName = $"{prefix}-ingress";
+        definition.ReplicaContainerNamePrefix = $"{prefix}-replica-";
+        return definition;
+    }
+
     private static string ResolvePath(
         IHostEnvironment? hostEnvironment,
         string path) =>

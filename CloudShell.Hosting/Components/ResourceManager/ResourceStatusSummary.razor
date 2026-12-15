@@ -7,20 +7,27 @@
         @if (ResourceLifecycleDisplay.ShouldShowStatus(Resource))
         {
             <div class="resource-status-row">
-                <ResourceStateIndicator State="Resource.State" ProgressLabel="@LifecycleProgressLabel" />
-                <strong>@GetLifecycleStatusLabel()</strong>
-                <span>@GetUpdatedLabel()</span>
+                <span>@L["Lifecycle"]</span>
+                <span class="status-value">
+                    <ResourceStateIndicator State="Resource.State" ProgressLabel="@EffectiveProgressLabel" />
+                    <strong>@GetLifecycleStatusLabel()</strong>
+                </span>
+                <span class="status-time">@GetUpdatedLabel()</span>
             </div>
         }
 
-        @if (ShowHealth && Resource.ResourceHealthChecks.Count > 0)
+        @if (ShowsHealth)
         {
             <div class="resource-status-row">
-                <span class="state-dot @GetHealthClass(HealthSummary?.Status)"></span>
-                <strong>@GetHealthLabel()</strong>
+                <span>@L["Health"]</span>
+                <span class="status-value">
+                    <span class="state-dot @GetHealthClass(HealthSummary?.Status)"></span>
+                    <strong>@GetHealthLabel()</strong>
+                </span>
+                <ResourceHealthLink Resource="Resource" Summary="HealthSummary" ResourceType="ResourceType" />
                 @if (HealthSummary is not null)
                 {
-                    <span>@L["Checked {0}", HealthSummary.CheckedAt.ToLocalTime().ToString("HH:mm:ss")]</span>
+                    <span class="status-time">@L["Checked {0}", HealthSummary.CheckedAt.ToLocalTime().ToString("HH:mm:ss")]</span>
                 }
             </div>
         }
@@ -28,8 +35,17 @@
 }
 
 @code {
+    [CascadingParameter]
+    public OperationsWorkspaceContext? Workspace { get; set; }
+
+    private string? EffectiveProgressLabel => LifecycleProgressLabel ??
+        (Resource is null ? null : Workspace?.GetLifecycleProgressLabel(Resource));
+
     [Parameter]
     public Resource? Resource { get; set; }
+
+    [Parameter]
+    public ResourceTypeContribution? ResourceType { get; set; }
 
     [Parameter]
     public ResourceHealthSummary? HealthSummary { get; set; }
@@ -46,17 +62,20 @@
     [Parameter]
     public string? Class { get; set; }
 
+    private bool ShowsHealth => ShowHealth && Resource is not null &&
+        (Resource.ResourceHealthChecks.Count > 0 || HealthSummary?.Checks.Count > 0);
+
     private bool ShowsAnyStatus =>
         Resource is not null &&
         (ResourceLifecycleDisplay.ShouldShowStatus(Resource) ||
-            ShowHealth && Resource.ResourceHealthChecks.Count > 0);
+            ShowsHealth);
 
     private string CssClass => string.IsNullOrWhiteSpace(Class)
         ? "resource-status-summary"
         : $"resource-status-summary {Class}";
 
     private string GetLifecycleStatusLabel() =>
-        LifecycleProgressLabel ?? Resource?.State?.ToString() ?? ResourceState.Unknown.ToString();
+        EffectiveProgressLabel ?? Resource?.State?.ToString() ?? ResourceState.Unknown.ToString();
 
     private string GetUpdatedLabel() =>
         Resource is not null && ResourceTimestampDisplay.IsObserved(Resource.LastUpdated)

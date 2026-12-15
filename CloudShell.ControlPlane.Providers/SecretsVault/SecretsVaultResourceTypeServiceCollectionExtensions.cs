@@ -83,6 +83,8 @@ public static class SecretsVaultResourceTypeServiceCollectionExtensions
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IResourceModelGraphApplyReconciler, SecretsVaultSeedReconciler>());
         services.TryAddSingleton<SecretsVaultProcessRuntimeController>();
+        services.AddOptions<ProcessRuntimeSupervisionOptions>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<Microsoft.Extensions.Hosting.IHostedService, ProcessRuntimeHostLifetime<SecretsVaultProcessRuntimeController>>());
         services.TryAddSingleton<SecretsVaultContainerRuntimeController>();
         services.TryAddSingleton<ISecretsVaultRuntimeController>(
             serviceProvider => SelectRuntimeController(serviceProvider));

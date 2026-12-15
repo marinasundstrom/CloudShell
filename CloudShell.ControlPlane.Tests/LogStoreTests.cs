@@ -72,6 +72,32 @@ public sealed class LogStoreTests
     }
 
     [Fact]
+    public async Task ReplicaConsoles_ReplaceUnboundProcessDefaultInMergedSession()
+    {
+        var resource = CreateResource("application.container-app:api", "api",
+        [
+            new ResourceLogSource("console", "Console logs", ResourceLogSourceKind.ProcessOutput,
+                Capabilities: LogSourceCapabilities.Read | LogSourceCapabilities.Stream,
+                Purpose: ResourceLogSourcePurpose.Default)
+        ]);
+        var replicas = Enumerable.Range(1, 3).Select(i => new LogSource(
+            $"replica-{i}:logs", $"Replica {i} logs", "Runtime", resource.Name,
+            LogSourceKind.Resource, ResourceLogSourceKind.Container, LogFormat.JsonConsole,
+            ResourceId: resource.Id, ProducerResourceId: $"replica-{i}",
+            Origin: ResourceLogSourceOrigin.ProviderProjected,
+            Purpose: ResourceLogSourcePurpose.Default)).ToArray();
+        var store = new LogStore([new TestLogProvider(replicas)],
+            new TestResourceManagerStore([resource]), new CloudShellExtensionRegistry(),
+            new InMemoryCloudShellExtensionActivationStore());
+
+        var sources = store.GetLogSources();
+        Assert.Equal(replicas, sources);
+        await using var session = await store.OpenLogSessionAsync(sources.Select(s => s.Id).ToArray());
+        Assert.NotNull(session);
+        Assert.Equal(replicas.Select(s => s.Id), (await session.ReadAsync()).Select(e => e.SourceId).Order());
+    }
+
+    [Fact]
     public async Task OpenLogSessionAsync_UsesProjectedLogSourceSession()
     {
         var provider = new TestLogProvider(

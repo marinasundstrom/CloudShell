@@ -1,0 +1,106 @@
+@inject IResourceManager Manager
+@inject IStringLocalizer<SharedResource> L
+@inject ICloudShellAuthorizationService Authorization
+@inject IJSRuntime JS
+@inject UnsavedChangesState UnsavedChanges
+@implements IDisposable
+@using Microsoft.JSInterop
+<section class="dashboard-widget">
+    <ShellPanelHeader Title="@L["Tags and system labels"].Value">
+        <Actions>
+            @if (CanEdit && !ReadOnly && !Editing)
+            {
+                <FluentButton OnClick="Edit" Appearance="Appearance.Stealth" IconStart="@(new Icons.Regular.Size16.Edit())">@L["Edit tags"]</FluentButton>
+            }
+        </Actions>
+    </ShellPanelHeader>
+    @if (Editing && !ReadOnly)
+    {
+        <ResourceTagEditor @ref="TagEditor" @bind-Value="Draft" Disabled="@Saving" PendingChangesChanged="OnPendingChangesChanged" />
+        <FluentButton OnClick="Save" Disabled="@Saving" Appearance="Appearance.Accent">@L["Save tags"]</FluentButton>
+        <FluentButton OnClick="() => Editing = false" Disabled="@Saving">@L["Cancel"]</FluentButton>
+    }
+    else
+    {
+        @if (Resource.ResourceTags.Count == 0) { <span class="empty-tags">@L["No tags"]</span> }
+        else { <ResourceTagList Tags="Resource.ResourceTags" Title="@L["Tags"].Value" SearchLabel="@L["Search tags"].Value"
+                               PreviousLabel="@L["Previous tags"].Value" NextLabel="@L["Next tags"].Value"
+                               NoMatchLabel="@L["No matching tags"].Value" ClearLabel="@L["Clear filters"].Value" /> }
+    }
+    @if (Message is not null) { <p role="status">@L[Message]</p> }
+    <FluentAccordion>
+        <FluentAccordionItem Heading="@L["System labels · read-only"].Value">
+            <ResourceAttributeList Embedded="true" Items="Resource.ResourceSystemLabels"
+                                   Title="@L["Managed by CloudShell and resource providers."].Value"
+                                   SearchLabel="@L["Search system labels"].Value" SearchPlaceholder="@L["Search"].Value"
+                                   PreviousLabel="@L["Previous labels"].Value" NextLabel="@L["Next labels"].Value"
+                                   NoMatchLabel="@L["No matching labels"].Value" ClearLabel="@L["Clear filters"].Value"
+                                   EmptyLabel="@L["No labels"].Value">
+                <ValueTemplate Context="label">
+                    <div class="system-label-value">
+                        <span>@label.Value</span>
+                        <FluentButton Appearance="Appearance.Stealth" Title="@L["Copy {0}", label.Key]" aria-label="@L["Copy {0}", label.Key]"
+                                      OnClick="() => Copy(label.Value)" IconStart="@(new Icons.Regular.Size16.Copy())" />
+                    </div>
+                </ValueTemplate>
+            </ResourceAttributeList>
+        </FluentAccordionItem>
+    </FluentAccordion>
+</section>
+@code {
+    [Parameter, EditorRequired] public Resource Resource { get; set; } = default!;
+    [Parameter] public bool ReadOnly { get; set; }
+    [Parameter] public EventCallback<SetResourceTagsCommand> OnSaved { get; set; }
+    private ResourceTagEditor? TagEditor;
+    private Dictionary<string, string> Draft = new();
+    private bool Editing, Saving, CanEdit;
+    private string? Message, ResourceId;
+    private bool PendingChanges;
+    private UnsavedChangesState.Editor? NavigationEditor;
+    protected override void OnInitialized() => NavigationEditor = UnsavedChanges.Register("Resource tags");
+    protected override void OnAfterRender(bool firstRender) => UpdateNavigationState();
+    private void OnPendingChangesChanged(bool pending) { PendingChanges = pending; UpdateNavigationState(); }
+    private void UpdateNavigationState() => NavigationEditor?.Update(Editing && (PendingChanges ||
+        Draft.Count != Resource.ResourceTags.Count || Draft.Any(tag =>
+            !Resource.ResourceTags.TryGetValue(tag.Key, out var value) || value != tag.Value)), Saving);
+    public void Dispose() => NavigationEditor?.Dispose();
+    protected override async Task OnParametersSetAsync()
+    {
+        if (ReadOnly)
+        {
+            ResourceId = null;
+            Editing = CanEdit = false;
+            return;
+        }
+        if (ResourceId == Resource.Id) return;
+        ResourceId = Resource.Id; Editing = false; Message = null;
+        var group = await Manager.GetResourceGroupForResourceAsync(Resource.Id);
+        CanEdit = await Manager.GetResourceRegistrationAsync(Resource.Id) is not null &&
+            Authorization.CanAccessResource(Resource.Id, group?.Id, CloudShellPermissions.Resources.Manage);
+    }
+    private void Edit() { Draft = new(Resource.ResourceTags, StringComparer.OrdinalIgnoreCase); PendingChanges = false; Editing = true; Message = null; }
+    private async Task Save()
+    {
+        if (ReadOnly || !CanEdit || !Editing || Saving) return;
+        Saving = true;
+        try
+        {
+            if (TagEditor is not null && !await TagEditor.CommitPendingAsync()) return;
+            var change = new SetResourceTagsCommand(Resource.Id, ResourceTags.Validate(Draft));
+            await Manager.SetResourceTagsAsync(change);
+            await OnSaved.InvokeAsync(change);
+            Editing = false;
+            Message = "Tags saved.";
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            Message = "Tags could not be saved. Check your permissions and try again.";
+        }
+        finally { Saving = false; }
+    }
+    private async Task Copy(string value)
+    {
+        try { await JS.InvokeVoidAsync("navigator.clipboard.writeText", value); Message = "Copied."; }
+        catch (JSException) { Message = "Copy is unavailable in this browser."; }
+    }
+}

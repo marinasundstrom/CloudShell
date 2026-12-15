@@ -1,0 +1,32 @@
+@using Icons = Microsoft.FluentUI.AspNetCore.Components.Icons
+
+<div class="match-navigation">
+    <div role="status" aria-atomic="true">
+        @ChildContent
+        <span>@Status</span>
+    </div>
+    @if (Count > 1)
+    {
+        <FluentButton Appearance="Appearance.Stealth" Title="@PreviousLabel" aria-label="@PreviousLabel"
+                      IconStart="@(new Icons.Regular.Size20.ChevronLeft())" OnClick="@(() => OnMove.InvokeAsync(-1))" />
+    }
+    @if (Count > 1 || (Count == 1 && Index < 0))
+    {
+        <FluentButton Appearance="Appearance.Stealth" Title="@NextLabel" aria-label="@NextLabel"
+                      IconStart="@(new Icons.Regular.Size20.ChevronRight())" OnClick="@(() => OnMove.InvokeAsync(1))" />
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public int Count { get; set; }
+    [Parameter, EditorRequired] public int Index { get; set; }
+    [Parameter, EditorRequired] public EventCallback<int> OnMove { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public string PreviousLabel { get; set; } = "Previous match";
+    [Parameter] public string NextLabel { get; set; } = "Next match";
+    [Parameter] public string EmptyLabel { get; set; } = "No matches";
+    [Parameter] public string PositionFormat { get; set; } = "{0} of {1}";
+
+    private string Status => Count == 0 ? EmptyLabel :
+        Index < 0 ? Count.ToString() : string.Format(PositionFormat, Index + 1, Count);
+}

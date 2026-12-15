@@ -1,7 +1,22 @@
+@implements IDisposable
 @using System.Globalization
+@using CloudShell.Hosting.Components.Layout
+@using Microsoft.Extensions.Logging
+@using CloudShell.Hosting.ResourceManager
 @inject IResourceManager ResourceManager
+@inject ILogger<SqlServerDatabases> Logger
 
-@if (Server is null)
+@if (IsLoading && Server is null)
+{
+    <PanelLoadingIndicator Label="Loading databases…" />
+}
+else if (Error is not null && Server is null)
+{
+    <EmptyState Title="Unable to load databases" Message="@Error">
+        <FluentButton OnClick="RefreshDatabasesAsync">Retry</FluentButton>
+    </EmptyState>
+}
+else if (Server is null)
 {
     <EmptyState Title="SQL Server is unavailable"
                 Message="The resource may have been removed or is no longer visible." />
@@ -13,61 +28,84 @@ else if (!BuiltInProviderResourceUiTypes.IsSqlServer(Server.EffectiveTypeId))
 }
 else
 {
-    <div class="blade-section-header">
-        <div>
-            <h3>Databases</h3>
-            <p>@GetSummaryMessage()</p>
-        </div>
+    var matches = FilterDatabases();
+    var start = Math.Min(Page, Math.Max(0, matches.Count - 1) / PageSize) * PageSize;
+    <ResourcePanel Title="Databases" IsRefreshing="@IsLoading" Description="@(DatabaseRows.Count > 0 ? GetSummaryMessage(matches.Count) : null)">
+    <Actions>
+        @if (DatabaseRows.Count > 1 || HasFilters)
+        {
+            <ResourceInventoryFilters @bind-Search="Search" @bind-Filter="StateFilter"
+                                      SearchLabel="Filter databases" Placeholder="Database name or ID"
+                                      FilterLabel="Database state" AllLabel="All states"
+                                      Options="@DatabaseRows.Select(row => SqlServerDatabaseInventory.StateLabel(row.Resource.State))" />
+        }
         <FluentButton Appearance="Appearance.Neutral"
                       IconStart="@(new Icons.Regular.Size20.ArrowSync())"
                       Disabled="@IsLoading"
                       OnClick="RefreshDatabasesAsync">
-            @(IsLoading ? "Refreshing" : "Refresh")
+            Refresh
         </FluentButton>
-    </div>
-
-    @if (IsLoading)
+    </Actions>
+    <ChildContent>
+    @if (Error is not null)
     {
-        <EmptyState Title="Loading databases"
-                    Message="CloudShell is loading databases attached to this SQL Server resource." />
+        <p role="alert">@Error @(DatabaseRows.Count > 0 ? "Showing previously loaded databases." : null)</p>
     }
-    else if (DatabaseRows.Count == 0)
+    @if (IsLoading && DatabaseRows.Count == 0)
+    {
+        <PanelLoadingIndicator Label="Loading databases…" />
+    }
+    else if (DatabaseRows.Count == 0 && Error is null)
     {
         <EmptyState Title="No databases"
                     Message="No databases are attached to this SQL Server resource." />
     }
-    else
+    else if (DatabaseRows.Count > 0 && matches.Count == 0)
     {
-        <ResourceTable AriaLabel="SQL Server databases">
+        <EmptyState Title="No matching databases" Message="Try another name, ID or state.">
+            <FluentButton OnClick="ClearFilters">Clear filters</FluentButton>
+        </EmptyState>
+    }
+    else if (matches.Count > 0)
+    {
+        @if (matches.Count > PageSize)
+        {
+            <ResourcePager Start="start" PageSize="PageSize" Count="matches.Count"
+                           PreviousLabel="Previous databases" NextLabel="Next databases"
+                           OnMove="@(direction => Page = start / PageSize + direction)" />
+        }
+        <ResourceTable AriaLabel="SQL Server databases" StackOnNarrow="true">
             <thead>
                 <tr>
-                    <th>Database</th>
-                    <th>Provisioning</th>
-                    <th>State</th>
+                    <th scope="col">Database</th>
+                    <th scope="col">Provisioning</th>
+                    <th scope="col">State</th>
                 </tr>
             </thead>
             <tbody>
-                @foreach (var database in DatabaseRows)
+                @foreach (var database in matches.Skip(start).Take(PageSize))
                 {
                     <tr>
-                        <td>
+                        <ResourceTableCell Label="Database">
                             <ResourceTableIdentity IconName="database-item"
                                                    IconTitle="Database"
                                                    Summary="@database.ResourceId">
                                 <TitleContent>
-                                    <FluentAnchor Href="@ResourceManagerRoutes.ResourceDetails(database.ResourceId)">
+                                    <FluentAnchor Href="@ResourceManagerRoutes.ResourceDetails(database.ResourceId)" Appearance="Appearance.Hypertext">
                                         @database.Label
                                     </FluentAnchor>
                                 </TitleContent>
                             </ResourceTableIdentity>
-                        </td>
-                        <td>@FormatProvisioning(database.Source, database.EnsureCreated)</td>
-                        <td>@FormatState(database.Resource.State)</td>
+                        </ResourceTableCell>
+                        <ResourceTableCell Label="Provisioning">@FormatProvisioning(database.Source, database.EnsureCreated)</ResourceTableCell>
+                        <ResourceTableCell Label="State"><span class="resource-table-state"><ResourceStateIndicator State="database.Resource.State" /> @SqlServerDatabaseInventory.StateLabel(database.Resource.State)</span></ResourceTableCell>
                     </tr>
                 }
             </tbody>
         </ResourceTable>
     }
+    </ChildContent>
+    </ResourcePanel>
 }
 
 @code {
@@ -77,66 +115,114 @@ else
     private Resource? Server { get; set; }
     private IReadOnlyList<SqlDatabaseRow> DatabaseRows { get; set; } = [];
     private bool IsLoading { get; set; }
+    private string? Error { get; set; }
+    private string? LoadingResourceId;
+    private int LoadVersion;
+    private bool IsDisposed;
+    public void Dispose() => IsDisposed = true;
 
-    protected override Task OnParametersSetAsync() => RefreshDatabasesAsync();
+    [SupplyParameterFromQuery(Name = "state")] private string? StateQuery { get; set; }
+    private (string? Server, string? State) Scope;
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (Scope != (ResourceId, StateQuery))
+        {
+            Scope = (ResourceId, StateQuery);
+            Search = "";
+            StateFilter = SqlServerDatabaseInventory.StateFilter(StateQuery);
+        }
+        return RefreshDatabasesAsync();
+    }
 
     private async Task RefreshDatabasesAsync()
     {
-        if (IsLoading)
+        var resourceId = ResourceId;
+        if (IsDisposed || (IsLoading && LoadingResourceId == resourceId)) return;
+        var version = ++LoadVersion;
+        if (!string.Equals(LoadingResourceId, resourceId, StringComparison.Ordinal))
         {
-            return;
+            Server = null;
+            DatabaseRows = [];
+            LoadingResourceId = resourceId;
         }
 
         IsLoading = true;
+        Error = null;
         try
         {
-            Server = string.IsNullOrWhiteSpace(ResourceId)
+            var server = string.IsNullOrWhiteSpace(resourceId)
                 ? null
-                : await ResourceManager.GetResourceAsync(ResourceId);
-
-            if (Server is null ||
-                !BuiltInProviderResourceUiTypes.IsSqlServer(Server.EffectiveTypeId))
+                : await ResourceManager.GetResourceAsync(resourceId);
+            IReadOnlyList<SqlDatabaseRow> rows = [];
+            if (server is not null && BuiltInProviderResourceUiTypes.IsSqlServer(server.EffectiveTypeId))
             {
-                DatabaseRows = [];
-                return;
+                var childDatabases = await ResourceManager.ListResourceChildrenAsync(server.Id);
+                var visibleDatabases = await ResourceManager.ListResourcesAsync(
+                    new ResourceQuery(ResourceType: SqlDatabaseResourceTypeProvider.ResourceTypeId.ToString()));
+
+                rows = childDatabases
+                    .Concat(visibleDatabases)
+                    .Where(resource => BuiltInProviderResourceUiTypes.IsSqlDatabase(resource.EffectiveTypeId))
+                    .Where(resource => SqlServerDatabaseInventory.BelongsTo(resource, server.Id))
+                    .GroupBy(resource => resource.Id, StringComparer.OrdinalIgnoreCase)
+                    .Select(group => CreateRow(group.First()))
+                    .OrderBy(row => row.Label, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(row => row.QualifiedLabel, StringComparer.OrdinalIgnoreCase)
+                    .ToArray();
             }
 
-            var childDatabases = await ResourceManager.ListResourceChildrenAsync(Server.Id);
-            var visibleDatabases = await ResourceManager.ListResourcesAsync(
-                new ResourceQuery(ResourceType: SqlDatabaseResourceTypeProvider.ResourceTypeId.ToString()));
-
-            DatabaseRows = childDatabases
-                .Concat(visibleDatabases)
-            .Where(resource => BuiltInProviderResourceUiTypes.IsSqlDatabase(resource.EffectiveTypeId))
-            .Where(resource => IsDatabaseForServer(resource, Server.Id))
-            .GroupBy(resource => resource.Id, StringComparer.OrdinalIgnoreCase)
-            .Select(group => CreateRow(group.First()))
-            .OrderBy(row => row.Label, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(row => row.QualifiedLabel, StringComparer.OrdinalIgnoreCase)
-            .ToArray();
+            if (!IsDisposed && version == LoadVersion)
+            {
+                Server = server;
+                DatabaseRows = rows;
+            }
+        }
+        catch (Exception exception)
+        {
+            if (!IsDisposed && version == LoadVersion)
+            {
+                Error = "CloudShell could not load the database inventory. Try refreshing again.";
+                Logger.LogWarning(exception, "Unable to load SQL Server database inventory.");
+            }
         }
         finally
         {
-            IsLoading = false;
+            if (!IsDisposed && version == LoadVersion)
+            {
+                IsLoading = false;
+            }
         }
     }
 
-    private string GetSummaryMessage()
+    private const int PageSize = 5;
+    private int Page;
+    private string Search { get; set { field = value ?? ""; Page = 0; } } = "";
+    private string StateFilter { get; set { field = value ?? "all"; Page = 0; } } = "all";
+    private bool HasFilters => StateFilter != "all" || !string.IsNullOrWhiteSpace(Search);
+
+    private void ClearFilters()
     {
-        var count = DatabaseRows.Count.ToString(CultureInfo.InvariantCulture);
-        return DatabaseRows.Count switch
-        {
-            0 => "No databases are attached to this SQL Server resource.",
-            1 => "1 database is attached to this SQL Server resource.",
-            _ => $"{count} databases are attached to this SQL Server resource."
-        };
+        Search = "";
+        StateFilter = "all";
     }
 
-    private static bool IsDatabaseForServer(Resource database, string serverResourceId) =>
-        string.Equals(database.ParentResourceId, serverResourceId, StringComparison.OrdinalIgnoreCase) ||
-        string.Equals(database.OwnerResourceId, serverResourceId, StringComparison.OrdinalIgnoreCase) ||
-        database.DependsOn.Any(dependency =>
-            string.Equals(dependency, serverResourceId, StringComparison.OrdinalIgnoreCase));
+    private IReadOnlyList<SqlDatabaseRow> FilterDatabases()
+    {
+        if (!HasFilters) return DatabaseRows;
+        var query = Search.Trim();
+        return DatabaseRows.Where(row =>
+            (StateFilter == "all" || SqlServerDatabaseInventory.StateLabel(row.Resource.State) == StateFilter) &&
+            (row.Label.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+             row.ResourceId.Contains(query, StringComparison.OrdinalIgnoreCase))).ToArray();
+    }
+
+    private string GetSummaryMessage(int matching)
+    {
+        if (HasFilters) return $"{matching:N0} of {DatabaseRows.Count:N0} databases";
+        var count = DatabaseRows.Count.ToString(CultureInfo.InvariantCulture);
+        return DatabaseRows.Count == 1 ? "1 database is attached" : $"{count} databases attached";
+    }
 
     private static SqlDatabaseRow CreateRow(Resource resource)
     {
@@ -194,20 +280,6 @@ else
             _ => "Creation policy not configured"
         };
     }
-
-    private static string FormatState(Abstractions.ResourceManager.ResourceState? state) =>
-        state switch
-        {
-            Abstractions.ResourceManager.ResourceState.Running => "Running",
-            Abstractions.ResourceManager.ResourceState.Starting => "Starting",
-            Abstractions.ResourceManager.ResourceState.Stopping => "Stopping",
-            Abstractions.ResourceManager.ResourceState.Paused => "Paused",
-            Abstractions.ResourceManager.ResourceState.Degraded => "Needs attention",
-            Abstractions.ResourceManager.ResourceState.Stopped => "Stopped",
-            Abstractions.ResourceManager.ResourceState.Unknown => "Unknown",
-            null => "Not reported",
-            _ => "Unknown"
-        };
 
     private sealed record SqlDatabaseRow(
         Resource Resource,

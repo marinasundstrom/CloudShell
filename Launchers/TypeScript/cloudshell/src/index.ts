@@ -161,6 +161,7 @@ export interface ApplyOptions {
   dataDir?: string;
   start?: boolean;
   hostProject?: string;
+  hostSettingsPath?: string;
   url?: string;
   noBuild?: boolean;
   timeoutSeconds?: number;
@@ -211,6 +212,18 @@ export class CloudShellApp {
       builder.withResourceId(options.resourceId);
     }
 
+    this.add(builder);
+    return builder;
+  }
+
+  public addDevTunnels(name: string): DevTunnelResourceBuilder {
+    const builder = new DevTunnelResourceBuilder(name);
+    this.add(builder);
+    return builder;
+  }
+
+  public addVirtualNetwork(name: string): VirtualNetworkResourceBuilder {
+    const builder = new VirtualNetworkResourceBuilder(name);
     this.add(builder);
     return builder;
   }
@@ -348,6 +361,7 @@ export class ResourceBuilder implements ResourceHandle {
   private displayName?: string;
   private typeId: string;
   private providerIdValue?: string;
+  private readonly endpointReferences: Record<string, unknown>[] = [];
   private readonly dependencies: ResourceReferenceDocument[] = [];
   private readonly attributes: Record<string, unknown> = {};
   private readonly declarationAttributes: Record<string, unknown> = {};
@@ -396,6 +410,17 @@ export class ResourceBuilder implements ResourceHandle {
   public dependsOn(resource: ResourceHandle | string): this {
     this.dependencies.push(dependsOn(resource));
     return this;
+  }
+
+  public withEndpointReference(exposure: EndpointExposureHandle, alias: string): this {
+    if (!/^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$/.test(alias) || alias.trim() !== alias || alias.includes("--")) {
+      throw new Error("Discovery aliases use ASCII letters, digits, and single hyphens (maximum 63 characters).");
+    }
+    if (this.endpointReferences.some(reference => String(reference.alias).toLowerCase() === alias.toLowerCase())) {
+      throw new Error("Discovery alias is already configured.");
+    }
+    this.endpointReferences.push({ alias, target: exposure.target, network: exposure.network, mappingId: exposure.mappingId });
+    return this.withAttribute("discovery.endpointReferences", this.endpointReferences);
   }
 
   public withAttribute(path: string, value: unknown): this {
@@ -565,6 +590,52 @@ export class ResourceBuilder implements ResourceHandle {
     }
 
     return this;
+  }
+}
+
+export interface EndpointExposureHandle {
+  readonly target: { resource: ResourceReferenceDocument; endpointName: string };
+  readonly network: ResourceReferenceDocument;
+  readonly mappingId: string;
+}
+
+export class DevTunnelResourceBuilder extends ResourceBuilder {
+  public constructor(name: string) { super(name, "cloudshell.networking.devTunnel", "cloudshell.dev-tunnels"); }
+  public withAnonymousAccess(enabled = true): this { return this.withAttribute("devTunnel.allowAnonymous", enabled).withAttribute("tunnel.access", enabled ? "public" : "restricted"); }
+  public withRestrictedAccess(): this { return this.withAttribute("tunnel.access", "restricted"); }
+  public withPublicAccess(): this { return this.withAttribute("tunnel.access", "public"); }
+  public withTemporaryUrl(): this { return this.withAttribute("tunnel.urlMode", "temporary").withAttribute("tunnel.reservationId", ""); }
+  public withReservedUrl(reservationId: string): this {
+    if (!/^[A-Za-z0-9][A-Za-z0-9.-]{0,199}$/.test(reservationId) || reservationId.trim() !== reservationId) throw new Error("Invalid reservation ID.");
+    return this.withAttribute("tunnel.urlMode", "reserved").withAttribute("tunnel.reservationId", reservationId);
+  }
+}
+
+export class VirtualNetworkResourceBuilder extends ResourceBuilder {
+  private endpoints: Record<string, unknown>[] = [];
+  private mappings: Record<string, unknown>[] = [];
+  private readonly mappingDependencies = new Set<string>();
+  public constructor(name: string) { super(name, "cloudshell.virtualNetwork", "cloudshell.network"); }
+  public exposeEndpoint(name: string, target: ResourceHandle, endpointName: string, provider: ResourceHandle): EndpointExposureHandle {
+    assertNotBlank(name, "Exposure name is required.");
+    assertNotBlank(endpointName, "Target endpoint name is required.");
+    name = name.trim();
+    const targetEndpoint = { resource: this.reference(target), endpointName: endpointName.trim() };
+    const network = this.reference(this);
+    const mappingId = `${this.effectiveResourceId}:exposure:${name}`;
+    this.endpoints = this.endpoints.filter(endpoint => endpoint.name !== name);
+    this.endpoints.push({ name, protocol: "https", exposure: "Public" });
+    this.mappings = this.mappings.filter(mapping => mapping.id !== mappingId);
+    this.mappings.push({ id: mappingId, name, source: { resource: network, endpointName: name },
+      target: targetEndpoint, network, provider: this.reference(provider) });
+    this.withAttribute("network.endpoints", this.endpoints).withAttribute("network.endpointMappings", this.mappings);
+    for (const resource of [target, provider]) {
+      if (!this.mappingDependencies.has(resource.effectiveResourceId)) {
+        this.dependsOn(resource);
+        this.mappingDependencies.add(resource.effectiveResourceId);
+      }
+    }
+    return { target: targetEndpoint, network, mappingId };
   }
 }
 
@@ -977,7 +1048,7 @@ export class JavaScriptAppResourceBuilder extends ResourceBuilder {
     this.environmentVariables[name.trim()] = typeof value === "string"
       ? { value }
       : pruneUndefined(value);
-    return this.withAttribute("project.environmentVariables", this.environmentVariables);
+    return this.withAttribute("environmentVariables", this.environmentVariables);
   }
 
   public withReference(
@@ -1143,7 +1214,7 @@ export class JavaAppResourceBuilder extends ResourceBuilder {
     this.environmentVariables[name.trim()] = typeof value === "string"
       ? { value }
       : pruneUndefined(value);
-    return this.withAttribute("project.environmentVariables", this.environmentVariables);
+    return this.withAttribute("environmentVariables", this.environmentVariables);
   }
 
   public withReference(
@@ -1237,6 +1308,7 @@ function buildTemplateApplyArgs(
   pushOption(args, "--control-plane", options.controlPlaneUrl);
   pushOption(args, "--state-dir", options.stateDir);
   pushOption(args, "--host-project", options.hostProject);
+  pushOption(args, "--host-settings", options.hostSettingsPath);
   pushOption(args, "--data-dir", options.dataDir);
   pushOption(args, "--url", options.url);
   pushOption(args, "--timeout-seconds", options.timeoutSeconds?.toString());
@@ -1253,7 +1325,7 @@ function buildTemplateApplyArgs(
   return args;
 }
 
-function buildHostRunArgs(options: ApplyOptions, hostUrl: string): string[] {
+export function buildHostRunArgs(options: ApplyOptions, hostUrl: string): string[] {
   if (!options.hostProject || options.hostProject.trim().length === 0) {
     throw new Error("A host project is required for foreground run.");
   }
@@ -1265,6 +1337,7 @@ function buildHostRunArgs(options: ApplyOptions, hostUrl: string): string[] {
 
   args.push("--", "--urls", hostUrl);
   pushOption(args, "--CloudShell:DataDirectory", options.dataDir);
+  pushOption(args, "--CloudShell:HostSettingsPath", options.hostSettingsPath);
   return args;
 }
 

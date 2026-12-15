@@ -1,5 +1,7 @@
 <article class="@CssClass" @attributes="AdditionalAttributes">
-    @ChildContent
+    <PanelErrorBoundary>
+        @ChildContent
+    </PanelErrorBoundary>
 </article>
 
 @code {

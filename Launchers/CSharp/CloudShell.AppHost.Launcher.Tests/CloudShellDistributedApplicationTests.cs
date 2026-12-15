@@ -12,6 +12,77 @@ namespace CloudShell.AppHost.Launcher.Tests;
 public sealed class CloudShellDistributedApplicationTests
 {
     [Fact]
+    public void ForegroundHostReceivesEnvironmentConfigurationAsSeparateArguments()
+    {
+        var environment = new CloudShell.Configuration.CloudShellEnvironmentOptions { DisplayName = "Team local" };
+        environment.Theme.Light["topbar-background"] = "#164e63";
+        environment.Settings["team.documentation"] = "/docs/team guide";
+        var args = CloudShellHostLauncher.BuildHostRunArguments(new()
+        {
+            HostProjectPath = "/host/host.csproj", Environment = environment
+        }, new Uri("http://localhost:5000"));
+        var configuration = new ConfigurationBuilder().AddCommandLine(args.SkipWhile(value => value != "--").Skip(1).ToArray()).Build();
+        Assert.Equal("Team local", configuration["CloudShell:Environment:DisplayName"]);
+        Assert.Equal("#164e63", configuration["CloudShell:Environment:Theme:Light:topbar-background"]);
+        Assert.Equal("/docs/team guide", configuration["CloudShell:Environment:Settings:team.documentation"]);
+        Assert.Throws<InvalidOperationException>(() => CloudShellHostLauncher.BuildTemplateApplyArguments("resources.yaml", new() { Environment = environment }));
+    }
+
+    [Fact]
+    public void EnvironmentPresentationDoesNotLeakIntoResourceTemplates()
+    {
+        var builder = CloudShellDistributedApplication.CreateBuilder("example")
+            .ConfigureEnvironment(environment => environment.DisplayName = "Private team label");
+        var json = ResourceTemplateSerializer.SerializeTemplate(builder.BuildTemplate(), ResourceTemplateFormat.Json);
+        Assert.DoesNotContain("Private team label", json);
+        Assert.Throws<ArgumentException>(() => builder.ConfigureEnvironment(environment => environment.Theme.AccentColor = "invalid"));
+    }
+
+    [Fact]
+    public void ForegroundHostReceivesExplicitTunnelChoices()
+    {
+        var args = CloudShellHostLauncher.BuildHostRunArguments(new()
+        {
+            HostProjectPath = "/host/host.csproj",
+            CloudShellTunnel = new("reserved", "my-shell.euw", "restricted")
+        }, new Uri("http://localhost:5000"));
+        Assert.Contains("--DevTunnels:CloudShell:Enabled", args);
+        Assert.Contains("my-shell.euw", args);
+        Assert.Contains("restricted", args);
+        Assert.Throws<ArgumentException>(() => new CloudShellWebUiTunnelOptions("reserved").Validate());
+    }
+
+    [Fact]
+    public void BuildTemplate_MatchesDevelopmentTunnelParityFixture()
+    {
+        var app = CloudShellDistributedApplication.CreateBuilder("tunnel-parity");
+        app.DefineResources(resources =>
+        {
+            var provider = resources.AddDevTunnels("sharing").WithAnonymousAccess(false);
+            var network = resources.AddVirtualNetwork("remote-access");
+            var website = resources.AddJavaScriptApp("website", ".").WithResourceId("app:website");
+            var exposure = network.ExposeEndpoint("website-public", website, "http", provider);
+            resources.AddJavaScriptApp("consumer", ".").WithEndpointReference(exposure, "remote-website");
+        });
+        var json = ResourceTemplateSerializer.SerializeTemplate(app.BuildTemplate(), ResourceTemplateFormat.Json,
+            new ResourceTemplateSerializerOptions(app.Resources.CreateSchemaCatalog()));
+        var resources = JsonNode.Parse(json)!["resources"]!.AsArray();
+        var provider = resources.Single(resource => resource!["type"]!.GetValue<string>() == "cloudshell.networking.devTunnel")!;
+        var network = resources.Single(resource => resource!["type"]!.GetValue<string>() == "cloudshell.virtualNetwork")!;
+        var consumer = resources.Single(resource => resource!["name"]!.GetValue<string>() == "consumer")!;
+        var contract = new JsonObject
+        {
+            ["allowAnonymous"] = provider["devTunnel"]!["allowAnonymous"]!.DeepClone(),
+            ["network"] = network["network"]!.DeepClone(),
+            ["networkDependencies"] = network["dependsOn"]!.DeepClone(),
+            ["discovery"] = consumer["discovery"]!.DeepClone(),
+            ["consumerDependencies"] = consumer["dependsOn"]?.DeepClone() ?? new JsonArray()
+        };
+        var expected = CanonicalizeTemplateJson(ReadLauncherParityFixture("development-tunnel-parity.json"));
+        Assert.True(JsonNode.DeepEquals(expected, CanonicalizeNode(contract)), FormatJson(contract));
+    }
+
+    [Fact]
     public void BuildTemplate_UsesResourceGraphBuilder()
     {
         var app = CloudShellDistributedApplication.CreateBuilder(

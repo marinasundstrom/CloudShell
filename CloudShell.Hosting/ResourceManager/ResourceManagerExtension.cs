@@ -4,6 +4,7 @@ using CloudShell.Hosting.Components.Pages.Resources;
 using CloudShell.Hosting.Shell;
 using CoreShell;
 using CoreShell.Blazor;
+using CloudShell.Hosting.Components.Operations;
 
 namespace CloudShell.Hosting.ResourceManager;
 
@@ -34,6 +35,25 @@ public sealed class ResourceManagerExtension(bool includeSettings = true) : IClo
             ResourceManagerShellIds.Module,
             module =>
             {
+                var operationsPage = module.AddPage(OperationsWorkspaceIds.Page, "Operations", "/resources/{resourceId}/dashboard", isExtendable: true);
+                operationsPage.AddSections(OperationsWorkspaceIds.Panes, isExtendable: true);
+                var widgets = operationsPage.AddSections(OperationsWorkspaceIds.Widgets, isExtendable: true);
+                widgets.AddSection<StatusWidget>(CoreShellSectionId.Create(OperationsWorkspaceIds.Widgets, "status"), "Status", 10,
+                    new Dictionary<string, string> { [OperationsWorkspaceIds.Icon] = "status", [OperationsWorkspaceIds.DefaultWidget] = "true" });
+                widgets.AddSection<AttentionWidget>(CoreShellSectionId.Create(OperationsWorkspaceIds.Widgets, "attention"), "Needs attention", 20,
+                    new Dictionary<string, string> { [OperationsWorkspaceIds.Icon] = "attention", [OperationsWorkspaceIds.DefaultWidget] = "true", [OperationsWorkspaceIds.Scope] = "system" });
+                widgets.AddSection<EndpointsWidget>(CoreShellSectionId.Create(OperationsWorkspaceIds.Widgets, "endpoints"), "Endpoints", 20,
+                    new Dictionary<string, string> { [OperationsWorkspaceIds.Icon] = "endpoints", [OperationsWorkspaceIds.DefaultWidget] = "true", [OperationsWorkspaceIds.Scope] = "resource" });
+                widgets.AddSection<RelationshipsWidget>(CoreShellSectionId.Create(OperationsWorkspaceIds.Widgets, "relationships"), "Relationships", 30,
+                    new Dictionary<string, string> { [OperationsWorkspaceIds.Icon] = "relationships", [OperationsWorkspaceIds.DefaultWidget] = "true", ["operations.wide"] = "true" });
+                widgets.AddSection<ActivityWidget>(CoreShellSectionId.Create(OperationsWorkspaceIds.Widgets, "activity"), "Recent activity", 40,
+                    new Dictionary<string, string> { [OperationsWorkspaceIds.Icon] = "activity", [OperationsWorkspaceIds.DefaultWidget] = "true" });
+                widgets.AddSection<LogsWidget>(CoreShellSectionId.Create(OperationsWorkspaceIds.Widgets, "logs"), "Recent logs", 50,
+                    new Dictionary<string, string> { [OperationsWorkspaceIds.Icon] = "logs", [OperationsWorkspaceIds.DefaultWidget] = "true", [OperationsWorkspaceIds.Scope] = "resource", ["operations.signal"] = "logs" },
+                    CoreShellAuthorizationRequirements.FromAnyPermissions(CloudShell.Abstractions.Authorization.ObservabilityAuthorization.LogsReadPermissions));
+                widgets.AddSection<TracesWidget>(CoreShellSectionId.Create(OperationsWorkspaceIds.Widgets, "traces"), "Recent traces", 60,
+                    new Dictionary<string, string> { [OperationsWorkspaceIds.Icon] = "traces", [OperationsWorkspaceIds.DefaultWidget] = "true", [OperationsWorkspaceIds.Scope] = "resource", ["operations.signal"] = "traces" },
+                    CoreShellAuthorizationRequirements.FromAnyPermissions(CloudShell.Abstractions.Authorization.ObservabilityAuthorization.TracesReadPermissions));
                 module.AddPage(
                     ResourceManagerShellIds.ResourcesPage,
                     "Resources",
@@ -119,19 +139,21 @@ public sealed class ResourceManagerExtension(bool includeSettings = true) : IClo
                 "storage",
                 7,
                 resourceClass: ResourceClass.Storage)
-            .AddResourceTab<LocalStorageOverview>(
+            .AddResourceOperationsPane<LocalStorageOverview>(
                 "cloudshell.storage",
-                ResourcePredefinedViewIds.Overview,
-                "Overview",
+                new ResourceViewId(ResourceTabGroupIds.Storage, "storage-status"),
+                "Storage status",
                 10,
-                groupTitle: ResourceTabGroupTitles.General)
-            .AddResourceTab<StorageVolumes>(
+                groupTitle: ResourceTabGroupTitles.General,
+                icon: "storage")
+            .AddResourceOperationsPane<StorageVolumes>(
                 "cloudshell.storage",
                 ResourcePredefinedViewIds.Volumes,
                 "Volumes",
                 20,
-                groupTitle: ResourceTabGroupTitles.Storage)
-            .AddResourceTab<UpdateLocalStorageResource>(
+                groupTitle: ResourceTabGroupTitles.Storage,
+                icon: "storage")
+            .AddResourceConfigurationView<UpdateLocalStorageResource>(
                 "cloudshell.storage",
                 ResourcePredefinedViewIds.Configuration,
                 "Configuration",
@@ -145,13 +167,14 @@ public sealed class ResourceManagerExtension(bool includeSettings = true) : IClo
                 "storage",
                 8,
                 resourceClass: ResourceClass.Storage)
-            .AddResourceTab<VolumeOverview>(
+            .AddResourceOperationsPane<VolumeOverview>(
                 "cloudshell.volume",
-                ResourcePredefinedViewIds.Overview,
-                "Overview",
+                new ResourceViewId(ResourceTabGroupIds.Storage, "volume-status"),
+                "Volume status",
                 10,
-                groupTitle: ResourceTabGroupTitles.General)
-            .AddResourceTab<UpdateVolumeResource>(
+                groupTitle: ResourceTabGroupTitles.General,
+                icon: "storage")
+            .AddResourceConfigurationView<UpdateVolumeResource>(
                 "cloudshell.volume",
                 ResourcePredefinedViewIds.Configuration,
                 "Configuration",
@@ -172,12 +195,13 @@ public sealed class ResourceManagerExtension(bool includeSettings = true) : IClo
                 "network",
                 10,
                 resourceClass: ResourceClass.Network)
-            .AddResourceTab<DnsZoneOverview>(
+            .AddResourceOperationsPane<DnsZoneOverview>(
                 "cloudshell.dnsZone",
-                ResourcePredefinedViewIds.Overview,
-                "Overview",
+                new ResourceViewId(ResourceTabGroupIds.Networking, "name-mappings"),
+                "Name mappings",
                 10,
-                groupTitle: ResourceTabGroupTitles.General)
+                groupTitle: ResourceTabGroupTitles.General,
+                icon: "dns")
             .AddResourceType<RegisterNameMappingResource, UpdateNameMappingResource>(
                 "cloudshell.nameMapping",
                 "Name Mapping",
@@ -203,6 +227,11 @@ public sealed class ResourceManagerExtension(bool includeSettings = true) : IClo
                             ResourceManagerShellIds.SettingsOrchestrationSection,
                             "Orchestration",
                             40,
+                            ResourceManagementSettingsGroup)
+                        .AddSection<DefaultContainerHostSettingsSection>(
+                            ResourceManagerShellIds.SettingsContainerHostSection,
+                            "Default container host",
+                            50,
                             ResourceManagementSettingsGroup);
                 });
 

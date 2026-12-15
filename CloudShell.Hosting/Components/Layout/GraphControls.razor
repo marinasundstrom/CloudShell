@@ -1,0 +1,31 @@
+@inject IStringLocalizer<SharedResource> L
+
+<div class="resource-graph-controls" role="group" aria-label="@L["Graph controls"]">
+    <FluentButton Appearance="Appearance.Stealth"
+                  Class="@($"{SelectorPrefix}-zoom-in")"
+                  Title="@L["Zoom in"]" aria-label="@L["Zoom in"]"
+                  Disabled="Disabled" OnClick="ZoomIn">
+        <FluentIcon Value="@(new Icons.Regular.Size20.ZoomIn())" />
+    </FluentButton>
+    <FluentButton Appearance="Appearance.Stealth"
+                  Class="@($"{SelectorPrefix}-zoom-out")"
+                  Title="@L["Zoom out"]" aria-label="@L["Zoom out"]"
+                  Disabled="Disabled" OnClick="ZoomOut">
+        <FluentIcon Value="@(new Icons.Regular.Size20.ZoomOut())" />
+    </FluentButton>
+    <FluentButton Appearance="Appearance.Stealth"
+                  Class="@($"{SelectorPrefix}-reset")"
+                  Title="@L["Reset view"]" aria-label="@L["Reset view"]"
+                  Disabled="Disabled" OnClick="Reset">
+        <FluentIcon Value="@(new Icons.Regular.Size20.ArrowReset())" />
+    </FluentButton>
+</div>
+
+@code {
+    /// <summary>Optional hook for JavaScript-owned graph interactions.</summary>
+    [Parameter] public string SelectorPrefix { get; set; } = "graph";
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback<MouseEventArgs> ZoomIn { get; set; }
+    [Parameter] public EventCallback<MouseEventArgs> ZoomOut { get; set; }
+    [Parameter] public EventCallback<MouseEventArgs> Reset { get; set; }
+}

@@ -4,6 +4,8 @@ namespace CloudShell.Abstractions.ResourceManager;
 
 public static class ResourceActionIds
 {
+    public const string Rebuild = "rebuild";
+    public const string RebuildAndRestart = "rebuild-and-restart";
     public const string Start = "start";
     public const string Stop = "stop";
     public const string Pause = "pause";
@@ -22,6 +24,16 @@ public sealed record ResourceAction(
         Presentation ?? ResourceActionPresentation.ForKind(Kind);
 
     public bool RequiresConfirmation => EffectivePresentation.RequiresConfirmation;
+
+    public static ResourceAction Rebuild { get; } = new(ResourceActionIds.Rebuild, "Rebuild",
+        Description: "Build the configured application source without restarting its process.",
+        RequiredPermission: CommonResourceOperationPermissions.LifecycleAction);
+
+    public static ResourceAction RebuildAndRestart { get; } = new(ResourceActionIds.RebuildAndRestart, "Rebuild and restart",
+        Kind: ResourceActionKind.Restart,
+        Description: "Stop the application, build its source, and start it only if the build succeeds.",
+        Presentation: ResourceActionPresentation.ForKind(ResourceActionKind.Restart),
+        RequiredPermission: CommonResourceOperationPermissions.LifecycleAction);
 
     public static ResourceAction Start { get; } = new(
         ResourceActionIds.Start,

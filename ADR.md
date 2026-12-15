@@ -9,6 +9,338 @@ Decision IDs are stable enough to reference from changelog entries and related
 docs. When an implementation change follows a decision, the changelog should
 link to the decision so the dependency is visible.
 
+## 2026-12-15
+
+### ADR-20261215-001: Publish previews directly to NuGet.org
+
+NuGet.org accepts both stable and explicit preview releases. This supersedes
+the feed split in ADR-20260822-001. MyGet capacity no longer gates a release.
+Keep the same-version image requirement and verify clean pulls before package
+publication. A retry can reuse the three published images when service code
+and version are unchanged. Verify the installed CLI against the public image
+after NuGet indexing completes.
+
+## 2026-12-10
+
+### ADR-20261210-002: Preserve endpoint ownership when controlling tunnel mappings
+
+Applications own local endpoint contracts; tunnel networks own public exposures
+and mappings. Project public URLs on both resources with explicit ownership links.
+One tunnel may own several temporary forwarding sessions. Provider-owned start/stop
+operations control all its sessions without deleting definitions or stopping target
+applications. Session liveness is not application health. Reserved multi-port
+hosting remains an explicit adapter limitation. See
+[Development tunnels](docs/resources/development-tunnels.md#endpoint-ownership-and-multiple-mappings).
+
+### ADR-20261210-001: Model development tunnels as provider-backed virtual networks
+
+A development tunnel is a network resource. Provider identity selects the vendor
+implementation; it is not a second user-visible resource required by creation.
+The network owns its public endpoint and standard endpoint mapping, with itself
+as the explicit mapping provider. Microsoft Dev Tunnels is the first runtime.
+Use shared virtual-network capabilities, reconciliation, endpoint observations,
+and API/client projections. Retain the existing type ID and two-resource template
+shape for compatibility. Additional providers own their runtime and creation
+options. See [Development tunnels](docs/resources/development-tunnels.md#provider-extensibility-and-compatibility).
+
+## 2026-12-03
+
+### ADR-20261203-007: Keep resource-action services alive for the operation
+
+The registered in-process Control Plane executes resource actions in a dedicated
+dependency-injection scope, resolved before the first asynchronous suspension
+while the caller's authentication context is available. That scope remains alive
+through dependency startup and action completion, independently of a WebUI circuit
+or HTTP request scope. The caller and operation scope must both authorize the
+action before dispatch. Explicit cancellation tokens remain effective. Page
+disposal alone does not dispose an operation's services. Resource-change events
+are forwarded to the originating manager's current subscribers.
+
+The hosting and startup-recovery contracts still govern host termination and
+recovery. The scope lasts only until the action finishes.
+
+### ADR-20261203-006: Author development environment customization through host configuration
+
+Checked-in launchers may configure an environment display name, typed theme
+settings, trusted stylesheet/logo assets, and namespaced non-secret extension
+settings. The `CloudShell:Environment` configuration belongs to the UI host, not
+resource templates or personal preferences. Theme/branding is administrator-owned;
+users select only the Light, Dark, or System color scheme within that theme.
+The first implementation supports
+single-environment hosts without inventing tenant selection or identity.
+C# foreground launchers pass this configuration to the host they start; remote
+apply does not mutate branding. Future tenant inheritance must bind resolved
+presentation to the selected destination. See [Environment customization](docs/environment-customization.md).
+
+### ADR-20261203-005: Keep application development shortcuts contextual and provider-owned
+
+Application endpoint views offer tunnel configuration only for endpoints without
+visible configured tunnel mappings, carrying the target into template creation and
+optional activation. This is a UI authoring shortcut, not a lifecycle operation.
+Rebuild and rebuild-and-restart are domain operations backed by provider execution,
+with lifecycle permissions and shared process serialization. Rebuild does not
+restart; rebuild-and-restart stops, builds, and starts only on success. Providers
+without source-build support must report these operations unavailable. Current
+contracts and guide follow-ups live in the application development-loop specification.
+
+### ADR-20261203-004: Make remote shell exposure explicit and access independent of URL lifetime
+
+Development exposure configuration has independent URL lifetime, activation, and
+access choices. Launcher host builders and UI must expose the same choices:
+temporary or reserved/persistent URL, on-demand or startup activation, and
+restricted/authenticated or explicitly public/anonymous access. Internet reachability
+(`ResourceExposureScope.Public`) does not imply anonymous authorization. Restricted
+access is the default; attached reservations must report their effective access
+policy rather than assuming a new configuration overrides provider policy.
+
+The CloudShell WebUI is an opt-in tunnel target for local remote management using
+the same exposure/provider contracts. Resolve its bound endpoint after readiness,
+retain application authentication and permissions, and stop its session with the
+execution host. Split hosting must not implicitly expose the Control Plane alongside
+the WebUI. Host authentication, callback handling, and Blazor connectivity must be
+verified for each host/identity-provider setup before relying on remote management.
+The local combined-host target and startup configuration are implemented; live
+external-browser verification remains tracked in the development tunnels proposal.
+
+### ADR-20261203-003: Separate public URL intent from exposure activation
+
+Launcher builders and Resource Manager UI must offer the same explicit choice:
+a temporary provider-assigned URL or a reserved/persistent URL identified by the
+provider's reservation or requested name. A reservation is not necessarily a
+literal URL; providers resolve the actual public address. URL choice is independent
+of when an exposure activates: on demand or when CloudShell launches. A saved
+configuration can request a fresh temporary URL at each activation.
+
+Stopping an exposure preserves a reservation. Distinguish CloudShell-owned
+reservations from attached provider identities before implementing creation or
+deletion. Providers advertise supported modes; unsupported reserved URL intent
+must fail validation rather than silently fall back to a temporary URL. URL/access
+choices are implemented in launcher helpers and UI creation; reserved mode currently
+attaches to an externally managed reservation. Owned reservation creation and general
+startup activation remain in the development tunnels proposal.
+
+### ADR-20261203-002: Model development tunnels as shared endpoint exposure
+
+Development tunnels use network-owned endpoint mappings and a replaceable provider
+resource. Microsoft Dev Tunnels is the first planned implementation. The Control
+Plane coordinates provider-owned runtime execution and projects observed public
+addresses; launchers declare the same resource graph and never own tunnel sessions
+independently of their selected host.
+
+Launcher host builders must support provider and exposure configuration across
+languages. Tunnel-backed mappings can participate in resource service discovery
+through explicit endpoint/topology selection. Existing local references keep their
+local resolution behavior. Discovery locates addresses and does not grant tunnel
+or application access; public reachability and anonymous access remain separate.
+Runtime URL changes must invalidate observations, with explicit restart/reconcile
+requirements for consumers using startup environment configuration.
+
+The first runtime slice uses temporary CLI sessions and observes process liveness.
+Authoritative relay health, dedicated management UI, provider lifecycle actions,
+and non-C# convenience builders remain deferred and explicitly tracked in the
+roadmap. Generic definitions retain the shared cross-language contract.
+
+See the
+[development tunnels proposal](docs/proposals/networking/development-tunnels.md)
+for delivery, runtime lifecycle, provider parity, and remaining contract decisions.
+
+### ADR-20261203-001: Give each tenant environment its own Control Plane
+
+A tenant may own several named environments; each environment has its own Control
+Plane and independent data/runtime ownership. The simplest installation has one
+tenant and one environment. The UI environment selector chooses a destination
+Control Plane, not a partition inside a shared Control Plane. Stable user identity
+and explicit tenant membership remain separate from mutable email addresses;
+each destination enforces access. Multi-environment switching is not implemented
+yet. See the [tenant environments proposal](docs/proposals/core/tenant-environments.md)
+for connection isolation, navigation protection, and migration work.
+
+Connections are owned, destination-bound client bundles. They never mutate the
+default Control Plane options or another caller's connection. Host-owned scoped
+access resolution precedes creation; the destination still authorizes operations.
+The shared HTTP transport has no cookie state and does not follow redirects.
+All domain-manager projections and environment settings travel through the same
+bundle. UI selection and tenant access policy remain separate implementation work.
+
+## 2026-12-02
+
+### ADR-20261202-010: Separate user tags from system-owned discovery labels
+
+User tags are resource-specific organizational metadata. System labels project
+authoritative ownership and placement and have no generic write operation.
+Registration owns persistent tag overrides; declarations own transient tags.
+Templates, builders, APIs and UI carry the same tag map. Instance/environment
+labels provide portable container discovery without inventing Compose projects
+or pods. Existing container names remain stable until safe legacy discovery is
+available. See [Resource metadata](docs/resource-metadata.md).
+
+### ADR-20261202-009: Recover persisted lifecycle intent only through safe runtimes
+
+Startup recovery is opt-in. Accepted lifecycle intent is persisted independently
+of observed runtime state. Explicit Stop wins over automatic dependency startup.
+Providers must opt into ownership-safe replay; unsupported runtimes are reported
+rather than launched. Startup is bounded and reuses the ordinary lifecycle path.
+See [Automatic startup recovery](docs/resources/process-supervision.md#automatic-startup-recovery).
+
+### ADR-20261202-008: Fence durable process adoption with local ownership journals
+
+Built-in process runtimes may opt into one private, persistent local ownership
+directory. Per-resource exclusive locks fence competing controllers; flushed,
+atomically replaced journals record launch phase and PID/start-time identities
+before recovery can adopt survivors. Ambiguous launches and unverifiable identities
+block replacement rather than guessing that no workload exists. Retry budgets
+survive adoption. Replica units rebuild only their in-host proxy after verifying
+survivors and readiness. Commands and secrets are never persisted in the journal.
+This is operation-driven same-machine reconciliation, not boot inventory replay,
+distributed leasing, OS containment, attachment recovery or detached shutdown.
+
+See [Durable reconciliation](docs/resources/process-supervision.md#durable-same-machine-reconciliation).
+
+### ADR-20261202-007: Supervise local-process replicas and proxy as one unit
+
+The local-container process adapter owns a replica set plus ingress proxy per
+application. Lifecycle operations serialize per application; unexpected exit of
+any member triggers bounded, opt-in recovery of the whole unit. Proxy binding and
+replica readiness gate Running. Startup request cancellation is separate from
+proxy lifetime. Cleanup must finish before replacement, and failed cleanup retains
+ownership. This is in-memory supervision, not rolling availability or durable host
+reconciliation. The shared process supervision options remain host policy.
+
+See [Process supervision](docs/resources/process-supervision.md#local-container-replica-and-proxy-runtime).
+
+### ADR-20261202-006: Share supervision across owned process adapters
+
+Language and process-backed platform service adapters share serialized lifecycle
+ownership, opt-in bounded exit recovery and host shutdown cleanup. Provider
+command construction, output and readiness remain provider-owned. Recovery policy
+is host configuration and does not create another resource lifecycle API. Generic
+executable policy retains its existing public options. Replica/proxy runtimes and
+container-host supervision remain separate adapters requiring explicit parity.
+
+See [Process supervision](docs/resources/process-supervision.md).
+
+### ADR-20261202-005: Bound executable recovery and keep runtime ownership explicit
+
+Generic executable lifecycle operations serialize per resource and retain ownership
+until observed exit. Automatic crash recovery is opt-in host policy with a finite
+retry budget; Stop cancels recovery. Host shutdown stops owned workloads before
+service disposal. Runtime handles, exit observations and retry counts are not
+persisted desired state. This adapter does not claim detached rediscovery or OS
+process containment. See [executable applications](docs/resources/executable-applications.md).
+
+### ADR-20261202-004: Make process filesystem attachments explicit and writable-only
+
+Trusted local executable workloads may opt into filesystem-link volume
+attachments. Targets remain inside an explicit working directory and never
+replace existing content. Leases own only created links, not backing data.
+Read-only intent must be enforced by an adapter and is rejected by this one;
+filesystem links are not an isolation boundary. Production hosts choose OS
+identities, permissions and supervision explicitly. See the
+[process attachment contract](docs/resources/storage-and-volumes.md#local-process-attachments).
+
+### ADR-20261202-003: Bind infrastructure runtime operations to host-owned configuration
+
+Identity setup declarations select a host-attached identity provider; they do not
+create backend credentials or redirect setup to arbitrary providers. The shared
+runtime adapter uses a scoped provider-neutral coordinator and preserves the
+identity-provisioning permission at the resource action boundary. Provider-native
+setup remains extensible and must be safe to retry.
+
+Local filesystem volume attachments execute where the storage exists. Container
+runtimes preserve read-only intent and reject remote host-local attachment instead
+of assuming that identical paths imply shared storage. Mount permissions apply to
+the volume as well as workload action permissions. Production remote storage and
+local-process mounting require explicit adapters; registration never implies
+those capabilities. See [identity runtime](docs/authentication-and-authorization.md#graph-identity-setup-runtime)
+and [volume attachment](docs/resources/storage-and-volumes.md#local-container-application-attachments).
+
+### ADR-20261202-002: Keep implicit container host settings in the Control Plane
+
+Default host settings are shared Control Plane configuration, not personal shell
+preferences. A domain manager exposes persisted overrides and effective values,
+with host configuration taking precedence. Runtime adapters consume the same
+settings while explicit host resources remain independent. The settings UI uses
+the manager locally or through its remote API adapter. Permissions, validation,
+and active-dependent checks apply at the manager boundary. See
+[Container Hosts](docs/resources/container-hosts.md#default-host-settings).
+
+
+### ADR-20261202-001: Infer remote Docker port publication defaults
+
+Non-loopback SSH/TCP/HTTP(S) Docker endpoints default published ports to all
+IPv4 interfaces (`0.0.0.0`), or all IPv6 interfaces (`::`) for IPv6 literals.
+Local sockets, loopback endpoints, and unknown transports retain local bindings.
+Explicit port bind addresses always win, independently of service hostname
+overrides. This supersedes the loopback-only publication default in
+ADR-20261129-001. The shared provider connectivity resolver applies the rule to
+configured hosts and Docker CLI endpoint discovery; firewall and routing remain
+administrator-owned. Existing containers require recreation to change bindings.
+See [Container Hosts](docs/resources/container-hosts.md#docker-service-connectivity).
+
+## 2026-11-29
+
+### ADR-20261129-001: Separate Docker service addresses from port bindings
+
+The selected host controls Docker command transport. Its service hostname and
+publish address are independent settings so that direct connections and tunnels
+can use the same resource templates. Network endpoints may supply a hostname
+default. Publication stays on loopback until an administrator or host author
+chooses another interface. See [Container Hosts](docs/resources/container-hosts.md#docker-service-connectivity).
+
+## 2026-11-26
+
+### ADR-20261126-004: Provider-composed registration wizards and transient drafts
+
+The Add Resource gallery groups existing type contributions by resource class.
+Provider registration components compose the shared Fluent wizard with their own
+steps and typed, explicitly non-secret draft models. Drafts are cached only in
+browser-document memory, with no new domain entity, API, or server persistence.
+The Control Plane retains creation validation and authorization. See
+[Extension authoring](docs/extensions.md#resource-registration-gallery-and-wizards).
+
+### ADR-20261126-003: Locally hosted structured JSON editor
+
+The shared UI component library wraps Monaco through BlazorMonaco for editable
+and read-only JSON. Assets are served by the host and loaded on demand, with
+no CDN dependency or remote schema fetching. Theme synchronization and editor
+lifetime belong to the UI component; provider validation and authorization stay
+at the operation boundary. Plain text is the fallback when assets fail to load.
+See [System design guidelines](docs/system-design-guidelines.md#structured-json-editors).
+
+### ADR-20261126-002: Shared panel surface language
+
+CloudShell panels use rounded backgrounds without decorative heading dividers.
+Light mode relies on soft shadows and faint borders to distinguish white panels
+on the default content background, shared by dashboards and other panes. Dark mode retains
+contrasting surface colors and visually borderless panels. This is shared across
+the shell and extension UI, rather than a dashboard-only treatment. Common
+panels and composed dashboard widgets use the same theme-derived surface,
+radius, and shadow tokens. Functional outlines and accessibility indicators
+remain distinct. See [System design guidelines](docs/system-design-guidelines.md).
+
+
+### ADR-20261126-001: Resource operations workspace with composed dashboards
+
+Resources is the default developer/operator surface. It starts with a full
+inventory; selecting a resource narrows that list beside its dashboard and
+standard or custom operational panes. Ordinary shell navigation and standalone
+Observability remain independent. Resource configuration forms retain their
+editing workflows while operational content moves into workspace panes.
+The inventory represents provider parent/child relationships as nested resources,
+while Control Plane Resource Groups are an optional sectioning mode. Neither
+presentation changes ownership, dependencies, or authorization.
+
+Dashboards compose ordinary CoreShell sections and receive a Resource Manager
+UI scope context. There is one system dashboard and one dashboard per resource.
+Type/host defaults are overridden by per-resource organization layouts, then
+personal layouts. These are presentation preferences, not resource definitions
+or provider configuration. Organization writes require `shell.configure`; the
+initial shared store is UI-host-local and replaceable for multi-instance hosts.
+
+See [Operations workspace](docs/operations-workspace.md) for contracts,
+routes, storage, provider parity, and current limits. Detailed provider tools
+remain panes; overview widgets summarize their important information.
+
 ## 2026-08-22
 
 ### ADR-20260822-002: Separate Control Plane distribution, instance, endpoint, and execution ownership
@@ -1359,3 +1691,43 @@ Related changes: [Changelog](CHANGELOG.md).
 Build-server container app deployments should push an immutable image tag to a registry, then call the authenticated Container Apps revision API with that tag. The Control Plane authorizes the caller, updates the image, creates the revision, and records resource events for traceability.
 
 Related changes: [Changelog](CHANGELOG.md).
+
+### ADR-20261126-010: Explicit provider UI surfaces share existing contributions
+
+Configuration views and operational inspection panes use explicit builder methods
+while retaining ResourceTabContribution, stable view IDs and existing routing.
+Dashboard widgets use the existing CoreShell outlet instead of a parallel provider
+widget registry. Inventory widgets describe registered lifecycle state; live
+performance data requires an operational provider contract.
+
+### ADR-20261126-011: Provider operations panes own their presentation
+
+Explicit operations-pane contributions own their heading and panel layout by
+default. They may request shell framing with `ownsLayout: false`. Configuration
+views retain the grouped tab layout and shell framing. This separates pane
+composition from resource configuration without hardcoding provider component
+types into the shell renderer.
+
+
+### ADR-20261203-001: Readable container names with ownership-aware adoption
+
+Container names are runtime discovery aids, not CloudShell resource identities.
+Implicit local container apps put environment and resource name before a stable
+identity suffix and replica/ingress role. Preserve explicit names and adopt existing
+owned names before mutations; fail closed when discovery cannot establish a single
+owned name family. Never recreate workloads merely to update names or labels.
+Native Compose projects, pods, and networks are not synthesized to mirror tenants,
+environments, or resource groups. Use descriptive labels across hosts and native
+grouping only where the provider's actual lifecycle supports it. See
+[container names and adoption](docs/resources/container-apps.md#container-names-and-adoption).
+
+
+### ADR-20261203-002: Share the default backing-container convention across providers
+
+`ResourceContainerNames` supplies a built-in runtime naming convention to providers.
+It is not a configurable naming-strategy framework. Providers supply owner identity,
+resource name, environment/instance scope, role, and any host length constraint.
+Names remain runtime details; use ownership-aware discovery when migrating defaults.
+Configuration Store, Secrets Vault, and Device Registry use typed host discovery
+before creation/removal so a failed host lookup cannot create duplicate workloads.
+See [backing-container naming](docs/naming-conventions.md#backing-containers).

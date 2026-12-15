@@ -89,7 +89,9 @@ audit trails cannot reliably explain who or what changed a resource.
 - Do not implement a complete IAM system in the first version.
 - Do not make CloudShell a general-purpose identity provider, authorization
   server, IdentityServer replacement, or Microsoft Entra ID replacement.
-- Do not define organization, tenant, billing, or enterprise policy models.
+- Tenant membership and environment selection are tracked separately in
+  [Tenant environments](tenant-environments.md). Billing and enterprise policy
+  models remain outside this proposal.
 - Do not replace ASP.NET Core authentication for user sign-in or API boundary
   authentication.
 - Do not define application secret storage, vault resources, or secret

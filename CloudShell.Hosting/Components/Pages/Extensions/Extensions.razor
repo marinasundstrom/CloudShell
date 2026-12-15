@@ -1,5 +1,6 @@
 @page "/extensions"
 @rendermode InteractiveServer
+@inject NavigationManager Navigation
 @inject ShellCatalog ShellCatalog
 @inject ICloudShellExtensionActivationStore ActivationStore
 @inject ICloudShellAuthorizationService Authorization
@@ -19,13 +20,14 @@ else
                  Title="@L["Extensions"].Value"
                  Description="@L["Extensions registered through the service container. Host configuration or this UI can activate their contributions."].Value">
         <Actions>
-            <FluentButton Appearance="Appearance.Neutral" IconStart="@(new Icons.Regular.Size20.ArrowSyncCircle())">
+            <FluentButton Appearance="Appearance.Neutral" IconStart="@(new Icons.Regular.Size20.ArrowSyncCircle())"
+                          OnClick="() => Navigation.Refresh(forceReload: true)">
                 @L["Reload"]
             </FluentButton>
         </Actions>
     </PageHeading>
 
-    <section class="dashboard-grid">
+    <section class="dashboard-grid extensions-layout">
         <article class="panel panel-wide">
             <ShellPanelHeader Title="@L["Shell extensions"].Value"
                               Description="@L["{0} supported extensions", ShellCatalog.SupportedExtensions.Count].Value" />

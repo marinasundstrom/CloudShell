@@ -68,6 +68,8 @@ public static class EventBrokerResourceTypeServiceCollectionExtensions
             ServiceDescriptor.Scoped<IProviderExecutionHandler, EventBrokerRestartExecutionHandler>());
         services.TryAddSingleton<EventBrokerRuntimeOptions>();
         services.TryAddSingleton<EventBrokerProcessRuntimeController>();
+        services.AddOptions<ProcessRuntimeSupervisionOptions>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<Microsoft.Extensions.Hosting.IHostedService, ProcessRuntimeHostLifetime<EventBrokerProcessRuntimeController>>());
         services.TryAddSingleton<IEventBrokerRuntimeController>(
             serviceProvider => serviceProvider.GetRequiredService<EventBrokerProcessRuntimeController>());
         services.TryAddSingleton<IEventBrokerRuntimeMonitor>(

@@ -93,7 +93,6 @@ else
 
     private void SelectMenuItem(string route, string menuItemId)
     {
-        SelectedMenuItemId = menuItemId;
         Navigation.NavigateTo(
             $"{route}#{Uri.EscapeDataString(menuItemId)}",
             replace: true);

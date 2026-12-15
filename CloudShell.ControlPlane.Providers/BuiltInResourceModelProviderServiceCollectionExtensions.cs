@@ -37,6 +37,7 @@ public static class BuiltInResourceModelProviderServiceCollectionExtensions
 
         services
             .AddProviderExecutionDispatcher()
+            .AddHostIdentityProvisioningRuntime()
             .AddResourceModelGraphEndpointMappingReconciler()
             .AddResourceModelGraphDnsZoneNameMappingReconciler();
 

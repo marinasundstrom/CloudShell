@@ -1,0 +1,60 @@
+.queue-depth ::deep .queue-link,
+.queue-depth ::deep .queue-link::part(control) {
+    display: block;
+    height: auto;
+    width: 100%;
+    box-sizing: border-box;
+    white-space: normal;
+    text-align: start;
+    text-decoration: none;
+}
+
+.queue-depth ::deep .queue-link::part(control) {
+    padding-block: .35rem;
+    line-height: 1.4;
+}
+
+.queue-depth ::deep .queue-link:hover .queue-heading span { text-decoration: underline; }
+
+.queue-heading {
+    display: flex;
+    justify-content: space-between;
+    gap: .65rem;
+    align-items: baseline;
+    margin-bottom: .2rem;
+    font-size: .82rem;
+}
+.queue-heading span { min-width: 0; overflow-wrap: anywhere; }
+.queue-heading strong { flex-shrink: 0; max-width: 46%; overflow-wrap: anywhere; color: var(--cloudshell-text); font-variant-numeric: tabular-nums; }
+
+@media (pointer: coarse) {
+    .queue-depth ::deep .queue-link::part(control) { min-height: 44px; }
+}
+
+.ready {
+    fill: var(--cloudshell-accent);
+}
+
+.unacked {
+    fill: var(--cloudshell-chart-acknowledged);
+}
+
+.track {
+    fill: var(--neutral-fill-secondary-rest);
+}
+
+svg { width: 100%; display: block; height: 6px; }
+.depth-legend, .queue-details {
+    display: flex;
+    flex-wrap: wrap;
+    margin-top: .35rem;
+    gap: .25rem .8rem;
+    color: var(--cloudshell-text-muted);
+    font-size: .78rem;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+.depth-legend span { display: inline-flex; align-items: center; gap: .35rem; }
+.area-key { display: inline-block; width: .65rem; height: .65rem; border-radius: 2px; }
+.ready-key { background: var(--cloudshell-accent); }
+.unacked-key { background: var(--cloudshell-chart-acknowledged); }

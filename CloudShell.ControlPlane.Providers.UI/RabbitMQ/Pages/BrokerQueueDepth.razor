@@ -1,0 +1,56 @@
+@using System.Globalization
+
+@{
+    var rows = Queues.OrderByDescending(q => q.Messages).ThenBy(q => q.Name, StringComparer.Ordinal).Take(Limit).ToArray();
+    var maximum = rows.Select(q => Math.Max(q.Messages ?? 0, (double)(q.MessagesReady ?? 0) + (q.MessagesUnacknowledged ?? 0))).DefaultIfEmpty().Max();
+}
+<div class="queue-depth">
+    @foreach (var queue in rows)
+    {
+        <FluentAnchor @key="queue.Name" Appearance="Appearance.Hypertext" Class="queue-link"
+                      Href="@BrokerQueues.DetailsHref(ResourceId, queue.Name)">
+            <span class="queue-heading">
+                <span>@(string.IsNullOrWhiteSpace(queue.Name) ? "(default)" : queue.Name)</span>
+                <strong>@Format(queue.Messages)@(Detailed ? " total" : "")</strong>
+            </span>
+            @if (queue.MessagesReady is { } ready && queue.MessagesUnacknowledged is { } unacked)
+            {
+                var readyWidth = Width(ready, maximum);
+                <svg viewBox="0 0 400 8" preserveAspectRatio="none" role="img" aria-label="@($"{Format(ready)} ready, {Format(unacked)} unacknowledged")">
+                    <rect width="400" height="8" class="track" />
+                    <rect width="@readyWidth" height="8" class="ready" />
+                    <rect x="@readyWidth" width="@Width(unacked, maximum)" height="8" class="unacked" />
+                </svg>
+            }
+            @if (Detailed || queue.MessagesReady is null || queue.MessagesUnacknowledged is null)
+            {
+                <span class="queue-details">
+                    <span>Ready @Format(queue.MessagesReady)</span>
+                    <span>Unacknowledged @Format(queue.MessagesUnacknowledged)</span>
+                    @if (Detailed)
+                    {
+                        <span>Consumers @Format(queue.Consumers)</span>
+                    }
+                </span>
+            }
+        </FluentAnchor>
+    }
+    @if (rows.Any(q => q.MessagesReady.HasValue && q.MessagesUnacknowledged.HasValue))
+    {
+        <div class="depth-legend" aria-label="Queue depth legend">
+            <span><i class="area-key ready-key" aria-hidden="true"></i>Ready</span>
+            <span><i class="area-key unacked-key" aria-hidden="true"></i>Unacknowledged</span>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string ResourceId { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<RabbitMQQueueDashboardInfo> Queues { get; set; } = [];
+    [Parameter, EditorRequired] public int Limit { get; set; }
+    [Parameter] public bool Detailed { get; set; }
+
+    private static string Format(long? value) => value?.ToString("N0", CultureInfo.CurrentCulture) ?? "Not reported";
+    private static string Width(long value, double maximum) =>
+        (400d * Math.Max(0, value) / Math.Max(1, maximum)).ToString("0.##", CultureInfo.InvariantCulture);
+}

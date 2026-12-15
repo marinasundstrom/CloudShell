@@ -1,38 +1,32 @@
 import ravenLanguage from './raven-language.js';
 
-const initializeCarousel = () => {
-  const carousel = document.querySelector('[data-carousel]');
-  if (!carousel) return;
-
-  const slides = [...carousel.querySelectorAll('[data-carousel-slide]')];
-  const dots = [...carousel.querySelectorAll('[data-carousel-dot]')];
-  const count = carousel.querySelector('[data-carousel-count]');
-  const title = carousel.querySelector('[data-carousel-title]');
-  const copy = carousel.querySelector('[data-carousel-copy]');
-  let current = 0;
-
-  const show = (index) => {
-    current = (index + slides.length) % slides.length;
-    slides.forEach((slide, slideIndex) => slide.classList.toggle('is-active', slideIndex === current));
-    dots.forEach((dot, dotIndex) => {
-      const active = dotIndex === current;
-      dot.classList.toggle('is-active', active);
-      dot.setAttribute('aria-selected', active ? 'true' : 'false');
-      dot.tabIndex = active ? 0 : -1;
-    });
-    count.textContent = `${String(current + 1).padStart(2, '0')} / ${String(slides.length).padStart(2, '0')}`;
-    title.textContent = slides[current].dataset.title;
-    copy.textContent = slides[current].dataset.copy;
+const initializeTour = () => {
+  const tabs = [...document.querySelectorAll('.cs-views [role="tab"]')];
+  const select = (selected) => {
+    for (const tab of tabs) {
+      const active = tab === selected;
+      tab.setAttribute('aria-selected', String(active));
+      tab.tabIndex = active ? 0 : -1;
+      document.getElementById(tab.getAttribute('aria-controls')).hidden = !active;
+    }
   };
 
-  carousel.querySelector('[data-carousel-prev]').addEventListener('click', () => show(current - 1));
-  carousel.querySelector('[data-carousel-next]').addEventListener('click', () => show(current + 1));
-  dots.forEach((dot, index) => dot.addEventListener('click', () => show(index)));
-  carousel.addEventListener('keydown', (event) => {
-    if (event.key === 'ArrowLeft') show(current - 1);
-    if (event.key === 'ArrowRight') show(current + 1);
+  tabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => select(tab));
+    tab.addEventListener('keydown', (event) => {
+      const next = {
+        ArrowLeft: (index + tabs.length - 1) % tabs.length,
+        ArrowRight: (index + 1) % tabs.length,
+        Home: 0,
+        End: tabs.length - 1
+      }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      select(tabs[next]);
+      tabs[next].focus();
+    });
   });
-  show(0);
+  select(tabs[0]);
 };
 
 const initializePrimaryNavigationLinks = () => {
@@ -91,6 +85,6 @@ export default {
   ],
   start: () => {
     initializePrimaryNavigationLinks();
-    initializeCarousel();
+    initializeTour();
   }
 };

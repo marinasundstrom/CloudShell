@@ -16,6 +16,17 @@ public sealed class LocalSqlServerDockerRuntimeOptions
 
     public IDictionary<string, LocalSqlServerDockerDefinition> Servers => servers;
 
+    /// <summary>Registers a server using CloudShell's default container naming convention.</summary>
+    public LocalSqlServerDockerRuntimeOptions AddServer(
+        string resourceId, Action<LocalSqlServerDockerDefinition>? configure = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(resourceId);
+        var definition = new LocalSqlServerDockerDefinition();
+        configure?.Invoke(definition);
+        servers[resourceId] = definition;
+        return this;
+    }
+
     public LocalSqlServerDockerRuntimeOptions AddServer(
         string resourceId,
         string containerName,
@@ -36,6 +47,8 @@ public sealed class LocalSqlServerDockerRuntimeOptions
 
 public sealed class LocalSqlServerDockerDefinition
 {
+    internal LocalSqlServerDockerDefinition Copy() => (LocalSqlServerDockerDefinition)MemberwiseClone();
+
     public string ContainerName { get; set; } = string.Empty;
 
     public string? PasswordConfigurationKey { get; set; }
@@ -57,7 +70,10 @@ public sealed class LocalSqlServerDockerRuntimeHandler(
     IHostEnvironment hostEnvironment,
     IConfiguration configuration,
     ILocalSqlServerReadinessProbe readinessProbe,
-    IOptions<LocalSqlServerDockerRuntimeOptions> options) : ISqlServerRuntimeHandler
+    IOptions<LocalSqlServerDockerRuntimeOptions> options,
+    IContainerHostCommandPlatform? commandPlatform = null,
+    DirectoryLocalVolumeProvisioner? localVolumes = null,
+    ResourceEnvironmentScope? environmentScope = null) : ISqlServerRuntimeHandler
 {
     private const string RuntimeLifecycleFailedDiagnosticCode =
         "application.sqlServer.localDockerRuntimeLifecycleFailed";
@@ -67,11 +83,18 @@ public sealed class LocalSqlServerDockerRuntimeHandler(
     private readonly Dictionary<string, SqlServerRuntimeStatus> statusByResourceId =
         new(StringComparer.OrdinalIgnoreCase);
 
-    public SqlServerRuntimeStatus GetStatus(Resource resource) =>
-        TryGetDefinition(resource, out _) &&
-        statusByResourceId.TryGetValue(resource.EffectiveResourceId, out var status)
-            ? status
-            : SqlServerRuntimeStatus.Unknown;
+    public SqlServerRuntimeStatus GetStatus(Resource resource)
+    {
+        if (!TryGetDefinition(resource, out _))
+        {
+            return SqlServerRuntimeStatus.Unknown;
+        }
+
+        lock (statusByResourceId)
+        {
+            return statusByResourceId.GetValueOrDefault(resource.EffectiveResourceId);
+        }
+    }
 
     public async ValueTask<IReadOnlyList<ResourceDefinitionDiagnostic>> ExecuteLifecycleAsync(
         Resource resource,
@@ -83,22 +106,45 @@ public sealed class LocalSqlServerDockerRuntimeHandler(
             return [];
         }
 
+        var resourceId = resource.EffectiveResourceId;
+        lock (statusByResourceId)
+        {
+            if (statusByResourceId.GetValueOrDefault(resourceId) is
+                SqlServerRuntimeStatus.Starting or SqlServerRuntimeStatus.Stopping)
+            {
+                return [ResourceDefinitionDiagnostic.Error(
+                    "application.sqlServer.lifecycleInProgress",
+                    "A SQL Server lifecycle operation is already in progress.",
+                    resourceId)];
+            }
+
+            statusByResourceId[resourceId] = operationId.Value == ResourceActionIds.Stop
+                ? SqlServerRuntimeStatus.Stopping
+                : SqlServerRuntimeStatus.Starting;
+        }
+
+        var finalStatus = SqlServerRuntimeStatus.Unknown;
         try
         {
+            if (string.IsNullOrWhiteSpace(definition.ContainerName))
+            {
+                definition = definition.Copy();
+                definition.ContainerName = await ResolveContainerNameAsync(resource, cancellationToken);
+            }
             switch (operationId.Value)
             {
                 case ResourceActionIds.Start:
                     await StartAsync(resource, definition, cancellationToken);
-                    statusByResourceId[resource.EffectiveResourceId] = SqlServerRuntimeStatus.Running;
+                    finalStatus = SqlServerRuntimeStatus.Running;
                     break;
                 case ResourceActionIds.Stop:
-                    await RemoveAsync(definition, cancellationToken);
-                    statusByResourceId[resource.EffectiveResourceId] = SqlServerRuntimeStatus.Stopped;
+                    await RemoveAsync(resourceId, definition, cancellationToken);
+                    finalStatus = SqlServerRuntimeStatus.Stopped;
                     break;
                 case ResourceActionIds.Restart:
-                    await RemoveAsync(definition, cancellationToken);
+                    await RemoveAsync(resourceId, definition, cancellationToken);
                     await StartAsync(resource, definition, cancellationToken);
-                    statusByResourceId[resource.EffectiveResourceId] = SqlServerRuntimeStatus.Running;
+                    finalStatus = SqlServerRuntimeStatus.Running;
                     break;
                 default:
                     throw new NotSupportedException(
@@ -117,6 +163,13 @@ public sealed class LocalSqlServerDockerRuntimeHandler(
                     resource.EffectiveResourceId)
             ];
         }
+        finally
+        {
+            lock (statusByResourceId)
+            {
+                statusByResourceId[resourceId] = finalStatus;
+            }
+        }
     }
 
     private async Task StartAsync(
@@ -124,7 +177,9 @@ public sealed class LocalSqlServerDockerRuntimeHandler(
         LocalSqlServerDockerDefinition definition,
         CancellationToken cancellationToken)
     {
-        var status = await docker.RunAsync(
+        var resourceId = resource.EffectiveResourceId;
+        var connectivity = commandPlatform?.CreatePlan(resourceId).Connectivity ?? ContainerHostConnectivity.Local;
+        var status = await docker.ForResource(resourceId).RunAsync(
             ["container", "inspect", "--format", "{{.State.Status}}", definition.ContainerName],
             cancellationToken,
             throwOnError: false);
@@ -136,7 +191,7 @@ public sealed class LocalSqlServerDockerRuntimeHandler(
                 return;
             }
 
-            await docker.RunAsync(["start", definition.ContainerName], cancellationToken);
+            await docker.ForResource(resourceId).RunAsync(["start", definition.ContainerName], cancellationToken);
             await WaitUntilReadyAsync(resource, definition, cancellationToken);
             return;
         }
@@ -145,18 +200,21 @@ public sealed class LocalSqlServerDockerRuntimeHandler(
         Directory.CreateDirectory(volumeMount.SourcePath);
 
         await RunSqlServerContainerAsync(
+            resourceId,
             definition,
             [
                 "run",
                 "-d",
                 "--name",
                 definition.ContainerName,
+                "--label",
+                $"{ContainerHostRuntimeLabels.Role}=backing-service",
                 "-e",
                 "ACCEPT_EULA=Y",
                 "-e",
                 $"MSSQL_SA_PASSWORD={ResolveAdministratorPassword(definition)}",
                 "-p",
-                $"127.0.0.1:{ResolveTdsPort(resource).ToString(CultureInfo.InvariantCulture)}:1433",
+                connectivity.FormatPort(ResolveTdsPort(resource), 1433),
                 "-v",
                 $"{volumeMount.SourcePath}:{volumeMount.TargetPath}{(volumeMount.ReadOnly ? ":ro" : string.Empty)}",
                 definition.ContainerImage
@@ -167,11 +225,12 @@ public sealed class LocalSqlServerDockerRuntimeHandler(
     }
 
     private async Task RunSqlServerContainerAsync(
+        string resourceId,
         LocalSqlServerDockerDefinition definition,
         IReadOnlyList<string> arguments,
         CancellationToken cancellationToken)
     {
-        var result = await docker.RunAsync(
+        var result = await docker.ForResource(resourceId).RunAsync(
             arguments,
             cancellationToken,
             throwOnError: false);
@@ -180,11 +239,11 @@ public sealed class LocalSqlServerDockerRuntimeHandler(
             return;
         }
 
-        await RemoveAsync(definition, cancellationToken);
+        await RemoveAsync(resourceId, definition, cancellationToken);
         if (IsTransientMountSourceFailure(result))
         {
             await Task.Delay(500, cancellationToken);
-            result = await docker.RunAsync(
+            result = await docker.ForResource(resourceId).RunAsync(
                 arguments,
                 cancellationToken,
                 throwOnError: false);
@@ -193,11 +252,11 @@ public sealed class LocalSqlServerDockerRuntimeHandler(
                 return;
             }
 
-            await RemoveAsync(definition, cancellationToken);
+            await RemoveAsync(resourceId, definition, cancellationToken);
         }
 
         throw new InvalidOperationException(
-            $"Docker command 'docker {string.Join(' ', arguments)}' failed with exit code {result.ExitCode.ToString(CultureInfo.InvariantCulture)}: {result.Error}");
+            $"Docker container creation failed with exit code {result.ExitCode.ToString(CultureInfo.InvariantCulture)}: {result.Error}");
     }
 
     private static bool IsTransientMountSourceFailure(LocalSqlServerDockerCommandResult result) =>
@@ -231,6 +290,13 @@ public sealed class LocalSqlServerDockerRuntimeHandler(
                 $"The SQL Server resource must mount a volume at '{SqlServerDataPath}'.");
 
         var volume = FindResolvedResource(graphResolution.Resources, mount.Volume);
+        if (volume.Type.TypeId == LocalVolumeResourceTypeProvider.ResourceTypeId)
+        {
+            FileSystemVolumeMountResolver.EnsureLocalContainerHost(resource, commandPlatform);
+            var localPath = await FileSystemVolumeMountResolver.ResolveSourceAsync(
+                volume, graphResolution.Resources, hostEnvironment.ContentRootPath, localVolumes, cancellationToken);
+            return new(localPath, mount.TargetPath, mount.ReadOnly);
+        }
         if (volume.Type.TypeId != CloudShellVolumeResourceTypeProvider.ResourceTypeId)
         {
             throw new InvalidOperationException(
@@ -287,26 +353,28 @@ public sealed class LocalSqlServerDockerRuntimeHandler(
     }
 
     private async Task RemoveAsync(
+        string resourceId,
         LocalSqlServerDockerDefinition definition,
         CancellationToken cancellationToken)
     {
-        await docker.RunAsync(
+        await docker.ForResource(resourceId).RunAsync(
             ["rm", "-f", definition.ContainerName],
             cancellationToken,
             throwOnError: false,
             commandTimeout: definition.RemoveTimeout);
 
-        await WaitUntilRemovedAsync(definition, cancellationToken);
+        await WaitUntilRemovedAsync(resourceId, definition, cancellationToken);
     }
 
     private async Task WaitUntilRemovedAsync(
+        string resourceId,
         LocalSqlServerDockerDefinition definition,
         CancellationToken cancellationToken)
     {
         var deadline = DateTimeOffset.UtcNow.Add(definition.RemoveTimeout);
         while (true)
         {
-            var inspect = await docker.RunAsync(
+            var inspect = await docker.ForResource(resourceId).RunAsync(
                 ["container", "inspect", "--format", "{{.State.Status}}", definition.ContainerName],
                 cancellationToken,
                 throwOnError: false);
@@ -371,6 +439,40 @@ public sealed class LocalSqlServerDockerRuntimeHandler(
                 "The SQL Server resource must declare a tds endpoint request with a host port before it can be started.");
     }
 
+    private async Task<string> ResolveContainerNameAsync(Resource resource, CancellationToken cancellationToken)
+    {
+        var desired = ResourceContainerNames.Create(resource.EffectiveResourceId, resource.Name,
+            environmentScope?.EnvironmentId ?? hostEnvironment.EnvironmentName, "sql-server",
+            nameScope: configuration["CloudShell:RuntimeNameScope"] ?? (environmentScope is null ? hostEnvironment.ContentRootPath : null),
+            instanceId: environmentScope?.InstanceId, maxLength: 63);
+        var runner = docker.ForResource(resource.EffectiveResourceId);
+        var listing = await runner.RunAsync(["ps", "-a", "--format", "{{.Names}}"], cancellationToken, throwOnError: false);
+        if (listing.ExitCode != 0)
+            throw new InvalidOperationException("SQL Server container discovery failed. Check the container host connection.");
+        var roleIndex = desired.LastIndexOf("-sql-server", StringComparison.Ordinal);
+        var suffix = desired[desired.LastIndexOf('-', roleIndex - 1)..];
+        var matches = listing.Output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(name => name.StartsWith("cloudshell-", StringComparison.Ordinal) && name.EndsWith(suffix, StringComparison.Ordinal))
+            .Distinct(StringComparer.Ordinal).ToArray();
+        if (matches.Length > 1)
+            throw new InvalidOperationException("Multiple SQL Server containers match this resource. Reconcile them before continuing.");
+        if (matches.Length == 0) return desired;
+        var inspection = await runner.RunAsync(["container", "inspect", "--format", "{{json .Config.Labels}}", matches[0]], cancellationToken, throwOnError: false);
+        Dictionary<string, string>? labels = null;
+        if (inspection.ExitCode == 0)
+        {
+            try { labels = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(inspection.Output); }
+            catch (System.Text.Json.JsonException) { }
+        }
+        if (labels is null || !labels.TryGetValue("cloudshell.managed", out var managed) || managed != "true" ||
+            !labels.TryGetValue("cloudshell.resource.id", out var owner) || owner != resource.EffectiveResourceId ||
+            (environmentScope is not null &&
+             (!labels.TryGetValue("cloudshell.instance.id", out var instance) || instance != environmentScope.InstanceId ||
+              !labels.TryGetValue("cloudshell.environment.id", out var environment) || environment != environmentScope.EnvironmentId)))
+            throw new InvalidOperationException("SQL Server container ownership could not be verified. No container action was performed.");
+        return matches[0];
+    }
+
     private bool TryGetDefinition(
         Resource resource,
         out LocalSqlServerDockerDefinition definition) =>
@@ -384,6 +486,8 @@ public sealed class LocalSqlServerDockerRuntimeHandler(
 
 public interface ILocalSqlServerDockerCommandRunner
 {
+    ILocalSqlServerDockerCommandRunner ForResource(string resourceId) => this;
+
     LocalSqlServerDockerCommandResult Run(
         IReadOnlyList<string> arguments,
         bool throwOnError = true);
@@ -396,8 +500,12 @@ public interface ILocalSqlServerDockerCommandRunner
 }
 
 public sealed class ProcessLocalSqlServerDockerCommandRunner(
-    IContainerHostCommandPlatform commandPlatform) : ILocalSqlServerDockerCommandRunner
+    IContainerHostCommandPlatform commandPlatform,
+    string? resourceId = null) : ILocalSqlServerDockerCommandRunner
 {
+    public ILocalSqlServerDockerCommandRunner ForResource(string resourceId) =>
+        new ProcessLocalSqlServerDockerCommandRunner(commandPlatform, resourceId);
+
     public LocalSqlServerDockerCommandResult Run(
         IReadOnlyList<string> arguments,
         bool throwOnError = true) =>
@@ -411,7 +519,7 @@ public sealed class ProcessLocalSqlServerDockerCommandRunner(
         bool throwOnError = true,
         TimeSpan? commandTimeout = null)
     {
-        var plan = commandPlatform.CreatePlan();
+        var plan = resourceId is null ? commandPlatform.CreatePlan() : commandPlatform.CreatePlan(resourceId);
         if (!plan.IsAvailable)
         {
             if (throwOnError)

@@ -1,0 +1,18 @@
+.attention-list { max-height: 32rem; overflow: auto; }
+.attention-list:focus-visible { outline: 2px solid var(--cloudshell-focus-ring); outline-offset: 2px; }
+.attention-list ::deep .resource-links { margin: 0; }
+.attention-status { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .65rem; }
+.attention-mismatch { color: var(--cloudshell-warning-text); }
+.attention-status ::deep fluent-anchor { min-width: 0; max-width: 100%; height: auto; }
+.attention-status ::deep fluent-anchor::part(control) {
+    display: flex;
+    align-items: center;
+    text-align: start;
+    height: auto;
+    font-size: inherit;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+@media (pointer: coarse) {
+    .attention-status ::deep fluent-anchor::part(control) { min-height: 44px; }
+}

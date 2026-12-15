@@ -17,7 +17,8 @@ public sealed record ResourceState(
     IReadOnlyDictionary<ResourceOperationId, JsonElement>? Operations = null,
     IReadOnlyDictionary<string, string>? Metadata = null,
     DateTimeOffset? CreatedAt = null,
-    DateTimeOffset? LastModifiedAt = null)
+    DateTimeOffset? LastModifiedAt = null,
+    IReadOnlyDictionary<string, string>? Tags = null)
 {
     private static readonly IReadOnlyList<ResourceReference> EmptyReferences = [];
     private static readonly ResourceAttributeValueMap EmptyAttributeValues =
@@ -86,7 +87,7 @@ public sealed record ResourceState(
             definition.Attributes,
             definition.Capabilities,
             definition.Operations,
-            definition.Metadata);
+            definition.Metadata, Tags: definition.Tags);
     }
 
     public ResourceState ApplyDefinition(ResourceDefinition definition)
@@ -106,6 +107,7 @@ public sealed record ResourceState(
             Capabilities = MergePayloads(CapabilityPayloads, definition.Capabilities),
             Operations = MergePayloads(OperationPayloads, definition.Operations),
             Metadata = Merge(Metadata, definition.Metadata),
+            Tags = definition.Tags ?? Tags,
             CreatedAt = CreatedAt,
             LastModifiedAt = LastModifiedAt
         };
@@ -123,7 +125,7 @@ public sealed record ResourceState(
             NullIfEmpty(ResourceAttributeValues),
             NullIfEmpty(CapabilityPayloads),
             NullIfEmpty(OperationPayloads),
-            NullIfEmpty(Metadata));
+            NullIfEmpty(Metadata), Tags);
 
     public TCapability? GetCapability<TCapability>(
         ResourceCapabilityId capabilityId,

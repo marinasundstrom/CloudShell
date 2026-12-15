@@ -6,6 +6,7 @@ import (
 )
 
 type baseResource struct {
+	endpointReferences    []endpointDiscoveryReference
 	app                   *App
 	name                  string
 	typeID                string
@@ -206,6 +207,10 @@ func (r *baseResource) commonDocument() map[string]any {
 
 	if r.displayName != "" {
 		document["displayName"] = r.displayName
+	}
+
+	if len(r.endpointReferences) > 0 {
+		document["discovery"] = map[string]any{"endpointReferences": r.endpointReferences}
 	}
 
 	if len(r.dependsOn) > 0 {

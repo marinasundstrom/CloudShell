@@ -1,5 +1,6 @@
 <TraceExplorer ResourceId="@ResourceId"
                TraceId="@TraceId"
+               SpanId="@SpanId"
                ScopeResourceId="@ScopeResourceId"
                Inline="true"
                ShowHeading="false"
@@ -15,6 +16,9 @@
 
     [Parameter]
     public string? TraceId { get; set; }
+
+    [Parameter]
+    public string? SpanId { get; set; }
 
     [Parameter]
     public string? ScopeResourceId { get; set; }

@@ -6,7 +6,7 @@ namespace CloudShell.ControlPlane.ResourceManager.Identity;
 public sealed class ResourceIdentityProviderSetupService(
     ResourceDeclarationStore declarations,
     ResourceIdentityProviderCatalog identityProviders,
-    IEnumerable<IResourceIdentityProviderSetupHandler> setupHandlers)
+    IEnumerable<IResourceIdentityProviderSetupHandler> setupHandlers) : IResourceIdentityProviderSetupCoordinator
 {
     private readonly IReadOnlyList<IResourceIdentityProviderSetupHandler> setupHandlers =
         setupHandlers.ToArray();
@@ -30,6 +30,27 @@ public sealed class ResourceIdentityProviderSetupService(
             string.Equals(provider.ProvisioningResourceId, resourceId, StringComparison.OrdinalIgnoreCase));
     }
 
+    public Task<ResourceIdentityProviderSetupResult> SetupForResourceAsync(
+        string resourceId,
+        string? providerId = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(resourceId);
+        cancellationToken.ThrowIfCancellationRequested();
+        var attached = declarations.CreateIdentityProviderCatalog(identityProviders).Providers
+            .Where(provider => string.Equals(provider.ProvisioningResourceId, resourceId, StringComparison.OrdinalIgnoreCase) &&
+                (string.IsNullOrWhiteSpace(providerId) || string.Equals(provider.Id, providerId, StringComparison.OrdinalIgnoreCase)))
+            .ToArray();
+        if (attached.Length != 1)
+        {
+            return Task.FromResult(new ResourceIdentityProviderSetupResult(providerId ?? resourceId,
+                [new(ResourceIdentityProvisioningDiagnosticSeverity.Error,
+                    "No matching identity provider is attached to this provisioning resource on the Control Plane host.")]));
+        }
+
+        return SetupAsync(attached[0].Id, cancellationToken);
+    }
+
     public async Task<ResourceIdentityProviderSetupResult> SetupAsync(
         string providerId,
         CancellationToken cancellationToken = default)
@@ -42,14 +63,25 @@ public sealed class ResourceIdentityProviderSetupService(
                 provider.Id,
                 [
                     new ResourceIdentityProvisioningDiagnostic(
-                        ResourceIdentityProvisioningDiagnosticSeverity.Warning,
+                        ResourceIdentityProvisioningDiagnosticSeverity.Error,
                         $"No resource identity provider setup handler is registered for provider '{provider.Id}'.",
                         ProviderId: provider.Id)
                 ]);
         }
 
-        return await setupHandler.SetupAsync(
-            new ResourceIdentityProviderSetupRequest(provider),
-            cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            return await setupHandler.SetupAsync(
+                new ResourceIdentityProviderSetupRequest(provider),
+                cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return new ResourceIdentityProviderSetupResult(provider.Id,
+                [new(ResourceIdentityProvisioningDiagnosticSeverity.Error,
+                    "Identity provider setup failed. Check the provider configuration and connectivity on the Control Plane host.",
+                    ProviderId: provider.Id)]);
+        }
     }
 }

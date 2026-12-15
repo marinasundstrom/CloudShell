@@ -1,0 +1,33 @@
+.inline-form-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: .75rem;
+    container-type: inline-size;
+}
+
+.inline-form-row ::deep > div:not(.inline-form-actions) {
+    display: grid;
+    min-width: 0;
+    flex: 0 1 14rem;
+    gap: .35rem;
+}
+
+.inline-form-row ::deep :is(fluent-number-field, fluent-select, fluent-text-field) {
+    width: 100%;
+    min-width: 0;
+}
+
+.inline-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35rem;
+    justify-content: flex-end;
+}
+
+@container (max-width: 28rem) {
+    .inline-form-row ::deep > div:not(.inline-form-actions),
+    .inline-form-actions {
+        flex-basis: 100%;
+    }
+}

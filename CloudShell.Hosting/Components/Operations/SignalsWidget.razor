@@ -1,0 +1,224 @@
+@implements IDisposable
+@inject IResourceEventManager Events
+@inject ITraceManager Traces
+@inject ILogManager Logs
+@inject ICloudShellAuthorizationService Authorization
+@inject IStringLocalizer<SharedResource> L
+@{
+    var destination = Kind switch { "logs" => "Open logs", "traces" => "Open traces", _ => "View activity" };
+    var heading = Kind switch { "logs" => "Recent logs", "traces" => "Recent traces", _ => "Recent activity" };
+}
+@if (IsLoading && !HasLoaded) { <PanelLoadingIndicator Label="@L["Loading…"].Value" /> }
+@if (Message is not null)
+{
+    <p role="alert">@L[Message]</p>
+    @if (Failed) { <FluentButton OnClick="LoadAsync" Disabled="IsLoading">@L["Retry"]</FluentButton> }
+}
+@if (HasLoaded && Items.Count > 0)
+{
+    var sharedSource = SharedLogSource;
+    @if (sharedSource is not null)
+    {
+        <div class="signal-source">
+            <FluentAnchor Appearance="Appearance.Hypertext" Class="signal-entry-link" Href="@sharedSource.SourceHref">@sharedSource.Source</FluentAnchor>
+        </div>
+    }
+    <div @key="Start" class="signal-preview" role="region" aria-busy="@(IsLoading ? "true" : "false")" aria-label="@L[heading]">
+        @foreach (var item in Items.Skip(Start).Take(PageSize))
+        {
+            <div class="signal-entry">
+                <div class="signal-meta">
+                    <time datetime="@item.Time.ToString("O")" title="@item.Time.ToLocalTime().ToString("F")">@FormatTime(item.Time)</time>
+                    @if (item.Severity is ResourceSignalSeverity.Error or ResourceSignalSeverity.Warning)
+                    {
+                        <span class="signal-alert">
+                            <ResourceSeverityIcon Severity="@item.Severity" />
+                            @L[item.Trace?.NeedsAttention == true ? "Needs attention" : item.Severity.ToString()]
+                        </span>
+                    }
+                    else if (!string.IsNullOrWhiteSpace(item.Status))
+                    {
+                        <span class="signal-status">@item.Status</span>
+                    }
+                    @if (item.Trace is { } trace)
+                    {
+                        <span class="signal-status">@L[trace.SpanCount == 1 ? "{0} span" : "{0} spans", trace.SpanCount]</span>
+                        <strong class="trace-duration">@RecentTraceSummary.FormatDuration(trace.Duration)</strong>
+                    }
+                    @if (sharedSource is null && item.SourceHref is not null)
+                    {
+                        <FluentAnchor Appearance="Appearance.Hypertext" Class="signal-entry-link" Href="@item.SourceHref">@item.Source</FluentAnchor>
+                    }
+                    @if (item.TraceHref is not null && Authorization.CanReadTraces())
+                    {
+                        <FluentAnchor Appearance="Appearance.Hypertext" Class="signal-entry-link signal-trace-link"
+                                      Href="@item.TraceHref" Title="@L["Open trace"]"
+                                      IconStart="@(new Icons.Regular.Size16.GanttChart())">@L["Trace"]</FluentAnchor>
+                    }
+                </div>
+                @if (item.Href is not null)
+                {
+                    <FluentAnchor Appearance="Appearance.Hypertext" Class="signal-entry-link" Href="@item.Href">@item.Text</FluentAnchor>
+                }
+                else
+                {
+                    <ResourceMessagePreview Text="@item.Text" FullMessageLabel="@L["Full message"].Value"
+                                            CloseLabel="@L["Close"].Value" />
+                }
+            </div>
+        }
+    </div>
+}
+else if (HasLoaded)
+{
+    <p>@L["No recent entries."]</p>
+}
+@{
+    var showDestination = (Kind is "logs" or "traces" || !Context.IsSystem) && (IsLoading || HasLoaded || Failed);
+}
+@if (showDestination || Items.Count > PageSize)
+{
+    <div class="signal-footer">
+        @if (showDestination)
+        {
+            <FluentAnchor Appearance="Appearance.Hypertext" Href="@OperationsNavigation.Pane(Context.ResourceId, Kind)">@L[destination]</FluentAnchor>
+        }
+        @if (Items.Count > PageSize)
+        {
+            <ResourcePager Start="@Start" PageSize="@PageSize" Count="@Items.Count" OnMove="Move"
+                           PreviousLabel="@L["Previous page"].Value" NextLabel="@L["Next page"].Value" />
+        }
+    </div>
+}
+@code {
+    [Parameter] public string Kind { get; set; } = "activity";
+    [CascadingParameter] public OperationsWorkspaceContext Context { get; set; } = default!;
+    private sealed record PreviewEntry(DateTimeOffset Time, string Text, string? Href = null,
+        string? Source = null, string? SourceHref = null, ResourceSignalSeverity Severity = ResourceSignalSeverity.Info, string? Status = null,
+        RecentTraceSummary? Trace = null, string? TraceHref = null);
+
+    private static string? TraceLink(string? resourceId, string? traceId, string? spanId) =>
+        string.IsNullOrWhiteSpace(traceId) ? null : ResourceManagerShellLinks.TraceDetails(
+            resourceId is null ? "/telemetry/traces" : OperationsNavigation.Pane(resourceId, "traces"),
+            null, traceId, spanId);
+
+    private static ResourceSignalSeverity PreviewSeverity(string? level) => level?.Trim().ToLowerInvariant() switch
+    {
+        "error" or "err" or "critical" or "fatal" => ResourceSignalSeverity.Error,
+        "warning" or "warn" => ResourceSignalSeverity.Warning,
+        _ => ResourceSignalSeverity.Info
+    };
+
+    private const int PageSize = 3;
+    private int Start;
+    private List<PreviewEntry> Items = [];
+
+    private void Move(int direction)
+    {
+        var lastPage = Math.Max(0, Items.Count - 1) / PageSize;
+        Start = Math.Clamp(Start / PageSize + direction, 0, lastPage) * PageSize;
+    }
+
+    private PreviewEntry? SharedLogSource => Kind == "logs" && Items.Count > 1 &&
+        Items.All(item => item.SourceHref == Items[0].SourceHref) ? Items[0] : null;
+
+    private static string FormatTime(DateTimeOffset time) => time.ToLocalTime().ToString(time.ToLocalTime().Date == DateTimeOffset.Now.Date ? "HH:mm:ss" : "g");
+    private readonly PanelRefresh Refresh = new();
+    private string? Message;
+    private bool IsLoading => Refresh.IsLoading;
+    private bool HasLoaded;
+    private bool Failed;
+    private (string? ResourceId, string Kind)? LoadedScope;
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private Task LoadAsync()
+    {
+        var scope = (Context.ResourceId, Kind);
+        var denied = Kind == "logs" && !Authorization.CanReadLogs() ||
+                     Kind == "traces" && !Authorization.CanReadTraces();
+        if (LoadedScope != scope || denied)
+        {
+            Refresh.Cancel();
+            Items = [];
+            Start = 0;
+            HasLoaded = false;
+            LoadedScope = scope;
+            Failed = false;
+            Message = denied ? "Access denied" : null;
+        }
+        return denied ? Task.CompletedTask : Refresh.TryLoadAsync(ReadAsync);
+    }
+
+    private async Task ReadAsync(CancellationToken token)
+    {
+        var resourceId = Context.ResourceId;
+        Failed = false;
+        Message = null;
+        try
+        {
+            List<PreviewEntry> items;
+            if (Kind == "traces")
+            {
+                var spans = await RuntimeTelemetry.ReadSpansAsync(Traces,
+                    new TraceQuery(ResourceId: resourceId, MaxSpans: 200), Context.ReadableResources, token);
+                token.ThrowIfCancellationRequested();
+                var visible = Context.Resources.Select(resource => resource.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var allowed = spans.Where(span => visible.Contains(resourceId ?? span.ResourceId));
+                var summaries = RecentTraceSummary.FromSpans(RecentTraceSummary.UniqueSpans(allowed));
+                items = RecentTraceSummary.NewestFirst(summaries)
+                    .Take(8)
+                    .Select(trace => new PreviewEntry(trace.StartedAt, trace.EntryOperation,
+                        TraceLink(resourceId, trace.TraceId, trace.ErrorSpanId),
+                        Severity: trace.EntryHasError ? ResourceSignalSeverity.Error :
+                            trace.NeedsAttention ? ResourceSignalSeverity.Warning : ResourceSignalSeverity.Info,
+                        Status: trace.EntryStatus, Trace: trace)).ToList();
+            }
+            else if (Kind == "logs")
+            {
+                var sources = await Logs.ListLogSourcesAsync(new LogQuery(ResourceId: resourceId), token);
+                token.ThrowIfCancellationRequested();
+                var readable = sources.Where(s => s.SupportsReading).DistinctBy(s => s.Id, StringComparer.OrdinalIgnoreCase)
+                    .Take(8).ToDictionary(s => s.Id, StringComparer.OrdinalIgnoreCase);
+                await using var session = readable.Count == 0 ? null
+                    : await Logs.OpenLogSessionAsync(new LogSessionOptions(readable.Keys.ToArray()), token);
+                var entries = session is null ? [] : await session.ReadAsync(8, cancellationToken: token);
+                items = entries.Where(e => readable.ContainsKey(e.SourceId)).Select(e =>
+                {
+                    var source = readable[e.SourceId];
+                    var href = Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(
+                        OperationsNavigation.Pane(resourceId, "logs"), "logSourceId", source.Id);
+                    return new PreviewEntry(e.Entry.Timestamp, e.Entry.Message,
+                        Source: source.Name, SourceHref: href, Severity: PreviewSeverity(e.Entry.Severity),
+                        TraceHref: TraceLink(resourceId, e.Entry.TraceId, e.Entry.SpanId));
+                }).ToList();
+            }
+            else
+            {
+                var events = await Events.ListResourceEventsAsync(new ResourceEventQuery(ResourceId: Context.ResourceId, MaxEvents: 8), token);
+                items = [];
+                foreach (var entry in events)
+                {
+                    var resource = Context.Resources.FirstOrDefault(r => string.Equals(r.Id, entry.ResourceId, StringComparison.OrdinalIgnoreCase));
+                    if (resource is null) continue;
+                    items.Add(new PreviewEntry(entry.Timestamp, entry.Message,
+                        Source: Context.IsSystem ? Context.GetLabel(resource) : null,
+                        SourceHref: Context.IsSystem ? OperationsNavigation.Pane(resource.Id, "activity") : null,
+                        Severity: entry.Severity,
+                        TraceHref: TraceLink(resourceId, entry.TraceId, entry.SpanId)));
+                }
+            }
+            token.ThrowIfCancellationRequested();
+            Items = Kind == "traces" ? items : items.OrderByDescending(item => item.Time).Take(8).ToList();
+            Move(0);
+            HasLoaded = true;
+            Message = null;
+        }
+        catch (Exception) when (!token.IsCancellationRequested)
+        {
+            Failed = true;
+            Message = "This signal could not be loaded. Previous entries may be out of date.";
+        }
+    }
+
+    public void Dispose() => Refresh.Dispose();
+}

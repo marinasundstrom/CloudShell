@@ -41,177 +41,8 @@ namespace CloudShell.Sample.Tests;
 
 [CollectionDefinition(Name, DisableParallelization = true)]
 public sealed class SampleSmokeCollection
-    : ICollectionFixture<SampleSmokeRuntimeCleanupFixture>
 {
     public const string Name = "Sample smoke tests";
-}
-
-public sealed class SampleSmokeRuntimeCleanupFixture : IAsyncLifetime
-{
-    private static readonly TimeSpan DockerCleanupTimeout = TimeSpan.FromSeconds(5);
-
-    public async Task InitializeAsync() =>
-        await CleanupAsync();
-
-    public async Task DisposeAsync() =>
-        await CleanupAsync();
-
-    private static async Task CleanupAsync()
-    {
-        await RemoveContainerIfExistsAsync("cloudshell-replicated-health-api-ingress");
-        for (var replica = 1; replica <= 10; replica++)
-        {
-            await RemoveContainerIfExistsAsync(
-                $"cloudshell-replicated-health-api-replica-{replica.ToString(CultureInfo.InvariantCulture)}");
-        }
-
-        var signalRDefinition = LocalDockerContainerApplicationRuntimeDefinition.CreateDefault(
-            "application.container-app:signalr-api");
-        await RemoveContainerIfExistsAsync("cloudshell-signalr-api-ingress");
-        await RemoveContainerIfExistsAsync(
-            LocalDockerContainerApplicationRuntimeConventions.CreateIngressContainerName(signalRDefinition));
-        for (var replica = 1; replica <= 10; replica++)
-        {
-            await RemoveContainerIfExistsAsync(
-                $"cloudshell-signalr-api-replica-{replica.ToString(CultureInfo.InvariantCulture)}");
-            await RemoveContainerIfExistsAsync(
-                LocalDockerContainerApplicationRuntimeConventions.CreateReplicaContainerName(signalRDefinition, replica));
-        }
-
-        await RemoveContainersMatchingAsync(containerName =>
-            containerName.StartsWith("cloudshell-", StringComparison.OrdinalIgnoreCase) &&
-            containerName.EndsWith("-rabbitmq-rabbitmq", StringComparison.OrdinalIgnoreCase));
-
-        foreach (var path in Directory.EnumerateFiles(
-            Path.GetTempPath(),
-            "cloudshell-load-balancer-*.hosts"))
-        {
-            try
-            {
-                File.Delete(path);
-            }
-            catch
-            {
-                // Test cleanup should not hide the original test failure.
-            }
-        }
-    }
-
-    private static async Task RemoveContainersMatchingAsync(
-        Func<string, bool> predicate)
-    {
-        var output = new StringBuilder();
-        var startInfo = new ProcessStartInfo("docker")
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false
-        };
-        startInfo.ArgumentList.Add("ps");
-        startInfo.ArgumentList.Add("-a");
-        startInfo.ArgumentList.Add("--format");
-        startInfo.ArgumentList.Add("{{.Names}}");
-
-        try
-        {
-            using var process = Process.Start(startInfo);
-            if (process is null)
-            {
-                return;
-            }
-
-            var outputTask = process.StandardOutput.ReadToEndAsync();
-            var errorTask = process.StandardError.ReadToEndAsync();
-            try
-            {
-                await process.WaitForExitAsync().WaitAsync(DockerCleanupTimeout);
-                output.Append(await outputTask);
-                output.Append(await errorTask);
-            }
-            catch (TimeoutException)
-            {
-                if (!process.HasExited)
-                {
-                    process.Kill(entireProcessTree: true);
-                    await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(1));
-                }
-
-                return;
-            }
-
-            foreach (var containerName in output
-                .ToString()
-                .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Where(predicate))
-            {
-                await RemoveContainerIfExistsAsync(containerName);
-            }
-        }
-        catch (Exception exception) when (
-            exception is InvalidOperationException or
-            System.ComponentModel.Win32Exception or
-            TimeoutException)
-        {
-            // Docker may be unavailable for non-Docker sample tests.
-        }
-    }
-
-    private static async Task RemoveContainerIfExistsAsync(string containerName)
-    {
-        var output = new StringBuilder();
-        var startInfo = new ProcessStartInfo("docker")
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false
-        };
-        startInfo.ArgumentList.Add("rm");
-        startInfo.ArgumentList.Add("-f");
-        startInfo.ArgumentList.Add(containerName);
-
-        try
-        {
-            using var process = Process.Start(startInfo);
-            if (process is null)
-            {
-                return;
-            }
-
-            var outputTask = CaptureAsync(process.StandardOutput, output);
-            var errorTask = CaptureAsync(process.StandardError, output);
-            try
-            {
-                await process.WaitForExitAsync().WaitAsync(DockerCleanupTimeout);
-                await Task.WhenAll(outputTask, errorTask);
-            }
-            catch (TimeoutException)
-            {
-                if (!process.HasExited)
-                {
-                    process.Kill(entireProcessTree: true);
-                    await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(1));
-                }
-            }
-        }
-        catch (Exception exception) when (
-            exception is InvalidOperationException or
-            System.ComponentModel.Win32Exception or
-            TimeoutException)
-        {
-            // Docker may be unavailable for non-Docker sample tests.
-        }
-
-        static async Task CaptureAsync(StreamReader reader, StringBuilder output)
-        {
-            while (await reader.ReadLineAsync() is { } line)
-            {
-                lock (output)
-                {
-                    output.AppendLine(line);
-                }
-            }
-        }
-    }
 }
 
 [Collection(SampleSmokeCollection.Name)]
@@ -367,19 +198,20 @@ public sealed class SampleSmokeTests
         string[] readinessPaths)
     {
         var port = await GetFreePortAsync();
-        await CleanupSwitchReadinessRuntimeArtifactsAsync(projectPath);
-        var host = IsLauncherSampleProject(projectPath)
-            ? await SampleProcess.StartLauncherAsync(
-                projectPath,
-                port,
-                await CreateSampleHostLaunchEnvironmentAsync(projectPath, port))
-            : await SampleProcess.StartAsync(
-                projectPath,
-                port,
-                await CreateSampleHostLaunchEnvironmentAsync(projectPath, port));
-
+        var environment = await CreateSampleHostLaunchEnvironmentAsync(projectPath, port);
         try
         {
+            using var host = IsLauncherSampleProject(projectPath)
+                ? await SampleProcess.StartLauncherAsync(projectPath, port, environment)
+                : await SampleProcess.StartAsync(projectPath, port, environment);
+
+            if (projectPath.Contains("/RabbitMQMessaging/", StringComparison.Ordinal))
+            {
+                using var discovery = JsonDocument.Parse(
+                    await host.GetStringAsync("/.well-known/openid-configuration"));
+                Assert.Equal($"http://127.0.0.1:{port}", discovery.RootElement.GetProperty("issuer").GetString());
+            }
+
             var isSplitControlPlane = projectPath.Contains(
                 "/SplitHosting/ControlPlane/",
                 StringComparison.OrdinalIgnoreCase);
@@ -411,8 +243,13 @@ public sealed class SampleSmokeTests
         }
         finally
         {
-            host.Dispose();
-            await CleanupSwitchReadinessRuntimeArtifactsAsync(projectPath);
+            foreach (var (key, value) in environment)
+            {
+                if (key == "CLOUDSHELL_LOCAL_HOSTS_FILE")
+                {
+                    File.Delete(value);
+                }
+            }
         }
     }
 
@@ -569,10 +406,8 @@ public sealed class SampleSmokeTests
     public async Task ContainerHostSample_SqlRuntimeStartsWithStorageBackedVolume()
     {
         const string sqlServerResourceId = "application.sql-server:sql-server";
-        const string sqlContainerName = "cloudshell-container-host-sql-server";
         if (!await DockerComposeStack.IsAvailableAsync() ||
-            !await DockerComposeStack.IsImageAvailableAsync(SqlServerResources.ContainerImage) ||
-            await DockerComposeStack.ContainerExistsAsync(sqlContainerName))
+            !await DockerComposeStack.IsImageAvailableAsync(SqlServerResources.ContainerImage))
         {
             return;
         }
@@ -586,6 +421,7 @@ public sealed class SampleSmokeTests
                 ("ContainerHost__SqlServer__Port", sqlPort.ToString(CultureInfo.InvariantCulture))
             ]);
 
+        var sqlContainerName = host.SqlContainerName;
         try
         {
             await host.WaitForHttpOkAsync("/", StartupTimeout);
@@ -613,16 +449,7 @@ public sealed class SampleSmokeTests
             Assert.True(
                 await WaitForDockerContainerExistsAsync(sqlContainerName, StartupTimeout),
                 $"Expected Docker container '{sqlContainerName}' to be created.");
-            var sampleDataPath = Path.Combine(
-                SampleProcess.FindRepositoryRoot(),
-                "samples",
-                "CloudShell.ContainerHost",
-                "Data",
-                "storage",
-                "sql-server");
-            Assert.True(
-                Directory.Exists(sampleDataPath),
-                $"Expected storage-backed volume path '{sampleDataPath}' to be created.");
+            await DockerComposeStack.AssertSqlDataMountAsync(sqlContainerName, host.SqlDataPath);
 
             var startedSqlContainerId = await DockerComposeStack.GetContainerIdAsync(sqlContainerName) ??
                 throw new InvalidOperationException(
@@ -641,6 +468,7 @@ public sealed class SampleSmokeTests
                     startedSqlContainerId,
                     StartupTimeout),
                 $"Expected Docker container '{sqlContainerName}' to be recreated after SQL restart.");
+            await DockerComposeStack.AssertSqlDataMountAsync(sqlContainerName, host.SqlDataPath);
 
             await StopResourceIfRunningAsync(host, sqlServerResourceId);
             await WaitForResourceStateAsync(
@@ -668,23 +496,21 @@ public sealed class SampleSmokeTests
     public async Task ContainerHostSample_SqlRuntimeStopsOnGracefulHostShutdown()
     {
         const string sqlServerResourceId = "application.sql-server:sql-server";
-        const string sqlContainerName = "cloudshell-container-host-sql-server";
         if (!await DockerComposeStack.IsAvailableAsync() ||
             !await DockerComposeStack.IsImageAvailableAsync(SqlServerResources.ContainerImage))
         {
             return;
         }
 
-        await DockerComposeStack.RemoveContainerIfExistsAsync(sqlContainerName);
-
         var sqlPort = await GetFreePortAsync();
-        var host = await SampleProcess.StartAsync(
+        using var host = await SampleProcess.StartAsync(
             "samples/CloudShell.ContainerHost/CloudShell.ContainerHost.csproj",
             await GetFreePortAsync(),
             [
                 ("ContainerHost__SqlServer__Port", sqlPort.ToString(CultureInfo.InvariantCulture))
             ]);
 
+        var sqlContainerName = host.SqlContainerName;
         try
         {
             await host.WaitForHttpOkAsync("/", StartupTimeout);
@@ -712,7 +538,6 @@ public sealed class SampleSmokeTests
         }
         finally
         {
-            host.Dispose();
             await DockerComposeStack.RemoveContainerIfExistsAsync(sqlContainerName);
         }
     }
@@ -836,7 +661,9 @@ public sealed class SampleSmokeTests
         var apiMetricsHtml = await host.GetStringAsync(
             $"/resources/{Uri.EscapeDataString(apiResourceId)}/details?tab={Uri.EscapeDataString(ResourcePredefinedViewIds.Metrics.Value)}");
         Assert.Contains("Telemetry", apiMetricsHtml);
-        Assert.Contains("http.server.requests", apiMetricsHtml);
+        // The interactive explorer fetches points after first render. The API assertion above verifies ingestion.
+        Assert.Contains("metric-workspace", apiMetricsHtml);
+        Assert.Contains("Loading metrics", apiMetricsHtml);
         Assert.Contains("project-reference-api", apiMetricsHtml);
 
         await host.SendAsync(
@@ -1125,14 +952,14 @@ public sealed class SampleSmokeTests
         var graphApiEndpointsHtml = await host.GetStringAsync(
             $"/resources/{Uri.EscapeDataString("application.dotnet-app:application-topology-api")}/details?tab={Uri.EscapeDataString(ResourcePredefinedViewIds.Endpoints.Value)}");
         Assert.Contains("Application exposure", graphApiEndpointsHtml);
-        Assert.Contains("Add DNS name", graphApiEndpointsHtml);
+        Assert.Contains("Add name mapping", graphApiEndpointsHtml);
 
         var graphApiConfigurationHtml = await host.GetStringAsync(
             $"/resources/{Uri.EscapeDataString("application.dotnet-app:application-topology-api")}/details?tab={Uri.EscapeDataString(ResourcePredefinedViewIds.Configuration.Value)}");
         Assert.Contains("Troubleshooting", graphApiConfigurationHtml);
         Assert.Contains("Resource identifiers", graphApiConfigurationHtml);
         Assert.Contains("Service discovery", graphApiConfigurationHtml);
-        Assert.Contains("Capabilities and operations", graphApiConfigurationHtml);
+        Assert.Matches(@"Capabilities \(\d+\) and operations \(\d+\)", graphApiConfigurationHtml);
         Assert.Contains("Settings (application-topology-settings)", graphApiConfigurationHtml);
         Assert.Contains("SQL Database (application-topology-db)", graphApiConfigurationHtml);
         Assert.Contains("Health checks", graphApiConfigurationHtml);
@@ -1157,13 +984,14 @@ public sealed class SampleSmokeTests
 
         var graphEnvironmentHtml = await host.GetStringAsync("/environment");
         Assert.Contains("Current environment", graphEnvironmentHtml);
-        Assert.Contains("Environment map", graphEnvironmentHtml);
-        Assert.Contains("Deployment records", graphEnvironmentHtml);
-        Assert.Contains("API", graphEnvironmentHtml);
+        // The map and deployment cards load after the Blazor circuit connects.
+        Assert.Contains("Loading environment", graphEnvironmentHtml);
+        using var deployments = JsonDocument.Parse(await host.GetStringAsync("/api/control-plane/v1/deployments"));
+        Assert.Equal(JsonValueKind.Array, deployments.RootElement.ValueKind);
 
         var graphHealthHtml = await host.GetStringAsync("/health");
-        Assert.Contains("Health checks", graphHealthHtml);
-        Assert.Contains("Resources", graphHealthHtml);
+        Assert.Contains("Health summary", graphHealthHtml);
+        Assert.Contains("Resources with checks", graphHealthHtml);
         Assert.Contains("API", graphHealthHtml);
 
         var graphSqlDetailsHtml = await host.GetStringAsync(
@@ -1177,7 +1005,7 @@ public sealed class SampleSmokeTests
         Assert.Contains("Resource identifiers", graphSqlConfigurationHtml);
         Assert.Contains("Resource version", graphSqlConfigurationHtml);
         Assert.Contains("Startup dependencies", graphSqlConfigurationHtml);
-        Assert.Contains("Capabilities and operations", graphSqlConfigurationHtml);
+        Assert.Matches(@"Capabilities \(\d+\) and operations \(\d+\)", graphSqlConfigurationHtml);
         Assert.Contains("Storage volume consumer", graphSqlConfigurationHtml);
         Assert.Contains("Reconcile access", graphSqlConfigurationHtml);
         Assert.DoesNotContain("storage.volumeConsumer", graphSqlConfigurationHtml);
@@ -1246,14 +1074,14 @@ public sealed class SampleSmokeTests
             StartupTimeout);
     }
 
-    [Fact]
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     [Trait("Category", "DockerIntegration")]
-    public async Task ApplicationTopologyHost_RunsSqlBackedWorkload()
+    public async Task ApplicationTopologyHost_RunsSqlBackedWorkload(bool startDependencies)
     {
-        const string sqlContainerName = "cloudshell-application-topology-sql-server";
         if (!await DockerComposeStack.IsAvailableAsync() ||
-            !await DockerComposeStack.IsImageAvailableAsync(SqlServerResources.ContainerImage) ||
-            await DockerComposeStack.ContainerExistsAsync(sqlContainerName))
+            !await DockerComposeStack.IsImageAvailableAsync(SqlServerResources.ContainerImage))
         {
             return;
         }
@@ -1279,6 +1107,7 @@ public sealed class SampleSmokeTests
                 ("ApplicationTopology__SecretsServiceBasePort", secretsServiceBasePort.ToString(CultureInfo.InvariantCulture))
             ]);
 
+        var sqlContainerName = host.SqlContainerName;
         try
         {
             await host.WaitForHttpOkAsync("/", StartupTimeout);
@@ -1323,7 +1152,18 @@ public sealed class SampleSmokeTests
                     "cloudshell.storage:application-topology-local");
             Assert.Equal("cloudshell.volume", graphVolume.GetProperty("typeId").GetString());
 
-            await StartGraphResourceIfAvailableAsync(host, graphSqlServer, "ApplicationTopology SQL Server");
+            if (startDependencies)
+            {
+                var start = graphFrontend.GetProperty("resourceActions").GetProperty("start");
+                var href = start.GetProperty("href").GetString() ??
+                    throw new InvalidOperationException("The frontend start action did not include an href.");
+                await host.SendAsync(HttpMethod.Post, $"{href}?startDependencies=true", timeout: ResourceActionTimeout);
+            }
+            else
+            {
+                await StartGraphResourceIfAvailableAsync(host, graphSqlServer, "ApplicationTopology SQL Server");
+            }
+
             await WaitForResourceStateAsync(
                 host,
                 "application.sql-server:application-topology-sql-server",
@@ -1332,17 +1172,7 @@ public sealed class SampleSmokeTests
             Assert.True(
                 await WaitForDockerContainerExistsAsync(sqlContainerName, StartupTimeout),
                 $"Expected Docker container '{sqlContainerName}' to be created.");
-            var sampleDataPath = Path.Combine(
-                SampleProcess.FindRepositoryRoot(),
-                "samples",
-                "ApplicationTopology",
-                "Host",
-                "Data",
-                "storage",
-                "sql-server");
-            Assert.True(
-                Directory.Exists(sampleDataPath),
-                $"Expected resource-model storage-backed SQL data path '{sampleDataPath}' to be created.");
+            await DockerComposeStack.AssertSqlDataMountAsync(sqlContainerName, host.SqlDataPath);
 
             var ensureCreatedHref = graphDatabase
                 .GetProperty("resourceActions")
@@ -1353,9 +1183,12 @@ public sealed class SampleSmokeTests
                 "/api/control-plane/v1/resources/application.sql-database%3Aapplication-topology-db/actions/application.sql-database.ensure-created",
                 ensureCreatedHref);
 
-            await StartGraphResourceIfAvailableAsync(host, graphSettings, "ApplicationTopology settings");
-            await StartGraphResourceIfAvailableAsync(host, graphSecrets, "ApplicationTopology secrets");
-            await StartGraphResourceIfAvailableAsync(host, graphApi, "ApplicationTopology API");
+            if (!startDependencies)
+            {
+                await StartGraphResourceIfAvailableAsync(host, graphSettings, "ApplicationTopology settings");
+                await StartGraphResourceIfAvailableAsync(host, graphSecrets, "ApplicationTopology secrets");
+                await StartGraphResourceIfAvailableAsync(host, graphApi, "ApplicationTopology API");
+            }
             await host.WaitForAbsoluteHttpOkAsync(
                 $"http://localhost:{apiPort}/health",
                 bearerToken: null,
@@ -1368,7 +1201,11 @@ public sealed class SampleSmokeTests
             Assert.Equal("mssql", graphDatabaseDocument.RootElement.GetProperty("provider").GetString());
             Assert.Equal("application_topology", graphDatabaseDocument.RootElement.GetProperty("database").GetString());
 
-            await StartGraphResourceIfAvailableAsync(host, graphFrontend, "ApplicationTopology frontend");
+            if (!startDependencies)
+            {
+                await StartGraphResourceIfAvailableAsync(host, graphFrontend, "ApplicationTopology frontend");
+            }
+
             await host.WaitForAbsoluteHttpOkAsync(
                 $"http://localhost:{frontendPort}/healthz",
                 bearerToken: null,
@@ -1417,14 +1254,11 @@ public sealed class SampleSmokeTests
     public async Task ApplicationTopologyHost_SqlRuntimeStopsOnGracefulHostShutdown()
     {
         const string graphSqlServerResourceId = "application.sql-server:application-topology-sql-server";
-        const string sqlContainerName = "cloudshell-application-topology-sql-server";
         if (!await DockerComposeStack.IsAvailableAsync() ||
             !await DockerComposeStack.IsImageAvailableAsync(SqlServerResources.ContainerImage))
         {
             return;
         }
-
-        await DockerComposeStack.RemoveContainerIfExistsAsync(sqlContainerName);
 
         var apiPort = await GetFreePortAsync();
         var frontendPort = await GetFreePortAsync();
@@ -1433,7 +1267,7 @@ public sealed class SampleSmokeTests
         var sqlPort = await GetFreePortAsync();
         var configurationServiceBasePort = await GetServiceBasePortAsync("configuration:application-topology");
         var secretsServiceBasePort = await GetServiceBasePortAsync("secrets-vault:application-topology");
-        var host = await SampleProcess.StartAsync(
+        using var host = await SampleProcess.StartAsync(
             "samples/ApplicationTopology/Host/CloudShell.ApplicationTopologyHost.csproj",
             await GetFreePortAsync(),
             [
@@ -1446,6 +1280,7 @@ public sealed class SampleSmokeTests
                 ("ApplicationTopology__SecretsServiceBasePort", secretsServiceBasePort.ToString(CultureInfo.InvariantCulture))
             ]);
 
+        var sqlContainerName = host.SqlContainerName;
         try
         {
             await host.WaitForHttpOkAsync("/", StartupTimeout);
@@ -1473,11 +1308,29 @@ public sealed class SampleSmokeTests
         }
         finally
         {
-            host.Dispose();
             await DockerComposeStack.RemoveContainerIfExistsAsync(sqlContainerName);
         }
     }
 
+
+    [Fact]
+    public async Task SettingsAndSecretsSample_UnconfiguredVaultDoesNotReadApplicationConfiguration()
+    {
+        using var api = await SampleProcess.StartAsync(
+            "samples/CloudShell.ExampleWebApi/CloudShell.ExampleWebApi.csproj",
+            await GetFreePortAsync(),
+            [
+                ("CLOUDSHELL_SECRETS_VAULT_NAME", "unconfigured-test-vault"),
+                ("SampleOnlySetting", "configuration-marker")
+            ]);
+        await api.WaitForHttpOkAsync("/health", StartupTimeout);
+
+        using var client = new HttpClient { BaseAddress = api.BaseAddress };
+        using var response = await client.GetAsync("/secrets/SampleOnlySetting");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("configuration-marker", body);
+    }
 
     [Fact]
     public async Task SettingsAndSecretsSample_RunsServicesAndApiWithoutOldProviderRecords()
@@ -1551,15 +1404,21 @@ public sealed class SampleSmokeTests
                 setting.GetProperty("name").GetString() == "Sample:Message" &&
                 setting.GetProperty("value").GetString() == "Hello from a configuration setting");
 
-        var secretJson = await host.GetAbsoluteStringAsync(
-            $"{apiEndpoint.TrimEnd('/')}/secrets/sample-api-key");
-        using var secretDocument = JsonDocument.Parse(secretJson);
-        Assert.Equal(
-            "connected",
-            secretDocument.RootElement.GetProperty("status").GetString());
-        Assert.Equal(
-            "local-development-api-key",
-            secretDocument.RootElement.GetProperty("value").GetString());
+        using var apiClient = new HttpClient();
+        foreach (var route in new[] { "secrets", "service-discovery/secrets-vault" })
+        {
+            var secretJson = await host.GetAbsoluteStringAsync($"{apiEndpoint}/{route}/sample-api-key");
+            using var secretDocument = JsonDocument.Parse(secretJson);
+            var result = secretDocument.RootElement;
+            Assert.Equal("connected", result.GetProperty("status").GetString());
+            Assert.Equal("sample-api-key", result.GetProperty("name").GetString());
+            Assert.True(result.GetProperty("hasValue").GetBoolean());
+            Assert.False(result.TryGetProperty("value", out _));
+            Assert.False(secretJson.Contains("local-development-api-key", StringComparison.Ordinal));
+
+            using var missing = await apiClient.GetAsync($"{apiEndpoint}/{route}/missing-key");
+            Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+        }
     }
 
     [Fact]
@@ -2308,13 +2167,14 @@ public sealed class SampleSmokeTests
         var identityAddHtml = await host.GetStringAsync(
             "/resources/add?type=cloudshell.identity-provisioning");
         Assert.Contains("Identity Provisioning", identityAddHtml);
-        Assert.Contains("managed through Resource Manager", identityAddHtml);
+        Assert.Contains("infrastructure-resource-name", identityAddHtml);
         Assert.DoesNotContain("Resource type not found", identityAddHtml);
 
         var configurationStoreAddHtml = await host.GetStringAsync(
             "/resources/add?type=configuration.store");
         Assert.Contains("Configuration Store", configurationStoreAddHtml);
-        Assert.Contains("managed through Resource Manager", configurationStoreAddHtml);
+        Assert.Contains("configuration-service-name", configurationStoreAddHtml);
+        Assert.Contains("Service endpoint", configurationStoreAddHtml);
         Assert.DoesNotContain("Resource type not found", configurationStoreAddHtml);
     }
 
@@ -2327,7 +2187,6 @@ public sealed class SampleSmokeTests
             return;
         }
 
-        await CleanupThirdPartyIdentityKeycloakStacksAsync();
         var apiPort = await GetFreePortAsync();
         var configurationServiceBasePort = await GetServiceBasePortAsync(
             "configuration.store:third-party-identity");
@@ -2385,7 +2244,7 @@ public sealed class SampleSmokeTests
         var setupJson = await host.SendAsync(HttpMethod.Post, setupHref);
         using var setupDocument = JsonDocument.Parse(setupJson);
         Assert.Contains(
-            "Executed Identity Provisioning Setup",
+            provisioning.GetProperty("name").GetString()!,
             setupDocument.RootElement.GetProperty("message").GetString());
 
         await StartGraphResourceIfAvailableAsync(host, settings, "ThirdPartyIdentity settings");
@@ -2555,7 +2414,7 @@ public sealed class SampleSmokeTests
         var loginHtml = await client.GetStringAsync("/account/login");
         Assert.Contains("Sign in to CloudShell", loginHtml);
         Assert.Contains("data-cloudshell-language-select", loginHtml);
-        Assert.Contains("data-cloudshell-theme-select", loginHtml);
+        Assert.Contains("data-cloudshell-color-scheme-select", loginHtml);
         Assert.Contains("name=\"Input.Identifier\"", loginHtml);
         Assert.Contains("name=\"Input.Credential\"", loginHtml);
 
@@ -2586,7 +2445,10 @@ public sealed class SampleSmokeTests
             }));
         Assert.Equal(HttpStatusCode.Redirect, loginResponse.StatusCode);
 
-        var dashboardHtml = await client.GetStringAsync("/");
+        using var landingResponse = await client.GetAsync("/");
+        Assert.Equal(HttpStatusCode.Redirect, landingResponse.StatusCode);
+        Assert.Equal("/resources?operation=dashboard", landingResponse.Headers.Location?.PathAndQuery);
+        var dashboardHtml = await client.GetStringAsync(landingResponse.Headers.Location);
         Assert.Contains("href=\"/account/logout\"", dashboardHtml);
         Assert.Contains("data-enhance-nav=\"false\"", dashboardHtml);
 
@@ -2821,13 +2683,7 @@ public sealed class SampleSmokeTests
     [Trait("DockerCi", "true")]
     public async Task ContainerAppDeploymentSample_StartsRegistryRuntime()
     {
-        const string registryContainerName = "cloudshell-container-app-deployment-registry";
-        if (!await DockerComposeStack.IsAvailableAsync() ||
-            await DockerComposeStack.ContainerExistsAsync(registryContainerName))
-        {
-            return;
-        }
-
+        var registryContainerName = $"cloudshell-smoke-{Guid.NewGuid():N}-registry";
         const string registryResourceId = "docker.container:sample-registry";
         var registryPort = await GetFreePortAsync();
         using var host = await SampleProcess.StartAsync(
@@ -2835,6 +2691,8 @@ public sealed class SampleSmokeTests
             await GetFreePortAsync(),
             [
                 ("ContainerAppDeployment__EnableDockerRuntime", "true"),
+                ("ContainerAppDeployment__RegistryContainerName", registryContainerName),
+                ("ContainerAppDeployment__RegistryVolume", registryContainerName),
                 ("ContainerAppDeployment__RegistryPort", registryPort.ToString(CultureInfo.InvariantCulture))
             ]);
 
@@ -2867,6 +2725,39 @@ public sealed class SampleSmokeTests
             var startedRegistryJson = await host.GetStringAsync(
                 $"/api/control-plane/v1/resources/{Uri.EscapeDataString(registryResourceId)}");
             using var startedRegistryDocument = JsonDocument.Parse(startedRegistryJson);
+            using var registryClient = new HttpClient { BaseAddress = new Uri($"http://localhost:{registryPort}") };
+            var payload = "CloudShell registry smoke test"u8.ToArray();
+            var digest = "sha256:" + Convert.ToHexStringLower(SHA256.HashData(payload));
+            const string blobs = "/v2/cloudshell/smoke/blobs";
+            using var upload = await registryClient.PostAsync($"{blobs}/uploads/", null);
+            Assert.Equal(HttpStatusCode.Accepted, upload.StatusCode);
+            var location = Assert.IsType<Uri>(upload.Headers.Location);
+            using var content = new ByteArrayContent(payload);
+            content.Headers.ContentType = new("application/octet-stream");
+            var uploadUrl = Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(
+                location.OriginalString, "digest", digest);
+            using var stored = await registryClient.PutAsync(uploadUrl, content);
+            Assert.Equal(HttpStatusCode.Created, stored.StatusCode);
+
+            var pauseHref = startedRegistryDocument.RootElement.GetProperty("resourceActions")
+                .GetProperty("pause").GetProperty("href").GetString()!;
+            await host.SendAsync(HttpMethod.Post, pauseHref);
+            var pausedRegistry = await WaitForResourceStateAsync(host, registryResourceId, ResourceState.Paused, StartupTimeout);
+            var resumeHref = pausedRegistry.GetProperty("resourceActions")
+                .GetProperty("docker.unpause").GetProperty("href").GetString()!;
+            await host.SendAsync(HttpMethod.Post, resumeHref);
+            await WaitForResourceStateAsync(host, registryResourceId, ResourceState.Running, StartupTimeout);
+            Assert.Equal(payload, await registryClient.GetByteArrayAsync($"{blobs}/{digest}"));
+
+            var restartHref = startedRegistryDocument.RootElement.GetProperty("resourceActions")
+                .GetProperty("restart").GetProperty("href").GetString()!;
+            var originalId = await DockerComposeStack.GetContainerIdAsync(registryContainerName);
+            Assert.NotNull(originalId);
+            await host.SendAsync(HttpMethod.Post, $"{restartHref}?ignoreDependentWarning=true");
+            Assert.True(await WaitForDockerContainerIdChangedAsync(registryContainerName, originalId, StartupTimeout));
+            await host.WaitForAbsoluteHttpOkAsync($"http://localhost:{registryPort}/v2/", null, StartupTimeout);
+            Assert.Equal(payload, await registryClient.GetByteArrayAsync($"{blobs}/{digest}"));
+
             await StopGraphResourceIfAvailableAsync(
                 host,
                 startedRegistryDocument.RootElement,
@@ -2878,7 +2769,7 @@ public sealed class SampleSmokeTests
         }
         finally
         {
-            await DockerComposeStack.RemoveContainerIfExistsAsync(registryContainerName);
+            await DockerComposeStack.RemoveSmokeRegistryAsync(registryContainerName);
         }
     }
 
@@ -2888,20 +2779,15 @@ public sealed class SampleSmokeTests
     public async Task ContainerAppDeploymentSample_RegistryRuntimeStopsOnGracefulHostShutdown()
     {
         const string registryResourceId = "docker.container:sample-registry";
-        const string registryContainerName = "cloudshell-container-app-deployment-registry";
-        if (!await DockerComposeStack.IsAvailableAsync())
-        {
-            return;
-        }
-
-        await DockerComposeStack.RemoveContainerIfExistsAsync(registryContainerName);
-
+        var registryContainerName = $"cloudshell-smoke-{Guid.NewGuid():N}-registry";
         var registryPort = await GetFreePortAsync();
-        var host = await SampleProcess.StartAsync(
+        using var host = await SampleProcess.StartAsync(
             "samples/ContainerAppDeployment/CloudShell.ContainerAppDeployment.csproj",
             await GetFreePortAsync(),
             [
                 ("ContainerAppDeployment__EnableDockerRuntime", "true"),
+                ("ContainerAppDeployment__RegistryContainerName", registryContainerName),
+                ("ContainerAppDeployment__RegistryVolume", registryContainerName),
                 ("ContainerAppDeployment__RegistryPort", registryPort.ToString(CultureInfo.InvariantCulture))
             ]);
 
@@ -2935,8 +2821,7 @@ public sealed class SampleSmokeTests
         }
         finally
         {
-            host.Dispose();
-            await DockerComposeStack.RemoveContainerIfExistsAsync(registryContainerName);
+            await DockerComposeStack.RemoveSmokeRegistryAsync(registryContainerName);
         }
     }
 
@@ -3018,7 +2903,7 @@ public sealed class SampleSmokeTests
             await AssertSignalRRuntimeReplicaResourcesAsync(host);
             await AssertSignalRRuntimeReplicaMonitoringSnapshotsAsync(host);
             await AssertSignalRReplicaResourceLinksAsync(host);
-            await AssertSignalRReplicaMonitoringMetricsFallbackAsync(host);
+            await AssertSignalRMetricsWorkspaceAsync(host);
             await AssertSignalRReplicaLogSourcesAsync(host);
             await StartGraphResourceIfAvailableAsync(host, frontend, "SignalR Frontend");
             await WaitForHttpSuccessAsync(
@@ -3027,6 +2912,8 @@ public sealed class SampleSmokeTests
             using var frontendClient = new HttpClient();
             var frontendIndex = await frontendClient.GetStringAsync(
                 $"http://localhost:{frontendPort.ToString(CultureInfo.InvariantCulture)}/");
+            Assert.DoesNotContain("{fingerprint}", frontendIndex);
+            Assert.Contains("href=\"_framework/dotnet.", frontendIndex);
             var scriptPrefix = "src=\"_framework/";
             var scriptStart = frontendIndex.IndexOf(scriptPrefix, StringComparison.Ordinal);
             Assert.True(scriptStart >= 0, frontendIndex);
@@ -3036,9 +2923,11 @@ public sealed class SampleSmokeTests
             var frameworkScript = frontendIndex[scriptStart..scriptEnd];
             Assert.StartsWith("blazor.webassembly", frameworkScript);
             Assert.EndsWith(".js", frameworkScript);
-            await WaitForHttpSuccessAsync(
-                $"http://localhost:{frontendPort.ToString(CultureInfo.InvariantCulture)}/_framework/{frameworkScript}",
-                StartupTimeout);
+            using var bootstrap = await frontendClient.GetAsync(
+                $"http://localhost:{frontendPort.ToString(CultureInfo.InvariantCulture)}/_framework/{frameworkScript}");
+            Assert.Equal(HttpStatusCode.OK, bootstrap.StatusCode);
+            Assert.Contains(bootstrap.Content.Headers.ContentType?.MediaType, new[] { "text/javascript", "application/javascript" });
+            Assert.NotEmpty(await bootstrap.Content.ReadAsByteArrayAsync());
             var frontendConfig = await frontendClient.GetStringAsync(
                 $"http://localhost:{frontendPort.ToString(CultureInfo.InvariantCulture)}/sample-config.json");
             Assert.Contains("/signalr-backend", frontendConfig);
@@ -3311,7 +3200,8 @@ public sealed class SampleSmokeTests
                             replicaResourceId,
                             StringComparison.OrdinalIgnoreCase) &&
                         string.Equals(snapshot.GetProperty("status").GetString(), "Available", StringComparison.OrdinalIgnoreCase) &&
-                        snapshot.GetProperty("metrics").GetArrayLength() > 0)
+                        snapshot.GetProperty("metrics").EnumerateArray().Any(metric => metric.GetProperty("name").GetString() == "resource.cpu.usage") &&
+                        snapshot.GetProperty("metrics").EnumerateArray().Any(metric => metric.GetProperty("name").GetString() == "resource.process.count"))
                     {
                         observed.Add(replica);
                     }
@@ -3336,15 +3226,15 @@ public sealed class SampleSmokeTests
             $"{Environment.NewLine}{lastSnapshotJson}{Environment.NewLine}{lastException?.Message}");
     }
 
-    private static async Task AssertSignalRReplicaMonitoringMetricsFallbackAsync(SampleProcess host)
+    private static async Task AssertSignalRMetricsWorkspaceAsync(SampleProcess host)
     {
         const string apiResourceId = "application.container-app:signalr-api";
         var metricsHtml = await host.GetStringAsync(
             $"/resources/{Uri.EscapeDataString(apiResourceId)}/details?tab={Uri.EscapeDataString(ResourcePredefinedViewIds.Metrics.Value)}");
 
-        Assert.Contains("Current monitoring snapshot", metricsHtml);
-        Assert.Contains("resource.cpu.usage", metricsHtml);
-        Assert.Contains("resource.process.count", metricsHtml);
+        // The explorer loads data after interactive render. Each replica's metrics are checked through the API.
+        Assert.Contains("metric-workspace", metricsHtml);
+        Assert.Contains("Loading metrics", metricsHtml);
     }
 
     private static async Task AssertSignalRReplicaResourceLinksAsync(SampleProcess host)
@@ -3464,6 +3354,7 @@ public sealed class SampleSmokeTests
             "samples/ReplicatedContainerHealth/CloudShell.ReplicatedContainerHealth.csproj",
             await GetFreePortAsync(),
             [
+                ("ReplicatedContainerHealth__RuntimeInstance", Guid.NewGuid().ToString("N")),
                 ("ReplicatedContainerHealth__ApiPort", apiPort.ToString(CultureInfo.InvariantCulture))
             ]);
 
@@ -3503,6 +3394,15 @@ public sealed class SampleSmokeTests
         Assert.Contains(
             graphApp.GetProperty("capabilities").EnumerateArray(),
             capability => capability.GetProperty("id").GetString() == ResourceHealthCheckCapabilityIds.Liveness.ToString());
+
+        // API 404s must not be re-executed through the UI's antiforgery-protected page.
+        using (var client = new HttpClient { BaseAddress = host.BaseAddress })
+        using (var response = await client.PostAsync(
+            "/api/control-plane/v1/resources/missing-resource/health/refresh", null))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+            Assert.DoesNotContain("antiforgery", await response.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+        }
 
         var graphScalingHtml = await host.GetStringAsync(
             $"/resources/{Uri.EscapeDataString("application.container-app:api")}/details?tab={Uri.EscapeDataString("application:scale-replicas")}");
@@ -3589,10 +3489,10 @@ public sealed class SampleSmokeTests
                 resource => resource.GetProperty("id").GetString() == "application:api");
 
             await StartGraphResourceIfAvailableAsync(host, graphApp, "ReplicatedContainerHealth API");
-            await host.WaitForAbsoluteHttpOkAsync(
-                $"http://localhost:{apiPort.ToString(CultureInfo.InvariantCulture)}/health",
-                bearerToken: null,
-                graphOnlySmokeTimeout);
+            // Start must wait for Traefik to serve the declared check. Retrying here would hide a race.
+            using var initialHealth = JsonDocument.Parse(await host.GetAbsoluteStringAsync(
+                $"http://localhost:{apiPort.ToString(CultureInfo.InvariantCulture)}/health"));
+            Assert.Equal("healthy", initialHealth.RootElement.GetProperty("status").GetString());
             await host.WaitForAbsoluteHttpOkAsync(
                 $"http://localhost:{apiPort.ToString(CultureInfo.InvariantCulture)}/work",
                 bearerToken: null,
@@ -3867,27 +3767,26 @@ public sealed class SampleSmokeTests
         {
             await StopResourceIfRunningAsync(host, apiResourceId);
         }
+
+        // Stopping the launcher alone can leave a watched project serving traffic.
+        using var probe = new TcpClient();
+        var error = await Assert.ThrowsAsync<SocketException>(
+            () => probe.ConnectAsync(IPAddress.Loopback, targetPort));
+        Assert.Equal(SocketError.ConnectionRefused, error.SocketErrorCode);
     }
 
     [Fact]
     public async Task LoadBalancerSample_RunsLoadBalancerAndDnsPathsWithoutOldProviderRecords()
     {
-        var root = SampleProcess.FindRepositoryRoot();
-        var dataDirectory = Path.Combine(root, "samples", "LoadBalancer", "Data");
-        if (Directory.Exists(dataDirectory))
-        {
-            Directory.Delete(dataDirectory, recursive: true);
-        }
-
-        var hostsFilePath = Path.Combine(dataDirectory, "cloudshell.hosts");
         using var host = await SampleProcess.StartAsync(
             "samples/LoadBalancer/CloudShell.LoadBalancer.csproj",
             await GetFreePortAsync(),
             [
-                ("CLOUDSHELL_LOADBALANCER_SKIP_TRAEFIK_RUNTIME", "true"),
-                ("CLOUDSHELL_LOCAL_HOSTS_FILE", hostsFilePath)
+                ("CLOUDSHELL_LOADBALANCER_SKIP_TRAEFIK_RUNTIME", "true")
             ]);
 
+        var dataDirectory = host.DataDirectory;
+        var hostsFilePath = Path.Combine(dataDirectory, "cloudshell.hosts");
         await host.WaitForHttpOkAsync("/", StartupTimeout);
 
         var resourcesJson = await host.GetStringAsync("/api/control-plane/v1/resources");
@@ -3974,13 +3873,6 @@ public sealed class SampleSmokeTests
     [Fact]
     public async Task CertificateLoadBalancerSample_AppliesHttpsCertificateFromVault()
     {
-        var root = SampleProcess.FindRepositoryRoot();
-        var dataDirectory = Path.Combine(root, "samples", "CertificateLoadBalancer", "Data");
-        if (Directory.Exists(dataDirectory))
-        {
-            Directory.Delete(dataDirectory, recursive: true);
-        }
-
         using var host = await SampleProcess.StartAsync(
             "samples/CertificateLoadBalancer/CloudShell.CertificateLoadBalancer.csproj",
             await GetFreePortAsync(),
@@ -3988,6 +3880,7 @@ public sealed class SampleSmokeTests
                 ("CLOUDSHELL_CERTIFICATE_LOADBALANCER_SKIP_TRAEFIK_RUNTIME", "true")
             ]);
 
+        var dataDirectory = host.DataDirectory;
         await host.WaitForHttpOkAsync("/", StartupTimeout);
 
         var resourcesJson = await host.GetStringAsync("/api/control-plane/v1/resources");
@@ -4096,6 +3989,7 @@ public sealed class SampleSmokeTests
         }
         else if (sampleName == "ReplicatedContainerHealth")
         {
+            environment.Add(("ReplicatedContainerHealth__RuntimeInstance", Guid.NewGuid().ToString("N")));
             environment.Add(("ReplicatedContainerHealth__ApiPort", (await GetFreePortAsync()).ToString(CultureInfo.InvariantCulture)));
             environment.Add(("ReplicatedContainerHealth__RuntimeStatusCacheMilliseconds", "25"));
         }
@@ -4333,58 +4227,6 @@ public sealed class SampleSmokeTests
         };
     }
 
-    private static async Task CleanupSwitchReadinessRuntimeArtifactsAsync(string projectPath)
-    {
-        var sampleName = GetSwitchReadinessSampleName(projectPath);
-
-        if (sampleName == "CloudShell.ContainerHost")
-        {
-            await DockerComposeStack.RemoveContainerIfExistsAsync(
-                "cloudshell-container-host-sql-server");
-        }
-        else if (sampleName == "ContainerAppDeployment")
-        {
-            await DockerComposeStack.RemoveContainerIfExistsAsync(
-                "cloudshell-container-app-deployment-registry");
-        }
-        else if (sampleName == "ApplicationTopology")
-        {
-            await DockerComposeStack.RemoveContainerIfExistsAsync(
-                "cloudshell-application-topology-sql-server");
-        }
-        else if (sampleName == "LoadBalancer")
-        {
-            foreach (var path in Directory.EnumerateFiles(
-                Path.GetTempPath(),
-                "cloudshell-load-balancer-*.hosts"))
-            {
-                try
-                {
-                    File.Delete(path);
-                }
-                catch
-                {
-                    // Test cleanup should not hide the original test failure.
-                }
-            }
-        }
-        else if (sampleName == "ReplicatedContainerHealth")
-        {
-            await DockerComposeStack.RemoveContainerIfExistsAsync(
-                "cloudshell-replicated-health-api-ingress");
-
-            for (var replica = 1; replica <= 10; replica++)
-            {
-                await DockerComposeStack.RemoveContainerIfExistsAsync(
-                    $"cloudshell-replicated-health-api-replica-{replica.ToString(CultureInfo.InvariantCulture)}");
-            }
-        }
-        else if (sampleName == "ThirdPartyIdentity")
-        {
-            await CleanupThirdPartyIdentityKeycloakStacksAsync();
-        }
-    }
-
     private static async Task<int> GetFreePortAsync()
     {
         var listener = new TcpListener(IPAddress.Loopback, 0);
@@ -4529,12 +4371,6 @@ public sealed class SampleSmokeTests
             exception.Message.Contains("Ports are not available", StringComparison.OrdinalIgnoreCase) ||
             exception.Message.Contains("failed to bind", StringComparison.OrdinalIgnoreCase) ||
             exception.Message.Contains("address already in use", StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static async Task CleanupThirdPartyIdentityKeycloakStacksAsync()
-    {
-        await DockerComposeStack.RemoveProjectsByPrefixAsync("cloudshell-third-party-identity-test-");
-        await DockerComposeStack.RemoveProjectsByPrefixAsync("cloudshell-third-party-identity-graph-test-");
     }
 
     private static async Task<string> WaitForJsonStatusAsync(
@@ -5719,6 +5555,23 @@ public sealed class SampleSmokeTests
             }
         }
 
+        public static async Task AssertSqlDataMountAsync(string containerName, string expectedPath)
+        {
+            var result = await RunDockerAsync(
+                SampleProcess.FindRepositoryRoot(),
+                ["container", "inspect", "--format", "{{json .Mounts}}", containerName],
+                null,
+                TimeSpan.FromSeconds(10),
+                throwOnError: true);
+            using var mounts = JsonDocument.Parse(result.Output);
+            var mount = Assert.Single(mounts.RootElement.EnumerateArray(),
+                item => item.GetProperty("Destination").GetString() == "/var/opt/mssql");
+            Assert.Equal("bind", mount.GetProperty("Type").GetString());
+            Assert.Equal(expectedPath, mount.GetProperty("Source").GetString());
+            Assert.True(mount.GetProperty("RW").GetBoolean());
+            Assert.True(Directory.Exists(expectedPath));
+        }
+
         public static async Task<string?> GetContainerIdAsync(string containerName)
         {
             try
@@ -5752,6 +5605,19 @@ public sealed class SampleSmokeTests
                 ?? [];
         }
 
+        public static async Task RemoveSmokeRegistryAsync(string name)
+        {
+            // The test owns a unique container and a same-named Docker volume. Linux
+            // registry files are owned by root, so let Docker remove the volume.
+            await RemoveContainerIfExistsAsync(name);
+            await RunDockerAsync(
+                SampleProcess.FindRepositoryRoot(),
+                ["volume", "rm", "--force", name],
+                null,
+                DockerCleanupTimeout,
+                throwOnError: true);
+        }
+
         public static async Task RemoveContainerIfExistsAsync(string containerName)
         {
             try
@@ -5766,15 +5632,6 @@ public sealed class SampleSmokeTests
             catch
             {
                 // Test cleanup should not hide the original test failure.
-            }
-        }
-
-        public static async Task RemoveProjectsByPrefixAsync(string projectNamePrefix)
-        {
-            var projects = await ListComposeProjectsByPrefixAsync(projectNamePrefix);
-            foreach (var project in projects)
-            {
-                await RemoveProjectArtifactsAsync(SampleProcess.FindRepositoryRoot(), project);
             }
         }
 
@@ -5817,9 +5674,9 @@ public sealed class SampleSmokeTests
             {
                 await RunDockerAsync(
                     root,
-                    ["compose", "-f", composeFile, "-p", projectName, "up", "-d"],
+                    ["compose", "-f", composeFile, "-p", projectName, "up", "-d", "--wait", "--wait-timeout", "180"],
                     environment,
-                    TimeSpan.FromMinutes(3),
+                    TimeSpan.FromMinutes(4),
                     throwOnError: true);
             }
             catch
@@ -5865,26 +5722,6 @@ public sealed class SampleSmokeTests
             {
                 // Test cleanup should not hide the original test failure.
             }
-        }
-
-        private static async Task<IReadOnlyList<string>> ListComposeProjectsByPrefixAsync(string projectNamePrefix)
-        {
-            var result = await RunDockerAsync(
-                SampleProcess.FindRepositoryRoot(),
-                ["ps", "-a", "--filter", "label=com.docker.compose.project", "--format", "{{.Label \"com.docker.compose.project\"}}"],
-                null,
-                TimeSpan.FromSeconds(15),
-                throwOnError: false);
-            if (result.ExitCode != 0)
-            {
-                return [];
-            }
-
-            return result.Output
-                .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Where(project => project.StartsWith(projectNamePrefix, StringComparison.OrdinalIgnoreCase))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToArray();
         }
 
         private static async Task RemoveProjectArtifactsAsync(string workingDirectory, string projectName)
@@ -6029,6 +5866,12 @@ public sealed class SampleSmokeTests
 
         public Uri BaseAddress { get; }
 
+        public string DataDirectory => cleanupDirectory ??
+            throw new InvalidOperationException("This sample has no temporary data directory.");
+
+        public string SqlContainerName => Path.GetFileName(DataDirectory) + "-sql";
+        public string SqlDataPath => Path.Combine(DataDirectory, "sql-server");
+
         public static Task<SampleProcess> StartAsync(
             string projectPath,
             int port,
@@ -6037,14 +5880,6 @@ public sealed class SampleSmokeTests
         {
             var root = FindRepositoryRoot();
             var projectFile = Path.Combine(root, projectPath);
-            var projectDirectory = Path.GetDirectoryName(projectFile) ??
-                throw new InvalidOperationException($"Could not resolve sample project directory for '{projectPath}'.");
-            var dataDirectory = Path.Combine(projectDirectory, "Data");
-            if (Directory.Exists(dataDirectory))
-            {
-                Directory.Delete(dataDirectory, recursive: true);
-            }
-
             var baseAddress = new Uri($"http://127.0.0.1:{port}");
             var listenAddress = bindToAnyAddress
                 ? new Uri($"http://0.0.0.0:{port}")
@@ -6065,6 +5900,27 @@ public sealed class SampleSmokeTests
             startInfo.ArgumentList.Add(listenAddress.ToString());
             startInfo.Environment["ASPNETCORE_ENVIRONMENT"] = "Development";
 
+            // Keep development databases and other sample-owned files intact.
+            var dataDirectory = Directory.CreateTempSubdirectory("cloudshell-smoke-").FullName;
+            var sqlSection = Path.GetFileName(projectPath) switch
+            {
+                "CloudShell.ApplicationTopologyHost.csproj" => "ApplicationTopology__SqlServer",
+                "CloudShell.ContainerHost.csproj" => "ContainerHost__SqlServer",
+                _ => null
+            };
+            if (sqlSection is not null)
+            {
+                startInfo.Environment[$"{sqlSection}__ContainerName"] = Path.GetFileName(dataDirectory) + "-sql";
+                startInfo.Environment[$"{sqlSection}__DataPath"] = Path.Combine(dataDirectory, "sql-server");
+            }
+
+            startInfo.Environment["Samples__DataDirectory"] = dataDirectory;
+            startInfo.Environment["CLOUDSHELL_LOCAL_HOSTS_FILE"] = Path.Combine(dataDirectory, "cloudshell.hosts");
+            startInfo.Environment["Persistence__ConnectionString"] =
+                $"Data Source={Path.Combine(dataDirectory, "control-plane.db")}";
+            startInfo.Environment["Identity__BuiltIn__Persistence__ConnectionString"] =
+                $"Data Source={Path.Combine(dataDirectory, "identity.db")}";
+
             if (environment is not null)
             {
                 foreach (var (key, value) in environment)
@@ -6075,7 +5931,7 @@ public sealed class SampleSmokeTests
 
             var process = Process.Start(startInfo) ??
                 throw new InvalidOperationException($"Could not start sample project '{projectPath}'.");
-            var sample = new SampleProcess(process, baseAddress);
+            var sample = new SampleProcess(process, baseAddress, dataDirectory);
             sample.Capture(process.StandardOutput);
             sample.Capture(process.StandardError);
             return Task.FromResult(sample);
@@ -6750,6 +6606,7 @@ public sealed class SampleSmokeTests
             if (!process.HasExited)
             {
                 process.Kill(entireProcessTree: true);
+                process.WaitForExit();
             }
 
             process.Dispose();

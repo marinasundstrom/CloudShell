@@ -1,0 +1,21 @@
+@inject IStringLocalizer<SharedResource> L
+
+@{
+    var items = HideBlankValues
+        ? Attributes?.Where(pair => !string.IsNullOrWhiteSpace(pair.Value)).ToDictionary()
+        : Attributes;
+}
+@if (items is { Count: > 0 })
+{
+    <div class="telemetry-attributes">
+        <ResourceAttributeList Embedded="true" Title="@L["Attributes"].Value" Items="items"
+                               SearchLabel="@L["Search attributes"].Value" SearchPlaceholder="@L["Search"].Value"
+                               PreviousLabel="@L["Previous attributes"].Value" NextLabel="@L["Next attributes"].Value"
+                               NoMatchLabel="@L["No matching attributes"].Value" ClearLabel="@L["Clear filters"].Value" />
+    </div>
+}
+
+@code {
+    [Parameter] public IReadOnlyDictionary<string, string>? Attributes { get; set; }
+    [Parameter] public bool HideBlankValues { get; set; }
+}

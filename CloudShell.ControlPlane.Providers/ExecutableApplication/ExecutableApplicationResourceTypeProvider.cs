@@ -20,6 +20,8 @@ public sealed class ExecutableApplicationResourceTypeProvider :
     public static class Operations
     {
         public static readonly ResourceOperationId Start = "start";
+        public static readonly ResourceOperationId Stop = "stop";
+        public static readonly ResourceOperationId Restart = "restart";
     }
 
     public ResourceTypeId TypeId => ResourceTypeId;
@@ -47,7 +49,9 @@ public sealed class ExecutableApplicationResourceTypeProvider :
         ],
         Operations:
         [
-            new(Operations.Start)
+            new(Operations.Start),
+            new(Operations.Stop),
+            new(Operations.Restart)
         ]);
 
     public bool CanValidate(Resource resource) =>

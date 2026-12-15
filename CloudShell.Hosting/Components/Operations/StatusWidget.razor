@@ -1,0 +1,81 @@
+@inject IStringLocalizer<SharedResource> L
+@inject ShellCatalog Catalog
+@inject ICoreShellRouteService ShellRoutes
+@if (Context.Resource is { } resource)
+{
+    <ResourceStatusSummary Resource="resource" ResourceType="@ResourceTypeDisplay.Resolve(resource, Catalog)" HealthSummary="@Context.Health.GetValueOrDefault(resource.Id)" />
+    <ResourceQuickActions Resource="resource" @key="resource.Id" />
+    <ResourceFailureSummary Resource="resource" Class="status-failure-preview" />
+    <dl><dt>@L["Type"]</dt><dd>@ResourceTypeDisplay.GetName(resource, Catalog)</dd><dt>@L["Management"]</dt><dd>@ManagementLabel(resource.ManagementMode)</dd></dl>
+    <FluentAnchor Class="status-configuration" Appearance="Appearance.Hypertext" Href="@OperationsNavigation.Pane(resource.Id, "overview")">@L["Configuration"]</FluentAnchor>
+}
+else
+{
+    @if (Context.IsLoading)
+    {
+        <PanelLoadingIndicator Label="@L[Context.Resources.Count == 0 ? "Loading resource inventory…" : "Refreshing resource inventory…"].Value" />
+    }
+    @if (Context.Error is not null)
+    {
+        <p role="alert">@L["Resource inventory could not be refreshed. Use Refresh to try again."]</p>
+        @if (Context.Resources.Count > 0) { <p>@L["Showing the last available inventory."]</p> }
+    }
+    @if (Context.Resources.Count > 0 || !Context.IsLoading && Context.Error is null)
+    {
+        <SummaryMetricGrid Inline="true" Compact="true" AriaLabel="@L["Resource lifecycle summary"].Value">
+            @if (Context.Resources.Count == 0)
+            {
+                <SummaryMetricCard Compact="true" Title="@L["Resources"].Value" Value="@(0)" />
+            }
+            else
+            {
+                <SummaryMetricLink Title="@L["Resources"].Value" Value="@Context.Resources.Count" Href="@OperationsNavigation.AllResources"
+                                   AriaLabel="@L["All resources ({0})", Context.Resources.Count].Value" />
+            }
+            @foreach (var group in Context.Resources.GroupBy(r => r.State).OrderBy(g => g.Key))
+            {
+                var label = L[group.Key?.ToString() ?? "No lifecycle"].Value;
+                <SummaryMetricLink Title="@label" Value="@group.Count()" Href="@OperationsNavigation.InventoryByState(group.Key)"
+                                   AriaLabel="@L["{0} ({1})", label, group.Count()].Value" />
+            }
+        </SummaryMetricGrid>
+        @if (Context.Resources.Count == 0)
+        {
+            <p>@L["No resources in this inventory."]</p>
+        }
+        else
+        {
+            var groups = Context.Resources
+                .Where(r => r.ResourceHealthChecks.Count > 0 || Context.Health.GetValueOrDefault(r.Id)?.Checks.Count > 0)
+                .GroupBy(r => Context.Health.GetValueOrDefault(r.Id)?.Status)
+                .OrderByDescending(group => group.Key == ResourceHealthStatus.Unhealthy)
+                .ThenBy(group => group.Key == ResourceHealthStatus.Healthy)
+                .ToArray();
+            @if (groups.Length > 0)
+            {
+                var route = ResourceManagerShellLinks.ResourceManagerPage(ShellRoutes, ResourceManagerShellIds.HealthPage, "/health");
+                <div class="status-health-links" role="group" aria-label="@L["Health by resource"]">
+                    <strong>@L["Health"]</strong>
+                    @foreach (var group in groups)
+                    {
+                        var status = group.Key?.ToString().ToLowerInvariant() ?? "pending";
+                        var href = Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(route, "status", status);
+                        <FluentAnchor Appearance="Appearance.Hypertext" Href="@href">@L[group.Key?.ToString() ?? "Not checked"] (@group.Count())</FluentAnchor>
+                    }
+                </div>
+            }
+        }
+    }
+}
+@code {
+    [CascadingParameter] public OperationsWorkspaceContext Context { get; set; } = default!;
+
+    private string ManagementLabel(ResourceManagementMode mode) => mode switch
+    {
+        ResourceManagementMode.UserManaged => L["User managed"].Value,
+        ResourceManagementMode.ProviderManaged => L["Provider managed"].Value,
+        ResourceManagementMode.OrchestratorManaged => L["Orchestrator managed"].Value,
+        ResourceManagementMode.RuntimeManaged => L["Runtime managed"].Value,
+        _ => mode.ToString()
+    };
+}

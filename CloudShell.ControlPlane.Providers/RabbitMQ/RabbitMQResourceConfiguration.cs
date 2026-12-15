@@ -383,6 +383,30 @@ file static class RabbitMQBootstrapCredentialJson
 
 internal static class RabbitMQResourceConfiguration
 {
+    // Public resource projections deliberately omit passwords. Resolve provider-owned
+    // configuration inside the Control Plane before using the projected fallback.
+    public static async Task<RabbitMQBootstrapCredentials> ResolveManagementCredentialsAsync(
+        ResourceManagerResource resource,
+        IConfiguration configuration,
+        RabbitMQManagementAccessOptions options,
+        IRabbitMQBootstrapCredentialProvider credentials,
+        ResourceGraphModel? graphModel,
+        ResourceGraphResolver? graphResolver,
+        CancellationToken cancellationToken)
+    {
+        if (graphModel is not null && graphResolver is not null)
+        {
+            var snapshot = await graphModel.GetSnapshotAsync(cancellationToken);
+            var resolved = graphResolver.ResolveResource(snapshot, resource.Id).Resource;
+            if (resolved is not null && resolved.Type.TypeId == RabbitMQResourceTypeProvider.ResourceTypeId)
+            {
+                return credentials.ResolveManagementCredentials(resolved, configuration, options);
+            }
+        }
+
+        return credentials.ResolveManagementCredentials(resource, configuration, options);
+    }
+
     public static RabbitMQStartupConfiguration ResolveStartupConfiguration(
         ResourceModelResource resource,
         LocalRabbitMQDockerDefinition definition,

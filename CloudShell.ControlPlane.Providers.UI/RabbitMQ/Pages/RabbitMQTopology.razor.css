@@ -1,0 +1,12 @@
+.topology-actions {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.topology-actions ::deep fluent-search { min-width: 0; }
+@media (pointer: coarse) {
+    .topology-actions ::deep fluent-button { min-height: 44px; }
+}

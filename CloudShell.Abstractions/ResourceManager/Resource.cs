@@ -34,10 +34,16 @@ public sealed record Resource(
     string? OwnerResourceId = null,
     ResourceCleanupBehavior CleanupBehavior = ResourceCleanupBehavior.None,
     string? DisplayName = null,
-    IReadOnlyList<ResourceLogSource>? LogSources = null)
+    IReadOnlyList<ResourceLogSource>? LogSources = null,
+    IReadOnlyDictionary<string, string>? Tags = null,
+    IReadOnlyDictionary<string, string>? SystemLabels = null)
 {
     private static readonly IReadOnlyDictionary<string, string> EmptyAttributes =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+    public IReadOnlyDictionary<string, string> ResourceTags => Tags ?? global::CloudShell.Abstractions.ResourceManager.ResourceTags.Empty;
+
+    public IReadOnlyDictionary<string, string> ResourceSystemLabels => SystemLabels ?? global::CloudShell.Abstractions.ResourceManager.ResourceSystemLabels.Create(this);
 
     public string PrimaryEndpoint =>
         ResourceEndpointNetworkMappings.FirstOrDefault()?.Address ??

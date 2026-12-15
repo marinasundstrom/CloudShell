@@ -38,3 +38,14 @@ authorization, richer diagnostics, and UI flows remain post-switch work.
   attached through the setup handler seam.
 - Directory/client materialization, credential issuance, grant reconciliation,
   authorization, provider-owned diagnostics, and UI registration/update flow.
+
+## Shared host setup adapter
+
+The built-in runtime registrations now bridge graph setup to
+`IResourceIdentityProviderSetupCoordinator`. Control Plane implements the
+coordinator using host-defined provider/resource attachments and
+`IResourceIdentityProviderSetupHandler` implementations. The graph action carries
+identity-provisioning permission and missing setup handlers are errors.
+See [identity setup runtime](../../docs/authentication-and-authorization.md#graph-identity-setup-runtime)
+for authoring, host ownership, security, diagnostics and retry requirements.
+The ThirdPartyIdentity sample's custom adapter remains supported.

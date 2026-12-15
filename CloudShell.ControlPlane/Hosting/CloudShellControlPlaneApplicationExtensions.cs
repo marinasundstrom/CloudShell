@@ -36,7 +36,7 @@ public static class CloudShellControlPlaneApplicationExtensions
         {
             await provider.CleanupHostScopedResourcesAsync();
         }
-        await app.Services.StartProgrammaticResourceDeclarationsAsync();
+        await app.Services.StartProgrammaticResourceDeclarationsAsync(app.Lifetime.ApplicationStopping);
 
         if (usesLocalIdentity)
         {

@@ -12,7 +12,8 @@ public sealed record ResourceTypeContribution(
     IReadOnlyList<ResourcePredefinedViewSectionContribution>? PredefinedViewSections = null,
     IReadOnlyList<ResourceEndpointDescriptor>? EndpointDescriptors = null,
     ResourceTypeProbeOptions? ProbeOptions = null,
-    ResourceClass ResourceClass = ResourceClass.Generic)
+    ResourceClass ResourceClass = ResourceClass.Generic,
+    bool RequiresResourceDefinitionSupport = false)
 {
     public IReadOnlyList<ResourceTabContribution> ResourceTabs => Tabs ?? [];
 

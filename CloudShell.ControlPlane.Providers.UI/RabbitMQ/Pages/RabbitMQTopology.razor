@@ -1,290 +1,225 @@
+<ProviderStyles />
+
 @using System.Globalization
+@using CloudShell.Hosting.Components.Layout
+@implements IDisposable
 @inject IResourceManager ResourceManager
 @inject IRabbitMQBrokerTopologyProvider TopologyProvider
 
-@if (Broker is null)
-{
-    <EmptyState Title="RabbitMQ broker is unavailable"
-                Message="The resource may have been removed or is no longer visible." />
-}
-else if (!BuiltInProviderResourceUiTypes.IsRabbitMQ(Broker.EffectiveTypeId))
+@if (Panel.Unsupported)
 {
     <EmptyState Title="Topology is not supported"
                 Message="This resource type does not expose RabbitMQ topology." />
 }
 else
 {
-    <div class="blade-section-header">
-        <div>
-            <h3>Topology</h3>
-            <p>@GetTopologySummary()</p>
-        </div>
-        <FluentButton Appearance="Appearance.Neutral"
-                      IconStart="@(new Icons.Regular.Size20.ArrowSync())"
-                      Disabled="@IsLoading"
-                      OnClick="RefreshTopologyAsync">
-            @(IsLoading ? "Refreshing" : "Refresh")
-        </FluentButton>
-    </div>
-
-    @if (IsLoading)
-    {
-        <EmptyState Title="Loading topology"
-                    Message="CloudShell is reading RabbitMQ queues and exchanges." />
-    }
-    else if (Topology?.Succeeded == false)
-    {
-        <EmptyState Title="Topology is unavailable"
-                    Message="@Topology.ErrorMessage" />
-    }
-    else
-    {
-        <section class="blade-section">
-            <div class="blade-section-header">
-                <div>
-                    <h3>Virtual host summary</h3>
-                    <p>Observed broker-native topology for @FormatVirtualHost(Topology?.VirtualHost).</p>
-                </div>
+    <ResourcePanel IsRefreshing="@(IsLoading && Panel.Data is not null)" Title="Topology"
+                   Description="@(Topology is { } data ? $"Virtual host {FormatVirtualHost(data.VirtualHost)} · {FormatTimestamp(data.ObservedAt)}" : null)">
+        <Actions>
+            <div class="topology-actions">
+                <FluentSearch @bind-Value="Search" Immediate="true" Placeholder="Filter names or keys"
+                              aria-label="Filter topology by name or key" />
+                <FluentButton Appearance="Appearance.Neutral" Title="Refresh topology" aria-label="Refresh topology"
+                              IconStart="@(new Icons.Regular.Size20.ArrowSync())"
+                              Disabled="@IsLoading" OnClick="RefreshTopologyAsync" />
             </div>
-            <div class="generated-list">
-                <div>
-                    <strong>Queues</strong>
-                    <span>@FormatNumber(Topology?.Queues.Count)</span>
-                </div>
-                <div>
-                    <strong>Exchanges</strong>
-                    <span>@FormatNumber(Topology?.Exchanges.Count)</span>
-                </div>
-                <div>
-                    <strong>Bindings</strong>
-                    <span>@FormatNumber(Topology?.Bindings.Count)</span>
-                </div>
-                <div>
-                    <strong>Observed</strong>
-                    <span>@FormatTimestamp(Topology?.ObservedAt)</span>
-                </div>
-            </div>
-        </section>
-
-        <section class="blade-section">
-            <div class="blade-section-header">
-                <div>
-                    <h3>Queues</h3>
-                    <p>@GetQueueSummary()</p>
-                </div>
-            </div>
-            @if (Topology?.Queues.Count > 0)
+        </Actions>
+        <ChildContent>
+            @if (IsLoading && Panel.Data is null)
             {
-                <ResourceTable AriaLabel="RabbitMQ queues">
-                    <thead>
-                        <tr>
-                            <th>Name</th>
-                            <th>Type</th>
-                            <th>State</th>
-                            <th>Messages</th>
-                            <th>Consumers</th>
-                            <th>Durable</th>
-                            <th>Auto delete</th>
-                            <th>Exclusive</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var queue in Topology.Queues)
-                        {
+                <PanelLoadingIndicator Label="Loading topology…" />
+            }
+            @if (Panel.Failed)
+            {
+                <p role="alert">Could not load topology. @(Panel.Data is null ? "Check broker availability and refresh." : "Showing the last successful results.")</p>
+            }
+            @if (Topology is { } topology)
+            {
+                var results = Filter(topology, Search.Trim());
+                var count = Count(results, Selected);
+                var start = Math.Min(Page, Math.Max(0, count - 1) / PageSize) * PageSize;
+                <ResourceViewSelector TValue="Category" Value="Selected" ValueChanged="Select"
+                                      AriaLabel="Topology views" Count="@(category => Count(results, category))" />
+                @if (count > PageSize)
+                {
+                    <ResourcePager Start="start" Count="count" PageSize="PageSize"
+                                   OnMove="@(direction => Page = start / PageSize + direction)"
+                                   PreviousLabel="Previous topology page" NextLabel="Next topology page" />
+                }
+                @if (count == 0)
+                {
+                    var kind = Selected.ToString().ToLowerInvariant();
+                    @if (Count(topology, Selected) > 0)
+                    {
+                        <EmptyState Title="@($"No matching {kind}")" Message="Try another name or key, or clear the filter." />
+                    }
+                    else
+                    {
+                        <EmptyState Title="@($"No {kind}")" Message="@($"RabbitMQ did not report {kind} for this virtual host.")" />
+                    }
+                }
+                else if (Selected == Category.Queues)
+                {
+                    <ResourceTable StackOnNarrow="true" AriaLabel="RabbitMQ queues">
+                        <thead>
                             <tr>
-                                <td>
-                                    <ResourceTableIdentity IconName="queue"
-                                                           IconTitle="Queue"
-                                                           Title="@FormatName(queue.Name)"
-                                                           Summary="@queue.VirtualHost" />
-                                </td>
-                                <td>@FormatQueueType(queue.Type)</td>
-                                <td>@FormatQueueState(queue.State)</td>
-                                <td>@FormatNumber(queue.Messages)</td>
-                                <td>@FormatNumber(queue.Consumers)</td>
-                                <td>@FormatBoolean(queue.Durable)</td>
-                                <td>@FormatBoolean(queue.AutoDelete)</td>
-                                <td>@FormatBoolean(queue.Exclusive)</td>
+                                <th scope="col" class="text-cell">Name</th>
+                                <th scope="col">State</th>
+                                <th scope="col">Messages</th>
+                                <th scope="col">Consumers</th>
+                                <th scope="col">Durable</th>
+                                <th scope="col">Auto delete</th>
+                                <th scope="col">Exclusive</th>
                             </tr>
-                        }
-                    </tbody>
-                </ResourceTable>
-            }
-            else
-            {
-                <EmptyState Title="No queues"
-                            Message="RabbitMQ did not report queues for this virtual host." />
-            }
-        </section>
-
-        <section class="blade-section">
-            <div class="blade-section-header">
-                <div>
-                    <h3>Exchanges</h3>
-                    <p>@GetExchangeSummary()</p>
-                </div>
-            </div>
-            @if (Topology?.Exchanges.Count > 0)
-            {
-                <ResourceTable AriaLabel="RabbitMQ exchanges">
-                    <thead>
-                        <tr>
-                            <th>Name</th>
-                            <th>Type</th>
-                            <th>Durable</th>
-                            <th>Auto delete</th>
-                            <th>Internal</th>
-                            <th>Virtual host</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var exchange in Topology.Exchanges)
-                        {
+                        </thead>
+                        <tbody>
+                            @foreach (var queue in results.Queues.Skip(start).Take(PageSize))
+                            {
+                                <tr>
+                                    <ResourceTableCell Label="Name" class="text-cell">
+                                        <ResourceTableIdentity IconName="queue"
+                                                               IconTitle="Queue"
+                                                               Title="@FormatName(queue.Name)"
+                                                               Summary="@FormatQueueType(queue.Type)" />
+                                    </ResourceTableCell>
+                                    <ResourceTableCell Label="State">@FormatQueueState(queue.State)</ResourceTableCell>
+                                    <ResourceTableCell Label="Messages" class="numeric-value">@FormatNumber(queue.Messages)</ResourceTableCell>
+                                    <ResourceTableCell Label="Consumers" class="numeric-value">@FormatNumber(queue.Consumers)</ResourceTableCell>
+                                    <ResourceTableCell Label="Durable">@FormatBoolean(queue.Durable)</ResourceTableCell>
+                                    <ResourceTableCell Label="Auto delete">@FormatBoolean(queue.AutoDelete)</ResourceTableCell>
+                                    <ResourceTableCell Label="Exclusive">@FormatBoolean(queue.Exclusive)</ResourceTableCell>
+                                </tr>
+                            }
+                        </tbody>
+                    </ResourceTable>
+                }
+                else if (Selected == Category.Exchanges)
+                {
+                    <ResourceTable StackOnNarrow="true" AriaLabel="RabbitMQ exchanges">
+                        <thead>
                             <tr>
-                                <td>
-                                    <ResourceTableIdentity IconName="queue"
-                                                           IconTitle="Exchange"
-                                                           Title="@FormatName(exchange.Name)"
-                                                           Summary="@exchange.VirtualHost" />
-                                </td>
-                                <td>@FormatExchangeType(exchange.Type)</td>
-                                <td>@FormatBoolean(exchange.Durable)</td>
-                                <td>@FormatBoolean(exchange.AutoDelete)</td>
-                                <td>@FormatBoolean(exchange.Internal)</td>
-                                <td>@FormatVirtualHost(exchange.VirtualHost)</td>
+                                <th scope="col" class="text-cell">Name</th>
+                                <th scope="col">Durable</th>
+                                <th scope="col">Auto delete</th>
+                                <th scope="col">Internal</th>
                             </tr>
-                        }
-                    </tbody>
-                </ResourceTable>
-            }
-            else
-            {
-                <EmptyState Title="No exchanges"
-                            Message="RabbitMQ did not report exchanges for this virtual host." />
-            }
-        </section>
-
-        <section class="blade-section">
-            <div class="blade-section-header">
-                <div>
-                    <h3>Bindings</h3>
-                    <p>@GetBindingSummary()</p>
-                </div>
-            </div>
-            @if (Topology?.Bindings.Count > 0)
-            {
-                <ResourceTable AriaLabel="RabbitMQ bindings">
-                    <thead>
-                        <tr>
-                            <th>Source exchange</th>
-                            <th>Destination</th>
-                            <th>Destination type</th>
-                            <th>Routing key</th>
-                            <th>Virtual host</th>
-                            <th>Properties key</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var binding in Topology.Bindings)
-                        {
+                        </thead>
+                        <tbody>
+                            @foreach (var exchange in results.Exchanges.Skip(start).Take(PageSize))
+                            {
+                                <tr>
+                                    <ResourceTableCell Label="Name" class="text-cell">
+                                        <ResourceTableIdentity IconName="queue"
+                                                               IconTitle="Exchange"
+                                                               Title="@FormatName(exchange.Name)"
+                                                               Summary="@FormatExchangeType(exchange.Type)" />
+                                    </ResourceTableCell>
+                                    <ResourceTableCell Label="Durable">@FormatBoolean(exchange.Durable)</ResourceTableCell>
+                                    <ResourceTableCell Label="Auto delete">@FormatBoolean(exchange.AutoDelete)</ResourceTableCell>
+                                    <ResourceTableCell Label="Internal">@FormatBoolean(exchange.Internal)</ResourceTableCell>
+                                </tr>
+                            }
+                        </tbody>
+                    </ResourceTable>
+                }
+                else if (Selected == Category.Bindings)
+                {
+                    <ResourceTable StackOnNarrow="true" AriaLabel="RabbitMQ bindings">
+                        <thead>
                             <tr>
-                                <td>@FormatName(binding.Source)</td>
-                                <td>
-                                    <ResourceTableIdentity IconName="queue"
-                                                           IconTitle="Binding destination"
-                                                           Title="@FormatName(binding.Destination)"
-                                                           Summary="@FormatDestinationSummary(binding)" />
-                                </td>
-                                <td>@FormatDestinationType(binding.DestinationType)</td>
-                                <td>@FormatRoutingKey(binding.RoutingKey)</td>
-                                <td>@FormatVirtualHost(binding.VirtualHost)</td>
-                                <td>@FormatNullable(binding.PropertiesKey)</td>
+                                <th scope="col" class="text-cell">Source exchange</th>
+                                <th scope="col">Destination</th>
+                                <th scope="col" class="text-cell">Routing key</th>
+                                <th scope="col" class="text-cell">Properties key</th>
                             </tr>
-                        }
-                    </tbody>
-                </ResourceTable>
+                        </thead>
+                        <tbody>
+                            @foreach (var binding in results.Bindings.Skip(start).Take(PageSize))
+                            {
+                                <tr>
+                                    <ResourceTableCell Label="Source exchange" class="text-cell">@FormatName(binding.Source)</ResourceTableCell>
+                                    <ResourceTableCell Label="Destination" class="text-cell">
+                                        <ResourceTableIdentity IconName="queue"
+                                                               IconTitle="Binding destination"
+                                                               Title="@FormatName(binding.Destination)"
+                                                               Summary="@FormatDestinationType(binding.DestinationType)" />
+                                    </ResourceTableCell>
+                                    <ResourceTableCell Label="Routing key" class="text-cell">@FormatRoutingKey(binding.RoutingKey)</ResourceTableCell>
+                                    <ResourceTableCell Label="Properties key" class="text-cell">@FormatNullable(binding.PropertiesKey)</ResourceTableCell>
+                                </tr>
+                            }
+                        </tbody>
+                    </ResourceTable>
+                }
             }
-            else
-            {
-                <EmptyState Title="No bindings"
-                            Message="RabbitMQ did not report bindings for this virtual host." />
-            }
-        </section>
-    }
+        </ChildContent>
+    </ResourcePanel>
 }
 
 @code {
     [Parameter]
     public string? ResourceId { get; set; }
 
-    private Resource? Broker { get; set; }
-    private RabbitMQBrokerTopologyResult? Topology { get; set; }
-    private bool IsLoading { get; set; }
+    private readonly BrokerPanelSnapshot<RabbitMQBrokerTopologyResult> Panel = new();
+    private RabbitMQBrokerTopologyResult? Topology => Panel.Data;
+    private bool IsLoading => Panel.IsLoading;
 
-    protected override Task OnParametersSetAsync() => RefreshTopologyAsync();
-
-    private async Task RefreshTopologyAsync()
+    private enum Category { Queues, Exchanges, Bindings }
+    private const int PageSize = 5;
+    private Category Selected;
+    private int Page;
+    private string? BrokerId;
+    private string Search
     {
-        if (IsLoading)
+        get;
+        set
         {
-            return;
+            if (field != value) Page = 0;
+            field = value;
         }
+    } = "";
 
-        IsLoading = true;
-        try
+    protected override Task OnParametersSetAsync()
+    {
+        if (BrokerId != ResourceId)
         {
-            Broker = string.IsNullOrWhiteSpace(ResourceId)
-                ? null
-                : await ResourceManager.GetResourceAsync(ResourceId);
-            Topology = Broker is null ||
-                !BuiltInProviderResourceUiTypes.IsRabbitMQ(Broker.EffectiveTypeId)
-                    ? null
-                    : await TopologyProvider.GetTopologyAsync(Broker);
+            BrokerId = ResourceId;
+            Search = "";
+            Select(Category.Queues);
         }
-        finally
-        {
-            IsLoading = false;
-        }
+        return RefreshTopologyAsync();
     }
 
-    private string GetTopologySummary()
+    private void Select(Category category)
     {
-        if (Topology is null)
+        Selected = category;
+        Page = 0;
+    }
+
+    private static int Count(RabbitMQBrokerTopologyResult result, Category category) => category switch
+    {
+        Category.Queues => result.Queues.Count,
+        Category.Exchanges => result.Exchanges.Count,
+        _ => result.Bindings.Count
+    };
+
+    private static RabbitMQBrokerTopologyResult Filter(RabbitMQBrokerTopologyResult data, string query)
+    {
+        if (query.Length == 0) return data;
+        bool Matches(string? value) => value?.Contains(query, StringComparison.OrdinalIgnoreCase) == true;
+        return data with
         {
-            return "Read-only RabbitMQ queues and exchanges from the broker management API.";
-        }
-
-        if (!Topology.Succeeded)
-        {
-            return $"CloudShell could not read RabbitMQ topology for virtual host {Topology.VirtualHost}.";
-        }
-
-        return $"Virtual host {FormatVirtualHost(Topology.VirtualHost)}: {Topology.Queues.Count.ToString(CultureInfo.InvariantCulture)} queue(s), {Topology.Exchanges.Count.ToString(CultureInfo.InvariantCulture)} exchange(s), {Topology.Bindings.Count.ToString(CultureInfo.InvariantCulture)} binding(s).";
+            Queues = data.Queues.Where(q => Matches(FormatName(q.Name))).ToArray(),
+            Exchanges = data.Exchanges.Where(e => Matches(FormatName(e.Name))).ToArray(),
+            Bindings = data.Bindings.Where(b => Matches(FormatName(b.Source)) || Matches(FormatName(b.Destination))
+                || Matches(b.RoutingKey) || Matches(b.PropertiesKey)).ToArray()
+        };
     }
 
-    private string GetQueueSummary()
-    {
-        var count = Topology?.Queues.Count ?? 0;
-        return count == 1
-            ? "1 queue was reported by RabbitMQ."
-            : $"{count.ToString(CultureInfo.InvariantCulture)} queues were reported by RabbitMQ.";
-    }
+    private Task RefreshTopologyAsync() =>
+        Panel.LoadAsync(ResourceId, ResourceManager, TopologyProvider.GetTopologyAsync, result => result.Succeeded);
 
-    private string GetExchangeSummary()
-    {
-        var count = Topology?.Exchanges.Count ?? 0;
-        return count == 1
-            ? "1 exchange was reported by RabbitMQ."
-            : $"{count.ToString(CultureInfo.InvariantCulture)} exchanges were reported by RabbitMQ.";
-    }
-
-    private string GetBindingSummary()
-    {
-        var count = Topology?.Bindings.Count ?? 0;
-        return count == 1
-            ? "1 binding was reported by RabbitMQ."
-            : $"{count.ToString(CultureInfo.InvariantCulture)} bindings were reported by RabbitMQ.";
-    }
+    public void Dispose() => Panel.Dispose();
 
     private static string FormatVirtualHost(string? virtualHost) =>
         string.IsNullOrWhiteSpace(virtualHost) ? "(default)" : virtualHost;
@@ -340,7 +275,7 @@ else
         };
 
     private static string FormatNumber(int? value) =>
-        value?.ToString(CultureInfo.InvariantCulture) ?? "Not reported";
+        value?.ToString("N0", CultureInfo.CurrentCulture) ?? "Not reported";
 
     private static string FormatBoolean(bool value) =>
         value ? "Yes" : "No";
@@ -348,8 +283,4 @@ else
     private static string FormatTimestamp(DateTimeOffset? value) =>
         value?.ToLocalTime().ToString("g", CultureInfo.CurrentCulture) ?? "Not reported";
 
-    private static string FormatDestinationSummary(RabbitMQBindingInfo binding) =>
-        string.IsNullOrWhiteSpace(binding.RoutingKey)
-            ? FormatDestinationType(binding.DestinationType)
-            : $"{FormatDestinationType(binding.DestinationType)} via {binding.RoutingKey}";
 }

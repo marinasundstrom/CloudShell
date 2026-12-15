@@ -11,7 +11,7 @@ public sealed class VirtualNetworkResourceManagerEndpointProjectionProvider :
     {
         ArgumentNullException.ThrowIfNull(resource);
 
-        if (resource.Type.TypeId != VirtualNetworkResourceTypeProvider.ResourceTypeId)
+        if (!resource.Capabilities.Has(VirtualNetworkResourceTypeProvider.Capabilities.NetworkingVirtualNetwork))
         {
             return null;
         }

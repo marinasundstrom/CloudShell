@@ -25,6 +25,7 @@ public static class PythonAppResourceTypeServiceCollectionExtensions
 
         services.AddNetworkingEndpointGraphShapes();
         services.AddProviderExecutionDispatcher();
+        services.AddApplicationDevelopmentOperations();
 
         if (!services.Any(descriptor =>
                 descriptor.ServiceType == typeof(ResourceClassDefinition) &&
@@ -91,6 +92,8 @@ public static class PythonAppResourceTypeServiceCollectionExtensions
                 IPythonAppRuntimeEnvironmentProvider,
                 PythonAppServiceDiscoveryEnvironmentResolver>());
         services.TryAddSingleton<PythonAppProcessRuntimeController>();
+        services.AddOptions<ProcessRuntimeSupervisionOptions>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<Microsoft.Extensions.Hosting.IHostedService, ProcessRuntimeHostLifetime<PythonAppProcessRuntimeController>>());
         services.TryAddSingleton<IPythonAppRuntimeController>(
             serviceProvider => serviceProvider.GetRequiredService<PythonAppProcessRuntimeController>());
         services.TryAddSingleton<IPythonAppRuntimeOutputReader>(

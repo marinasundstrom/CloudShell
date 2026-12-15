@@ -103,30 +103,19 @@ public sealed class LocalDockerContainerRuntimeHandler(
             {
                 case ResourceActionIds.Start:
                     await StartAsync(resource, definition, cancellationToken);
-                    ClearStatusCache(resource);
                     break;
                 case ResourceActionIds.Stop:
                     await RemoveAsync(definition, cancellationToken);
-                    ClearStatusCache(resource);
                     break;
                 case ResourceActionIds.Restart:
                     await RemoveAsync(definition, cancellationToken);
                     await StartAsync(resource, definition, cancellationToken);
-                    ClearStatusCache(resource);
                     break;
                 case ResourceActionIds.Pause:
-                    await docker.RunAsync(
-                        ["pause", definition.ContainerName],
-                        cancellationToken,
-                        throwOnError: false);
-                    ClearStatusCache(resource);
+                    await RunMutationAsync(["pause", definition.ContainerName], cancellationToken);
                     break;
                 case "docker.unpause":
-                    await docker.RunAsync(
-                        ["unpause", definition.ContainerName],
-                        cancellationToken,
-                        throwOnError: false);
-                    ClearStatusCache(resource);
+                    await RunMutationAsync(["unpause", definition.ContainerName], cancellationToken);
                     break;
                 default:
                     throw new NotSupportedException(
@@ -135,17 +124,33 @@ public sealed class LocalDockerContainerRuntimeHandler(
 
             return [];
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception exception)
         {
+            var reason = exception is TimeoutException
+                ? "The Docker command timed out."
+                : "Check the Docker daemon and container state.";
             return
             [
                 ResourceDefinitionDiagnostic.Error(
                     RuntimeLifecycleFailedDiagnosticCode,
-                    exception.Message,
+                    $"Docker container operation '{operationId.Value}' failed. {reason}",
                     resource.EffectiveResourceId)
             ];
         }
+        finally
+        {
+            ClearStatusCache(resource);
+        }
     }
+
+    private static bool IsMissing(LocalDockerContainerCommandResult result) =>
+        result.ExitCode == 1 &&
+        (result.Error.Contains("No such container", StringComparison.OrdinalIgnoreCase) ||
+         result.Error.Contains("No such object", StringComparison.OrdinalIgnoreCase));
 
     private DockerContainerRuntimeStatus ResolveStatus(LocalDockerContainerDefinition definition)
     {
@@ -153,19 +158,9 @@ public sealed class LocalDockerContainerRuntimeHandler(
             ["container", "inspect", "--format", "{{.State.Status}}", definition.ContainerName],
             throwOnError: false,
             timeout: definition.StatusProbeTimeout);
-        if (result.ExitCode == LocalDockerContainerCommandResult.TimeoutExitCode)
-        {
-            return DockerContainerRuntimeStatus.Unknown;
-        }
-
-        if (result.ExitCode == LocalDockerContainerCommandResult.UnavailableExitCode)
-        {
-            return DockerContainerRuntimeStatus.Unknown;
-        }
-
         if (result.ExitCode != 0)
         {
-            return DockerContainerRuntimeStatus.Stopped;
+            return IsMissing(result) ? DockerContainerRuntimeStatus.Stopped : DockerContainerRuntimeStatus.Unknown;
         }
 
         return result.Output.Trim().ToLowerInvariant() switch
@@ -192,8 +187,13 @@ public sealed class LocalDockerContainerRuntimeHandler(
                 return;
             }
 
-            await docker.RunAsync(["start", definition.ContainerName], cancellationToken);
+            await RunMutationAsync(["start", definition.ContainerName], cancellationToken);
             return;
+        }
+
+        if (!IsMissing(status))
+        {
+            EnsureSucceeded(status);
         }
 
         var image = resource.Attributes.GetString(
@@ -214,7 +214,7 @@ public sealed class LocalDockerContainerRuntimeHandler(
         arguments.AddRange(definition.AdditionalRunArguments);
         arguments.Add(image);
 
-        await docker.RunAsync(arguments, cancellationToken);
+        await RunMutationAsync(arguments, cancellationToken);
     }
 
     private static void AddPortBinding(
@@ -256,14 +256,39 @@ public sealed class LocalDockerContainerRuntimeHandler(
         return uri.Port;
     }
 
+    private async Task RunMutationAsync(IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+    {
+        var result = await docker.RunAsync(arguments, cancellationToken, throwOnError: false);
+        EnsureSucceeded(result);
+    }
+
     private async Task RemoveAsync(
         LocalDockerContainerDefinition definition,
-        CancellationToken cancellationToken) =>
-        await docker.RunAsync(
+        CancellationToken cancellationToken)
+    {
+        var result = await docker.RunAsync(
             ["rm", "-f", definition.ContainerName],
             cancellationToken,
             throwOnError: false,
             timeout: definition.RemoveTimeout);
+        if (!IsMissing(result))
+        {
+            EnsureSucceeded(result);
+        }
+    }
+
+    private static void EnsureSucceeded(LocalDockerContainerCommandResult result)
+    {
+        if (result.ExitCode == LocalDockerContainerCommandResult.TimeoutExitCode)
+        {
+            throw new TimeoutException();
+        }
+
+        if (result.ExitCode != 0)
+        {
+            throw new InvalidOperationException("Docker command failed.");
+        }
+    }
 
     private void ClearStatusCache(Resource resource)
     {

@@ -3,7 +3,8 @@ using Microsoft.Extensions.Configuration;
 namespace CloudShell.ControlPlane.Providers;
 
 public sealed class ResourceModelSqlServerReadinessProbe(
-    IConfiguration configuration) : ILocalSqlServerReadinessProbe
+    IConfiguration configuration,
+    IContainerHostCommandPlatform? commandPlatform = null) : ILocalSqlServerReadinessProbe
 {
     public async Task WaitUntilReadyAsync(
         Resource resource,
@@ -13,7 +14,8 @@ public sealed class ResourceModelSqlServerReadinessProbe(
                 resource,
                 configuration,
                 "master",
-                out var connectionString))
+                out var connectionString,
+                commandPlatform))
         {
             throw new InvalidOperationException(
                 $"SQL Server resource '{resource.Name}' cannot be started because its TDS endpoint or administrator password is not available.");

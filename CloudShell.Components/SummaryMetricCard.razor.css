@@ -1,11 +1,19 @@
 .metric-card {
-    border: 1px solid var(--cloudshell-stroke);
-    border-radius: 6px;
-    background: var(--cloudshell-surface);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, .04);
+    container-type: inline-size;
+    border: 1px solid var(--cloudshell-panel-border, transparent);
+    border-radius: var(--cloudshell-panel-radius, 10px);
+    background: var(--cloudshell-panel-background, var(--cloudshell-surface));
+    box-shadow: var(--cloudshell-panel-shadow);
     position: relative;
-    min-height: 7.1rem;
-    padding: .9rem;
+    min-height: 6rem;
+    padding: var(--cloudshell-panel-padding, .9rem);
+}
+
+.metric-card span,
+.metric-card strong,
+.metric-card small {
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .metric-card span,
@@ -18,6 +26,7 @@
     display: block;
     margin: .25rem 0;
     font-size: 1.8rem;
+    line-height: 1.15;
     font-weight: 650;
     color: var(--cloudshell-text);
 }
@@ -44,9 +53,9 @@
     align-self: center;
     width: 2.6rem;
     height: 2.6rem;
-    border: 1px solid var(--cloudshell-divider);
-    border-radius: 999px;
-    background: var(--cloudshell-surface-muted);
+    border: 0;
+    border-radius: var(--cloudshell-control-radius, 6px);
+    background: var(--cloudshell-accent-subtle, var(--cloudshell-surface-muted));
     color: var(--cloudshell-accent-foreground);
 }
 
@@ -57,24 +66,18 @@
     height: 1.35rem;
 }
 
-.metric-card-warning {
-    border-color: #f2c94c;
-    background: var(--cloudshell-warning-fill);
-}
-
 .metric-summary-card {
     display: grid;
     gap: .18rem;
     min-width: 0;
-    padding: .65rem .75rem;
-    border: 1px solid var(--cloudshell-divider);
-    border-radius: 4px;
-    background: var(--cloudshell-surface-muted);
+    padding: var(--cloudshell-summary-padding, .65rem .75rem);
+    border: 0;
+    border-radius: var(--cloudshell-control-radius, 6px);
+    background: var(--cloudshell-inset-background, var(--cloudshell-surface));
 }
 
 .metric-summary-card span,
-.metric-summary-card strong,
-.metric-summary-card small {
+.metric-summary-card strong {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -87,4 +90,71 @@
 
 .metric-summary-card strong {
     font-size: 1.25rem;
+}
+
+.metric-card-warning { background: var(--cloudshell-warning-fill); }
+
+.metric-summary-card small {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.4;
+}
+
+/* Keep narrow cards readable in side panels and on small screens. */
+@container (max-width: 18rem) {
+    .metric-card-icon-shell {
+        width: 1.5rem;
+        height: 1.5rem;
+        grid-row: 1;
+        align-self: start;
+    }
+
+    .metric-card.has-icon strong,
+    .metric-card.has-icon small {
+        grid-column: 1 / -1;
+    }
+}
+
+.metric-disclosure { display: none; }
+
+@media (max-width: 600px) {
+    .metric-card,
+    .metric-card.has-icon {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) fit-content(47%) auto;
+        grid-template-rows: auto;
+        align-items: center;
+        column-gap: .4rem;
+        min-height: var(--cloudshell-phone-row-height, 44px);
+        padding: 0 .25rem;
+        border: 0;
+        border-bottom: 1px solid var(--cloudshell-divider);
+        border-radius: 0;
+        box-shadow: none;
+    }
+
+    .metric-card:not(.metric-card-warning) { background: transparent; }
+    .metric-card .metric-card-icon-shell {
+        grid-area: 1 / 1;
+        align-self: center;
+        width: 1.5rem;
+        height: 1.5rem;
+        background: transparent;
+    }
+    .metric-card > span, .metric-card.has-icon > span { grid-area: 1 / 2; font-size: .9rem; }
+    .metric-card > strong, .metric-card.has-icon > strong {
+        grid-area: 1 / 3;
+        font-size: 1.05rem;
+        font-variant-numeric: tabular-nums;
+        text-align: end;
+    }
+    .metric-disclosure { display: flex; grid-area: 1 / 4; }
+    .metric-disclosure ::deep fluent-button { width: 44px; height: 44px; }
+    .metric-disclosure ::deep fluent-button:not(:hover):not(:active)::part(control) { background: transparent; }
+    .metric-card > small { display: none; }
+    .metric-card > small.expanded {
+        display: block;
+        grid-column: 2 / -1;
+        padding-bottom: .6rem;
+    }
 }

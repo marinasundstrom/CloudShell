@@ -1,4 +1,4 @@
-@using System.Globalization
+@using CloudShell.Hosting.Components.Operations
 @using System.Diagnostics.CodeAnalysis
 @using CloudShell.Abstractions.Authorization
 @using CloudShell.Abstractions.ResourceManager
@@ -8,8 +8,6 @@
 @inject ILogManager LogManager
 @inject IResourceHealthManager HealthManager
 @inject ICloudShellAuthorizationService Authorization
-@inject NavigationManager Navigation
-@inject IJSRuntime JS
 @inject ResourceManagerDisplaySettings DisplaySettings
 @inject ShellCatalog ShellCatalog
 @inject ICoreShellRouteService ShellRoutes
@@ -64,18 +62,22 @@
         DisplaySelection = await DisplaySettings.GetAsync();
         ChildResources = (await ResourceManager.ListResourceChildrenAsync(Resource.Id))
             .Where(DisplaySelection.ShowsResource)
+            .OrderBy(GetResourceLabel, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(child => child.Id, StringComparer.OrdinalIgnoreCase)
             .ToArray();
-        DependentResources = await LoadDependentResourcesAsync();
+        var inventory = await ResourceManager.ListResourcesAsync();
+        DependentResources = GetDependentResources(inventory);
         LogSources = ResourceLogSources is { Count: > 0 }
             ? ResourceLogSources
             : Authorization.CanReadLogs()
                 ? await LogManager.ListLogSourcesAsync(new LogQuery(ResourceId: Resource.Id))
                 : [];
         Capabilities = await ResourceManager.GetResourceOperationCapabilitiesAsync(Resource);
-        InboundNetworkMappings = await LoadInboundNetworkMappingsAsync();
-        InboundLoadBalancerRoutes = await LoadInboundLoadBalancerRoutesAsync();
-        InboundNameMappings = await LoadInboundNameMappingsAsync();
-        RelatedResources = await LoadRelatedResourcesAsync();
+        var networks = inventory.Where(item => item.ResourceClass == ResourceClass.Network).ToArray();
+        InboundNetworkMappings = GetInboundNetworkMappings(networks);
+        InboundLoadBalancerRoutes = GetInboundLoadBalancerRoutes(networks);
+        InboundNameMappings = GetInboundNameMappings(inventory);
+        RelatedResources = await LoadRelatedResourcesAsync(inventory);
         RelatedLogsByResourceId = await LoadRelatedLogsAsync(RelatedResources.Keys);
         RelatedHealthByResourceId = await LoadRelatedHealthAsync(RelatedResources.Keys);
         RelatedCapabilitiesByResourceId = await LoadRelatedCapabilitiesAsync(RelatedResources.Keys);
@@ -100,12 +102,17 @@
 
         if (GetOverviewDiagnostics() is { Count: > 0 } diagnostics)
         {
-            sections.Add(new("diagnostics", L["Diagnostics"], 200, RenderDiagnostics(diagnostics)));
+            sections.Add(new("diagnostics", string.Empty, 200, RenderDiagnostics(diagnostics)));
         }
 
-        if (Resource.DependsOn.Count > 0 || ChildResources.Count > 0 || DependentResources.Count > 0)
+        if (Resource.DependsOn.Count > 0 || DependentResources.Count > 0)
         {
             sections.Add(new("relationships", L["Relationships"], 300, RenderRelationships()));
+        }
+
+        if (ChildResources.Count > 0)
+        {
+            sections.Add(new("children", string.Empty, 310, RenderChildren()));
         }
 
         if (HasVisibleTelemetry)
@@ -119,6 +126,7 @@
     private bool HasRuntimeSection =>
         Resource.IdentityBinding is not null ||
         Resource.Endpoints.Count > 0 ||
+        Resource.ResourceEndpointNetworkMappings.Count > 0 ||
         InboundNetworkMappings.Count > 0 ||
         InboundLoadBalancerRoutes.Count > 0 ||
         InboundNameMappings.Count > 0 ||
@@ -185,7 +193,7 @@
         {
             <dt>@L["Resolved target endpoint"]</dt>
             <dd>
-                <EndpointLink Address="@resolvedEndpoint" />
+                <ShellEndpointAddress Address="@resolvedEndpoint" />
                 <small class="muted">@L["Resolved from the target resource endpoint"]</small>
             </dd>
         }
@@ -208,56 +216,51 @@
             <dt>@L["Identity"]</dt>
             <dd>@FormatIdentitySummary(identity)</dd>
         }
-        @if (Resource.Endpoints.Count > 0)
+        @if (Resource.ResourceEndpointNetworkMappings.Any(mapping => !string.IsNullOrWhiteSpace(mapping.Address)))
         {
-            <dt>@L["Primary endpoint"]</dt>
-            <dd><EndpointLink Address="@Resource.PrimaryEndpoint" EmptyText="@L["None"].Value" /></dd>
-            <dt>@L["Endpoints"]</dt>
+            <dt>@L["Addresses"]</dt>
             <dd>
-                <a class="resource-link" href="@BuildResourceTabRoute(Resource.Id, ResourcePredefinedViewIds.Endpoints)">
-                    @L["{0} endpoint(s)", Resource.Endpoints.Count]
-                </a>
+                <ResourceEndpointLinks Resource="@Resource" Resources="@RelatedResources.Values.ToArray()" Compact="true" Wrap="true" />
             </dd>
         }
-        @{
-            var endpointMappings = GetOverviewEndpointMappings();
-        }
-        @if (endpointMappings.Count > 0)
+        @if (Resource.Endpoints.Count > 0)
         {
-            <dt>@L["Endpoint mappings"]</dt>
+            <dt>@L["Endpoints"]</dt>
             <dd>
-                <div class="endpoint-list compact-endpoint-list">
-                    @foreach (var mapping in endpointMappings)
-                    {
-                        <div>
-                            <strong>@mapping.Name</strong>
-                            <EndpointLink Address="@mapping.Address"
-                                          Text="@mapping.Text"
-                                          EmptyText="@L["None"].Value" />
-                            <small>@mapping.Metadata</small>
-                        </div>
-                    }
-                </div>
+                <FluentAnchor Appearance="Appearance.Hypertext" Href="@BuildResourceTabRoute(Resource.Id, ResourcePredefinedViewIds.Endpoints)">
+                    @L["{0} declared", Resource.Endpoints.Count]
+                </FluentAnchor>
             </dd>
         }
         @if (InboundNetworkMappings.Count > 0 || InboundLoadBalancerRoutes.Count > 0)
         {
             <dt>@L["Exposure"]</dt>
-            <dd>@FormatExposureSummary()</dd>
+            <dd>
+                @if (ResourcePredefinedViewVisibility.HasEndpointsView(Resource))
+                {
+                    <FluentAnchor Appearance="Appearance.Hypertext" Href="@BuildResourceTabRoute(Resource.Id, ResourcePredefinedViewIds.Endpoints)">
+                        @FormatExposureSummary()
+                    </FluentAnchor>
+                }
+                else
+                {
+                    @FormatExposureSummary()
+                }
+            </dd>
         }
         @if (InboundNameMappings.Count > 0)
         {
             <dt>@L["DNS"]</dt>
             <dd>
-                <a class="resource-link" href="@BuildResourceTabRoute(Resource.Id, ResourcePredefinedViewIds.Dns)">
+                <FluentAnchor Appearance="Appearance.Hypertext" Href="@BuildResourceTabRoute(Resource.Id, ResourcePredefinedViewIds.Dns)">
                     @FormatDnsSummary()
-                </a>
+                </FluentAnchor>
             </dd>
         }
         @if (IsLoadBalancerResource)
         {
             <dt>@L["Load balancing"]</dt>
-            <dd>@FormatLoadBalancerRouteCounts(Resource)</dd>
+            <dd>@LoadBalancerRouteSummary.Format(Resource, L)</dd>
         }
         @if (IsNetworkResource && !IsLoadBalancerResource)
         {
@@ -267,42 +270,39 @@
     </dl>;
 
     private RenderFragment RenderDiagnostics(IReadOnlyList<ResourceDiagnosticView> diagnostics) =>
-        @<ResourceDiagnosticList Diagnostics="@diagnostics" />;
+        @<ResourceDiagnosticList @key="Resource.Id" Diagnostics="@diagnostics" />;
 
-    private RenderFragment RenderRelationships() => @<text>
-        @if (Resource.DependsOn.Count > 0 || DependentResources.Count > 0)
-        {
-            <div class="generated-section-heading">
-                <p>@L["Relationships include startup dependencies and typed resource references that affect service discovery, configuration, identity, storage, networking, and exposure."]</p>
-            </div>
-            <ResourceRelationshipGraph DependsOnTitle="@L["Depends on"].Value"
-                                       DependsOn="@GetDependencyNodes()"
-                                       EmptyDependsOnTitle="@L["None"].Value"
-                                       EmptyDependsOnSummary="@L["No direct dependencies"].Value"
-                                       CurrentCaption="@L["Current"].Value"
-                                       CurrentLabel="@GetResourceLabel(Resource)"
-                                       CurrentMetadata="@Resource.EffectiveTypeId"
-                                       CurrentResource="Resource"
-                                       UsedByTitle="@L["Used by"].Value"
-                                       UsedBy="@GetDependentNodes()"
-                                       EmptyUsedByTitle="@L["None"].Value"
-                                       EmptyUsedBySummary="@L["No direct dependents"].Value" />
-        }
-        @if (ChildResources.Count > 0)
-        {
-            <dl class="detail-list">
-                <dt>@L["Children"]</dt>
-                <dd>
-                    <div class="dependency-list">
-                        @foreach (var child in ChildResources)
-                        {
-                            @ResourceLink(child)
-                        }
-                    </div>
-                </dd>
-            </dl>
-        }
-    </text>;
+    private RenderFragment RenderRelationships() =>
+        @<ResourceRelationshipGraph DependsOnTitle="@L["Depends on"].Value"
+                                   DependsOn="@GetDependencyNodes()"
+                                   EmptyDependsOnTitle="@L["None"].Value"
+                                   EmptyDependsOnSummary="@L["No direct dependencies"].Value"
+                                   CurrentCaption="@L["Current"].Value"
+                                   CurrentLabel="@GetResourceLabel(Resource)"
+                                   CurrentMetadata="@GetResourceTypeDisplayName(Resource)"
+                                   CurrentResource="Resource"
+                                   UsedByTitle="@L["Used by"].Value"
+                                   UsedBy="@GetDependentNodes()"
+                                   EmptyUsedByTitle="@L["None"].Value"
+                                   EmptyUsedBySummary="@L["No direct dependents"].Value" />;
+
+    private RenderFragment RenderChildren() =>
+        @<ResourceInventory TItem="Resource" @key="Resource.Id" Embedded="true" Title="@L["Child resources"].Value"
+            Items="ChildResources" SearchText="ChildSearchText" FilterValue="ChildState"
+            SearchLabel="@L["Filter children"].Value" FilterLabel="@L["Child resource state"].Value"
+            AllLabel="@L["All states"].Value" PreviousLabel="@L["Previous child resources"].Value"
+            NextLabel="@L["Next child resources"].Value" NoMatchLabel="@L["No matching child resources"].Value"
+            ClearLabel="@L["Clear filters"].Value" Context="children">
+            <ResourceLinkList AriaLabel="@L["Child resources"].Value" Items="@children" GetLabel="GetResourceLabel"
+                              GetHref="@(child => BuildResourceRoute(child.Id))" GetSummary="GetResourceTypeDisplayName"
+                              GetIconName="@(child => FindResourceType(child)?.Icon)" />
+        </ResourceInventory>;
+
+    private string ChildSearchText(Resource child) =>
+        string.Join(" ", GetResourceLabel(child), child.Name, child.Id, GetResourceTypeDisplayName(child));
+
+    private string ChildState(Resource child) =>
+        child.State is { } state ? L[state.ToString()].Value : L["Not reported"].Value;
 
     private RenderFragment RenderTelemetry() => @<text>
         <dl class="detail-list">
@@ -394,12 +394,12 @@
         var parts = new List<string>();
         if (InboundNetworkMappings.Count > 0)
         {
-            parts.Add(L["{0} network mapping(s)", InboundNetworkMappings.Count].Value);
+            parts.Add(L[InboundNetworkMappings.Count == 1 ? "1 network mapping" : "{0} network mappings", InboundNetworkMappings.Count].Value);
         }
 
         if (InboundLoadBalancerRoutes.Count > 0)
         {
-            parts.Add(L["{0} load-balancer route(s)", InboundLoadBalancerRoutes.Count].Value);
+            parts.Add(L[InboundLoadBalancerRoutes.Count == 1 ? "1 load-balancer route" : "{0} load-balancer routes", InboundLoadBalancerRoutes.Count].Value);
         }
 
         return string.Join(", ", parts);
@@ -412,53 +412,7 @@
             : ResourceNameMappingDisplay.GetHostName(InboundNameMappings[0].Mapping);
         return InboundNameMappings.Count == 1 && !string.IsNullOrWhiteSpace(firstHost)
             ? firstHost
-            : L["{0} name mapping(s)", InboundNameMappings.Count].Value;
-    }
-
-    private string FormatExposure(ResourceExposureScope exposure) =>
-        exposure switch
-        {
-            ResourceExposureScope.Private => L["private"].Value,
-            ResourceExposureScope.Local => L["local"].Value,
-            ResourceExposureScope.Network => L["network"].Value,
-            ResourceExposureScope.Public => L["public"].Value,
-            _ => L["Unknown"].Value
-        };
-
-    private IReadOnlyList<EndpointMappingDisplay> GetOverviewEndpointMappings()
-    {
-        var mappings = new List<EndpointMappingDisplay>();
-        foreach (var mapping in Resource.ResourceEndpointNetworkMappings
-            .OrderBy(mapping => mapping.Target.EndpointName, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(mapping => mapping.Name, StringComparer.OrdinalIgnoreCase))
-        {
-            mappings.Add(new EndpointMappingDisplay(
-                mapping.Name,
-                mapping.Address,
-                null,
-                L["{0} endpoint | {1}", mapping.Target.EndpointName, FormatExposure(mapping.Exposure)].Value));
-        }
-
-        foreach (var nameMapping in InboundNameMappings
-            .Select(view => view.Mapping)
-            .OrderBy(ResourceNameMappingDisplay.GetHostName, StringComparer.OrdinalIgnoreCase))
-        {
-            var address = GetNameMappingEndpointAddress(nameMapping);
-            if (string.IsNullOrWhiteSpace(address))
-            {
-                continue;
-            }
-
-            mappings.Add(new EndpointMappingDisplay(
-                ResourceNameMappingDisplay.GetHostName(nameMapping),
-                address,
-                ResourceNameMappingDisplay.GetHostName(nameMapping),
-                L["{0} endpoint | {1} DNS name",
-                    ResourceNameMappingDisplay.GetTargetEndpointName(nameMapping),
-                    ResourceNameMappingDisplay.GetExposureLabel(nameMapping)].Value));
-        }
-
-        return mappings;
+            : L[InboundNameMappings.Count == 1 ? "1 name mapping" : "{0} name mappings", InboundNameMappings.Count].Value;
     }
 
     private string FormatTelemetrySummary()
@@ -534,10 +488,8 @@
                 !string.Equals(Resource.Id, providerId, StringComparison.OrdinalIgnoreCase))
             .ToArray();
 
-    private async Task<IReadOnlyList<NetworkEndpointMappingView>> LoadInboundNetworkMappingsAsync()
+    private IReadOnlyList<NetworkEndpointMappingView> GetInboundNetworkMappings(IReadOnlyList<Resource> networks)
     {
-        var networks = await ResourceManager.ListResourcesAsync(
-            new ResourceQuery(ResourceClass: ResourceClass.Network));
         return networks
             .SelectMany(network => network.ResourceEndpointMappings
                 .Where(mapping => string.Equals(
@@ -549,10 +501,8 @@
             .ToArray();
     }
 
-    private async Task<IReadOnlyList<LoadBalancerRouteView>> LoadInboundLoadBalancerRoutesAsync()
+    private IReadOnlyList<LoadBalancerRouteView> GetInboundLoadBalancerRoutes(IReadOnlyList<Resource> networks)
     {
-        var networks = await ResourceManager.ListResourcesAsync(
-            new ResourceQuery(ResourceClass: ResourceClass.Network));
         return networks
             .Where(loadBalancer => !string.Equals(loadBalancer.Id, Resource.Id, StringComparison.OrdinalIgnoreCase))
             .Where(HasLoadBalancerShape)
@@ -567,79 +517,13 @@
             .ToArray();
     }
 
-    private async Task<IReadOnlyList<NameMappingView>> LoadInboundNameMappingsAsync()
+    private IReadOnlyList<NameMappingView> GetInboundNameMappings(IReadOnlyList<Resource> inventory)
     {
-        var mappings = await ResourceManager.ListResourcesAsync(
-            new ResourceQuery(ResourceType: "cloudshell.nameMapping"));
-        return mappings
+        return inventory.Where(ResourceNameMappingDisplay.IsNameMappingResource)
             .Where(mapping => ResourceNameMappingDisplay.TargetsResource(mapping, Resource.Id))
             .Select(mapping => new NameMappingView(mapping))
             .OrderBy(mapping => ResourceNameMappingDisplay.GetHostName(mapping.Mapping), StringComparer.OrdinalIgnoreCase)
             .ToArray();
-    }
-
-    private RenderFragment EndpointReference(
-        ResourceEndpointReference reference,
-        Resource? fallbackResource = null) => builder =>
-    {
-        var resource = FindMappingResource(reference.ResourceId, fallbackResource);
-        var endpoint = resource?.Endpoints.FirstOrDefault(endpoint =>
-            string.Equals(endpoint.Name, reference.EndpointName, StringComparison.OrdinalIgnoreCase));
-        builder.OpenElement(0, "span");
-        builder.OpenElement(1, "span");
-        builder.AddContent(2, resource is null ? GetFallbackResourceLabel(reference.ResourceId) : GetResourceLabel(resource));
-        builder.CloseElement();
-        builder.AddContent(3, " / ");
-        builder.OpenElement(4, "strong");
-        builder.AddContent(5, reference.EndpointName);
-        builder.CloseElement();
-        if (endpoint is not null)
-        {
-            builder.AddContent(6, " ");
-            builder.OpenElement(7, "small");
-            builder.AddContent(8, FormatEndpointSummary(endpoint));
-            builder.CloseElement();
-        }
-
-        builder.CloseElement();
-    };
-
-    private string FormatEndpointSummary(ResourceEndpoint endpoint)
-    {
-        var protocol = string.IsNullOrWhiteSpace(endpoint.Protocol)
-            ? L["Unspecified"].Value
-            : endpoint.Protocol;
-        return endpoint.TargetPort is null
-            ? protocol
-            : L["{0}:{1}", protocol, endpoint.TargetPort.Value.ToString(CultureInfo.InvariantCulture)].Value;
-    }
-
-    private string MappingProviderLabel(ResourceEndpointMappingDefinition mapping)
-    {
-        var providerId = GetMappingProviderId(mapping);
-        if (string.IsNullOrWhiteSpace(providerId))
-        {
-            return L["Provider: network"].Value;
-        }
-
-        var provider = FindRelatedResource(providerId);
-        return provider is null
-            ? L["Provider: {0}", GetFallbackResourceLabel(providerId)].Value
-            : L["Provider: {0}", GetResourceLabel(provider)].Value;
-    }
-
-    private string? GetMappingProviderId(ResourceEndpointMappingDefinition mapping) =>
-        FirstNonEmpty(mapping.ProviderResourceId, mapping.NetworkResourceId, mapping.Source.ResourceId);
-
-    private Resource? FindMappingResource(string resourceId, Resource? fallbackResource = null)
-    {
-        if (fallbackResource is not null &&
-            string.Equals(fallbackResource.Id, resourceId, StringComparison.OrdinalIgnoreCase))
-        {
-            return fallbackResource;
-        }
-
-        return FindRelatedResource(resourceId);
     }
 
     private RenderFragment ResourceLink(string resourceId)
@@ -649,14 +533,8 @@
         return @<ResourcePillLink Label="@label"
                                   Href="@BuildResourceRoute(resourceId)"
                                   Resource="@resource"
-                                  Metadata="@resource?.EffectiveTypeId" />;
+                                  Metadata="@(resource is null ? null : GetResourceTypeDisplayName(resource))" />;
     }
-
-    private RenderFragment ResourceLink(Resource resource) =>
-        @<ResourcePillLink Label="@GetResourceLabel(resource)"
-                           Href="@BuildResourceRoute(resource.Id)"
-                           Resource="@resource"
-                           Metadata="@resource.EffectiveTypeId" />;
 
     private Resource? FindRelatedResource(string resourceId)
     {
@@ -741,10 +619,10 @@
     private string FormatRelationshipMetadata(Resource? resource) =>
         resource is null
             ? L["Missing resource"].Value
-            : resource.EffectiveTypeId;
+            : GetResourceTypeDisplayName(resource);
 
-    private async Task<IReadOnlyList<Resource>> LoadDependentResourcesAsync() =>
-        (await ResourceManager.ListResourcesAsync())
+    private IReadOnlyList<Resource> GetDependentResources(IReadOnlyList<Resource> inventory) =>
+        inventory
             .Where(DisplaySelection.ShowsResource)
             .Where(candidate =>
                 !string.Equals(candidate.Id, Resource.Id, StringComparison.OrdinalIgnoreCase) &&
@@ -753,7 +631,7 @@
             .ThenBy(candidate => candidate.Id, StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
-    private async Task<IReadOnlyDictionary<string, Resource>> LoadRelatedResourcesAsync()
+    private async Task<IReadOnlyDictionary<string, Resource>> LoadRelatedResourcesAsync(IReadOnlyList<Resource> inventory)
     {
         var ids = Resource.DependsOn
             .Concat(ChildResources.Select(resource => resource.Id))
@@ -764,6 +642,8 @@
             .Concat(InboundNameMappings.Select(mapping => mapping.Mapping.ParentResourceId))
             .Concat(InboundNameMappings.Select(mapping => ResourceNameMappingDisplay.GetProviderResourceId(mapping.Mapping)))
             .Concat(GetNameMappingRelatedResourceIds(Resource))
+            .Concat(Resource.ResourceEndpointNetworkMappings.Select(mapping => mapping.Target.ResourceId))
+            .Concat(Resource.ResourceEndpointNetworkMappings.Select(mapping => mapping.NetworkResourceId))
             .Concat(Resource.ResourceEndpointMappings.SelectMany(GetMappingResourceIds))
             .Concat(InboundNetworkMappings.SelectMany(mapping => GetMappingResourceIds(mapping.Mapping)))
             .Concat(Resource.ResourceLoadBalancerRoutes.Select(route => route.Target.ResourceId))
@@ -775,12 +655,11 @@
             .Select(id => id!)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
+        var known = ResourceCollectionProjection.ToDictionaryById(ChildResources.Prepend(Resource).Concat(inventory));
         var resources = new Dictionary<string, Resource>(StringComparer.OrdinalIgnoreCase);
         foreach (var id in ids)
         {
-            var resource = ChildResources.FirstOrDefault(child =>
-                string.Equals(child.Id, id, StringComparison.OrdinalIgnoreCase)) ??
-                await ResourceManager.GetResourceAsync(id);
+            var resource = known.GetValueOrDefault(id) ?? await ResourceManager.GetResourceAsync(id);
             if (resource is not null)
             {
                 resources[resource.Id] = resource;
@@ -900,44 +779,6 @@
         yield return mapping.ProviderResourceId;
     }
 
-    private static string? FirstNonEmpty(params string?[] values) =>
-        values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
-
-    private string FormatLoadBalancerRouteMatch(LoadBalancerRoute route)
-    {
-        if (route.Kind == LoadBalancerRouteKind.Tcp)
-        {
-            return L["TCP {0}", route.Match.Port?.ToString() ?? route.EntrypointName].Value;
-        }
-
-        var host = string.IsNullOrWhiteSpace(route.Match.Host)
-            ? L["any host"].Value
-            : route.Match.Host;
-        return string.IsNullOrWhiteSpace(route.Match.PathPrefix)
-            ? host
-            : $"{host}{route.Match.PathPrefix}";
-    }
-
-    private string FormatLoadBalancerRouteTarget(LoadBalancerRouteTarget target)
-    {
-        var resource = FindRelatedResource(target.ResourceId);
-        var label = resource is null ? GetFallbackResourceLabel(target.ResourceId) : GetResourceLabel(resource);
-        if (!string.IsNullOrWhiteSpace(target.EndpointName))
-        {
-            return $"{label}/{target.EndpointName}";
-        }
-
-        return target.Port is null
-            ? label
-            : $"{label}:{target.Port.Value}";
-    }
-
-    private string FormatNameMappingSummary(Resource mapping) =>
-        L["{0} -> {1}/{2}",
-            ResourceNameMappingDisplay.GetHostName(mapping),
-            GetResourceLabel(Resource),
-            ResourceNameMappingDisplay.GetTargetEndpointName(mapping)].Value;
-
     private string? GetNameMappingEndpointAddress(Resource mapping) =>
         ResourceNameMappingDisplay.GetMappedEndpointAddress(
             mapping,
@@ -959,28 +800,6 @@
                 <span class="muted">/ @endpointName</span>
             }
         </span>;
-    }
-
-    private string FormatNameMappingMetadata(NameMappingView view)
-    {
-        var parts = new List<string>
-        {
-            L["Exposure: {0}", ResourceNameMappingDisplay.GetExposureLabel(view.Mapping)].Value,
-            FormatNameMappingProvider(view.Mapping),
-            L["Routing status: {0}", ResourceNameMappingDisplay.GetMaterializationLabel(view.Mapping, Localize)].Value
-        };
-
-        var zone = string.IsNullOrWhiteSpace(view.Mapping.ParentResourceId)
-            ? null
-            : FindRelatedResource(view.Mapping.ParentResourceId);
-        if (zone is not null)
-        {
-            parts.Insert(0, L["Zone: {0}", GetResourceLabel(zone)].Value);
-        }
-
-        parts.AddRange(ResourceNameMappingDisplay.GetLocalHostNamePublishingMetadata(view.Mapping, Localize));
-
-        return string.Join(" | ", parts);
     }
 
     private string FormatNameMappingProvider(Resource mapping)
@@ -1027,16 +846,6 @@
             string.Equals(hostResourceId, "default", StringComparison.OrdinalIgnoreCase)
                 ? null
                 : hostResourceId;
-    }
-
-    private string FormatLoadBalancerRouteCounts(Resource resource)
-    {
-        var routeCount = GetAttributeValue(
-            ResourceAttributeNames.LoadBalancerRouteCount,
-            resource.ResourceLoadBalancerRoutes.Count.ToString(CultureInfo.InvariantCulture));
-        var httpCount = GetAttributeValue(ResourceAttributeNames.LoadBalancerHttpRouteCount, "0");
-        var tcpCount = GetAttributeValue(ResourceAttributeNames.LoadBalancerTcpRouteCount, "0");
-        return L["{0} total ({1} HTTP, {2} TCP)", routeCount, httpCount, tcpCount].Value;
     }
 
     private string BuildResourceRoute(string resourceId) =>
@@ -1104,17 +913,6 @@
     private string BuildMetricRoute() =>
         BuildResourceTabRoute(Resource.Id, ResourcePredefinedViewIds.Metrics);
 
-    private async Task CopyEndpoint(string address)
-    {
-        if (!string.IsNullOrWhiteSpace(address))
-        {
-            await JS.InvokeVoidAsync("navigator.clipboard.writeText", address);
-        }
-    }
-
-    private void OpenEndpoint(string address) =>
-        Navigation.NavigateTo(address, forceLoad: true);
-
     private string FormatHealthCheckDetails(ResourceHealthCheck healthCheck)
     {
         var endpoint = healthCheck.EndpointName ?? L["default endpoint"].Value;
@@ -1134,11 +932,4 @@
         LoadBalancerRoute Route);
 
     private sealed record NameMappingView(Resource Mapping);
-
-    private sealed record EndpointMappingDisplay(
-        string Name,
-        string? Address,
-        string? Text,
-        string Metadata);
-
 }

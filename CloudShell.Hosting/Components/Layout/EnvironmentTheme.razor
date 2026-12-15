@@ -1,0 +1,7 @@
+@inject IOptions<CloudShell.Configuration.CloudShellEnvironmentOptions> EnvironmentOptions
+
+<style>@((MarkupString)EnvironmentThemeStyles.Create(EnvironmentOptions.Value.Theme))</style>
+@if (EnvironmentOptions.Value.Theme.StyleSheetPath is { } path)
+{
+    <link rel="stylesheet" href="@path" />
+}

@@ -73,36 +73,16 @@
                                         cx="@Svg(x)"
                                         cy="@Svg(LaneTop + LaneHeight / 2)"
                                         r="4" />
-                                @if (degradation == latestDegradation)
-                                {
-                                    <g>
-                                        <text class="health-history-degradation-label"
-                                              text-anchor="@GetDegradationLabelAnchor(degradation.Index)"
-                                              x="@Svg(GetDegradationLabelX(degradation.Index))"
-                                              y="@Svg(LaneTop - 8)">
-                                            @FormatTime(degradation.CheckedAt)
-                                        </text>
-                                    </g>
-                                }
                             </g>
                         }
-                        <line class="health-history-axis"
-                              x1="0"
-                              y1="@Svg(AxisY)"
-                              x2="@Svg(ChartWidth)"
-                              y2="@Svg(AxisY)" />
-                        <text class="health-history-axis-label"
-                              x="0"
-                              y="@Svg(AxisLabelY)">
-                            @FormatTime(OrderedSnapshots[0].CheckedAt)
-                        </text>
-                        <text class="health-history-axis-label"
-                              text-anchor="end"
-                              x="@Svg(ChartWidth)"
-                              y="@Svg(AxisLabelY)">
-                            @FormatTime(OrderedSnapshots[^1].CheckedAt)
-                        </text>
                     </svg>
+                    <div class="health-history-times">
+                        <span>@FormatTime(OrderedSnapshots[0].CheckedAt)</span>
+                        @if (OrderedSnapshots.Count > 1)
+                        {
+                            <span>@FormatTime(OrderedSnapshots[^1].CheckedAt)</span>
+                        }
+                    </div>
                 </div>
             }
         </div>
@@ -111,11 +91,9 @@
 
 @code {
     private const double ChartWidth = 900;
-    private const double LaneTop = 18;
+    private const double LaneTop = 5;
     private const double LaneHeight = 14;
-    private const double AxisY = 42;
-    private const double AxisLabelY = 58;
-    private const double ChartHeight = 64;
+    private const double ChartHeight = LaneHeight + 2 * LaneTop;
 
     [Parameter]
     public IReadOnlyList<ResourceHealthSummary> Snapshots { get; set; } = [];
@@ -132,8 +110,10 @@
     [Parameter]
     public bool Compact { get; set; }
 
-    private IReadOnlyList<ResourceHealthSummary> OrderedSnapshots =>
-        Snapshots
+    private IReadOnlyList<ResourceHealthSummary> OrderedSnapshots { get; set; } = [];
+
+    protected override void OnParametersSet() =>
+        OrderedSnapshots = Snapshots
             .OrderByDescending(snapshot => snapshot.CheckedAt)
             .Take(Math.Clamp(MaxSnapshots, 1, 100))
             .OrderBy(snapshot => snapshot.CheckedAt)
@@ -168,33 +148,13 @@
     private string GetSnapshotCountLabel() =>
         OrderedSnapshots.Count == 0
             ? L["No history"].Value
-            : L["{0} recent polling result(s)", OrderedSnapshots.Count].Value;
+            : L[OrderedSnapshots.Count == 1 ? "{0} recent poll" : "{0} recent polls", OrderedSnapshots.Count].Value;
 
     private double GetCellX(int snapshotIndex) =>
         snapshotIndex * CellStep;
 
     private double GetCellCenterX(int snapshotIndex) =>
         GetCellX(snapshotIndex) + (CellWidth / 2);
-
-    private double GetDegradationLabelX(int snapshotIndex)
-    {
-        var x = GetCellCenterX(snapshotIndex);
-        if (snapshotIndex == 0)
-        {
-            return x + 4;
-        }
-
-        return snapshotIndex == OrderedSnapshots.Count - 1
-            ? x - 4
-            : x;
-    }
-
-    private string GetDegradationLabelAnchor(int snapshotIndex) =>
-        snapshotIndex == 0
-            ? "start"
-            : snapshotIndex == OrderedSnapshots.Count - 1
-                ? "end"
-                : "middle";
 
     private IReadOnlyList<HealthDegradationMarker> GetDegradationEvents(HealthHistoryRow row) =>
         OrderedSnapshots
@@ -228,8 +188,8 @@
             : GetHealthLabel(latest.Value);
 
         return latestDegradation is null
-            ? L["Latest: {0}", latestLabel].Value
-            : L["Latest: {0}; last degraded {1}", latestLabel, FormatTime(latestDegradation.CheckedAt)].Value;
+            ? L["Latest {0}", latestLabel].Value
+            : L["{0} · last degraded {1}", latestLabel, FormatTime(latestDegradation.CheckedAt)].Value;
     }
 
     private string BuildCellTitle(
@@ -251,7 +211,7 @@
             : FindCheckResult(snapshot, row.Check)?.Status;
 
     private static string FormatTime(DateTimeOffset value) =>
-        value.ToLocalTime().ToString("HH:mm", CultureInfo.CurrentCulture);
+        value.ToLocalTime().ToString("HH:mm:ss", CultureInfo.CurrentCulture);
 
     private static string Svg(double value) =>
         value.ToString("0.###", CultureInfo.InvariantCulture);

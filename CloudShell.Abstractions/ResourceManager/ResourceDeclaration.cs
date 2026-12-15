@@ -25,7 +25,8 @@ public sealed record ResourceDeclaration(
     ResourceClass? ResourceClassOverride = null,
     string? DisplayName = null,
     IReadOnlyDictionary<string, string>? Attributes = null,
-    ResourceIdentityBinding? Identity = null)
+    ResourceIdentityBinding? Identity = null,
+    IReadOnlyDictionary<string, string>? Tags = null)
 {
     private static readonly IReadOnlyDictionary<string, string> EmptyAttributes =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -295,6 +296,16 @@ public static class ResourceDeclarationBuilderExtensions
 
         GetOrAddDeclarationStore(builder.CloudShellBuilder.Services)
             .SetAttribute(builder.ResourceId, name, value);
+        return builder;
+    }
+
+    public static TBuilder WithTags<TBuilder>(this TBuilder builder, params string[] tags)
+        where TBuilder : IResourceBuilder => builder.WithTags(ResourceTags.FromTags(tags));
+
+    public static TBuilder WithTags<TBuilder>(this TBuilder builder, IReadOnlyDictionary<string, string> tags)
+        where TBuilder : IResourceBuilder
+    {
+        GetOrAddDeclarationStore(builder.CloudShellBuilder.Services).SetTags(builder.ResourceId, tags);
         return builder;
     }
 
@@ -852,6 +863,12 @@ public sealed class ResourceDeclarationStore : IResourcePermissionGrantReader
         {
             ResourceClassOverride = resourceClass
         });
+    }
+
+    public void SetTags(string resourceId, IReadOnlyDictionary<string, string> tags)
+    {
+        var validated = ResourceTags.Validate(tags);
+        Update(resourceId, declaration => declaration with { Tags = validated });
     }
 
     public void SetDisplayName(string resourceId, string? displayName)

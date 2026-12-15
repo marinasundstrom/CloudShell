@@ -56,6 +56,12 @@ var cloudShell = builder.AddCloudShellControlPlaneApplication(
             hostRunApplicationResourceTypesEnabled;
     });
 AddLocalDevelopmentIdentityProvider(builder, cloudShell);
+cloudShell.UseDevTunnels(options =>
+    options.ExecutablePath = builder.Configuration["DevTunnels:ExecutablePath"] ?? "devtunnel");
+builder.AddCloudShellTunnelTarget();
+builder.Services.AddDirectoryLocalVolumeProvisioner(Path.Combine(cloudShellDataDirectory, "local-volumes"));
+builder.Services.AddLocalProcessVolumeAttachments();
+builder.Services.AddHostConfigurationInspectionSource("host", builder.Configuration);
 
 cloudShell
     .UseConfigurationStoreResourceProvider(runtime =>
@@ -157,6 +163,7 @@ builder.AddCloudShellUi(ui =>
 });
 
 var app = builder.Build();
+app.UseForwardedHeaders();
 
 await app.UseCloudShellControlPlaneAsync();
 await app.UseCloudShellUiAsync();
@@ -294,7 +301,6 @@ static string ResolveLocalDevelopmentControlPlaneEndpoint(
     IConfiguration configuration)
 {
     var configuredEndpoint =
-        configuration["CloudShell:Launcher:ControlPlaneUrl"] ??
         configuration["CloudShell:ControlPlane:BaseAddress"] ??
         configuration["CloudShell:PublicEndpoint"];
     if (!string.IsNullOrWhiteSpace(configuredEndpoint))
@@ -315,7 +321,8 @@ static string ResolveLocalDevelopmentControlPlaneEndpoint(
         return aspNetCoreUrlsEndpoint;
     }
 
-    return "http://127.0.0.1:5112";
+    return configuration["CloudShell:Launcher:ControlPlaneUrl"]?.Trim().TrimEnd('/')
+        ?? "http://127.0.0.1:5112";
 }
 
 static string CreateDevelopmentSigningKeyPem()

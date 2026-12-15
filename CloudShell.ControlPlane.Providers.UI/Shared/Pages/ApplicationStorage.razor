@@ -1,7 +1,31 @@
+@using CloudShell.Hosting.Components.Layout
+@implements IDisposable
 @inject IResourceManager ResourceManager
 @inject IResourceOrchestrationCatalog OrchestrationCatalog
 
-@if (Application is null)
+@if ((!HasSnapshot && IsLoading) || LoadError is not null)
+{
+    <ResourcePanel Title="Storage">
+        <Actions>
+            <FluentButton IconStart="@(new Icons.Regular.Size20.ArrowSync())" Disabled="@IsLoading" OnClick="RefreshAsync">Retry</FluentButton>
+        </Actions>
+        <ChildContent>
+            @if (IsLoading)
+            {
+                <PanelLoadingIndicator Label="Loading storage…" />
+            }
+            else
+            {
+                <p role="alert">@LoadError @(HasSnapshot ? "Showing the last available storage information." : null)</p>
+            }
+        </ChildContent>
+    </ResourcePanel>
+}
+
+@if (!HasSnapshot && (IsLoading || LoadError is not null))
+{
+}
+else if (Application is null)
 {
     <EmptyState Title="Storage is unavailable"
                 Message="The resource may have been removed or is no longer visible." />
@@ -13,67 +37,98 @@ else if (!BuiltInProviderResourceUiTypes.IsApplicationResource(Application.Effec
 }
 else
 {
-    <section class="blade-section">
-        <div class="blade-section-header">
-            <div>
-                <h3>Storage</h3>
-                <p>@GetSummaryMessage()</p>
-            </div>
-            <FluentButton Appearance="Appearance.Neutral"
+    var matches = FilterMounts();
+    var start = Math.Min(Page, Math.Max(0, matches.Count - 1) / PageSize) * PageSize;
+    <ResourcePanel Title="Storage" IsRefreshing="@IsLoading" Description="@GetSummaryMessage(matches.Count)">
+        <Actions>
+            <FluentButton Appearance="Appearance.Neutral" Class="mobile-icon-only" Title="Refresh storage" aria-label="Refresh storage"
                           IconStart="@(new Icons.Regular.Size20.ArrowSync())"
                           Disabled="@IsLoading"
                           OnClick="RefreshAsync">
-                @(IsLoading ? "Refreshing" : "Refresh")
+                <span class="mobile-button-label">Refresh</span>
             </FluentButton>
-        </div>
-
-        @if (StorageMounts.Count > 0)
-        {
-            @if (StorageMounts.Any(mount => !mount.HasProjectedMount))
+            @if (StorageMounts.Count > 1 || HasFilters)
             {
-                <ProcedureMessage Compact="true">
-                    One or more attached volumes do not expose mount target details yet. Runtime status is shown from the application resource when available.
-                </ProcedureMessage>
+                <ResourceInventoryFilters @bind-Search="Search" @bind-Filter="AccessFilter"
+                                          SearchLabel="Filter storage" Placeholder="Filter storage"
+                                          FilterLabel="Storage access" AllLabel="All access"
+                                          Options="@StorageMounts.Select(row => row.Access)" />
             }
-            <ResourceTable AriaLabel="Application volume mounts">
-                <thead>
-                    <tr>
-                        <th>Volume</th>
-                        <th>Mount</th>
-                        <th>Access</th>
-                        <th>Usage</th>
-                        <th>Status</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var mount in StorageMounts)
-                    {
+            @if (matches.Count > PageSize)
+            {
+                <ResourcePager Start="start" Count="matches.Count" PageSize="PageSize"
+                               PreviousLabel="Previous mounts" NextLabel="Next mounts"
+                               OnMove="@(direction => Page = start / PageSize + direction)" />
+            }
+        </Actions>
+        <ChildContent>
+            @if (matches.Count > 0)
+            {
+                <ResourceTable StackOnNarrow="true" AriaLabel="Application volume mounts">
+                    <colgroup>
+                        <col style="width: 24%" />
+                        <col span="3" />
+                    </colgroup>
+                    <thead>
                         <tr>
-                            <td>@VolumeReference(mount)</td>
-                            <td>@mount.Mount</td>
-                            <td>@mount.Access</td>
-                            <td>
-                                @if (mount.Volume is { } volume)
-                                {
-                                    <VolumeUsagePreview ResourceId="@volume.Id" />
-                                }
-                                else
-                                {
-                                    <span>Usage unavailable</span>
-                                }
-                            </td>
-                            <td>@mount.Status</td>
+                            <th scope="col">Volume</th>
+                            <th scope="col" class="text-cell">Mount</th>
+                            <th scope="col">Access</th>
+                            <th scope="col" class="text-cell">Usage</th>
                         </tr>
-                    }
-                </tbody>
-            </ResourceTable>
-        }
-        else
-        {
-            <EmptyState Title="No mounted storage"
-                        Message="No volume mounts or storage dependencies are configured for this resource." />
-        }
-    </section>
+                    </thead>
+                    <tbody>
+                        @foreach (var mount in matches.Skip(start).Take(PageSize))
+                        {
+                            <tr>
+                                <ResourceTableCell Label="Volume">
+                                    @if (mount.Volume is { } linkedVolume)
+                                    {
+                                        <FluentAnchor Appearance="Appearance.Hypertext" Href="@ResourceManagerRoutes.ResourceDetails(linkedVolume.Id)">
+                                            @ResourceDisplayLabels.GetQualifiedLabel(linkedVolume)
+                                        </FluentAnchor>
+                                    }
+                                    else
+                                    {
+                                        @mount.VolumeReference
+                                    }
+                                </ResourceTableCell>
+                                <ResourceTableCell Label="Mount" class="text-cell">
+                                    @if (mount.Name is not null)
+                                    {
+                                        <strong>@mount.Name</strong>
+                                    }
+                                    @mount.Mount
+                                </ResourceTableCell>
+                                <ResourceTableCell Label="Access">@mount.Access</ResourceTableCell>
+                                <ResourceTableCell Label="Usage" class="text-cell">
+                                    @if (mount.Volume is { } volume)
+                                    {
+                                        <VolumeUsagePreview @key="volume.Id" ResourceId="@volume.Id" />
+                                    }
+                                    else
+                                    {
+                                        <span>Usage unavailable</span>
+                                    }
+                                </ResourceTableCell>
+                            </tr>
+                        }
+                    </tbody>
+                </ResourceTable>
+            }
+            else if (StorageMounts.Count > 0)
+            {
+                <EmptyState Title="No matching storage">
+                    <FluentButton OnClick="ClearFilters">Clear filters</FluentButton>
+                </EmptyState>
+            }
+            else
+            {
+                <EmptyState Title="No mounted storage"
+                            Message="No volume mounts or storage dependencies are configured for this resource." />
+            }
+        </ChildContent>
+    </ResourcePanel>
 }
 
 @code {
@@ -84,86 +139,104 @@ else
     private IReadOnlyDictionary<string, Resource> ResourcesById { get; set; } =
         new Dictionary<string, Resource>(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<ApplicationStorageMountView> StorageMounts { get; set; } = [];
-    private IReadOnlyList<Resource> VolumeDependencies { get; set; } = [];
     private bool IsLoading { get; set; }
 
+    private bool HasSnapshot;
+    private bool IsDisposed;
+    private string? LoadError;
+    private string? DisplayedResourceId;
+    private int LoadVersion;
+
+    public void Dispose() => IsDisposed = true;
     protected override Task OnParametersSetAsync() => RefreshAsync();
 
     private async Task RefreshAsync()
     {
-        if (IsLoading)
+        var resourceId = ResourceId;
+        if (IsDisposed || (IsLoading && DisplayedResourceId == resourceId)) return;
+        var version = ++LoadVersion;
+        if (DisplayedResourceId != resourceId)
         {
-            return;
+            ClearFilters();
+            Application = null;
+            StorageMounts = [];
+            ResourcesById = new Dictionary<string, Resource>(StringComparer.OrdinalIgnoreCase);
+            HasSnapshot = false;
+            DisplayedResourceId = resourceId;
         }
-
         IsLoading = true;
+        LoadError = null;
         try
         {
-            Application = string.IsNullOrWhiteSpace(ResourceId)
-                ? null
-                : await ResourceManager.GetResourceAsync(ResourceId);
-            if (Application is null ||
-                !BuiltInProviderResourceUiTypes.IsApplicationResource(Application.EffectiveTypeId))
-            {
-                StorageMounts = [];
-                VolumeDependencies = [];
-                ResourcesById = new Dictionary<string, Resource>(StringComparer.OrdinalIgnoreCase);
-                return;
-            }
-
-            var resources = await ResourceManager.ListResourcesAsync();
-            ResourcesById = resources.ToDictionary(
-                resource => resource.Id,
-                StringComparer.OrdinalIgnoreCase);
-
-            var orchestration = await OrchestrationCatalog.GetSnapshotAsync();
-            var volumeMounts = orchestration.Workloads.TryGetValue(Application.Id, out var workload)
-                ? workload.WorkloadVolumeMounts
-                    .OrderBy(mount => mount.NormalizedTargetPath, StringComparer.OrdinalIgnoreCase)
-                    .ToArray()
+            var application = string.IsNullOrWhiteSpace(resourceId) ? null : await ResourceManager.GetResourceAsync(resourceId);
+            var supported = application is not null && BuiltInProviderResourceUiTypes.IsApplicationResource(application.EffectiveTypeId);
+            var resources = supported ? await ResourceManager.ListResourcesAsync() : [];
+            var resourcesById = resources.ToDictionary(resource => resource.Id, StringComparer.OrdinalIgnoreCase);
+            var orchestration = supported ? await OrchestrationCatalog.GetSnapshotAsync() : ResourceOrchestrationCatalogSnapshot.Empty;
+            var volumeMounts = application is not null && orchestration.Workloads.TryGetValue(application.Id, out var workload)
+                ? workload.WorkloadVolumeMounts.OrderBy(mount => mount.NormalizedTargetPath, StringComparer.OrdinalIgnoreCase).ToArray()
                 : [];
-
-            VolumeDependencies = Application.DependsOn
-                .Select(dependency => ResourcesById.GetValueOrDefault(dependency))
+            var dependencies = supported ? application!.DependsOn
+                .Select(dependency => resourcesById.GetValueOrDefault(dependency))
                 .Where(resource => resource is not null)
                 .Cast<Resource>()
                 .Where(BuiltInProviderResourceUiTypes.IsVolumeResource)
                 .OrderBy(resource => ResourceDisplayLabels.GetQualifiedLabel(resource), StringComparer.OrdinalIgnoreCase)
-                .ToArray();
-
-            StorageMounts = CreateStorageMountRows(volumeMounts, VolumeDependencies);
+                .ToArray() : [];
+            if (IsDisposed || version != LoadVersion) return;
+            Application = application;
+            ResourcesById = resourcesById;
+            StorageMounts = CreateStorageMountRows(volumeMounts, dependencies);
+            HasSnapshot = true;
+        }
+        catch (Exception)
+        {
+            if (!IsDisposed && version == LoadVersion)
+                LoadError = "Unable to load storage information. Try again.";
         }
         finally
         {
-            IsLoading = false;
+            if (!IsDisposed && version == LoadVersion) IsLoading = false;
         }
     }
 
-    private string GetSummaryMessage()
+    private const int PageSize = 5;
+    private int Page;
+    private string Search { get; set { field = value ?? ""; Page = 0; } } = "";
+    private string AccessFilter { get; set { field = value ?? "all"; Page = 0; } } = "all";
+    private bool HasFilters => AccessFilter != "all" || !string.IsNullOrWhiteSpace(Search);
+
+    private void ClearFilters()
     {
-        if (StorageMounts.Count > 0)
-        {
-            var projectedCount = StorageMounts.Count(mount => mount.HasProjectedMount);
-            if (projectedCount == StorageMounts.Count)
-            {
-                return StorageMounts.Count == 1
-                    ? "1 volume mount is configured for this application."
-                    : $"{StorageMounts.Count} volume mounts are configured for this application.";
-            }
+        Search = "";
+        AccessFilter = "all";
+    }
 
-            return StorageMounts.Count == 1
-                ? "1 attached volume is configured for this resource; mount target details are not available yet."
-                : $"{StorageMounts.Count} attached volumes are configured for this resource; {StorageMounts.Count - projectedCount} do not have mount target details yet.";
-        }
+    private IReadOnlyList<ApplicationStorageMountView> FilterMounts()
+    {
+        if (!HasFilters) return StorageMounts;
+        var query = Search.Trim();
+        bool Contains(string? value) => value?.Contains(query, StringComparison.OrdinalIgnoreCase) == true;
+        return StorageMounts.Where(row =>
+            (AccessFilter == "all" || row.Access == AccessFilter) &&
+            (Contains(row.VolumeReference) || Contains(GetVolumeLabel(row.Volume, row.VolumeReference)) ||
+             Contains(row.Name) || (row.HasProjectedMount && Contains(row.Mount)))).ToArray();
+    }
 
-        if (VolumeDependencies.Count > 0)
-        {
-            return VolumeDependencies.Count == 1
-                ? "1 volume dependency is configured for this resource."
-                : $"{VolumeDependencies.Count} volume dependencies are configured for this resource.";
-        }
+    private string? GetSummaryMessage(int matching)
+    {
+        if (StorageMounts.Count == 0) return null;
+        var prefix = HasFilters ? $"{matching:N0} of {StorageMounts.Count:N0} shown · " : "";
+        var mounts = StorageMounts.Count(mount => mount.HasProjectedMount);
+        var dependencies = StorageMounts.Count - mounts;
+        var mountCount = mounts == 1 ? "1 mount" : $"{mounts:N0} mounts";
+        var status = mounts > 0 && Application is not null
+            ? ResourceVolumeMountDisplay.GetMaterializationSummary(Application) : null;
+        if (status is not null) mountCount += $" · {status}";
+        if (dependencies == 0) return prefix + mountCount;
 
-        return "No mounted storage is configured for this app.";
+        var dependencyCount = dependencies == 1 ? "1 volume dependency" : $"{dependencies:N0} volume dependencies";
+        return prefix + (mounts == 0 ? dependencyCount : $"{mountCount} · {dependencyCount}");
     }
 
     private IReadOnlyList<ApplicationStorageMountView> CreateStorageMountRows(
@@ -172,7 +245,6 @@ else
     {
         var rows = new List<ApplicationStorageMountView>();
         var projectedVolumeReferences = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var materialization = GetMountMaterializationLabel();
 
         foreach (var mount in projectedMounts)
         {
@@ -182,7 +254,7 @@ else
                 ResourcesById.GetValueOrDefault(mount.NormalizedVolumeReference),
                 mount.NormalizedTargetPath,
                 mount.ReadOnly ? "Read-only" : "Read/write",
-                materialization,
+                mount.NormalizedName,
                 HasProjectedMount: true));
         }
 
@@ -197,8 +269,8 @@ else
                 volume.Id,
                 volume,
                 "Mount target unavailable",
-                "Configured dependency",
-                materialization,
+                "Dependency",
+                Name: null,
                 HasProjectedMount: false));
         }
 
@@ -208,37 +280,16 @@ else
             .ToArray();
     }
 
-    private RenderFragment VolumeReference(ApplicationStorageMountView mount) => builder =>
-    {
-        if (mount.Volume is { } volume)
-        {
-            builder.OpenElement(0, "a");
-            builder.AddAttribute(1, "class", "resource-link");
-            builder.AddAttribute(2, "href", ResourceManagerRoutes.ResourceDetails(volume.Id));
-            builder.AddContent(3, ResourceDisplayLabels.GetQualifiedLabel(volume));
-            builder.CloseElement();
-            return;
-        }
-
-        builder.AddContent(4, mount.VolumeReference);
-    };
-
     private static string GetVolumeLabel(Resource? volume, string fallback) =>
         volume is null
             ? ResourceDisplayLabels.GetName(fallback)
             : ResourceDisplayLabels.GetQualifiedLabel(volume);
-
-    private string GetMountMaterializationLabel() =>
-        Application is not null &&
-        ResourceVolumeMountDisplay.GetMaterializationSummary(Application) is { } materialization
-            ? materialization
-            : "Configured";
 
     private sealed record ApplicationStorageMountView(
         string VolumeReference,
         Resource? Volume,
         string Mount,
         string Access,
-        string Status,
+        string? Name,
         bool HasProjectedMount);
 }

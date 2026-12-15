@@ -32,6 +32,9 @@ documented below do not yet constitute that target daemon architecture:
 recorded PID/state-file management is an implementation precursor. See
 [Control Plane execution model](future/control-plane-execution-model.md).
 
+Use `-h` or `--help` after any command to display CLI usage without executing
+it. For example, `cloudshell run --help` shows usage without launching a host.
+
 ## YAML App Host MVP
 
 The first supported installed local-development path is:

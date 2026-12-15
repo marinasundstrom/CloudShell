@@ -1,0 +1,2 @@
+.settings-summary { display:grid; gap:.5rem; }
+@container section-layout (max-width: 56.25rem) { .settings-summary { display:none; } }

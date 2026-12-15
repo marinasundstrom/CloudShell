@@ -1,10 +1,211 @@
 using CloudShell.Abstractions.ResourceManager;
 using CloudShell.ControlPlane.Providers;
+using CloudShell.ResourceModel;
+using Microsoft.Extensions.Configuration;
+using GraphState = CloudShell.ResourceModel.ResourceState;
 
 namespace CloudShell.ControlPlane.Tests;
 
 public sealed class ContainerHostCommandPlatformTests
 {
+    [Fact]
+    public void AppleDiscoveryUsesNativeContainerIdsInsteadOfDockerFormatting()
+    {
+        var adapter = new AppleContainerHostCommandAdapter();
+        Assert.Equal(new[] { "list", "--all", "--quiet" }, adapter.AdaptArguments(["ps", "-a", "--format", "{{.Names}}"]));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DiscoveryLabelsKeepStableNamesSeparateFromDisplayNames(bool scoped)
+    {
+        var resource = new GraphState("orders", SqlServerResourceTypeProvider.ResourceTypeId,
+            "application.sql-server:orders", DisplayName: "Orders database");
+        var graph = new ResourceGraphModel(new InMemoryResourceStateProvider([resource]));
+        var platform = new ContainerHostCommandPlatform([], new TestHostToolResolver("docker"),
+            graph: graph, environmentScope: scoped ? new("team-host", "production") : null);
+        var labels = platform.CreatePlan(resource.EffectiveResourceId).SystemLabels;
+
+        Assert.Equal("true", labels["cloudshell.managed"]);
+        Assert.Equal("orders", labels["cloudshell.resource.name"]);
+        Assert.Equal("Orders database", labels["cloudshell.resource.display-name"]);
+        Assert.Equal(resource.EffectiveResourceId, labels["cloudshell.resource.id"]);
+        Assert.Equal(scoped, labels.ContainsKey("cloudshell.instance.id"));
+        Assert.Equal(scoped, labels.ContainsKey("cloudshell.environment.id"));
+        Assert.DoesNotContain(labels.Keys, key => key.StartsWith("com.docker.compose."));
+        Assert.Empty(platform.CreatePlan().SystemLabels);
+    }
+
+    [Theory]
+    [InlineData(ContainerHostKind.Docker)]
+    [InlineData(ContainerHostKind.Podman)]
+    [InlineData(ContainerHostKind.AppleContainer)]
+    public void CreationCarriesEnvironmentLabelsWithoutChangingLifecycleArguments(ContainerHostKind kind)
+    {
+        IContainerHostCommandAdapter adapter = kind switch
+        {
+            ContainerHostKind.Podman => new PodmanContainerHostCommandAdapter(),
+            ContainerHostKind.AppleContainer => new AppleContainerHostCommandAdapter(),
+            _ => new DockerCompatibleContainerHostCommandAdapter()
+        };
+        var host = new ContainerHostDescriptor("host", "Host", kind, "");
+        var plan = ContainerHostCommandPlan.Available(host, adapter.ResolveExecutable(host), adapter) with
+        { SystemLabels = new Dictionary<string, string> { ["cloudshell.environment.id"] = "production", ["cloudshell.resource.id"] = "worker" } };
+        var run = plan.CreateStartInfo(["run", "--name", "existing-name", "image"]);
+        Assert.Contains("cloudshell.environment.id=production", run.ArgumentList);
+        Assert.Contains("cloudshell.resource.id=worker", run.ArgumentList);
+        Assert.Contains("existing-name", run.ArgumentList);
+        Assert.Equal(new[] { "start", "existing-name" }, plan.CreateStartInfo(["start", "existing-name"]).ArgumentList);
+    }
+
+    [Theory]
+    [InlineData("unix:///var/run/docker.sock", null, null, "localhost", "127.0.0.1:14334:1433")]
+    [InlineData("ssh://docker.example.test", null, null, "docker.example.test", "0.0.0.0:14334:1433")]
+    [InlineData("tcp://docker.example.test:2376", "sql.example.test", "192.0.2.10", "sql.example.test", "192.0.2.10:14334:1433")]
+    [InlineData("ssh://docker.example.test", "2001:db8::12", "::1", "2001:db8::12", "[::1]:14334:1433")]
+    [InlineData(null, null, null, "localhost", "127.0.0.1:14334:1433")]
+    [InlineData("npipe://./pipe/docker_engine", null, null, "localhost", "127.0.0.1:14334:1433")]
+    [InlineData("tcp://localhost:2375", null, null, "localhost", "127.0.0.1:14334:1433")]
+    [InlineData("tcp://127.0.0.1:2375", null, null, "localhost", "127.0.0.1:14334:1433")]
+    [InlineData("tcp://[::1]:2375", null, null, "localhost", "127.0.0.1:14334:1433")]
+    [InlineData("ssh://user@docker.example.test", null, null, "docker.example.test", "0.0.0.0:14334:1433")]
+    [InlineData("tcp://192.0.2.10:2376", null, null, "192.0.2.10", "0.0.0.0:14334:1433")]
+    [InlineData("https://docker.example.test:2376", "services.example.test", null, "services.example.test", "0.0.0.0:14334:1433")]
+    [InlineData("http://docker.example.test:2375", null, null, "docker.example.test", "0.0.0.0:14334:1433")]
+    [InlineData("tcp://[2001:db8::12]:2376", null, null, "2001:db8::12", "[::]:14334:1433")]
+    [InlineData("ssh://docker.example.test", "localhost", "127.0.0.1", "localhost", "127.0.0.1:14334:1433")]
+    [InlineData("unix:///var/run/docker.sock", "services.example.test", null, "services.example.test", "127.0.0.1:14334:1433")]
+    public void Connectivity_SeparatesServiceHostFromPublishAddress(
+        string? endpoint,
+        string? serviceHost,
+        string? bindAddress,
+        string expectedHost,
+        string expectedPublish)
+    {
+        var connectivity = ContainerHostConnectivity.Resolve(endpoint, serviceHost, bindAddress);
+
+        Assert.Equal(expectedHost, connectivity.ResolveServiceHost("localhost"));
+        Assert.Equal("existing.example.test", connectivity.ResolveServiceHost("existing.example.test"));
+        Assert.Equal(expectedPublish, connectivity.FormatPort(14334, 1433));
+    }
+
+    [Theory]
+    [InlineData("unix:///var/run/docker.sock", "127.0.0.1:14334:1433")]
+    [InlineData("ssh://docker.example.test", "0.0.0.0:14334:1433")]
+    public void CreatePlan_InfersPublicationForConfiguredAndGraphHosts(string endpoint, string expectedPublish)
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["CloudShell:Docker:Endpoint"] = endpoint
+        }).Build();
+        var host = new ContainerHostResourceDefinitionBuilder("selected").UseDocker(endpoint);
+        var sql = GraphState.FromDefinition(new SqlServerResourceDefinitionBuilder("selected")
+            .UseContainerHost(host).Build());
+        var graph = new ResourceGraphModel(new InMemoryResourceStateProvider(
+            [GraphState.FromDefinition(host.Build()), sql]));
+        var platform = new ContainerHostCommandPlatform([], new TestHostToolResolver("docker"),
+            configuration: configuration, graph: graph);
+
+        Assert.Equal(expectedPublish, platform.CreatePlan().Connectivity.FormatPort(14334, 1433));
+        Assert.Equal(expectedPublish, platform.CreatePlan(sql.EffectiveResourceId).Connectivity.FormatPort(14334, 1433));
+    }
+
+    [Fact]
+    public void CreatePlan_KeepsMixedHostPublicationIndependentPerResource()
+    {
+        var local = new ContainerHostResourceDefinitionBuilder("local").UseDocker("unix:///var/run/docker.sock");
+        var remoteA = new ContainerHostResourceDefinitionBuilder("remote-a").UseDocker("ssh://docker-a.example.test");
+        var remoteB = new ContainerHostResourceDefinitionBuilder("remote-b").UseDocker("tcp://192.0.2.20:2376")
+            .WithPortBindAddress("192.0.2.20");
+        var hosts = new[] { local, remoteA, remoteB };
+        var workloads = hosts.Select((host, index) => GraphState.FromDefinition(
+            new SqlServerResourceDefinitionBuilder($"sql-{index}").UseContainerHost(host).Build())).ToArray();
+        var implicitHostId = ContainerHostResourceDefinitionBuilderExtensions.DefaultContainerHostResourceId;
+        var implicitSql = new GraphState("implicit", SqlServerResourceTypeProvider.ResourceTypeId,
+            "application.sql-server:implicit",
+            DependsOn: [ResourceReference.DependsOnResourceId(implicitHostId, ContainerHostResourceTypeProvider.ResourceTypeId)]);
+        var graph = new ResourceGraphModel(new InMemoryResourceStateProvider(
+            [.. hosts.Select(host => GraphState.FromDefinition(host.Build())), .. workloads,
+                new GraphState("default", ContainerHostResourceTypeProvider.ResourceTypeId, implicitHostId), implicitSql]));
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["CloudShell:Docker:Endpoint"] = "unix:///var/run/docker.sock"
+        }).Build();
+        var platform = new ContainerHostCommandPlatform([], new TestHostToolResolver("docker"),
+            configuration: configuration, graph: graph);
+
+        // Resolve remote hosts first to catch accidental sharing with subsequent local plans.
+        var planA = platform.CreatePlan(workloads[1].EffectiveResourceId);
+        var planB = platform.CreatePlan(workloads[2].EffectiveResourceId);
+        Assert.Equal("http://docker-a.example.test:8080", planA.Connectivity.ServiceUrl("http", 8080));
+        Assert.Equal("0.0.0.0:8080:80", planA.Connectivity.FormatPort(8080, 80));
+        Assert.Equal("ssh://docker-a.example.test", planA.CreateStartInfo(["ps"]).Environment["DOCKER_HOST"]);
+        Assert.Equal("http://192.0.2.20:8080", planB.Connectivity.ServiceUrl("http", 8080));
+        Assert.Equal("192.0.2.20:8080:80", planB.Connectivity.FormatPort(8080, 80));
+        Assert.Equal("tcp://192.0.2.20:2376", planB.CreateStartInfo(["ps"]).Environment["DOCKER_HOST"]);
+        foreach (var resourceId in new[] { workloads[0].EffectiveResourceId, implicitSql.EffectiveResourceId })
+        {
+            var plan = platform.CreatePlan(resourceId);
+            Assert.Equal("http://localhost:8080", plan.Connectivity.ServiceUrl("http", 8080));
+            Assert.Equal("127.0.0.1:8080:80", plan.Connectivity.FormatPort(8080, 80));
+            Assert.Equal("unix:///var/run/docker.sock", plan.CreateStartInfo(["ps"]).Environment["DOCKER_HOST"]);
+        }
+    }
+
+    [Fact]
+    public void CreatePlan_UsesSelectedGraphHostAndKeepsDefaultDockerSettingsSeparate()
+    {
+        const string remoteResourceId = "application.sql-server:remote";
+        const string defaultResourceId = "application.sql-server:implicit";
+        var implicitHostId = ContainerHostResourceDefinitionBuilderExtensions.DefaultContainerHostResourceId;
+        var remoteHost = new ContainerHostResourceDefinitionBuilder("remote")
+            .UseDocker("ssh://docker.remote.test")
+            .WithServiceHost("sql.remote.test")
+            .WithPortBindAddress("192.0.2.201");
+        var remote = GraphState.FromDefinition(remoteHost.Build());
+        var sql = GraphState.FromDefinition(new SqlServerResourceDefinitionBuilder("remote")
+            .WithTcpEndpoint(host: "localhost", port: 14334)
+            .UseContainerHost(remoteHost)
+            .Build());
+        var graph = new ResourceGraphModel(new InMemoryResourceStateProvider(
+        [
+            remote,
+            new GraphState("default", ContainerHostResourceTypeProvider.ResourceTypeId, implicitHostId),
+            sql,
+            new GraphState("implicit", SqlServerResourceTypeProvider.ResourceTypeId, defaultResourceId,
+                DependsOn: [ResourceReference.DependsOnResourceId(implicitHostId, ContainerHostResourceTypeProvider.ResourceTypeId)])
+        ]));
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["CloudShell:Docker:Endpoint"] = "ssh://docker.default.test",
+            ["CloudShell:Docker:ServiceHost"] = "sql.default.test",
+            ["CloudShell:Docker:PortBindAddress"] = "192.0.2.200"
+        }).Build();
+        var platform = new ContainerHostCommandPlatform([], new TestHostToolResolver("docker"),
+            configuration: configuration, graph: graph);
+
+        var explicitPlan = platform.CreatePlan(remoteResourceId);
+        var implicitPlan = platform.CreatePlan(defaultResourceId);
+
+        Assert.Equal(remote.EffectiveResourceId, explicitPlan.Host?.Id);
+        Assert.Equal("ssh://docker.remote.test", explicitPlan.CreateStartInfo(["ps"]).Environment["DOCKER_HOST"]);
+        Assert.Equal("sql.remote.test", explicitPlan.Connectivity.ResolveServiceHost("localhost"));
+        Assert.Equal("192.0.2.201:14334:1433", explicitPlan.Connectivity.FormatPort(14334, 1433));
+        Assert.Equal("ssh://docker.default.test", implicitPlan.CreateStartInfo(["ps"]).Environment["DOCKER_HOST"]);
+        Assert.Equal("sql.default.test", implicitPlan.Connectivity.ResolveServiceHost("localhost"));
+        Assert.Equal("192.0.2.200:14334:1433", implicitPlan.Connectivity.FormatPort(14334, 1433));
+
+        var sqlType = new SqlServerResourceTypeProvider();
+        var resolver = new ResourceResolver([SqlServerResourceTypeProvider.ClassDefinition], [sqlType.TypeDefinition]);
+        var resource = resolver.Resolve(sql);
+        var projection = new SqlServerResourceManagerEndpointProjectionProvider(platform).GetEndpointProjection(resource);
+        Assert.Equal("sql.remote.test:14334", Assert.Single(projection!.ResourceEndpointNetworkMappings).Address);
+        Assert.True(ResourceModelSqlServerConnectionSupport.TryCreateAdministratorConnectionString(
+            resource, configuration, "master", out var connectionString, platform));
+        Assert.Equal("sql.remote.test,14334", new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(connectionString).DataSource);
+    }
+
     [Fact]
     public void CreatePlan_UsesDockerExecutableWhenNoHostIsConfigured()
     {

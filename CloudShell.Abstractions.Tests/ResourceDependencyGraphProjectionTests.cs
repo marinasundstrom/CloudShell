@@ -5,6 +5,52 @@ namespace CloudShell.Abstractions.Tests;
 
 public sealed class ResourceDependencyGraphProjectionTests
 {
+    [Theory]
+    [InlineData(null, "")]
+    [InlineData(ResourceState.Unknown, "state-unknown")]
+    public void MissingLifecycleStateHasNoDotButExplicitUnknownDoes(ResourceState? state, string expected)
+    {
+        var api = CreateLocalHostHttpResource() with { State = state };
+        var graph = ResourceDependencyGraphProjection.Create([api], CreateOptions());
+        Assert.Equal(expected, Assert.Single(graph.Nodes, node => node.ResourceId == api.Id).StateClass);
+    }
+
+    [Fact]
+    public void LinkedResourceUsesExactIdentityUntilTheUserEditsTheSearch()
+    {
+        var first = CreateResource("app:first", "first", ResourceClass.Executable) with { DisplayName = "API" };
+        var other = CreateResource("app:first-copy", "other", ResourceClass.Executable) with { DisplayName = "API" };
+        var graph = ResourceDependencyGraphProjection.Create([other, first], CreateOptions());
+        var finder = new GraphFinder();
+        Assert.True(finder.RefreshTarget(graph.FindResources, graph.FindResourceById("APP:FIRST"), first.Id));
+        Assert.Equal(first.Id, finder.Match!.Id);
+        Assert.Equal("API", finder.Search);
+        Assert.Equal(1, finder.Count);
+        Assert.False(finder.RefreshTarget(graph.FindResources, graph.FindResourceById(first.Id), first.Id));
+
+        var reduced = ResourceDependencyGraphProjection.Create([other], CreateOptions());
+        Assert.True(finder.RefreshTarget(reduced.FindResources, reduced.FindResourceById(first.Id), first.Id));
+        Assert.Null(finder.Match);
+        finder.SetSearch("API");
+        Assert.Equal(other.Id, finder.Match!.Id);
+    }
+
+    [Fact]
+    public void FinderPrioritizesExactLabelsAndSearchesVisibleResources()
+    {
+        var api = CreateResource("app:orders", "orders", ResourceClass.Executable) with { DisplayName = "API" };
+        var admin = CreateResource("app:admin", "admin", ResourceClass.Executable) with { DisplayName = "Admin API" };
+        var graph = ResourceDependencyGraphProjection.Create(
+            [admin, api], CreateOptions(getResourceTypeLabel: _ => "Web service"));
+
+        Assert.Equal([api.Id, admin.Id], graph.FindResources(" api ").Select(node => node.Id));
+        Assert.Equal(api.Id, Assert.Single(graph.FindResources("ORDERS")).Id);
+        Assert.Equal(admin.Id, Assert.Single(graph.FindResources("app:admin")).Id);
+        Assert.Equal(2, graph.FindResources("service").Length);
+        Assert.Empty(graph.FindResources(" "));
+        Assert.Empty(graph.FindResources("missing"));
+    }
+
     [Fact]
     public void Create_ProjectsResourceDependenciesByDefault()
     {
@@ -262,6 +308,7 @@ public sealed class ResourceDependencyGraphProjectionTests
         Assert.Equal("Host network", hostNetwork.Label);
         Assert.Equal("Network", hostNetwork.Type);
         Assert.Equal(ResourceDependencyGraphInternetReachability.Inferred, hostNetwork.InternetReachability);
+        Assert.Empty(hostNetwork.StateClass);
         Assert.Equal(
             ResourceDependencyGraphInternetReachability.Inferred,
             Assert.Single(graph.Nodes, node => node.Id == localApi.Id).InternetReachability);

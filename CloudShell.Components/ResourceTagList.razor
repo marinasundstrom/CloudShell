@@ -1,0 +1,29 @@
+@if (Tags.Count > PageSize)
+{
+    <ResourceInventory TItem="KeyValuePair<string, string>" Title="@Title" Embedded="true"
+                       Items="Tags.OrderBy(tag => tag.Key, StringComparer.OrdinalIgnoreCase).ToArray()"
+                       PageSize="@PageSize" SearchText="@(tag => ResourceTags.Format(tag.Key, tag.Value))"
+                       SearchLabel="@SearchLabel" SearchPlaceholder="@SearchLabel"
+                       NextLabel="@NextLabel" PreviousLabel="@PreviousLabel" NoMatchLabel="@NoMatchLabel"
+                       ClearLabel="@ClearLabel" Context="page">
+        <ResourceTagPills Tags="page.ToDictionary()" OnEdit="OnEdit" OnRemove="OnRemove" Disabled="@Disabled" />
+    </ResourceInventory>
+}
+else
+{
+    <ResourceTagPills Tags="Tags" OnEdit="OnEdit" OnRemove="OnRemove" Disabled="@Disabled" />
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyDictionary<string, string> Tags { get; set; } = ResourceTags.Empty;
+    [Parameter] public int PageSize { get; set; } = 8;
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback<string> OnEdit { get; set; }
+    [Parameter] public EventCallback<string> OnRemove { get; set; }
+    [Parameter] public string Title { get; set; } = "Tags";
+    [Parameter] public string SearchLabel { get; set; } = "Search tags";
+    [Parameter] public string NextLabel { get; set; } = "Next tags";
+    [Parameter] public string PreviousLabel { get; set; } = "Previous tags";
+    [Parameter] public string NoMatchLabel { get; set; } = "No matching tags";
+    [Parameter] public string ClearLabel { get; set; } = "Clear filters";
+}

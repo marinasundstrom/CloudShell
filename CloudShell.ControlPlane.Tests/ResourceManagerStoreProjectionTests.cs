@@ -1,4 +1,8 @@
 using System.Text.Json;
+using CloudShell.ControlPlane.Authentication;
+using CloudShell.Persistence;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using CloudShell.Abstractions.Authorization;
 using CloudShell.Abstractions.Extensions;
 using CloudShell.Abstractions.Hosting;
@@ -30,6 +34,41 @@ namespace CloudShell.ControlPlane.Tests;
 
 public sealed class ResourceManagerStoreProjectionTests
 {
+    [Fact]
+    public async Task DeclaredInventoryUsesOneRegistrationReadAndPrefersPersistedEntries()
+    {
+        using var connection = new SqliteConnection("Data Source=:memory:");
+        connection.Open();
+        var factory = new CountingContextFactory(new DbContextOptionsBuilder<CloudShellDbContext>()
+            .UseSqlite(connection).Options);
+        using (var context = factory.CreateDbContext()) context.Database.EnsureCreated();
+        var persisted = new EfCoreResourceStore(factory);
+        await persisted.RegisterAsync("saved", "api");
+        var declarations = new ResourceDeclarationStore();
+        var builder = new TestCloudShellBuilder();
+        declarations.Declare(builder, "startup", "api");
+        for (var i = 0; i < 80; i++) declarations.Declare(builder, "startup", $"worker-{i}");
+
+        var store = new AuthorizedResourceRegistrationStore(persisted, declarations, new AllowAllAuthorizationService());
+        var before = factory.Reads;
+        var registrations = store.GetRegistrations();
+
+        Assert.Equal(1, factory.Reads - before);
+        Assert.Equal(81, registrations.Count);
+        Assert.Equal("saved", Assert.Single(registrations, item => item.ResourceId == "api").ProviderId);
+    }
+
+    private sealed class CountingContextFactory(DbContextOptions<CloudShellDbContext> options)
+        : IDbContextFactory<CloudShellDbContext>
+    {
+        public int Reads { get; private set; }
+        public CloudShellDbContext CreateDbContext()
+        {
+            Reads++;
+            return new(options);
+        }
+    }
+
     [Fact]
     public void GetResources_IncludesProviderChildrenUnderRegisteredRoot()
     {
@@ -910,6 +949,8 @@ public sealed class ResourceManagerStoreProjectionTests
     public async Task ExecuteActionAsync_RoutesGraphResourceThroughProcedureCapableBridgeProvider()
     {
         var services = new ServiceCollection();
+        var runtime = new RecordingExecutableRuntime();
+        services.AddSingleton<IExecutableApplicationRuntimeController>(runtime);
         services.AddExecutableApplicationResourceType();
         services.AddResourceModelGraphServices();
         services.AddInMemoryResourceModelGraph([CreateResourceModelExecutableState()]);
@@ -959,12 +1000,15 @@ public sealed class ResourceManagerStoreProjectionTests
             new AllowAllAuthorizationService());
 
         Assert.Equal("Executed Start for api.", result.Message);
+        Assert.Equal("application.executable:api", Assert.Single(runtime.Started));
     }
 
     [Fact]
     public async Task ExecuteActionAsync_RoutesPersistedRecordThroughProcedureCapableBridgeProvider()
     {
         var services = new ServiceCollection();
+        var runtime = new RecordingExecutableRuntime();
+        services.AddSingleton<IExecutableApplicationRuntimeController>(runtime);
         services.AddExecutableApplicationResourceType();
         services.AddResourceModelGraphServices();
         services.AddInMemoryResourceModelGraphRecords(
@@ -1015,6 +1059,7 @@ public sealed class ResourceManagerStoreProjectionTests
 
         Assert.Null(unavailableReason);
         Assert.Equal("Executed Start for api.", result.Message);
+        Assert.Equal("application.executable:api", Assert.Single(runtime.Started));
     }
 
     [Fact]
@@ -1277,6 +1322,17 @@ public sealed class ResourceManagerStoreProjectionTests
             [
                 new ExecutableApplicationResourceTypeProvider().TypeDefinition
             ]);
+
+    private sealed class RecordingExecutableRuntime : IExecutableApplicationRuntimeController
+    {
+        public List<string> Started { get; } = [];
+        public ValueTask<IReadOnlyList<CloudShell.ResourceModel.ResourceDefinitionDiagnostic>> StartAsync(
+            CloudShell.ResourceModel.Resource resource, CancellationToken cancellationToken = default)
+        {
+            Started.Add(resource.EffectiveResourceId);
+            return ValueTask.FromResult<IReadOnlyList<CloudShell.ResourceModel.ResourceDefinitionDiagnostic>>([]);
+        }
+    }
 
     private static DefinitionResourceState CreateResourceModelExecutableState() =>
         new(

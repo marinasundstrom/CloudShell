@@ -1,244 +1,229 @@
-@using System.Text.Json
-@inject IResourceManager ResourceManager
+@using static CloudShell.ControlPlane.Providers.UI.DeviceRegistry.Pages.DeviceDisplay
+@implements IDisposable
 
-<section class="blade-section">
-    <div class="blade-section-header">
-        <div>
-            <h3>@Device.Subject</h3>
-            <p>@Device.ClientId</p>
-        </div>
-        <div class="heading-actions">
+<ProviderStyles />
+
+@using System.Text.Json
+@using Microsoft.JSInterop
+@inject IJSRuntime JS
+@inject IResourceManager ResourceManager
+@inject UnsavedChangesState UnsavedChanges
+
+<div class="device-details-section">
+    <ResourcePanel Title="@Device.Subject" Description="@Device.ClientId" IsRefreshing="@IsRefreshing">
+        <Actions>
             <FluentButton Appearance="Appearance.Neutral"
                           IconStart="@(new Icons.Regular.Size20.ArrowLeft())"
-                          OnClick="@(() => Back.InvokeAsync())">
+                          Disabled="@IsUpdatingTwin" OnClick="BackAsync">
                 Devices
             </FluentButton>
-            <FluentButton Appearance="Appearance.Neutral"
-                          Disabled="@(!CanDisableDevice || IsMutatingDevice)"
-                          IconStart="@(new Icons.Regular.Size20.DismissCircle())"
-                          OnClick="DisableDevice">
-                Disable
-            </FluentButton>
-            <FluentButton Appearance="Appearance.Neutral"
-                          Disabled="@(!CanEnableDevice || IsMutatingDevice)"
-                          IconStart="@(new Icons.Regular.Size20.CheckmarkCircle())"
-                          OnClick="EnableDevice">
-                Enable
-            </FluentButton>
-            <FluentButton Appearance="Appearance.Neutral"
-                          Disabled="@(!CanRevokeDevice || IsMutatingDevice)"
-                          IconStart="@(new Icons.Regular.Size20.ErrorCircle())"
-                          OnClick="RevokeDevice">
-                Revoke access
-            </FluentButton>
+            @if (CanDisableDevice)
+            {
+                <FluentButton Appearance="Appearance.Neutral"
+                              Disabled="@IsMutatingDevice"
+                              IconStart="@(new Icons.Regular.Size20.DismissCircle())"
+                              OnClick="DisableDevice">
+                    Disable
+                </FluentButton>
+            }
+            @if (CanEnableDevice)
+            {
+                <FluentButton Appearance="Appearance.Neutral"
+                              Disabled="@IsMutatingDevice"
+                              IconStart="@(new Icons.Regular.Size20.CheckmarkCircle())"
+                              OnClick="EnableDevice">
+                    Enable
+                </FluentButton>
+            }
+            @if (CanRevokeDevice)
+            {
+                <FluentButton Appearance="Appearance.Neutral"
+                              Disabled="@IsMutatingDevice"
+                              IconStart="@(new Icons.Regular.Size20.ErrorCircle())"
+                              OnClick="RevokeDevice">
+                    Revoke access
+                </FluentButton>
+            }
             <FluentButton Appearance="Appearance.Neutral"
                           Disabled="@IsMutatingDevice"
                           IconStart="@(new Icons.Regular.Size20.Delete())"
                           OnClick="RemoveDevice">
                 Remove
             </FluentButton>
-        </div>
-    </div>
+        </Actions>
+        <ChildContent>
+            @if (!string.IsNullOrWhiteSpace(DeviceOperationMessage))
+            {
+                <p role="status">@DeviceOperationMessage</p>
+            }
 
-    @if (!string.IsNullOrWhiteSpace(DeviceOperationMessage))
-    {
-        <p>@DeviceOperationMessage</p>
-    }
-
-    <ResourceTable AriaLabel="Device identity details">
-        <tbody>
-            <tr>
-                <th scope="row">Identity category</th>
-                <td>@Device.IdentityCategory</td>
-            </tr>
-            <tr>
-                <th scope="row">Identity provider</th>
-                <td>@Device.IdentityProviderId</td>
-            </tr>
-            <tr>
-                <th scope="row">Identity resource</th>
-                <td>
+            <ResourceDetails>
+                <dt>Status</dt>
+                <dd>@FormatStatus(Device)</dd>
+                <dt>Presence</dt>
+                <dd>
+                    <DevicePresence Device="Device" />
+                </dd>
+                <dt>Enrollment profile</dt>
+                <dd>@FormatEnrollmentProfile(Device)</dd>
+                <dt>Last seen</dt>
+                <dd>@FormatOptionalTimestamp(Device.LastSeenAt)</dd>
+                <dt>Last seen source</dt>
+                <dd>@FormatOptionalValue(Device.LastSeenSource)</dd>
+                <dt>Last seen transport</dt>
+                <dd>@FormatLastSeenTransport(Device)</dd>
+                @if (IsDisabled(Device) || !string.IsNullOrWhiteSpace(Device.DisabledReason))
+                {
+                    <dt>Disabled</dt>
+                    <dd>@FormatOptionalTimestamp(Device.DisabledAt)</dd>
+                    <dt>Disabled reason</dt>
+                    <dd>@FormatOptionalValue(Device.DisabledReason)</dd>
+                }
+                @if (IsRevoked(Device) || !string.IsNullOrWhiteSpace(Device.RevokedReason))
+                {
+                    <dt>Revoked</dt>
+                    <dd>@FormatOptionalTimestamp(Device.RevokedAt)</dd>
+                    <dt>Revocation reason</dt>
+                    <dd>@FormatOptionalValue(Device.RevokedReason)</dd>
+                }
+                <dt>Identity category</dt>
+                <dd>@Device.IdentityCategory</dd>
+                <dt>Identity provider</dt>
+                <dd>@Device.IdentityProviderId</dd>
+                <dt>Identity resource</dt>
+                <dd aria-busy="@(IsLoadingIdentity ? "true" : null)">
                     @if (IdentityResource is null)
                     {
                         @FormatOptionalValue(Device.IdentityResourceId)
                     }
                     else
                     {
-                        <FluentAnchor Href="@ResourceManagerRoutes.ResourceDetails(Device.IdentityResourceId)">
-                            @ResourceDisplayLabels.GetQualifiedLabel(IdentityResource)
+                        <FluentAnchor Appearance="Appearance.Hypertext" Href="@ResourceManagerRoutes.ResourceDetails(Device.IdentityResourceId)">
+                            <span>@ResourceDisplayLabels.GetQualifiedLabel(IdentityResource)</span>
                         </FluentAnchor>
                         <div class="table-subtext">@Device.IdentityResourceId</div>
                     }
-                </td>
-            </tr>
-            <tr>
-                <th scope="row">Identity name</th>
-                <td>@Device.IdentityName</td>
-            </tr>
-            <tr>
-                <th scope="row">Status</th>
-                <td>@FormatStatus(Device)</td>
-            </tr>
-            <tr>
-                <th scope="row">Presence</th>
-                <td>
-                    <span class="device-presence">
-                        <span class="state-dot @GetPresenceClass(Device)"></span>
-                        <span>@FormatPresence(Device)</span>
-                    </span>
-                </td>
-            </tr>
-            <tr>
-                <th scope="row">Enrollment profile</th>
-                <td>@FormatEnrollmentProfile(Device)</td>
-            </tr>
-            <tr>
-                <th scope="row">Last seen</th>
-                <td>@FormatOptionalTimestamp(Device.LastSeenAt)</td>
-            </tr>
-            <tr>
-                <th scope="row">Last seen source</th>
-                <td>@FormatOptionalValue(Device.LastSeenSource)</td>
-            </tr>
-            <tr>
-                <th scope="row">Last seen transport</th>
-                <td>@FormatLastSeenTransport(Device)</td>
-            </tr>
-            <tr>
-                <th scope="row">Disabled</th>
-                <td>@FormatOptionalTimestamp(Device.DisabledAt)</td>
-            </tr>
-            <tr>
-                <th scope="row">Disabled reason</th>
-                <td>@FormatOptionalValue(Device.DisabledReason)</td>
-            </tr>
-            <tr>
-                <th scope="row">Revoked</th>
-                <td>@FormatOptionalTimestamp(Device.RevokedAt)</td>
-            </tr>
-            <tr>
-                <th scope="row">Revocation reason</th>
-                <td>@FormatOptionalValue(Device.RevokedReason)</td>
-            </tr>
-        </tbody>
-    </ResourceTable>
-</section>
+                    @if (IsLoadingIdentity && IdentityResource is null)
+                    {
+                        <div role="status" class="table-subtext">Resolving identity…</div>
+                    }
+                    @if (IdentityLoadFailed)
+                    {
+                        <div role="alert" class="table-subtext">Unable to load identity details.</div>
+                        <FluentButton Appearance="Appearance.Stealth" IconStart="@(new Icons.Regular.Size20.ArrowSync())"
+                                      Disabled="@IsLoadingIdentity" OnClick="LoadIdentityAsync">Retry identity</FluentButton>
+                    }
+                </dd>
+                <dt>Identity name</dt>
+                <dd>@Device.IdentityName</dd>
+                <dt>Enrolled</dt>
+                <dd>@FormatTimestamp(Device.EnrolledAt)</dd>
+            </ResourceDetails>
+        </ChildContent>
+    </ResourcePanel>
+</div>
 
-<section class="blade-section">
-    <div class="blade-section-header">
-        <div>
-            <h3>Twin</h3>
-            <p>@GetTwinSummary(Device)</p>
-        </div>
-        <div class="heading-actions">
+<div class="device-details-section">
+    <ResourcePanel Title="Twin" Description="@GetTwinSummary(Device)">
+        <Actions>
             <FluentButton Appearance="Appearance.Accent"
                           Disabled="@IsUpdatingTwin"
-                          IconStart="@(new Icons.Regular.Size20.Save())"
+                          IconStart="@(new Icons.Regular.Size20.Save().WithColor("currentColor"))"
                           OnClick="UpdateDesiredStateAsync">
                 Save desired state
             </FluentButton>
-        </div>
-    </div>
-
-    @if (!string.IsNullOrWhiteSpace(TwinOperationMessage))
-    {
-        <p>@TwinOperationMessage</p>
-    }
-
-    <ResourceTable AriaLabel="Device twin metadata">
-        <tbody>
-            <tr>
-                <th scope="row">Desired version</th>
-                <td>@Device.Twin.Desired.Version</td>
-            </tr>
-            <tr>
-                <th scope="row">Desired updated</th>
-                <td>@FormatOptionalTimestamp(Device.Twin.Desired.UpdatedAt)</td>
-            </tr>
-            <tr>
-                <th scope="row">Reported version</th>
-                <td>@Device.Twin.Reported.Version</td>
-            </tr>
-            <tr>
-                <th scope="row">Reported updated</th>
-                <td>@FormatOptionalTimestamp(Device.Twin.Reported.UpdatedAt)</td>
-            </tr>
-            <tr>
-                <th scope="row">Last sync</th>
-                <td>@FormatOptionalTimestamp(Device.Twin.LastSyncedAt)</td>
-            </tr>
-        </tbody>
-    </ResourceTable>
-
-    <div class="form-grid">
-        <label for="device-twin-desired">Desired state</label>
-        <FluentTextArea Id="device-twin-desired"
-                        AriaLabel="Desired twin state JSON"
-                        @bind-Value="DesiredStateJson"
-                        Rows="8"
-                        Style="width: 100%;" />
-    </div>
-
-    <ResourceTable AriaLabel="Reported twin state">
-        <thead>
-            <tr>
-                <th>Reported state</th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr>
-                <td>
-                    <pre>@FormatTwinStateJson(Device.Twin.Reported.State)</pre>
-                </td>
-            </tr>
-        </tbody>
-    </ResourceTable>
-</section>
-
-<section class="blade-section">
-    <div class="blade-section-header">
-        <div>
-            <h3>Properties</h3>
-            <p>@GetPairSummary(Device.Properties, "property", "properties")</p>
-        </div>
-    </div>
-
-    <ResourceTable AriaLabel="Device properties">
-        <tbody>
-            @foreach (var property in GetPairs(Device.Properties))
+        </Actions>
+        <ChildContent>
+            @if (!string.IsNullOrWhiteSpace(TwinOperationMessage))
             {
-                <tr>
-                    <th scope="row">@property.Key</th>
-                    <td>@property.Value</td>
-                </tr>
+                <p role="status">@TwinOperationMessage</p>
             }
-        </tbody>
-    </ResourceTable>
-</section>
 
-<section class="blade-section">
-    <div class="blade-section-header">
+            <ResourceDetails>
+                <dt>Desired version</dt>
+                <dd>@Device.Twin.Desired.Version</dd>
+                <dt>Desired updated</dt>
+                <dd>@FormatOptionalTimestamp(Device.Twin.Desired.UpdatedAt)</dd>
+                <dt>Reported version</dt>
+                <dd>@Device.Twin.Reported.Version</dd>
+                <dt>Reported updated</dt>
+                <dd>@FormatOptionalTimestamp(Device.Twin.Reported.UpdatedAt)</dd>
+                <dt>Last sync</dt>
+                <dd>@FormatOptionalTimestamp(Device.Twin.LastSyncedAt)</dd>
+            </ResourceDetails>
+
+            <div class="device-twin-state-grid">
+                <div class="device-twin-state">
+                    <JsonCodeEditor @key="Device.Id" @ref="DesiredStateEditor" Label="Desired state" InitialValue="@DesiredStateJson" ValueChanged="DesiredStateChanged" />
+                </div>
+                <div class="device-twin-state">
+                    <div class="reported-state-heading">
+                        <h4>Reported state</h4>
+                        <FluentButton Appearance="Appearance.Stealth"
+                                      IconStart="@(new Icons.Regular.Size20.Copy())"
+                                      OnClick="CopyReportedStateAsync">
+                            Copy reported state
+                        </FluentButton>
+                    </div>
+                    <pre class="reported-state-json" aria-label="Reported state" tabindex="0"><code>@FormatTwinStateJson(Device.Twin.Reported.State)</code></pre>
+                    @if (!string.IsNullOrEmpty(CopyReportedStateMessage))
+                    {
+                        <p role="status">@CopyReportedStateMessage</p>
+                    }
+                </div>
+            </div>
+        </ChildContent>
+    </ResourcePanel>
+</div>
+
+<div class="device-details-section" @key="(Resource.Id, Device.Id)">
+    <div class="device-metadata">
         <div>
-            <h3>Claims</h3>
-            <p>@GetPairSummary(Device.Claims, "claim", "claims")</p>
+            <ResourceAttributeList Title="Properties" Items="Device.Properties" SearchLabel="Search properties"
+                                   PreviousLabel="Previous properties" NextLabel="Next properties"
+                                   EmptyLabel="No properties" NoMatchLabel="No matching properties" />
+        </div>
+        <div>
+            <ResourceAttributeList Title="Claims" Items="Device.Claims" SearchLabel="Search claims"
+                                   PreviousLabel="Previous claims" NextLabel="Next claims"
+                                   EmptyLabel="No claims" NoMatchLabel="No matching claims" />
         </div>
     </div>
+</div>
 
-    <ResourceTable AriaLabel="Device claims">
-        <tbody>
-            @foreach (var claim in GetPairs(Device.Claims))
-            {
-                <tr>
-                    <th scope="row">@claim.Key</th>
-                    <td>@claim.Value</td>
-                </tr>
-            }
-        </tbody>
-    </ResourceTable>
-</section>
+@if (ConfirmDiscard)
+{
+    <FluentDialog Hidden="false" Modal="true" TrapFocus="true" PreventScroll="true"
+                  AriaLabel="Unsaved desired state" Style="width:min(28rem, calc(100vw - 2rem));"
+                  HiddenChanged="@(hidden => { if (hidden) ConfirmDiscard = false; })"
+                  @onkeydown="@(e => { if (e.Key == "Escape") ConfirmDiscard = false; })">
+        <FluentDialogHeader><h2>Unsaved desired state</h2></FluentDialogHeader>
+        <FluentDialogBody>
+            <p>The desired state for @Device.Subject has changed. Returning to Devices will discard these changes.</p>
+        </FluentDialogBody>
+        <FluentDialogFooter>
+            <FluentButton Appearance="Appearance.Accent" Autofocus="true" OnClick="@(() => ConfirmDiscard = false)">Keep editing</FluentButton>
+            <FluentButton Disabled="@IsUpdatingTwin" OnClick="DiscardAndBackAsync">Discard changes</FluentButton>
+        </FluentDialogFooter>
+    </FluentDialog>
+}
 
 @code {
-    private const string NotReported = "Not reported";
+    private string? CopyReportedStateMessage;
+
+    private async Task CopyReportedStateAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", FormatTwinStateJson(Device.Twin.Reported.State));
+            CopyReportedStateMessage = "Reported state copied.";
+        }
+        catch (JSException)
+        {
+            CopyReportedStateMessage = "Could not copy reported state. Select the JSON and copy it manually.";
+        }
+        catch (JSDisconnectedException) { }
+    }
 
     [Parameter, EditorRequired]
     public CloudShell.Abstractions.ResourceManager.Resource Resource { get; set; } = default!;
@@ -258,9 +243,13 @@
     [Parameter]
     public EventCallback Back { get; set; }
 
+    [Parameter]
+    public bool IsRefreshing { get; set; }
+
     private bool IsMutatingDevice { get; set; }
     private bool IsUpdatingTwin { get; set; }
     private string? DeviceOperationMessage { get; set; }
+    private JsonCodeEditor? DesiredStateEditor;
     private string DesiredStateJson { get; set; } = "{}";
     private string? TwinEditorDeviceId { get; set; }
     private string? TwinOperationMessage { get; set; }
@@ -269,12 +258,70 @@
     private bool CanDisableDevice => !IsRevoked(Device) && !IsDisabled(Device);
     private bool CanEnableDevice => IsDisabled(Device) && !IsRevoked(Device);
 
-    protected override async Task OnParametersSetAsync()
+    private bool IsLoadingIdentity;
+    private bool IdentityLoadFailed;
+    private bool IsDisposed;
+    private string? DisplayedIdentityId;
+    private int IdentityLoadVersion;
+
+    private UnsavedChangesState.Editor? NavigationEditor;
+    private string SavedDesiredStateJson = "{}";
+    private bool ConfirmDiscard;
+    protected override void OnInitialized() => NavigationEditor = UnsavedChanges.Register("Device desired state");
+    public void Dispose() { IsDisposed = true; NavigationEditor?.Dispose(); }
+    private void DesiredStateChanged(string value)
+    {
+        DesiredStateJson = value;
+        UpdateNavigationState();
+    }
+    private void UpdateNavigationState() => NavigationEditor?.UpdateChanges(
+        DesiredStateJson == SavedDesiredStateJson ? [] : [new UnsavedFieldChange("Desired state")], IsUpdatingTwin);
+    private async Task BackAsync()
+    {
+        if (IsUpdatingTwin) return;
+        if (DesiredStateEditor is not null) DesiredStateChanged(await DesiredStateEditor.GetValueAsync());
+        if (DesiredStateJson != SavedDesiredStateJson) { ConfirmDiscard = true; return; }
+        await Back.InvokeAsync();
+    }
+    private async Task DiscardAndBackAsync()
+    {
+        if (IsUpdatingTwin) return;
+        ConfirmDiscard = false;
+        await Back.InvokeAsync();
+    }
+
+    protected override Task OnParametersSetAsync()
     {
         SyncTwinEditor();
-        IdentityResource = string.IsNullOrWhiteSpace(Device.IdentityResourceId)
-            ? null
-            : await ResourceManager.GetResourceAsync(Device.IdentityResourceId);
+        return LoadIdentityAsync();
+    }
+
+    private async Task LoadIdentityAsync()
+    {
+        var identityId = Device.IdentityResourceId;
+        if (IsDisposed || (IsLoadingIdentity && DisplayedIdentityId == identityId)) return;
+        var version = ++IdentityLoadVersion;
+        if (DisplayedIdentityId != identityId)
+        {
+            IdentityResource = null;
+            DisplayedIdentityId = identityId;
+        }
+        IsLoadingIdentity = true;
+        IdentityLoadFailed = false;
+        try
+        {
+            var identity = string.IsNullOrWhiteSpace(identityId)
+                ? null : await ResourceManager.GetResourceAsync(identityId);
+            if (!IsDisposed && version == IdentityLoadVersion) IdentityResource = identity;
+        }
+        catch (Exception)
+        {
+            if (!IsDisposed && version == IdentityLoadVersion) IdentityLoadFailed = true;
+        }
+        finally
+        {
+            if (!IsDisposed && version == IdentityLoadVersion) IsLoadingIdentity = false;
+        }
     }
 
     private async Task RevokeDevice()
@@ -355,14 +402,18 @@
         }
 
         IsUpdatingTwin = true;
+        UpdateNavigationState();
         TwinOperationMessage = null;
         try
         {
-            var desiredState = ParseTwinStateJson(DesiredStateJson);
+            DesiredStateJson = DesiredStateEditor is null ? DesiredStateJson : await DesiredStateEditor.GetValueAsync();
+            var submittedJson = DesiredStateJson;
+            var desiredState = ParseTwinStateJson(submittedJson);
             var twin = await DeviceManager.SetDesiredStateAsync(
                 Resource,
                 Device.Id,
                 desiredState);
+            SavedDesiredStateJson = submittedJson;
             TwinOperationMessage = "Desired state was updated.";
             await DeviceChanged.InvokeAsync(Device with
             {
@@ -376,6 +427,7 @@
         finally
         {
             IsUpdatingTwin = false;
+            UpdateNavigationState();
         }
     }
 
@@ -405,21 +457,12 @@
         }
 
         DesiredStateJson = FormatTwinStateJson(Device.Twin.Desired.State);
+        SavedDesiredStateJson = DesiredStateJson;
+        UpdateNavigationState();
+        ConfirmDiscard = false;
         TwinEditorDeviceId = Device.Id;
         TwinOperationMessage = null;
     }
-
-    private static IEnumerable<KeyValuePair<string, string>> GetPairs(
-        IReadOnlyDictionary<string, string> values) =>
-        values.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase);
-
-    private static string GetPairSummary(
-        IReadOnlyDictionary<string, string> values,
-        string singular,
-        string plural) =>
-        values.Count == 1
-            ? $"1 {singular}"
-            : $"{values.Count} {plural}";
 
     private static string GetTwinSummary(DeviceRegistryRuntimeDevice device) =>
         device.Twin.LastSyncedAt is null
@@ -472,72 +515,6 @@
             {
                 WriteIndented = true
             });
-
-    private static string FormatTimestamp(DateTimeOffset timestamp) =>
-        timestamp.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
-
-    private static string FormatOptionalTimestamp(DateTimeOffset? timestamp) =>
-        timestamp is null
-            ? "Never"
-            : FormatTimestamp(timestamp.Value);
-
-    private static string FormatOptionalValue(string? value) =>
-        string.IsNullOrWhiteSpace(value)
-            ? NotReported
-            : value;
-
-    private static string FormatStatus(DeviceRegistryRuntimeDevice device) =>
-        device.Status?.Trim().ToLowerInvariant() switch
-        {
-            null or "" => "Active",
-            "active" => "Active",
-            "disabled" => "Disabled",
-            "revoked" => "Revoked",
-            _ => "Unknown"
-        };
-
-    private static string FormatPresence(DeviceRegistryRuntimeDevice device) =>
-        device.Presence?.Trim().ToLowerInvariant() switch
-        {
-            "online" => "Online",
-            "stale" => "Stale",
-            "disabled" => "Disabled",
-            "revoked" => "Revoked",
-            _ => "Unknown"
-        };
-
-    private static string GetPresenceClass(DeviceRegistryRuntimeDevice device) =>
-        FormatPresence(device).ToLowerInvariant() switch
-        {
-            "online" => "health-healthy",
-            "stale" or "disabled" or "revoked" => "health-unhealthy",
-            _ => "health-unknown"
-        };
-
-    private static string FormatLastSeenTransport(DeviceRegistryRuntimeDevice device) =>
-        string.IsNullOrWhiteSpace(device.LastSeenTransport)
-            ? NotReported
-            : device.LastSeenTransport.ToUpperInvariant();
-
-    private static string FormatEnrollmentProfile(DeviceRegistryRuntimeDevice device)
-    {
-        if (string.IsNullOrWhiteSpace(device.EnrollmentProfileName))
-        {
-            return "No profile";
-        }
-
-        return string.IsNullOrWhiteSpace(device.EnrollmentProfileKind)
-            ? device.EnrollmentProfileName
-            : $"{device.EnrollmentProfileName} ({FormatEnrollmentProfileKind(device.EnrollmentProfileKind)})";
-    }
-
-    private static string FormatEnrollmentProfileKind(string kind) =>
-        kind.Trim().ToLowerInvariant() switch
-        {
-            "group" => "Group",
-            "individual" => "Individual",
-            _ => "Custom"
-        };
 
     private static bool IsRevoked(DeviceRegistryRuntimeDevice device) =>
         string.Equals(device.Status, "revoked", StringComparison.OrdinalIgnoreCase) ||

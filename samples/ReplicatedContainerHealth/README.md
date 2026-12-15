@@ -15,13 +15,20 @@ The stable `application.container-app:api` resource owns the workload
 declaration, service endpoint, and requested replica count. The hidden runtime
 replica resources own materialized probe targets while the app is active.
 
+The API workload is a separate solution project, not a project reference of the
+UI host. The runtime builds it from its project path when materializing replicas;
+this keeps workload static assets and hot-reload modules out of the shell.
+
 The sample keeps the app stopped by default so Resource Manager projection,
 health declarations, and UI tabs can be tested without starting Docker
 containers. Starting `application.container-app:api` creates runtime replica
 containers plus the `cloudshell-replicated-health-api-ingress` Traefik
 container. The stable endpoint points at that ingress container; replica probe
 ports are diagnostics and health targets. Set `ReplicatedContainerHealth:ApiPort`
-when another local app port is needed.
+when another local app port is needed. Set `ReplicatedContainerHealth:RuntimeInstance`
+to a unique GUID to isolate container names and ingress files from a live sample
+during declaration checks. Concurrent running instances also need distinct API
+and replica probe ports (`ReplicatedContainerHealth:RuntimeProbePortStart`).
 
 ## Resource Model Coverage
 

@@ -111,6 +111,23 @@ the provider uses the configured instance password to connect to SQL Server,
 inspect `sys.databases`, and report whether each declaration exists on the
 server.
 
+The dashboard previews up to five databases, prioritizing degraded, unknown
+and transitioning registrations. Select a state count to open the matching
+databases. The tab distinguishes **Unknown** (`?state=unknown`) from a
+missing report (`?state=unreported`). Open a database directly or use **View all**
+to browse the alphabetical inventory. With multiple databases, search by name
+or resource ID and filter by state. Filters apply across the entire inventory
+before paging in groups of five. Refresh preserves the filters. Switching to
+another server clears them.
+
+The database inventory uses a keyboard-focusable table. In narrow panels,
+each database link and ID appear above labeled provisioning and state fields.
+Long names wrap within the panel.
+Refreshes retain the count and rows, using the shared panel progress indicator
+without shifting the table. Repeated polls share an in-flight load; completed
+responses cannot update a disposed panel. Refresh failures retain the last
+available inventory with an inline error and a refresh action.
+
 The **Databases** tab is read-only. CloudShell does not create missing
 declared databases during SQL Server startup by default; the declaration states
 the assumption that the database should exist, while creating the database
@@ -206,6 +223,32 @@ that handler; hosts that only register the resource type still project
 `start`, `stop`, and `restart`, but those actions are unavailable with a
 missing-runtime-handler reason. Direct provider-execution calls return the
 same diagnostic instead of reporting a successful no-op.
+
+Hosts can register a mapped server with the default container naming convention:
+
+```csharp
+options.AddServer("application.sql-server:orders", server =>
+{
+    server.PasswordConfigurationKey = "SqlServer:AdministratorPassword";
+    server.WaitUntilReady = true;
+});
+```
+
+This produces `cloudshell-<environment>-<resource-name>-<identity>-sql-server`
+(at most 63 characters). Discovery and ownership checks cover start, stop, and
+restart, including a new runtime handler after host restart and resource renames.
+Failures, ambiguous matches, or conflicting ownership labels block mutations.
+The overload accepting an explicit container name remains unchanged; existing
+explicit mappings should be retained while their containers exist. Unmapped
+resources are not automatically opted into the Docker runtime. See
+[Naming conventions](../naming-conventions.md#backing-containers).
+
+The local Docker handler reports `Starting` during startup and restart,
+including any configured readiness wait, and `Stopping` during removal on
+stop. Resource Manager exposes these states while the operation is in flight.
+A concurrent lifecycle command for the same server is rejected. Successful
+operations report `Running` or `Stopped`. A failed operation leaves the
+runtime state `Unknown` because Docker may already have changed the container.
 
 Detached/persistent production-like SQL Server management should eventually be
 modeled through the same top-level resource shape, but with provider-backed

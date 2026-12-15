@@ -43,10 +43,19 @@ jobs:
             git diff --check --root HEAD
           fi
 
+      - name: Check for tracked sample runtime data
+        shell: bash
+        run: |
+          if [ -n "$(git ls-files 'samples/**/Data/**')" ]; then
+            echo "Sample Data directories must stay local." >&2
+            git ls-files 'samples/**/Data/**'
+            exit 1
+          fi
+
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
         with:
-          global-json-file: global.json
+          dotnet-version: 11.0.101
 
       - name: Show .NET info
         run: dotnet --info
@@ -79,21 +88,15 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Check Docker prerequisites
+      - name: Check Docker and pull the registry smoke test image
         run: |
           docker info
-          docker compose version
-
-      - name: Pull Docker test images
-        run: |
-          docker pull mcr.microsoft.com/mssql/server:2022-latest
           docker pull registry:2
-          docker pull quay.io/keycloak/keycloak:26.2
 
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
         with:
-          global-json-file: global.json
+          dotnet-version: 11.0.101
 
       - name: Restore
         run: dotnet restore CloudShell.slnx

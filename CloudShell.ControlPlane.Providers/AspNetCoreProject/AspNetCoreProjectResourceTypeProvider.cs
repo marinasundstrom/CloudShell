@@ -45,6 +45,7 @@ public sealed class AspNetCoreProjectResourceTypeProvider(
         DefaultProviderId: ProviderId,
         Attributes: new Dictionary<ResourceAttributeId, ResourceAttributeDefinition>
         {
+            [EndpointDiscovery.References] = EndpointDiscovery.AttributeDefinition,
             [Attributes.ProjectPath] = new(
                 ValueType: ResourceAttributeValueType.String),
             [Attributes.ExecutablePath] = new(
@@ -83,6 +84,8 @@ public sealed class AspNetCoreProjectResourceTypeProvider(
         ],
         Operations:
         [
+            new(ApplicationDevelopmentBuild.Rebuild),
+            new(ApplicationDevelopmentBuild.RebuildAndRestart),
             new(Operations.Start),
             new(Operations.Stop),
             new(Operations.Restart)

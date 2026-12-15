@@ -1,16 +1,25 @@
-import './d3.v7.min.js';
+import { GraphViewport } from './graph-viewport.js';
 
 let graph = null;
 
 export function initializeEnvironmentStateMap(selector, environmentInterop) {
     disposeEnvironmentStateMap();
     graph = new EnvironmentStateMap(selector, environmentInterop);
+    return graph.restoreSearch();
 }
 
 export function updateEnvironmentStateMap(map, layers) {
     if (graph) {
         graph.update(map || { nodes: [], links: [] }, layers || {});
     }
+}
+
+export function focusEnvironmentMapNode(bookmark) {
+    graph?.focusSearch(bookmark);
+}
+
+export function clearGraphSelection() {
+    graph?.clearSelection();
 }
 
 export function disposeEnvironmentStateMap() {
@@ -20,8 +29,9 @@ export function disposeEnvironmentStateMap() {
     }
 }
 
-class EnvironmentStateMap {
+class EnvironmentStateMap extends GraphViewport {
     constructor(selector, environmentInterop) {
+        super(environmentInterop);
         this.environmentInterop = environmentInterop;
         this.map = { nodes: [], groups: [], links: [] };
         this.nodes = [];
@@ -52,12 +62,7 @@ class EnvironmentStateMap {
             .attr("d", "M0,-5L10,0L0,5")
             .attr("class", "environment-map-arrow");
 
-        this.zoom = d3.zoom()
-            .scaleExtent([0.25, 4])
-            .on("zoom", event => {
-                this.baseGroup.attr("transform", event.transform);
-            });
-        this.svg.call(this.zoom);
+        this.initializeZoom();
 
         this.linkForce = d3.forceLink()
             .id(node => node.id)
@@ -75,6 +80,8 @@ class EnvironmentStateMap {
 
         this.drag = d3.drag()
             .on("start", event => {
+                this.focusedNode = null;
+                this.autoFit = false;
                 if (!event.active) {
                     this.simulation.alphaTarget(0.15).restart();
                 }
@@ -108,14 +115,6 @@ class EnvironmentStateMap {
         d3.select(".environment-map-reset").on("click.environmentMap", () => this.resetZoom());
     }
 
-    zoomBy(scale) {
-        this.svg.transition().duration(160).call(this.zoom.scaleBy, scale);
-    }
-
-    resetZoom() {
-        this.svg.transition().duration(180).call(this.zoom.transform, d3.zoomIdentity);
-    }
-
     resize() {
         const element = this.svg.node();
         const container = element?.closest(".environment-state-map-shell");
@@ -123,9 +122,16 @@ class EnvironmentStateMap {
             return;
         }
 
-        const width = Math.max(container.clientWidth, 360);
-        const height = Math.max(container.clientHeight, 430);
+        const width = Math.max(container.clientWidth, 1);
+        const height = Math.max(container.clientHeight, 1);
         this.svg.attr("viewBox", `${-width / 2} ${-height / 2} ${width} ${height}`);
+        if (this.autoFit) this.fitNodes();
+    }
+
+    fitNodes() {
+        if (!this.nodes.length) return;
+        const bounds = this.baseGroup.node()?.getBBox();
+        if (bounds) this.fitBounds(bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height);
     }
 
     update(map, layers) {
@@ -166,6 +172,7 @@ class EnvironmentStateMap {
             };
         });
         const visibleIds = new Set(this.nodes.map(node => node.id));
+        this.refreshSelection(visibleIds);
         this.groups = groups
             .map(group => ({
                 id: group.id,
@@ -215,7 +222,8 @@ class EnvironmentStateMap {
             }
         }
 
-        this.simulation.alpha(0.55).restart();
+        this.onTick();
+        if (changed) this.simulation.alpha(0.55).restart();
         this.updateHighlights();
     }
 
@@ -536,6 +544,7 @@ class EnvironmentStateMap {
             .attr("opacity", 1);
 
         this.nodeElements = newNodes.merge(this.nodeElements);
+        this.bindKeyboard();
         this.nodeElements
             .attr("class", node => `environment-map-node ${getClassName(node.nodeKind)}`);
         this.nodeElements.select(".environment-map-node-icon-frame")
@@ -543,7 +552,8 @@ class EnvironmentStateMap {
         this.nodeElements.select(".environment-map-node-icon-glyph")
             .attr("d", node => getResourceIconPath(node.iconName || node.type || node.resourceClass));
         this.nodeElements.select(".environment-map-status")
-            .attr("class", node => `environment-map-status ${node.stateClass || "state-unknown"}`)
+            .attr("display", node => node.stateClass ? null : "none")
+            .attr("class", node => `environment-map-status ${node.stateClass}`)
             .select("title")
             .text(node => node.stateLabel);
         this.nodeElements.select(".environment-map-internet-badge")
@@ -553,20 +563,11 @@ class EnvironmentStateMap {
             .text("↗");
         this.nodeElements.select(".environment-map-internet-badge title")
             .text(formatInternetReachabilityTitle);
-        this.nodeElements.select(".environment-map-node-label")
-            .text(node => trimText(node.label, 25));
-        this.nodeElements.select(".environment-map-node-kind")
-            .text(node => trimText(node.type, 28));
-        this.nodeElements.select(".environment-map-node-endpoint")
-            .attr("display", node => node.endpointText ? null : "none")
-            .text(node => trimText(node.endpointText, 28));
+        this.fitLabels(this.nodeElements.select(".environment-map-node-label"), node => node.label, 164);
+        this.fitLabels(this.nodeElements.select(".environment-map-node-kind"), node => node.type, 164);
+        this.fitLabels(this.nodeElements.select(".environment-map-node-endpoint"), node => node.endpointText, 164);
         this.nodeElements.select(".environment-map-node-title")
             .text(formatNodeTitle);
-    }
-
-    selectNode(node) {
-        this.selectedNode = this.selectedNode?.id === node.id ? null : node;
-        this.updateHighlights();
     }
 
     openNode(node) {
@@ -580,7 +581,8 @@ class EnvironmentStateMap {
         const neighborIds = activeNode ? new Set(this.getNeighborIds(activeNode)) : null;
 
         this.nodeElements
-            ?.classed("selected", node => this.selectedNode?.id === node.id)
+            ?.attr("aria-pressed", node => this.selectedNode?.id === node.id)
+            .classed("selected", node => this.selectedNode?.id === node.id)
             .classed("related", node => neighborIds?.has(node.id) === true)
             .classed("dimmed", node => neighborIds !== null && !neighborIds.has(node.id));
 
@@ -617,6 +619,7 @@ class EnvironmentStateMap {
     }
 
     onTick() {
+        this.centerFocusedNode();
         this.updateGroupBounds();
         this.nodeElements?.attr("transform", node => `translate(${node.x},${node.y})`);
         this.linkElements
@@ -627,6 +630,7 @@ class EnvironmentStateMap {
         this.linkLabelElements
             ?.attr("x", link => (link.source.x + link.target.x) / 2)
             .attr("y", link => (link.source.y + link.target.y) / 2 - 6);
+        if (this.autoFit) this.fitNodes();
     }
 
     updateGroupBounds() {

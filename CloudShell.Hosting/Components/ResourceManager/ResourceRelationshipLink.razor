@@ -1,0 +1,19 @@
+@inject ShellCatalog Catalog
+
+<div class="relationship-row">
+    <FluentAnchor Appearance="Appearance.Stealth" Href="@OperationsNavigation.Dashboard(Resource.Id)"
+                  Title="@ResourceTypeDisplay.GetName(Resource, Catalog)" aria-current="@(Current ? "page" : null)">
+        <span class="relationship-row-body">
+            <ResourceKindIcon Resource="Resource" />
+            <span class="relationship-row-name">@Label</span>
+            <ResourceStateIndicator State="Resource.State" ProgressLabel="@ProgressLabel" />
+        </span>
+    </FluentAnchor>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Resource Resource { get; set; } = default!;
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public bool Current { get; set; }
+    [Parameter] public string? ProgressLabel { get; set; }
+}

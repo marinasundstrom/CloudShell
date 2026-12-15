@@ -1,0 +1,23 @@
+.match-navigation,
+.match-navigation > div {
+    display: flex;
+    align-items: center;
+    gap: .35rem;
+    min-width: 0;
+    color: var(--cloudshell-text-muted);
+    font-size: .85rem;
+}
+
+.match-navigation > div {
+    flex: 1;
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
+}
+
+.match-navigation > div > span {
+    font-variant-numeric: tabular-nums;
+}
+
+@media (pointer: coarse) {
+    .match-navigation ::deep fluent-button { min-width: 44px; min-height: 44px; }
+}

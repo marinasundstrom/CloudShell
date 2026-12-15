@@ -21,6 +21,10 @@ bridge. The sample proves the SignalR workload, sticky-routing intent, and
 container-app runtime boundary without making replica containers user-authored
 resources or committing to the final distributed-agent implementation.
 
+The frontend host owns `wwwroot/index.html` and maps the static asset
+manifest. It generates the import map, runtime preload and Blazor script
+URL from the client assets for both development and published output.
+
 The browser frontend uses the default SignalR negotiation flow through a
 same-origin frontend proxy path. That proxy forwards HTTP and WebSocket
 traffic to the backend container app ingress. The app declares cookie session

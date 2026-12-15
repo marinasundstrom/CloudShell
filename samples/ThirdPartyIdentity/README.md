@@ -28,14 +28,18 @@ The sample proves:
 Start Keycloak:
 
 ```bash
-docker compose -f samples/ThirdPartyIdentity/docker-compose.yml up -d
+docker compose -f samples/ThirdPartyIdentity/docker-compose.yml up -d --wait --wait-timeout 180
 ```
 
 To avoid a local port conflict, set `KEYCLOAK_PORT`:
 
 ```bash
-KEYCLOAK_PORT=18080 docker compose -f samples/ThirdPartyIdentity/docker-compose.yml up -d
+KEYCLOAK_PORT=18080 docker compose -f samples/ThirdPartyIdentity/docker-compose.yml up -d --wait --wait-timeout 180
 ```
+
+The Compose health check waits for realm import and local HTTP configuration of
+both realms to finish. Allow up to three minutes on a cold Docker host; a running
+container alone does not mean identity provisioning is ready.
 
 Run CloudShell:
 
@@ -184,3 +188,5 @@ Configuration Store/API resources, and assert the API can read protected
 configuration settings with a Keycloak-issued token. The Docker-backed path also
 verifies the generated Keycloak Docker Compose project is removed during test
 cleanup, including compose-managed containers and networks.
+
+The local Keycloak startup script configures the `master` and `cloudshell` realms for HTTP through container loopback, so Docker Desktop published-port traffic works consistently. The published port is bound to `127.0.0.1`. This development-only setup uses `sslRequired: none`; production realms must require HTTPS.

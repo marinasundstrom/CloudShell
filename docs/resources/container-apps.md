@@ -15,6 +15,14 @@ support that model. Hosted CloudShell profiles can disable built-in host-run
 application resource types while leaving `application.container-app` available
 as the default application creation path.
 
+The optional local-process adapter (`AddLocalContainerApplicationProcessRuntime`)
+supervises its mapped project replicas and ingress proxy as one owned unit in both
+development and production host environments. It supports bounded opt-in recovery,
+serialized lifecycle commands and shutdown cleanup, but provides no container
+isolation. Opt-in durable ownership supports verified replica adoption and proxy
+reconstruction after a controller crash. See [process supervision](process-supervision.md#local-container-replica-and-proxy-runtime)
+for policy, failure behavior and operational limits.
+
 Replicas are app-owned runtime resources materialized by the container app when
 replica mode is enabled. Docker or another container host provider may also
 project observed runtime containers as separate container resources for
@@ -138,7 +146,20 @@ For project-backed container apps declared directly with
 source on the resource declaration. The local Docker runtime also derives
 container-reachable trace and metric ingest endpoints from the host's
 configured CloudShell endpoint when explicit observability endpoints are not
-set, so samples normally do not need per-app telemetry wiring.
+set, so samples normally do not need per-app telemetry wiring. Explicit local
+telemetry endpoints retain their path and query when the runtime substitutes
+`host.docker.internal` for the host loopback address.
+
+Replica launches consume the orchestrator workload's resolved environment.
+Direct lifecycle starts, replacements, and recovery use the same project
+runtime environment providers as deployment description, including configuration,
+secret references, service discovery, and workload identity. Providers should
+return connections through those contracts rather than adding launch-only UI
+configuration. CloudShell-generated discovery, configuration, vault, and identity
+token endpoints use the container-reachable host address for local loopback URLs;
+arbitrary application values and identity claims remain unchanged. Runtime command
+diagnostics redact environment assignment values, including values echoed in
+command errors.
 
 ## Lifetime
 
@@ -286,6 +307,11 @@ routing, rollback, and cleanup activity for the app resource. The Deployment
 tab is focused on the act of deploying and observing that deployment; it does
 not ask users to understand revisions before they can update an app.
 
+Deployment capacity counts only replica resources reporting Running. If the
+host supplies no replica resources, the running count is unavailable.
+Runtime details lists the requested and materialized counts separately.
+Deployment events and revision history each show five entries per page.
+
 The Revisions tab shows the current and previous app configuration revisions.
 Almost every meaningful container app configuration change is modeled as an
 app deployment and versioned as an app revision, but revision details stay one
@@ -294,7 +320,7 @@ requested through the internal orchestrator deployment-apply boundary; the
 container app domain records app revisions and does not directly replace
 replicas or remap ingress.
 The tab displays the app-local `RevisionNumber` as the user-facing revision
-identifier and keeps the unique revision id in revision metadata for
+identifier and keeps the unique revision id in expandable revision details for
 traceability. Revision metadata also records who provisioned the deployment
 that produced the materialized app state.
 When restore support is added, restoring to a prior app revision should create
@@ -610,11 +636,31 @@ and local host-published endpoint availability. Declared Docker container
 resources use the same local TCP/HTTP endpoint preflight path, which covers
 local registry resources used by container app deployment samples.
 
+For declared `docker.container` resources, the local runtime treats a missing
+container as stopped. A failed or timed-out Docker inspection reports
+`Unknown`. Start creates a container only when inspection confirms it is
+missing. Stop succeeds if the container is already absent. A failed removal
+blocks restart. Lifecycle command failures invalidate cached status and return
+`docker.container.localRuntimeLifecycleFailed` without exposing command
+arguments or daemon output.
+
 The application overview reports host placement and readiness so the user can
 see whether the default/local container-host path is available before invoking
 an operation. Missing hosts, missing credentials, unsupported capabilities, and
 occupied local ports should appear as action capability reasons or diagnostics
 instead of provider exception text.
+
+When the local Docker bridge starts a new or stopped Traefik ingress, it waits
+up to 30 seconds for the published HTTP route to serve the endpoint's relative
+startup and readiness paths. If neither is declared, it uses matching HTTP
+health checks. Each check must return a 2xx response. The bridge retries
+connection failures and non-success responses without following redirects.
+It removes the newly started ingress on failure. Liveness checks, absolute
+probe URLs and checks for other endpoints do not gate startup.
+
+This check covers the published route. Per-replica health is still reported
+separately. An already-running ingress, a direct single-replica binding or an
+endpoint without an applicable check has no additional wait.
 
 Local Docker runtime failures keep provider details such as publish, build,
 Docker, or Traefik errors, but wrap them with the runtime operation and target
@@ -622,15 +668,46 @@ resource so lifecycle, image rollout, replica scaling, and orchestrator
 routing failures can be traced back to the container app path that produced
 them.
 
+The default Capacity dashboard widget uses the same authorized child-resource
+and replica slot state queries as Scale and replicas, even when runtime
+resources are hidden from the inventory. It links to up to three affected
+replicas, including stopped replicas and those with repair problems. A failed
+refresh marks the last successful readings as stale and offers a retry for
+widget read errors. Review affected slots opens the filtered inventory above
+the scale controls. It includes vacant slots, replicas without a reported
+running state and running replicas with unhealthy, repairing or failed repair
+observations. Choose All states to return to the full inventory.
+The widget is read-only. Open Scale and replicas to
+change capacity or Monitoring to inspect usage.
+
 The Scale and replicas tab is diagnostic as well as mutating. It renders
 requested replica slots first, polls for changes while the app is running, and
 shows materialized runtime replicas, repair/unhealthy state, and last result
 state without requiring the global environment page.
 
+The summary separates requested slots, assigned slots and replicas reporting
+Running. Materialization alone does not establish a running state. The summary
+highlights failed repairs first and counts the latest observation per slot.
+Expand Runtime details in a replica row for the container, host and revision.
+The update buttons require a valid change and a successful snapshot. A routing
+update and a scale update cannot run concurrently in this panel.
+
+The panel loads the application, replica children and slot states as one
+snapshot. A failed refresh keeps the previous snapshot and any unsaved
+scaling or routing edits visible. Switching applications cancels the previous
+read. The replica and monitoring tables stack labeled fields under each
+replica link in narrow panels. Storage uses the same layout for mounts and
+volume dependencies, showing unknown access when no mount was reported.
+
+With more than five entries, both tables offer search and paging. Scale and
+replicas filters by replica state, including vacant slots, and searches runtime
+details such as container name, host and revision. Monitoring filters by
+collection status so missing readings and read failures are easy to find.
+Filters only affect the rows. Summaries cover the whole application.
+
 ## Monitoring
 
-Container apps use a provider-owned Monitoring tab under Management instead of
-only the generated metric-card view. The tab summarizes single-instance
+Container apps use a provider-owned Monitoring tab alongside Scale and replicas. The tab summarizes single-instance
 container stats and replicated app resource usage from materialized
 replica/container monitoring snapshots when the active runtime can resolve the
 selected container host. Missing CPU, memory, network, process, or provider
@@ -640,6 +717,13 @@ stats cannot be read. For the shared model, see [Resource Monitoring and
 Usage](../monitoring-and-usage.md).
 
 ## Image Deployment Procedure
+
+The Deployment tab separates the image-update result from the subsequent
+snapshot refresh. Once the update is accepted, its result remains visible even
+if loading history, events, replicas, or capabilities fails. The last complete
+snapshot stays on screen with a scoped error and Retry action; retrying only
+reloads the snapshot and never resubmits the image update. Accepted image inputs
+remain the saved draft baseline, while a failed update preserves unsaved input.
 
 The proposed deployment flow for CloudShell-hosted dev environments is:
 
@@ -735,3 +819,38 @@ container name, and deployment revision before Resource Manager can implement
 that selector consistently across Logs, Traces, and Metrics. Provider-observed
 CPU, memory, restart count, uptime, and container status remain Resource
 Metrics under Management > Monitoring.
+
+
+## Container names and adoption
+
+Implicit local container-app definitions use the shared `ResourceContainerNames` helper and
+`cloudshell-<environment>-<resource-name>-<identity>-replica-<ordinal>` and
+`cloudshell-<environment>-<resource-name>-<identity>-ingress`.
+The resource **name**, rather than its display name or opaque ID, supplies the
+readable part. Environment comes from the registered environment scope, explicit
+EnvironmentId, host environment, or `local` for unhosted use. An eight-character
+identity hash incorporates instance ID (when registered), runtime name scope,
+full environment ID, and immutable resource ID. Environment/name segments are
+ASCII-normalized and bounded to 20/40 characters; identity distinguishes resources with the same truncated
+name. Even a maximum-length replica ordinal fits within 100
+characters. DNS aliases retain their existing shorter convention.
+
+Before acting on implicit definitions, the bridge lists existing containers on
+the selected host. Docker/Podman use formatted container names; the Apple adapter
+uses its native `list --all --quiet` container IDs. It retains an existing readable name family by identity suffix,
+even after a resource rename, and verifies owner-resource labels. It also adopts
+legacy generated names when their replicas have matching owner labels. Explicit
+runtime definitions remain caller-owned and unchanged. Discovery failure,
+conflicting ownership, multiple name families, or orphan legacy ingress without
+owned replicas prevents mutation rather than risking duplicate workloads. An
+orphan legacy ingress can be reconciled using an explicit legacy runtime definition.
+Names are cached for the running host and rediscovered after restart; changing
+instance/environment/runtime scope deliberately changes the discovery identity
+and must be treated as an environment migration. Existing containers are not
+renamed or restarted merely for presentation.
+
+This is a provider runtime convention, not a new resource ID, API entity, Docker
+Compose project, pod, or network. Container labels describe ownership; native
+host grouping is used only when an actual provider lifecycle calls for it.
+Other providers' explicitly configured and generated backing-container names
+remain unchanged in this slice.

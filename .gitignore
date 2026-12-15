@@ -9,15 +9,6 @@ _site/
 .vs/
 .vscode/
 CloudShell.Host/Data/
-samples/CloudShell.UiExtensionHost/Data/
-samples/CloudShell.ResourceHost/Data/
-samples/CloudShell.ContainerHost/Data/
-samples/ContainerAppDeployment/Data/
-samples/DeviceRegistry/Data/
-samples/HostVirtualNetwork/Data/
-samples/LoadBalancer/Data/
-samples/ProjectReference/Host/Data/
-samples/ReplicatedContainerHealth/Data/
-samples/SettingsAndSecrets/Data/
-samples/SplitHosting/ControlPlane/Data/
+# Sample databases, local preferences and generated TLS material
+samples/**/Data/
 .cloudshell

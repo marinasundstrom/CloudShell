@@ -127,6 +127,49 @@ public sealed class LocalDockerContainerRuntimeHandlerTests
                 command.JoinedArguments));
     }
 
+    [Theory]
+    [InlineData("start", 1)]
+    [InlineData("pause", 1)]
+    [InlineData("docker.unpause", 1)]
+    [InlineData("stop", LocalDockerContainerCommandResult.TimeoutExitCode)]
+    [InlineData("restart", LocalDockerContainerCommandResult.UnavailableExitCode)]
+    public async Task DockerFailure_ReportsDiagnosticAndRefreshesStatus(string operation, int exitCode)
+    {
+        var runner = new RecordingDockerCommandRunner();
+        runner.Enqueue(new(0, "running", string.Empty));
+        runner.Enqueue(new(exitCode, string.Empty, "private daemon detail"));
+        runner.Enqueue(new(0, "exited", string.Empty));
+        var handler = CreateHandler(runner);
+        var resource = await CreateRegistryResourceAsync();
+        Assert.Equal(DockerContainerRuntimeStatus.Running, handler.GetStatus(resource));
+
+        var failure = Assert.Single(await handler.ExecuteLifecycleAsync(resource, operation));
+
+        Assert.Equal("docker.container.localRuntimeLifecycleFailed", failure.Code);
+        Assert.DoesNotContain("private daemon detail", failure.Message);
+        Assert.Equal(2, runner.Commands.Count);
+        Assert.Equal(DockerContainerRuntimeStatus.Stopped, handler.GetStatus(resource));
+    }
+
+    [Fact]
+    public async Task Stop_AlreadyRemovedContainerIsSuccessful()
+    {
+        var runner = new RecordingDockerCommandRunner();
+        runner.Enqueue(new(1, string.Empty, "Error response from daemon: No such container: registry"));
+        var result = await CreateHandler(runner).ExecuteLifecycleAsync(
+            await CreateRegistryResourceAsync(), DockerContainerResourceTypeProvider.Operations.Stop);
+        Assert.Empty(result);
+    }
+
+    [Fact]
+    public async Task GetStatus_DaemonFailureDoesNotImplyStopped()
+    {
+        var runner = new RecordingDockerCommandRunner();
+        runner.Enqueue(new(1, string.Empty, "Cannot connect to the Docker daemon"));
+        var handler = CreateHandler(runner);
+        Assert.Equal(DockerContainerRuntimeStatus.Unknown, handler.GetStatus(await CreateRegistryResourceAsync()));
+    }
+
     [Fact]
     public async Task ExecuteLifecycle_IgnoresNonRegistryResources()
     {

@@ -17,6 +17,10 @@ const string sampleImageTag = "20260622.2";
 const string resourceGroupId = "replicated-container-health";
 
 var apiEndpointPort = builder.Configuration.GetValue<int?>("ReplicatedContainerHealth:ApiPort") ?? 5092;
+var runtimeInstance = builder.Configuration.GetValue<Guid?>("ReplicatedContainerHealth:RuntimeInstance");
+var runtimeName = runtimeInstance is { } instance
+    ? $"cloudshell-replicated-health-api-{instance:N}"
+    : "cloudshell-replicated-health-api";
 var cloudShellEndpoint = ResolveCloudShellEndpoint(builder.Configuration);
 var runtimeControlPlaneEndpoint = builder.Configuration["Observability:RuntimeEndpoint"]
     ?? ResolveDockerReachableEndpoint(cloudShellEndpoint);
@@ -72,10 +76,10 @@ builder.Services
             Path.Combine("Api", "CloudShell.ReplicatedContainerHealth.Api.csproj"),
             runtime =>
             {
-                runtime.IngressContainerName = "cloudshell-replicated-health-api-ingress";
-                runtime.IngressConfigurationDirectory = Path.Combine("Data", "runtime-ingress");
-                runtime.ReplicaContainerNamePrefix = "cloudshell-replicated-health-api-replica-";
-                runtime.ReplicaNetworkAliasPrefix = "cloudshell-replicated-health-api-replica-";
+                runtime.IngressContainerName = $"{runtimeName}-ingress";
+                runtime.IngressConfigurationDirectory = Path.Combine("Data", "runtime-ingress", runtimeInstance?.ToString("N") ?? string.Empty);
+                runtime.ReplicaContainerNamePrefix = $"{runtimeName}-replica-";
+                runtime.ReplicaNetworkAliasPrefix = $"{runtimeName}-replica-";
                 runtime.ReplicaResourceIdPrefix = "runtime-container:application-container-app-api:replica-";
                 runtime.ReplicaServiceNamePrefix = "replicated-container-health-api-replica-";
                 runtime.RuntimeResourceProviderId = "replicated-container-health.runtime";

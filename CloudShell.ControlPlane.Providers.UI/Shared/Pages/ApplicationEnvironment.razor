@@ -1,61 +1,108 @@
+@using CloudShell.Hosting.Components.Layout
+@implements IDisposable
 @using System.Text.Json
 @inject IResourceManager ResourceManager
 
-@if (Resource is null)
+@if ((!HasSnapshot && IsLoading) || LoadError is not null)
+{
+    <ResourcePanel Embedded="true" Title="Environment variables">
+        <Actions>
+            <FluentButton IconStart="@(new Icons.Regular.Size20.ArrowSync())" Disabled="@IsLoading" OnClick="LoadAsync">Retry</FluentButton>
+        </Actions>
+        <ChildContent>
+            @if (IsLoading)
+            {
+                <PanelLoadingIndicator Label="Loading environment variables…" />
+            }
+            else
+            {
+                <p role="alert">@LoadError @(HasSnapshot ? "Showing the last available environment information." : null)</p>
+            }
+        </ChildContent>
+    </ResourcePanel>
+}
+
+@if (!HasSnapshot && (IsLoading || LoadError is not null))
+{
+}
+else if (Resource is null)
 {
     <EmptyState Title="Environment is unavailable"
                 Message="The resource may have been removed or is no longer visible." />
 }
 else
 {
-    <section class="blade-section">
-        <div class="blade-section-header">
-            <div>
-                <h3>Environment variables</h3>
-                <p>@GetEnvironmentSummary()</p>
-            </div>
-        </div>
-        @if (EnvironmentRows.Count == 0)
-        {
-            <EmptyState Title="No environment variables"
-                        Message="This resource has no environment variables configured." />
-        }
-        else
-        {
-            <ResourceTable AriaLabel="Environment variables">
-                <thead>
-                    <tr>
-                        <th>Name</th>
-                        <th>Purpose</th>
-                        <th>Source</th>
-                        <th>Value</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var row in EnvironmentRows)
-                    {
+    var matches = FilterVariables();
+    var start = Math.Min(Page, Math.Max(0, matches.Count - 1) / PageSize) * PageSize;
+    <ResourcePanel Embedded="true" Title="Environment variables" IsRefreshing="@IsLoading" Description="@GetEnvironmentSummary(matches.Count)">
+        <Actions>
+            @if (EnvironmentRows.Count > 1 || HasFilters)
+            {
+                <ResourceInventoryFilters @bind-Search="Search" @bind-Filter="SourceFilter"
+                                          SearchLabel="Filter environment variables" Placeholder="Variable name"
+                                          FilterLabel="Variable source" AllLabel="All sources"
+                                          Options="@EnvironmentRows.Select(row => FormatSource(row.Source))" />
+            }
+            @if (matches.Count > PageSize)
+            {
+                <ResourcePager Start="start" Count="matches.Count" PageSize="PageSize"
+                               PreviousLabel="Previous variables" NextLabel="Next variables"
+                               OnMove="@(direction => Page = start / PageSize + direction)" />
+            }
+        </Actions>
+        <ChildContent>
+            @if (EnvironmentRows.Count == 0)
+            {
+                <EmptyState Title="No environment variables"
+                            Message="This resource has no environment variables configured." />
+            }
+            else if (matches.Count == 0)
+            {
+                <EmptyState Title="No matching variables">
+                    <FluentButton OnClick="ClearFilters">Clear filters</FluentButton>
+                </EmptyState>
+            }
+            else
+            {
+                <ResourceTable StackOnNarrow="true" AriaLabel="Environment variables">
+                    <thead>
                         <tr>
-                            <td>@row.Name</td>
-                            <td>@FormatPurpose(row)</td>
-                            <td>@FormatSource(row.Source)</td>
-                            <td>
-                                @if (row.Reference is { CanLink: true } reference)
-                                {
-                                    <FluentAnchor Href="@ResourceManagerRoutes.ResourceDetails(reference.ResourceId!)">
-                                        @row.Value
-                                    </FluentAnchor>
-                                }
-                                else
-                                {
-                                    @row.Value
-                                }
-                            </td>
+                            <th scope="col">Name</th>
+                            <th scope="col">Source</th>
+                            <th scope="col" class="text-cell">Value</th>
                         </tr>
-                    }
-                </tbody>
-            </ResourceTable>
-        }
-    </section>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in matches.Skip(start).Take(PageSize))
+                        {
+                            <tr>
+                                <ResourceTableCell Label="Name">
+                                    <strong>@row.Name</strong>
+                                    @if (row.Source == "literal" && FormatPurpose(row) is { } purpose)
+                                    {
+                                        <span>@purpose</span>
+                                    }
+                                </ResourceTableCell>
+                                <ResourceTableCell Label="Source">@FormatSource(row.Source)</ResourceTableCell>
+                                <ResourceTableCell Label="Value" class="text-cell">
+                                    @if (row.Reference is { CanLink: true } reference)
+                                    {
+                                        <FluentAnchor Appearance="Appearance.Hypertext" Href="@ResourceManagerRoutes.ResourceDetails(reference.ResourceId!)">
+                                            @row.Value
+                                        </FluentAnchor>
+                                    }
+                                    else
+                                    {
+                                        @row.Value
+                                    }
+                                </ResourceTableCell>
+                            </tr>
+                        }
+                    </tbody>
+                </ResourceTable>
+            }
+        </ChildContent>
+    </ResourcePanel>
 }
 
 @code {
@@ -69,26 +116,76 @@ else
         EnvironmentVariablesCapabilityProvider.AttributeId.ToString()
     ];
 
-    protected override async Task OnParametersSetAsync()
+    private bool IsLoading;
+    private bool HasSnapshot;
+    private bool IsDisposed;
+    private string? LoadError;
+    private string? DisplayedResourceId;
+    private int LoadVersion;
+
+    public void Dispose() => IsDisposed = true;
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
     {
-        Resource = string.IsNullOrWhiteSpace(ResourceId)
-            ? null
-            : await ResourceManager.GetResourceAsync(ResourceId);
-        var rows = Resource is null
-            ? []
-            : GetEnvironmentRows(Resource);
-        EnvironmentRows = rows.Count == 0
-            ? rows
-            : await ResolveReferenceRowsAsync(rows);
+        var resourceId = ResourceId;
+        if (IsDisposed || (IsLoading && DisplayedResourceId == resourceId)) return;
+        var version = ++LoadVersion;
+        if (DisplayedResourceId != resourceId)
+        {
+            ClearFilters();
+            Resource = null;
+            EnvironmentRows = [];
+            HasSnapshot = false;
+            DisplayedResourceId = resourceId;
+        }
+        IsLoading = true;
+        LoadError = null;
+        try
+        {
+            var resource = string.IsNullOrWhiteSpace(resourceId) ? null : await ResourceManager.GetResourceAsync(resourceId);
+            var rows = resource is null ? [] : GetEnvironmentRows(resource);
+            var resolvedRows = rows.Count == 0 ? rows : await ResolveReferenceRowsAsync(rows);
+            if (IsDisposed || version != LoadVersion) return;
+            Resource = resource;
+            EnvironmentRows = resolvedRows;
+            HasSnapshot = true;
+        }
+        catch (Exception)
+        {
+            if (!IsDisposed && version == LoadVersion)
+                LoadError = "Unable to load environment variables. Try again.";
+        }
+        finally
+        {
+            if (!IsDisposed && version == LoadVersion) IsLoading = false;
+        }
     }
 
-    private string GetEnvironmentSummary() =>
-        EnvironmentRows.Count switch
-        {
-            0 => "No environment variables are configured for this resource.",
-            1 => "1 environment variable is configured for this resource.",
-            _ => $"{EnvironmentRows.Count} environment variables are configured for this resource."
-        };
+    private const int PageSize = 10;
+    private int Page;
+    private string Search { get; set { field = value ?? ""; Page = 0; } } = "";
+    private string SourceFilter { get; set { field = value ?? "all"; Page = 0; } } = "all";
+    private bool HasFilters => SourceFilter != "all" || !string.IsNullOrWhiteSpace(Search);
+
+    private void ClearFilters()
+    {
+        Search = "";
+        SourceFilter = "all";
+    }
+
+    private IReadOnlyList<EnvironmentRow> FilterVariables()
+    {
+        if (!HasFilters) return EnvironmentRows;
+        var query = Search.Trim();
+        return EnvironmentRows.Where(row =>
+            (SourceFilter == "all" || FormatSource(row.Source) == SourceFilter) &&
+            row.Name.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
+    }
+
+    private string? GetEnvironmentSummary(int count) =>
+        EnvironmentRows.Count == 0 ? null : HasFilters ? $"{count:N0} of {EnvironmentRows.Count:N0} variables" :
+        count == 1 ? "1 variable" : $"{count:N0} variables";
 
     private static IReadOnlyList<EnvironmentRow> GetEnvironmentRows(Resource resource)
     {
@@ -227,10 +324,9 @@ else
 
         if (property.Value.TryGetProperty("value", out var value))
         {
-            return new(
-                property.Name,
-                "literal",
-                FormatLiteralValue(property.Name, value.GetString()));
+            return value.ValueKind is JsonValueKind.String or JsonValueKind.Null
+                ? new(property.Name, "literal", FormatLiteralValue(property.Name, value.GetString()))
+                : new(property.Name, "unsupported", "Unsupported definition");
         }
 
         return new(property.Name, "unsupported", "Unsupported definition");
@@ -340,7 +436,8 @@ else
                     return row;
                 }
 
-                var resolvedReference = resources.TryGetValue(reference.ResourceId!, out var resource)
+                var resolvedReference = !string.IsNullOrWhiteSpace(reference.ResourceId) &&
+                    resources.TryGetValue(reference.ResourceId, out var resource)
                     ? reference with { Resource = resource }
                     : reference;
                 return row with
@@ -376,7 +473,7 @@ else
     {
         if (string.IsNullOrWhiteSpace(reference.ResourceId))
         {
-            return reference.Name ?? "Unresolved reference";
+            return "Unresolved reference";
         }
 
         var resourceLabel = reference.Resource is null
@@ -415,18 +512,8 @@ else
             _ => "Unknown"
         };
 
-    private static string FormatPurpose(EnvironmentRow row)
+    private static string? FormatPurpose(EnvironmentRow row)
     {
-        if (row.Source == "configuration")
-        {
-            return "Configuration reference";
-        }
-
-        if (row.Source == "secret")
-        {
-            return "Secret reference";
-        }
-
         if (IsTelemetryName(row.Name))
         {
             return "Telemetry";
@@ -442,11 +529,11 @@ else
             return "Credential";
         }
 
-        return "Application setting";
+        return null;
     }
 
     private static string? TryGetString(JsonElement element, string propertyName) =>
-        element.TryGetProperty(propertyName, out var value) &&
+        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(propertyName, out var value) &&
         value.ValueKind == JsonValueKind.String
             ? value.GetString()
             : null;
@@ -467,7 +554,11 @@ else
         name.Contains("password", StringComparison.OrdinalIgnoreCase) ||
         name.Contains("token", StringComparison.OrdinalIgnoreCase) ||
         name.Contains("apikey", StringComparison.OrdinalIgnoreCase) ||
-        name.Contains("api-key", StringComparison.OrdinalIgnoreCase);
+        name.Contains("api-key", StringComparison.OrdinalIgnoreCase) ||
+        name.Contains("api_key", StringComparison.OrdinalIgnoreCase) ||
+        name.Contains("private_key", StringComparison.OrdinalIgnoreCase) ||
+        name.Contains("connectionstring", StringComparison.OrdinalIgnoreCase) ||
+        name.Contains("connection_string", StringComparison.OrdinalIgnoreCase);
 
     private sealed record EnvironmentRow(
         string Name,

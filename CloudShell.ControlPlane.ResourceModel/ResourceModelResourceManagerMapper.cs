@@ -111,7 +111,7 @@ public static class ResourceModelResourceManagerMapper
             EndpointNetworkMappings: endpointProjection.ResourceEndpointNetworkMappings,
             LoadBalancerEntrypoints: endpointProjection.ResourceLoadBalancerEntrypoints,
             LoadBalancerRoutes: endpointProjection.ResourceLoadBalancerRoutes,
-            LogSources: logSources);
+            LogSources: logSources, Tags: resource.State.Tags);
     }
 
     public static IReadOnlyList<ResourceModelDiagnostic> ToResourceModelDiagnostics(
@@ -270,10 +270,23 @@ public static class ResourceModelResourceManagerMapper
     private static ResourceAction ToResourceManagerAction(ResourceOperationResolution operation) =>
         operation.Id.ToString() switch
         {
+            "startTunnel" => new ResourceAction("startTunnel", "Start tunnel",
+                Description: "Start forwarding configured endpoints. Target applications must already be listening.",
+                Presentation: new(ResourceActionDisplayStyle.Inline, ResourceActionIcon.Start)),
+            "stopTunnel" => new ResourceAction("stopTunnel", "Stop tunnel",
+                Description: "Stop all forwarding for this tunnel. Keep its configuration and leave target applications running.",
+                Presentation: new(ResourceActionDisplayStyle.Inline, ResourceActionIcon.Stop, RequiresConfirmation: true)),
+            ResourceActionIds.Rebuild => ResourceAction.Rebuild,
+            ResourceActionIds.RebuildAndRestart => ResourceAction.RebuildAndRestart,
             ResourceActionIds.Start => ResourceAction.Start,
             ResourceActionIds.Stop => ResourceAction.Stop,
             ResourceActionIds.Pause => ResourceAction.Pause,
             ResourceActionIds.Restart => ResourceAction.Restart,
+            "identity.provisioning.setup" => new ResourceAction(
+                "identity.provisioning.setup",
+                "Set up identity provider",
+                Description: "Reconcile the identity provider attached to this resource.",
+                RequiredPermission: ResourceIdentityProvisioningOperationPermissions.ProvisionIdentities),
             "application.sql-server.reconcile-access" => new ResourceAction(
                 "application.sql-server.reconcile-access",
                 ToDisplayName("application.sql-server.reconcile-access"),

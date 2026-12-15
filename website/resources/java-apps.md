@@ -19,7 +19,7 @@ A Java app resource makes a JVM workload a first-class member of the CloudShell 
 
 <figure class="cs-doc-shot">
   <a href="../../images/resource-rabbitmq-graph.png"><img src="../../images/resource-rabbitmq-graph.png" alt="CloudShell resource graph showing a running Java publisher connected to RabbitMQ"></a>
-  <figcaption>The Java publisher participates in the same dependency graph and lifecycle experience as the broker and the .NET publisher beside it.</figcaption>
+  <figcaption>The graph shows why both publishers need RabbitMQ running before they can send messages.</figcaption>
 </figure>
 
 ## Minimal resource template

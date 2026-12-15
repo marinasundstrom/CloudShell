@@ -25,6 +25,7 @@ public static class JavaScriptAppResourceTypeServiceCollectionExtensions
 
         services.AddNetworkingEndpointGraphShapes();
         services.AddProviderExecutionDispatcher();
+        services.AddApplicationDevelopmentOperations();
 
         if (!services.Any(descriptor =>
                 descriptor.ServiceType == typeof(ResourceClassDefinition) &&
@@ -89,6 +90,8 @@ public static class JavaScriptAppResourceTypeServiceCollectionExtensions
                 IJavaScriptAppRuntimeEnvironmentProvider,
                 ProjectResourceIdentityEnvironmentResolver>());
         services.TryAddSingleton<JavaScriptAppProcessRuntimeController>();
+        services.AddOptions<ProcessRuntimeSupervisionOptions>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<Microsoft.Extensions.Hosting.IHostedService, ProcessRuntimeHostLifetime<JavaScriptAppProcessRuntimeController>>());
         services.TryAddSingleton<IJavaScriptAppRuntimeController>(
             serviceProvider => serviceProvider.GetRequiredService<JavaScriptAppProcessRuntimeController>());
         services.TryAddSingleton<IJavaScriptAppRuntimeOutputReader>(

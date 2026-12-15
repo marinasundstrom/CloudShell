@@ -12,3 +12,6 @@ javac -d "$classes_dir" \
   $(find "$script_dir/src/test/java" -name '*.java' | sort)
 
 java -cp "$classes_dir" com.cloudshell.launcher.CloudShellAppTest
+
+java -cp "$classes_dir" com.cloudshell.launcher.DevelopmentTunnelParityTest |
+  python3 "$script_dir/../../testdata/verify-development-tunnel-parity.py"

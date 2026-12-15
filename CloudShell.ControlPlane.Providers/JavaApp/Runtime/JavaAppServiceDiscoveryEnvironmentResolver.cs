@@ -1,7 +1,11 @@
+using IResourceEndpointMappingObservationSource = CloudShell.Abstractions.ResourceManager.IResourceEndpointMappingObservationSource;
+
 namespace CloudShell.ControlPlane.Providers;
 
 public sealed class JavaAppServiceDiscoveryEnvironmentResolver(
-    ResourceGraphModel? graphModel = null) : IJavaAppRuntimeEnvironmentProvider
+    ResourceGraphModel? graphModel = null,
+    IContainerHostCommandPlatform? commandPlatform = null,
+    IEnumerable<IResourceEndpointMappingObservationSource>? endpointObservations = null) : IJavaAppRuntimeEnvironmentProvider
 {
     private readonly ResourceGraphModel? _graphModel = graphModel;
 
@@ -15,7 +19,9 @@ public sealed class JavaAppServiceDiscoveryEnvironmentResolver(
             JavaAppResourceTypeProvider.Attributes.References) ?? [];
         if (_graphModel is null || references.Length == 0)
         {
-            return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var selectedVariables = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            EndpointDiscovery.AddVariables(resource, selectedVariables, endpointObservations);
+            return selectedVariables;
         }
 
         var snapshot = await _graphModel.GetSnapshotAsync(cancellationToken);
@@ -35,16 +41,18 @@ public sealed class JavaAppServiceDiscoveryEnvironmentResolver(
             AddServiceDiscoveryVariables(dependency, variables);
         }
 
+        EndpointDiscovery.AddVariables(resource, variables, endpointObservations);
         return variables;
     }
 
-    private static void AddServiceDiscoveryVariables(
+    private void AddServiceDiscoveryVariables(
         ResourceState resource,
         Dictionary<string, string> variables)
     {
+        var connectivity = ContainerHostConnectivity.ForServiceDiscovery(resource, commandPlatform);
         foreach (var endpoint in GetEndpointRequests(resource))
         {
-            var address = CreateEndpointAddress(endpoint);
+            var address = CreateEndpointAddress(endpoint, connectivity);
             if (address is null)
             {
                 continue;
@@ -262,7 +270,9 @@ public sealed class JavaAppServiceDiscoveryEnvironmentResolver(
         return keys.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
-    private static string? CreateEndpointAddress(NetworkingEndpointRequestValue endpoint)
+    private static string? CreateEndpointAddress(
+        NetworkingEndpointRequestValue endpoint,
+        ContainerHostConnectivity connectivity)
     {
         if (string.IsNullOrWhiteSpace(endpoint.Protocol) ||
             endpoint.Port is not > 0)
@@ -270,12 +280,13 @@ public sealed class JavaAppServiceDiscoveryEnvironmentResolver(
             return null;
         }
 
-        var host = FirstNonEmpty(endpoint.Host, endpoint.IpAddress);
+        var host = connectivity.ResolveServiceHost(FirstNonEmpty(endpoint.Host, endpoint.IpAddress));
         if (host is null)
         {
             return null;
         }
 
+        host = ContainerHostConnectivity.FormatHost(host);
         var protocol = endpoint.Protocol.Trim().ToLowerInvariant();
         return protocol is "http" or "https"
             ? $"{protocol}://{host}:{endpoint.Port.Value}"

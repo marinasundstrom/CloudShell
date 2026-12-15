@@ -14,7 +14,8 @@
 
     @if (selectedEntry is not null)
     {
-        <LogDetailsBlade Entry="selectedEntry"
+        <LogDetailsBlade @key="SelectedEntryKey" Entry="selectedEntry"
+                         Search="@Search"
                          TraceRoute="@GetTraceRoute(selectedEntry)"
                          Dismissed="DismissDetails" />
     }
@@ -27,6 +28,8 @@
     [Parameter]
     public bool WrapMessages { get; set; }
 
+    [Parameter] public string? Search { get; set; }
+
     [Parameter]
     public string? AriaLabel { get; set; }
 
@@ -35,6 +38,17 @@
 
     private string? SelectedEntryKey { get; set; }
     private LogView? LogViewComponent { get; set; }
+    private bool OpeningDetails;
+    private int? ReturnIndex;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (LogViewComponent is null || (!OpeningDetails && ReturnIndex is null)) return;
+        var index = ReturnIndex;
+        OpeningDetails = false;
+        ReturnIndex = null;
+        await LogViewComponent.FocusSelectionAsync(index);
+    }
 
     public Task<bool> IsAtLatestAsync() =>
         LogViewComponent?.IsAtLatestAsync() ?? Task.FromResult(true);
@@ -76,9 +90,19 @@
         SelectedEntryKey = string.Equals(SelectedEntryKey, selectionKey, StringComparison.Ordinal)
             ? null
             : selectionKey;
+        OpeningDetails = SelectedEntryKey is not null;
     }
 
-    private void DismissDetails() => SelectedEntryKey = null;
+    private void DismissDetails()
+    {
+        for (var i = 0; i < Entries.Count; i++)
+        {
+            if (!IsEntrySelected(Entries[i])) continue;
+            ReturnIndex = i;
+            break;
+        }
+        SelectedEntryKey = null;
+    }
 
     private string? GetTraceRoute(LogEntry entry) =>
         string.IsNullOrWhiteSpace(entry.TraceId)

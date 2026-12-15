@@ -1,0 +1,18 @@
+.page-controls {
+    display: flex;
+    margin-inline-start: auto;
+    width: fit-content;
+    align-items: center;
+    gap: .5rem;
+    font-size: .8rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--cloudshell-text-muted);
+}
+
+@media (pointer: coarse) {
+    .page-controls ::deep fluent-button { min-height: 44px; min-width: 44px; }
+}
+
+.page-controls ::deep fluent-button:not(:hover):not(:active)::part(control) {
+    background: transparent;
+}

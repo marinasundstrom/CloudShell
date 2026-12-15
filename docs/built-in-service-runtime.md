@@ -79,7 +79,7 @@ eng/containers/build-built-in-services.sh 0.1.0-preview.5
 ```
 
 The Dockerfiles accept `DOTNET_VERSION` as a build argument and default to
-`11.0-preview`.
+`11.0`.
 
 ### Local Registry
 
@@ -94,8 +94,12 @@ Set `CLOUDSHELL_LOCAL_REGISTRY_PORT` to use another loopback port. The script
 uses a fixed `cloudshell-local-registry` container, validates its published
 port before reuse, and prints the corresponding host image overrides.
 
-To prove that a locally packed CLI pulls from the local registry, pack it with
-the repository override and run the shared verification script:
+Packing the CLI project directly restores the bundled development host, so a
+clean checkout needs no separate solution restore. The pack step publishes
+the host into the tool package. A normal CLI build skips the host build.
+
+To check the installed CLI against the local registry, pack it with the
+repository override and run the shared verification script:
 
 ```bash
 dotnet pack CloudShell.Cli/CloudShell.Cli.csproj \
@@ -127,11 +131,17 @@ ghcr.io/marinasundstrom/cloudshell:secrets-vault-<version>
 ghcr.io/marinasundstrom/cloudshell:device-registry-<version>
 ```
 
-An explicit preview publication builds and verifies the NuGet artifacts first,
-publishes all three same-version images to GHCR, verifies clean registry pulls,
-and only then publishes the packages to MyGet. The installed CLI is finally
-smoke-tested against the published Configuration Store image. NuGet.org remains
-the stable release channel; MyGet is the development-build feed. Docker Hub can
+Choose the `nuget.org` target with an explicit `X.Y.Z-preview.N` or `X.Y.Z`
+version. The workflow verifies the packages, publishes all three matching GHCR
+images and checks clean pulls before publishing packages through NuGet trusted
+publishing. It waits for indexing, builds a clean consumer and starts the
+Configuration Store with the released CLI. MyGet is optional.
+
+If the images already shipped for the exact same service code and version,
+select `reuse_images` to skip rebuilding and pushing them. All three tags must
+still pass the clean pull check. Use a new version if service code changed.
+
+Docker Hub can
 later mirror the same repository and tags without changing the CLI contract.
 
 ## Container Lifecycle

@@ -82,6 +82,8 @@ public static class ConfigurationStoreResourceTypeServiceCollectionExtensions
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IResourceModelGraphApplyReconciler, ConfigurationStoreSeedReconciler>());
         services.TryAddSingleton<ConfigurationStoreProcessRuntimeController>();
+        services.AddOptions<ProcessRuntimeSupervisionOptions>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<Microsoft.Extensions.Hosting.IHostedService, ProcessRuntimeHostLifetime<ConfigurationStoreProcessRuntimeController>>());
         services.TryAddSingleton<ConfigurationStoreContainerRuntimeController>();
         services.TryAddSingleton<IConfigurationStoreRuntimeController>(
             serviceProvider => SelectRuntimeController(serviceProvider));

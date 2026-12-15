@@ -157,3 +157,32 @@ virtual-network-scoped private endpoint mappings such as
 maps DNS names to those endpoint mappings through a CoreDNS zone-file provider.
 That sample intentionally requires explicit resource model configuration; it
 does not yet auto-assign addresses or create discovery names for every service.
+
+## Explicit observed endpoint selection
+
+C# resource and launcher builders support `WithEndpointReference(target, network,
+mappingId, alias)`. It writes `discovery.endpointReferences`, a collection of
+`alias`, `target` (resource reference and endpoint name), `network` (resource
+reference), and `mappingId`. This is separate from ordinary resource references
+and does not add startup dependencies. Aliases use ASCII letters/digits and single
+hyphens, with a maximum length of 63 characters.
+
+ASP.NET Core, JavaScript, Java, Go, and Python discovery resolvers consume current
+`IResourceEndpointMappingObservationSource` observations for these references.
+`ResourceEndpointSelectionResolver` matches target resource/endpoint, network ID,
+and mapping ID exactly (case-insensitive). Missing, ambiguous, or invalid HTTP(S)
+addresses fail resolution instead of falling back to local connectivity. Addresses
+with user information, query strings, or fragments are rejected by this initial
+HTTP discovery contract. Diagnostics do not echo rejected addresses.
+
+The selected URL is projected as `services__<alias>__<observed-scheme>__0`.
+Ordinary references retain their existing behavior. Alias collisions fail instead
+of overwriting another value. Resolution occurs at startup: subsequent URL changes
+require consumer restart/reconciliation. Provider observation sources must withdraw
+disconnected mappings and must never return credential-bearing URLs.
+
+This is the foundation for [development tunnels](proposals/networking/development-tunnels.md).
+The [Dev Tunnels observation/runtime provider](resources/development-tunnels.md)
+implements this contract for temporary sessions. Dedicated Resource Manager
+authoring remains pending. All five launcher languages now provide convenience helpers. Generic resource
+serialization carries the new attribute; no new HTTP endpoint is introduced.

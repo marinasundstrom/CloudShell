@@ -11,6 +11,10 @@ on:
         description: Optional package version. Defaults to a CI prerelease version.
         required: false
         type: string
+      reuse_images:
+        description: Reuse an already published set of three service images for this exact version
+        type: boolean
+        default: false
       publish_target:
         description: Destination for the verified packages.
         required: true
@@ -39,7 +43,7 @@ jobs:
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v5
         with:
-          global-json-file: global.json
+          dotnet-version: 11.0.101
 
       - name: Select package version
         id: version
@@ -66,8 +70,8 @@ jobs:
             exit 1
           fi
 
-          if [[ "$PUBLISH_TARGET" == "nuget.org" && ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "NuGet.org releases must use a stable version such as 1.0.0." >&2
+          if [[ "$PUBLISH_TARGET" == "nuget.org" && ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-preview\.[0-9]+)?$ ]]; then
+            echo "NuGet.org versions must use X.Y.Z or X.Y.Z-preview.N." >&2
             exit 1
           fi
 
@@ -78,6 +82,12 @@ jobs:
 
           echo "package-version=$version" >> "$GITHUB_OUTPUT"
           echo "Building CloudShell packages at version $version"
+
+      # A solution restore would hide a missing bundled-host dependency in standalone packs.
+      - name: Verify standalone CLI restore includes the bundled host
+        run: |
+          dotnet restore CloudShell.Cli/CloudShell.Cli.csproj
+          test -s CloudShell.LocalDevelopmentHost/obj/project.assets.json
 
       - name: Restore package projects
         run: dotnet restore CloudShell.Packages.slnx
@@ -136,7 +146,7 @@ jobs:
             grep -Fq '<readme>README.md</readme>' <<< "$manifest"
             grep -Fq '<repository type="git" url="https://github.com/marinasundstrom/CloudShell"' <<< "$manifest"
             grep -Fq ' commit="' <<< "$manifest"
-            unzip -Z1 "$package" | grep -Fxq 'README.md'
+            unzip -Z1 "$package" | grep -Fx 'README.md' >/dev/null
           done
 
       - name: Verify clean consumer restore
@@ -220,12 +230,14 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build images
+        if: ${{ !inputs.reuse_images }}
         run: >-
           eng/containers/build-built-in-services.sh
           ${{ needs.pack.outputs.package-version }}
           ghcr.io/marinasundstrom/cloudshell
 
       - name: Push immutable image set
+        if: ${{ !inputs.reuse_images }}
         shell: bash
         env:
           IMAGE_REPOSITORY: ghcr.io/marinasundstrom/cloudshell
@@ -247,7 +259,9 @@ jobs:
 
           for service in configuration-store secrets-vault device-registry; do
             image="$IMAGE_REPOSITORY:$service-$IMAGE_VERSION"
-            docker image rm "$image"
+            if docker image inspect "$image" >/dev/null 2>&1; then
+              docker image rm "$image"
+            fi
             docker pull "$image"
             [[ "$(docker image inspect --format '{{index .RepoTags 0}}' "$image")" == "$image" ]]
           done
@@ -272,7 +286,7 @@ jobs:
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v5
         with:
-          global-json-file: global.json
+          dotnet-version: 11.0.101
 
       - name: Download verified packages
         uses: actions/download-artifact@v5
@@ -391,7 +405,7 @@ jobs:
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v5
         with:
-          global-json-file: global.json
+          dotnet-version: 11.0.101
 
       - name: Download verified packages
         uses: actions/download-artifact@v5
@@ -417,6 +431,26 @@ jobs:
               --api-key "$NUGET_API_KEY" \
               --source https://api.nuget.org/v3/index.json \
               --skip-duplicate
+          done
+
+      - name: Wait for all packages to be indexed on NuGet.org
+        shell: bash
+        env:
+          PACKAGE_VERSION: ${{ needs.pack.outputs.package-version }}
+        run: |
+          set -euo pipefail
+          deadline=$((SECONDS + 1200))
+          for package in artifacts/packages/*.nupkg; do
+            file=$(basename "$package")
+            id=${file%."$PACKAGE_VERSION".nupkg}
+            url="https://api.nuget.org/v3-flatcontainer/${id,,}/$PACKAGE_VERSION/${id,,}.$PACKAGE_VERSION.nupkg"
+            until curl --max-time 15 -fsI "$url" >/dev/null; do
+              if (( SECONDS >= deadline )); then
+                echo "Timed out waiting for $id $PACKAGE_VERSION on NuGet.org." >&2
+                exit 1
+              fi
+              sleep 15
+            done
           done
 
       - name: Verify restore from NuGet.org
@@ -466,3 +500,13 @@ jobs:
             --version "$PACKAGE_VERSION" \
             --add-source https://api.nuget.org/v3/index.json
           "$tool_directory/cloudshell" --help
+
+      - name: Verify released CLI pulls and runs a built-in service image
+        shell: bash
+        env:
+          PACKAGE_VERSION: ${{ needs.pack.outputs.package-version }}
+        run: >-
+          eng/containers/verify-cli-built-in-service.sh
+          "$PACKAGE_VERSION"
+          https://api.nuget.org/v3/index.json
+          ghcr.io/marinasundstrom/cloudshell

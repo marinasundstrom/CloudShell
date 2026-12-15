@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { cloudshell, formatHostUrlMessage } from "./index.js";
+import { cloudshell, formatHostUrlMessage, buildHostRunArgs } from "./index.js";
 
 test("builds a resource template with JavaScript app and configuration store", () => {
   const app = cloudshell("typescript-hosting-poc", {
@@ -154,8 +154,9 @@ test("builds a resource template with JavaScript app and configuration store", (
         typeId: "secrets.vault",
         providerId: "secrets-vault"
       }
-    ],
-    environmentVariables: {
+    ]
+  });
+  assert.deepEqual(frontend.environmentVariables, {
       CLOUDSHELL_SETTINGS_ENDPOINT: {
         value: "http://localhost:5101/api/configuration/stores/configuration.store%3Atypescript-settings/settings"
       },
@@ -171,7 +172,6 @@ test("builds a resource template with JavaScript app and configuration store", (
           name: "Sample--ApiKey"
         }
       }
-    }
   });
   assert.deepEqual(frontend.endpoints, [
     {
@@ -478,3 +478,44 @@ function resourceId(value: unknown): string {
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
+
+
+test("matches shared development tunnel contract without adding discovery dependencies", () => {
+  const app = cloudshell("tunnel-parity");
+  const provider = app.addDevTunnels("sharing");
+  const network = app.addVirtualNetwork("remote-access");
+  const website = app.addJavaScriptApp("website", ".").withResourceId("app:website");
+  const exposure = network.exposeEndpoint("website-public", website, "http", provider);
+  const consumer = app.addJavaScriptApp("consumer", ".").withEndpointReference(exposure, "remote-website");
+  assert.deepEqual(normalizeValue({
+    allowAnonymous: false,
+    network: network.build().network,
+    networkDependencies: network.build().dependsOn,
+    discovery: consumer.build().discovery,
+    consumerDependencies: consumer.build().dependsOn ?? []
+  }), loadParityFixture("development-tunnel-parity.json"));
+  assert.equal(provider.build().devTunnel, undefined);
+  provider.withAnonymousAccess();
+  assert.deepEqual(provider.build().devTunnel, { allowAnonymous: true });
+  assert.throws(() => consumer.withEndpointReference(exposure, "REMOTE-WEBSITE"), /already configured/);
+  assert.throws(() => consumer.withEndpointReference(exposure, "bad__alias"), /aliases/);
+  assert.throws(() => consumer.withEndpointReference(exposure, "alias\n"), /aliases/);
+  assert.throws(() => network.exposeEndpoint(" ", website, "http", provider));
+  network.exposeEndpoint("website-public", website, "http", provider);
+  assert.equal((network.build().network as { endpointMappings: unknown[] }).endpointMappings.length, 1);
+});
+
+test("tunnel URL lifetime and access are independent", () => {
+  const provider = cloudshell("sharing").addDevTunnels("provider")
+    .withReservedUrl("my-shell.euw").withPublicAccess().withRestrictedAccess();
+  const document = provider.build() as any;
+  assert.equal(document.tunnel.urlMode, "reserved");
+  assert.equal(document.tunnel.reservationId, "my-shell.euw");
+  assert.equal(document.tunnel.access, "restricted");
+  assert.throws(() => provider.withReservedUrl("--help"));
+});
+
+test("host settings reach foreground host", () => {
+  const args = buildHostRunArgs({ hostProject: "/host/app.csproj", hostSettingsPath: "/settings/remote.json" }, "http://localhost:5000");
+  assert.equal(args[args.indexOf("--CloudShell:HostSettingsPath") + 1], "/settings/remote.json");
+});

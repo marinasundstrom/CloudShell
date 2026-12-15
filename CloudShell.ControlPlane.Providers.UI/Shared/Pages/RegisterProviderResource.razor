@@ -1,0 +1,184 @@
+@using CloudShell.Abstractions.Authorization
+@using CloudShell.Hosting.ResourceManager
+@using CloudShell.ResourceModel
+@inject IResourceManager ResourceManager
+@inject IResourceTemplateManager Templates
+@inject ICloudShellAuthorizationService Authorization
+@inject NavigationManager Navigation
+
+@if (LoadError is not null)
+{
+    <EmptyState Title="Creation options unavailable" Message="@LoadError">
+        <FluentButton OnClick="LoadAsync">Retry</FluentButton>
+    </EmptyState>
+}
+else if (!Loaded)
+{
+    <p role="status">Loading resource groups and runtime hosts…</p>
+}
+else
+{
+    <ResourceRegistrationWizard TDraft="ProviderCreationDraft" @ref="Wizard" Steps="Steps"
+                                @bind-Draft="Draft" Error="@ErrorMessage" OnCreate="CreateAsync"
+                                TemplatePreview="PreviewTemplate" TemplatePreviewNotice="@PreviewNotice" />
+}
+
+@code {
+    [CascadingParameter] public ResourceTypeContribution? ResourceType { get; set; }
+    [CascadingParameter] public ResourceRegistrationNavigationContext? RegistrationNavigation { get; set; }
+    private ProviderCreationDraft Draft { get; set; } = new();
+    private ResourceRegistrationWizard<ProviderCreationDraft> Wizard = default!;
+    private IReadOnlyList<ResourceGroup> Groups = [];
+    private IReadOnlyList<CloudShell.Abstractions.ResourceManager.Resource> Resources = [];
+    private string? ErrorMessage, LoadError;
+    private bool Loaded;
+    private string TypeId => ResourceType?.Id ?? "";
+    private bool IsHost => ProviderCreationDraft.IsHost(TypeId);
+    private bool IsDatabase => TypeId == "application.sql-database";
+    private string RuntimeLabel => IsDatabase ? "SQL Server" : "Container host";
+    private IReadOnlyList<ResourceRegistrationWizardStep> Steps =>
+    [
+        new("Basics", Basics, Draft.ValidateBasics),
+        new("Runtime", Runtime, () => Draft.ValidateRuntime(TypeId, Resources)),
+        new("Review", Review)
+    ];
+    protected override async Task OnInitializedAsync()
+    {
+        Draft.Version = TypeId == "application.sql-server" ? "2022" : "3";
+        await LoadAsync();
+    }
+    private async Task LoadAsync()
+    {
+        try
+        {
+            LoadError = null;
+            Groups = await ResourceManager.ListResourceGroupsAsync();
+            Resources = await ResourceManager.ListResourcesAsync();
+            Loaded = true;
+        }
+        catch { LoadError = "Check that the Control Plane is available and that you have permission to list resources."; }
+    }
+    private RenderFragment Basics => @<FormPanel>
+        <ResourceIdentityFields ResourceIdInputId="provider-resource-name" @bind-ResourceId="Draft.Name" />
+        <ResourceRegistrationGroupSelect Id="provider-resource-group" Draft="Draft.Group" ResourceGroups="Groups"
+            AllowNewGroup="@(Authorization.CanAccessResourceGroup("__new_resource_group", CloudShellPermissions.ResourceGroups.Create))"
+            @bind-Value="Draft.GroupId" />
+    </FormPanel>;
+
+    private RenderFragment Runtime => @<FormPanel>
+        @if (IsHost)
+        {
+            <FluentTextField Label="Docker endpoint (required)" @bind-Value="Draft.Endpoint" Required="true" Placeholder="unix:///var/run/docker.sock" />
+            <p class="muted">The endpoint is resolved from the Control Plane host. Configure authentication on that host; do not include credentials here.</p>
+            <FluentTextField Label="Published service host (required)" @bind-Value="Draft.ServiceHost" Required="true" Placeholder="containers.example.test" />
+            <p class="muted">Hostname or IP address clients use to reach published services. Use localhost only when clients run on the same host.</p>
+            <FluentTextField Label="Port bind address (optional)" @bind-Value="Draft.PortBindAddress" Placeholder="127.0.0.1" />
+            <p class="muted">Controls the Docker host's listening interface. Leaving this empty uses the runtime default. This host will not replace your default host.</p>
+        }
+        else
+        {
+            <FluentSelect TOption="string" Label="@($"{RuntimeLabel} (required)")" @bind-Value="Draft.RuntimeResourceId">
+                <FluentOption Value="">Select a runtime resource</FluentOption>
+                @foreach (var resource in Resources.Where(resource => ProviderCreationDraft.AcceptsDependency(TypeId, resource)))
+                {
+                    <FluentOption Value="@resource.Id">@resource.Name</FluentOption>
+                }
+            </FluentSelect>
+            @if (!Resources.Any(resource => ProviderCreationDraft.AcceptsDependency(TypeId, resource)))
+            {
+                <p class="muted">Create a @RuntimeLabel first, then return here. Your draft will be retained in this tab.</p>
+                <FluentAnchor Href="/resources/add">Browse resource types</FluentAnchor>
+            }
+            @if (ProviderCreationDraft.IsContainer(TypeId))
+            {
+                <FluentTextField Label="Container image (required)" Required="true" @bind-Value="Draft.Image" Placeholder="registry.example.test/team/app:version" />
+                <FluentNumberField TValue="int" Label="Replicas" Min="1" @bind-Value="Draft.Replicas" />
+                <p class="muted">Registry credentials are configured on the runtime host. Configure networking and storage before starting the resource.</p>
+            }
+            @if (TypeId is "application.sql-server" or "application.rabbitmq")
+            {
+                <FluentTextField Label="Version (required)" Required="true" @bind-Value="Draft.Version" />
+            }
+            @if (TypeId == "application.sql-server")
+            {
+                <FluentSelect TOption="string" Label="Edition (required)" @bind-Value="Draft.Edition">
+                    <FluentOption Value="">Select an edition</FluentOption>
+                    @foreach (var edition in new[] { "Developer", "Express", "Standard", "Enterprise", "Evaluation" })
+                    {
+                        <FluentOption Value="@edition">@edition</FluentOption>
+                    }
+                </FluentSelect>
+                <p class="muted">Choose an edition licensed for your environment. Administrator credentials are configured on the Control Plane host, not stored in this draft.</p>
+            }
+            @if (TypeId == "application.rabbitmq")
+            {
+                <FluentCheckbox @bind-Value="Draft.ManagementUi">Enable management UI</FluentCheckbox>
+                <p class="muted">CloudShell will generate broker credentials. Configure access through the resource's identity and access-control views.</p>
+            }
+            @if (IsDatabase)
+            {
+                <FluentTextField Label="Database name (required)" Required="true" @bind-Value="Draft.DatabaseName" />
+                <p class="muted">Registers the database under the selected server. Creating the physical database remains an explicit operation.</p>
+            }
+        }
+    </FormPanel>;
+
+    private RenderFragment Review => @<FormPanel>
+        <dl class="registration-review">
+            <dt>Name</dt><dd>@Draft.Name</dd>
+            <dt>Type</dt><dd>@ResourceType?.DisplayName</dd>
+            <dt>Resource group</dt><dd>@(Draft.Group.CreateNew ? $"New group: {Draft.Group.Name}" : Groups.FirstOrDefault(group => group.Id == Draft.GroupId)?.Name ?? Draft.Group.CreatedGroupName ?? "Default group")</dd>
+            @if (IsHost)
+            {
+                <dt>Docker endpoint</dt><dd>@Draft.Endpoint</dd>
+                <dt>Published service host</dt><dd>@Draft.ServiceHost</dd>
+                <dt>Port bind address</dt><dd>@(string.IsNullOrWhiteSpace(Draft.PortBindAddress) ? "Runtime default" : Draft.PortBindAddress)</dd>
+            }
+            else
+            {
+                <dt>@RuntimeLabel</dt><dd>@Resources.FirstOrDefault(resource => resource.Id == Draft.RuntimeResourceId)?.Name</dd>
+            }
+            @if (ProviderCreationDraft.IsContainer(TypeId))
+            {
+                <dt>Image</dt><dd>@Draft.Image</dd><dt>Replicas</dt><dd>@Draft.Replicas</dd>
+            }
+            @if (TypeId is "application.sql-server" or "application.rabbitmq") { <dt>Version</dt><dd>@Draft.Version</dd> }
+            @if (TypeId == "application.sql-server") { <dt>Edition</dt><dd>@Draft.Edition</dd> }
+            @if (IsDatabase) { <dt>Database name</dt><dd>@Draft.DatabaseName</dd> }
+            @if (TypeId == "application.rabbitmq") { <dt>Management UI</dt><dd>@(Draft.ManagementUi ? "Enabled" : "Disabled")</dd> }
+        </dl>
+        <p class="muted">Creation registers the resource without starting it. Review storage, networking, and access settings before starting workloads.</p>
+    </FormPanel>;
+
+    private string? PreviewNotice => Draft.Group.CreateNew
+        ? "The new resource group will be created on submission. Its generated ID will then be added to this template."
+        : null;
+    private ResourceTemplate BuildTemplate()
+    {
+        var definition = Draft.BuildDefinition(TypeId, Resources);
+        var groupId = Draft.Group.CreateNew ? null : Draft.GroupId;
+        return new ResourceTemplate($"create:{definition.EffectiveResourceId}", [definition],
+            Metadata: string.IsNullOrWhiteSpace(groupId) ? null : new Dictionary<string, string> { ["resourceGroup.id"] = groupId });
+    }
+    private string PreviewTemplate(string format) => ResourceTemplateSerializer.SerializeTemplate(BuildTemplate(),
+        format == "json" ? ResourceTemplateFormat.Json : ResourceTemplateFormat.Yaml);
+
+    private async Task CreateAsync()
+    {
+        Resources = await ResourceManager.ListResourcesAsync();
+        ErrorMessage = Draft.ValidateBasics() ?? Draft.ValidateRuntime(TypeId, Resources);
+        if (ErrorMessage is not null) return;
+        var definition = Draft.BuildDefinition(TypeId, Resources);
+        Draft.GroupId = await Draft.Group.ResolveAsync(Draft.GroupId,
+            command => ResourceManager.CreateResourceGroupAsync(command)) ?? "";
+        var template = BuildTemplate();
+        var result = await Templates.ApplyResourceTemplateAsync(new ResourceTemplateApplyRequest(template, ResourceDefinitionApplyMode.CreateOnly));
+        if (result.HasErrors || !result.IsCommitted)
+        {
+            ErrorMessage = "The resource could not be created. Check that the name is unique, the runtime resource is available, and the provider supports creation.";
+            return;
+        }
+        await Wizard.CompleteAsync();
+        Navigation.NavigateTo(RegistrationNavigation?.GetReturnUrlOrDefault() ?? $"/resources/{Uri.EscapeDataString(definition.EffectiveResourceId)}");
+    }
+}

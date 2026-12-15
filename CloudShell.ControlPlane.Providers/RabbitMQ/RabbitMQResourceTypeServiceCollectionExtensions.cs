@@ -155,10 +155,10 @@ public static class RabbitMQResourceTypeServiceCollectionExtensions
         services.Replace(ServiceDescriptor.Singleton<
             IRabbitMQAccessReconciler,
             RabbitMQManagementApiAccessReconciler>());
-        services.Replace(ServiceDescriptor.Singleton<
+        services.Replace(ServiceDescriptor.Scoped<
             IRabbitMQBrokerTopologyProvider,
             RabbitMQManagementApiBrokerTopologyProvider>());
-        services.Replace(ServiceDescriptor.Singleton<
+        services.Replace(ServiceDescriptor.Scoped<
             IRabbitMQBrokerDashboardProvider,
             RabbitMQManagementApiBrokerDashboardProvider>());
 

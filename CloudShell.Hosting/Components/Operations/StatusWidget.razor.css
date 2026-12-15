@@ -1,0 +1,17 @@
+p, dt, dd { font-size: .8rem; }
+dl { display: grid; grid-template-columns: fit-content(45%) minmax(0, 1fr); gap: .25rem .8rem; margin: .55rem 0; }
+dt { color: var(--cloudshell-text-muted); font-weight: normal; overflow-wrap: anywhere; }
+dd { margin: 0; overflow-wrap: anywhere; }
+
+.status-health-links {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .3rem .8rem;
+    margin-top: .5rem;
+    font-size: .82rem;
+}
+.status-health-links ::deep fluent-anchor::part(control) { display: flex; align-items: center; font-size: inherit; }
+@media (pointer: coarse) {
+    .status-health-links ::deep fluent-anchor::part(control) { min-height: 44px; }
+}

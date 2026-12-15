@@ -13,6 +13,9 @@ public sealed class PythonAppResourceDefinitionBuilder(string name) :
     private readonly List<VolumeMountDefinition> _volumeMounts = [];
     private readonly List<ResourceHealthCheckDefinition> _healthChecks = [];
 
+    public PythonAppResourceDefinitionBuilder WithBuildModule(string value) =>
+        SetScalarAttribute(ApplicationDevelopmentBuild.BuildModule, value);
+
     public PythonAppResourceDefinitionBuilder WithProjectPath(string projectPath) =>
         SetScalarAttribute(PythonAppResourceTypeProvider.Attributes.ProjectPath, projectPath);
 

@@ -14,8 +14,9 @@ var virtualHost = app.Configuration["RabbitMQMessaging:VirtualHost"] ?? "cloudsh
 var rabbitMqPort = ReadPort(app.Configuration["RabbitMQMessaging:RabbitMQPort"], 5678);
 var managementEndpoint = new Uri(app.Configuration["RabbitMQMessaging:ManagementEndpoint"]
     ?? "http://localhost:15678");
-var cloudShellEndpoint = new Uri(app.Configuration["RabbitMQMessaging:CloudShellEndpoint"]
-    ?? "http://127.0.0.1:5112");
+var cloudShellEndpoint = CloudShellHostLauncherOptions
+    .FromArguments(args, app.AppHostDirectory, app.Configuration)
+    .ControlPlaneUrl;
 var traceIngestEndpoint = app.Configuration["Observability:TraceIngestEndpoint"]
     ?? $"{cloudShellEndpoint.ToString().TrimEnd('/')}/api/control-plane/v1/traces/ingest";
 var dotNetEndpoint = new Uri(app.Configuration["RabbitMQMessaging:DotNetEndpoint"]

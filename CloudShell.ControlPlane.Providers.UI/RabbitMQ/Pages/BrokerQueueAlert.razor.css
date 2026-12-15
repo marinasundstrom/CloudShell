@@ -1,0 +1,14 @@
+.queue-alert ::deep :is(fluent-button, fluent-anchor),
+.queue-alert ::deep :is(fluent-button, fluent-anchor)::part(control) {
+    max-width: 100%;
+    height: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: start;
+}
+
+@media (pointer: coarse) {
+    .queue-alert ::deep :is(fluent-button, fluent-anchor)::part(control) {
+        min-height: 44px;
+    }
+}

@@ -3,6 +3,15 @@
 This directory contains sample projects used to verify and demonstrate
 different CloudShell scenarios.
 
+Start with these complete walkthroughs (defaults are already configured):
+
+- [ApplicationTopology](ApplicationTopology/README.md): frontend/API, SQL,
+  settings, secrets, identities, and telemetry.
+- [RabbitMQMessaging](RabbitMQMessaging/README.md): .NET/Java fan-out messaging
+  with built-in CloudShell workload identities.
+- [MyServiceBusRabbitMQ](MyServiceBusRabbitMQ/README.md): Raven/Java messaging,
+  ordinary RabbitMQ username/password authentication, outboxes, and replicas.
+
 ## Sample authoring policy
 
 New application and resource-authoring samples should use a launcher whenever

@@ -1,0 +1,48 @@
+@inject IStringLocalizer<SharedResource> L
+
+<div class="graph-selection" aria-live="polite" aria-atomic="true" @onkeydown="KeyDown">
+    @if (Node is { } node)
+    {
+        <div class="graph-selection-body">
+            <div class="graph-selection-text">
+                @if (node.DetailUrl is { Length: > 0 } href)
+                {
+                    <FluentAnchor Appearance="Appearance.Hypertext" Href="@href" Title="@node.Label">
+                        <span>@foreach (var part in OperationsInventoryTree.NameParts(node.Label))
+                        {
+                            @part<wbr />
+                        }</span>
+                    </FluentAnchor>
+                }
+                else
+                {
+                    <strong>@node.Label</strong>
+                }
+                <span class="graph-selection-type">@node.Type</span>
+            </div>
+            <FluentButton Appearance="Appearance.Stealth" Title="@L["Close"]" aria-label="@L["Close"]"
+                          IconStart="@(new Icons.Regular.Size20.Dismiss())" OnClick="CloseAsync" />
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public IGraphNode? Node { get; set; }
+    [Parameter] public IJSObjectReference? Module { get; set; }
+
+    private async Task CloseAsync()
+    {
+        if (Module is null) return;
+        try
+        {
+            await Module.InvokeVoidAsync("clearGraphSelection");
+        }
+        catch (Exception exception) when (exception is JSDisconnectedException or ObjectDisposedException)
+        {
+            // The map was closed while focus was returning to the canvas.
+        }
+    }
+
+    private Task KeyDown(KeyboardEventArgs args) =>
+        args.Key == "Escape" ? CloseAsync() : Task.CompletedTask;
+}

@@ -1,4 +1,5 @@
 using CloudShell.Abstractions.ControlPlane;
+using CloudShell.Abstractions.Logs;
 using CloudShell.Abstractions.Notifications;
 using CloudShell.Abstractions.ResourceManager;
 using CoreShell;
@@ -124,7 +125,7 @@ internal sealed class ControlPlaneCoreShellNotificationService : ICoreShellNotif
         new(
             notification.Id,
             notification.Title,
-            notification.Message,
+            GetMessage(notification),
             ToCoreShellSeverity(notification.Severity),
             ToCoreShellStatus(notification.Status),
             notification.CreatedAt,
@@ -142,6 +143,28 @@ internal sealed class ControlPlaneCoreShellNotificationService : ICoreShellNotif
             ToastBehavior: CoreShellNotificationToastBehavior.Default,
             ToastTimeToLive: CoreShellToastDefaults.NotificationTimeToLive,
             ToastAutoDismiss: CoreShellToastAutoDismissBehavior.AfterTimeToLive);
+
+    private static string GetMessage(CloudShellNotificationInstance notification)
+    {
+        if (notification.TemplateKey != CloudShellNotificationTemplateKeys.ResourceLifecycleOperation ||
+            notification.Status != CloudShellNotificationStatus.InProgress ||
+            notification.Severity != ResourceSignalSeverity.Info ||
+            string.IsNullOrWhiteSpace(notification.ResourceId))
+        {
+            return notification.Message;
+        }
+
+        return notification.EventType switch
+        {
+            ResourceEventTypes.Events.Deployment.Applying or
+            ResourceEventTypes.Events.Deployment.ServiceReconciling => $"Preparing {notification.ResourceId} for startup.",
+            ResourceEventTypes.Events.Deployment.ReplicaMaterializing or
+            ResourceEventTypes.Events.Deployment.ReplicaMaterialized => $"Starting replicas for {notification.ResourceId}.",
+            ResourceEventTypes.Events.Deployment.RoutingUpdating or
+            ResourceEventTypes.Events.Deployment.RoutingUpdated => $"Setting up routing for {notification.ResourceId}.",
+            _ => notification.Message
+        };
+    }
 
     private static CoreShellNotificationTarget? CreateTarget(CloudShellNotificationInstance notification) =>
         string.IsNullOrWhiteSpace(notification.ResourceId)

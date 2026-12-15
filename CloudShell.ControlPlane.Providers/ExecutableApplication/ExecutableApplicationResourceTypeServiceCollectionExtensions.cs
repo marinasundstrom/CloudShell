@@ -54,6 +54,15 @@ public static class ExecutableApplicationResourceTypeServiceCollectionExtensions
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IResourceProjectionProvider, ExecutableApplicationResourceProjectionProvider>());
 
+        services.AddOptions<ExecutableProcessRuntimeOptions>();
+        services.AddHostedService<ExecutableApplicationHostLifetime>();
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IProviderExecutionHandler, ExecutableStopExecutionHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IProviderExecutionHandler, ExecutableRestartExecutionHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IResourceOperationProvider, ExecutableStopOperationProvider>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IResourceOperationProjector, ExecutableStopOperationProvider>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IResourceOperationProvider, ExecutableRestartOperationProvider>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IResourceOperationProjector, ExecutableRestartOperationProvider>());
+
         return services;
     }
 }

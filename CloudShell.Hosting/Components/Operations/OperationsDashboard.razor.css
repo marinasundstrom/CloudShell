@@ -1,0 +1,86 @@
+.operations-dashboard { container-type:inline-size; width:100%; max-width:var(--cloudshell-panel-content-width); min-width:0; }
+.dashboard-toolbar { display:flex; gap:.4rem; align-items:center; margin-bottom:.6rem; } .dashboard-toolbar > span { flex:1; font-weight:600; }
+.dashboard-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; }
+.dashboard-widget { border:1px solid var(--cloudshell-panel-border); border-radius:var(--cloudshell-panel-radius); padding:.8rem; min-width:0; overflow:auto; background:var(--cloudshell-panel-background); box-shadow:var(--cloudshell-panel-shadow); }
+.dashboard-widget.wide { grid-column:1/-1; } .dashboard-widget header { display:flex; align-items:center; justify-content:space-between; gap:.4rem; margin-bottom:.6rem; }
+h2 { font-size:.9rem; margin:0; } .widget-tools,.widget-catalog { display:flex; gap:.3rem; flex-wrap:wrap; }
+.widget-catalog { padding:.6rem; border:1px dashed var(--cloudshell-stroke); margin-bottom:.7rem; align-items:center; }
+@container (max-width: 46rem) { .dashboard-grid { grid-template-columns:minmax(0,1fr); } }
+
+.dashboard-toolbar { flex-wrap:wrap; }
+.dashboard-widget header { padding-bottom:.5rem; }
+
+.dashboard-grid.editing {
+    padding: .65rem;
+    border: 1px dashed var(--cloudshell-stroke);
+    background-image: radial-gradient(var(--cloudshell-stroke) 1px, transparent 1px);
+    background-size: 12px 12px;
+}
+.widget-drag-handle { display: grid; place-items: center; color: var(--cloudshell-text-muted); cursor: grab; touch-action: none; user-select: none; font-size: 1.5rem; padding: 0 .4rem; }
+.dashboard-widget.dragging { opacity: .5; }
+.dashboard-widget.drop-before { box-shadow: inset 0 4px var(--accent-fill-rest); }
+.dashboard-widget.drop-after { box-shadow: inset 0 -4px var(--accent-fill-rest); }
+
+.dashboard-widget h2 { display:flex; align-items:center; gap:.45rem; min-width:0; }
+.widget-title-icon { display:inline-flex; flex:none; color:var(--neutral-foreground-rest); }
+
+.dashboard-toolbar > span, .dashboard-widget h2 { overflow-wrap: anywhere; }
+.dashboard-widget > header { flex-wrap: wrap; }
+.widget-tools { align-items: center; margin-inline-start: auto; }
+.edit-hint { color: var(--cloudshell-text-muted); font-size: .85rem; margin-block: .6rem; }
+.layout-options, .publish-layout {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .55rem;
+}
+.publish-layout {
+    margin-top: .75rem;
+    padding-top: .75rem;
+    border-top: 1px solid var(--cloudshell-divider);
+}
+.publish-layout > span { flex: 1 1 19rem; font-size: .85rem; }
+@container (max-width: 27rem) {
+    .dashboard-grid.editing { padding: .3rem; }
+}
+
+.editing .dashboard-widget { padding: .35rem .5rem; }
+.editing .dashboard-widget > header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    margin: 0;
+    padding: 0;
+}
+.editing .widget-tools { flex-wrap: nowrap; gap: .15rem; }
+@media (pointer: coarse) {
+    .dashboard-toolbar ::deep fluent-button,
+    .dashboard-options ::deep fluent-button,
+    .widget-catalog ::deep fluent-button,
+    .widget-drag-handle,
+    .widget-tools ::deep fluent-button {
+        min-width: 44px;
+        min-height: 44px;
+        box-sizing: border-box;
+    }
+}
+@container (max-width: 24rem) {
+    .editing .dashboard-widget > header { grid-template-columns: auto minmax(0, 1fr); gap: .2rem; }
+    .widget-drag-handle { grid-row: span 2; align-self: stretch; }
+    .editing .widget-tools { gap: .5rem; }
+}
+
+/* Quiet navigation links share the card surface until targeted. */
+.dashboard-widget ::deep fluent-anchor[appearance="stealth"]:not(:hover):not(:active)::part(control) {
+    background: transparent;
+}
+.dashboard-widget ::deep fluent-anchor[appearance="stealth"]:hover::part(control) {
+    background: color-mix(in srgb, var(--cloudshell-text) 8%, var(--cloudshell-hover));
+}
+@media (pointer: coarse) {
+    .dashboard-widget ::deep fluent-anchor[appearance="stealth"]::part(control) { min-height: 44px; }
+}
+
+@media (max-width: 600px) {
+    .dashboard-widget { padding-inline: var(--cloudshell-panel-padding); }
+    .dashboard-widget header { padding-bottom: 0; }
+}

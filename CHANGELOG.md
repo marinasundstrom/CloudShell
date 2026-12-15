@@ -10,6 +10,1225 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Enabled direct NuGet.org previews with verified GHCR image reuse, package availability checks and a live CLI smoke test.
+
+- Updated the Application Topology smoke test for name mappings, capability and operation counts, deferred environment loading, deployment records and the health summary.
+
+- Disabled configuration file watching in client contract and authentication tests that use fixed in-memory settings.
+
+- Fixed repeat builds of the SignalR Container App host by excluding generated files from nested projects.
+
+- Enabled optional Dev Tunnels in the JavaScript Container App sample. Starting the sample leaves the frontend local until you configure a tunnel.
+
+- Resource actions use an operation-owned service scope so reloading the WebUI
+  during dependency startup does not dispose services still needed by the action.
+  Authorization, cancellation, and resource-change notifications are preserved
+  ([ADR-20261203-007](ADR.md#adr-20261203-007-keep-resource-action-services-alive-for-the-operation)).
+
+- Fixed standalone CLI packaging on clean checkouts and added a package workflow check for the bundled host restore.
+
+- Show CLI usage for -h and --help after commands and arguments, while preserving help as a positional resource ID.
+
+- Use stable .NET 11 packages for persistence, identity, configuration and dependency injection. Restore EF tooling alongside DocFX and record the running EF version when baselining older databases.
+
+- Showed the shared RabbitMQ broker and volume in the homepage tour and refreshed the Java, RabbitMQ and SQL Server guide images from running samples.
+
+- Updated all four homepage screenshots and the .NET trace and container replica guides using the Application Topology and SignalR samples.
+
+- Increased the default gap between two connected resource cards so the dependency label stays readable.
+
+- Replaced the landing page diagram and carousel with a keyboard-accessible tour of a fallback trace, replicas, dependencies and inventory.
+
+- Generate the SignalR frontend index in its host and serve runtime assets through the static asset manifest. Check that the generated startup script returns JavaScript.
+
+- Preserve the stderr stream for dotnet watch startup hints without marking hot reload and restart instructions as errors.
+
+- Disable shared build servers and drain both output streams independently when publishing the Project Reference API for its executable startup test.
+
+- Use stable .NET 11 SDK and ASP.NET runtime base images for the configuration store, secrets vault and device registry.
+
+- Move build and package verification to .NET SDK 11.0.101 and update ASP.NET Core, OpenAPI, cryptography and SQL client dependencies to resolve NuGet audit warnings.
+
+- Stop watched .NET projects on Unix without leaving the watcher and application listening after the launcher exits.
+
+- Run both registry checks without a silent Compose skip and stop pulling unused SQL Server and Keycloak images for registry CI.
+
+- Check the identity registration wizard and provisioning target in the Keycloak smoke tests, and preserve other Compose projects during cleanup.
+
+- Prevent package verification from failing with a broken pipe when checking the CLI archive for its README.
+
+- Let Docker manage and remove smoke registry storage so root-owned uploads cannot prevent Linux test cleanup. Keep the sample directory as the default for local runs.
+
+- Withdraw development tunnel observations and dispose provisioned sessions even if the host stops before the background worker starts.
+
+- Fix Windows cleanup in the redirected volume test while keeping the assertion that provisioning leaves the target untouched.
+
+- Exclude local sample Data directories from Git and check for tracked runtime data during cross-platform verification.
+
+- Report failed Docker lifecycle commands, keep failed inspections distinct from missing containers, and verify pause and resume with the live registry.
+
+- Preserve uploaded blobs in the Container App Deployment sample across managed registry restarts. Smoke tests now verify the downloaded bytes after container recreation and leave existing registries and volumes alone.
+
+- Show Starting during local SQL Server startup and restart, including readiness checks, and Stopping during shutdown. Reject concurrent lifecycle commands for the same server and clear transient state on failure.
+
+- Verify the Application Topology frontend can reach its API and database both after explicit service starts and after a single start request with automatic dependencies.
+
+- Give Container Host and Application Topology smoke runs unique SQL Server containers and data directories. Check the actual writable Docker mount and preserve existing development containers during readiness and shutdown tests.
+
+- Run sample smoke hosts with temporary SQLite databases, hosts files and Traefik output directories so tests preserve developer data and certificates.
+
+- Return read status and metadata from the example API vault routes. Verify direct and service-discovery reads, missing keys and unavailable vaults without exposing secret values or falling back to arbitrary application settings.
+
+- Restore Resource Host sign-in and permission smoke coverage after the login color scheme selector rename.
+
+- Suppress the empty metrics prompt when the Metrics explorer displays live monitoring snapshots from a resource or its replicas.
+
+- Verify CPU and process metrics for each SignalR Docker replica through the monitoring API and check the metrics loading state during server rendering.
+
+- Wait for a replicated Docker app’s published route to pass declared HTTP startup or readiness checks, falling back to health checks, before reporting startup complete.
+
+- Prevent background replica repair from recreating containers while a workload is stopping.
+
+- Show telemetry from scoped runtime producers in app dashboards and explorers when direct resource queries return no data.
+
+- Show short startup progress messages for preparation, replicas and routing while retaining detailed events and diagnostics.
+
+- Restore All logs and recent dashboard logs for container apps with live replica log sources.
+
+- Stop unrelated sample smoke tests from deleting live replicated API, SignalR
+  and RabbitMQ containers. Load balancer readiness checks remove only their own
+  temporary hosts file.
+
+- Show full node names and available detail links on tap in the resource graph and environment map, with arrow-key navigation and Escape to dismiss.
+
+- Center the full resource graph on the exact resource linked from a dashboard, and keep the system dashboard link at overview scale.
+
+- Separate arrows on dashboard relationship cards, preserve identifying name suffixes, and show a line sample for each visible relationship type.
+
+- Restore resource graph and environment map searches and selected matches on browser Back and Forward.
+
+- Fit resource graph and environment map labels to their cards while keeping identifying suffixes, and omit lifecycle dots for unreported states and inferred host networks.
+
+- Distinguish long endpoint routes in the resource inventory, page addresses in pairs, and give phone users wider rows and separate forwarding link targets.
+
+- Keep inventory refinements when returning from a resource, simplify expanded list navigation, and offer Clear filters beside multiple active filters.
+
+- Link system dashboard lifecycle counts to filtered resource lists, distinguish resources without lifecycle state, and improve phone inventory controls.
+
+- Make the full relationship row tappable on both dashboards, respect phone density, and show pending lifecycle actions in the resource diagram.
+
+- Keep resource names and status indicators inside a single full-size relationship diagram link across touch and desktop layouts.
+
+- Link Event Broker dashboard readings to the exact latest stream and streams sorted by retained count. Distinguish missing timestamps from empty streams.
+
+- Link SQL Server state and Device Registry presence counts to filtered inventories with a reusable responsive summary link.
+
+- Link container capacity warnings to affected slots, including failed repairs on running replicas, and support overlapping inventory filters for UI extensions.
+
+- Add search, state filters and paging to large container replica lists in Scale and replicas and Monitoring while preserving application totals and draft edits.
+
+- Share linked RabbitMQ queue depth rows across the dashboard and Broker status, distinguish missing counts from zero and fit throughput charts to narrow panels.
+
+- Compact the RabbitMQ dashboard charts, distinguish missing rates from zero, and link queue depth rows to filtered Broker status.
+
+- Allow slow dashboard signal and RabbitMQ reads to finish across polls and share PanelRefresh with extension authors.
+
+- Page recent logs, activity and traces in groups of three to keep complete dashboard entries visible during refreshes.
+
+- Use shared resource rows for Needs attention, separate diagnostic links from lifecycle state, and keep graph paging controls together on narrow dashboards.
+
+- Align resource lifecycle and health details across card widths and shorten dashboard failure previews with touch-friendly links to Activity and Configuration.
+
+- Distinguish same-host dashboard endpoint previews across pages and align paging with endpoint details.
+
+- Preview long endpoint paths in dashboard widgets with inline expansion and full link and copy targets.
+
+- Page through loaded Usage trends in both views and avoid showing flat charts or estimates for a single reading.
+
+- Adapt summary cards to expandable phone rows and apply Compact and Comfortable spacing to workspace and resource panels.
+
+- Open a single failed check when entering resource Health and show affected scopes before probe settings.
+
+- Summarize health check observations by status and show failures first in searchable, paged lists across both Health views.
+
+- Page the Health workspace, collapse healthy resources in larger results, highlight matching checks and wrap long resource names.
+
+- Link dashboard health counts to filtered Health results and show failing check names or totals in Status and Needs attention.
+
+- Find operations, services and span IDs in large waterfalls and share keyboard and match navigation controls with graph search.
+
+- Preserve the trace source, scope and list filters when inspecting spans and restore focus to the opened trace on return.
+
+- Search loaded traces by operation, service or ID, filter for failures and open matching spans from a compact trace list.
+
+- Add local search and severity filters to loaded Logs and Activity, page events and reveal matching text in compact log details.
+
+- Keep long log and activity messages readable in dashboard widgets with a reusable ResourceMessagePreview and a keyboard-accessible full message dialog.
+
+- Link correlated dashboard logs and activity to their spans and open flagged requests at the visible failure in both Recent traces and the Traces pane.
+
+- Preserve span selection from logs and activity, keep resource trace navigation in context, and add accessible shortcuts between stacked waterfall and span details.
+
+- Link Service map and Dependencies paths to the latest failing span and latest call, and let users step through errors in the trace waterfall.
+
+- Page service connections and service cards independently in Telemetry. Rank dependencies by calls, p95 latency or failed calls and isolate paths with errors.
+
+- Find services and follow direct connections across the Service map and Dependencies tabs. Expand compact ranked paths to inspect full names, latency and errors.
+
+- Search the Environment map for resources, services, replicas and routes with the shared graph toolbar. Keep matches in focus across layer changes and reserve room for zoom controls.
+
+- Find resources in dense dependency graphs, step through matches and keep their connections in view as network topology changes.
+
+- Kept resource header tags on one line and made room for toolbar actions alongside long names and on small touch screens.
+
+- Fixed overlapping resource inventory tag previews and adjusted the hidden tag count to the available row width.
+
+- Reduced resource inventory refresh work by batching direct group lookups, skipping capability checks for rows without actions, and merging startup declarations with a single persisted registration read.
+
+- Made resource tags and system labels searchable and paged, wrapped long tag values in the editor, and focused the field when selecting a tag.
+
+- Shared searchable, paged attributes across Device Registry properties and claims, Logs and Traces, and improved narrow detail layouts.
+
+- Updated shared application configuration to show properties before dependency resolution, with searchable startup dependencies, lifecycle indicators and compact troubleshooting details.
+
+- Made RabbitMQ Broker endpoint contracts searchable and copyable, included alternate mappings and AMQPS, and kept loading and retry feedback local to the pane.
+
+- Separated incoming and outgoing resource access in Identity and added responsive, searchable permission tables with paging to Identity and Access control.
+
+- Separate searchable child resources from the Overview dependency graph, share responsive resource links with the SQL Server widget, and hide single-choice filters until needed.
+
+- Preview expandable addresses in the resource inventory and Overview, page the Endpoints widget, and preserve distinct tunnel sources and unresolved ports.
+
+- Group and page resource diagnostics with reusable inventory controls, show errors first, and derive load-balancer protocol counts from complete route inventories.
+
+- Configuration → Endpoints now shows searchable, paged network mappings and load-balancer routes on both the gateway and target, with related resource links and narrow-screen layouts.
+
+- Endpoint configuration now separates mapped addresses from declared endpoints, filters both with ResourceInventoryTable and uses one selected target for application exposure actions.
+
+- DNS zone and Configuration views share a responsive, searchable mapping inventory with status filters, linked resources and mapped addresses.
+
+- Storage and volume status use responsive detail panels and shared consumer data. UI extensions can use ResourceDataPanel for asynchronous reads, cancellation and local retry.
+
+- Storage Volumes now links consumers and mount details in a searchable, responsive inventory with five usage previews per page and local retry.
+
+- Show application-wide mount status once, filter and page storage attachments, and prevent late volume readings from replacing newer usage previews.
+
+- Keep Configuration commands together on narrow screens, remove repeated resource headings and shorten the startup declaration notice.
+
+- Add name search, source filtering and paging to read-only Environment panels. Keep incomplete references from disrupting other rows and mask additional credential names.
+
+- Group Device Registry enrollment profiles into responsive, paged cards with filters for kind, name, subject and grants.
+
+- Add name search and paging to Configuration Store values and Secrets Vault secrets and certificates. Editors preserve drafts across pages and reveal invalid entries on save.
+
+- Add an optional Event Broker activity widget and searchable, sortable Streams inventory. Cancel obsolete reads and clear previously visible streams on access denial.
+
+- Show Device Registry presence counts and link to stale devices, prioritize device status in details, and share searchable inventory filters across Devices and SQL Server.
+
+- Prioritize degraded, unknown and transitioning databases in SQL Server dashboard previews. Search the Databases pane by name or ID, filter by state and page through results without losing filters on refresh.
+
+- Link RabbitMQ dashboard queue backlogs without consumers to searchable, paged Broker status results. Share responsive view controls with Topology and handle disconnected browsers during chart cleanup.
+
+- Add searchable, paged Queues, Exchanges and Bindings views to RabbitMQ Topology with matching counts, full-width mobile text fields and larger touch paging targets.
+
+- Count direct inventory matches across filters and groups, sort resource types by display name and preserve branch expansion when clearing a search.
+
+- Group endpoint labels and addresses beside their copy controls, align multiple inventory copy buttons and tighten resource identity layouts on phones and wide displays.
+
+- Keep numeric suffixes, warning icons and child counts visible in compact resource lists. Simplify touch commands and remove redundant single-action menus.
+
+- Pair single-column dashboard widgets before full-width cards in extension defaults while preserving explicit host and saved layout order.
+
+- Show container app capacity, replica repair issues and affected replica links on the dashboard using the same readings as Scale and replicas.
+
+- Scale and replicas now separates assigned and running counts, highlights failed repairs, and puts runtime identifiers in expandable rows. Scaling and routing use the responsive InlineFormRow component and disable unchanged or conflicting updates.
+
+- Container Deployment and Revisions show running capacity and active revisions separately from history. Both use a shared paged history with expandable details. Resource navigation drops obsolete loading results and handles browser disconnects during layout setup.
+
+- Shared and container Monitoring tabs now show compact readings with source details on demand. Replica summaries isolate failed reads and show partial coverage. Pausing auto-refresh also pauses updates from the parent page.
+
+- Recovery now opens alongside Health. The panel prioritizes restart status, failures and upcoming attempts, with automatic restart settings available on demand.
+
+- Health supports search by check name and separate unhealthy and unknown filters. Mobile summaries use two columns. Polling history loads on expansion with local retry and readable timestamps.
+
+- Usage keeps filters visible as options load, lets users clear a metric without losing the resource, and avoids repeated resource labels in inline summaries and trends.
+
+- Metrics keeps Graphs and Stream in the active workspace, distinguishes the latest sample from aggregates, and shows counts without measurement units. Long names wrap and larger attribute sets expand on demand.
+
+- Log details now adapt to available space, share responsive attributes with traces and keep resource navigation scoped. Leaving the view during log loading releases late sessions without reporting a read failure.
+
+- Trace details bring the waterfall closer to the top with a single summary, an expandable service breakdown and larger touch targets for related logs and activity.
+
+- Resource Activity keeps filters collapsible and wraps long actor names, severity and trace links on narrow screens. Event timestamps now include seconds.
+
+- Dashboard previews name their destination panes and show a shared log source once, keeping individual links for mixed streams.
+
+- System and resource dashboards show compact layout cards while editing, with larger touch controls and room to reorder widgets on small screens.
+
+- System dashboard relationships now group sources by target and relationship type, with labeled arrows and paging through all visible connections. Resource dashboards retain their focused diagrams.
+
+- Relationship previews keep the selected resource visible while paging through its neighbors. The system dashboard prioritizes complete connections and reports the number of connected resources.
+
+- Needs attention follows the inventory alert rules, links failed operations to Activity, puts errors first and pages through all affected resources. Incomplete reads no longer show an all-clear.
+
+- Resource inventory, dashboard and configuration share endpoint links and per-address copy feedback. Long addresses wrap in detail views. Clipboard errors reveal the complete address for manual copying.
+
+- Quick settings and Notifications keep their open state and keyboard focus when switching between compact and desktop layouts. Both flyouts share positioning and scroll within short screens.
+
+- The Recent traces widget shows distinct requests and links to the resource waterfall. Resource telemetry panes reuse the workspace heading. Quick settings uses a native color scheme selector to avoid a keyboard navigation failure.
+
+- Trace waterfalls adapt to narrow panels, align the timeline with span bars and use consistent service colors in the inspector. Duplicate span IDs, cyclic parents and sub-millisecond spans are handled in the explorer.
+
+- Traces pages through every trace in the loaded span window using the shared ResourcePager. Switching telemetry sources cancels obsolete reads. Service dependencies adapt to panel width and keep directional arrows visible.
+
+- Metrics switches sources without waiting on earlier reads. Narrow summary cards give values more room, metric cells wrap large readings, and the Logs inventory wraps long names and distinguishes selection from hover.
+
+- Usage statistics and recent samples now render one page at a time when expanded. The shared ResourceTableDisclosure component stacks labeled fields in narrow panels.
+
+- Application storage, environment variables, replica slots and monitoring use responsive tables. Scale and replicas preserves the last complete snapshot on refresh failure and cancels pending reads when switching applications.
+
+- Device Registry, Event Broker and SQL Server inventories use responsive tables. Narrow screens retain device details, stream counts and database links, with full-width names on small phones.
+
+- RabbitMQ endpoint, queue, exchange and binding tables adapt to narrow panels. Broker status and topology keep previous results visible during refresh and flag stale results after a failed provider read.
+
+- Environment deployment tables now show labeled fields in narrow panels. Resource links wrap without covering service IDs. Extensions can opt into this layout with ResourceTable and ResourceTableCell.
+
+- Environment activity loads independently from the map and deployment details. Panels can retry failed reads while preserving the previous results. The Environment page now uses a compact mobile summary, shared graph controls and expandable relationship details.
+
+- The resource graph fits short phone screens more closely and keeps its filters available in empty scopes. Loading and empty views no longer show an unused canvas and zoom controls.
+
+- Narrow Relationships widgets group linked resources by relationship so dependencies and replicas fit on phones. Wide diagrams now give long names two lines.
+
+- The Resource Host sample now links dashboard counts to a dedicated Service details pane with lifecycle state and dependency links. Extensions can use OperationsNavigation.CustomPane to build the same links as the shell. Running and Unknown state badges have stronger text contrast.
+
+- On short screens, resource dashboards and operational tabs stay reachable while editing tags. The view switcher stays in reach and navigation resets the pane scroll position. Routine refresh timestamps no longer trigger live status announcements.
+
+- Fixed resource lists shrinking to zero height with filters open on small screens. Filters and results scroll together, and resource links announce the name, state and type once.
+
+- The full resource list keeps mapped endpoints and copy commands available on phones. Long names wrap, nested rows retain their tree alignment, and the return button stays beside the heading.
+
+- Fixed a crash when dismissing a resource action menu with Escape and opening another menu. Fluent now handles dismissal in the inventory and Configuration.
+
+- Resource navigation waits for the initial view list and stays in place across screen size changes. The compact picker uses scrollable links with keyboard navigation and avoids an intermittent menu initialization failure. Mobile navigation opens on demand and preserves the desktop sidebar preference.
+
+- Choosing Stay in the compact section selector preserves the active editor and draft. Settings and Configuration adapt to the available panel width, and Configuration commands align with the form on wide displays.
+
+- The mobile resource drawer gives names more room, shields the underlying pane from taps, and closes on Escape or a tap outside. It keeps filters and the desktop sidebar preference.
+
+- Resource tabs switch to a menu when they no longer fit on one row. The Dashboard shortcut stays beside the menu, and custom panes show their icons in both layouts.
+
+- Resource headers keep short names and commands on one row and show the tag count on narrow screens. The tags panel limits its width on large displays and respects read-only workspaces.
+
+- Dashboard editing separates personal saves from organization publishing. Preview shared defaults before removing a personal override, cancel to keep your layout, and add or reorder widgets without shifting nearby controls.
+
+- Dashboard previews flag warnings and errors and keep entries in place during refresh. Recent activity links to the affected resource’s Activity tab, and Recent logs links to the selected source. Panel backgrounds follow the Fluent palette during theme changes.
+
+- Logs keeps source actions visible in narrow panels, exposes source metadata on demand, and uses the active theme for stream rows, selection and severity indicators. Switching streams hides stale entries and allows clearing the structured filter on plain-text sources.
+
+- Service map and Dependencies share a compact toolbar and summary. Trace views show failed span counts, while declared dependencies show resource and connection totals.
+
+- Metrics pairs values with their metric names on narrow screens. Metrics and Traces put source metadata in a shared, expandable Source details section.
+
+- Telemetry Metrics now lists visible resources with recent metric points even when their provider omits metric support. Refresh discovers new sources without switching the selected resource. Metrics and Traces use singular and plural counts in summary text.
+
+- Telemetry Traces preserves results and the inspected span across unchanged queries and presentation updates, while rejecting stale inventory reads after navigation or disposal.
+
+- Telemetry Metrics retains results when parent parameters or display mode change without changing the source, and ignores stale inventory reads after navigation or disposal.
+
+- Usage and Monitoring now share readable fallback labels for built-in metrics while preserving provider labels and unknown identifiers. Usage resolves display-name metadata per resource instead of borrowing labels from other resources.
+
+- Usage now shares the standard panel header, separates filters from commands without an inset surface, and wraps header actions for narrow screens.
+
+- Access Control now serializes access changes, protects the assignment form during commands, and ignores late command feedback after resource navigation or disposal.
+
+- Usage now honors paused Auto-refresh during parent-page polling, still loads manual refreshes and changed filters, and shows pending refresh progress with a stable button label.
+
+- Activity filters now expose accessible control names and keep typed draft values current without applying them until Apply is selected.
+
+- Resource Activity now uses shared panel loading and local Retry feedback, retains events on failed refreshes, rejects stale resource/correlation reads, and applies filter edits only when Apply is selected.
+
+- Resource Monitoring now uses the shared panel layout with local loading and Retry feedback, retained metrics on refresh failure, stale-response protection, and an Auto-refresh toggle that also suppresses parent-page reloads.
+
+- Resource Health uses the shared panel header and refresh indicator, and turning off Auto-refresh now also stops reloads triggered by parent-page polling.
+
+- DNS mapping cards use compact Open name mapping links instead of full-width resource pills, distinguishing management navigation from mapped endpoint links.
+
+- DNS views now show local loading and retry feedback, preserve complete mapping snapshots during failed refreshes, and ignore stale responses when changing resources.
+
+- Recovery now uses the shared panel and responsive details layout, with local loading and Retry feedback, retained snapshots on refresh failure, and stale-response protection.
+
+- Resource graph header commands now align with the map by sharing its content width limit, including on large screens.
+
+- Identity panels now load locally, retain the previous snapshot on refresh failure, and offer Retry. Provisioning-status errors stay within their section, overlapping polls coalesce, and stale reads or commands cannot update another resource view.
+
+- The Identity view now includes outbound grants for the default resource identity alongside a configured named identity, so launcher-authored grants remain visible. Its empty state clarifies that identity is for outgoing authentication; receiving grants does not require one.
+
+- Identity permission grants now use the same compact resource-reference links as Access Control, with wrapping names and separate type metadata.
+
+- Access Control inputs now expose explicit localized accessible names, including the permission selector and custom permission field.
+
+- Access Control now presents assigned principals as compact resource references with Fluent hyperlinks and separate identity metadata, replacing multi-line pills while retaining keyboard navigation and narrow-screen wrapping.
+
+- The shared Access Control view now loads locally, retains its last complete snapshot during refresh failures, offers Retry, and prevents access mutations until data is current. Pending polls coalesce and stale resource responses are ignored.
+
+- Configuration values and vault editors now present save and validation failures as accessible error alerts, distinct from success messages and removal warnings.
+
+- Vault certificate generation now identifies malformed subject names with actionable subject-format guidance instead of reporting a host cryptography failure; existing drafts remain intact.
+
+- Certificate generation now prepares material before updating the editor and marks unsaved changes only on success. Failed generation preserves existing draft values and prior dirty state. Thirty-seven targeted vault and navigation checks pass.
+
+- Certificate uploads now show reading progress, disable edits while reading, preserve drafts on oversized or unreadable files, and mark changes only after a successful read. Late reads cannot modify a disposed pane. Thirty-four targeted vault and navigation checks pass.
+
+- Vault editors no longer silently discard unnamed populated rows on save. Secret values, versions, certificate metadata, and existing entries require a name; validation preserves drafts without exposing their contents. Thirty targeted vault and navigation checks pass.
+
+- Secrets Vault Secrets and Certificates panes now show explicit loading and local retry states. Successful saves followed by reload failures retain success feedback and allow read-only retry without resubmitting; failed saves retain drafts. Targeted vault and navigation checks pass.
+
+- Configuration Store values now load behind an explicit panel busy state, show a local retry on load failure, and ignore stale resource-selection responses. Editing becomes available only after the complete values snapshot loads; targeted loading and unsaved-change tests pass.
+
+- Event Broker stream panels now retain populated counts during refresh, use shared panel progress, avoid overlapping polls, and ignore responses after disposal. Five targeted loading tests cover retained rows, safe failure feedback, and resource switching.
+
+- SQL Server database panels keep their count and rows stable during refresh, use the shared panel busy indicator, avoid duplicate in-flight loads, and ignore responses after disposal. Five targeted inventory loading tests pass.
+
+- SQL Server database inventories now retain readable column widths on narrow screens and scroll within their panel. Verified seven populated database rows, including a long name and mixed states, at phone and large-screen widths in light and dark mode.
+
+- Container app deployment feedback now preserves an accepted image-update result when the follow-up refresh fails, retaining the complete prior snapshot with a read-only retry instead of reporting deployment failure. Added coverage for retry behavior and failed-update draft preservation.
+
+- Template exports now distinguish successful, warning, and incomplete results; incomplete previews remain inspectable without automatically populating the importer. Added regression coverage for export feedback and draft preservation.
+
+- Template import edits now participate in unsaved-change navigation warnings. Exporting preserves an edited importer, failed applies retain pending changes, and Clear explicitly discards them. Template operations disable editing while busy, and format/scope selectors use accessible Fluent labels. Verified draft retention, failed-apply warnings, and Clear navigation in the live preview.
+
+- Device desired-state edits now participate in unsaved-change navigation warnings, including a keep-editing/discard choice when returning to the device list. Shared Monaco and JSON editors expose value-change callbacks for draft tracking, including their text fallback. Successful saves clear only the submitted draft baseline. Verified refresh retention, navigation warnings, and save completion with the populated preview in desktop/mobile and light/dark layouts.
+
+- Device details isolate identity lookup failures beside the identity reference with retry, preserving the device data, editor, and last resolved identity label. Pending duplicate lookups are coalesced and stale identity results are ignored.
+
+- Device inventory now retains its list and selected detail editor during pending or failed refreshes, with scoped retry and in-panel progress. Successful responses replace the snapshot atomically, removed selections return to the list, and stale responses cannot overwrite another registry.
+
+- Device enrollment profiles retain their last successful policy and resource labels while refreshing or after a lookup failure, with scoped retry and an in-panel progress indicator. Same-resource refreshes do not restart pending requests, and late responses cannot overwrite a new resource selection.
+
+- Aligned resource references in Environment and device identity details with inline hyperlink styling; enrollment certificate and permission references use the same wrappable label structure.
+
+- Polished resource Configuration details: startup dependencies use inline hyperlinks, and expanded troubleshooting sections retain consistent inner spacing with shared detail components. Verified populated views at phone and desktop widths in light and dark themes.
+
+- Endpoint exposure actions load tunnel and load-balancer availability independently,
+  keep DNS available during slow or failed lookups, and offer scoped retries.
+  Failed balancer discovery no longer invents a fallback route action. In-flight
+  refreshes are reused and stale resource-selection results are discarded.
+  Four targeted component tests pass.
+- Shared application resource properties now handle loading and dependency lookup
+  failures locally, retain successful details during refresh failures, and use
+  the non-shifting panel refresh indicator. Four component tests verify initial
+  loading, safe retry, dependency links, snapshot retention, and selection races.
+- `ResourcePanel.IsRefreshing` adds a Fluent progress strip and accessible busy
+  state without shifting retained content. Deployment, revisions, monitoring,
+  storage, and environment panes use it instead of inserting loading content
+  during refresh. Verified unchanged panel geometry on desktop and phone in
+  light/dark review, with 22 targeted pane tests passing.
+- Application environment views now show local loading and retry states, preserve
+  their last successful variable/reference snapshot after failed refreshes, and
+  reject stale responses after resource navigation. Four component tests verify
+  recovery, reference links, sensitive-value redaction, and selection races.
+- Application storage now distinguishes loading and failed reads from missing or
+  unconfigured storage, offers local retry, retains the last successful snapshot
+  after refresh failure, and ignores responses for old resource selections.
+  Four targeted component tests cover these states and recovery.
+- Shared resource details now stack labels above values in narrow containers,
+  improving long image references and identifiers on phones while preserving
+  two-column desktop layouts. Verified populated deployment panels at 390px in
+  light/dark themes and at 2400px, with no detail-list horizontal overflow.
+- Container application deployment now handles loading and read failures within its
+  panel, offers retry, preserves the last successful snapshot and same-resource
+  draft, and prevents editing while data is stale. Late responses cannot replace
+  a newer resource selection. Eight targeted loading and draft tests pass.
+- Provider scaling and routing forms and the shared configuration-service creation wizard
+  now use Fluent input labels, including conditional cookie fields, so their inputs
+  expose accessible names consistently. Verified required endpoint validation and
+  back/forward draft retention live, with desktop and phone layout checks.
+### 2026-12-10 — Consistent container deployment form
+
+- Use the shared bounded FormPanel for image deployment instead of a full-width inset surface; remove the obsolete dedicated form styles.
+- Give Image and Requested replicas accessible names through Fluent field labels. Present unchanged image/capacity as information rather than a warning, retaining the disabled Deploy action.
+- Verified populated deployment fields and revision details in light/dark mode at phone width, desktop layout, and wide revision panel limits. ResourceHost build passed.
+
+### 2026-12-10 — Accurate container revision presentation
+
+- Distinguish observed replica resources from recorded active revisions; count only explicit Running states and show missing revision/provisioning information as unrecorded.
+- Prevent empty revision identifiers from selecting an unrelated failed deployment as current.
+- Add local loading and retry states, preserve completed snapshots, and ignore obsolete loads when selection changes or the pane is disposed.
+- Five component tests cover initial loading, failed history, empty history, mixed replica states, and empty revision identifiers.
+
+### 2026-12-10 — Keyboard access to provider table columns
+
+- Make shared ResourceTable scroll regions named and keyboard-focusable, with a visible focus outline, so narrow-screen users can reveal off-screen columns with arrow keys.
+- Reviewed populated container monitoring at desktop, wide-screen, and phone widths in light/dark mode. Panels retain bounded widths, summary metrics wrap, and unavailable replica readings remain distinct from zero.
+- Verified horizontal keyboard scrolling and focus in both themes; the ResourceHost sample build passed.
+
+### 2026-12-10 — Keep container monitoring stable during refresh
+
+- Container monitoring now displays initial loading and local retry states instead of briefly claiming the resource is unavailable or allowing provider failures to escape the pane.
+- Preserve the last complete set of readings during refresh and failed refresh, with explicit staleness feedback. Ignore late responses after resource navigation.
+- Added component tests for pending lookups, generic failure messages, retained snapshots, and selection races.
+
+### 2026-12-10 — Verify lifecycle summary presentation
+
+- Live-reviewed loaded, refreshing, empty, loading, unavailable, and retained-snapshot status widgets in light/dark mode at desktop width, and checked responsive count wrapping at phone width using a temporary component fixture.
+- Empty inventory now says that no resources are present instead of suggesting investigation of a nonexistent resource.
+- Removed the temporary review route after verification and added an empty-state copy regression assertion.
+
+### 2026-12-10 — Consistent system lifecycle totals
+
+- Use shared inline summary metrics for system resource totals and lifecycle counts, retaining a distinct No lifecycle category.
+- Show loading/error feedback instead of a misleading zero when inventory is unavailable; retain existing counts with a stale-inventory notice on refresh failure.
+- Add rendering coverage for unavailable, empty, retained, and mixed lifecycle inventories. Live visual verification of the updated summary remains pending.
+
+### 2026-12-10 — Verify recent trace previews end to end
+
+- Live-checked eight ingested synthetic spans on a stopped resource at 1600px and 390px in both themes, including long names, older dates, internal keyboard scrolling, and direct navigation to the exact trace details.
+- Empty recent-signal widgets now omit the scroll region, avoiding an unnecessary keyboard focus stop.
+- The isolated review host was stopped after verification; no workload or tunnel was started.
+
+### 2026-12-10 — Improve recent signal previews
+
+- Link recent trace entries to their exact trace in the telemetry explorer and order bounded signal snapshots newest first.
+- Include dates for older entries, expose full timestamps, and provide keyboard-scrollable previews with wrapping messages and inline trace links.
+- Add regression coverage for ordering, escaped trace IDs, case-insensitive visible-resource matching, and date-aware timestamp formatting. Live visual checks remain pending.
+
+### 2026-12-10 — Verify populated attention widget layouts
+
+- Render attention resource names as inline navigation links instead of raised buttons, with wrapping for long names on narrow screens.
+- Live-checked the actual dashboard with a temporary 15-resource fixture at 1600px and 390px in light/dark mode, including unhealthy running resources, absent lifecycle state, overflow counts, and keyboard scrolling. The list remained horizontally contained.
+- Removed the temporary review route after verification.
+
+### 2026-12-10 — Explain dashboard attention states
+
+- Use shared resource rows and icons in the attention widget, with separate unhealthy-health and lifecycle indicators so a running unhealthy resource clearly explains why it appears.
+- Preserve absent lifecycle state, bound the list height, and support keyboard scrolling with a visible focus outline.
+- Verified five component-rendering cases and the development-host build; live visual verification remains pending.
+
+### 2026-12-10 — Relationship preview completeness
+
+- Resource and system dashboards now report the displayed/total resource count when their relationship preview exceeds 24 cards and direct users to the full graph.
+- Match dependency, parent, and owner references case-insensitively so valid neighbors are not silently omitted; keep the selected resource first.
+- Add rendering coverage for large resource/system previews and mixed-case relationship references.
+
+### 2026-12-10 — Bounded dashboard relationship diagrams
+
+- Keep direct resource relationships visually separate: route connections through the gutter instead of behind unrelated cards, and correctly bind the selected resource in dashboard widgets.
+- Bound dense diagrams with keyboard-accessible scrolling while retaining shared resource icons, state indicators, and relationship styles.
+- Verified populated two-target and twelve-dependency dashboards in light/dark mode at desktop and phone widths; added five layout/rendering regression cases and extension-author guidance.
+
+- Resource creation uses a Fluent-labeled, immediately updated shared name field. Verified keyboard entry, required-name validation, and back/forward preservation in the live wizard.
+
+- Development tunnels support multiple temporary mappings and dashboard start/stop actions. Endpoint views identify tunnel ownership and target mappings, compact resource hints include addresses, and the sample covers two local targets. Wizard drafts preserve additional mappings; reserved mode remains single-port.
+
+- Live-tested the DevelopmentTunnels sample and fixed standalone tunnel target dependencies and URL detection for Microsoft CLI 1.0.2214. Verified restricted forwarding, list/dashboard links in both themes, and mapping-removal cleanup; added a repeatable sample walkthrough and documented verification limits.
+
+- Development tunnel creation now produces one provider-backed network resource, using shared virtual-network reconciliation and endpoint projection. Existing two-resource templates remain supported.
+
+- Resource lists and dashboard endpoint widgets show all observed addresses, including active development tunnels, with exposure labels, hyperlinks, and copy actions.
+
+- Gate development-tunnel setup shortcuts and the creation gallery on resource-definition support advertised by the connected Control Plane. Added container-app endpoint regression coverage, retry feedback for catalog failures, an opt-in extension availability flag, and provider setup documentation.
+
+- Wrapped log messages retain their own flexible column on wide screens and span
+  the message row on small screens.
+
+- Notifications and Quick settings share consistent spacing in desktop and mobile headers.
+
+- Log explorer selection loads and manual refreshes are serialized. Routine
+  workspace updates no longer reopen or cancel a pending log read.
+
+- Selecting a log source preserves the active resource or replica filter instead
+  of unexpectedly returning the Resource selector to All resources.
+
+- Dashboard and shared resource status summaries show the same pending lifecycle
+  progress as the resource list instead of showing the previous observed state.
+
+- Local container replicas now receive resolved workload environment values,
+  including service discovery and workload identity, on orchestrated and direct
+  lifecycle paths. Local connection URLs are adapted for container access, and
+  command errors redact environment values.
+
+- Local container apps preserve configured telemetry ingestion paths and query
+  strings when rewriting loopback endpoints for container access.
+
+- Service-map cards distinguish observed traces from health/activity and highlight
+  neighboring services and connections on hover or keyboard focus.
+
+- Telemetry Service map combines Map and Dependencies tabs with shared data and
+  filters. Existing dependency URLs still select the full list directly.
+
+- Service-map sidebar highlights the ten busiest request paths with a link to
+  the complete dependency list. Flowing dashes replace crowded static markers.
+
+- Service-map flow density and speed now scale with observed throughput, with
+  bounded intensity and existing idle/reduced-motion handling preserved.
+
+- Service map distinguishes active, idle, paused, and stale connections, retaining
+  quiet paths with last-request timing and stopping misleading flow animation.
+- Service map adds draggable nodes and canvas pan/zoom, preserving manual layout
+  across telemetry refreshes and restoring automatic fitting with Reset view.
+
+- Service map uses reusable resource-style node cards with Fluent icons and status
+  dots. Connection details show observed error percentage and p95 latency beside
+  throughput and average latency.
+
+- Resource, environment, and service graphs share accessible Fluent graph controls.
+  Service map adds zoom/reset, fits narrow screens, and uses shell theme colors.
+
+- Service map adds a five-minute traffic window, automatic refresh/pause, observed
+  calls/s on directional connections, and busier-path emphasis. Sampling and
+  the 1,000-span query cap are explicitly disclosed.
+
+- Service map retains standalone observed services, resolves unnamed service
+  connections by resource identity, and avoids duplicate child-span edge counts.
+
+- Resource graph tooltips omit absent endpoint and state values instead of
+  displaying literal null values.
+
+- Resource graph renders before inventory loading, offers a local retry on
+  failure, and retains its previous snapshot when refreshing fails.
+
+- Trace source choices remain available after filtering or empty results, so users
+  can switch between observed workloads without returning to All sources first.
+
+- Added checked-in C# launcher and host environment configuration for administrator-owned branding, light/dark theme tokens, logos, trusted stylesheet overrides, and non-secret extension settings. Renamed user preference components to ColorSchemeSelector and AccountColorSchemeSelector, preserving saved Light/Dark/System choices, and added a customization guide covering supported tokens and CSS hooks.
+
+- Logs keeps a usable entry viewport on narrow screens, wraps its compact
+  toggles, and stacks selected-entry details below the list instead of squeezing
+  both into a fixed-height panel. Its heading now identifies the Telemetry area.
+
+- Resource graph uses a bounded canvas on large screens and wraps its toolbar
+  options on small screens. Initial layout and Reset view fit the visible nodes,
+  while manual zoom and pan survive routine refreshes and resizing.
+
+- Metrics charts no longer clip inside a fixed-height log viewer. Graph layouts
+  use the standard bounded panel width, summary cards include metric icons, and
+  the stream keeps a wide, keyboard-focusable scroll area.
+
+- Metrics now renders before loading inventory and data, handles failures with a
+  local retry warning, and retains the last successful results on refresh errors.
+  Source changes discard old results and ignore responses from earlier requests.
+
+- Traces shows its loading surface before the initial query and preserves the
+  inspected trace during refresh failures, with a local retry warning and an
+  explicit indication that previous results may be stale. Resources with received
+  spans appear in the source selector, and trace drill-down works even when the
+  resource has not declared trace support. On small screens, trace summaries wrap
+  and span details flow vertically with a horizontally scrollable waterfall.
+
+- Dependencies and Service map use shared summary cards with icons, render before
+  loading data, and retain the last successful graph with a local Retry action
+  when refresh fails. Declared-dependency empty states now explain topology setup.
+  Mobile request connectors stay within their rows instead of crossing cards and headings.
+  Graph workspaces have a bounded desktop width and readable, scrollable mobile maps.
+
+- Logs renders before initial source discovery, shows shared loading indicators,
+  and provides local retry when sources cannot be discovered. The Sources table
+  supports keyboard scrolling; refreshing its inventory does not start a stream.
+
+- Added Rebuild and Rebuild and restart actions for supported host-run application source configurations, provider-owned build execution and failure handling, JavaScript/Python build configuration helpers, and development-loop button documentation with follow-up guides tracked.
+
+- Added contextual Configure dev tunnel shortcuts on application endpoints, with preselected targets and optional immediate startup, saved-configuration retry handling, and usage documentation.
+
+- Usage summaries use the shared raised cards and icons, and trend sections use
+  the common headings instead of separate Usage-specific typography. Summary
+  icons remain visible in narrow cards, using a smaller title-row placement.
+- Resource Usage uses the same panel layout as the standalone workspace without
+  a redundant enclosing card. All usage is a navigation link, and provider
+  replacement tabs retain their own layout choice.
+
+- Usage detail sections show disclosure markers, and their bounded scrolling
+  tables support keyboard focus with visible focus rings without widening the
+  page on phones. Sample timestamps
+  expose the full date and time.
+
+- Usage trend cards now use the shared panel and header components, with local
+  render-error recovery and wrapping resource names. The unfiltered workspace
+  no longer offers a redundant All usage action.
+
+- Usage summaries no longer mix unrelated metrics or units, and percentage
+  signals are averaged rather than summed. Cards identify the summarized signal;
+  sample sums remain in detailed statistics instead of trend-card totals.
+
+- Usage charts now show observations only; linear estimates are separately
+  expandable and explain their limitations. Shared sparklines keep consistent
+  line thickness at different panel widths.
+
+- Bounded Usage workspace width, removed its duplicate overview heading, and
+  made metric panels and filter controls adapt to their available container width.
+
+- Usage renders before fetching its snapshot, keeps results visible during
+  refresh, and offers retry on failure. Filter changes invalidate older requests
+  so late results cannot replace the selected resource or metric.
+
+- RabbitMQ dashboard counters now show a local loading indicator and retry
+  action, retaining the last successful counters and charts when refresh fails.
+  Provider error details are not displayed in the widget.
+
+- Dashboard widget content activates after the dashboard structure renders, with
+  a per-widget loading placeholder and retryable rendering boundary. Logs, traces,
+  and activity widgets retain their entries during refresh and offer local retry
+  when their data source fails.
+
+- Telemetry renders navigation and panel structure before fetching data, with
+  reusable Fluent loading indicators. Shared panels now isolate descendant
+  rendering failures behind a local, sanitized retry boundary.
+
+- Shared activity links place secondary metadata below their main text in narrow
+  panels, keeping service names readable without dropping timestamps or counts.
+
+- Telemetry overview now distinguishes loading and failure from empty results,
+  offers refresh and retry, and retains the last successful snapshot when a
+  refresh fails.
+- Bounded the Environment map height and added automatic graph fitting. Manual
+  zoom and pan remain stable until Fit map is chosen, which frames the complete
+  graph instead of resetting to an arbitrary 100% scale.
+
+- Environment keeps the map and summary visible while grouping revision,
+  deployment, and replica details into expandable sections with counts. The
+  workspace is bounded on large screens and relationship rows fit narrow panels.
+
+- Bounded the Telemetry overview to a readable content width, with responsive
+  navigation and observed-service panels. Removed duplicate header destinations
+  and fixed shared activity rows overflowing on long service names.
+
+- Narrow summary metric cards now give text the full card width instead of
+  reserving a column for a decorative icon, reducing wrapping and vertical
+  space on health and other shared pages.
+
+- Health check details use the effective HTTP probe configuration and omit HTTP
+  fields for provider-native probes. Returned checks with serialized provider
+  metadata now retain their observed status in the shared check list.
+
+- Environment health now distinguishes initial loading and failures from an empty
+  inventory. Refreshes update inventory, results, and history together, preserve
+  the last complete results on failure, and prevent overlapping requests.
+
+- Hardened resource health loading against navigation races. Refresh failures
+  retain the last results with a safe retry message, and automatic polling
+  starts only after interactive rendering.
+
+- Redesigned health views around a searchable, status-filtered resource list and
+  shared expandable check summaries. Failures appear first; endpoint, timing,
+  scope observations, and polling history remain available on demand. Added
+  mixed health results to the opt-in design preview.
+
+- Updated UI regression fixtures to register Fluent services for stream-panel
+  commands and exercise an actual configuration-value edit before expecting an
+  unsaved-change warning.
+
+- Event Broker streams distinguish loading, failed lookups, and empty results.
+  The panel offers refresh/retry, preserves existing streams during refresh,
+  and ignores responses for a previous resource selection.
+
+- RabbitMQ dashboard widgets clear previous broker counters and errors when
+  switching resources, retain counters during same-broker refreshes, and expose
+  loading progress to assistive technology.
+
+- Added Resource Manager creation for development tunnels with explicit URL lifetime, access policy, and target endpoint selection. Documented launcher configuration, reserved-provider setup, CloudShell remote access, discovery, lifecycle, and remaining live-verification limits.
+
+- Added an opt-in authenticated CloudShell WebUI tunnel target, discovered from the actual bound loopback address. Host settings and the C# foreground launcher can start its tunnel; host shutdown withdraws readiness and stops sessions while retaining reserved identities.
+
+- Added temporary/reserved URL and restricted/public access configuration across launcher languages. Reserved Dev Tunnels attach without changing provider ports or ACLs; startup verifies the requested port and access policy and never falls back to a temporary URL.
+
+- Recorded independent tunnel URL lifetime, activation, and access choices,
+  plus opt-in remote management of the CloudShell WebUI. Implementation remains
+  tracked in the development tunnels proposal (ADR-20261203-004).
+
+- Fixed Dev Tunnels forwarding URL parsing for CLI output containing multiple
+  public URLs and a traffic inspector link. Standard HTTPS forwarding is preferred;
+  inspector and credential-bearing URLs are excluded.
+
+- SQL Server database views distinguish pending lookups from unavailable resources,
+  retain existing rows during refresh, and report recoverable inventory failures
+  without presenting them as empty results. Older responses cannot replace a
+  newer resource selection.
+
+- Event Broker stream tables keep headings intact on narrow screens while
+  allowing long stream names to wrap within their column.
+
+- Device inventory now uses a compact summary list in narrow panels and keeps
+  its comparison table on wider screens. Device names open details directly,
+  without scrolling to a separate actions column.
+
+- Device Registry enrollment profiles now link to certificate vaults and grant
+  target resources, with permission identifiers on separate wrapping lines.
+  Loading and retryable failures are distinguished from unavailable resources.
+
+- Moved density to Quick settings with explicit desktop/touch guidance.
+  Compact tightens the main navigation while Comfortable retains its prior layout.
+  Comfortable increases resource-list rows, panel and table spacing, and command/input
+  targets; shared provider components inherit the selected density immediately.
+  Existing saved density preferences are retained.
+- RabbitMQ topology headings now wrap at word boundaries, with wider scrollable
+  columns on small screens so labels such as Messages remain readable.
+
+- Added TypeScript/JavaScript, Java, Python, and Go helpers for Dev Tunnels,
+  virtual-network public endpoint mappings, and explicit consumer discovery.
+  All five launcher languages verify the same exposure contract fixture.
+
+- RabbitMQ Broker status and Topology now use shared panel headers, keeping
+  refresh controls aligned with bounded content and wrapping actions on phones.
+
+- Aligned TypeScript and Python launcher environment-variable serialization with
+  the shared top-level ResourceDefinition shape and parity fixture.
+
+- Resource workspace loading, failed refreshes, and empty inventories now have
+  distinct messages. Initial loading no longer suggests that a resource was
+  removed, and refresh failures direct users to retry rather than reporting
+  an empty resource list.
+
+- Resource detail navigation now shows a loading status until its initial resource
+  and view lookup completes, avoiding a flash of Configuration controls and a
+  false resource-not-found message when opening operational panels.
+
+- Configuration Store navigation warnings now clear when edits are reverted or
+  draft rows are removed. Unnamed values are validated before saving instead
+  of being silently discarded, and restored values clear deletion notices.
+
+- Added a temporary Dev Tunnels endpoint-mapping provider to the local development
+  host, C# exposure/discovery handles, observed resource projection, and the
+  DevelopmentTunnels launcher sample. Authenticated access is the default;
+  anonymous access is explicit. Relay health beyond process liveness and richer
+  management/launcher parity remain pending (ADR-20261203-002).
+
+- Unified Configuration Store values and Secrets Vault secret/certificate editors
+  with shared panels and a single header for Add and Save commands.
+
+- Made Event Broker stream tables adapt to narrow panels, keeping counts and
+  timestamps visible alongside wrapping stream names.
+
+- Added explicit observed endpoint selection for service discovery, with exact
+  target/network/mapping matching and no local fallback. C# builders emit portable
+  endpoint references consumed by ASP.NET Core, JavaScript, Java, Go, and Python
+  discovery resolvers. Provider observations and Dev Tunnels runtime are separate
+  follow-up slices; see ADR-20261203-002.
+
+- Fixed Event Broker stream reads in local development to use scoped service
+  credentials when an issuer is available, even when UI sign-in is disabled.
+
+- Recorded development tunnel design: shared endpoint exposure, Dev Tunnels as
+  the first provider, launcher authoring parity, and explicit public mapping
+  selection for service discovery (ADR-20261203-002).
+
+- Added populated Event Broker pane rendering coverage through a local HTTP
+  endpoint, including long stream names, counts, timestamps, and protocol links.
+
+- Unified Event Broker protocol and stream sections with shared resource panels,
+  retaining locally scrollable tables and consistent section spacing.
+
+- Unified Devices and SQL Server database inventories with shared panel headers
+  and empty states. Long resource identity links now wrap within table columns
+  rather than pushing neighboring values out of view.
+
+- Coordinated settings and notification flyouts in desktop and mobile headers:
+  opening one dismisses the other, both dismiss on navigation or outside click,
+  and explicit close retains trigger focus.
+
+- Removed synthetic Running state from built-in logical networks, including the
+  host network, which do not report lifecycle observations.
+- Kept resources without lifecycle state out of the Unknown state filter and
+  removed their placeholder status text from relationship diagrams.
+
+- Reduced compact resource rows to status indicators with accessible labels and
+  hover hints. Resources without a reported state no longer show an unknown dot
+  or placeholder status; explicit Unknown and lifecycle progress remain visible.
+
+- Flattened Device Registry enrollment sections within Configuration and reused
+  shared responsive property rows for policy and profile details.
+
+- Unified Device Registry detail, twin, property, and claim sections with shared
+  panels and responsive property rows, retaining bounded widths and wrapping
+  action groups for narrow screens.
+
+- Allowed descriptive Environment values and Storage status columns to wrap
+  instead of inheriting compact action-column styling. Extended opt-in design
+  previews with long environment values and a linked simulated storage volume.
+
+- Aligned shared resource Configuration, Environment, and Storage views with
+  reusable panels and responsive property rows. Added an embedded panel variant
+  for sections already inside a shell panel, avoiding nested borders and shadows.
+
+- Unified container app deployment and revision panes with shared resource
+  panels and flat responsive property rows, replacing nested summary boxes
+  and removing their one-off CSS. Section headings, status placement, spacing,
+  and bounded widths now follow the common pattern.
+
+- Aligned RabbitMQ Broker details, endpoint contracts, and management guidance
+  with shared resource panels and responsive property rows; removed repeated
+  state text from the summary.
+
+- Aligned container app scaling, routing, and replica panels with the shared
+  resource-panel pattern. Added `ResourceDetails` for responsive label/value
+  summaries, used by scaling and monitoring and available to UI extensions.
+  Settings and resource Configuration now share a bounded tab-content panel,
+  with an explicit full-width option for data workspaces.
+
+- Consolidated language and color-mode choices into a quick-settings flyout with
+  an All settings link. On compact screens the gear and notifications sit on the
+  right, with the navigation toggle on the left. The environment moves into the main menu and
+  remains visible as the mobile header subtitle. Resource header
+  commands become labeled icon controls and density is hidden on phones.
+
+- Added shared responsive resource-view navigation: phones use a current-view
+  menu with view icons and a Dashboard shortcut instead of several rows of tabs,
+  while desktop links and navigation guards
+  retain their existing behavior. Provider views automatically join both layouts.
+
+- Aligned RabbitMQ Broker status and Topology with shared resource panels and
+  metric cards, keeping observation times as secondary context and removing
+  duplicated provider-specific panel and counter styling.
+
+- Added a reusable resource panel and quiet inline metric summaries for provider
+  authors. Container monitoring and RabbitMQ/SQL Server widgets use the shared
+  patterns; extension guidance includes a CSS-free composition example.
+
+- Narrowed resource tab panels to a shared 72rem content width for readable
+  summaries and charts on large monitors, preserving the existing dashboard width.
+
+- Clarified container replica monitoring with readable traffic/status cells,
+  accurate running counts, and explicit partial-telemetry summaries. Added opt-in
+  populated and unavailable monitoring samples for UI review.
+
+- Improved container application revision summaries, bounded scale/routing forms,
+  and replica table readability; added an opt-in three-replica design preview.
+
+- Improved Device Registry enrollment-policy readability with separate value lists
+  and pane-responsive profile sections instead of a cramped five-column table.
+- Fixed the Event Broker Streams pane crashing when the built-in token service
+  is unavailable. Protocol endpoints now use shared links, unsupported metadata
+  columns are omitted, and stream tables wrap names and format large counters.
+- Improved Device Registry inventory readability and bounded device detail panels.
+  Twin editors now stack based on pane width; the opt-in preview includes populated
+  devices and twins for repeatable responsive and theme checks.
+- Improved RabbitMQ topology with a responsive summary, readable numeric counters,
+  and wrapped queue names and binding keys. The opt-in resource-host preview now
+  includes populated topology for repeatable wide/narrow and theme checks.
+
+- Improved Configuration Store and Secrets Vault editors with bounded form widths,
+  pane-aware secret row wrapping, and distinct certificate record surfaces in
+  both themes. Draft counts no longer imply that unsaved entries are stored.
+- Bounded dashboard and provider-panel content on large screens, with stable
+  RabbitMQ chart heights and a six-column broker summary on wide displays.
+- Improved populated provider views: RabbitMQ queue-depth charts keep message
+  totals and consumer counts inside the chart, stack labels and bars in narrow
+  panels, and expose full queue names and counters in tooltips. SQL database
+  tables now use the same Degraded state label as inventory and dashboard widgets.
+
+- Aligned dashboard status, relationship tooltips, and resource icon tooltips
+  with registered resource type display names. Status summaries now identify
+  lifecycle and health separately, wrap on narrow cards, and dashboard management
+  modes use readable labels.
+
+- Kept active resource filters visible and individually removable in the full
+  inventory and compact side list, including when the filter area is closed.
+  Empty results now explain how to recover and provide a direct Clear filters
+  action; whitespace-only searches do not count as active filters.
+
+- Added default container naming for SQL Server runtime mappings that omit an
+  explicit name. Start, stop, and restart discover and verify owned containers
+  across handler recreation and resource renames. Explicit mappings and unmapped
+  resource behavior remain unchanged; configured runtime definitions are not mutated.
+
+- Migrated managed Traefik containers to shared environment/resource/identity/ingress
+  names and ownership labels. Start, stop, and delete now discover and verify
+  current/legacy containers before runtime mutations. Unlabeled or conflicting
+  containers block the action; Docker host selection remains provider-owned.
+
+- Migrated automatic RabbitMQ container names to the shared default convention.
+  Lifecycle actions and logs resolve legacy/current containers consistently and
+  verify resource and environment ownership before use. Explicit broker mappings
+  retain their names; ambiguous or unavailable discovery blocks mutations.
+
+- Added the shared `ResourceContainerNames` provider helper with a built-in readable
+  environment/resource/identity/role convention and host-length validation. Container
+  apps reuse it without changing their generated names. Configuration Store, Secrets
+  Vault, and Device Registry backing containers now use it by default and discover
+  owned legacy/current containers before start/stop, including after resource renames.
+  Failed discovery, conflicting names, or unverified ownership block mutations.
+
+- Improved container discovery metadata across the shared host command adapter:
+  resource-targeted containers carry `cloudshell.managed=true`, stable resource
+  names are separate from display names, and container-app replicas/ingress and
+  built-in backing services report their runtime roles. No native host groups are fabricated.
+- Implicit container apps now use environment/resource-readable replica and ingress
+  names with a stable identity suffix. Name discovery adopts owned legacy containers
+  and existing readable names after a resource rename; failed discovery or conflicting
+  ownership blocks mutation. Explicit runtime names are preserved.
+
+- Added display-safe field summaries to unsaved-change confirmation. Deployment,
+  scaling, routing, and default container-host settings now compare actual draft
+  values against their saved baseline, so reverting changes clears the warning.
+  The dialog shows saved/proposed values only for explicitly display-safe fields;
+  other changed fields are named without exposing their contents.
+
+- Extended unsaved-panel protection to container application deployment, scaling,
+  routing, and default container-host settings editors. Refreshes preserve pending replica and session-affinity
+  edits, saving one form retains the other draft, and an intentionally cleared
+  deployment image is no longer silently restored during a parent render.
+
+- Added shared unsaved-change confirmation for route and resource-panel navigation,
+  covering dashboard layouts, tags, configuration Apply forms, Configuration Store
+  values, and Secrets Vault editors. Stay preserves drafts and busy saves block
+  internal navigation. Fixed configuration fields resetting on parent rerenders
+  and retained tag drafts when their panel is collapsed. See
+  [unsaved navigation protection](docs/hosting-model.md#unsaved-navigation-protection).
+
+- Added destination-bound Control Plane client bundles with explicit host-owned
+  authorization/credential resolution. Resources, operational data, settings, and
+  tag palettes share one immutable destination binding. Concurrent connections do
+  not retarget each other; the default transport disables redirects and cookies.
+  UI switching and tenant access policy remain separate work. See
+  [destination-bound clients](docs/hosting-model.md#destination-bound-clients).
+
+- Added an opt-in validated environment connection catalog for shared on-premise
+  UI hosts. Local development retains its existing single-environment behavior.
+  Catalog entries are immutable snapshots with explicit defaults and no embedded
+  credentials. Destination-bound switching and access checks remain future slices.
+  See [environment connections](docs/hosting-model.md#environment-connections) and
+  [ADR-20261203-001](ADR.md#adr-20261203-001-give-each-tenant-environment-its-own-control-plane).
+
+- Tag saving and resource creation now include pending tag input after validation;
+  going back from wizard review preserves it instead of silently dropping it.
+
+- Added separate editable resource tags and read-only system labels, with fluent
+  builders, creation drafts, resource-header editing, template round trips, persistence
+  and API/client projection. Tags support standalone values and an optional
+  key/value convention, with environment-wide palette overrides. Metadata editing
+  lives in the resource header; compact rows keep tags in hover hints.
+  Resource lists display pills, support common filters
+  behind a content-sized responsive filter panel, and group by resource type name. Container creation
+  commands carry instance/environment discovery labels. See
+  [ADR-20261202-010](ADR.md#adr-20261202-010-separate-user-tags-from-system-owned-discovery-labels).
+- Added opt-in automatic startup recovery for persisted lifecycle intent, honoring
+  stopped dependencies and requiring provider ownership-safe replay. See
+  [ADR-20261202-009](ADR.md#adr-20261202-009-recover-persisted-lifecycle-intent-only-through-safe-runtimes).
+
+- Added opt-in durable process ownership for executable, language/backing-service
+  and local replica/proxy runtimes. Replacement controllers verify surviving
+  process identities before adoption; competing hosts and ambiguous journals
+  block duplicate launches. Retry budgets persist, and replica adoption rebuilds
+  the proxy after readiness checks. Live POSIX crash/replacement tests cover
+  Development and Production settings. Automatic boot replay, mount-lease recovery
+  and Windows live verification remain separate work. See
+  [ADR-20261202-008](ADR.md#adr-20261202-008-fence-durable-process-adoption-with-local-ownership-journals).
+
+- Added local-container replica/proxy supervision parity: per-resource lifecycle
+  serialization, bounded whole-unit recovery, readiness/bind gating, independent
+  proxy lifetime and host shutdown cleanup. Verified with live process fixtures
+  in Development and Production environments. See
+  [ADR-20261202-007](ADR.md#adr-20261202-007-supervise-local-process-replicas-and-proxy-as-one-unit).
+
+- Added shared process supervision for .NET, JavaScript, Python, Go, Java and
+  the four process-backed platform services: serialized lifecycle commands,
+  bounded opt-in crash recovery, graceful stop, startup cleanup, host shutdown
+  ownership and failure/transition state projection. See
+  [Process supervision](docs/resources/process-supervision.md) and
+  [ADR-20261202-006](ADR.md#adr-20261202-006-share-supervision-across-owned-process-adapters).
+
+- Added generic executable Stop/Restart dispatch, observed exit states, bounded
+  opt-in crash recovery, graceful shutdown with forced termination fallback and
+  hosted shutdown cleanup. Volume attachments are released on exit without
+  deleting data. Corrected stale detached-lifetime/logging documentation. See
+  [ADR-20261202-005](ADR.md#adr-20261202-005-bound-executable-recovery-and-keep-runtime-ownership-explicit).
+
+- Verified shared identity setup against live Keycloak, including idempotent
+  role-mapper setup, and removed provider response bodies from sample diagnostics.
+- Added opt-in local-process executable volume attachments with safe link cleanup,
+  retained backing data and rejection of read-only or unsafe targets. Enabled the
+  adapter in the local development host. See [ADR-20261202-004](ADR.md#adr-20261202-004-make-process-filesystem-attachments-explicit-and-writable-only).
+
+- Connected graph identity-setup operations to the host's provider-neutral setup
+  pipeline, with explicit provider/resource attachment checks and identity setup
+  permission projection. Missing handlers and failed setup now report errors.
+- Local container apps now materialize declared filesystem volume mounts instead
+  of ignoring them, preserve read-only intent, and reject invalid paths or remote
+  host-local attachments. SQL Server and RabbitMQ can attach host-provisioned
+  `storage.volume` directories. Lifecycle actions check mount permissions before
+  startup; stopping a workload retains volume data. See
+  [ADR-20261202-003](ADR.md#adr-20261202-003-bind-infrastructure-runtime-operations-to-host-owned-configuration).
+
+- Added opt-in host runtime adapters for local-volume directory provisioning and
+  count-only inspection of named host configuration sources. The standard local
+  development host enables both. Provisioning is idempotent and preserves data;
+  inspection never returns configuration keys or values. Custom development and
+  production hosts choose their storage root and approved configuration sources.
+
+- Completed provider-owned declaration wizards for executable applications,
+  Identity Provisioning, Host Configuration Source, Virtual Network, Local/macOS
+  Host Networking, and Local Volume. They preserve typed drafts across steps,
+  validate critical inputs and mapper references, share YAML/JSON preview and
+  submission builders, and explain host adapter requirements without claiming
+  runtime readiness or automatically invoking operations.
+  Correcting a required field now clears its step validation message without
+  requiring another Next click, while creation failures remain visible.
+
+- Template-backed creation wizards now offer a collapsed YAML/JSON preview in
+  Review, above the navigation buttons, using the read-only Monaco viewer and
+  the submission template builder. Deferred group IDs and uploaded package
+  revisions are explicitly identified as submission-time values.
+
+- Added provider-owned creation wizards for container apps, Docker containers,
+  SQL Server, SQL databases, RabbitMQ, Docker hosts, and container hosts, with explicit
+  runtime/edition choices, deferred groups, non-secret draft restoration, and
+  create-only definition projection. Event Broker and Device Registry now use
+  the service-endpoint wizard instead of template-only placeholders.
+
+- Trace inventory and span loading now show safe, retryable failures, recover on refresh, and discard results from previous source selections. Trace polling starts only after interactive rendering and ignores late responses after disposal.
+
+- Log stream startup failures now remain in the explorer as recoverable messages instead of escaping source-selection handlers and terminating the view. Added regression coverage for unavailable providers. Short log lists keep compact rows rather than stretching entries to fill the viewer.
+
+- Deferred operations inventory and resource-monitoring polling until the first
+  interactive render so Docker-backed pages can finish server rendering reliably.
+  Added a static-render regression test and made ThirdPartyIdentity Compose
+  readiness wait for realm import and local HTTP setup before provisioning.
+  Updated the configuration-store smoke assertion for its existing creation wizard.
+
+- Added shared default container host settings under Resource Management settings,
+  including runtime kind, endpoint/connectivity overrides, persisted Control Plane
+  state, configuration precedence, and split-host API/client support. Explicit
+  hosts remain independent. See [ADR-20261202-002](ADR.md#adr-20261202-002-keep-implicit-container-host-settings-in-the-control-plane).
+
+- Remote Docker endpoints now infer an all-interface published-port binding while
+  local Docker retains loopback bindings. Explicit bind addresses remain authoritative.
+  See [ADR-20261202-001](ADR.md#adr-20261202-001-infer-remote-docker-port-publication-defaults).
+
+- Fixed RabbitMQ dashboard/topology management authentication for brokers with
+  ordinary declared credentials while preserving managed bootstrap users and
+  secret-free resource projections. RabbitMQMessaging now follows the launcher
+  Control Plane URL for workload credentials and isolates helper state/data.
+  Local-development identity discovery now follows the actual host URL before
+  falling back to a launcher default.
+  Updated ApplicationTopology and both RabbitMQ sample walkthroughs with
+  prerequisites, startup, checks, authentication, and cleanup guidance.
+
+- Added independent Docker service hostname and port bind address settings for implicit and explicit hosts. The container application, SQL Server, and RabbitMQ runtimes use the selected host for Docker commands and published endpoints. ApplicationTopology can use a remote SQL Server container through its Docker host settings. See [ADR-20261129-001](ADR.md#adr-20261129-001-separate-docker-service-addresses-from-port-bindings).
+
+- Corrected log, trace, and metric resource selector bindings, included runtime producers in log resource filters, and clarified log loading/empty states and trace empty-state guidance. Replica filters now include parent-owned console sources.
+
+- Resource Templates now uses the reusable Monaco code editor for editable imports and read-only exports, with YAML/JSON highlighting and automatic light/dark themes. Format changes preserve import text; export previews retain their actual serialized format.
+
+- Added provider-owned Configuration Store and Secrets Vault creation wizards with required service endpoints, deferred optional groups, review, and tab-local draft restoration; creation uses existing resource template contracts and leaves resources stopped.
+
+- Migrated packaged application creation (.NET, JavaScript, Java, Go, and Python) to the shared three-step wizard with non-secret draft restoration, deferred groups, package validation before review, and stable layout selections across parameter refreshes.
+
+- Made provider creation entry pages consistent: selected-type headings, explicit wizard availability, and a Browse templates link for application, container-app, and generic provider types. Documented the provider wizard coverage gap.
+
+- Hardened registration wizard validation and reviews: corrected errors clear during navigation, Name Mapping requires a DNS zone before review, custom DNS providers require an ID, and storage-owned volumes show their inherited provider and read-only group.
+
+- Add Resource now opens a searchable gallery with resource-class tabs. Built-in registration forms use a reusable Fluent wizard with provider-defined steps, review, browser-tab draft restoration, and optional new groups deferred until final submission.
+
+- Resource starts now use a saved, default-on automatic dependency preference; opting out opens a compact confirmation dialog shared by inventory, dashboard, and Configuration commands.
+
+- Moved resource-list action confirmations into a Fluent dialog without navigation, with a dependency-first option for resources that declare dependencies. Added an opt-in delayed-start sample with provider-supported abort for lifecycle UX checks and explicit cancellation feedback. Lifecycle cancellation now ends the matching in-progress notification with an informational outcome.
+
+- Aligned resource hierarchy connectors with parent icon centers in expanded and compact lists, using consistent indentation for nested resources.
+
+- Kept resource-list command backgrounds transparent in both themes and lifecycle progress visible in expanded and compact lists, including locally executing actions. Other provider-enabled commands remain available during an operation.
+
+- Restored resource-list attention icons for active operation failures, unhealthy checks, lifecycle/health mismatches, and degraded or unknown states. Widened the sidebar and separated widening the filtered list from hiding it to focus on a resource.
+
+- Improved the expanded resource inventory with two-line resource identity, friendly type names, parent/child guides, inline lifecycle actions, and conventional endpoint hyperlinks with copy commands. Selecting a resource from the full inventory opens its dashboard; action confirmations remain visible in inventory mode.
+
+- Added a shared, locally hosted Monaco JSON editor with read-only viewing, light/dark theme synchronization, syntax diagnostics and a text fallback ([ADR-20261126-003](ADR.md#adr-20261126-003-locally-hosted-structured-json-editor)). Device twin panes now show editable desired state beside a non-editor reported-state display with a copy button, stacking on narrow screens. Improved long-text wrapping in Event Broker tables.
+
+- Kept authorized resource detail links working when a resource is hidden from the inventory by display preferences, including volumes opened from their parent storage pane.
+
+- Added consistent, theme-aware icons to dashboard widget headings, including provider widgets, with an optional semantic icon contribution. Aligned storage and DNS resource links with Fluent navigation and clarified volume configuration commands.
+
+- Moved Configuration Store Values, Secrets Vault Secrets/Certificates, storage status and inventories, application storage attachments, and DNS name mappings into operational panes. Added permission-aware pane-local saves that preserve drafts across refreshes. Ordered resource-specific panes directly after Dashboard and before shared operational views; Configuration remains last.
+
+- Added persistent labels and responsive field alignment to configuration settings and secrets; kept certificate commands together in a wrapping action row. Restored populated Device Registry enrollment policy views through an explicit provider projection without exposing unrelated collections.
+
+- Made the local Keycloak sample initialize both development realms through container loopback and bind its published HTTP port to localhost, avoiding Docker Desktop HTTPS-required failures.
+- Restored the resource workspace read-only notice and hid creation links in read-only mode. Kept API error responses out of UI status-page re-execution so missing-resource POSTs retain their HTTP status instead of reporting an unrelated antiforgery error.
+
+- Kept the replicated-container API as a separate solution workload instead of importing its web assets into the UI host, fixing the .NET 11 hot-reload asset build conflict. Widened shared detail labels for compact operational views, aligned replica links and state indicators, kept metric units together, and allowed metric descriptions to wrap. Reset the operations pane scroll position on navigation without remounting its menu.
+
+- Migrated device inventory/twin operations, event streams, and container deployment, revisions, scaling and monitoring to resource operations panes. Retained setup editors in Configuration.
+- Removed misleading hover backgrounds/pointers from read-only resource, usage and metric tables; kept feedback on actionable controls. Aligned device presence indicators and made certificate fields responsive with persistent labels and themed upload controls.
+
+- Kept the resource configuration page mounted while switching views, avoiding menu flicker and transient resource-not-found content.
+
+- Flattened embedded provider sections and RabbitMQ chart surfaces to avoid nested cards, aligned widget summary spacing, and added shared SQL database state indicators.
+
+- Aligned the SQL Server dashboard database preview with compact resource lists: removed nested row cards, softened separators, and matched resource-link typography.
+
+### 2026-11-26
+
+- Added populated opt-in SQL Server/RabbitMQ widget previews. Fixed SQL widget style loading, long-label wrapping and complete state totals; clarified RabbitMQ chart scales and legends. Operations panes can own their layout, removing repeated provider headings and nested outer cards.
+
+- Added explicit configuration-view and operations-pane UI authoring methods. Moved RabbitMQ Broker and SQL Server Databases into operations navigation, added provider pane icons and a default SQL Server database-inventory widget. RabbitMQ failed dashboard reads now always show an unavailable diagnostic.
+
+- Use provider display names in resource headings, stack configuration setting fields on narrow screens, and reset pane scroll position when navigating. Phone-width headers give resource identity its own row.
+
+- Removed duplicate Extensions framing in Settings, reduced narrow-screen settings summaries, wired Extensions reload, and added a direct template entry point to provider registration guidance. Empty-state text stays grouped in stretched panels.
+
+- Tightened the shared resource heading and restored resource-kind subtitle typography beneath the resource name.
+
+- Preserve configuration mode and supported operational tabs when switching resources.
+
+- Consolidated resource identity in the shared operations header, retaining lifecycle, logs, delete, close, and apply commands inside configuration.
+
+- Reused resource-graph node and edge styling in a static relationship diagram
+  component with resource icons, status indicators, directed lines, and readable
+  fixed-size nodes. Reopening a nested resource reveals its visible ancestors;
+  collapsed branches containing the selected resource retain an accent marker.
+
+- Added parent/child resource inventory disclosure and optional Resource Group
+  sections, preserving readable children when parents are unavailable. Added an
+  opt-in mixed-kind design fixture. Replaced inventory Expand text with reversible
+  icons and corrected scoped telemetry pane rendering.
+- Continued the theme/layout consistency pass across nested surfaces, activity
+  colors, metric tables, empty states, Environment sections, Settings, account
+  branding, and fallback pages. See [design review](docs/design-review-2026-11-26.md)
+  for coverage and remaining provider-runtime checks.
+
+- Removed the dashboard-specific canvas background so resource dashboards
+  inherit the same default background as other operations panes, retaining
+  shared widget surfaces and theme-aware panel shadows.
+
+- Refined light-mode panels with white surfaces, soft shadows, and faint
+  borders while retaining dark-mode surface contrast and white normal pages.
+  Adapted provider sections, resource pickers, and configuration/deployment
+  tiles; made RabbitMQ chart colors theme-aware and loaded provider-isolated
+  styles from provider views.
+
+- Extended the shared panel language to summary cards, Settings tiles,
+  metric/usage panels, trace details, and empty states. Added inset surfaces,
+  softer selection styling, compact headings, wrapping form actions, and
+  light/dark semantic text colors; corrected compact page-heading alignment
+  on narrower screens. Existing workflows and data-table boundaries remain.
+
+
+- Added grid-based dashboard drag reordering in edit mode, retaining keyboard
+  controls and Save/Cancel. Fixed selected operations tab icon contrast and
+  introduced shared borderless panel surfaces with contrasting backgrounds and
+  subtle shadows ([ADR-20261126-002](ADR.md#adr-20261126-002-shared-panel-surface-language)).
+
+- Added Fluent icons to Dashboard, Logs, and Traces navigation in the operations
+  workspace and inventory.
+
+- Added matching lifecycle icons to the compact resource action menu.
+
+- Removed outer padding for the resource operations workspace while retaining
+  page gutters for Settings and other standalone pages. The workspace fills
+  the remaining height below the shell header without a bottom gap.
+
+- Replaced the default resource inventory/preview with a compact operations
+  workspace: full-width inventory first, persistent compact resource list on
+  selection, and system/resource dashboards with adjacent operational panes.
+- Added hover/focus lifecycle controls, labeled command icons, and direct access
+  to the existing Resource graph.
+- Added composed widgets, type/host defaults, per-resource organization layouts,
+  personal overrides, accessible reordering, and saved-layout recovery.
+- Preserved standalone Observability and configuration workflows; moved standard
+  and explicitly classified custom operational tabs into workspace navigation.
+- Added RabbitMQ overview diagrams and separate broker-status/topology panes,
+  plus a sample custom dashboard widget and operational pane.
+- Added navigation, layout validation, organization authorization/persistence,
+  and extension classification coverage. Decision:
+  [ADR-20261126-001](ADR.md#adr-20261126-001).
+
 ### 2026-10-26
 
 - Update Raven code highlighting for whole backtick and `@`-escaped identifiers, including function names and references; verify grammar-only rendering.

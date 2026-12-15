@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.IO.Compression;
-using System.Text;
 using CloudShell.Abstractions.ResourceManager;
 using CloudShell.ControlPlane.Providers;
 using Microsoft.Extensions.Configuration;
@@ -12,6 +11,17 @@ namespace CloudShell.ResourceModel.Tests;
 
 public sealed class AspNetCoreProjectProcessRuntimeControllerTests
 {
+    [Theory]
+    [InlineData(true, "dotnet watch 🔥 Hot reload enabled. For a list of supported edits, see the documentation.", "Information")]
+    [InlineData(true, "dotnet watch 💡 Press Ctrl+R to restart.", "Information")]
+    [InlineData(true, "dotnet watch ❌ Build failed.", "Error")]
+    [InlineData(true, "Unhandled exception during startup.", "Error")]
+    [InlineData(false, "dotnet watch 🔥 Hot reload enabled.", "Error")]
+    public void StandardError_OnlyTreatsWatchStartupHintsAsInformation(bool watching, string message, string expected)
+    {
+        Assert.Equal(expected, AspNetCoreProjectProcessRuntimeController.GetStandardErrorSeverity(watching, message));
+    }
+
     [Fact]
     public void CommandFactory_CreatesRunCommandFromGraphAttributes()
     {
@@ -661,6 +671,7 @@ public sealed class AspNetCoreProjectProcessRuntimeControllerTests
                 [
                     "publish",
                     projectPath,
+                    "--disable-build-servers",
                     "--configuration",
                     "Release",
                     "--output",
@@ -987,27 +998,12 @@ public sealed class AspNetCoreProjectProcessRuntimeControllerTests
 
         using var process = Process.Start(startInfo) ??
             throw new InvalidOperationException($"Could not start '{fileName}'.");
-        var output = new StringBuilder();
-        process.OutputDataReceived += (_, args) =>
-        {
-            if (args.Data is not null)
-            {
-                output.AppendLine(args.Data);
-            }
-        };
-        process.ErrorDataReceived += (_, args) =>
-        {
-            if (args.Data is not null)
-            {
-                output.AppendLine(args.Data);
-            }
-        };
-        process.BeginOutputReadLine();
-        process.BeginErrorReadLine();
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
 
         try
         {
-            await process.WaitForExitAsync().WaitAsync(timeout);
+            await Task.WhenAll(process.WaitForExitAsync(), stdout, stderr).WaitAsync(timeout);
         }
         catch
         {
@@ -1017,7 +1013,7 @@ public sealed class AspNetCoreProjectProcessRuntimeControllerTests
 
         Assert.True(
             process.ExitCode == 0,
-            $"{fileName} {string.Join(' ', arguments)} exited with {process.ExitCode}.{Environment.NewLine}{output}");
+            $"{fileName} {string.Join(' ', arguments)} exited with {process.ExitCode}.{Environment.NewLine}{await stdout}{Environment.NewLine}{await stderr}");
     }
 
     private static void TryKill(Process process)

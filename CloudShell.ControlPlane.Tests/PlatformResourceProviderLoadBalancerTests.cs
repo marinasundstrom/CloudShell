@@ -12,6 +12,78 @@ namespace CloudShell.ControlPlane.Tests;
 
 public sealed class PlatformResourceProviderLoadBalancerTests
 {
+    [Theory]
+    [InlineData("new")]
+    [InlineData("renamed")]
+    [InlineData("legacy")]
+    [InlineData("foreign")]
+    [InlineData("foreign-environment")]
+    [InlineData("unlabeled")]
+    [InlineData("conflict")]
+    [InlineData("offline")]
+    public async Task TraefikRuntime_VerifiesOwnershipBeforeStart(string scenario)
+    {
+        var directory = CreateTempDirectory();
+        var scope = new ResourceEnvironmentScope("office", "Production");
+        var resource = CreateResource("load-balancer:public", "Public edge", []);
+        var definition = new LoadBalancerResourceDefinition(resource.Id, resource.Name, "traefik");
+        var context = new LoadBalancerProviderContext(resource, definition, null, [], new TestResourceManagerStore([resource]));
+        var oldName = ResourceContainerNames.Create(resource.Id, "Old edge", scope.EnvironmentId, "ingress", instanceId: scope.InstanceId);
+        const string legacy = "cloudshell-load-balancer-public";
+        var selected = scenario == "legacy" ? legacy : oldName;
+        var labels = new Dictionary<string, string>
+        {
+            ["cloudshell.managed"] = "true",
+            ["cloudshell.resource.id"] = scenario == "foreign" ? "another-resource" : resource.Id,
+            ["cloudshell.instance.id"] = scope.InstanceId,
+            ["cloudshell.environment.id"] = scenario == "foreign-environment" ? "Development" : scope.EnvironmentId
+        };
+        var runner = new RecordingTraefikCommands
+        {
+            Listing = scenario == "offline" ? new(1, "", "offline") : new(0,
+                scenario == "new" ? "" : scenario == "conflict" ? legacy + "\n" + oldName : selected, ""),
+            Labels = scenario == "unlabeled" ? "null" : System.Text.Json.JsonSerializer.Serialize(labels)
+        };
+        var provider = new TraefikLoadBalancerProvider(new() { DynamicConfigurationDirectory = directory }, scope, runner);
+        try
+        {
+            if (scenario is "new" or "legacy" or "renamed")
+            {
+                await provider.StartAsync(context);
+                var run = Assert.Single(runner.Commands, command => command[0] == "run");
+                var expected = scenario == "new" ? ResourceContainerNames.Create(resource.Id, resource.Name,
+                    scope.EnvironmentId, "ingress", instanceId: scope.InstanceId) : selected;
+                Assert.Equal(expected, run[Array.IndexOf(run, "--name") + 1]);
+                Assert.Contains("cloudshell.resource.id=" + resource.Id, run);
+                Assert.Contains("cloudshell.environment.id=Production", run);
+                if (scenario == "new") Assert.DoesNotContain(runner.Commands, command => command[0] == "rm");
+                else Assert.Contains(runner.Commands, command => command.SequenceEqual(new[] { "rm", "-f", selected }));
+            }
+            else
+            {
+                await Assert.ThrowsAsync<InvalidOperationException>(() => provider.StartAsync(context));
+                await Assert.ThrowsAsync<InvalidOperationException>(() => provider.DeleteAsync(context));
+                Assert.DoesNotContain(runner.Commands, command => command[0] is "run" or "rm" or "network");
+                Assert.Empty(Directory.GetFiles(directory));
+            }
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    private sealed class RecordingTraefikCommands : ITraefikContainerCommandRunner
+    {
+        public TraefikContainerCommandResult Listing { get; init; } = new(0, "", "");
+        public string Labels { get; init; } = "null";
+        public List<string[]> Commands { get; } = [];
+        public Task<TraefikContainerCommandResult> RunAsync(Resource? hostResource,
+            IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+        {
+            Commands.Add(arguments.ToArray());
+            return Task.FromResult(arguments[0] == "ps" ? Listing :
+                arguments[0] == "container" ? new(0, Labels, "") : new TraefikContainerCommandResult(0, "", ""));
+        }
+    }
+
     [Fact]
     public async Task ExecuteActionAsync_AppliesLoadBalancerConfigurationThroughProvider()
     {

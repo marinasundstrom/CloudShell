@@ -1,202 +1,39 @@
 @inject IResourceManager ResourceManager
-@inject ICoreShellRouteService ShellRoutes
+@inject ResourceManagerDisplaySettings DisplaySettings
 @inject IStringLocalizer<SharedResource> L
 
-@if (DnsZone is null)
-{
-    <EmptyState Title="DNS zone unavailable"
-                Message="The DNS zone resource may have been removed or is no longer visible." />
-}
-else
-{
-    <section class="blade-section">
-        <h3>DNS zone</h3>
-        <dl class="detail-list">
-            <dt>Zone name</dt>
-            <dd>@GetZoneAttribute(ResourceAttributeNames.DnsZoneName, DnsZone.Name)</dd>
-            <dt>Provider</dt>
-            <dd>@FormatDnsProvider(GetZoneAttribute(ResourceAttributeNames.DnsProvider, "logical"))</dd>
-            <dt>Name mappings</dt>
-            <dd>@NameMappings.Count</dd>
-            <dt>Conflicts</dt>
-            <dd>@GetZoneAttribute(ResourceAttributeNames.DnsConflictCount, "0")</dd>
-        </dl>
-    </section>
-
-    <section class="blade-section">
-        <h3>Name mappings</h3>
-        @if (NameMappings.Count == 0)
-        {
-            <p class="muted">No name mappings are owned by this DNS zone.</p>
-        }
-        else
-        {
-            @if (HasMappingAttention)
-            {
-                <ProcedureMessage Compact="true">
-                    One or more name mappings need attention. Open the mapping to inspect diagnostics or update its configuration.
-                </ProcedureMessage>
-            }
-
-            <div class="generated-list">
-                @foreach (var mapping in NameMappings)
-                {
-                    <ResourceListItem Resource="mapping"
-                                      Summary="@GetMappingSummary(mapping)"
-                                      Metadata="@GetMappingMetadata(mapping)">
-                        <TitleContent>
-                            <a class="resource-link" href="@BuildResourceRoute(mapping.Id, ResourcePredefinedViewIds.Overview)">
-                                @ResourceNameMappingDisplay.GetHostName(mapping)
-                            </a>
-                        </TitleContent>
-                        <ChildContent>
-                            @if (GetNameMappingEndpointAddress(mapping) is { } resolvedEndpoint)
-                            {
-                                <span class="inline-resource-reference">
-                                    <span class="muted">@L["Resolved target endpoint"]</span>
-                                    <EndpointLink Address="@resolvedEndpoint" />
-                                </span>
-                            }
-                        </ChildContent>
-                    </ResourceListItem>
-                }
-            </div>
-        }
-    </section>
-}
+<ResourceDataPanel TData="ZoneSnapshot" Title="@L["DNS zone"].Value" ResourceId="@ResourceId"
+                   LoadAsync="LoadAsync" UnavailableTitle="@L["DNS zone unavailable"].Value" Context="zone">
+    <ResourceDetails>
+        <dt>@L["Zone name"]</dt>
+        <dd>@zone.Name</dd>
+        <dt>@L["Provider"]</dt>
+        <dd>@zone.Provider</dd>
+    </ResourceDetails>
+    <NameMappingInventory @key="ResourceId" Title="@L["Name mappings"].Value" Mappings="@zone.Mappings" ConflictCount="zone.Conflicts"
+                          Resources="@zone.Resources" ResourceLabel="zone.Selection.GetResourceLabel"
+                          EmptyMessage="@L["No DNS or domain names are owned by this zone."].Value" />
+</ResourceDataPanel>
 
 @code {
-    [Parameter]
-    public string? ResourceId { get; set; }
+    [Parameter] public string? ResourceId { get; set; }
 
-    private Resource? DnsZone { get; set; }
-    private IReadOnlyList<Resource> NameMappings { get; set; } = [];
-    private IReadOnlyDictionary<string, Resource> ResourcesById { get; set; } =
-        new Dictionary<string, Resource>(StringComparer.OrdinalIgnoreCase);
-
-    private bool HasMappingAttention =>
-        NameMappings.Any(mapping =>
-            string.Equals(
-                GetAttribute(mapping, ResourceAttributeNames.NameMappingStatus, "Ready"),
-                "Conflict",
-                StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(
-                GetAttribute(mapping, ResourceAttributeNames.NameMappingMaterializationStatus, string.Empty),
-                "PublishFailed",
-                StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(
-                GetAttribute(mapping, ResourceAttributeNames.NameMappingMaterializationStatus, string.Empty),
-                "LogicalOnly",
-                StringComparison.OrdinalIgnoreCase));
-
-    protected override async Task OnParametersSetAsync()
+    private async Task<ZoneSnapshot?> LoadAsync(string id, CancellationToken token)
     {
-        var resources = ResourceCollectionProjection.DistinctById(await ResourceManager.ListResourcesAsync());
-        ResourcesById = ResourceCollectionProjection.ToDictionaryById(resources);
-        DnsZone = string.IsNullOrWhiteSpace(ResourceId)
-            ? null
-            : ResourcesById.GetValueOrDefault(ResourceId);
-        NameMappings = DnsZone is null
-            ? []
-            : resources
-                .Where(IsOwnedNameMapping)
-                .OrderBy(ResourceNameMappingDisplay.GetHostName, StringComparer.OrdinalIgnoreCase)
-                .ToArray();
+        var resources = ResourceCollectionProjection.DistinctById(await ResourceManager.ListResourcesAsync(cancellationToken: token));
+        var lookup = ResourceCollectionProjection.ToDictionaryById(resources);
+        if (!lookup.TryGetValue(id, out var zone)) return null;
+
+        var mappings = resources.Where(mapping => ResourceNameMappingDisplay.IsNameMappingResource(mapping) &&
+            string.Equals(mapping.ParentResourceId, id, StringComparison.OrdinalIgnoreCase)).ToArray();
+        var name = zone.ResourceAttributes.GetValueOrDefault(ResourceAttributeNames.DnsZoneName);
+        var provider = ResourceNameMappingDisplay.GetProviderLabel(zone);
+        var conflicts = int.TryParse(zone.ResourceAttributes.GetValueOrDefault(ResourceAttributeNames.DnsConflictCount), out var count)
+            && count >= 0 ? count : mappings.Count(NameMappingInventory.HasConflict);
+        return new(string.IsNullOrWhiteSpace(name) ? zone.Name : name,
+            provider == "logical" ? L["Logical"].Value : provider, conflicts, mappings, lookup, await DisplaySettings.GetAsync(token));
     }
 
-    private bool IsOwnedNameMapping(Resource resource) =>
-        ResourceNameMappingDisplay.IsNameMappingResource(resource) &&
-        string.Equals(resource.ParentResourceId, DnsZone?.Id, StringComparison.OrdinalIgnoreCase);
-
-    private string GetMappingSummary(Resource mapping)
-    {
-        var targetResourceId = GetAttribute(mapping, ResourceAttributeNames.NameMappingTargetResourceId, string.Empty);
-        var targetLabel = ResourcesById.TryGetValue(targetResourceId, out var target)
-            ? ResourceDisplayLabels.GetQualifiedLabel(target)
-            : ResourceDisplayLabels.GetName(targetResourceId);
-        var endpoint = GetAttribute(mapping, ResourceAttributeNames.NameMappingTargetEndpointName, "default");
-
-        return $"{targetLabel}/{endpoint}";
-    }
-
-    private string GetMappingMetadata(Resource mapping)
-    {
-        var parts = new List<string>
-        {
-            $"Exposure: {ResourceNameMappingDisplay.GetExposureLabel(mapping)}",
-            GetProviderLabel(mapping),
-            $"Routing status: {ResourceNameMappingDisplay.GetMaterializationLabel(mapping, Localize)}"
-        };
-
-        if (!string.Equals(
-                GetAttribute(mapping, ResourceAttributeNames.NameMappingStatus, "Ready"),
-                "Ready",
-                StringComparison.OrdinalIgnoreCase))
-        {
-            parts.Add($"Status: {FormatMappingStatus(GetAttribute(mapping, ResourceAttributeNames.NameMappingStatus, "unknown"))}");
-        }
-
-        parts.AddRange(ResourceNameMappingDisplay.GetLocalHostNamePublishingMetadata(mapping, Localize));
-
-        return string.Join(" - ", parts);
-    }
-
-    private string? GetNameMappingEndpointAddress(Resource mapping)
-    {
-        var targetResourceId = ResourceNameMappingDisplay.GetTargetResourceId(mapping);
-        var target = string.IsNullOrWhiteSpace(targetResourceId)
-            ? null
-            : ResourcesById.GetValueOrDefault(targetResourceId);
-
-        return ResourceNameMappingDisplay.GetMappedEndpointAddress(mapping, target);
-    }
-
-    private string GetProviderLabel(Resource mapping)
-    {
-        var providerResourceId = GetAttribute(mapping, ResourceAttributeNames.NameMappingProviderResourceId, string.Empty);
-        if (!string.IsNullOrWhiteSpace(providerResourceId))
-        {
-            return ResourcesById.TryGetValue(providerResourceId, out var provider)
-                ? $"Provider: {ResourceDisplayLabels.GetQualifiedLabel(provider)}"
-                : $"Provider: {ResourceDisplayLabels.GetName(providerResourceId)}";
-        }
-
-        return $"Provider: {FormatDnsProvider(GetAttribute(mapping, ResourceAttributeNames.DnsProvider, "logical"))}";
-    }
-
-    private static string FormatDnsProvider(string provider) =>
-        provider switch
-        {
-            "logical" => "Logical",
-            { Length: > 0 } => provider,
-            _ => "Logical"
-        };
-
-    private static string FormatMappingStatus(string status) =>
-        status switch
-        {
-            "Ready" => "Ready",
-            "Conflict" => "Conflict",
-            "Pending" => "Pending",
-            "Unknown" or "unknown" => "Unknown",
-            { Length: > 0 } => status,
-            _ => "Unknown"
-        };
-
-    private string GetZoneAttribute(string name, string fallback) =>
-        DnsZone?.ResourceAttributes.TryGetValue(name, out var value) == true &&
-        !string.IsNullOrWhiteSpace(value)
-            ? value
-            : fallback;
-
-    private static string GetAttribute(Resource resource, string name, string fallback) =>
-        resource.ResourceAttributes.TryGetValue(name, out var value) &&
-        !string.IsNullOrWhiteSpace(value)
-            ? value
-            : fallback;
-
-    private string BuildResourceRoute(string resourceId, ResourceViewId tabId) =>
-        ResourceManagerShellLinks.ResourceDetails(ShellRoutes, resourceId, tabId);
-
-    private string Localize(string value) => L[value].Value;
+    private sealed record ZoneSnapshot(string Name, string Provider, int Conflicts, IReadOnlyList<Resource> Mappings,
+        IReadOnlyDictionary<string, Resource> Resources, ResourceManagerDisplaySelection Selection);
 }

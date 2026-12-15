@@ -44,6 +44,7 @@ public sealed class JavaAppResourceTypeProvider :
         DefaultProviderId: ProviderId,
         Attributes: new Dictionary<ResourceAttributeId, ResourceAttributeDefinition>
         {
+            [EndpointDiscovery.References] = EndpointDiscovery.AttributeDefinition,
             [Attributes.ProjectPath] = new(
                 Path: "project.path",
                 ValueType: ResourceAttributeValueType.String),
@@ -105,6 +106,8 @@ public sealed class JavaAppResourceTypeProvider :
         ],
         Operations:
         [
+            new(ApplicationDevelopmentBuild.Rebuild),
+            new(ApplicationDevelopmentBuild.RebuildAndRestart),
             new(Operations.Start),
             new(Operations.Stop),
             new(Operations.Restart)

@@ -1,19 +1,35 @@
-﻿@inject Microsoft.Extensions.Options.IOptionsMonitor<CloudShellDisplayOptions> DisplayOptions
+@inject IOptions<CloudShell.Configuration.CloudShellEnvironmentOptions> EnvironmentOptions
+@inject Microsoft.Extensions.Options.IOptionsMonitor<CloudShellDisplayOptions> DisplayOptions
 @inject IStringLocalizer<SharedResource> L
+@inject Microsoft.Extensions.Hosting.IHostEnvironment HostEnvironment
 
 <div class="brand">
-    <div class="brand-mark">CS</div>
-    <div class="brand-text">
-        <div class="brand-name">@GetApplicationName()</div>
-        <div class="brand-subtitle">@L["Platform control plane"]</div>
-    </div>
     <button type="button" id="navmenu-toggle" class="nav-toggle @CollapsedClass" title="@L["Toggle navigation"]"
             aria-label="@L["Toggle navigation"]" aria-expanded="@AriaExpanded" @onclick="ToggleNavigation">
         <span class="nav-toggle-icon" aria-hidden="true"></span>
     </button>
+    @if (EnvironmentOptions.Value.Theme.LogoPath is { } logo)
+    {
+        <img class="brand-logo" src="@logo" alt="@GetApplicationName()" />
+    }
+    else
+    {
+        <div class="brand-mark">CS</div>
+    }
+    <div class="brand-text">
+        <div class="brand-name">@GetApplicationName()</div>
+        <div class="brand-subtitle">
+            <span class="brand-description">@L["Platform control plane"]</span>
+            <span class="brand-environment">@GetEnvironmentName()</span>
+        </div>
+    </div>
 </div>
 
-<nav class="nav-shell" aria-label="@L["Primary"]">
+<nav class="nav-shell @(Comfortable ? "density-comfortable" : "density-compact")" aria-label="@L["Primary"]">
+    @if (IsCompact)
+    {
+        <div class="menu-environment"><span class="eyebrow">@L["Environment"]</span><strong>@GetEnvironmentName()</strong></div>
+    }
     <ShellCoreShellNavMenu Id="@ShellIds.MainMenu"
                            Expanded="@(!IsCollapsed)"
                            ExpandedChanged="OnMenuExpandedChanged"
@@ -26,6 +42,8 @@
 </div>
 
 @code {
+    [Parameter] public bool Comfortable { get; set; }
+    [Parameter] public bool IsCompact { get; set; }
     [Parameter]
     public bool IsCollapsed { get; set; }
 
@@ -37,6 +55,11 @@
 
     private string AriaExpanded => IsCollapsed ? "false" : "true";
     private string? CollapsedClass => IsCollapsed ? "collapsed" : null;
+
+    private string GetEnvironmentName() =>
+        string.IsNullOrWhiteSpace(DisplayOptions.CurrentValue.EnvironmentName)
+            ? HostEnvironment.EnvironmentName
+            : DisplayOptions.CurrentValue.EnvironmentName.Trim();
 
     private string GetApplicationName() =>
         string.IsNullOrWhiteSpace(DisplayOptions.CurrentValue.ApplicationName)

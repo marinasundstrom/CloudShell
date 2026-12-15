@@ -1,0 +1,16 @@
+@inject IStringLocalizer<SharedResource> L
+
+<header class="flyout-header">
+    <h2 id="@TitleId">@Title</h2>
+    <FluentButton Id="@CloseId" Appearance="Appearance.Stealth"
+                  IconStart="@(new Icons.Regular.Size16.Dismiss().WithColor("currentColor"))"
+                  OnClick="OnClose" aria-label="@CloseLabel">@L["Close"]</FluentButton>
+</header>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? TitleId { get; set; }
+    [Parameter] public string? CloseId { get; set; }
+    [Parameter, EditorRequired] public string CloseLabel { get; set; } = "";
+    [Parameter] public EventCallback OnClose { get; set; }
+}

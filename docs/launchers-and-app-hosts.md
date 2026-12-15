@@ -382,3 +382,25 @@ ResourceTemplate authoring shape and the first Java process helpers for
 The Java runtime service clients under `sdk/java/cloudshell` are a separate
 surface. They are for Java applications that are already running and need to
 consume CloudShell-managed services through injected environment bindings.
+
+## Development tunnel authoring
+
+C# launcher host builders support `AddDevTunnels`, virtual-network
+`ExposeEndpoint`, and consumer `WithEndpointReference`. These helpers emit ordinary
+provider/network/mapping definitions and explicit discovery selectors. Runtime
+execution belongs to the selected Control Plane; export does not start a tunnel.
+See [Development tunnels](resources/development-tunnels.md) for a complete example,
+configuration, access behavior, and current limitations. TypeScript/JavaScript, Java, Python, and Go provide equivalent helpers with
+idiomatic naming. Their emitted exposure/discovery contracts are checked against
+the same fixture as C#. Generic ResourceDefinition/YAML can express the same graph.
+
+### Development tunnel configuration
+
+All launcher provider builders support temporary or reserved URLs and independent
+restricted or public access. Reserved mode identifies an existing provider
+reservation, not an assumed URL. The shared host-settings file also configures
+startup tunneling of CloudShell itself; C# foreground hosts support
+`WithCloudShellTunnel(new(...))`. These host settings do not travel with a template
+applied to an already-running remote Control Plane. See
+[Development tunnels](resources/development-tunnels.md) for all language method
+names, UI steps, provider setup, discovery behavior, and remote-shell examples.

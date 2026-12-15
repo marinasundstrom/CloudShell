@@ -1,0 +1,94 @@
+@typeparam TItem
+
+@{
+    var matches = Matches();
+    var start = Math.Min(Page, Math.Max(0, matches.Count - 1) / PageSize) * PageSize;
+}
+<ResourcePanel Embedded="@Embedded" Title="@Title" Description="@(HasFilters ? $"{matches.Count} / {Items.Count}" : null)">
+    <Actions>
+        @if (Items.Count > PageSize || HasFilters)
+        {
+            <ResourceInventoryFilters @bind-Search="Search" @bind-Filter="Filter"
+                                      SearchLabel="@SearchLabel" Placeholder="@(SearchPlaceholder ?? SearchLabel)"
+                                      FilterLabel="@FilterLabel" AllLabel="@AllLabel"
+                                      Options="@Categories" />
+        }
+        @if (matches.Count > PageSize)
+        {
+            <ResourcePager Start="start" Count="matches.Count" PageSize="PageSize"
+                           PreviousLabel="@PreviousLabel" NextLabel="@NextLabel"
+                           OnMove="@(direction => Page = start / PageSize + direction)" />
+        }
+    </Actions>
+    <ChildContent>
+        @if (matches.Count > 0)
+        {
+            @ChildContent(matches.Skip(start).Take(PageSize).ToArray())
+        }
+        else if (HasFilters)
+        {
+            <EmptyState Title="@NoMatchLabel" Compact="true">
+                <FluentButton OnClick="Clear">@ClearLabel</FluentButton>
+            </EmptyState>
+        }
+        else
+        {
+            <EmptyState Title="@EmptyLabel" Compact="true" />
+        }
+    </ChildContent>
+</ResourcePanel>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<TItem> Items { get; set; } = [];
+    [Parameter, EditorRequired] public Func<TItem, string> SearchText { get; set; } = default!;
+    [Parameter] public Func<TItem, string>? FilterValue { get; set; }
+    [Parameter] public Func<TItem, IEnumerable<string>>? FilterValues { get; set; }
+    [Parameter] public string? InitialFilter { get; set; }
+    [Parameter, EditorRequired] public RenderFragment<IReadOnlyList<TItem>> ChildContent { get; set; } = default!;
+    [Parameter] public bool Embedded { get; set; }
+    [Parameter] public int PageSize { get; set; } = 5;
+    [Parameter] public string? SearchPlaceholder { get; set; }
+    [Parameter] public string SearchLabel { get; set; } = "Search";
+    [Parameter] public string FilterLabel { get; set; } = "Filter";
+    [Parameter] public string AllLabel { get; set; } = "All";
+    [Parameter] public string EmptyLabel { get; set; } = "No items";
+    [Parameter] public string NoMatchLabel { get; set; } = "No matching items";
+    [Parameter] public string ClearLabel { get; set; } = "Clear filters";
+    [Parameter] public string PreviousLabel { get; set; } = "Previous page";
+    [Parameter] public string NextLabel { get; set; } = "Next page";
+
+    private int Page;
+    private string Search { get; set { if (field != value) { field = value; Page = 0; } } } = "";
+    private string Filter { get; set { if (field != value) { field = value; Page = 0; } } } = "all";
+    private bool HasFilters => !string.IsNullOrWhiteSpace(Search) || Filter != "all";
+
+    protected override void OnInitialized() => Filter = InitialFilter ?? "all";
+
+    private IEnumerable<string> Categories => FilterValues is not null
+        ? Items.SelectMany(FilterValues)
+        : FilterValue is not null ? Items.Select(FilterValue) : [];
+
+    private bool MatchesCategory(TItem item) => Filter == "all" ||
+        (FilterValues is not null ? FilterValues(item).Contains(Filter) : FilterValue?.Invoke(item) == Filter);
+
+    protected override void OnParametersSet()
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(PageSize);
+        if (FilterValue is null && FilterValues is null) Filter = "all";
+    }
+
+    private void Clear()
+    {
+        Search = "";
+        Filter = "all";
+    }
+
+    private IReadOnlyList<TItem> Matches()
+    {
+        if (!HasFilters) return Items;
+        var query = Search.Trim();
+        return Items.Where(item => MatchesCategory(item) &&
+            (query.Length == 0 || SearchText(item).Contains(query, StringComparison.OrdinalIgnoreCase))).ToArray();
+    }
+}

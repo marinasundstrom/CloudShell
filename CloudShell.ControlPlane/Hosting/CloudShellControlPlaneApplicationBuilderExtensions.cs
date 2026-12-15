@@ -80,6 +80,9 @@ public static class CloudShellControlPlaneApplicationBuilderExtensions
 
         builder.Services.AddScoped<IResourceGroupStore, AuthorizedResourceGroupStore>();
         builder.Services.AddScoped<IResourceRegistrationStore, AuthorizedResourceRegistrationStore>();
+        builder.Services.TryAddSingleton(ResourceEnvironmentScope.Create(builder.Environment.ContentRootPath,
+            builder.Environment.EnvironmentName, builder.Configuration["CloudShell:InstanceId"], builder.Configuration["CloudShell:EnvironmentId"]));
+        builder.Services.AddScoped<IResourceTagColorManager, ResourceTagColorManager>();
         builder.Services.AddScoped<IResourceManagerStore, ResourceManagerStore>();
         builder.Services.AddScoped<ILogStore, LogStore>();
         builder.Services.TryAddSingleton<InMemoryResourceEventStore>();
@@ -159,13 +162,18 @@ public static class CloudShellControlPlaneApplicationBuilderExtensions
         builder.Services.TryAddSingleton<
             IResourceReplicaGroupReconciliationStore,
             InMemoryResourceReplicaGroupReconciliationStore>();
+        builder.Services.TryAddSingleton<ResourceReplicaRepairCoordination>();
         builder.Services.AddScoped<ResourceReplicaGroupReconciliationService>();
         builder.Services.AddScoped<ResourceDeploymentService>();
         builder.Services.AddScoped<IResourceOrchestratorDeploymentCoordinator>(
             serviceProvider => serviceProvider.GetRequiredService<ResourceDeploymentService>());
         builder.Services.AddScoped<ResourceDeclarationStartupService>();
+        builder.Services.AddOptions<ResourceStartupRecoveryOptions>();
+        builder.Services.AddSingleton<ResourceStartupRecovery>();
         builder.Services.AddScoped<ResourceIdentityProvisioningService>();
         builder.Services.AddScoped<ResourceIdentityProviderSetupService>();
+        builder.Services.TryAddScoped<IResourceIdentityProviderSetupCoordinator>(provider =>
+            provider.GetRequiredService<ResourceIdentityProviderSetupService>());
         builder.Services.TryAddSingleton<BuiltInResourceIdentityRegistry>();
         builder.Services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IResourceIdentityProvisioner, BuiltInResourceIdentityProvisioner>());
@@ -218,7 +226,9 @@ public static class CloudShellControlPlaneApplicationBuilderExtensions
             ServiceDescriptor.Singleton<IResourceProvider, CloudShellResourceProvider>());
         builder.Services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IResourceProvider, ManagedResourceProvider>());
-        builder.Services.AddScoped<IControlPlane, InProcessControlPlane>();
+        builder.Services.AddScoped<InProcessControlPlane>();
+        builder.Services.AddScoped<IControlPlane>(
+            serviceProvider => serviceProvider.GetRequiredService<InProcessControlPlane>());
         builder.Services.AddScoped<IResourceManager>(
             serviceProvider => serviceProvider.GetRequiredService<IControlPlane>());
         builder.Services.AddScoped<IResourceTemplateManager>(
@@ -247,6 +257,10 @@ public static class CloudShellControlPlaneApplicationBuilderExtensions
             serviceProvider => serviceProvider.GetRequiredService<IControlPlane>());
         builder.Services.AddScoped<IDeploymentArtifactManager>(
             serviceProvider => serviceProvider.GetRequiredService<IControlPlane>());
+        builder.Services.TryAddSingleton<DefaultContainerHostSettingsStore>();
+        builder.Services.TryAddSingleton<IDefaultContainerHostSettingsProvider>(
+            services => services.GetRequiredService<DefaultContainerHostSettingsStore>());
+        builder.Services.TryAddScoped<IDefaultContainerHostSettingsManager, DefaultContainerHostSettingsManager>();
         builder.Services.AddScoped<ControlPlaneUserSettingsProvider>();
         builder.Services.AddScoped<ICloudShellControlPlaneUserSettingsProvider>(
             serviceProvider => serviceProvider.GetRequiredService<ControlPlaneUserSettingsProvider>());

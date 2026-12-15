@@ -54,7 +54,8 @@ public sealed class ResourceDeclarationStartupService(
     ResourceIdentityProvisioningService identityProvisioning,
     CloudShellExtensionRegistry extensionRegistry,
     ICloudShellExtensionActivationStore activationStore,
-    IResourceEventSink? resourceEvents = null)
+    IResourceEventSink? resourceEvents = null,
+    ResourceStartupRecovery? startupRecovery = null)
 {
     public async Task<ResourceDeclarationStartupResult> StartAutoStartDeclarationsAsync(
         CancellationToken cancellationToken = default)
@@ -77,55 +78,67 @@ public sealed class ResourceDeclarationStartupService(
             selectionStore,
             containerHostProviders,
             actionAvailabilityProviders: actionAvailabilityProviders,
-            resourceEvents: resourceEvents);
+            resourceEvents: resourceEvents,
+            startupRecovery: startupRecovery);
         var authorization = new StartupAuthorizationService();
         var diagnostics = new List<ResourceDeclarationStartupDiagnostic>();
 
         await ProvisionStartupIdentitiesAsync(resourceManager, diagnostics, cancellationToken);
 
-        foreach (var declaration in declarations.GetDeclarations()
-                     .Where(declaration => ShouldAutoStartOnControlPlaneStart(declaration, resourceManager)))
+        var intents = startupRecovery?.GetIntents().ToDictionary(i => i.ResourceId, StringComparer.OrdinalIgnoreCase)
+            ?? new Dictionary<string, ResourceRuntimeIntent>(StringComparer.OrdinalIgnoreCase);
+        var candidates = declarations.GetDeclarations()
+            .Where(declaration => ShouldAutoStartOnControlPlaneStart(declaration, resourceManager))
+            .Select(declaration => declaration.ResourceId).Concat(intents.Keys)
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        // Stop intent wins before attempting any running resources and their dependencies.
+        foreach (var resourceId in candidates.OrderBy(id => intents.TryGetValue(id, out var intent) && !intent.ShouldRun ? 0 : 1))
         {
+            var recovering = intents.TryGetValue(resourceId, out var intent);
+            var shouldRun = intent?.ShouldRun ?? true;
             cancellationToken.ThrowIfCancellationRequested();
 
-            var resource = resourceManager.GetResource(declaration.ResourceId);
+            var resource = resourceManager.GetResource(resourceId);
             if (resource is null)
             {
                 diagnostics.Add(ResourceDeclarationStartupDiagnostic.Error(
-                    declaration.ResourceId,
-                    $"Declared resource '{ResourceDisplayLabels.GetName(declaration.ResourceId)}' could not be found."));
+                    resourceId,
+                    $"Declared resource '{ResourceDisplayLabels.GetName(resourceId)}' could not be found."));
                 continue;
             }
 
-            if (resource.State == ResourceState.Running)
+            if (!recovering && resource.State == ResourceState.Running)
             {
                 continue;
             }
 
             var runAction = resource.ResourceActions.FirstOrDefault(action =>
-                action.Kind == ResourceActionKind.Start);
+                action.Kind == (shouldRun ? ResourceActionKind.Start : ResourceActionKind.Stop));
             if (runAction is null)
             {
+                if (recovering) diagnostics.Add(ResourceDeclarationStartupDiagnostic.Warning(resourceId,
+                    "The intended lifecycle operation is not available from the registered provider."));
                 continue;
             }
 
             try
             {
-                await orchestration.ExecuteActionAsync(
-                    resource,
-                    runAction,
-                    startDependencies: true,
-                    authorization,
-                    cancellationToken,
-                    triggeredBy: "startup");
+                using var operation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                if (recovering) operation.CancelAfter(startupRecovery!.OperationTimeout);
+                if (recovering)
+                    await orchestration.RecoverAtStartupAsync(resource, runAction, shouldRun, authorization, operation.Token);
+                else
+                    await orchestration.ExecuteActionAsync(resource, runAction, shouldRun, authorization, operation.Token, triggeredBy: "startup");
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                diagnostics.Add(ResourceDeclarationStartupDiagnostic.Error(resourceId, "Startup reconciliation timed out."));
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
                 diagnostics.Add(ResourceDeclarationStartupDiagnostic.Error(
-                    declaration.ResourceId,
-                    exception is ControlPlaneException controlPlaneException
-                        ? controlPlaneException.Error.Message
-                        : exception.Message));
+                    resourceId,
+                    "Startup lifecycle reconciliation failed. Check resource diagnostics, runtime ownership, and dependency intent."));
             }
         }
 

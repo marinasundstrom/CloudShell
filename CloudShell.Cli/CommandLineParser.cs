@@ -12,7 +12,7 @@ internal static class CommandLineParser
 
     public static CliCommand Parse(IReadOnlyList<string> args)
     {
-        if (args.Count == 0 || IsHelp(args[0]))
+        if (args.Count == 0 || args[0] == "help" || args.Any(arg => arg is "-h" or "--help"))
         {
             return new HelpCommand();
         }

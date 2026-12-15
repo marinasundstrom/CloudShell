@@ -13,7 +13,8 @@ public sealed class LocalRabbitMQDockerRuntimeLogProvider(
     IResourceManagerStore resourceManager,
     IConfiguration configuration,
     IHostEnvironment hostEnvironment,
-    IOptions<LocalRabbitMQDockerRuntimeOptions> options) : ILogProvider
+    IOptions<LocalRabbitMQDockerRuntimeOptions> options,
+    ResourceEnvironmentScope? environmentScope = null) : ILogProvider
 {
     public string Id => "resource-model.rabbitmq.local-docker.logs";
 
@@ -83,6 +84,10 @@ public sealed class LocalRabbitMQDockerRuntimeLogProvider(
             return [];
         }
 
+        if (!Options.Brokers.ContainsKey(resource.Id))
+            definition.ContainerName = await LocalRabbitMQDockerRuntimeDefinitions.ResolveContainerNameAsync(
+                resource.Id, resource.Name, definition.ContainerName, docker, configuration, hostEnvironment, environmentScope, cancellationToken);
+
         var arguments = new List<string>
         {
             "logs",
@@ -98,7 +103,7 @@ public sealed class LocalRabbitMQDockerRuntimeLogProvider(
 
         arguments.Add(definition.ContainerName);
 
-        var result = await docker.RunAsync(
+        var result = await docker.ForResource(resource.Id).RunAsync(
             arguments,
             cancellationToken,
             throwOnError: false);
@@ -153,7 +158,7 @@ public sealed class LocalRabbitMQDockerRuntimeLogProvider(
             Options,
             configuration,
             hostEnvironment,
-            out definition);
+            out definition, environmentScope);
     }
 
     private static string CreateLogSourceId(ResourceManagerResource resource) =>

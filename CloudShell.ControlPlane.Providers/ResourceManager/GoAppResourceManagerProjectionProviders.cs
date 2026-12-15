@@ -27,6 +27,9 @@ public sealed class GoAppResourceManagerStateProvider(
         {
             GoAppRuntimeStatus.Running => ResourceManagerState.Running,
             GoAppRuntimeStatus.Stopped => ResourceManagerState.Stopped,
+            GoAppRuntimeStatus.Starting => ResourceManagerState.Starting,
+            GoAppRuntimeStatus.Stopping => ResourceManagerState.Stopping,
+            GoAppRuntimeStatus.Failed => ResourceManagerState.Degraded,
             _ => null
         };
     }

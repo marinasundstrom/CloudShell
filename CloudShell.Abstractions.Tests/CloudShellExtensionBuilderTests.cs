@@ -84,6 +84,48 @@ public sealed class CloudShellExtensionBuilderTests
         Assert.Equal(2, resourceType.ResourceTabs.Count);
     }
 
+    [Fact]
+    public void AddResourceTab_RejectsReservedDashboardAndPreservesOperationalClassification()
+    {
+        Assert.Throws<InvalidOperationException>(() => ConfigureExtension(builder => builder
+            .AddResourceType<TestComponent>("sample.resource", "Sample", "Sample resource.", "sample", 10)
+            .AddResourceTab<TestComponent>("sample.resource", new ResourceViewId(ResourceTabGroupIds.General, "dashboard"), "Dashboard", 10)));
+        var extension = ConfigureExtension(builder => builder
+            .AddResourceType<TestComponent>("sample.resource", "Sample", "Sample resource.", "sample", 10)
+            .AddResourceTab<TestComponent>("sample.resource", new ResourceViewId(ResourceTabGroupIds.General, "diagnostics"), "Diagnostics", 10, isOperational: true));
+        Assert.True(Assert.Single(Assert.Single(extension.ResourceTypes).ResourceTabs).IsOperational);
+    }
+
+    [Fact]
+    public void ExplicitResourceSurfacesKeepApplyInConfiguration()
+    {
+        var extension = ConfigureExtension(builder => builder
+            .AddResourceType<TestComponent>("sample.resource", "Sample", "Sample", "sample", 10)
+            .AddResourceConfigurationView<TestComponent>("sample.resource",
+                new ResourceViewId(ResourceTabGroupIds.General, "settings"), "Settings", 10, showsApplyButton: true, groupTitle: "Provider settings")
+            .AddResourceOperationsPane<TestComponent>("sample.resource",
+                new ResourceViewId(ResourceTabGroupIds.General, "diagnostics"), "Diagnostics", 20, icon: "metrics"));
+        var tabs = Assert.Single(extension.ResourceTypes).ResourceTabs;
+        Assert.False(tabs[0].IsOperational);
+        Assert.True(tabs[0].ShowsApplyButton);
+        Assert.Equal("Provider settings", tabs[0].GroupTitle);
+        Assert.True(tabs[1].IsOperational);
+        Assert.False(tabs[1].ShowsApplyButton);
+        Assert.True(tabs[1].OwnsLayout);
+        Assert.False(tabs[0].OwnsLayout);
+        Assert.Equal("metrics", tabs[1].Icon);
+    }
+
+    [Fact]
+    public void OperationsPaneCanRequestShellFraming()
+    {
+        var extension = ConfigureExtension(builder => builder
+            .AddResourceType<TestComponent>("sample.resource", "Sample", "Sample", "sample", 10)
+            .AddResourceOperationsPane<TestComponent>("sample.resource",
+                new ResourceViewId(ResourceTabGroupIds.General, "diagnostics"), "Diagnostics", 20, ownsLayout: false));
+        Assert.False(Assert.Single(Assert.Single(extension.ResourceTypes).ResourceTabs).OwnsLayout);
+    }
+
     private static CloudShellExtensionRegistration ConfigureExtension(
         Action<ICloudShellExtensionBuilder> configure)
     {

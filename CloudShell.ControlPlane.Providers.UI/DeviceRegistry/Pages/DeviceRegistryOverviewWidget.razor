@@ -1,0 +1,98 @@
+@using CloudShell.Hosting.Components.Layout
+@using CloudShell.Hosting.ResourceManager
+@implements IDisposable
+
+@inject IServiceProvider Services
+
+<ProviderStyles />
+
+@if (Context.Resource is { } registry)
+{
+    var href = OperationsNavigation.Pane(registry.Id, "enrolled-devices");
+    @if (Manager is null)
+    {
+        <p role="status">Device inventory unavailable on this host.</p>
+    }
+    else
+    {
+        @if (Failed)
+        {
+            <p role="alert">Could not load devices. @(Counts is null ? null : "Showing the last successful counts.")</p>
+            <FluentButton OnClick="LoadAsync">Retry</FluentButton>
+        }
+        @if (Counts is null && !Failed)
+        {
+            <PanelLoadingIndicator Label="Loading devices…" />
+        }
+        @if (Counts is { } counts)
+        {
+            <SummaryMetricGrid Inline="true" Compact="true" AriaLabel="Device presence">
+                <SummaryMetricCard Compact="true" Title="Enrolled" Value="@counts.Values.Sum()" />
+                @foreach (var label in PresenceLabels)
+                {
+                    if (counts.TryGetValue(label, out var count))
+                    {
+                        <SummaryMetricLink Title="@label" Value="@count" Href="@($"{href}?presence={label.ToLowerInvariant()}")"
+                                           AriaLabel="@($"Devices · {label} · {count}")" />
+                    }
+                    else if (label == "Online")
+                    {
+                        <SummaryMetricCard Compact="true" Title="Online" Value="0" />
+                    }
+                }
+            </SummaryMetricGrid>
+        }
+        <div class="device-links">
+            <FluentAnchor Href="@href" IconEnd="@(new Icons.Regular.Size20.ArrowRight())">View all devices</FluentAnchor>
+        </div>
+    }
+}
+
+@code {
+    [CascadingParameter] public OperationsWorkspaceContext Context { get; set; } = default!;
+    private static readonly string[] PresenceLabels = ["Online", "Stale", "Unknown", "Disabled", "Revoked"];
+    private IDeviceRegistryRuntimeDeviceManager? Manager;
+    private Dictionary<string, int>? Counts;
+    private bool Failed;
+    private CancellationTokenSource? Request;
+    private (string? Id, DateTimeOffset? Updated) Scope;
+
+    protected override Task OnParametersSetAsync()
+    {
+        var next = (Context.Resource?.Id, Context.UpdatedAt);
+        if (Scope == next) return Task.CompletedTask;
+        if (Scope.Id != next.Id)
+        {
+            Request?.Cancel();
+            Request = null;
+            Counts = null;
+            Failed = false;
+        }
+        Scope = next;
+        Manager = Services.GetService(typeof(IDeviceRegistryRuntimeDeviceManager)) as IDeviceRegistryRuntimeDeviceManager;
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (Request is not null || Manager is null || Context.Resource is not { } registry) return;
+        using var request = Request = new CancellationTokenSource();
+        Failed = false;
+        try
+        {
+            var devices = await Manager.ListDevicesAsync(registry, request.Token);
+            if (!request.IsCancellationRequested)
+                Counts = devices.CountBy(DevicePresence.Label).ToDictionary();
+        }
+        catch (Exception)
+        {
+            if (!request.IsCancellationRequested) Failed = true;
+        }
+        finally
+        {
+            if (ReferenceEquals(Request, request)) Request = null;
+        }
+    }
+
+    public void Dispose() => Request?.Cancel();
+}

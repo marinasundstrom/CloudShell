@@ -124,6 +124,9 @@ public interface IResourceManager
         SetResourceDependenciesCommand command,
         CancellationToken cancellationToken = default);
 
+    Task SetResourceTagsAsync(SetResourceTagsCommand command, CancellationToken cancellationToken = default) =>
+        Task.FromException(new NotSupportedException("This manager does not support resource tags."));
+
     Task SetResourceIdentityAsync(
         SetResourceIdentityCommand command,
         CancellationToken cancellationToken = default);
@@ -370,7 +373,10 @@ public sealed record ResourceQuery(
     string? ParentResourceId = null,
     string? ResourceType = null,
     bool? IsRegistered = null,
-    ResourceClass? ResourceClass = null);
+    ResourceClass? ResourceClass = null,
+    ResourceState? State = null,
+    string? Provider = null,
+    string? Filter = null);
 
 public sealed record ResourceDeploymentQuery(
     string? SourceResourceId = null,
@@ -513,7 +519,8 @@ public enum ResourceChangeKind
     ResourceActionFailed,
     ResourceImageUpdated,
     ResourceReplicasUpdated,
-    ResourceIdentityChanged
+    ResourceIdentityChanged,
+    ResourceTagsChanged
 }
 
 public sealed record LogQuery(
@@ -540,7 +547,8 @@ public sealed record CreateResourceCommand(
     string? ResourceGroupId = null,
     ResourceClass? ResourceClass = null,
     IReadOnlyDictionary<string, string>? Attributes = null,
-    bool StartAfterCreate = false)
+    bool StartAfterCreate = false,
+    IReadOnlyDictionary<string, string>? Tags = null)
 {
     private static readonly IReadOnlyDictionary<string, string> EmptyAttributes =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -562,6 +570,8 @@ public sealed record AssignResourceGroupCommand(
 public sealed record SetResourceDependenciesCommand(
     string ResourceId,
     IReadOnlyList<string> DependsOn);
+
+public sealed record SetResourceTagsCommand(string ResourceId, IReadOnlyDictionary<string, string> Tags);
 
 public sealed record SetResourceIdentityCommand(
     string ResourceId,

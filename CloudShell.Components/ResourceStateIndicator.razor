@@ -10,17 +10,17 @@
         }
     </span>
 }
-else if (IsPill)
+else if (State is not null && IsPill)
 {
     <span class="state-pill @ResourceStateDisplay.GetStateClass(State)" title="@EffectiveTitle" aria-label="@EffectiveTitle">
         @DisplayText
     </span>
 }
-else if (IsInline)
+else if (State is not null && IsInline)
 {
     <span title="@EffectiveTitle" aria-label="@EffectiveTitle">@DisplayText</span>
 }
-else
+else if (State is not null)
 {
     <span class="state-dot @ResourceStateDisplay.GetStateClass(State)" title="@EffectiveTitle" aria-label="@EffectiveTitle"></span>
 }

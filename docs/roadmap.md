@@ -40,6 +40,53 @@ Useful references:
 - [Control Plane execution model future direction](future/control-plane-execution-model.md)
 - [Future directions](future/)
 
+Add Resource now uses a searchable resource-class gallery and provider-composed
+Fluent wizards. The seven platform forms, five packaged application types,
+Configuration Store, Secrets Vault, Event Broker, Device Registry, container apps,
+Docker containers, SQL Server, SQL databases, RabbitMQ, Docker hosts, and container hosts
+share typed browser-tab draft restoration. Runtime-backed flows require explicit
+host/server selection and SQL edition selection. Executable applications, Identity
+Provisioning, Host Configuration Source, Virtual Network, Local/macOS Host
+Networking, and Local Volume also have provider-owned declaration wizards with
+shared draft restoration and YAML/JSON previews. Runtime adapters remain required
+for executable startup, identity setup, host inspection, networking reconciliation,
+and volume allocation; registration does not install those adapters or establish
+runtime readiness. Local-volume directory provisioning and named host-configuration
+inspection now have opt-in adapters, enabled by the standard development host;
+see [provider runtime adapters](resource-model-providers.md#host-infrastructure-runtime-adapters).
+Writable local-process executable mounts now have an opt-in filesystem-link adapter,
+with retained data and strict target checks. Shared identity setup is live-tested
+against Keycloak.
+Graph identity setup now bridges to host-registered identity setup handlers and
+requires a matching provider-to-resource attachment. Local container-app bind
+mounts and SQL Server/RabbitMQ local-volume attachments are implemented. Remote
+storage placement, enforcing/read-only process mount adapters, quotas, cleanup, and production
+host containment and attachment recovery remain separate runtime work. The generic executable
+runtime now supports Stop/Restart, observed exits, host-shutdown cleanup and bounded
+opt-in crash recovery. Language and process-backed platform service adapters now
+share equivalent lifecycle supervision. The local-container replica/proxy bridge
+now supervises the whole service unit with bounded recovery and shutdown cleanup;
+see [process supervision](resources/process-supervision.md). Opt-in same-machine
+ownership journals now fence competing controllers and adopt verified surviving
+processes/replicas without launching duplicates. Automatic boot inventory replay,
+operator repair tooling, attachment recovery, native Windows adoption verification,
+stronger OS containment and generic executable log collection remain unfinished. Inline
+creation of supporting resources (for example networks and mounts) during another
+resource's wizard is deferred to a later authoring pass. A blade-style side panel
+is a candidate for preserving the parent draft while creating a dependency;
+immediate versus deferred creation and failure/retry behavior remain open.
+Reload-persistent and cross-device drafts are intentionally outside this UI slice. See [extension authoring](extensions.md#resource-registration-gallery-and-wizards).
+
+The shared UI design language now covers common panels, summary cards,
+Settings tiles/navigation, metrics, usage, trace details, and empty states,
+with theme-aware text and semantic colors. Provider sections, resource pickers,
+configuration/deployment tiles, and RabbitMQ charts now share these surfaces.
+Light panels use shadows and faint borders; dark panels retain surface contrast.
+Continue adoption in specialized
+provider layouts and embedded pages without rebuilding their workflows;
+see [System design guidelines](system-design-guidelines.md) and the
+[theme/layout review](design-review-2026-11-26.md) for coverage and remaining runtime checks.
+
 ## Current Direction
 
 CloudShell should now move in one clear line:
@@ -78,6 +125,20 @@ Use this decision filter for new work:
   user-authored, Control Plane operational data, provider-owned runtime state,
   or a future direction.
 
+Resource metadata now separates user tags from system labels across authoring,
+API and UI surfaces. Remaining container organization work is safe legacy
+container discovery and readable-name migration (implicit container apps now adopt
+owned legacy names and generate environment/resource-readable names; Configuration
+Store, Secrets Vault, and Device Registry now use the shared default convention
+with ownership-aware discovery; RabbitMQ defaults and log access now use the same
+convention with verified legacy adoption; Traefik now verifies ownership before
+using shared ingress names; SQL mappings can now opt into verified generated
+names while explicit mappings remain unchanged). Native grouping
+must preserve runtime semantics. Startup intent replay is available for explicitly safe process
+runtimes; distributed recovery and container adoption remain separate work.
+See [Resource metadata](resource-metadata.md) and
+[Process supervision](resources/process-supervision.md).
+
 ## Current Focus Stack
 
 Use this focus stack when choosing the next implementation slice. The roadmap
@@ -96,6 +157,64 @@ app-development loop before broader platform expansion.
 | 8 | Cross-platform support guardrail | The baseline CI and platform abstraction are now in place; they must keep future MVP work portable. | Maintain the cross-platform CI matrix, support-tier docs, command planning, host capability checks, and diagnostics as guardrails around CLI, launcher, app-runtime, container-host, and host-networking changes. |
 | 9 | Agent/reconciliation preparation | Agents are the future execution boundary, but the MVP should not become a distributed-systems project. | Keep Configuration Store, Secrets Vault, and Device Registry modeled as stable resources while process/container realization remains provider-owned; shape later host-local execution as typed desired/observed work and defer remote agents, placement, regions, and clustering. |
 | 10 | CoreShell, UI composition, and shell structure | Useful only when it reduces current Resource Manager, Settings, notification, or shell drift. | Use the CoreShell Fluent UI sample as the reference shell and extract only proven common shell building blocks; pause persistence, marketplace, and user-personalized shell-platform work. |
+
+### Development tunnels
+
+The [development tunnels proposal](proposals/networking/development-tunnels.md)
+adds a scoped local-development networking increment: a common endpoint-exposure
+provider contract with Microsoft Dev Tunnels as the first implementation. Launcher
+host builders must author the same network/provider/mapping definitions across
+languages. Consumers must be able to explicitly select tunnel-backed endpoints
+for service discovery while retaining ordinary local discovery defaults.
+
+The shared selector, five language application resolvers, cross-language exposure/discovery
+helpers, temporary Dev Tunnels runtime, observed resource projection, and website
+sample are implemented. See [Development tunnels](resources/development-tunnels.md).
+Launcher helpers and UI creation now support explicit temporary/reserved URL and
+restricted/public access choices. Reserved mode attaches to an existing reservation
+without modifying or deleting it. Local combined hosts register their authenticated
+WebUI as an opt-in target; host settings and the C# foreground launcher can activate
+its tunnel at startup. See the feature specification for configuration and limits.
+Dashboard start/stop and multiple temporary mappings are implemented.
+Remaining slices strengthen relay health beyond CLI process liveness, add mapping
+editing and multi-port reserved hosting, implement owned reservations, and verify remote sign-in and
+Blazor connectivity against a live provider. Startup environment consumers require
+restart after URL changes. Production ingress and additional providers remain deferred.
+
+Tunnel creation now models one network backed by an explicitly selected provider.
+Shared reconciliation and endpoint projection use networking capabilities.
+Follow-up: standalone tunnel convenience helpers across non-C# SDKs and additional
+provider-owned creation options when another tunnel provider is implemented.
+
+### Resource operations workspace
+
+The [operations workspace](operations-workspace.md) is the new default Resources
+experience: full inventory first, then a compact list beside the selected
+resource dashboard and operational panes. Standalone Observability and other
+ordinary navigation areas retain their own pages. Configuration workflows stay
+intact. System and resource dashboards support type defaults, per-resource
+organization layouts, and personal overrides; RabbitMQ contributes overview
+charts and separate detailed operational panes. The inventory now distinguishes
+parent/child resource hierarchy from optional Resource Group sections; an opt-in
+mixed-kind ResourceHost fixture supports visual review.
+
+This focused user-requested Resource Manager change supersedes the earlier
+restriction on new operational workspace/personalization work for this feature.
+It does not activate a marketplace or general-purpose shell editor. Continue
+provider coverage, large-inventory/graph tuning, and shared preference storage
+through the [follow-up proposal](proposals/core/operations-workspace.md).
+
+### Observed service traffic map
+
+Continue the Telemetry service map as a view of detected services and directional
+traffic from OpenTelemetry, including services outside resource inventory.
+Standalone service discovery and connection identity/count corrections are in
+place. The map now has a five-minute window, automatic refresh/pause, observed
+calls/s, and error/latency details with an explicit span-cap warning. Next:
+external-service visibility through the Control Plane, remote-peer/messaging
+inference, and scalable server-side window aggregation. Populated layout, rate,
+and pause checks have passed. Keep declared resource topology distinct from observed traffic. See
+[observability](observability.md#observed-service-discovery).
 
 ## Authoritative Milestones
 
@@ -227,6 +346,21 @@ trackers, [ADR](../ADR.md) remains the durable decision log, and
 The projected focus order is a planning tool, not a constraint: re-evaluate it
 during implementation whenever a different slice better serves the immediate
 MVP goal described in [CloudShell goal](goal.md).
+
+Current requested architecture slice: [tenant environments](proposals/core/tenant-environments.md).
+The first [environment customization](environment-customization.md) slice provides
+checked-in C# launcher/host configuration, theme tokens, logo and stylesheet
+assets, and non-secret extension settings. Follow up with tenant defaults and
+environment overrides, destination-bound presentation, accessible indicators,
+light/dark logo variants, persisted administration, and additional launcher
+helpers. See [branding design](proposals/core/tenant-environments.md#tenant-branding-and-environment-indicators).
+Use one Control Plane per environment, with one or more environments belonging
+to the installation's tenant. Local development retains one environment without
+a switcher. A validated opt-in connection catalog and destination-bound client
+bundles are available; implement membership/access policy, route/provider-view
+binding, and remaining editor adoption before exposing the switcher. The shared
+unsaved-navigation guard now protects initial configuration and operational panels. Multiple
+environments inside one Control Plane are outside this work.
 
 ### Roadmap Item Classification
 
@@ -615,8 +749,8 @@ Active MVP tie-off queue:
    labels in routine UI, preserve resource IDs in canonical details, keep
    app-scoped health/logs/traces/monitoring/activity/relationships coherent,
    and update provider READMEs, sample READMEs, proposal status, and feature
-   docs where behavior is intentionally incomplete. Do not broaden shell
-   composition or add new global workspaces.
+   docs where behavior is intentionally incomplete. Use the implemented Resources
+   workspace for operational panes; avoid unrelated shell-platform expansion.
 
 Verify each tie-off slice with targeted tests, relevant sample smoke coverage
 when practical, and `git diff --check`. Docker-dependent smoke tests remain
@@ -1574,3 +1708,11 @@ The current task queue and milestone scope stay in this roadmap. Completed
 durable decisions stay in [ADR](../ADR.md). Landed changes and verification
 expectations stay in [Changelog](../CHANGELOG.md).
 Proposal statuses stay in [docs/proposals](proposals/).
+
+### Application development-loop guides
+
+Documented contextual tunnel setup and source rebuild actions in
+[Application development loop](resources/application-development-loop.md). Follow up
+with a worked guide covering edit/build/restart, build-failure recovery, direct
+tunnel setup, access choices, and host shutdown, with UI screenshots and live
+provider verification.

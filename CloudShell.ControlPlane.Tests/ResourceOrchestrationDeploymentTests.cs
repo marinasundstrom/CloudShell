@@ -14,6 +14,40 @@ namespace CloudShell.ControlPlane.Tests;
 
 public sealed class ResourceOrchestrationDeploymentTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExecuteAction_RequiresPermissionOnMountedVolumeBeforeStarting(bool readOnly)
+    {
+        var resource = CreateResource() with
+        {
+            Attributes = new Dictionary<string, string>
+            {
+                ["storage.volumeConsumer"] = System.Text.Json.JsonSerializer.Serialize(new
+                { mounts = new[] { new { volume = "storage.volume:data", targetPath = "/data", readOnly } } })
+            }
+        };
+        var provider = new RecordingServiceProcedureProvider(resource);
+        var orchestration = CreateOrchestration(resource, provider);
+        var authorization = new DenyVolumeAuthorization();
+        await Assert.ThrowsAsync<ControlPlaneAccessDeniedException>(() => orchestration.ExecuteActionAsync(
+            resource, ResourceAction.Start, false, authorization));
+        Assert.Contains(readOnly
+            ? CloudShell.Abstractions.Authorization.StorageVolumeResourceOperationPermissions.MountRead
+            : CloudShell.Abstractions.Authorization.StorageVolumeResourceOperationPermissions.MountWrite,
+            authorization.RequestedPermissions);
+    }
+
+    private sealed class DenyVolumeAuthorization : CloudShell.Abstractions.Authorization.ICloudShellAuthorizationService
+    {
+        public List<string> RequestedPermissions { get; } = [];
+        public bool IsAuthenticated => true;
+        public bool HasPermission(string permission) => false;
+        public bool CanAccessResourceGroup(string? group, string permission) => false;
+        public bool CanAccessResource(string id, string? group, string permission)
+        { RequestedPermissions.Add(permission); return false; }
+    }
+
     [Fact]
     public async Task ApplyDeploymentAsync_AppliesDeploymentServiceSpec()
     {
@@ -1202,6 +1236,31 @@ public sealed class ResourceOrchestrationDeploymentTests
     }
 
     [Fact]
+    public async Task StopSuppressesReplicaRepairAcrossCommandAndPollingScopes()
+    {
+        var resource = CreateResource();
+        var provider = new RecordingServiceProcedureProvider(resource);
+        var coordination = new ResourceReplicaRepairCoordination();
+        var (command, store) = CreateReplicaGroupReconciliation(resource, provider, coordination: coordination);
+        var (poller, _) = CreateReplicaGroupReconciliation(resource, provider,
+            reconciliationStore: store, coordination: coordination);
+
+        poller.ObserveUnhealthyReplicaSlot(resource, 1);
+        using (await command.SuppressReplicaSlotRepairAsync(resource.Id))
+        {
+            poller.ObserveUnhealthyReplicaSlot(resource, 2);
+            Assert.Null(store.GetRuntimeState(resource.Id, 2));
+            await poller.ProcessPendingAsync();
+            Assert.Equal(0, store.GetRuntimeState(resource.Id, 1)!.AttemptCount);
+            command.ClearReplicaSlotStates(resource.Id);
+        }
+
+        Assert.Empty(store.ListRuntimeStates(resource.Id));
+        poller.ObserveUnhealthyReplicaSlot(resource, 2);
+        Assert.NotNull(store.GetRuntimeState(resource.Id, 2));
+    }
+
+    [Fact]
     public async Task ReplicaGroupReconciliationService_TracksSuccessfulSlotRepairState()
     {
         var resource = CreateResource();
@@ -1512,7 +1571,8 @@ public sealed class ResourceOrchestrationDeploymentTests
             RecordingServiceProcedureProvider provider,
             IResourceEventSink? resourceEvents = null,
             IResourceOrchestratorDeploymentStore? deploymentStore = null,
-            InMemoryResourceReplicaGroupReconciliationStore? reconciliationStore = null)
+            InMemoryResourceReplicaGroupReconciliationStore? reconciliationStore = null,
+            ResourceReplicaRepairCoordination? coordination = null)
     {
         var resourceManager = new TestResourceManagerStore([resource], provider);
         var registrations = new TestResourceRegistrationStore(
@@ -1535,7 +1595,8 @@ public sealed class ResourceOrchestrationDeploymentTests
                 resourceManager,
                 store,
                 deploymentStore,
-                resourceEvents),
+                resourceEvents,
+                coordination: coordination),
             store);
     }
 

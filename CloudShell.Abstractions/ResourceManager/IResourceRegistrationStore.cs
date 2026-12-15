@@ -28,6 +28,10 @@ public interface IResourceRegistrationStore
         IReadOnlyList<string> dependsOn,
         CancellationToken cancellationToken = default);
 
+    Task SetTagsAsync(string resourceId, IReadOnlyDictionary<string, string> tags,
+        CancellationToken cancellationToken = default) =>
+        Task.FromException(new NotSupportedException("This store does not support resource tags."));
+
     Task SetIdentityAsync(
         string resourceId,
         ResourceIdentityBinding? identity,

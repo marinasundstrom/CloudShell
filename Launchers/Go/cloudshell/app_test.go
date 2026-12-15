@@ -492,3 +492,54 @@ func formatJSON(t *testing.T, value any) string {
 
 	return string(data)
 }
+
+func TestDevelopmentTunnelParity(t *testing.T) {
+	app := NewApp("tunnel-parity")
+	provider := app.AddDevTunnels("sharing")
+	network := app.AddVirtualNetwork("remote-access")
+	website := app.AddGoApp("website", ".").WithResourceID("app:website")
+	exposure := network.ExposeEndpoint("website-public", website, "http", provider)
+	consumer := app.AddGoApp("consumer", ".").WithEndpointReference(exposure, "remote-website")
+	raw, err := json.Marshal(map[string]any{"allowAnonymous": provider.allowAnonymous,
+		"network": network.build()["network"], "networkDependencies": network.build()["dependsOn"],
+		"discovery": consumer.build()["discovery"], "consumerDependencies": []any{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var actual any
+	if err := json.Unmarshal(raw, &actual); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile("../../testdata/development-tunnel-parity.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var expected any
+	if err := json.Unmarshal(data, &expected); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(expected, normalizeValue(actual)) {
+		t.Fatalf("unexpected tunnel contract: %s", raw)
+	}
+	if len(consumer.dependsOn) != 0 {
+		t.Fatal("discovery introduced a startup dependency")
+	}
+	provider.WithAnonymousAccess(true)
+	if !provider.allowAnonymous {
+		t.Fatal("anonymous access not enabled")
+	}
+	network.ExposeEndpoint("website-public", website, "http", provider)
+	if len(network.mappings) != 1 {
+		t.Fatal("duplicate exposure")
+	}
+	for _, alias := range []string{"REMOTE-WEBSITE", "bad__alias"} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("accepted invalid or duplicate alias %q", alias)
+				}
+			}()
+			consumer.WithEndpointReference(exposure, alias)
+		}()
+	}
+}

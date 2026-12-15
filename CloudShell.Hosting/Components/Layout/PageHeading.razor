@@ -60,7 +60,8 @@
     [Parameter(CaptureUnmatchedValues = true)]
     public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
 
-    private string CssClass => string.IsNullOrWhiteSpace(Class)
-        ? "page-heading compact"
-        : $"page-heading compact {Class}";
+    /// <summary>Keep the title and commands together and omit supporting copy on narrow screens.</summary>
+    [Parameter] public bool CompactOnMobile { get; set; }
+
+    private string CssClass => $"page-heading compact{(CompactOnMobile ? " mobile-compact" : "")} {Class}".TrimEnd();
 }

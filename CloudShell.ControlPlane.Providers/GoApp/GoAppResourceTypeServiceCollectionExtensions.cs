@@ -25,6 +25,7 @@ public static class GoAppResourceTypeServiceCollectionExtensions
 
         services.AddNetworkingEndpointGraphShapes();
         services.AddProviderExecutionDispatcher();
+        services.AddApplicationDevelopmentOperations();
 
         if (!services.Any(descriptor =>
                 descriptor.ServiceType == typeof(ResourceClassDefinition) &&
@@ -91,6 +92,8 @@ public static class GoAppResourceTypeServiceCollectionExtensions
                 IGoAppRuntimeEnvironmentProvider,
                 GoAppServiceDiscoveryEnvironmentResolver>());
         services.TryAddSingleton<GoAppProcessRuntimeController>();
+        services.AddOptions<ProcessRuntimeSupervisionOptions>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<Microsoft.Extensions.Hosting.IHostedService, ProcessRuntimeHostLifetime<GoAppProcessRuntimeController>>());
         services.TryAddSingleton<IGoAppRuntimeController>(
             serviceProvider => serviceProvider.GetRequiredService<GoAppProcessRuntimeController>());
         services.TryAddSingleton<IGoAppRuntimeOutputReader>(

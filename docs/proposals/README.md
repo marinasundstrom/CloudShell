@@ -29,6 +29,14 @@ design work or deferred options.
 
 ## Proposal Status
 
+Active architecture increment: [Tenant environments](core/tenant-environments.md)
+is partially implemented. Each environment has its own Control Plane; the
+validated catalog and destination-bound client bundles are available. Remaining
+work is membership/access policy, route/provider-view binding, and guarded UI switching
+for shared installations. Host-scoped [environment customization](../environment-customization.md)
+is available through C# builders and configuration; tenant theme inheritance and
+branding administration remain planned.
+
 This table is the authoritative active proposal catalog. Keep it current
 whenever proposal status, MVP relevance, fit, or remaining work changes.
 Execution order is owned by the active queue in [Roadmap](../roadmap.md);
@@ -81,6 +89,8 @@ keep only the delta that affects remaining work.
 | 24 | [Managed SQL Server resource](resources/managed-sql-server.md) | Partially implemented | Medium-high; valuable after MVP storage, identity, and database access stabilize. | Keep current SQL Server local-development bridge stable. Defer full managed database surface until provider-backed grants, storage, and backup/restore value are clear. |
 | 25 | [Intent-first resource authoring](core/intent-first-resource-authoring.md) | Proposed | Medium-high; broadens authoring without making CloudShell code-centric. | Defer until ResourceDefinition apply, provider diagnostics, and Resource Manager review/apply surfaces are stable; then start with draft-template review rather than autonomous apply. |
 | 26 | [Device registration and management](iot/device-registration-and-management.md) | Proposed | Medium-high; extends the existing Device Registry through one provider-neutral inventory and onboarding model. | Start with operator-initiated registration, stable external identifier bindings, and later enrollment reconciliation into the same device record. Keep update, deployment, and flashing execution deferred. |
+| 27 | [Operations workspace and customizable dashboards](core/operations-workspace.md) | Core implemented; follow-up | High; gives developers and operators a compact overview with persistent resource navigation. | Use the operations workspace spec for current behavior; validate provider coverage, large graphs, and multi-instance shared preferences. |
+| 28 | [Development tunnels](networking/development-tunnels.md) | Partially implemented | High; supports remote local-development access and explicit resource discovery. | Strengthen relay health and complete dedicated UI and non-C# launcher parity; use the feature specification for implemented behavior. |
 
 ## Deferred Strategy Notes
 

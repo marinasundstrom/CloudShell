@@ -1,5 +1,7 @@
 @implements IDisposable
 @using System.Globalization
+@using Microsoft.Extensions.Logging
+@inject ILogger<MetricExplorer> Logger
 @inject IMetricManager MetricManager
 @inject IResourceMonitoringManager MonitoringManager
 @inject IResourceManager ResourceManager
@@ -32,7 +34,8 @@
             <FluentButton Appearance="Appearance.Neutral" Class="mobile-icon-only"
                           IconStart="@(new Icons.Regular.Size20.ArrowSync())"
                           Title="@L["Refresh"]" aria-label="@L["Refresh"]"
-                          OnClick="RefreshPointsAsync">
+                          Disabled="@(IsRefreshingPoints || (!HasLoadedPoints && LoadError is null))"
+                          OnClick="RefreshSourcesAsync">
                 <span class="mobile-button-label">@L["Refresh"]</span>
             </FluentButton>
         </Actions>
@@ -50,16 +53,35 @@ else if (ShowHeading)
             <FluentButton Appearance="Appearance.Neutral" Class="mobile-icon-only"
                           IconStart="@(new Icons.Regular.Size20.ArrowSync())"
                           Title="@L["Refresh"]" aria-label="@L["Refresh"]"
-                          OnClick="RefreshPointsAsync">
+                          Disabled="@(IsRefreshingPoints || (!HasLoadedPoints && LoadError is null))"
+                          OnClick="RefreshSourcesAsync">
                 <span class="mobile-button-label">@L["Refresh"]</span>
             </FluentButton>
         </Actions>
     </PageHeading>
 }
 
-<section class="trace-workspace">
-    <div class="log-viewer @(UsePanel ? "panel" : null)">
-        @if (selectionIssue is not null)
+<section class="trace-workspace metric-workspace @(selectedMetricView == MetricGraphsView ? "metric-workspace-graphs" : null)">
+    <div class="log-viewer metric-viewer @(UsePanel ? "panel" : null)">
+        @if (LoadError is not null)
+        {
+            <ResourceCallout Severity="ResourceSignalSeverity.Warning" Title="@L["Metrics unavailable"].Value">
+                <p>@L[LoadError]</p>
+                @if (HasLoadedPoints)
+                {
+                    <p>@L["Showing the last successful results. They may be out of date."]</p>
+                }
+                <FluentButton Appearance="Appearance.Neutral" OnClick="RefreshSourcesAsync" Disabled="IsRefreshingPoints">@L["Retry"]</FluentButton>
+            </ResourceCallout>
+        }
+        @if (!HasLoadedPoints)
+        {
+            @if (LoadError is null || IsRefreshingPoints)
+            {
+                <PanelLoadingIndicator Label="@L["Loading metrics…"].Value" />
+            }
+        }
+        else if (selectionIssue is not null)
         {
             <EmptyState Title="@selectionIssue.Title" Message="@selectionIssue.Message">
                 <FluentAnchor Appearance="Appearance.Neutral" Href="@selectionIssue.RecoveryHref">
@@ -70,7 +92,7 @@ else if (ShowHeading)
         else if (selected is null)
         {
             <EmptyState Title="@L["No resource selected"].Value"
-                        Message="@L["No visible resources currently declare metric support."].Value" />
+                        Message="@L["No visible resources declare metrics or have recent metric points."].Value" />
         }
         else
         {
@@ -87,7 +109,7 @@ else if (ShowHeading)
                             <ResourceSourceSelect Id="metric-source-filter"
                                                   Label="@L["Metric source"]"
                                                   Resources="resources"
-                                                  SelectedResourceId="selected.Id"
+                                                  SelectedResourceId="@selected.Id"
                                                   SelectedResourceIdChanged="SelectResource"
                                                   ResourceLabel="GetResourceLabel" />
                         }
@@ -118,7 +140,7 @@ else if (ShowHeading)
 
             @if (ShowResourceDetails)
             {
-                <dl class="detail-list">
+                <ResourceDetailsDisclosure Title="@L["Source details"].Value">
                     <dt>@L["Resource ID"]</dt>
                     <dd>@selected.Id</dd>
                     <dt>@L["Service name"]</dt>
@@ -130,7 +152,7 @@ else if (ShowHeading)
                         <dt>@L["Scope"]</dt>
                         <dd>@selectedScope.Name</dd>
                     }
-                </dl>
+                </ResourceDetailsDisclosure>
             }
 
             @if (points.Count == 0 && metricPanels.Count == 0 && monitoringSummaries.Count == 0)
@@ -154,7 +176,7 @@ else if (ShowHeading)
                                 <SummaryMetricCard Title="@summary.DisplayName"
                                                    Value="@FormatMetricValue(summary.Value, summary.Unit)"
                                                    Summary="@L["{0} / {1} source(s) / latest {2}", summary.Name, summary.SourceCount, FormatTimestamp(summary.LatestTimestamp)].Value"
-                                                   Compact="true" />
+                                                   IconName="metrics" />
                             }
                         </SummaryMetricGrid>
                     </section>
@@ -167,8 +189,8 @@ else if (ShowHeading)
                         {
                             <SummaryMetricCard Title="@summary.Name"
                                                Value="@FormatMetricValue(summary.LatestValue, summary.Unit)"
-                                               Summary="@L["{0} point(s) / latest {1}", summary.PointCount, summary.LatestTimestamp.ToLocalTime().ToString("HH:mm:ss")].Value"
-                                               Compact="true" />
+                                               Summary="@L[summary.PointCount == 1 ? "{0} point / latest {1}" : "{0} points / latest {1}", summary.PointCount, summary.LatestTimestamp.ToLocalTime().ToString("HH:mm:ss")].Value"
+                                               IconName="metrics" />
                         }
                     </SummaryMetricGrid>
                 }
@@ -205,7 +227,10 @@ else if (ShowHeading)
                                             <p>@panel.Description</p>
                                         }
                                     </div>
-                                    <span>@panel.MetricName</span>
+                                    @if (panel.Title != panel.MetricName)
+                                    {
+                                        <span>@panel.MetricName</span>
+                                    }
                                 </header>
 
                                 @if (!panel.HasData)
@@ -218,8 +243,14 @@ else if (ShowHeading)
                                 else if (panel.Kind == MetricPanelKind.Indicator)
                                 {
                                     <div class="metric-indicator">
-                                        <strong>@FormatMetricValue(panel.DisplayValue, panel.Unit)</strong>
-                                        <span>@panel.AggregationLabel / @L["latest {0}", FormatTimestamp(panel.LatestTimestamp)]</span>
+                                        <strong>@FormatMetricValue(panel.DisplayValue, panel.DisplayUnit)</strong>
+                                        <span>
+                                            @if (panel.Aggregation != MetricPanelAggregation.Latest)
+                                            {
+                                                @panel.AggregationLabel<text> · </text>
+                                            }
+                                            @L["latest {0}", FormatTimestamp(panel.LatestTimestamp)]
+                                        </span>
                                     </div>
                                 }
                                 else
@@ -227,17 +258,21 @@ else if (ShowHeading)
                                     <CloudShellLineChart Values="@panel.Values"
                                                          AriaLabel="@L["{0} line chart", panel.Title].Value" />
                                     <div class="metric-panel-stats">
-                                        <span>@L["latest {0}", FormatMetricValue(panel.DisplayValue, panel.Unit)]</span>
+                                        @if (panel.Aggregation is MetricPanelAggregation.Average or MetricPanelAggregation.Sum)
+                                        {
+                                            <span>@panel.AggregationLabel @FormatMetricValue(panel.DisplayValue, panel.Unit)</span>
+                                        }
+                                        <span>@L["latest {0}", FormatMetricValue(panel.Values[^1], panel.Unit)]</span>
                                         <span>@L["min {0}", FormatMetricValue(panel.MinValue, panel.Unit)]</span>
                                         <span>@L["max {0}", FormatMetricValue(panel.MaxValue, panel.Unit)]</span>
-                                        <span>@L["{0} point(s)", panel.PointCount]</span>
+                                        <span>@L[panel.PointCount == 1 ? "{0} point" : "{0} points", panel.PointCount]</span>
                                     </div>
                                 }
                             </section>
                         }
                     </div>
                 }
-                else
+                else if (points.Count > 0 || monitoringSummaries.Count == 0)
                 {
                     @if (points.Count == 0)
                     {
@@ -247,7 +282,7 @@ else if (ShowHeading)
                     }
                     else
                     {
-                        <div class="metric-point-table-shell">
+                        <div class="metric-point-table-shell" tabindex="0" role="region" aria-label="@L["Recent metric points"].Value">
                         <table class="metric-point-table" aria-label="@L["Recent metric points"]">
                             <thead>
                                 <tr>
@@ -272,10 +307,21 @@ else if (ShowHeading)
                                             <span title="@point.Name">@point.Name</span>
                                         </td>
                                         <td class="metric-point-value">@FormatMetricValue(point.Value, point.Unit)</td>
-                                        <td>
+                                        <td class="@(point.MetricAttributes.Count == 0 ? "metric-point-no-attributes" : null)">
                                             @if (point.MetricAttributes.Count == 0)
                                             {
                                                 <span class="metric-point-empty">@L["None"]</span>
+                                            }
+                                            else if (point.MetricAttributes.Count > 2)
+                                            {
+                                                <ResourceDetailsDisclosure @key="(point.Timestamp, point.Name, point.ServiceName)"
+                                                                           Title="@L["{0} attributes", point.MetricAttributes.Count].Value">
+                                                    @foreach (var attribute in point.MetricAttributes.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase))
+                                                    {
+                                                        <dt>@(attribute.Key)</dt>
+                                                        <dd>@(attribute.Value)</dd>
+                                                    }
+                                                </ResourceDetailsDisclosure>
                                             }
                                             else
                                             {
@@ -302,6 +348,9 @@ else if (ShowHeading)
 </section>
 
 @code {
+    [CascadingParameter] public OperationsWorkspaceContext? Workspace { get; set; }
+    private string MetricsHome => Workspace is null ? "/telemetry/metrics" : OperationsNavigation.Pane(null, "metrics");
+
     [Parameter]
     public string? ResourceId { get; set; }
 
@@ -343,10 +392,19 @@ else if (ShowHeading)
     private ResourceManagerDisplaySelection DisplaySelection { get; set; } =
         ResourceManagerDisplaySelection.Default;
     private bool IsDisposed { get; set; }
-    private bool IsRefreshingPoints { get; set; }
+    private bool IsRefreshingPoints => refresh.IsLoading;
 
-    protected override void OnInitialized()
+    private bool HasLoadedPoints { get; set; }
+    private bool ResourcesLoaded { get; set; }
+    private string? LoadError { get; set; }
+    private bool HasRendered;
+    private readonly PanelRefresh refresh = new();
+    private (string? ResourceId, string? ScopeResourceId)? LoadedSelection;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (!firstRender || IsDisposed) return;
+        HasRendered = true;
         refreshTimer = new System.Threading.Timer(
             _ =>
             {
@@ -358,25 +416,82 @@ else if (ShowHeading)
             null,
             TimeSpan.FromSeconds(5),
             TimeSpan.FromSeconds(5));
+        await RefreshPointsAsync();
     }
 
     protected override async Task OnParametersSetAsync()
     {
-        DisplaySelection = await DisplaySettings.GetAsync();
-        var resources = ResourceCollectionProjection.DistinctById(await ResourceManager.ListResourcesAsync());
+        var selection = (ResourceId, ScopeResourceId);
+        if (LoadedSelection == selection) return;
+        LoadedSelection = selection;
+        refresh.Cancel();
+        RecentPoints = [];
+        MonitoringSnapshotPoints = [];
+        ResourcesLoaded = false;
+        HasLoadedPoints = false;
+        LoadError = null;
+        if (HasRendered) await RefreshPointsAsync();
+    }
+
+    private Task RefreshSourcesAsync()
+    {
+        ResourcesLoaded = false;
+        return RefreshPointsAsync();
+    }
+
+    private string? DefaultResourceId { get; set; }
+
+    private async Task LoadResourcesAsync(CancellationToken token)
+    {
+        var displaySelection = await DisplaySettings.GetAsync();
+        var resources = ResourceCollectionProjection.DistinctById(await ResourceManager.ListResourcesAsync(cancellationToken: token));
+        token.ThrowIfCancellationRequested();
+        var observed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (ShowResourceSelector && resources.Any(resource => !resource.EffectiveObservability.Metrics))
+        {
+            try
+            {
+                var recent = await MetricManager.ListMetricPointsAsync(new MetricQuery(MaxPoints: 200), token);
+                observed.UnionWith(recent.Select(point => point.ResourceId));
+            }
+            catch (Exception exception) when (!token.IsCancellationRequested && resources.Any(resource =>
+                resource.EffectiveObservability.Metrics || resource.Id.Equals(ResourceId, StringComparison.OrdinalIgnoreCase)))
+            {
+                // A scoped read can still succeed when workspace discovery is unavailable.
+                Logger.LogWarning(exception, "Unable to discover recent metric sources.");
+            }
+
+            token.ThrowIfCancellationRequested();
+        }
+
+        var previousId = GetSelectedResource(MetricResources)?.Id;
+        DisplaySelection = displaySelection;
         ResourcesById = ResourceCollectionProjection.ToDictionaryById(resources);
         MetricResources = resources
-            .Where(resource => resource.EffectiveObservability.Metrics)
+            .Where(resource => resource.EffectiveObservability.Metrics ||
+                observed.Contains(resource.Id) ||
+                resource.Id.Equals(ResourceId, StringComparison.OrdinalIgnoreCase) ||
+                resource.Id.Equals(DefaultResourceId, StringComparison.OrdinalIgnoreCase))
             .OrderBy(DisplaySelection.GetResourceSortLabel, StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
-        await RefreshPointsAsync();
+        var selectedId = GetSelectedResource(MetricResources)?.Id;
+        if (string.IsNullOrWhiteSpace(ResourceId)) DefaultResourceId = selectedId;
+        if (!string.Equals(previousId, selectedId, StringComparison.OrdinalIgnoreCase))
+        {
+            RecentPoints = [];
+            MonitoringSnapshotPoints = [];
+            HasLoadedPoints = false;
+        }
+
+        ResourcesLoaded = MetricResources.Count > 0;
     }
 
     public void Dispose()
     {
         IsDisposed = true;
         refreshTimer?.Dispose();
+        refresh.Dispose();
     }
 
     private Resource? GetSelectedResource(IReadOnlyList<Resource> resources)
@@ -391,7 +506,8 @@ else if (ShowHeading)
             }
         }
 
-        return resources.FirstOrDefault();
+        return resources.FirstOrDefault(resource => resource.Id.Equals(DefaultResourceId, StringComparison.OrdinalIgnoreCase))
+            ?? resources.FirstOrDefault();
     }
 
     private TelemetrySelectionIssue? GetSelectionIssue(IReadOnlyList<Resource> resources)
@@ -404,7 +520,7 @@ else if (ShowHeading)
                 L["Metric resource not found"].Value,
                 L["Resource '{0}' does not expose metrics or is not available.", GetResourceLabel(resourceId)].Value,
                 Inline ? L["Open Resources"].Value : L["All metric resources"].Value,
-                Inline ? GetResourcesRoute() : "/telemetry/metrics");
+                Inline ? GetResourcesRoute() : MetricsHome);
         }
 
         var selected = GetSelectedResource(resources);
@@ -425,36 +541,41 @@ else if (ShowHeading)
 
     private async Task RefreshPointsAsync()
     {
-        if (IsRefreshingPoints || IsDisposed)
-        {
-            return;
-        }
-
-        IsRefreshingPoints = true;
-        var selectionIssue = GetSelectionIssue(MetricResources);
-        var selected = selectionIssue is null ? GetSelectedResource(MetricResources) : null;
-        try
-        {
-            RecentPoints = selected is null
-                ? []
-                : await MetricManager.ListMetricPointsAsync(new MetricQuery(
-                    ResourceId: selected.Id,
-                    MaxPoints: GetMetricPointWindow(selected),
-                    Scope: GetSelectedScope(selected)?.ToQueryScope()));
-            MonitoringSnapshotPoints = selected is null || RecentPoints.Count > 0
-                ? []
-                : await LoadMonitoringSnapshotPointsAsync(selected);
-
-            await InvokeAsync(StateHasChanged);
-        }
-        finally
-        {
-            IsRefreshingPoints = false;
-        }
+        if (await LoadPointsAsync() && !IsDisposed) await InvokeAsync(StateHasChanged);
     }
 
-    private void SelectResource(ChangeEventArgs args) =>
-        SelectResource(args.Value?.ToString());
+    private Task<bool> LoadPointsAsync() => refresh.TryLoadAsync(async token =>
+    {
+        try
+        {
+            if (!ResourcesLoaded) await LoadResourcesAsync(token);
+            token.ThrowIfCancellationRequested();
+            var selectionIssue = GetSelectionIssue(MetricResources);
+            var selected = selectionIssue is null ? GetSelectedResource(MetricResources) : null;
+            var points = selected is null
+                ? []
+                : await RuntimeTelemetry.ReadPointsAsync(MetricManager, new MetricQuery(
+                    ResourceId: selected.Id,
+                    MaxPoints: GetMetricPointWindow(selected),
+                    Scope: GetSelectedScope(selected)?.ToQueryScope()), ResourcesById.Values, token);
+            token.ThrowIfCancellationRequested();
+            var snapshot = selected is null || points.Count > 0
+                ? []
+                : await LoadMonitoringSnapshotPointsAsync(selected, token);
+            token.ThrowIfCancellationRequested();
+            RecentPoints = points;
+            MonitoringSnapshotPoints = snapshot;
+            HasLoadedPoints = true;
+            LoadError = null;
+        }
+        catch (Exception exception) when (!token.IsCancellationRequested)
+        {
+            LoadError = exception is UnauthorizedAccessException
+                ? "Unable to load metrics. Check your permissions and retry."
+                : "Unable to load metrics. Check that the Control Plane and metric source are available, then retry.";
+            Logger.LogWarning(exception, "Unable to load metrics.");
+        }
+    });
 
     private void SelectResource(string? resourceId)
     {
@@ -478,7 +599,7 @@ else if (ShowHeading)
         Navigation.NavigateTo(BuildMetricRoute(selected.Id, args.Value?.ToString(), GetRequestedMetricView()));
     }
 
-    private void ShowAllResources() => Navigation.NavigateTo("/telemetry/metrics");
+    private void ShowAllResources() => Navigation.NavigateTo(MetricsHome);
 
     private string GetResourcesRoute() =>
         ResourceManagerShellLinks.ResourceManagerPage(ShellRoutes,
@@ -509,9 +630,15 @@ else if (ShowHeading)
                 query);
         }
 
+        if (Workspace is not null)
+        {
+            return Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(
+                OperationsNavigation.Pane(resourceId, "metrics"), query);
+        }
+
         query["resourceId"] = resourceId;
         return Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(
-            "/telemetry/metrics",
+            MetricsHome,
             query);
     }
 
@@ -588,7 +715,7 @@ else if (ShowHeading)
             : ResourceDisplayLabels.GetName(resourceId);
 
     private string GetPointSummary(int pointCount) =>
-        L["{0} points retained in memory", pointCount].Value;
+        L[pointCount == 1 ? "{0} point retained in memory" : "{0} points retained in memory", pointCount].Value;
 
     private bool ShouldShowSourceHeader(IReadOnlyList<TelemetryScopeDescriptor> scopes) =>
         ShowSourceSummary ||
@@ -617,21 +744,21 @@ else if (ShowHeading)
     private static string FormatTimestamp(DateTimeOffset? timestamp) =>
         timestamp?.ToLocalTime().ToString("HH:mm:ss", CultureInfo.CurrentCulture) ?? "--";
 
-    private async Task<IReadOnlyList<MonitoringMetricPoint>> LoadMonitoringSnapshotPointsAsync(Resource resource)
+    private async Task<IReadOnlyList<MonitoringMetricPoint>> LoadMonitoringSnapshotPointsAsync(Resource resource, CancellationToken token)
     {
         var snapshotPoints = new List<MonitoringMetricPoint>();
-        await AddMonitoringSnapshotPointsAsync(resource, snapshotPoints);
+        await AddMonitoringSnapshotPointsAsync(resource, snapshotPoints, token);
 
         if (IsReplicaModeEnabled(resource))
         {
-            var replicas = (await ResourceManager.ListResourceChildrenAsync(resource.Id))
+            var replicas = (await ResourceManager.ListResourceChildrenAsync(resource.Id, token))
                 .Where(IsReplicaResource)
                 .OrderBy(GetReplicaOrdinal)
                 .ThenBy(child => child.Name, StringComparer.OrdinalIgnoreCase)
                 .ToArray();
             foreach (var replica in replicas)
             {
-                await AddMonitoringSnapshotPointsAsync(replica, snapshotPoints);
+                await AddMonitoringSnapshotPointsAsync(replica, snapshotPoints, token);
             }
         }
 
@@ -640,9 +767,11 @@ else if (ShowHeading)
 
     private async Task AddMonitoringSnapshotPointsAsync(
         Resource resource,
-        List<MonitoringMetricPoint> snapshotPoints)
+        List<MonitoringMetricPoint> snapshotPoints,
+        CancellationToken token)
     {
-        var snapshot = await MonitoringManager.GetResourceMonitoringAsync(resource.Id);
+        token.ThrowIfCancellationRequested();
+        var snapshot = await MonitoringManager.GetResourceMonitoringAsync(resource.Id, token);
         if (snapshot is null || snapshot.Metrics.Count == 0)
         {
             return;
@@ -920,7 +1049,10 @@ else if (ShowHeading)
         double MaxValue,
         int PointCount,
         DateTimeOffset? LatestTimestamp,
-        IReadOnlyList<double> Values);
+        IReadOnlyList<double> Values)
+    {
+        public string? DisplayUnit => Aggregation == MetricPanelAggregation.Count ? null : Unit;
+    }
 
     private sealed record TelemetrySelectionIssue(
         string Title,

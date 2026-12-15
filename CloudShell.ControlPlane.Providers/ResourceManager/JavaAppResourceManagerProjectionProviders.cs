@@ -27,6 +27,9 @@ public sealed class JavaAppResourceManagerStateProvider(
         {
             JavaAppRuntimeStatus.Running => ResourceManagerState.Running,
             JavaAppRuntimeStatus.Stopped => ResourceManagerState.Stopped,
+            JavaAppRuntimeStatus.Starting => ResourceManagerState.Starting,
+            JavaAppRuntimeStatus.Stopping => ResourceManagerState.Stopping,
+            JavaAppRuntimeStatus.Failed => ResourceManagerState.Degraded,
             _ => null
         };
     }

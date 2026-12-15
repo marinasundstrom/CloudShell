@@ -5,6 +5,10 @@ namespace CloudShell.ControlPlane.Providers;
 
 public interface IContainerHostRuntime
 {
+    Task<ContainerHostNameListResult> ListContainerNamesAsync(string ownerResourceId,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(new ContainerHostNameListResult([], "This container host adapter does not support name discovery."));
+
     Task<ContainerHostOperationResult> EnsureNetworkAsync(
         ContainerHostNetworkSpec network,
         CancellationToken cancellationToken = default);
@@ -42,7 +46,11 @@ public interface IContainerHostRuntime
 public static class ContainerHostRuntimeLabels
 {
     public const string OwnerResourceId = "cloudshell.owner-resource-id";
+    public const string Role = "cloudshell.container.role";
+    public const string Replica = "cloudshell.container.replica";
 }
+
+public sealed record ContainerHostNameListResult(IReadOnlyList<string> Names, string? Error = null);
 
 public sealed record ContainerHostRuntimeHandle(
     string OwnerResourceId,
@@ -122,6 +130,16 @@ public sealed record ContainerHostInspectionResult(
 public sealed class CommandContainerHostRuntime(
     ILocalContainerApplicationCommandRunner commandRunner) : IContainerHostRuntime
 {
+    public async Task<ContainerHostNameListResult> ListContainerNamesAsync(string ownerResourceId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(ownerResourceId);
+        var result = await RunAsync(ownerResourceId, ["ps", "-a", "--format", "{{.Names}}"], cancellationToken);
+        return result.Succeeded
+            ? new(result.Output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            : new([], "Container names could not be inspected. Check the container host connection.");
+    }
+
     public async Task<ContainerHostOperationResult> EnsureNetworkAsync(
         ContainerHostNetworkSpec network,
         CancellationToken cancellationToken = default)
@@ -130,11 +148,12 @@ public sealed class CommandContainerHostRuntime(
         ArgumentException.ThrowIfNullOrWhiteSpace(network.Name);
 
         var inspection = await RunAsync(
+            network.OwnerResourceId,
             ["network", "inspect", network.Name],
             cancellationToken);
         return inspection.Succeeded
             ? inspection
-            : await RunAsync(["network", "create", network.Name], cancellationToken);
+            : await RunAsync(network.OwnerResourceId, ["network", "create", network.Name], cancellationToken);
     }
 
     public Task<ContainerHostOperationResult> RemoveNetworkAsync(
@@ -143,7 +162,7 @@ public sealed class CommandContainerHostRuntime(
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(network.OwnerResourceId);
         ArgumentException.ThrowIfNullOrWhiteSpace(network.Name);
-        return RunAsync(["network", "rm", network.Name], cancellationToken);
+        return RunAsync(network.OwnerResourceId, ["network", "rm", network.Name], cancellationToken);
     }
 
     public Task<ContainerHostOperationResult> RunContainerAsync(
@@ -223,7 +242,7 @@ public sealed class CommandContainerHostRuntime(
 
         arguments.Add(container.Image);
         arguments.AddRange(container.Arguments ?? []);
-        return RunAsync(arguments, cancellationToken);
+        return RunAsync(container.OwnerResourceId, arguments, cancellationToken);
     }
 
     public Task<ContainerHostOperationResult> StartContainerAsync(
@@ -231,7 +250,7 @@ public sealed class CommandContainerHostRuntime(
         CancellationToken cancellationToken = default)
     {
         ValidateHandle(handle);
-        return RunAsync(["start", handle.ContainerName], cancellationToken);
+        return RunAsync(handle.OwnerResourceId, ["start", handle.ContainerName], cancellationToken);
     }
 
     public Task<ContainerHostOperationResult> RemoveContainerAsync(
@@ -239,7 +258,7 @@ public sealed class CommandContainerHostRuntime(
         CancellationToken cancellationToken = default)
     {
         ValidateHandle(handle);
-        return RunAsync(["rm", "-f", handle.ContainerName], cancellationToken);
+        return RunAsync(handle.OwnerResourceId, ["rm", "-f", handle.ContainerName], cancellationToken);
     }
 
     public async Task<ContainerHostInspectionResult> InspectContainerAsync(
@@ -248,6 +267,7 @@ public sealed class CommandContainerHostRuntime(
     {
         ValidateHandle(handle);
         var result = await RunAsync(
+            handle.OwnerResourceId,
             ["container", "inspect", handle.ContainerName],
             cancellationToken);
         if (!result.Succeeded)
@@ -278,7 +298,7 @@ public sealed class CommandContainerHostRuntime(
     {
         ValidateHandle(handle);
         ArgumentNullException.ThrowIfNull(arguments);
-        return RunAsync(["exec", handle.ContainerName, .. arguments], cancellationToken);
+        return RunAsync(handle.OwnerResourceId, ["exec", handle.ContainerName, .. arguments], cancellationToken);
     }
 
     public Task<ContainerHostOperationResult> ReadContainerLogsAsync(
@@ -302,14 +322,15 @@ public sealed class CommandContainerHostRuntime(
         }
 
         arguments.Add(request.ContainerName);
-        return RunAsync(arguments, cancellationToken);
+        return RunAsync(request.OwnerResourceId, arguments, cancellationToken);
     }
 
     private async Task<ContainerHostOperationResult> RunAsync(
+        string ownerResourceId,
         IReadOnlyList<string> arguments,
         CancellationToken cancellationToken)
     {
-        var result = await commandRunner.RunAsync(
+        var result = await commandRunner.ForResource(ownerResourceId).RunAsync(
             "docker",
             arguments,
             cancellationToken,

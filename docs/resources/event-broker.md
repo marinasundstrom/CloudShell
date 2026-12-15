@@ -136,14 +136,38 @@ scope before calling the protected HTTP service.
 ## Resource Manager
 
 The built-in Resource Manager UI contributes an Event Broker resource type and
-a read-only **Streams** tab under the General section. The tab shows declared
-protocol endpoints and retained stream summaries from the running HTTP broker
-service.
+a read-only **Streams** operational tab. It lists retained streams before
+declared protocol endpoints. The default order puts the latest events first
+and streams without timestamps last. Choose **Most events** to compare retained
+counts or **Name** for alphabetical order. Search applies across the full
+snapshot before paging in groups of five. Refresh preserves the search and
+order. Switching brokers resets both.
+
+Use **Edit dashboard** to add the optional **Streams** widget. Each dashboard
+refresh then reads the same broker summaries as the tab. The widget shows the
+stream count, total retained events and most recent stream and timestamp.
+The total sums event counts, independently of sequence numbers. No event
+payloads are read. Select the most recent stream to open its exact name
+in **Streams**. Editing the filter resumes partial matching. With multiple
+streams and retained events, select **Retained events** to open the inventory
+sorted by count. This compares retained volume across streams.
+**View streams** opens the default order. A missing timestamp on a nonempty
+stream appears as **Not reported**.
+
+In narrow panels both tables switch to labeled fields, keeping endpoint links,
+event counts, sequence numbers and timestamps available.
+Populated refreshes retain stream rows and their count while the Protocols and
+Streams panels show the shared progress indicator. Repeated polls do not replace
+an in-flight load. Temporary read failures keep previously loaded streams with
+an inline error. Access denials clear the results. Switching brokers or leaving
+the view cancels pending requests and discards late responses.
 
 When reading retained stream summaries, Resource Manager creates a short-lived
 built-in bearer token scoped to
 `EventBrokerResourceOperationPermissions.ReadEvents` for the selected broker
-after the current user passes CloudShell authorization.
+after the current user passes CloudShell authorization. This service credential
+is also supplied when UI sign-in is disabled for local development; disabling
+UI sign-in does not remove authentication from the managed broker service.
 
 There is no specialized subscription, topic-routing, telemetry, or
 access-management UI in this first slice.

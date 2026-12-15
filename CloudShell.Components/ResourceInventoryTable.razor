@@ -1,0 +1,40 @@
+@typeparam TItem
+
+<ResourceInventory TItem="TItem" Title="@Title" Items="@Items" SearchText="@SearchText" FilterValue="@FilterValue"
+                   FilterValues="@FilterValues" InitialFilter="@InitialFilter"
+                   Embedded="@Embedded" PageSize="@PageSize" SearchLabel="@SearchLabel" FilterLabel="@FilterLabel"
+                   AllLabel="@AllLabel" EmptyLabel="@EmptyLabel" NoMatchLabel="@NoMatchLabel" ClearLabel="@ClearLabel"
+                   PreviousLabel="@PreviousLabel" NextLabel="@NextLabel" Context="page">
+    <ResourceTable StackOnNarrow="true" AriaLabel="@Title">
+        @ColumnWidths
+        <thead><tr>@Columns</tr></thead>
+        <tbody>
+            @foreach (var item in page)
+            {
+                <tr>@Cells(item)</tr>
+            }
+        </tbody>
+    </ResourceTable>
+</ResourceInventory>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<TItem> Items { get; set; } = [];
+    [Parameter, EditorRequired] public Func<TItem, string> SearchText { get; set; } = default!;
+    [Parameter] public Func<TItem, string>? FilterValue { get; set; }
+    [Parameter] public Func<TItem, IEnumerable<string>>? FilterValues { get; set; }
+    [Parameter] public string? InitialFilter { get; set; }
+    [Parameter, EditorRequired] public RenderFragment Columns { get; set; } = default!;
+    [Parameter, EditorRequired] public RenderFragment<TItem> Cells { get; set; } = default!;
+    [Parameter] public RenderFragment? ColumnWidths { get; set; }
+    [Parameter] public bool Embedded { get; set; }
+    [Parameter] public int PageSize { get; set; } = 5;
+    [Parameter] public string SearchLabel { get; set; } = "Search";
+    [Parameter] public string FilterLabel { get; set; } = "Filter";
+    [Parameter] public string AllLabel { get; set; } = "All";
+    [Parameter] public string EmptyLabel { get; set; } = "No items";
+    [Parameter] public string NoMatchLabel { get; set; } = "No matching items";
+    [Parameter] public string ClearLabel { get; set; } = "Clear filters";
+    [Parameter] public string PreviousLabel { get; set; } = "Previous page";
+    [Parameter] public string NextLabel { get; set; } = "Next page";
+}

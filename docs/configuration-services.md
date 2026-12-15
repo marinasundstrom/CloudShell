@@ -68,13 +68,31 @@ application configuration. The Secrets Vault `IConfiguration` client maps
 These naming rules belong to the built-in providers. Other providers or cloud
 deployment targets may apply their own character and length restrictions.
 
-## Resource Manager Management
+## Resource operations panes
 
-Graph-backed Configuration Store resources contribute a **Settings** tab in
-Resource Manager when the UI host has access to the provider runtime manager.
-That tab manages provider-owned runtime settings and rewrites the sidecar
+Graph-backed Configuration Store resources contribute a **Values** operations pane when the UI host has access to the provider runtime manager.
+That pane manages provider-owned runtime settings and rewrites the sidecar
 definition file used by the backing Configuration Store service. Setting values
 do not become Resource graph attributes.
+Each editor has its own **Save changes** command, respects read-only mode and
+resource-management permissions, and retains drafts across inventory refreshes.
+These operational editors appear beside Dashboard rather than inside Configuration.
+
+Values, Secrets and Certificates filter by name only. A matching entry stays
+visible while you rename it. Changing pages or searching preserves drafts.
+**Save changes** validates and saves the whole collection, including hidden
+entries. Adding a row or finding a validation error clears the search and
+opens the page containing that entry.
+
+The Values editor warns on navigation only when its current values differ from
+the last loaded or saved values. Empty draft rows do not count as changes;
+restoring a removed value also clears its pending-deletion notice. A value with
+no name remains an unsaved draft and must be named before saving.
+The editor opens with a loading panel and enables editing only after the resource,
+group, and values have loaded. Load failures show a pane-local message and Retry
+without exposing provider exception details. Late responses from a previous
+resource selection or a disposed pane cannot populate the editor.
+
 The `configuration.store.inspect` operation uses the provider-execution
 boundary. The built-in resource-type registration supplies a runtime inspector;
 if a host or test constructs the operation path without one, the inspect action
@@ -89,11 +107,11 @@ return a missing-inspector diagnostic instead of treating the absent adapter as
 a successful empty inspection.
 
 Graph-backed Secrets Vault resources contribute **Secrets** and
-**Certificates** tabs under the same host/runtime boundary. Existing secret and
+**Certificates** operations panes under the same host/runtime boundary. Existing secret and
 certificate values are masked in the UI and preserved unless a replacement
 value is entered. Certificate values can be pasted, uploaded as PEM or PFX/P12
 content, or generated as a self-signed development certificate from the
-Certificates tab. Secret values and certificate payloads stay in
+Certificates pane. Secret values and certificate payloads stay in
 provider-owned runtime state and sidecar definition files; Resource Manager
 only projects non-secret metadata such as counts, content type, thumbprint,
 subject, validity dates, and private-key presence.
@@ -419,3 +437,35 @@ Configuration services support resource group templates. Export includes
 setting values because Configuration Store settings are not secret material.
 Secrets should be stored in Secrets Vault resources. Import creates a new
 configuration service and generates a fresh access token.
+
+Vault Secrets and Certificates panes use explicit loading and local retry states.
+Editors are enabled only after their complete snapshot loads. If a save succeeds
+but the subsequent reload fails, the pane confirms that changes were saved and
+offers Retry to reload without submitting the update again. Editing stays disabled
+until reload succeeds; failed saves retain the draft instead. Responses for a
+previous resource selection or a disposed pane are ignored.
+
+Vault editors reject populated rows without a name instead of silently omitting
+them from a save. Secret values or versions and any entered certificate metadata
+count as a populated row. Existing entries also require a name; use Remove to
+request deletion. Untouched blank rows remain optional. Validation keeps the draft
+in place and never includes secret or certificate contents in the error message.
+
+Certificate file reads show a local busy state and temporarily disable editing.
+Oversized or unreadable files leave the draft unchanged and report a safe local
+error. Reading a file does not itself persist it: a successful read marks the
+editor as changed and still requires Save changes. A completed file read cannot
+update an entry after the pane has been disposed or switched to another vault.
+
+Certificate generation likewise updates the editor only after certificate material
+has been created and exported successfully. Failed generation leaves both the
+existing draft and its prior unsaved-change state intact; successful generation
+marks the draft changed without persisting it automatically.
+
+The certificate editor validates the distinguished subject name before generation,
+so malformed subjects receive field-specific guidance (`CN=localhost`) instead of
+a host cryptography failure message. The draft remains unchanged on validation failure.
+
+Configuration values, secrets, and certificate editors present validation and save
+failures using the shared error message surface with an alert role. Successful saves
+remain status messages, distinct from failures and pending-removal warnings.

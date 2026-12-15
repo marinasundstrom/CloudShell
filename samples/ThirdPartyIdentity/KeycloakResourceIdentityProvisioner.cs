@@ -104,7 +104,7 @@ public sealed class KeycloakResourceIdentityProvisioner(
         {
             diagnostics.Add(new ResourceIdentityProvisioningDiagnostic(
                 ResourceIdentityProvisioningDiagnosticSeverity.Error,
-                exception.Message,
+                "Keycloak operation failed. Check host credentials, provider configuration, and connectivity.",
                 ProviderId: request.Provider.Id));
         }
 
@@ -225,7 +225,7 @@ public sealed class KeycloakResourceIdentityProvisioner(
         {
             diagnostics.Add(new ResourceIdentityProvisioningDiagnostic(
                 ResourceIdentityProvisioningDiagnosticSeverity.Error,
-                exception.Message,
+                "Keycloak operation failed. Check host credentials, provider configuration, and connectivity.",
                 ProviderId: request.Provider.Id));
             statuses.AddRange(request.Identities.Select(entry => new ResourceIdentityProvisioningStatus(
                 entry.Identity,
@@ -600,20 +600,17 @@ public sealed class KeycloakResourceIdentityProvisioner(
         return request;
     }
 
-    private static async Task EnsureSuccessAsync(
+    private static Task EnsureSuccessAsync(
         HttpResponseMessage response,
         CancellationToken cancellationToken)
     {
         if (response.IsSuccessStatusCode)
         {
-            return;
+            return Task.CompletedTask;
         }
 
-        var body = await response.Content.ReadAsStringAsync(cancellationToken);
-        throw new HttpRequestException(
-            string.IsNullOrWhiteSpace(body)
-                ? $"Keycloak request failed with HTTP {(int)response.StatusCode}."
-                : $"Keycloak request failed with HTTP {(int)response.StatusCode}: {body}");
+        cancellationToken.ThrowIfCancellationRequested();
+        throw new HttpRequestException($"Keycloak request failed with HTTP {(int)response.StatusCode}.");
     }
 
     private static string CreateAdminUri(

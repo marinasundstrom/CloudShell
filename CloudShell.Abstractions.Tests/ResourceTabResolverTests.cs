@@ -49,6 +49,7 @@ public sealed class ResourceTabResolverTests
                 ResourcePredefinedViewIds.Metrics
             ],
             resolution.Tabs.Select(tab => tab.Id).ToArray());
+        Assert.True(Assert.Single(resolution.Tabs, tab => tab.Id == ResourcePredefinedViewIds.Usage).OwnsLayout);
         Assert.All(resolution.Tabs, tab => Assert.True(resolution.IsGenerated(tab.Id)));
         Assert.True(resolution.AcceptsResourceTypeContext(ResourcePredefinedViewIds.Health));
         Assert.False(resolution.AcceptsResourceTypeContext(ResourcePredefinedViewIds.Logs));
@@ -83,6 +84,27 @@ public sealed class ResourceTabResolverTests
         Assert.False(resolution.IsGenerated(ResourcePredefinedViewIds.Endpoints));
         Assert.False(resolution.AcceptsResourceTypeContext(ResourcePredefinedViewIds.Endpoints));
         Assert.True(resolution.IsGenerated(ResourcePredefinedViewIds.Overview));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Resolve_PreservesProviderUsageLayoutOwnership(bool ownsLayout)
+    {
+        var providerUsage = new ResourceTabContribution(
+            ResourcePredefinedViewIds.Usage, "Usage", 81, typeof(ProviderEndpointsView))
+        {
+            OwnsLayout = ownsLayout
+        };
+        var resolution = ResourceTabResolver.Resolve(
+            CreateResource(), CreateResourceType(tabs: [providerUsage]),
+            hasResourceLogs: false, hasResourceMonitoring: false,
+            canReadUsage: true, hasDefaultIdentityProvider: false);
+
+        var usage = Assert.Single(resolution.Tabs, tab => tab.Id == ResourcePredefinedViewIds.Usage);
+        Assert.Same(providerUsage, usage);
+        Assert.Equal(ownsLayout, usage.OwnsLayout);
+        Assert.False(resolution.IsGenerated(usage.Id));
     }
 
     [Fact]

@@ -18,6 +18,15 @@ type and can compose with predefined Resource Manager views in two ways:
 2. Add a new tab or replace a predefined tab entirely with provider-owned
    content.
 
+## Operational panes and dashboard widgets
+
+Use `AddResourceTab<TComponent>(..., isOperational: true)` for detailed
+operational content. Configuration tabs retain their existing editing surface.
+Dashboard summaries use the CoreShell widgets outlet and a cascading resource
+scope; organization and personal layouts customize the default set per resource.
+See [Operations workspace](../operations-workspace.md) for the preview contracts,
+authoring example, permission rules, and combined/split-host parity.
+
 ## Resource Types
 
 Resource types are the user-facing contract for adding resources. An extension
@@ -274,14 +283,155 @@ traces, and telemetry metrics belong under Telemetry because they are runtime
 investigation signals, while provider-owned resource monitoring belongs under
 Management.
 
+The shared DNS view distinguishes pending loads, read failures, and missing
+resources. Initial loading and retry feedback stay local; refreshes retain the
+last complete resource, mappings, and related-resource snapshot. Overlapping
+polls coalesce, and late responses cannot replace another resource's view or
+update a disposed view. Add name mapping is disabled during loading and after a
+read failure until a successful retry provides current networking state. Mapping
+cards distinguish the mapped endpoint link from a compact **Open name mapping**
+link to the resource, avoiding a full-width resource pill within each card.
+
+At widths up to 600px the shell supplies a 6px page gutter, 8px panel
+padding and 44px minimum summary rows in Compact mode. Comfortable uses
+8px, 12px and 52px respectively. Use `--cloudshell-panel-padding` or an
+embedded panel inside a widget so page and card insets do not accumulate.
+
+Use `SummaryMetricGrid` and `SummaryMetricCard` for workspace totals. At
+viewport widths up to 600px full cards become rows with the icon, title and
+value visible. A chevron reveals the optional `Summary` on demand. Put units
+and essential status in the visible fields. Wider screens show the summary
+directly. Compact readings and inline widget summaries keep their own layout.
+
+The shared Usage view uses the common panel header for resource-scoped titles
+and commands, with a separate unshaded filter row. Header commands align with
+the bounded content on wide screens and wrap below the heading on narrow screens.
+It keeps its last snapshot when Auto-refresh is disabled,
+including during parent resource-page polling. Manual Refresh, changing the
+resource, and selecting a different usage metric still load current data.
+Refresh progress appears while reads are pending without changing the button label.
+
+Usage charts and Monitoring cards prefer provider-authored metric display names.
+When omitted, `ResourceMetricDisplayNames.GetDefault` in `CloudShell.Components`
+provides localizable fallback labels for built-in CPU, memory, network, block I/O,
+and process signals. Unknown extension metrics retain their identifiers. Usage
+resolves recorded display-name metadata per resource, so one provider's label
+cannot replace another resource's label for the same metric. Technical identifiers
+remain visible below friendly chart titles and in the detailed statistics.
+
+Metrics and Traces keep the active source and selector visible. Expand
+**Source details** for identifiers, service metadata and scope. The metric stream
+uses a table on wide panels. Below 62rem of available panel width each row pairs
+the metric with its value, then shows the service and time and any attributes.
+
+The telemetry Metrics source selector combines declared metric sources with
+visible resources found in the latest 200 metric points. Explicit resource links
+can also reach a visible source outside that window. Refresh repeats discovery
+while keeping the current source selected. Automatic refresh retries discovery
+when the list is empty. Embedded views without a source selector skip the
+workspace query. Only the selected resource's scoped query supplies chart data.
+
+The telemetry Metrics explorer retains its successful results and retry feedback
+when parent parameters are reapplied or only the display mode changes. Changing
+the resource or telemetry scope clears the old selection's data before loading the
+new one. Inventory reads publish only while their selection remains current and
+the explorer is still mounted.
+
+The Traces explorer likewise preserves loaded spans, the inspected span, and
+retry feedback when the same query is reapplied or presentation options change.
+Resource, scope, trace ID, and inline query mode define its selection; changes to
+those values reset the previous spans before loading. Late inventory responses
+cannot publish into a newer selection or a disposed view.
+
+The shared Activity view uses the embedded panel header and local refresh progress.
+Initial loading and read failures are distinct from an empty event list; failures
+retain the last successful events and offer Retry. Resource and trace/span scope
+changes invalidate pending reads. Filter inputs remain drafts until Apply, so
+parent-page polling and manual Refresh use only the applied filters. Text fields
+update the draft on input and all filter controls expose accessible names.
+
+The shared Monitoring view uses the embedded panel header, responsive details,
+and local refresh progress. Loading, unavailable snapshots, empty metrics, and
+read failures have distinct feedback. Failed refreshes retain the last snapshot
+and offer Retry; stale responses cannot update another resource or a disposed
+view. Auto-refresh controls both timer reads and parent-page reloads, while
+manual Refresh and selecting another resource still fetch current metrics.
+
+The shared resource Health view uses the same embedded panel header, wrapping
+commands, and non-shifting refresh indicator as Recovery. Turning off
+Auto-refresh suppresses parent-page polling as well as the view's own timer;
+manual Refresh still runs health checks, and changing resources loads that
+resource's latest status. Existing results remain visible during refresh.
+The resource Health pane opens a single failed check on entry so dashboard
+warnings lead directly to its details. Multiple failures stay collapsed for
+comparison. Refresh respects manual disclosure choices. Scope observations
+precede probe configuration so affected replicas are visible first.
+
+The environment Health page filters by resource or check name and by the
+overall resource status. It searches across all loaded resources before paging
+through eight results at a time. In larger result sets, healthy resources
+start collapsed unless a check name matches the search. Failing, unknown and
+pending results start expanded. The disclosure button toggles checks and
+history independently per resource. Changing filters resets paging and
+disclosure choices. The resource name links to the resource Health pane.
+
+When a probe reports multiple scope observations, both Health views show
+counts by observed status in the check heading. Opening the check lists
+unhealthy scopes first, then unknown and healthy scopes. The scope display
+name, ID, kind and detail are searchable across all observations for that
+check. Lists over five observations use the shared `ResourceInventory`
+paging and filtering controls. Observation attributes are excluded from
+display and search. The provider's overall result remains authoritative.
+
+Both Health views use `ResourceHealthHistory` for
+recent polling history. Opening the accordion requests up to 20 snapshots
+from `IResourceHealthManager`. Only open histories refresh after a successful
+status read. Closing a history cancels its request. Snapshot failures show a
+local retry action and retain the last chart without hiding current checks.
+
+Resources with recovery support or a configured policy expose Recovery alongside
+Health in the operations workspace. The existing Recovery route and provider
+section contracts remain unchanged. The shared panel shows current state, the
+latest observation and scheduled attempts first. Expand Automatic restart policy
+for the failure threshold, startup grace, backoff, reset interval and retry limit.
+Initial loading, refresh progress, and retryable failures stay within the panel.
+Refreshes retain the last complete resource/status snapshot; overlapping polls
+coalesce and responses for another resource or a disposed view are ignored.
+Turning off Auto-refresh also suppresses reloads from parent-page polling; manual
+Refresh and selecting a different resource still load current data.
+
 The generated Access Control tab appears under Management for every resource.
-When the current resource has no identity binding, the tab tells the user to
-set up an identity in the Identity tab before assigning access permissions.
-When the resource has an identity, the tab groups grants by the target resource
-being granted access, and lets users search target resources before assigning
-or revoking grant intent. CloudShell records the desired grant; applying or
-reconciling that grant against external identity systems remains the
-responsibility of the selected identity provider.
+Principal search, permission selection, and custom permission inputs expose
+explicit localized accessible names alongside their visible labels.
+Assigned principals use the shared resource-reference item with a navigational
+link, icon, and identity metadata rather than a multi-line pill. The Identity
+tab uses the same compact reference pattern for resources its identity can access.
+Outbound grants include both the default resource identity and the configured
+named identity, when present; launcher-authored default grants must not disappear
+when the resource also has a named identity binding.
+The Identity view uses local loading and retry feedback, keeps its last complete
+resource-and-grant snapshot if a refresh fails, and coalesces overlapping polls.
+Provisioning-status failures stay within that section so identity details and
+grants remain available. Identity commands are disabled during snapshot loading
+or failure; late reads and command results cannot replace a different resource's
+view or update a disposed component.
+Access Control lists inbound grants grouped by principal and lets users search available
+principals before assigning permission to the current resource. The target
+resource does not need its own identity to receive a grant. CloudShell records
+the desired grant; applying or reconciling it against external systems remains
+the responsibility of the selected provider.
+
+The tab shows local loading feedback while fetching its initial snapshot. It
+retains the last complete resource, principal, grant, and effectiveness snapshot
+during refresh, with a local error and Retry action if a read fails. Assign and
+revoke actions are disabled while loading or after a failed read until a fresh
+snapshot is available. Repeated pending refreshes are coalesced, and responses
+for a previous resource or disposed view cannot replace the current snapshot.
+Access changes run one at a time, with the assignment inputs and other commands
+disabled until completion. Command feedback and busy state belong to the resource
+selection that started the command; switching away and back creates a new
+selection, so late successes or failures cannot reset the current form or a newer
+command. Successful current-selection commands refresh the grant snapshot.
 
 Use the constants instead of hard-coded string literals when registering tabs,
 building links, or contributing sections:

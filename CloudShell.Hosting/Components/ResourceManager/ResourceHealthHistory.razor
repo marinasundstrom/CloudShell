@@ -1,0 +1,96 @@
+@implements IDisposable
+@inject IResourceHealthManager HealthChecks
+@inject IStringLocalizer<SharedResource> L
+
+<FluentAccordion>
+    <FluentAccordionItem Heading="@L["Recent polling history"].Value"
+                         Expanded="@expanded" ExpandedChanged="SetExpandedAsync">
+        @if (expanded)
+        {
+            @if (pending is not null && snapshots is null)
+            {
+                <PanelLoadingIndicator Label="@L["Loading polling history…"].Value" />
+            }
+            @if (failed)
+            {
+                <ResourceCallout Severity="ResourceSignalSeverity.Warning" Title="@L["Polling history unavailable"].Value">
+                    @if (snapshots is not null)
+                    {
+                        <p>@L["Showing the last successful results. They may be out of date."]</p>
+                    }
+                    <FluentButton OnClick="LoadAsync" Disabled="@(pending is not null)">@L["Retry"]</FluentButton>
+                </ResourceCallout>
+            }
+            @if (snapshots is not null)
+            {
+                <ResourceHealthHistoryChart Compact="@Compact" Checks="@Checks" Snapshots="@snapshots" />
+            }
+        }
+    </FluentAccordionItem>
+</FluentAccordion>
+
+@code {
+    [Parameter, EditorRequired] public string ResourceId { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public IReadOnlyList<ResourceHealthCheck> Checks { get; set; } = [];
+    [Parameter] public bool Compact { get; set; }
+    [Parameter] public long Revision { get; set; }
+
+    private bool expanded;
+    private bool failed;
+    private string? resource;
+    private long revision;
+    private CancellationTokenSource? pending;
+    private IReadOnlyList<ResourceHealthSummary>? snapshots;
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (resource != ResourceId)
+        {
+            Reset();
+            resource = ResourceId;
+        }
+        if (revision == Revision) return Task.CompletedTask;
+        revision = Revision;
+        return expanded ? LoadAsync() : Task.CompletedTask;
+    }
+
+    private Task SetExpandedAsync(bool value)
+    {
+        if (!value) Reset();
+        expanded = value;
+        return expanded ? LoadAsync() : Task.CompletedTask;
+    }
+
+    private async Task LoadAsync()
+    {
+        if (pending is not null || !expanded) return;
+        using var request = new CancellationTokenSource();
+        pending = request;
+        try
+        {
+            var results = await HealthChecks.ListResourceHealthSnapshotsAsync(ResourceId, 20, request.Token);
+            if (request.IsCancellationRequested) return;
+            snapshots = results;
+            failed = false;
+        }
+        catch (Exception)
+        {
+            if (!request.IsCancellationRequested) failed = true;
+        }
+        finally
+        {
+            if (pending == request) pending = null;
+        }
+    }
+
+    private void Reset()
+    {
+        expanded = false;
+        failed = false;
+        snapshots = null;
+        pending?.Cancel();
+        pending = null;
+    }
+
+    public void Dispose() => Reset();
+}

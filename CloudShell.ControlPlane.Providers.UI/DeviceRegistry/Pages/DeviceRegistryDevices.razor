@@ -1,7 +1,35 @@
+@using static CloudShell.ControlPlane.Providers.UI.DeviceRegistry.Pages.DeviceDisplay
+@using CloudShell.Hosting.Components.Layout
+@implements IDisposable
+
+<ProviderStyles />
+
 @inject IResourceManager ResourceManager
 @inject IServiceProvider Services
 
-@if (DeviceManager is null)
+@if ((!HasSnapshot && IsLoading) || LoadError is not null)
+{
+    <ResourcePanel Title="Devices">
+        <Actions>
+            <FluentButton IconStart="@(new Icons.Regular.Size20.ArrowSync())" Disabled="@IsLoading" OnClick="LoadAsync">Retry</FluentButton>
+        </Actions>
+        <ChildContent>
+            @if (IsLoading)
+            {
+                <PanelLoadingIndicator Label="Loading devices…" />
+            }
+            else
+            {
+                <p role="alert">@LoadError @(HasSnapshot ? "Showing the last available device information." : null)</p>
+            }
+        </ChildContent>
+    </ResourcePanel>
+}
+
+@if (!HasSnapshot && (IsLoading || LoadError is not null))
+{
+}
+else if (DeviceManager is null)
 {
     <EmptyState Title="Device inventory unavailable"
                 Message="This UI host cannot manage devices for this Device Registry." />
@@ -15,81 +43,87 @@ else
 {
     @if (SelectedDevice is null)
     {
-        <section class="blade-section">
-            <div class="blade-section-header">
-                <div>
-                    <h3>Devices</h3>
-                    <p>@GetDeviceSummary()</p>
-                </div>
-            </div>
-
+        var matches = FilterDevices();
+        var start = Math.Min(Page, Math.Max(0, matches.Count - 1) / PageSize) * PageSize;
+        <div class="device-inventory">
+        <ResourcePanel Title="Devices" Description="@(Devices.Count > 0 ? GetDeviceSummary(matches.Count) : null)" IsRefreshing="@IsLoading">
+            <Actions>
+                @if (Devices.Count > 1 || HasFilters)
+                {
+                    <ResourceInventoryFilters @bind-Search="Search" @bind-Filter="Presence"
+                                              SearchLabel="Filter devices" Placeholder="Device, ID or profile"
+                                              FilterLabel="Device presence" AllLabel="All presence"
+                                              Options="@Devices.Select(DevicePresence.Label)" />
+                }
+                <FluentButton IconStart="@(new Icons.Regular.Size20.ArrowSync())" Disabled="@IsLoading" OnClick="LoadAsync">Refresh</FluentButton>
+            </Actions>
+            <ChildContent>
             @if (Devices.Count == 0)
             {
                 <EmptyState Title="No enrolled devices"
                             Message="Enrolled devices will appear here after a device provisions an identity." />
             }
+            else if (matches.Count == 0)
+            {
+                <EmptyState Title="No matching devices" Message="Try another device, profile or presence.">
+                    <FluentButton OnClick="ClearFilters">Clear filters</FluentButton>
+                </EmptyState>
+            }
             else
             {
-                <ResourceTable AriaLabel="Enrolled devices">
+                @if (matches.Count > PageSize)
+                {
+                    <ResourcePager Start="start" PageSize="PageSize" Count="matches.Count"
+                                   PreviousLabel="Previous devices" NextLabel="Next devices"
+                                   OnMove="@(direction => Page = start / PageSize + direction)" />
+                }
+                <ResourceTable StackOnNarrow="true" AriaLabel="Enrolled devices">
                     <thead>
                         <tr>
-                            <th>Subject</th>
-                            <th>Enrollment profile</th>
-                            <th>Platform</th>
-                            <th>Operating system</th>
-                            <th>Architecture</th>
-                            <th>Presence</th>
-                            <th>Status</th>
-                            <th>Last seen</th>
-                            <th>Enrolled</th>
-                            <th></th>
+                            <th scope="col">Device</th>
+                            <th scope="col">Enrollment profile</th>
+                            <th scope="col">Platform</th>
+                            <th scope="col">Presence</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Last seen</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var device in Devices)
+                        @foreach (var device in matches.Skip(start).Take(PageSize))
                         {
                             <tr>
-                                <td>
-                                    <strong>@device.Subject</strong>
+                                <ResourceTableCell Label="Device">
+                                    <FluentButton Appearance="Appearance.Stealth" Class="device-open" OnClick="() => SelectDevice(device)">@device.Subject</FluentButton>
                                     <div class="table-subtext">@device.Id</div>
-                                </td>
-                                <td>@FormatEnrollmentProfile(device)</td>
-                                <td>@GetProperty(device, "platform")</td>
-                                <td>
-                                    @GetOperatingSystem(device)
-                                    <div class="table-subtext">@GetProperty(device, "osDescription")</div>
-                                </td>
-                                <td>@GetArchitecture(device)</td>
-                                <td>
-                                    <span class="device-presence">
-                                        <span class="state-dot @GetPresenceClass(device)"></span>
-                                        <span>@FormatPresence(device)</span>
-                                    </span>
-                                </td>
-                                <td>@FormatStatus(device)</td>
-                                <td>
+                                </ResourceTableCell>
+                                <ResourceTableCell Label="Enrollment profile">@FormatEnrollmentProfile(device)</ResourceTableCell>
+                                <ResourceTableCell Label="Platform">
+                                    @GetProperty(device, "platform")
+                                    <div class="table-subtext">@GetOperatingSystem(device)</div>
+                                    <div class="table-subtext">@GetArchitecture(device)</div>
+                                </ResourceTableCell>
+                                <ResourceTableCell Label="Presence">
+                                    <DevicePresence Device="device" />
+                                </ResourceTableCell>
+                                <ResourceTableCell Label="Status">@FormatStatus(device)</ResourceTableCell>
+                                <ResourceTableCell Label="Last seen">
                                     @FormatOptionalTimestamp(device.LastSeenAt)
                                     <div class="table-subtext">@FormatLastSeenTransport(device)</div>
-                                </td>
-                                <td>@FormatTimestamp(device.EnrolledAt)</td>
-                                <td>
-                                    <FluentButton Appearance="Appearance.Neutral"
-                                                  IconStart="@(new Icons.Regular.Size20.Info())"
-                                                  OnClick="() => SelectDevice(device)">
-                                        Details
-                                    </FluentButton>
-                                </td>
+                                </ResourceTableCell>
                             </tr>
                         }
                     </tbody>
                 </ResourceTable>
             }
-        </section>
+            </ChildContent>
+        </ResourcePanel>
+        </div>
     }
     else
     {
         <DeviceRegistryDeviceDetails Resource="Resource"
                                      Device="SelectedDevice"
+                                     IsRefreshing="@IsLoading"
                                      DeviceManager="DeviceManager"
                                      DeviceChanged="OnDeviceChanged"
                                      DeviceRemoved="OnDeviceRemoved"
@@ -98,7 +132,6 @@ else
 }
 
 @code {
-    private const string NotReported = "Not reported";
 
     [Parameter]
     public string? ResourceId { get; set; }
@@ -113,35 +146,97 @@ else
             SelectedDeviceId,
             StringComparison.OrdinalIgnoreCase));
 
-    protected override async Task OnParametersSetAsync()
+    private bool IsLoading;
+    private bool HasSnapshot;
+    private bool IsDisposed;
+    private string? LoadError;
+    private string? DisplayedResourceId;
+    private int LoadVersion;
+
+    public void Dispose() => IsDisposed = true;
+    [SupplyParameterFromQuery(Name = "presence")] private string? PresenceQuery { get; set; }
+    private const int PageSize = 5;
+    private int Page;
+    private string? PreviousQuery;
+    private string Search { get; set { field = value ?? ""; Page = 0; } } = "";
+    private string Presence { get; set { field = value ?? "all"; Page = 0; } } = "all";
+    private bool HasFilters => Presence != "all" || !string.IsNullOrWhiteSpace(Search);
+
+    protected override Task OnParametersSetAsync()
     {
-        DeviceManager = Services.GetService(typeof(IDeviceRegistryRuntimeDeviceManager))
-            as IDeviceRegistryRuntimeDeviceManager;
-        Resource = string.IsNullOrWhiteSpace(ResourceId)
-            ? null
-            : await ResourceManager.GetResourceAsync(ResourceId);
-
-        Devices.Clear();
-        if (DeviceManager is not null && Resource is not null)
+        if (DisplayedResourceId != ResourceId || PreviousQuery != PresenceQuery)
         {
-            var devices = await DeviceManager.ListDevicesAsync(Resource);
+            PreviousQuery = PresenceQuery;
+            ClearFilters();
+            Presence = DevicePresence.FilterLabel(PresenceQuery) ?? "all";
+        }
+        return LoadAsync();
+    }
+
+    private void ClearFilters()
+    {
+        Search = "";
+        Presence = "all";
+    }
+
+    private IReadOnlyList<DeviceRegistryRuntimeDevice> FilterDevices()
+    {
+        if (!HasFilters) return Devices;
+        var query = Search.Trim();
+        return Devices.Where(device =>
+            (Presence == "all" || DevicePresence.Label(device) == Presence) &&
+            (device.Subject.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+             device.Id.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+             device.EnrollmentProfileName?.Contains(query, StringComparison.OrdinalIgnoreCase) == true)).ToArray();
+    }
+
+    private async Task LoadAsync()
+    {
+        var resourceId = ResourceId;
+        if (IsDisposed || (IsLoading && DisplayedResourceId == resourceId)) return;
+        var version = ++LoadVersion;
+        if (DisplayedResourceId != resourceId)
+        {
+            Resource = null;
+            Devices.Clear();
+            SelectedDeviceId = null;
+            HasSnapshot = false;
+            DisplayedResourceId = resourceId;
+        }
+        IsLoading = true;
+        LoadError = null;
+        try
+        {
+            var manager = Services.GetService(typeof(IDeviceRegistryRuntimeDeviceManager))
+                as IDeviceRegistryRuntimeDeviceManager;
+            var resource = string.IsNullOrWhiteSpace(resourceId)
+                ? null : await ResourceManager.GetResourceAsync(resourceId);
+            var devices = manager is not null && resource is not null
+                ? await manager.ListDevicesAsync(resource) : [];
+            if (IsDisposed || version != LoadVersion) return;
+
+            DeviceManager = manager;
+            Resource = resource;
+            Devices.Clear();
             Devices.AddRange(devices);
+            HasSnapshot = true;
+            if (SelectedDeviceId is not null && SelectedDevice is null)
+                SelectedDeviceId = null;
         }
-
-        if (Devices.Count == 0)
+        catch (Exception)
         {
-            SelectedDeviceId = null;
+            if (!IsDisposed && version == LoadVersion)
+                LoadError = "Unable to load devices. Try again.";
         }
-        else if (SelectedDeviceId is not null && SelectedDevice is null)
+        finally
         {
-            SelectedDeviceId = null;
+            if (!IsDisposed && version == LoadVersion) IsLoading = false;
         }
     }
 
-    private string GetDeviceSummary() =>
-        Devices.Count == 1
-            ? "1 device is enrolled in this registry."
-            : $"{Devices.Count} devices are enrolled in this registry.";
+    private string GetDeviceSummary(int matching) =>
+        HasFilters ? $"{matching:N0} of {Devices.Count:N0} devices" :
+        Devices.Count == 1 ? "1 device enrolled" : $"{Devices.Count:N0} devices enrolled";
 
     private void SelectDevice(DeviceRegistryRuntimeDevice device)
     {
@@ -189,7 +284,7 @@ else
             return processArchitecture;
         }
 
-        return processArchitecture == NotReported
+        return processArchitecture == NotReported || processArchitecture == osArchitecture
             ? osArchitecture
             : $"{osArchitecture} / {processArchitecture}";
     }
@@ -201,70 +296,4 @@ else
         !string.IsNullOrWhiteSpace(value)
             ? value
             : NotReported;
-
-    private static string FormatTimestamp(DateTimeOffset timestamp) =>
-        timestamp.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
-
-    private static string FormatOptionalTimestamp(DateTimeOffset? timestamp) =>
-        timestamp is null
-            ? "Never"
-            : FormatTimestamp(timestamp.Value);
-
-    private static string FormatOptionalValue(string? value) =>
-        string.IsNullOrWhiteSpace(value)
-            ? NotReported
-            : value;
-
-    private static string FormatStatus(DeviceRegistryRuntimeDevice device) =>
-        device.Status?.Trim().ToLowerInvariant() switch
-        {
-            null or "" => "Active",
-            "active" => "Active",
-            "disabled" => "Disabled",
-            "revoked" => "Revoked",
-            _ => "Unknown"
-        };
-
-    private static string FormatPresence(DeviceRegistryRuntimeDevice device) =>
-        device.Presence?.Trim().ToLowerInvariant() switch
-        {
-            "online" => "Online",
-            "stale" => "Stale",
-            "disabled" => "Disabled",
-            "revoked" => "Revoked",
-            _ => "Unknown"
-        };
-
-    private static string GetPresenceClass(DeviceRegistryRuntimeDevice device) =>
-        FormatPresence(device).ToLowerInvariant() switch
-        {
-            "online" => "health-healthy",
-            "stale" or "disabled" or "revoked" => "health-unhealthy",
-            _ => "health-unknown"
-        };
-
-    private static string FormatLastSeenTransport(DeviceRegistryRuntimeDevice device) =>
-        string.IsNullOrWhiteSpace(device.LastSeenTransport)
-            ? NotReported
-            : device.LastSeenTransport.ToUpperInvariant();
-
-    private static string FormatEnrollmentProfile(DeviceRegistryRuntimeDevice device)
-    {
-        if (string.IsNullOrWhiteSpace(device.EnrollmentProfileName))
-        {
-            return "No profile";
-        }
-
-        return string.IsNullOrWhiteSpace(device.EnrollmentProfileKind)
-            ? device.EnrollmentProfileName
-            : $"{device.EnrollmentProfileName} ({FormatEnrollmentProfileKind(device.EnrollmentProfileKind)})";
-    }
-
-    private static string FormatEnrollmentProfileKind(string kind) =>
-        kind.Trim().ToLowerInvariant() switch
-        {
-            "group" => "Group",
-            "individual" => "Individual",
-            _ => "Custom"
-        };
 }

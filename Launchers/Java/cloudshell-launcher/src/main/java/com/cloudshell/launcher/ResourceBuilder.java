@@ -8,6 +8,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public abstract class ResourceBuilder<T extends ResourceBuilder<T>> {
+    private final List<String> endpointReferences = new ArrayList<>();
+    private final java.util.Set<String> endpointAliases = new java.util.HashSet<>();
     private final String name;
     private String type;
     private String providerId;
@@ -65,6 +67,15 @@ public abstract class ResourceBuilder<T extends ResourceBuilder<T>> {
 
     public T dependsOn(String resourceId) {
         dependencies.add(JsonSupport.dependsOn(resourceId));
+        return self();
+    }
+
+    public T withEndpointReference(EndpointExposureHandle exposure, String alias) {
+        if (alias == null || !alias.matches("[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?") || alias.contains("--"))
+            throw new IllegalArgumentException("Discovery aliases use ASCII letters, digits, and single hyphens (maximum 63 characters).");
+        if (!endpointAliases.add(alias.toLowerCase(java.util.Locale.ROOT)))
+            throw new IllegalArgumentException("Discovery alias is already configured.");
+        endpointReferences.add(exposure.discoveryJson(alias));
         return self();
     }
 
@@ -160,6 +171,10 @@ public abstract class ResourceBuilder<T extends ResourceBuilder<T>> {
 
         if (!dependencies.isEmpty()) {
             JsonSupport.appendResourceReferences(builder, indent, "dependsOn", dependencies, true);
+        }
+
+        if (!endpointReferences.isEmpty()) {
+            property(builder, indent, "discovery", "{\"endpointReferences\":[" + String.join(",", endpointReferences) + "]}", true);
         }
 
         if (hasDeclarationAttributes()) {

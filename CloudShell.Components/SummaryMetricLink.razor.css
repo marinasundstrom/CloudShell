@@ -1,0 +1,33 @@
+.metric-link { min-width: 0; }
+
+.metric-link ::deep fluent-anchor {
+    display: block;
+    height: auto;
+}
+
+.metric-link ::deep fluent-anchor::part(control) {
+    display: grid;
+    align-content: start;
+    justify-content: start;
+    text-align: start;
+    height: auto;
+    min-height: var(--cloudshell-phone-row-height, 44px);
+    min-width: 44px;
+    padding: 0;
+    text-decoration: none;
+    color: var(--cloudshell-accent-foreground);
+}
+
+.metric-reading {
+    display: grid;
+    gap: .18rem;
+    line-height: var(--type-ramp-base-line-height, 20px);
+}
+
+span {
+    text-decoration: underline;
+    text-underline-offset: .15em;
+}
+
+strong { color: var(--cloudshell-text); }
+.metric-link ::deep fluent-anchor:is(:hover, :focus-within) strong { color: inherit; }

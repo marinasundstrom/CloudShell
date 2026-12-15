@@ -692,6 +692,106 @@ should record dependency-start warnings but still attempt to start the
 requested resource. The same setting can be changed from Resource Manager
 Settings unless appsettings provides an explicit value.
 
+## Environment connections
+
+Local development normally uses one environment and one Control Plane. It needs
+no environment catalog or switcher. Shared on-premise installations can offer
+Test, Staging, Production, or other named environments, each with its own Control
+Plane and data directory. Tenant membership and destination authorization remain
+separate from the connection metadata.
+
+`CloudShell.ControlPlane.Client` provides an opt-in
+`AddControlPlaneEnvironmentCatalog` registration. It validates and snapshots
+`ControlPlaneEnvironmentOptions`: `DefaultEnvironmentId` and `Environments`, whose
+entries contain `Id`, `DisplayName`, `BaseAddress`, and `ConnectionProfile`.
+The configuration section name is `CloudShell:EnvironmentConnections`; hosts may
+bind that section in the registration callback. Existing hosts do not bind it
+automatically.
+
+An empty catalog preserves existing local/single-connection behavior. A single
+entry becomes the default; multiple entries require an explicit registered default.
+IDs are case-insensitively unique ASCII identifiers. Base addresses must be absolute
+HTTP(S) URLs without embedded credentials, query, or fragment; reverse-proxy base
+paths receive a trailing slash. Connection profiles are server-side references,
+not tokens or passwords. Configuration is snapshotted so subsequent mutation cannot
+retarget a catalog entry.
+
+This catalog is an administrator allow-list, not a user-visible authorized list.
+`TryGet` does not grant access. It does not replace existing Control Plane managers
+or enable switching. Extensions must not use catalog presence as authorization or
+mutate shared client options.
+
+### Destination-bound clients
+
+`AddControlPlaneEnvironmentConnections` registers the scoped
+`ControlPlaneEnvironmentConnectionFactory`. Hosts must also register the catalog
+and a scoped `IControlPlaneEnvironmentAccess`. There is no default access provider:
+the host must authorize the current caller and resolve a fresh credential and
+scopes for the selected destination/profile. Never share a credential's token cache
+across callers or destinations. Credential providers own secure token acquisition;
+the remote Control Plane still enforces every operation's permissions. Catalog
+configuration by itself does not implement tenant membership.
+
+`ConnectAsync(environmentId)` returns an owned `BoundControlPlaneEnvironment`.
+Its `ControlPlane` implements the existing domain managers for resources, templates,
+events, lifecycle, logs, traces, metrics, usage, health, and notifications. Its
+`Settings`, `TagColors`, and `ContainerHostSettings` projections use the same HTTP
+client and authentication binding. Scopes are snapshotted. Unknown destinations,
+authorization failures, and cancellation do not fall back to another environment.
+
+Each bundle retains its destination for its lifetime, including in-flight requests.
+Callers dispose it after operations complete or are cancelled. Bundles share pooled
+transport lifetime but not authentication handlers; disposing one does not dispose
+another's transport. The default operational transport disables redirects and
+cookies, and rejects requests outside the selected base URI before authentication.
+This prevents automatic credential forwarding and cookie reuse between connections.
+Host overrides of the transport must preserve these guarantees.
+
+This is an opt-in client factory, not a UI switcher. Existing default manager
+registrations remain unchanged. Membership checks, route and provider-view binding,
+and the environment switcher remain tracked in the
+[tenant environments proposal](proposals/core/tenant-environments.md).
+
+## Unsaved navigation protection
+
+The shell owns one `UnsavedNavigationGuard` and a circuit-scoped
+`CloudShell.Components.UnsavedChangesState`. Resource panel links, configuration
+subview links, ordinary routes, and browser history use the same confirmation.
+Stay (also Escape) retains the current view and draft. Discard allows navigation;
+it does not clear drafts before navigation actually succeeds. Reload/external
+navigation uses the browser's unload confirmation.
+
+Editors register a named disposable lease, report dirty/busy state, and dispose
+it when removed. Editors can use `UpdateChanges` with display-safe field summaries.
+`UnsavedFieldChange.Compare` compares saved and proposed values, omitting equal
+fields; values are hidden unless the caller explicitly opts into displaying them.
+The confirmation offers Stay on this page and Leave without saving. A collapsed
+Review unsaved changes section lists changed fields and, for display-approved
+values, saved and proposed values. Never opt secret values, credentials, or credential-bearing URLs
+into display. Legacy editors can still report dirty/busy flags without details. A failed save keeps the dirty
+state; a successful save clears it. Busy saves cannot be discarded through the
+internal dialog. New pending work invalidates approval of an older state.
+Extensions that replace panels without route navigation must call
+`ConfirmNavigationAsync` with their confirmation presenter before replacing the
+content, and only change selection after approval.
+
+Current coverage includes dashboard layout edits, resource tags (including text
+not yet added as a pill), resource configuration Apply forms, Configuration Store
+values, Secrets Vault secrets/certificates, and container application deployment,
+scaling, and routing, plus default container-host settings. Deployment, scaling,
+routing, and default host settings compare against their saved baseline: returning
+fields to their saved values clears the warning. Inactive cookie-only fields do not
+count as changes when session affinity is disabled. Other editors currently retain
+their existing dirty detection; field-level summaries require explicit adoption.
+Scaling refreshes retain each independently edited form;
+saving replicas does not discard a routing draft (or vice versa). Deployment
+refreshes preserve an intentionally empty image field. Collapsing the tag panel preserves
+its draft. Configuration editor parameters do not reload a draft on parent
+rerenders; changing the resource or editing context does reload it. Providers must
+register their own independently saved operational forms. This is not automatic
+form detection, and the remaining custom editors require adoption. Creation
+wizards retain their existing client draft cache and step-preservation behavior.
+
 ## Persistence
 
 Programmatic declarations are startup configuration by default. Calling
@@ -718,3 +818,22 @@ Control Plane that owns the environment, while UI hosts remain clients of
 that Control Plane.
 
 See [Programmatic resources](programmatic-resources.md) for the declaration API.
+
+UI status-page re-execution excludes `/api` paths. API errors preserve their original status and response body; they are not routed through a Razor error page.
+
+### Remote access to the local CloudShell host
+
+The local development distribution registers an authenticated, bound loopback WebUI
+endpoint as a tunnel target after startup. Resource Manager can expose it on demand.
+`DevTunnels:CloudShell` host settings select startup activation, temporary/reserved
+URL lifetime, and restricted/public tunnel access. The C# foreground launcher also
+provides `WithCloudShellTunnel(...)`. No public exposure is enabled by default.
+See [Development tunnels](resources/development-tunnels.md#tunneling-cloudshell-itself)
+for custom-host registration, proxy handling, callback configuration, and limitations.
+
+## Environment customization
+
+Checked-in launcher and UI-host settings can configure environment presentation
+and non-secret extension settings under `CloudShell:Environment`. See the
+[customization guide](environment-customization.md) for C# builder examples,
+color tokens, logos, custom CSS, compatibility, and current limits.

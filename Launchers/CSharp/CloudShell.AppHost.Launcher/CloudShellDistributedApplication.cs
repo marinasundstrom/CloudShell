@@ -1,3 +1,4 @@
+using CloudShell.Configuration;
 using CloudShell.ResourceModel;
 using Microsoft.Extensions.Configuration;
 
@@ -13,7 +14,27 @@ public static class CloudShellDistributedApplication
 
 public sealed class CloudShellDistributedApplicationBuilder
 {
+    private CloudShellEnvironmentOptions? _environment;
+
+    public CloudShellDistributedApplicationBuilder ConfigureEnvironment(Action<CloudShellEnvironmentOptions> configure)
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+        var environment = _environment ?? new();
+        configure(environment);
+        environment.Validate();
+        _environment = environment;
+        return this;
+    }
+
     private readonly string[] _args;
+    private CloudShellWebUiTunnelOptions? _cloudShellTunnel;
+
+    public CloudShellDistributedApplicationBuilder WithCloudShellTunnel(CloudShellWebUiTunnelOptions? options = null)
+    {
+        _cloudShellTunnel = options ?? new();
+        _cloudShellTunnel.Validate();
+        return this;
+    }
     private readonly Dictionary<string, string> _metadata = [];
 
     internal CloudShellDistributedApplicationBuilder(
@@ -89,7 +110,7 @@ public sealed class CloudShellDistributedApplicationBuilder
         CancellationToken cancellationToken = default) =>
         CloudShellHostLauncher.ApplyAsync(
             BuildTemplate(options?.EnvironmentId, options?.Metadata),
-            options ?? new CloudShellHostLauncherOptions(),
+            (options ?? new CloudShellHostLauncherOptions()) with { Environment = options?.Environment ?? _environment },
             CreateSerializerOptions(),
             cancellationToken);
 
@@ -98,7 +119,7 @@ public sealed class CloudShellDistributedApplicationBuilder
         CancellationToken cancellationToken = default) =>
         CloudShellHostLauncher.RunAsync(
             BuildTemplate(options?.EnvironmentId, options?.Metadata),
-            options ?? new CloudShellHostLauncherOptions(),
+            (options ?? new CloudShellHostLauncherOptions()) with { CloudShellTunnel = options?.CloudShellTunnel ?? _cloudShellTunnel, Environment = options?.Environment ?? _environment },
             CreateSerializerOptions(),
             cancellationToken);
 

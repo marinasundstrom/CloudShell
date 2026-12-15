@@ -15,8 +15,7 @@ var builder = CloudShellApplication.CreateBuilder(args);
 
 const string resourceGroupId = "load-balancer";
 var dynamicConfigurationDirectory = Path.Combine(
-    builder.Environment.ContentRootPath,
-    "Data",
+    builder.Configuration["Samples:DataDirectory"] ?? Path.Combine(builder.Environment.ContentRootPath, "Data"),
     "traefik");
 var localHostsFilePath = Environment.GetEnvironmentVariable("CLOUDSHELL_LOCAL_HOSTS_FILE");
 if (!string.IsNullOrWhiteSpace(localHostsFilePath))

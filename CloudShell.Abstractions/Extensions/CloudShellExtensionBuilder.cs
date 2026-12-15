@@ -258,7 +258,8 @@ internal sealed class CloudShellExtensionBuilder(
         string icon,
         int order,
         ResourceTypeProbeOptions? probeOptions = null,
-        ResourceClass resourceClass = ResourceClass.Generic)
+        ResourceClass resourceClass = ResourceClass.Generic,
+        bool requiresResourceDefinitionSupport = false)
     {
         AddResourceType(
             id,
@@ -269,7 +270,8 @@ internal sealed class CloudShellExtensionBuilder(
             typeof(TRegistrationComponent),
             null,
             probeOptions,
-            resourceClass);
+            resourceClass,
+            requiresResourceDefinitionSupport);
 
         return this;
     }
@@ -281,7 +283,8 @@ internal sealed class CloudShellExtensionBuilder(
         string icon,
         int order,
         ResourceTypeProbeOptions? probeOptions = null,
-        ResourceClass resourceClass = ResourceClass.Generic)
+        ResourceClass resourceClass = ResourceClass.Generic,
+        bool requiresResourceDefinitionSupport = false)
     {
         AddResourceType(
             id,
@@ -292,7 +295,8 @@ internal sealed class CloudShellExtensionBuilder(
             typeof(TRegistrationComponent),
             typeof(TUpdateComponent),
             probeOptions,
-            resourceClass);
+            resourceClass,
+            requiresResourceDefinitionSupport);
 
         return this;
     }
@@ -335,6 +339,25 @@ internal sealed class CloudShellExtensionBuilder(
         return this;
     }
 
+    public ICloudShellExtensionBuilder AddResourceConfigurationView<TComponent>(
+        string resourceTypeId, ResourceViewId id, string title, int order,
+        bool showsApplyButton = false, string? groupTitle = null, string? icon = null) =>
+        AddResourceTab<TComponent>(resourceTypeId, id, title, order, showsApplyButton, groupTitle, icon);
+
+    public ICloudShellExtensionBuilder AddResourceOperationsPane<TComponent>(
+        string resourceTypeId, ResourceViewId id, string title, int order,
+        string? groupTitle = null, string? icon = null, bool ownsLayout = true)
+    {
+        AddResourceTab<TComponent>(resourceTypeId, id, title, order, false, groupTitle, icon, isOperational: true);
+        var index = _resourceTypes.FindIndex(type => string.Equals(type.Id, resourceTypeId, StringComparison.OrdinalIgnoreCase));
+        var type = _resourceTypes[index];
+        _resourceTypes[index] = type with
+        {
+            Tabs = type.ResourceTabs.Select(tab => tab.Id == id ? tab with { OwnsLayout = ownsLayout } : tab).ToArray()
+        };
+        return this;
+    }
+
     public ICloudShellExtensionBuilder AddResourceTab<TComponent>(
         string resourceTypeId,
         ResourceViewId id,
@@ -342,11 +365,16 @@ internal sealed class CloudShellExtensionBuilder(
         int order,
         bool showsApplyButton = false,
         string? groupTitle = null,
-        string? icon = null)
+        string? icon = null,
+        bool isOperational = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(resourceTypeId);
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
         ValidateTabId(id);
+        if (string.Equals(id.Identifier, "dashboard", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("The resource route 'dashboard' is reserved for the customizable operations overview. Contribute dashboard sections or use another operational pane ID.");
+        }
 
         var typeIndex = _resourceTypes.FindIndex(type =>
             string.Equals(type.Id, resourceTypeId, StringComparison.OrdinalIgnoreCase));
@@ -368,7 +396,8 @@ internal sealed class CloudShellExtensionBuilder(
                 typeof(TComponent),
                 showsApplyButton,
                 NormalizeGroupTitle(groupTitle),
-                ResolveResourceTabIcon(id, icon)))
+                ResolveResourceTabIcon(id, icon),
+                isOperational))
             .OrderBy(tab => tab.Order)
             .ThenBy(tab => tab.Title, StringComparer.OrdinalIgnoreCase)
             .ToArray();
@@ -506,7 +535,8 @@ internal sealed class CloudShellExtensionBuilder(
         Type registrationComponentType,
         Type? updateComponentType,
         ResourceTypeProbeOptions? probeOptions,
-        ResourceClass resourceClass)
+        ResourceClass resourceClass,
+        bool requiresResourceDefinitionSupport)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
@@ -520,7 +550,8 @@ internal sealed class CloudShellExtensionBuilder(
             registrationComponentType,
             updateComponentType,
             ProbeOptions: probeOptions,
-            ResourceClass: resourceClass));
+            ResourceClass: resourceClass,
+            RequiresResourceDefinitionSupport: requiresResourceDefinitionSupport));
     }
 
     private void AddNavigationItem(

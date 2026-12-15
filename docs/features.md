@@ -71,6 +71,7 @@ Use these terms when summarizing feature and proposal state:
 
 | Area | Canonical docs | Current scope |
 | --- | --- | --- |
+| Resource metadata | [Tags and system labels](resource-metadata.md) | User tags, system label ownership, authoring, API/client projection, filtering, persistence and container discovery scope. |
 | Resource model concepts | [Resource model](resource-model.md), [ResourceDefinition structure](resource-definition-structure.md), [Resource model providers](resource-model-providers.md), [Built-in resource types](resources/resource-types.md), [Capabilities](capabilities.md), [Provider-created and runtime-managed resources](runtime-managed-resources.md) | Resource classes, types, definitions, attributes, capabilities, operations, provider contracts, graph resolution, runtime-managed projections, visibility, ownership, and diagnostics. |
 | Resource templates and apply | [Resource templates](resource-templates.md), [Programmatic resources](programmatic-resources.md), [Integration story](integration-story.md) | YAML/JSON templates, apply modes, `ResourceGraphBuilder`, `DefineResources(...)`, `DefineInitialTemplate(...)`, launcher apply, builder-owned authoring, and language-builder parity. |
 | Resource identity and permissions | [Resource identity and permissions](resource-identity-and-permissions.md), [Authentication and authorization](authentication-and-authorization.md) | Built-in and external identity, principals, grants, auth boundaries, and resource access behavior. |
@@ -80,7 +81,7 @@ Use these terms when summarizing feature and proposal state:
 
 | Area | Canonical docs | Current scope |
 | --- | --- | --- |
-| Application resources | [Built-in resource types](resources/resource-types.md), [Application resources](resources/application-resources.md), [Executable applications](resources/executable-applications.md), [ASP.NET Core applications](resources/aspnet-core-applications.md), [JavaScript applications](resources/javascript-applications.md), [Java applications](resources/java-applications.md), [Go applications](resources/go-applications.md), [Python applications](resources/python-applications.md) | Stable application resource concepts, launch/runtime behavior, environment, service discovery, logs, monitoring, and language-specific app providers. |
+| Application resources | [Built-in resource types](resources/resource-types.md), [Application resources](resources/application-resources.md), [Executable applications](resources/executable-applications.md), [Process supervision](resources/process-supervision.md), [ASP.NET Core applications](resources/aspnet-core-applications.md), [JavaScript applications](resources/javascript-applications.md), [Java applications](resources/java-applications.md), [Go applications](resources/go-applications.md), [Python applications](resources/python-applications.md) | Stable application resource concepts, launch/runtime behavior, environment, service discovery, logs, monitoring, and language-specific app providers. |
 | Container applications | [Container Apps](resources/container-apps.md) | Container app Resource Manager behavior, images, replicas, ingress, load-balancer/name-mapping relationships, runtime-managed replicas, readiness, diagnostics, and monitoring. |
 | Container hosts | [Container Hosts](resources/container-hosts.md) | Generic container-host resource shape, host descriptors, resolver order, capabilities, diagnostics, runtime boundaries, and provider/launcher parity. |
 | Storage and volumes | [Storage and Volumes](resources/storage-and-volumes.md) | Storage/volume resource types, volume-consumer payloads, mount materialization observations, Resource Manager storage views, permissions, diagnostics, and provider/launcher parity. |
@@ -104,6 +105,7 @@ Use these terms when summarizing feature and proposal state:
 
 | Area | Canonical docs | Current scope |
 | --- | --- | --- |
+| Resource operations workspace | [Operations workspace](operations-workspace.md) | Full inventory/compact selected-resource layout, system and resource dashboards, type defaults, organization/user layouts, standard/custom operational panes, and preserved configuration workflows. |
 | Shell and UI structure | [UI structure](ui-structure.md), [Shell customization](shell-customization.md), [UI composition](ui-composition.md), [Notifications and toasts](notifications-and-toasts.md) | Current shell layout, settings/navigation patterns, reusable composition primitives, notification/toast contracts, and product UI boundaries. |
 | Extensions | [Extensions](extensions.md), [Control Plane resource providers](extensions/control-plane-resource-providers.md), [Resource Manager UI extensions](extensions/resource-manager-ui.md), [UI extensions](extensions/ui.md) | Extension contracts, provider boundaries, Resource Manager UI contributions, and shell extension guidance. |
 | Localization | [Localization](localization.md) | User-facing text and localization guidance. |
@@ -116,3 +118,12 @@ Use these terms when summarizing feature and proposal state:
 | Future directions | [Future directions](future/) | Deferred strategic ideas that are not active roadmap work. |
 | Refactoring | [Refactoring tracker](refactoring.md) | Active cross-cutting cleanup and boundary work that is not itself a feature proposal. |
 | Decisions and history | [ADR](../ADR.md), [Changelog](../CHANGELOG.md) | Durable decisions and landed change history. |
+
+## Development tunnels
+
+- [Development tunnels](resources/development-tunnels.md): temporary public endpoint
+  exposure, provider runtime, launcher authoring, and explicit discovery selection.
+
+- [Application development loop](resources/application-development-loop.md): contextual tunnel setup, Rebuild, and Rebuild and restart.
+
+Environment theme and branding configuration: [Environment customization](environment-customization.md).

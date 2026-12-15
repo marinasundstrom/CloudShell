@@ -52,6 +52,7 @@ internal static class ResourceTabComponentParameterResolver
         else if (context.Tab.Id == ResourcePredefinedViewIds.Traces)
         {
             parameters["TraceId"] = context.TraceId;
+            parameters["SpanId"] = context.SpanId;
             parameters["ScopeResourceId"] = context.ScopeResourceId;
         }
         else if (context.Tab.Id == ResourcePredefinedViewIds.Metrics)

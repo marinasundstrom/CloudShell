@@ -4,18 +4,56 @@
     var compactViewportQuery = window.matchMedia &&
         window.matchMedia("(max-width: 56.25rem)");
 
-    setNavCollapsed(isCompactViewport() || readStoredNavCollapsed() === true);
+    var desktopCollapsed = readStoredNavCollapsed() === true;
+    setNavCollapsed(isCompactViewport() || desktopCollapsed);
     initializeAccountSelectors();
 
     if (compactViewportQuery) {
-        compactViewportQuery.addEventListener("change", syncDrawerAccessibility);
+        compactViewportQuery.addEventListener("change", function () {
+            // Reserve the correct sidebar width before the interactive render.
+            setNavCollapsed(isCompactViewport() || desktopCollapsed);
+        });
+    }
+
+    // A mobile inventory overlays only the resource workspace. Keep shell
+    // navigation and provider dialogs available outside that workspace.
+    var inventoryViewport = window.matchMedia("(max-width: 760px)");
+    inventoryViewport.addEventListener("change", function () {
+        if (!inventoryViewport.matches) {
+            document.querySelector(".inventory-backdrop")?.click();
+        }
+    });
+
+    var viewportObserver;
+    function notifyViewportChanged() {
+        if (viewportObserver) {
+            viewportObserver.invokeMethodAsync("ViewportChanged", isCompactViewport()).catch(function () {});
+        }
     }
 
     window.cloudShellNav = {
+        isInventoryDrawer: function () {
+            return inventoryViewport.matches;
+        },
+        observeViewport: function (observer, desktopPreference) {
+            desktopCollapsed = desktopPreference;
+            setNavCollapsed(isCompactViewport() || desktopCollapsed);
+            viewportObserver = observer;
+            if (compactViewportQuery) {
+                compactViewportQuery.removeEventListener("change", notifyViewportChanged);
+                compactViewportQuery.addEventListener("change", notifyViewportChanged);
+            }
+            return isCompactViewport();
+        },
+        stopObservingViewport: function () {
+            viewportObserver = null;
+            if (compactViewportQuery) compactViewportQuery.removeEventListener("change", notifyViewportChanged);
+        },
         setCollapsed: function (collapsed, persist) {
             setNavCollapsed(collapsed);
 
             if (persist) {
+                desktopCollapsed = collapsed;
                 writeStoredNavCollapsed(collapsed);
             }
         },
@@ -51,12 +89,34 @@
     };
 
     window.cloudShellLayout = {
+        focusTraceSection: function (section, details) {
+            const target = details ? section : section?.querySelector('.trace-span-row[aria-pressed="true"]');
+            if (!target) return;
+            target.focus({ preventScroll: true });
+            target.scrollIntoView({ block: details ? "start" : "center", behavior: "instant" });
+        },
+        revealTraceSpan: function (waterfall) {
+            const row = waterfall?.querySelector('.trace-span-row[aria-pressed="true"]');
+            if (!row) return;
+            const offset = row.getBoundingClientRect().top - waterfall.getBoundingClientRect().top;
+            waterfall.scrollTop += offset - Math.max(0, (waterfall.clientHeight - row.offsetHeight) / 2);
+            // Keep the result visible outside the nested scroller without stealing typing focus.
+            if (waterfall.parentElement?.querySelector(".trace-tools:focus-within")) {
+                row.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+            }
+        },
         scrollToTop: function () {
+            // A returning list may have restored focus while the mobile drawer closed.
+            const target = document.activeElement;
+            if (target?.hasAttribute("data-restore-focus")) {
+                target.scrollIntoView({ block: "nearest", inline: "nearest" });
+                return;
+            }
             window.scrollTo({ top: 0, left: 0, behavior: "instant" });
             document.documentElement.scrollTop = 0;
             document.body.scrollTop = 0;
 
-            document.querySelectorAll(".shell-main, .shell-content").forEach(function (element) {
+            document.querySelectorAll(".shell-main, .shell-content, .operations-main, .operations-content").forEach(function (element) {
                 element.scrollTop = 0;
                 element.scrollLeft = 0;
             });
@@ -126,7 +186,7 @@
 
     function initializeAccountSelectors() {
         initializeAccountLanguageSelectors();
-        initializeAccountThemeSelectors();
+        initializeAccountColorSchemeSelectors();
     }
 
     function initializeAccountLanguageSelectors() {
@@ -152,8 +212,8 @@
         });
     }
 
-    function initializeAccountThemeSelectors() {
-        document.querySelectorAll("[data-cloudshell-theme-select]").forEach(function (select) {
+    function initializeAccountColorSchemeSelectors() {
+        document.querySelectorAll("[data-cloudshell-color-scheme-select]").forEach(function (select) {
             if (select.dataset.cloudshellInitialized === "true") {
                 return;
             }
@@ -316,37 +376,16 @@
         }
     };
 
-    document.addEventListener("pointerdown", function (event) {
-        closeOpenFluentMenus(event.target);
-    }, true);
-
-    document.addEventListener("focusin", function (event) {
-        closeOpenFluentMenus(event.target);
-    }, true);
-
+    // Fluent owns dismissal and the Blazor render tree for its menus and overlays.
     document.addEventListener("keydown", function (event) {
         trapDrawerFocus(event);
 
         if (event.key === "Escape") {
-            closeOpenFluentMenus(null);
+            var inventory = event.target.closest("#resource-inventory");
+            if (inventory && !inventory.querySelector('fluent-select[open], [aria-haspopup="true"][aria-expanded="true"]')) {
+                inventory.parentElement.querySelector(".inventory-backdrop")?.click();
+            }
         }
     }, true);
-
-    function closeOpenFluentMenus(target) {
-        if (target && (
-            target.closest("fluent-menu") ||
-            target.closest(".fluent-menubutton-container") ||
-            target.closest(".action-overflow-button"))) {
-            return;
-        }
-
-        document.querySelectorAll("fluent-anchored-region, .fluent-overlay").forEach(function (element) {
-            element.remove();
-        });
-
-        document.querySelectorAll("fluent-button[aria-haspopup='true']").forEach(function (button) {
-            button.removeAttribute("aria-expanded");
-        });
-    }
 
 })();

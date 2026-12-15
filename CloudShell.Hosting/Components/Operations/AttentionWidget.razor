@@ -1,0 +1,89 @@
+@inject ShellCatalog Catalog
+@inject IStringLocalizer<SharedResource> L
+
+@if (Context.IsLoading)
+{
+    <PanelLoadingIndicator Label="@L["Loading resource inventory…"].Value" />
+}
+@if (Context.Error is not null)
+{
+    <p role="alert">@L["Resource inventory could not be refreshed. Use Refresh to try again."]</p>
+}
+else if (Context.FailureHistoryUnavailable)
+{
+    <p role="status">@L["Recent resource failures could not be checked."]</p>
+}
+@if (Items.Length > 0)
+{
+    <div @key="Start" class="attention-list" role="region" tabindex="0" aria-label="@L["Resources needing attention"]">
+        <ResourceLinkList AriaLabel="@L["Resources needing attention"].Value" Items="@Items.Skip(Start).Take(PageSize)"
+                          GetLabel="Context.GetLabel" GetHref="@(r => Context.DashboardHref(r.Id))"
+                          GetIconName="@(r => ResourceTypeDisplay.Resolve(r, Catalog)?.Icon)"
+                          GetStateLabel="@(r => L[r.State.ToString()!].Value)" GetProgressLabel="Context.GetLifecycleProgressLabel">
+            <Details Context="resource">
+                @{
+                    var health = Context.Health.GetValueOrDefault(resource.Id);
+                    var failure = Context.Failures.GetValueOrDefault(resource.Id);
+                    var mismatch = ResourceLifecycleDisplay.HasStateHealthIncongruity(resource, health);
+                }
+                @if (failure is not null || health?.Status == ResourceHealthStatus.Unhealthy || mismatch)
+                {
+                    <div class="attention-status">
+                        @if (failure is not null)
+                        {
+                            <FluentAnchor Appearance="Appearance.Hypertext"
+                                          Href="@OperationsNavigation.Pane(resource.Id, "activity")">@ResourceFailureSignalDisplay.GetTitle(failure, L)</FluentAnchor>
+                        }
+                        @if (health?.Status == ResourceHealthStatus.Unhealthy)
+                        {
+                            <HealthPill Status="ResourceHealthStatus.Unhealthy" Label="@L["Unhealthy"].Value" Title="@L["Health: Unhealthy"].Value" />
+                        }
+                        @if (mismatch)
+                        {
+                            <span class="attention-mismatch">@L["Health checks still passing"]</span>
+                        }
+                        @if (health?.Status == ResourceHealthStatus.Unhealthy || mismatch)
+                        {
+                            <ResourceHealthLink Resource="resource" Summary="health" ResourceType="@ResourceTypeDisplay.Resolve(resource, Catalog)" />
+                        }
+                    </div>
+                }
+            </Details>
+        </ResourceLinkList>
+    </div>
+    @if (Items.Length > PageSize)
+    {
+        <ResourcePager Start="Start" PageSize="PageSize" Count="Items.Length" OnMove="Move"
+                       PreviousLabel="@L["Previous page"].Value" NextLabel="@L["Next page"].Value" />
+    }
+}
+else if (!Context.IsLoading && Context.Error is null && !Context.FailureHistoryUnavailable)
+{
+    <p>@L[Context.Resources.Count == 0 ? "No resources in this inventory." : "No resources need attention."]</p>
+}
+
+@code {
+    [CascadingParameter] public OperationsWorkspaceContext Context { get; set; } = default!;
+
+    private const int PageSize = 4;
+    private int Start;
+    private Resource[] Items = [];
+    private sealed record AttentionItem(Resource Resource, ResourceHealthSummary? Health, ResourceFailureSignal? Failure);
+
+    protected override void OnParametersSet()
+    {
+        Items = Context.Resources
+            .Select(r => new AttentionItem(r, Context.Health.GetValueOrDefault(r.Id), Context.Failures.GetValueOrDefault(r.Id)))
+            .Where(item => ResourceAttentionSignalResolver.Resolve(item.Resource, item.Health, item.Failure, L) is not null)
+            .OrderByDescending(item => item.Failure?.Severity == ResourceSignalSeverity.Error || item.Health?.Status == ResourceHealthStatus.Unhealthy)
+            .Select(item => item.Resource)
+            .ToArray();
+        Move(0);
+    }
+
+    private void Move(int direction)
+    {
+        var lastPage = Math.Max(0, Items.Length - 1) / PageSize;
+        Start = Math.Clamp(Start / PageSize + direction, 0, lastPage) * PageSize;
+    }
+}

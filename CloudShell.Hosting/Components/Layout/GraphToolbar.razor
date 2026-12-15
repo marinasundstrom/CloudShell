@@ -1,0 +1,64 @@
+@inject IStringLocalizer<SharedResource> L
+
+<div class="resource-graph-summary" role="group" aria-label="@SummaryLabel">
+    @Stats
+    @if (ShowSearch)
+    {
+        <FluentSearch Value="@Finder.Search" ValueChanged="FindAsync" Immediate="true" @onkeydown="FindKeyDown"
+                      Placeholder="@SearchLabel" aria-label="@SearchLabel"
+                      Style="flex: 1 1 12rem; min-width: 0; max-width: 22rem" />
+    }
+    @if (Layers is not null)
+    {
+        <div class="resource-graph-options" role="group" aria-label="@L["Layers"]">
+            @Layers
+        </div>
+    }
+</div>
+@if (!string.IsNullOrWhiteSpace(Finder.Search))
+{
+    <div class="resource-graph-match">
+        <MatchNavigation Count="Finder.Count" Index="Finder.MatchIndex" OnMove="MoveAsync"
+                         PreviousLabel="@L["Previous match"].Value" NextLabel="@L["Next match"].Value"
+                         EmptyLabel="@EmptyLabel" PositionFormat="@L["{0} of {1}"].Value">
+            @if (Finder.Match is { } node)
+            {
+                @if (node.DetailUrl is { Length: > 0 } href)
+                {
+                    <FluentAnchor Appearance="Appearance.Hypertext" Href="@href"><span>@node.Label</span></FluentAnchor>
+                }
+                else
+                {
+                    <strong>@node.Label</strong>
+                }
+                <span>@node.Type</span>
+            }
+        </MatchNavigation>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public GraphFinder Finder { get; set; } = default!;
+    [Parameter, EditorRequired] public string SummaryLabel { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string SearchLabel { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string EmptyLabel { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public RenderFragment Stats { get; set; } = default!;
+    [Parameter] public RenderFragment? Layers { get; set; }
+    [Parameter] public bool ShowSearch { get; set; } = true;
+    [Parameter] public EventCallback FocusMatch { get; set; }
+
+    private Task FindKeyDown(KeyboardEventArgs args) =>
+        args.Key == "Enter" && Finder.Count > 0 ? MoveAsync(args.ShiftKey ? -1 : 1) : Task.CompletedTask;
+
+    private Task FindAsync(string? query)
+    {
+        Finder.SetSearch(query);
+        return FocusMatch.InvokeAsync();
+    }
+
+    private Task MoveAsync(int step)
+    {
+        Finder.Move(step);
+        return FocusMatch.InvokeAsync();
+    }
+}

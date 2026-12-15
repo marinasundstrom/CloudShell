@@ -16,13 +16,15 @@ public static class ResourceModelSqlServerConnectionSupport
         Resource server,
         IConfiguration configuration,
         string databaseName,
-        out string connectionString)
+        out string connectionString,
+        IContainerHostCommandPlatform? commandPlatform = null)
     {
         connectionString = string.Empty;
 
         var endpoint = GetTdsEndpoint(server);
         if (endpoint is null ||
-            !TryCreateDataSource(endpoint, out var dataSource))
+            !TryCreateDataSource(endpoint, out var dataSource,
+                commandPlatform?.CreatePlan(server.EffectiveResourceId).Connectivity ?? ContainerHostConnectivity.Local))
         {
             return false;
         }
@@ -47,13 +49,15 @@ public static class ResourceModelSqlServerConnectionSupport
         string databaseName,
         string userName,
         string password,
-        out string connectionString)
+        out string connectionString,
+        IContainerHostCommandPlatform? commandPlatform = null)
     {
         connectionString = string.Empty;
 
         var endpoint = GetTdsEndpoint(server);
         if (endpoint is null ||
-            !TryCreateDataSource(endpoint, out var dataSource))
+            !TryCreateDataSource(endpoint, out var dataSource,
+                commandPlatform?.CreatePlan(server.EffectiveResourceId).Connectivity ?? ContainerHostConnectivity.Local))
         {
             return false;
         }
@@ -117,18 +121,19 @@ public static class ResourceModelSqlServerConnectionSupport
 
     private static bool TryCreateDataSource(
         NetworkingEndpointRequestValue endpoint,
-        out string dataSource)
+        out string dataSource,
+        ContainerHostConnectivity connectivity)
     {
         dataSource = string.Empty;
 
-        var host = endpoint.Host;
+        var host = connectivity.ResolveServiceHost(endpoint.Host ?? endpoint.IpAddress);
         if (string.IsNullOrWhiteSpace(host) ||
             endpoint.Port is not > 0)
         {
             return false;
         }
 
-        dataSource = $"{host.Trim()},{endpoint.Port.Value.ToString(CultureInfo.InvariantCulture)}";
+        dataSource = $"{ContainerHostConnectivity.FormatHost(host)},{endpoint.Port.Value.ToString(CultureInfo.InvariantCulture)}";
         return true;
     }
 
