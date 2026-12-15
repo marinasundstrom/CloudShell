@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Fixed standalone CLI packaging on clean checkouts and added a package workflow check for the bundled host restore.
+
 - Show CLI usage for -h and --help after commands and arguments, while preserving help as a positional resource ID.
 
 - Use stable .NET 11 packages for persistence, identity, configuration and dependency injection. Restore EF tooling alongside DocFX and record the running EF version when baselining older databases.

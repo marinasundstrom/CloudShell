@@ -79,6 +79,12 @@ jobs:
           echo "package-version=$version" >> "$GITHUB_OUTPUT"
           echo "Building CloudShell packages at version $version"
 
+      # A solution restore would hide a missing bundled-host dependency in standalone packs.
+      - name: Verify standalone CLI restore includes the bundled host
+        run: |
+          dotnet restore CloudShell.Cli/CloudShell.Cli.csproj
+          test -s CloudShell.LocalDevelopmentHost/obj/project.assets.json
+
       - name: Restore package projects
         run: dotnet restore CloudShell.Packages.slnx
 

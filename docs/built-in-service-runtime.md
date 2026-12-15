@@ -94,8 +94,12 @@ Set `CLOUDSHELL_LOCAL_REGISTRY_PORT` to use another loopback port. The script
 uses a fixed `cloudshell-local-registry` container, validates its published
 port before reuse, and prints the corresponding host image overrides.
 
-To prove that a locally packed CLI pulls from the local registry, pack it with
-the repository override and run the shared verification script:
+Packing the CLI project directly restores the bundled development host, so a
+clean checkout needs no separate solution restore. The pack step publishes
+the host into the tool package. A normal CLI build skips the host build.
+
+To check the installed CLI against the local registry, pack it with the
+repository override and run the shared verification script:
 
 ```bash
 dotnet pack CloudShell.Cli/CloudShell.Cli.csproj \
