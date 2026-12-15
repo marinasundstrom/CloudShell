@@ -4,7 +4,7 @@ set -euo pipefail
 repository_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 image_tag=${1:-local}
 image_repository=${2:-cloudshell}
-dotnet_version=${DOTNET_VERSION:-11.0-preview}
+dotnet_version=${DOTNET_VERSION:-11.0}
 
 services=(
   "configuration-store:CloudShell.ConfigurationStoreService"

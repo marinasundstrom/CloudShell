@@ -1,4 +1,4 @@
-ARG DOTNET_VERSION=11.0-preview
+ARG DOTNET_VERSION=11.0
 FROM mcr.microsoft.com/dotnet/sdk:${DOTNET_VERSION} AS build
 WORKDIR /src
 COPY . .

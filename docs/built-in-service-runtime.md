@@ -79,7 +79,7 @@ eng/containers/build-built-in-services.sh 0.1.0-preview.5
 ```
 
 The Dockerfiles accept `DOTNET_VERSION` as a build argument and default to
-`11.0-preview`.
+`11.0`.
 
 ### Local Registry
 
