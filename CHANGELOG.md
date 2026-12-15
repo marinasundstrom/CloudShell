@@ -20,7 +20,8 @@ link to ADR entries when a change depends on a recorded decision.
   local registration procedures in [routed editors](docs/hosting-model.md#routed-provider-views).
 
 - Guard creation wizards and offer explicit [draft retention](docs/hosting-model.md#registration-drafts)
-  within one authorized circuit. Cover Stay, restore and discard in Chromium
+  within one authorized circuit. Test route and draft ID isolation, single use and
+  invalidation. Cover Stay, restore and discard in Chromium
   ([ADR-20261215-006](ADR.md#adr-20261215-006-keep-registration-drafts-within-one-authorized-circuit)).
 
 - Isolate [provider runtime views](docs/hosting-model.md#routed-provider-views)
