@@ -33,8 +33,8 @@ _disableToc: true
         <p>One SignalR API runs on three containers. Inspect the active revision and each replica behind the route.</p>
       </div>
       <div role="tabpanel" id="panel-resource-graph" aria-labelledby="view-resource-graph" hidden>
-        <a href="../images/showcase-resource-graph.png"><img src="../images/showcase-resource-graph.png" alt="CloudShell resource graph showing the SignalR frontend and its API dependency" loading="lazy"></a>
-        <p>Follow the connection from the SignalR frontend to the API it needs.</p>
+        <a href="../images/showcase-resource-graph.png"><img src="../images/showcase-resource-graph.png" alt="Java and .NET publishers connected to RabbitMQ and its data volume" loading="lazy"></a>
+        <p>Java and .NET publish to the same RabbitMQ broker. Follow the graph to the volume that stores its data.</p>
       </div>
       <div role="tabpanel" id="panel-resources" aria-labelledby="view-resources" hidden>
         <a href="../images/showcase-resources.png"><img src="../images/showcase-resources.png" alt="CloudShell resource inventory showing the host, network and two running SignalR applications" loading="lazy"></a>

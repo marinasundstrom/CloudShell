@@ -20,8 +20,8 @@ The SQL Server resource gives applications a stable database-service dependency 
 - **Connected diagnostics.** Move between the server, databases, applications, logs, health, activity, and dependency graph.
 
 <figure class="cs-doc-shot">
-  <a href="../../images/resource-sql-server-databases.png"><img src="../../images/resource-sql-server-databases.png" alt="CloudShell SQL Server resource showing running state and its declared application database"></a>
-  <figcaption>The integrated Databases view keeps declared database state and provisioning intent beside the SQL Server resource lifecycle.</figcaption>
+  <a href="../../images/resource-sql-server-databases.png"><img src="../../images/resource-sql-server-databases.png" alt="SQL Server Databases view showing application_topology and its provisioning policy"></a>
+  <figcaption>CloudShell ensures that <code>application_topology</code> exists. The State column shows whether the provider has reported its current status.</figcaption>
 </figure>
 
 ## Minimal resource template

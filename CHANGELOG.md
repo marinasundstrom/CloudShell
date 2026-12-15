@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Showed the shared RabbitMQ broker and volume in the homepage tour and refreshed the Java, RabbitMQ and SQL Server guide images from running samples.
+
 - Updated all four homepage screenshots and the .NET trace and container replica guides using the Application Topology and SignalR samples.
 
 - Increased the default gap between two connected resource cards so the dependency label stays readable.

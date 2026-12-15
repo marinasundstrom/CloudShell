@@ -22,7 +22,7 @@ The RabbitMQ resource provides a broker boundary that applications can depend on
 
 <figure class="cs-doc-shot">
   <a href="../../images/resource-rabbitmq-graph.png"><img src="../../images/resource-rabbitmq-graph.png" alt="CloudShell resource graph focused on a running RabbitMQ broker, its .NET and Java publishers, and persistent volume"></a>
-  <figcaption>RabbitMQ remains a first-class resource between two running publisher applications and its persistent data volume.</figcaption>
+  <figcaption>The Java and .NET publishers share one RabbitMQ broker. The broker stores its data on a persistent volume.</figcaption>
 </figure>
 
 ## Minimal resource template
@@ -61,7 +61,7 @@ CloudShell can project a focused, observed view of broker-native topology into t
 
 <figure class="cs-doc-shot">
   <a href="../../images/resource-rabbitmq-topology.png"><img src="../../images/resource-rabbitmq-topology.png" alt="CloudShell RabbitMQ topology view showing virtual-host totals and the queues used by .NET and Java publisher applications"></a>
-  <figcaption>The topology view surfaces the broker facts that help explain the application environment while preserving a link to RabbitMQ Management for deeper administration.</figcaption>
+  <figcaption>Each publisher has its own queue. Both queues receive messages from either publisher through the same fan-out exchange.</figcaption>
 </figure>
 
 This is deliberately an integrated diagnostic surface rather than a complete broker console. It keeps common operational facts beside resource relationships, access, logs, activity, and endpoints; RabbitMQ Management remains the authoritative tool for the full set of broker-native operations.
