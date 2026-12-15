@@ -3762,6 +3762,12 @@ public sealed class SampleSmokeTests
         {
             await StopResourceIfRunningAsync(host, apiResourceId);
         }
+
+        // Stopping the launcher alone can leave a watched project serving traffic.
+        using var probe = new TcpClient();
+        var error = await Assert.ThrowsAsync<SocketException>(
+            () => probe.ConnectAsync(IPAddress.Loopback, targetPort));
+        Assert.Equal(SocketError.ConnectionRefused, error.SocketErrorCode);
     }
 
     [Fact]

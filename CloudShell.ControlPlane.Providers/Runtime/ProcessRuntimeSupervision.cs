@@ -223,18 +223,25 @@ internal sealed class ProcessRuntimeSupervision : IAsyncDisposable
             if (_entries.TryGetValue(id, out var empty) && empty.Ownership is { IsPending: false } ownership) ownership.Clear();
             return;
         }
-        await StopProcessAsync(process, _grace).ConfigureAwait(false);
+        // On Unix the dotnet watch launcher exits on SIGTERM, orphaning the watcher
+        // and application before a subsequent tree kill can reach them.
+        var stopWatchTree = !OperatingSystem.IsWindows() &&
+            _entries.TryGetValue(id, out var owner) && !owner.Adopted &&
+            process.StartInfo.FileName == "dotnet" &&
+            process.StartInfo.ArgumentList.FirstOrDefault() == "watch";
+        await StopProcessAsync(process, _grace, stopWatchTree).ConfigureAwait(false);
         _processes.TryRemove(id, out _);
         process.Dispose();
         if (_entries.TryGetValue(id, out var entry)) entry.Ownership?.Clear();
     }
 
-    internal static async Task StopProcessAsync(Process process, TimeSpan grace)
+    internal static async Task StopProcessAsync(Process process, TimeSpan grace, bool stopWatchTree = false)
     {
         if (process.HasExited) return;
         try
         {
-            if (OperatingSystem.IsWindows()) process.CloseMainWindow();
+            if (stopWatchTree) process.Kill(entireProcessTree: true);
+            else if (OperatingSystem.IsWindows()) process.CloseMainWindow();
             else Kill(process.Id, 15);
             await process.WaitForExitAsync().WaitAsync(grace).ConfigureAwait(false);
         }

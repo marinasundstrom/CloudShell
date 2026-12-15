@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Stop watched .NET projects on Unix without leaving the watcher and application listening after the launcher exits.
+
 - Run both registry checks without a silent Compose skip and stop pulling unused SQL Server and Keycloak images for registry CI.
 
 - Check the identity registration wizard and provisioning target in the Keycloak smoke tests, and preserve other Compose projects during cleanup.
