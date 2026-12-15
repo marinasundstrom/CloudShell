@@ -34,6 +34,20 @@ options. See [Development tunnels](docs/resources/development-tunnels.md#provide
 
 ## 2026-12-03
 
+### ADR-20261203-007: Keep resource-action services alive for the operation
+
+The registered in-process Control Plane executes resource actions in a dedicated
+dependency-injection scope, resolved before the first asynchronous suspension
+while the caller's authentication context is available. That scope remains alive
+through dependency startup and action completion, independently of a WebUI circuit
+or HTTP request scope. The caller and operation scope must both authorize the
+action before dispatch. Explicit cancellation tokens remain effective. Page
+disposal alone does not dispose an operation's services. Resource-change events
+are forwarded to the originating manager's current subscribers.
+
+The hosting and startup-recovery contracts still govern host termination and
+recovery. The scope lasts only until the action finishes.
+
 ### ADR-20261203-006: Author development environment customization through host configuration
 
 Checked-in launchers may configure an environment display name, typed theme

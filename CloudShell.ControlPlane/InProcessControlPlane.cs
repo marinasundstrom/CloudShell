@@ -15,6 +15,7 @@ using CloudShell.ControlPlane.ResourceManager.Platform;
 using CloudShell.ControlPlane.ResourceManager.Recovery;
 using CloudShell.ControlPlane.ResourceModel;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using System.Globalization;
 using System.Security.Claims;
@@ -72,7 +73,8 @@ public sealed class InProcessControlPlane(
     ICloudShellNotificationStore? notifications = null,
     IEnumerable<ICloudShellNotificationActionHandler>? notificationActionHandlers = null,
     IEnumerable<IResourceTypeProvider>? resourceTypeProviders = null,
-    ResourceDefinitionSchemaCatalog? resourceDefinitionSchemaCatalog = null) : IControlPlane
+    ResourceDefinitionSchemaCatalog? resourceDefinitionSchemaCatalog = null,
+    IServiceScopeFactory? operationScopes = null) : IControlPlane
 {
     private const string PreferredUsernameClaimType = "preferred_username";
     private const string UnauthenticatedRequestActor = "user";
@@ -688,6 +690,30 @@ public sealed class InProcessControlPlane(
         ExecuteResourceActionCommand command,
         CancellationToken cancellationToken = default)
     {
+        if (operationScopes is null)
+            return await ExecuteResourceActionCoreAsync(command, cancellationToken);
+
+        // Resolve while the caller's authentication context is still available, then
+        // retain the operation's dependencies until dispatch and dependency startup finish.
+        await using var scope = operationScopes.CreateAsyncScope();
+        var executor = scope.ServiceProvider.GetRequiredService<InProcessControlPlane>();
+        void ForwardChange(object? sender, ResourceChangeNotification change) => NotifyResourcesChanged(change);
+        executor.ResourcesChanged += ForwardChange;
+        try
+        {
+            return await executor.ExecuteResourceActionCoreAsync(command, cancellationToken, this);
+        }
+        finally
+        {
+            executor.ResourcesChanged -= ForwardChange;
+        }
+    }
+
+    private async Task<ResourceProcedureResult> ExecuteResourceActionCoreAsync(
+        ExecuteResourceActionCommand command,
+        CancellationToken cancellationToken,
+        InProcessControlPlane? caller = null)
+    {
         var resourceId = RequireValue(command.ResourceId, nameof(command.ResourceId));
         var actionId = RequireValue(command.ActionId, nameof(command.ActionId));
         var resource = resourceManager.GetResource(resourceId)
@@ -699,7 +725,10 @@ public sealed class InProcessControlPlane(
         var group = resourceManager.GetGroupForResource(resource.Id);
         var actionPermission = ResourceActionPermissions.GetRequiredPermission(action);
         var triggeredBy = ResolveTriggeredBy(command.TriggeredBy);
-        if (!CanAccessResource(resource.Id, group?.Id, actionPermission, command.ActingIdentity))
+        // A newly resolved authorization service must never widen the caller's access.
+        // Consult the caller only before the first await, while its scope is still alive.
+        if (caller?.CanAccessResource(resource.Id, group?.Id, actionPermission, command.ActingIdentity) == false ||
+            !CanAccessResource(resource.Id, group?.Id, actionPermission, command.ActingIdentity))
         {
             RecordDeniedResourceAction(resource, action, actionPermission, triggeredBy);
             throw ControlPlaneAccessDeniedException.ForResource(

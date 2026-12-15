@@ -226,7 +226,9 @@ public static class CloudShellControlPlaneApplicationBuilderExtensions
             ServiceDescriptor.Singleton<IResourceProvider, CloudShellResourceProvider>());
         builder.Services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IResourceProvider, ManagedResourceProvider>());
-        builder.Services.AddScoped<IControlPlane, InProcessControlPlane>();
+        builder.Services.AddScoped<InProcessControlPlane>();
+        builder.Services.AddScoped<IControlPlane>(
+            serviceProvider => serviceProvider.GetRequiredService<InProcessControlPlane>());
         builder.Services.AddScoped<IResourceManager>(
             serviceProvider => serviceProvider.GetRequiredService<IControlPlane>());
         builder.Services.AddScoped<IResourceTemplateManager>(

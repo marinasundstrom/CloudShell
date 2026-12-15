@@ -10,6 +10,11 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Resource actions use an operation-owned service scope so reloading the WebUI
+  during dependency startup does not dispose services still needed by the action.
+  Authorization, cancellation, and resource-change notifications are preserved
+  ([ADR-20261203-007](ADR.md#adr-20261203-007-keep-resource-action-services-alive-for-the-operation)).
+
 - Fixed standalone CLI packaging on clean checkouts and added a package workflow check for the bundled host restore.
 
 - Show CLI usage for -h and --help after commands and arguments, while preserving help as a positional resource ID.

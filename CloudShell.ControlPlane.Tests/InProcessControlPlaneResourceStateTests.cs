@@ -48,6 +48,92 @@ namespace CloudShell.ControlPlane.Tests;
 
 public sealed class InProcessControlPlaneResourceStateTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ResourceActionOwnsScopeUntilCompletionAfterCallerScopeIsDisposed(bool cancel)
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var leases = new List<ActionScopeLease>();
+        var services = new ServiceCollection();
+        services.AddScoped(_ => { var lease = new ActionScopeLease(); leases.Add(lease); return lease; });
+        services.AddScoped(sp => CreateControlPlaneHost(
+            [CreateResource("target", ResourceState.Stopped)],
+            new ScopedActionProvider(sp, entered, release),
+            operationScopes: sp.GetRequiredService<IServiceScopeFactory>()).ControlPlane);
+        await using var root = services.BuildServiceProvider();
+        var caller = root.CreateAsyncScope();
+        var controlPlane = caller.ServiceProvider.GetRequiredService<InProcessControlPlane>();
+        var changes = new List<ResourceChangeNotification>();
+        controlPlane.ResourcesChanged += (_, change) => changes.Add(change);
+        using var cancellation = new CancellationTokenSource();
+        var operation = controlPlane.ExecuteResourceActionAsync(new("target", "start"), cancellation.Token);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await caller.DisposeAsync();
+        Assert.False(Assert.Single(leases).Disposed);
+        if (cancel)
+        {
+            cancellation.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => operation.WaitAsync(TimeSpan.FromSeconds(10)));
+        }
+        else
+        {
+            release.SetResult();
+            await operation;
+            Assert.Contains(changes, change => change.Kind == ResourceChangeKind.ResourceActionExecuted);
+        }
+        Assert.True(leases[0].Disposed);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ResourceActionOwnedScopeStillEnforcesAuthorization(bool denyCaller)
+    {
+        var provider = new TestResourceProvider();
+        IServiceProvider? callerServices = null;
+        var services = new ServiceCollection();
+        services.AddScoped(sp => CreateControlPlaneHost(
+            [CreateResource("target", ResourceState.Stopped)], provider,
+            authorization: (sp == callerServices) == denyCaller
+                ? new DenyAuthorizationService()
+                : new AllowAllAuthorizationService(),
+            operationScopes: sp.GetRequiredService<IServiceScopeFactory>()).ControlPlane);
+        await using var root = services.BuildServiceProvider();
+        await using var caller = root.CreateAsyncScope();
+        callerServices = caller.ServiceProvider;
+        await Assert.ThrowsAsync<ControlPlaneAccessDeniedException>(() => callerServices
+            .GetRequiredService<InProcessControlPlane>().ExecuteResourceActionAsync(new("target", "start")));
+        Assert.Empty(provider.ExecutedActions);
+    }
+
+    private sealed class ActionScopeLease : IDisposable
+    {
+        public bool Disposed { get; private set; }
+        public void Dispose() => Disposed = true;
+    }
+
+    private sealed class ScopedActionProvider(IServiceProvider services, TaskCompletionSource entered,
+        TaskCompletionSource release) : IResourceProvider, IResourceProcedureProvider
+    {
+        public string Id => "test";
+        public string DisplayName => "Test";
+        public IReadOnlyList<Resource> GetResources() => [];
+        public Task<ResourceProcedureResult> DeleteAsync(ResourceProcedureContext context,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public async Task<ResourceProcedureResult> ExecuteActionAsync(ResourceProcedureContext context,
+            ResourceAction action, CancellationToken cancellationToken = default)
+        {
+            var lease = services.GetRequiredService<ActionScopeLease>();
+            entered.SetResult();
+            await release.Task.WaitAsync(cancellationToken);
+            Assert.Same(lease, services.GetRequiredService<ActionScopeLease>());
+            Assert.False(lease.Disposed);
+            return ResourceProcedureResult.Completed("Started.");
+        }
+    }
+
     public static TheoryData<ResourceState, string[]> StateResourceActionCapabilities =>
         new()
         {
@@ -4578,7 +4664,8 @@ public sealed class InProcessControlPlaneResourceStateTests
         DeploymentArtifactOptions? deploymentArtifactOptions = null,
         IResourceEventSink? resourceEventSink = null,
         ICloudShellNotificationStore? notifications = null,
-        bool allowLocalPathResourceDefinitions = true)
+        bool allowLocalPathResourceDefinitions = true,
+        IServiceScopeFactory? operationScopes = null)
     {
         provider ??= new TestResourceProvider();
         var registrations = new TestResourceRegistrationStore(
@@ -4677,7 +4764,8 @@ public sealed class InProcessControlPlaneResourceStateTests
             }),
             deploymentArtifactOptions: Options.Create(deploymentArtifactOptions ?? new DeploymentArtifactOptions()),
             resourceEventSink: resourceEventSink,
-            notifications: notifications);
+            notifications: notifications,
+            operationScopes: operationScopes);
 
         return new ControlPlaneTestHost(controlPlane, replicaGroupReconciliation, replicaReconciliationStore);
     }
