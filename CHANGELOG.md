@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Show CLI usage for -h and --help after commands and arguments, while preserving help as a positional resource ID.
+
 - Use stable .NET 11 packages for persistence, identity, configuration and dependency injection. Restore EF tooling alongside DocFX and record the running EF version when baselining older databases.
 
 - Showed the shared RabbitMQ broker and volume in the homepage tour and refreshed the Java, RabbitMQ and SQL Server guide images from running samples.

@@ -5,6 +5,24 @@ namespace CloudShell.Cli.Tests;
 
 public sealed class CommandLineParserTests
 {
+    [Theory]
+    [InlineData("run --help")]
+    [InlineData("run app.yaml -h")]
+    [InlineData("resource show --help")]
+    [InlineData("resource action execute app:test start -h")]
+    [InlineData("host names add --help")]
+    public void Parse_HelpFlagAfterCommand_ReturnsHelpWithoutExecuting(string arguments)
+    {
+        Assert.IsType<HelpCommand>(CommandLineParser.Parse(arguments.Split(' ')));
+    }
+
+    [Fact]
+    public void Parse_HelpAsResourceId_RemainsPositional()
+    {
+        var command = Assert.IsType<ResourceShowCommand>(CommandLineParser.Parse(["resource", "show", "help"]));
+        Assert.Equal("help", command.ResourceId);
+    }
+
     [Fact]
     public void Parse_Run_UsesYamlAndForegroundDevelopmentHostDefaults()
     {
