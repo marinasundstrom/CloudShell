@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Check the identity registration wizard and provisioning target in the Keycloak smoke tests, and preserve other Compose projects during cleanup.
+
 - Prevent package verification from failing with a broken pipe when checking the CLI archive for its README.
 
 - Let Docker manage and remove smoke registry storage so root-owned uploads cannot prevent Linux test cleanup. Keep the sample directory as the default for local runs.

@@ -201,7 +201,6 @@ public sealed class SampleSmokeTests
         var environment = await CreateSampleHostLaunchEnvironmentAsync(projectPath, port);
         try
         {
-            await CleanupSwitchReadinessRuntimeArtifactsAsync(projectPath);
             using var host = IsLauncherSampleProject(projectPath)
                 ? await SampleProcess.StartLauncherAsync(projectPath, port, environment)
                 : await SampleProcess.StartAsync(projectPath, port, environment);
@@ -251,8 +250,6 @@ public sealed class SampleSmokeTests
                     File.Delete(value);
                 }
             }
-
-            await CleanupSwitchReadinessRuntimeArtifactsAsync(projectPath);
         }
     }
 
@@ -2169,7 +2166,7 @@ public sealed class SampleSmokeTests
         var identityAddHtml = await host.GetStringAsync(
             "/resources/add?type=cloudshell.identity-provisioning");
         Assert.Contains("Identity Provisioning", identityAddHtml);
-        Assert.Contains("managed through Resource Manager", identityAddHtml);
+        Assert.Contains("infrastructure-resource-name", identityAddHtml);
         Assert.DoesNotContain("Resource type not found", identityAddHtml);
 
         var configurationStoreAddHtml = await host.GetStringAsync(
@@ -2189,7 +2186,6 @@ public sealed class SampleSmokeTests
             return;
         }
 
-        await CleanupThirdPartyIdentityKeycloakStacksAsync();
         var apiPort = await GetFreePortAsync();
         var configurationServiceBasePort = await GetServiceBasePortAsync(
             "configuration.store:third-party-identity");
@@ -2247,7 +2243,7 @@ public sealed class SampleSmokeTests
         var setupJson = await host.SendAsync(HttpMethod.Post, setupHref);
         using var setupDocument = JsonDocument.Parse(setupJson);
         Assert.Contains(
-            "Executed Identity Provisioning Setup",
+            provisioning.GetProperty("name").GetString()!,
             setupDocument.RootElement.GetProperty("message").GetString());
 
         await StartGraphResourceIfAvailableAsync(host, settings, "ThirdPartyIdentity settings");
@@ -4230,16 +4226,6 @@ public sealed class SampleSmokeTests
         };
     }
 
-    private static async Task CleanupSwitchReadinessRuntimeArtifactsAsync(string projectPath)
-    {
-        var sampleName = GetSwitchReadinessSampleName(projectPath);
-
-        if (sampleName == "ThirdPartyIdentity")
-        {
-            await CleanupThirdPartyIdentityKeycloakStacksAsync();
-        }
-    }
-
     private static async Task<int> GetFreePortAsync()
     {
         var listener = new TcpListener(IPAddress.Loopback, 0);
@@ -4384,12 +4370,6 @@ public sealed class SampleSmokeTests
             exception.Message.Contains("Ports are not available", StringComparison.OrdinalIgnoreCase) ||
             exception.Message.Contains("failed to bind", StringComparison.OrdinalIgnoreCase) ||
             exception.Message.Contains("address already in use", StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static async Task CleanupThirdPartyIdentityKeycloakStacksAsync()
-    {
-        await DockerComposeStack.RemoveProjectsByPrefixAsync("cloudshell-third-party-identity-test-");
-        await DockerComposeStack.RemoveProjectsByPrefixAsync("cloudshell-third-party-identity-graph-test-");
     }
 
     private static async Task<string> WaitForJsonStatusAsync(
@@ -5654,15 +5634,6 @@ public sealed class SampleSmokeTests
             }
         }
 
-        public static async Task RemoveProjectsByPrefixAsync(string projectNamePrefix)
-        {
-            var projects = await ListComposeProjectsByPrefixAsync(projectNamePrefix);
-            foreach (var project in projects)
-            {
-                await RemoveProjectArtifactsAsync(SampleProcess.FindRepositoryRoot(), project);
-            }
-        }
-
         public static async Task<bool> ProjectExistsAsync(string projectName)
         {
             var containers = await RunDockerAsync(
@@ -5750,26 +5721,6 @@ public sealed class SampleSmokeTests
             {
                 // Test cleanup should not hide the original test failure.
             }
-        }
-
-        private static async Task<IReadOnlyList<string>> ListComposeProjectsByPrefixAsync(string projectNamePrefix)
-        {
-            var result = await RunDockerAsync(
-                SampleProcess.FindRepositoryRoot(),
-                ["ps", "-a", "--filter", "label=com.docker.compose.project", "--format", "{{.Label \"com.docker.compose.project\"}}"],
-                null,
-                TimeSpan.FromSeconds(15),
-                throwOnError: false);
-            if (result.ExitCode != 0)
-            {
-                return [];
-            }
-
-            return result.Output
-                .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Where(project => project.StartsWith(projectNamePrefix, StringComparison.OrdinalIgnoreCase))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToArray();
         }
 
         private static async Task RemoveProjectArtifactsAsync(string workingDirectory, string projectName)
