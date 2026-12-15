@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Generate the SignalR frontend index in its host and serve runtime assets through the static asset manifest. Check that the generated startup script returns JavaScript.
+
 - Preserve the stderr stream for dotnet watch startup hints without marking hot reload and restart instructions as errors.
 
 - Disable shared build servers and drain both output streams independently when publishing the Project Reference API for its executable startup test.

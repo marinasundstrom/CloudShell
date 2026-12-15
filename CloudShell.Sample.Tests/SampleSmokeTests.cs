@@ -2911,6 +2911,8 @@ public sealed class SampleSmokeTests
             using var frontendClient = new HttpClient();
             var frontendIndex = await frontendClient.GetStringAsync(
                 $"http://localhost:{frontendPort.ToString(CultureInfo.InvariantCulture)}/");
+            Assert.DoesNotContain("{fingerprint}", frontendIndex);
+            Assert.Contains("href=\"_framework/dotnet.", frontendIndex);
             var scriptPrefix = "src=\"_framework/";
             var scriptStart = frontendIndex.IndexOf(scriptPrefix, StringComparison.Ordinal);
             Assert.True(scriptStart >= 0, frontendIndex);
@@ -2920,9 +2922,11 @@ public sealed class SampleSmokeTests
             var frameworkScript = frontendIndex[scriptStart..scriptEnd];
             Assert.StartsWith("blazor.webassembly", frameworkScript);
             Assert.EndsWith(".js", frameworkScript);
-            await WaitForHttpSuccessAsync(
-                $"http://localhost:{frontendPort.ToString(CultureInfo.InvariantCulture)}/_framework/{frameworkScript}",
-                StartupTimeout);
+            using var bootstrap = await frontendClient.GetAsync(
+                $"http://localhost:{frontendPort.ToString(CultureInfo.InvariantCulture)}/_framework/{frameworkScript}");
+            Assert.Equal(HttpStatusCode.OK, bootstrap.StatusCode);
+            Assert.Contains(bootstrap.Content.Headers.ContentType?.MediaType, new[] { "text/javascript", "application/javascript" });
+            Assert.NotEmpty(await bootstrap.Content.ReadAsByteArrayAsync());
             var frontendConfig = await frontendClient.GetStringAsync(
                 $"http://localhost:{frontendPort.ToString(CultureInfo.InvariantCulture)}/sample-config.json");
             Assert.Contains("/signalr-backend", frontendConfig);
