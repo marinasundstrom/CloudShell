@@ -5,7 +5,7 @@
 - Status: Partially implemented; catalog, destination-bound clients and configured membership available, UI switching not implemented.
 - Strategy fit: High; a business can manage several environments with independent Control Planes.
 - Canonical current behavior: [Hosting](../../hosting-model.md), [authentication](../../authentication-and-authorization.md), [persistence](../../persistence.md), and [resource metadata](../../resource-metadata.md).
-- Remaining action: validate a live provider and route/provider-view binding, then the switcher and remaining editor guard adoption.
+- Remaining action: validate concurrent users and route/provider-view binding, then the switcher and remaining editor guard adoption.
 - Out of scope: multiple environments inside one Control Plane, multi-tenant Control Planes, automatic Control Plane provisioning, billing, and cross-environment resource sharing.
 
 ## Deployment model
@@ -146,7 +146,8 @@ confirmation. Those remain explicit operational policies.
 
 See [configured membership and external providers](../../authentication-and-authorization.md#tenant-membership-and-environment-admission)
 and [scoped client access](../../hosting-model.md#destination-bound-clients).
-Prove end-to-end delegation across two destinations with the same resource IDs.
+Extend [live Keycloak delegation](../../authentication-and-authorization.md#live-keycloak-delegation)
+to concurrent users and identical resource IDs.
 Decide how administrators invite users, update membership and revoke active
 sessions without restarting hosts. Keep email separate from immutable identity.
 
@@ -229,8 +230,7 @@ destinations/callers, in-flight operations, denied and cancelled connection crea
 shared transport disposal, scopes, redirects, and cookies. Configured tenant
 admission is available. UI selection remains open.
 
-1. Exercise the [delegated adapter](../../hosting-model.md#delegated-webui-connections)
-   with live external sign-in and destination token acquisition. Preserve the
+1. Exercise concurrent external sessions with opposite grants. Preserve the
    existing single-environment combined host as the default configuration.
 2. Destination-bound remote connection factory and scoped domain managers. Verify
    two Control Planes containing identical resource IDs, credential separation,

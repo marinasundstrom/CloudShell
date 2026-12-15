@@ -113,7 +113,7 @@ public sealed class LiveKeycloakIdentitySetupTests
         finally { await Docker(CancellationToken.None, "rm", "-f", name); }
     }
 
-    private static async Task<string> Docker(CancellationToken ct, params string[] arguments)
+    internal static async Task<string> Docker(CancellationToken ct, params string[] arguments)
     {
         var info = new ProcessStartInfo("docker") { RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var argument in arguments) info.ArgumentList.Add(argument);

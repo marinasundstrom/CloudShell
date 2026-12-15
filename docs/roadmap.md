@@ -22,7 +22,7 @@ AI diagnosis can start as soon as authorized evidence is available.
 
 | Priority | Feature | First proof |
 | --- | --- | --- |
-| 1 | Authentication and tenancy | Prove delegated sign-in with an external provider across two live destinations. Support Active Directory through an extension. Test admits the member and Production denies direct access. |
+| 1 | Authentication and tenancy | [Live Keycloak delegation](authentication-and-authorization.md#live-keycloak-delegation) covers destination admission. Verify concurrent users and bind UI routes to authorized environments. Keep Active Directory behind an extension. |
 | 2 | Access management | An administrator grants and revokes shell, Control Plane, group and resource permissions. UI and API agree on the result. |
 | 3 | Remote deployments | Create, update and verify a container app on a CloudShell target independently from Resource Manager and the CLI. Repeat with a packaged workload. |
 | 4 | Integrated terminal | An operator opens a temporary terminal on one authorized replica from Resource Manager. |
@@ -358,8 +358,8 @@ to the installation's tenant. Local development retains one environment without
 a switcher. A validated opt-in connection catalog and destination-bound client
 bundles support [configured membership](authentication-and-authorization.md#tenant-membership-and-environment-admission).
 The [delegated WebUI adapter](hosting-model.md#delegated-webui-connections)
-binds connections to the current user. Exercise a real token provider in split
-hosting, bind routes and provider views, and complete editor adoption before
+binds connections to the current user. Verify concurrent sign-ins, bind routes
+and provider views, and complete editor adoption before
 exposing the switcher. The shared
 unsaved-navigation guard now protects initial configuration and operational panels. Multiple
 environments inside one Control Plane are outside this work.

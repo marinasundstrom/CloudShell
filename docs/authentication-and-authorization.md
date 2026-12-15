@@ -290,6 +290,34 @@ also require admission. Existing resource permissions still apply. The
 membership snapshot is loaded at startup. Restart affected hosts after roster
 changes. There is no live revocation or persisted membership editor yet.
 
+### Live Keycloak delegation
+
+The [split-host sample](../samples/SplitHosting/README.md#keycloak-delegation-check)
+includes an opt-in `KeycloakDelegatedTokenProvider` for the
+[delegated WebUI adapter](hosting-model.md#delegated-webui-connections).
+The UI host supplies the authenticated user's scoped `AuthenticationTicket`.
+The provider checks the mapped name identifier and issuer against the caller
+and the configured OIDC authority. It uses the saved sign-in access token as
+the subject of a [Keycloak standard token exchange](https://www.keycloak.org/securing-apps/token-exchange).
+Each catalog connection profile names the corresponding Keycloak audience.
+
+The confidential shell client must allow standard token exchange and have
+access to the target audiences. The sample exchanges on each request. It
+does not forward the original token to the Control Plane, use client
+credentials as the caller, persist a token cache or refresh an expired
+sign-in. Failed exchanges return a sanitized failure. The Control Plane
+validates signature, issuer, audience and lifetime, then checks membership
+and resource permissions. No new API, permission or Launcher contract is
+required.
+
+`LiveKeycloakDelegationTests` exercises a real Keycloak realm, OIDC code flow
+with PKCE, the authenticated cookie, Blazor server authentication state and
+two independently configured ASP.NET Core test hosts. It checks allowed
+access, a stale shell grant rejected by the destination (403), and a valid
+token sent to the wrong destination (401). This is an HTTP integration test.
+Browser rendering, live session revocation and directory federation remain
+separate work.
+
 ## Hosting-specific authentication
 
 Common and split hosting use the same claims and authorization model, but they

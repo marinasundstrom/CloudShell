@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Added a [Keycloak delegation sample and live sign-in check](samples/SplitHosting/README.md#keycloak-delegation-check)
+  covering OIDC login, per-environment token exchange, destination membership
+  and wrong-audience rejection.
+
 - Added [delegated Blazor connections](docs/hosting-model.md#delegated-webui-connections)
   with per-destination token acquisition and invalidation on user changes.
 

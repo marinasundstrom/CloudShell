@@ -48,3 +48,27 @@ removed from this sample. The smoke test uses the sample as a remote-client
 switch-readiness gate: the UI must render the resource through the remote
 adapter, and the Control Plane API must not need a legacy Resource Manager
 network record for the projection to appear.
+
+## Keycloak delegation check
+
+Run this opt-in integration test from the repository root with Docker running.
+
+```bash
+dotnet test CloudShell.Sample.Tests/CloudShell.Sample.Tests.csproj --filter FullyQualifiedName~LiveKeycloakDelegationTests
+```
+
+The test imports a disposable realm into Keycloak 26.2 on a random loopback
+port. It generates temporary credentials, visits the login form, follows the
+CloudShell callback and exercises two in-process Control Plane hosts. The
+test removes its container and temporary files on exit. The loopback HTTP
+exception is limited to the development fixture. Use HTTPS on shared hosts.
+
+The [provider](UI/KeycloakDelegatedTokenProvider.cs) demonstrates how a host
+can call `AddKeycloakDelegation(membership)` alongside the environment catalog
+and connection factory. Supply the authenticated ticket in the user's scope,
+the Blazor authentication state and the OIDC authority, client ID and secret
+from server configuration. Configure each connection profile as a distinct
+Keycloak audience. Keep the ticket bound to one signed-in session. See the
+[delegation contract](../../docs/authentication-and-authorization.md#live-keycloak-delegation)
+for the trust boundary and limitations. The default sample still runs with
+its existing service credential.
