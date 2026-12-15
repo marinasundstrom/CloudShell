@@ -98,6 +98,10 @@ a watch session it launched on Unix, CloudShell terminates the owned process
 tree immediately. Signaling the launcher alone can leave the watcher and app
 listening after Stop. Normal project runs retain their shutdown grace period.
 
+Console logs preserve the original output stream. The .NET watch hot reload
+banner and restart shortcut appear as Information even though the SDK writes
+them to stderr. Other stderr messages retain Error severity.
+
 Pass
 `applicationArguments` when the hosted app should receive command-line
 arguments. CloudShell appends those arguments after the hidden `dotnet` runner

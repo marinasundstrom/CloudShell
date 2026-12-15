@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Preserve the stderr stream for dotnet watch startup hints without marking hot reload and restart instructions as errors.
+
 - Disable shared build servers and drain both output streams independently when publishing the Project Reference API for its executable startup test.
 
 - Use stable .NET 11 SDK and ASP.NET runtime base images for the configuration store, secrets vault and device registry.

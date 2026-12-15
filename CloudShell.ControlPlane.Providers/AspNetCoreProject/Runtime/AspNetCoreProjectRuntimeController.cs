@@ -388,8 +388,9 @@ public sealed class AspNetCoreProjectProcessRuntimeController :
         };
         process.OutputDataReceived += (_, data) =>
             AppendOutput(output, data.Data, "stdout", "Information");
+        var watching = startInfo.ArgumentList.FirstOrDefault() == "watch";
         process.ErrorDataReceived += (_, data) =>
-            AppendOutput(output, data.Data, "stderr", "Error");
+            AppendOutput(output, data.Data, "stderr", GetStandardErrorSeverity(watching, data.Data));
 
         if (!process.Start())
         {
@@ -414,6 +415,19 @@ public sealed class AspNetCoreProjectProcessRuntimeController :
             });
 
         return [];
+    }
+
+    internal static string GetStandardErrorSeverity(bool watching, string? message)
+    {
+        // The SDK prints its startup banner and restart shortcut to stderr.
+        if (watching && message is not null &&
+            (message.StartsWith("dotnet watch 🔥 Hot reload enabled.", StringComparison.Ordinal) ||
+             message.StartsWith("dotnet watch 💡 Press Ctrl+R to restart.", StringComparison.Ordinal)))
+        {
+            return "Information";
+        }
+
+        return "Error";
     }
 
     private static string? ResolvePublishedOutputAssembly(

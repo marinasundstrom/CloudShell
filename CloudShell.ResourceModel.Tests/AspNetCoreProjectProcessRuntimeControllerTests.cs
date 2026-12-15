@@ -11,6 +11,17 @@ namespace CloudShell.ResourceModel.Tests;
 
 public sealed class AspNetCoreProjectProcessRuntimeControllerTests
 {
+    [Theory]
+    [InlineData(true, "dotnet watch 🔥 Hot reload enabled. For a list of supported edits, see the documentation.", "Information")]
+    [InlineData(true, "dotnet watch 💡 Press Ctrl+R to restart.", "Information")]
+    [InlineData(true, "dotnet watch ❌ Build failed.", "Error")]
+    [InlineData(true, "Unhandled exception during startup.", "Error")]
+    [InlineData(false, "dotnet watch 🔥 Hot reload enabled.", "Error")]
+    public void StandardError_OnlyTreatsWatchStartupHintsAsInformation(bool watching, string message, string expected)
+    {
+        Assert.Equal(expected, AspNetCoreProjectProcessRuntimeController.GetStandardErrorSeverity(watching, message));
+    }
+
     [Fact]
     public void CommandFactory_CreatesRunCommandFromGraphAttributes()
     {
