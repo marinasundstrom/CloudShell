@@ -228,6 +228,68 @@ The named authentication handlers must be registered with
 This mode supports providers that aren't OIDC without coupling CloudShell to a
 provider-specific package.
 
+## Tenant membership and environment admission
+
+A Control Plane serves one environment of one tenant. To require membership,
+add this section alongside enabled authentication on **each** destination.
+Use the local environment ID on each host. Omitting the section preserves
+existing single-environment behavior.
+
+```json
+{
+  "CloudShell": {
+    "EnvironmentAccess": {
+      "TenantId": "acme",
+      "EnvironmentId": "test",
+      "Members": [
+        {
+          "Issuer": "https://identity.example.org",
+          "Subject": "user-42",
+          "EnvironmentIds": ["test"]
+        }
+      ]
+    }
+  }
+}
+```
+
+With this roster on Test and Production, user-42 can enter Test only. The
+tenant ID identifies the installation. Membership comes from its configured
+roster, never a request parameter. Use distinct token audiences for each
+destination. Authentication must be enabled. If service bearer validation is
+enabled, configure both issuer and audience explicitly.
+
+`TenantMembership` matches the issuer of the authenticated `sub` or
+`ClaimTypes.NameIdentifier` claim and its value exactly, including case.
+Ambiguous subjects, multiple identities, anonymous principals and missing
+grants deny access. Environment IDs follow catalog syntax and ignore case.
+Empty rosters and empty grant lists grant nothing. Duplicate members and
+wildcard environment IDs fail startup. Neither email nor administrator roles
+establish membership. The shared dashboard secret has no individual subject.
+
+### External provider contract
+
+- OpenID Connect hosts can use the existing OIDC scheme. Preserve the issuer
+  on the mapped subject. Built-in bearer tokens retain their validated issuer
+  on claims. Local Identity cookies use the issuer on their name identifier.
+- For on-premises Active Directory, register a trusted authentication handler
+  through [External](#external-aspnet-core-scheme). The host extension owns
+  directory authentication and maps a stable directory object ID or SID to
+  `ClaimTypes.NameIdentifier` with a directory-specific issuer. Keep the
+  issuer and subject consistent across the shell and delegated API identity.
+  Do not derive either from user-provided headers or display names. CloudShell
+  includes no directory connector or automatic group synchronization.
+- The [split WebUI](hosting-model.md#destination-bound-clients) checks access
+  before credential resolution. Every client, including CLI and Launchers,
+  still needs a caller credential accepted by the selected destination.
+
+The Control Plane checks admission on the management and container app API
+groups before handlers run. Explicitly anonymous ingestion endpoints keep
+their existing authentication contracts. In-process claims permission checks
+also require admission. Existing resource permissions still apply. The
+membership snapshot is loaded at startup. Restart affected hosts after roster
+changes. There is no live revocation or persisted membership editor yet.
+
 ## Hosting-specific authentication
 
 Common and split hosting use the same claims and authorization model, but they

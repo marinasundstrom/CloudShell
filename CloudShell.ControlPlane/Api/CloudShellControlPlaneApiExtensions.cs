@@ -6,6 +6,7 @@ using CloudShell.Abstractions.Observability;
 using CloudShell.Abstractions.ResourceManager;
 using CloudShell.Abstractions.Shell;
 using CloudShell.Abstractions.Usage;
+using CloudShell.ControlPlane.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -37,6 +38,13 @@ public static class CloudShellControlPlaneApiExtensions
         return endpoints;
     }
 
+    private static void RequireEnvironmentAdmission(IEndpointRouteBuilder endpoints, RouteGroupBuilder api)
+    {
+        if (endpoints.ServiceProvider.GetService<EnvironmentAdmission>() is { } admission)
+            api.WithMetadata(admission).RequireAuthorization(policy => policy.RequireAuthenticatedUser()
+                .RequireAssertion(context => admission.Allows(context.User)));
+    }
+
     public static RouteGroupBuilder MapCloudShellControlPlaneApi(
         this IEndpointRouteBuilder endpoints)
     {
@@ -46,6 +54,7 @@ public static class CloudShellControlPlaneApiExtensions
             .WithGroupName(CloudShellControlPlaneApiDefaults.DocumentName)
             .DisableAntiforgery();
 
+        RequireEnvironmentAdmission(endpoints, api);
         api.MapGet("/resources", ListResources)
             .WithName("CloudShellControlPlane_ListResources")
             .Produces<ResourceResponse[]>(StatusCodes.Status200OK);
@@ -398,6 +407,7 @@ public static class CloudShellControlPlaneApiExtensions
             .WithTags("Container Apps")
             .WithGroupName(CloudShellControlPlaneApiDefaults.DocumentName);
 
+        RequireEnvironmentAdmission(endpoints, api);
         api.MapPost("/{containerAppId}/deployments", DeployContainerApp)
             .WithName("CloudShellContainerApps_Deploy")
             .Accepts<CreateContainerAppDeploymentRequest>("application/json")

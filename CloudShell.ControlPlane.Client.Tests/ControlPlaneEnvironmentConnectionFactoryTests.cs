@@ -1,3 +1,5 @@
+using CloudShell.Abstractions.Authorization;
+using System.Security.Claims;
 using System.Collections.Concurrent;
 using System.Net;
 using System.Text;
@@ -11,6 +13,62 @@ namespace CloudShell.ControlPlane.Client.Tests;
 
 public sealed class ControlPlaneEnvironmentConnectionFactoryTests
 {
+    [Fact]
+    public async Task MembershipFiltersCatalogAndRechecksCallerBeforeResolvingCredentials()
+    {
+        using var transport = new RecordingTransport();
+        var services = new ServiceCollection()
+            .AddControlPlaneEnvironmentCatalog(options =>
+            {
+                options.DefaultEnvironmentId = "production";
+                options.Environments = [Entry("staging"), Entry("production")];
+            })
+            .AddControlPlaneEnvironmentConnections()
+            .AddTenantEnvironmentAccess<CallerResolver>(new()
+            {
+                TenantId = "acme",
+                Members = [new() { Issuer = "directory", Subject = "alice", EnvironmentIds = ["staging"] }]
+            });
+        services.AddSingleton<IHttpMessageHandlerFactory>(new HandlerFactory(transport));
+        using var provider = services.BuildServiceProvider(validateScopes: true);
+        using var scope = provider.CreateScope();
+        var access = scope.ServiceProvider.GetRequiredService<TenantEnvironmentAccess>();
+        var factory = scope.ServiceProvider.GetRequiredService<ControlPlaneEnvironmentConnectionFactory>();
+        var resolver = Assert.IsType<CallerResolver>(scope.ServiceProvider.GetRequiredService<IEnvironmentCredentialResolver>());
+        var staging = Assert.Single(await access.ListAccessibleAsync());
+        Assert.Equal("staging", staging.Id);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(async () => await factory.ConnectAsync("production"));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(async () =>
+            await access.AuthorizeAsync(staging with { BaseAddress = new Uri("https://other.example.test") }));
+        Assert.Equal(0, resolver.Calls);
+        Assert.Empty(transport.Requests);
+
+        using var connection = await factory.ConnectAsync("staging");
+        await connection.ControlPlane.ListResourceGroupsAsync();
+        Assert.Equal("Bearer alice-staging", Assert.Single(transport.Requests).Authorization);
+        resolver.Subject = "bob";
+        Assert.Empty(await access.ListAccessibleAsync());
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(async () => await factory.ConnectAsync("staging"));
+        Assert.Equal(1, resolver.Calls);
+    }
+
+    private sealed class CallerResolver : IEnvironmentCredentialResolver
+    {
+        public int Calls;
+        public string Subject = "alice";
+        public ValueTask<ClaimsPrincipal> GetCallerAsync(CancellationToken cancellationToken) =>
+            ValueTask.FromResult(new ClaimsPrincipal(new ClaimsIdentity(
+                [new Claim("sub", Subject, ClaimValueTypes.String, "directory")], "external")));
+
+        public ValueTask<ControlPlaneEnvironmentAuthorization> ResolveAsync(ClaimsPrincipal caller,
+            ControlPlaneEnvironmentConnection environment, CancellationToken cancellationToken)
+        {
+            Calls++;
+            return ValueTask.FromResult(new ControlPlaneEnvironmentAuthorization(
+                new Credential($"{caller.FindFirst("sub")!.Value}-{environment.Id}"), []));
+        }
+    }
+
     [Fact]
     public async Task DefaultTransportDoesNotFollowRedirectsOrReplayCookies()
     {

@@ -69,7 +69,8 @@ public static class CloudShellControlPlaneApplicationBuilderExtensions
             builder.Configuration.GetSection(FileLogProviderOptions.SectionName));
 
         ConfigurePersistence(builder);
-        builder.Services.AddCloudShellAuthentication(builder.Configuration);
+        var authentication = builder.Services.AddCloudShellAuthentication(builder.Configuration);
+        EnvironmentAdmission.Register(builder.Services, builder.Configuration, authentication);
 
         var controlPlane = builder.Services.AddControlPlane();
         builder.Services.AddSingleton(serviceProvider =>

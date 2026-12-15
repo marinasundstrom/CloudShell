@@ -732,6 +732,20 @@ across callers or destinations. Credential providers own secure token acquisitio
 the remote Control Plane still enforces every operation's permissions. Catalog
 configuration by itself does not implement tenant membership.
 
+To opt into [tenant membership](authentication-and-authorization.md#tenant-membership-and-environment-admission),
+register `AddTenantEnvironmentAccess<TResolver>(membershipOptions)` alongside
+the catalog and connection factory. Bind `TenantMembershipOptions` to the same
+tenant roster as the destinations. A scoped host implementation of
+`IEnvironmentCredentialResolver` supplies the current authenticated principal
+and obtains a fresh delegated credential for that principal and destination.
+Use the active circuit identity for interactive Blazor. A shared administrator
+credential would erase the caller's identity at the destination.
+
+Use `TenantEnvironmentAccess.ListAccessibleAsync` for user-visible choices.
+It filters the catalog without acquiring credentials. The factory checks the
+current caller again when connecting, including for the configured default.
+These registrations do not enable switching or replace the host's UI managers.
+
 `ConnectAsync(environmentId)` returns an owned `BoundControlPlaneEnvironment`.
 Its `ControlPlane` implements the existing domain managers for resources, templates,
 events, lifecycle, logs, traces, metrics, usage, health, and notifications. Its

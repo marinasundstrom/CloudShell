@@ -34,8 +34,8 @@ for new features. Keep Launcher compatibility visible throughout this work.
 
 Active architecture increment: [Tenant environments](core/tenant-environments.md)
 is partially implemented. Each environment has its own Control Plane; the
-validated catalog and destination-bound client bundles are available. Remaining
-work is membership/access policy, route/provider-view binding, and guarded UI switching
+validated catalog, configured membership and destination-bound clients are available.
+Remaining work is delegated credentials, route/provider-view binding, and guarded UI switching
 for shared installations. Host-scoped [environment customization](../environment-customization.md)
 is available through C# builders and configuration; tenant theme inheritance and
 branding administration remain planned.
@@ -94,7 +94,7 @@ keep only the delta that affects remaining work.
 | 26 | [Device registration and management](iot/device-registration-and-management.md) | Proposed | Medium-high; extends the existing Device Registry through one provider-neutral inventory and onboarding model. | Start with operator-initiated registration, stable external identifier bindings, and later enrollment reconciliation into the same device record. Keep update, deployment, and flashing execution deferred. |
 | 27 | [Operations workspace and customizable dashboards](core/operations-workspace.md) | Core implemented; follow-up | High; gives developers and operators a compact overview with persistent resource navigation. | Use the operations workspace spec for current behavior; validate provider coverage, large graphs, and multi-instance shared preferences. |
 | 28 | [Development tunnels](networking/development-tunnels.md) | Partially implemented | High; supports remote local-development access and explicit resource discovery. | Strengthen relay health and complete dedicated UI and non-C# launcher parity; use the feature specification for implemented behavior. |
-| 29 | [Running apps as a team](core/team-environments.md) | Proposed | High, current product priority | Start with tenant membership and destination enforcement. Prove scoped administration, direct UI and CLI deployment to CloudShell, interactive terminals and AI diagnosis. |
+| 29 | [Running apps as a team](core/team-environments.md) | Partially implemented | High, current product priority | Prove delegated access across two destinations. Prove scoped administration, direct UI and CLI deployment to CloudShell, interactive terminals and AI diagnosis. |
 
 ## Deferred Strategy Notes
 

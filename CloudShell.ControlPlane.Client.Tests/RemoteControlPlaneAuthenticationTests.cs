@@ -8,6 +8,9 @@ using CloudShell.ControlPlane.Hosting;
 using CloudShell.ControlPlane.ResourceModel;
 using CloudShell.ControlPlane.ResourceManager;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.Extensions.Logging;
+using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
@@ -22,6 +25,134 @@ namespace CloudShell.ControlPlane.Client.Tests;
 
 public sealed class RemoteControlPlaneAuthenticationTests
 {
+    [Fact]
+    public async Task DestinationDeniesStaleShellGrantForSameResourceInTwoEnvironments()
+    {
+        await using var test = await CreateProtectedAppAsync(includeLifecycleResource: true, environment: "test");
+        await using var production = await CreateProtectedAppAsync(includeLifecycleResource: true, environment: "production");
+        using var routes = new TestDestinations(test, production);
+        var catalog = new ControlPlaneEnvironmentCatalog(new()
+        {
+            DefaultEnvironmentId = "test",
+            Environments = [new() { Id = "test", DisplayName = "Test", BaseAddress = new("https://test.example.org"), ConnectionProfile = "test" },
+                new() { Id = "production", DisplayName = "Production", BaseAddress = new("https://production.example.org"), ConnectionProfile = "production" }]
+        });
+        // The shell still lists Production. Its Control Plane only grants access to Test.
+        var membership = new TenantMembership(new()
+        {
+            TenantId = "acme",
+            Members = [new() { Issuer = "http://localhost", Subject = "cloudshell-test", EnvironmentIds = ["test", "production"] }]
+        });
+        var access = new TenantEnvironmentAccess(catalog, membership, routes);
+        var factory = new ControlPlaneEnvironmentConnectionFactory(catalog, access, routes);
+        using var allowed = await factory.ConnectAsync("test");
+        using var denied = await factory.ConnectAsync("production");
+        const string id = ContractLifecycleResourceProvider.ResourceId;
+        var read = allowed.ControlPlane.GetResourceAsync(id);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => denied.ControlPlane.GetResourceAsync(id));
+        Assert.Equal(id, (await read)!.Id);
+    }
+
+    private sealed class TestDestinations(WebApplication test, WebApplication production)
+        : HttpMessageHandler, IHttpMessageHandlerFactory, IEnvironmentCredentialResolver
+    {
+        private readonly HttpMessageInvoker testApi = new(test.GetTestServer().CreateHandler());
+        private readonly HttpMessageInvoker productionApi = new(production.GetTestServer().CreateHandler());
+
+        public HttpMessageHandler CreateHandler(string name) => this;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            (request.RequestUri!.Host switch
+            {
+                "test.example.org" => testApi,
+                "production.example.org" => productionApi,
+                _ => throw new InvalidOperationException()
+            }).SendAsync(request, cancellationToken);
+
+        public ValueTask<ClaimsPrincipal> GetCallerAsync(CancellationToken cancellationToken) =>
+            ValueTask.FromResult(new ClaimsPrincipal(new ClaimsIdentity(
+                [new Claim("sub", "cloudshell-test", ClaimValueTypes.String, "http://localhost")], "test")));
+
+        public async ValueTask<ControlPlaneEnvironmentAuthorization> ResolveAsync(ClaimsPrincipal caller,
+            ControlPlaneEnvironmentConnection environment, CancellationToken cancellationToken)
+        {
+            using var client = (environment.Id == "test" ? test : production).GetTestClient();
+            var token = await GetTokenAsync(client, caller.FindFirst("sub")!.Value);
+            return new(new StaticBearerControlPlaneCredential(token), ["ControlPlane.Access"]);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                testApi.Dispose();
+                productionApi.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+    }
+
+    [Theory]
+    [InlineData("test", "cloudshell-test", HttpStatusCode.OK)]
+    [InlineData("production", "cloudshell-test", HttpStatusCode.Forbidden)]
+    [InlineData("test", "revoked", HttpStatusCode.Forbidden)]
+    public async Task DestinationChecksAdmissionBeforeResourcePermissions(
+        string environment, string member, HttpStatusCode expected)
+    {
+        await using var app = await CreateProtectedAppAsync(environment: environment, member: member);
+        using var client = app.GetTestClient();
+        client.DefaultRequestHeaders.Authorization = new("Bearer", await GetTokenAsync(client));
+        using var response = await client.GetAsync("/api/control-plane/v1/resource-groups");
+        Assert.Equal(expected, response.StatusCode);
+        if (expected == HttpStatusCode.Forbidden)
+        {
+            Assert.Empty(await response.Content.ReadAsStringAsync());
+            using var deployment = await client.PostAsJsonAsync("/api/container-apps/v1/orders/deployments", new { });
+            Assert.Equal(HttpStatusCode.Forbidden, deployment.StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task WrongAudienceDoesNotAuthorizeTenantMember()
+    {
+        await using var app = await CreateProtectedAppAsync(environment: "test");
+        using var client = app.GetTestClient();
+        var authority = app.Services.GetRequiredService<BuiltInAuthorityTokenService>();
+        var token = authority.IssueToken([new Claim(ClaimTypes.NameIdentifier, "cloudshell-test")],
+            "other-control-plane", []);
+        client.DefaultRequestHeaders.Authorization = new("Bearer", token.AccessToken);
+        using var response = await client.GetAsync("/api/control-plane/v1/resource-groups");
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("directory-a", HttpStatusCode.OK)]
+    [InlineData("directory-b", HttpStatusCode.Forbidden)]
+    public async Task ExternalDirectoryExtensionUsesIssuerAndStableSubject(string configuredIssuer, HttpStatusCode expected)
+    {
+        await using var app = await CreateProtectedAppAsync(environment: "test",
+            member: DirectoryHandler.ObjectId, externalIssuer: configuredIssuer);
+        using var client = app.GetTestClient();
+        using var response = await client.GetAsync("/api/control-plane/v1/resource-groups");
+        Assert.Equal(expected, response.StatusCode);
+    }
+
+    // Stand-in for a trusted host extension after directory authentication.
+    private sealed class DirectoryHandler(IOptionsMonitor<AuthenticationSchemeOptions> options,
+        ILoggerFactory logger, UrlEncoder encoder) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+    {
+        public const string ObjectId = "613f34bc-e848-4a60-a0cc-c8712948e767";
+
+        protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+        {
+            var identity = new ClaimsIdentity([
+                new Claim(ClaimTypes.NameIdentifier, ObjectId, ClaimValueTypes.String, "directory-a"),
+                new Claim(ClaimTypes.Role, "CloudShell.Administrator")
+            ], Scheme.Name);
+            return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name)));
+        }
+    }
+
     [Fact]
     public async Task StaticBearerCredential_CanCallProtectedControlPlane()
     {
@@ -321,7 +452,8 @@ public sealed class RemoteControlPlaneAuthenticationTests
         return options;
     }
 
-    private static async Task<WebApplication> CreateProtectedAppAsync(bool includeLifecycleResource = false)
+    private static async Task<WebApplication> CreateProtectedAppAsync(bool includeLifecycleResource = false,
+        string? environment = null, string member = "cloudshell-test", string? externalIssuer = null)
     {
         var contentRoot = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(contentRoot);
@@ -373,6 +505,23 @@ public sealed class RemoteControlPlaneAuthenticationTests
             ["Identity:BuiltIn:Persistence:Provider"] = "Sqlite",
             ["Identity:BuiltIn:Persistence:ConnectionString"] = "Data Source=Data/identity-client-auth.db"
         });
+
+        if (environment is not null)
+        {
+            const string section = "CloudShell:EnvironmentAccess:";
+            builder.Configuration[section + "TenantId"] = "acme";
+            builder.Configuration[section + "EnvironmentId"] = environment;
+            builder.Configuration[section + "Members:0:Issuer"] = externalIssuer ?? "http://localhost";
+            builder.Configuration[section + "Members:0:Subject"] = member;
+            builder.Configuration[section + "Members:0:EnvironmentIds:0"] = "test";
+        }
+        if (externalIssuer is not null)
+        {
+            builder.Configuration["Authentication:Mode"] = "External";
+            builder.Configuration["Authentication:DefaultScheme"] = "Directory";
+            builder.Configuration["Authentication:ChallengeScheme"] = "Directory";
+            builder.Services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, DirectoryHandler>("Directory", _ => { });
+        }
 
         var controlPlane = builder.AddCloudShellControlPlane();
         if (includeLifecycleResource)

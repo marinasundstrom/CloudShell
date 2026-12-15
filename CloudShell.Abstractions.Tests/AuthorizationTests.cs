@@ -94,6 +94,7 @@ public sealed class AuthorizationTests
             }));
         var token = issuerTokens.IssueToken(
             [
+                new Claim("sub", "team-member"),
                 new Claim(
                     CloudShellAuthenticationOptions.ResourcePermissionClaimType,
                     ResourcePermissionClaimAuthorization.CreateResourcePermissionClaimValue(
@@ -128,6 +129,18 @@ public sealed class AuthorizationTests
             principal,
             resourceId,
             permission));
+
+        var membership = new TenantMembership(new()
+        {
+            TenantId = "acme",
+            Members = [new() { Issuer = issuer, Subject = "team-member", EnvironmentIds = ["test"] }]
+        });
+        var context = new HttpContextAccessor { HttpContext = new DefaultHttpContext { User = principal } };
+        var options = Options.Create(new CloudShellAuthenticationOptions());
+        var test = new ClaimsCloudShellAuthorizationService(context, options, new EnvironmentAdmission(membership, "test"));
+        var production = new ClaimsCloudShellAuthorizationService(context, options, new EnvironmentAdmission(membership, "production"));
+        Assert.True(test.CanAccessResource(resourceId, null, permission));
+        Assert.False(production.CanAccessResource(resourceId, null, permission));
     }
 
     [Fact]

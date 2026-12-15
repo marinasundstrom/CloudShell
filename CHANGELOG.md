@@ -10,6 +10,11 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Added opt-in [tenant admission](docs/authentication-and-authorization.md#tenant-membership-and-environment-admission)
+  for scoped environment connections, Control Plane management APIs and
+  in-process permission checks. External schemes can supply a stable directory
+  identity. See [ADR-20261215-002](ADR.md#adr-20261215-002-enforce-tenant-admission-at-the-destination).
+
 - Prioritized [team environments](docs/roadmap.md#team-environments) across
   tenancy, access management, direct UI and CLI deployments, terminals and AI.
   Tracked Launcher compatibility alongside those features.

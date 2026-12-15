@@ -2,33 +2,21 @@
 
 ## Status
 
-- Status: Proposed
+- Status: Partially implemented
 - Strategy fit: High. Teams need to deploy, operate and diagnose apps together.
 - Canonical feature docs: [Hosting](../../hosting-model.md), [authorization](../../authentication-and-authorization.md), [container apps](../../resources/container-apps.md) and [deployments](../../orchestration-and-deployments.md).
 - Remaining action: Prove membership enforcement across a split WebUI and two Control Planes.
 - Out of scope: Shared multi-tenant Control Planes, cluster scheduling, host shells and autonomous changes.
 
-## First slice — admission to an environment
+## Environment admission follow-up
 
-Follow [tenant environments](tenant-environments.md#identity-and-access).
-Configure one tenant with Test and Production, each with its own Control Plane
-and an app named Orders. Use a trusted issuer and subject for external users.
-Start with administrator-configured membership and explicit environment grants.
-
-1. Implement a scoped `IControlPlaneEnvironmentAccess` policy. Filter the
-   catalog and check membership before acquiring a destination credential.
-   A denied connection sends no outbound request.
-2. Enforce admission at each destination independently. Preserve the caller's
-   identity through split hosting. A shared WebUI credential alone cannot
-   establish the user's rights. Apply resource checks after admission.
-3. Extend `ControlPlaneEnvironmentConnectionFactoryTests` and remote contract
-   tests with a Test-only user, a non-member and a revoked member. Exercise
-   simultaneous callers, direct Production URLs, wrong-audience credentials
-   and identical resource IDs. Check that denied requests reveal no inventory.
-   Keep the single-environment local startup path covered.
-
-Decide how the destination learns about revocation and how quickly existing
-credentials and streams lose access. Resolve this before enabling switching.
+[Configured membership](../../authentication-and-authorization.md#tenant-membership-and-environment-admission)
+and [scoped client access](../../hosting-model.md#destination-bound-clients)
+are available. Follow [tenant environments](tenant-environments.md#identity-and-access)
+for the remaining split-host proof. Use a real external provider, two concurrent
+callers and identical Orders IDs in Test and Production. Test denial via a
+direct URL and verify no stale state survives a caller or environment change.
+Define live revocation for credentials and streams before enabling switching.
 
 ## Access administration
 

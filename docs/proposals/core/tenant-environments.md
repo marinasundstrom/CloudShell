@@ -2,10 +2,10 @@
 
 ## Status
 
-- Status: Partially implemented; validated catalog and destination-bound client bundles available, UI switching not implemented.
+- Status: Partially implemented; catalog, destination-bound clients and configured membership available, UI switching not implemented.
 - Strategy fit: High; a business can manage several environments with independent Control Planes.
 - Canonical current behavior: [Hosting](../../hosting-model.md), [authentication](../../authentication-and-authorization.md), [persistence](../../persistence.md), and [resource metadata](../../resource-metadata.md).
-- Remaining action: implement membership/access policy and route/provider-view binding, then the switcher and remaining editor guard adoption.
+- Remaining action: wire delegated credentials and route/provider-view binding, then the switcher and remaining editor guard adoption.
 - Out of scope: multiple environments inside one Control Plane, multi-tenant Control Planes, automatic Control Plane provisioning, billing, and cross-environment resource sharing.
 
 ## Deployment model
@@ -144,22 +144,11 @@ confirmation. Those remain explicit operational policies.
 
 ## Identity and access
 
-Users have stable identities and explicit tenant membership. Email is the familiar
-sign-in/invitation address, not the immutable user key. Matching an email domain
-must not automatically grant membership. External accounts retain a trusted issuer
-and subject binding; changing an email cannot transfer membership.
-
-Tenant membership does not automatically authorize every environment. The catalog
-shows accessible destinations, and every destination Control Plane independently
-authorizes the caller and resource operation. Hiding an entry is not enforcement.
-A shared identity provider can give users consistent sign-in across environments
-without sharing resource stores. Do not copy passwords or assume that a token
-issued for one audience is valid for another Control Plane.
-
-The first catalog can be administrator-configured. This does not require a new
-central management Control Plane or automatic deployment service. Persisted
-membership and environment administration can evolve behind domain contracts;
-the UI must not become the authority for access decisions.
+See [configured membership and external providers](../../authentication-and-authorization.md#tenant-membership-and-environment-admission)
+and [scoped client access](../../hosting-model.md#destination-bound-clients).
+Prove end-to-end delegation across two destinations with the same resource IDs.
+Decide how administrators invite users, update membership and revoke active
+sessions without restarting hosts. Keep email separate from immutable identity.
 
 ## Current implementation audit
 
@@ -237,11 +226,10 @@ operations remain owned by their original Control Plane.
 The catalog and client-bundle contract are implemented and documented in
 [Hosting](../../hosting-model.md#destination-bound-clients). Tests cover concurrent
 destinations/callers, in-flight operations, denied and cancelled connection creation,
-shared transport disposal, scopes, redirects, and cookies. No built-in tenant
-access policy or UI selection exists yet.
+shared transport disposal, scopes, redirects, and cookies. Configured tenant
+admission is available. UI selection remains open.
 
-1. Stable local tenant/environment identity and administrator-configured catalog;
-   destination validation and explicit membership/access contracts. Preserve the
+1. Integrate a host credential resolver with external sign-in. Preserve the
    existing single-environment combined host as the default configuration.
 2. Destination-bound remote connection factory and scoped domain managers. Verify
    two Control Planes containing identical resource IDs, credential separation,

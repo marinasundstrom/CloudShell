@@ -7,7 +7,8 @@ namespace CloudShell.ControlPlane.Authentication;
 
 public sealed class ClaimsCloudShellAuthorizationService(
     IHttpContextAccessor httpContextAccessor,
-    IOptions<CloudShellAuthenticationOptions> options) : ICloudShellAuthorizationService
+    IOptions<CloudShellAuthenticationOptions> options,
+    EnvironmentAdmission? admission = null) : ICloudShellAuthorizationService
 {
     private readonly CloudShellAuthenticationOptions options = options.Value;
     private readonly ClaimsPrincipal user =
@@ -19,7 +20,7 @@ public sealed class ClaimsCloudShellAuthorizationService(
         !options.Enabled && !options.EvaluateClaimsWhenDisabled;
 
     public bool IsAuthenticated =>
-        BypassAuthorization || User.Identity?.IsAuthenticated == true;
+        BypassAuthorization || User.Identity?.IsAuthenticated == true && (admission?.Allows(User) ?? true);
 
     public bool HasPermission(string permission) =>
         BypassAuthorization ||
@@ -47,6 +48,9 @@ public sealed class ClaimsCloudShellAuthorizationService(
         {
             return true;
         }
+
+        if (admission is not null && !admission.Allows(User))
+            return false;
 
         if (HasResourcePermissionClaim(resourceId, permission))
         {

@@ -11,6 +11,17 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-15
 
+### ADR-20261215-002: Enforce tenant admission at the destination
+
+For an installation using tenant membership, map one authenticated issuer and
+stable subject to explicit environment grants within the configured tenant.
+Keep provider authentication and credential acquisition in the host, including
+directory integrations. The shell filters destinations and checks before
+credential acquisition. Each destination checks its own membership snapshot
+before resource authorization, even when the shell has stale grants. This
+preserves the independent Control Planes in ADR-20261203-001. Local hosts
+retain existing behavior unless configured. Live revocation remains open.
+
 ### ADR-20261215-001: Publish previews directly to NuGet.org
 
 NuGet.org accepts both stable and explicit preview releases. This supersedes

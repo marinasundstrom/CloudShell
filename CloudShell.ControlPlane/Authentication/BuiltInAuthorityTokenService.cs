@@ -122,13 +122,13 @@ public sealed class BuiltInAuthorityTokenService : IDisposable
                     claims.AddRange(property.Value
                         .EnumerateArray()
                         .Where(value => value.ValueKind == JsonValueKind.String)
-                        .Select(value => new Claim(property.Name, value.GetString()!)));
+                        .Select(value => new Claim(property.Name, value.GetString()!, ClaimValueTypes.String, options.BuiltInAuthority.Issuer)));
                     continue;
                 }
 
                 if (property.Value.ValueKind == JsonValueKind.String)
                 {
-                    claims.Add(new Claim(property.Name, property.Value.GetString()!));
+                    claims.Add(new Claim(property.Name, property.Value.GetString()!, ClaimValueTypes.String, options.BuiltInAuthority.Issuer));
                 }
             }
 
