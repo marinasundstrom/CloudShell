@@ -52,6 +52,10 @@ var cloudShell = builder.AddCloudShellControlPlaneApplication(
     configureBuiltInResourceModelProviders: null,
     configureControlPlane: controlPlane =>
     {
+        controlPlane.UseDevTunnels(options =>
+        {
+            options.ExecutablePath = builder.Configuration["DevTunnels:ExecutablePath"] ?? "devtunnel";
+        });
         controlPlane.ConfigureInMemoryIdentity(identity =>
         {
             identity.UseAsDefaultProvider = true;

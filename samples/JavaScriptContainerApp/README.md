@@ -48,6 +48,13 @@ container app ingress to the three JavaScript replicas declared by the host.
 The `/configuration` endpoint reports whether the secret was available without
 returning the secret value.
 
+The host registers Dev Tunnels for optional endpoint sharing. Install the
+Microsoft Dev Tunnels CLI and sign in on the host before using **Configure dev
+tunnel** in the frontend's Endpoints view. Set `DevTunnels:ExecutablePath` if the
+CLI is not on `PATH`. Start the frontend first; creating a tunnel does not start
+the target application. Restricted access is the default, and no tunnel is
+created automatically when this sample starts.
+
 This sample intentionally remains a C# host-composition sample because it
 validates JavaScript app provider behavior inside a full host. TypeScript
 launcher parity for the same Configuration Store, Secrets Vault, and identity
