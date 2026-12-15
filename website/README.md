@@ -41,6 +41,8 @@ The four product tour images are one coherent, high-resolution capture set. Repl
 
 7. Rebuild the DocFX site. Verify the tour tabs with the arrow keys, Home and End. Check full-size image links, captions, image crops, accessible alternative text, and both site color modes.
 
+The December 2026 tour and its two matching guide images used 1280 × 720 browser captures at 1×. We cropped the guide views from those originals, then used macOS `sips` for one 2× resize to PNG per image.
+
 Screenshots must come from a fresh local run. Do not reuse historical images or include secrets, private endpoints, personal account information, or unrelated resources.
 
 ## Reproduce resource guide screenshots
@@ -63,8 +65,8 @@ Crop coordinates below use `x, y, width, height` from the top-left of the source
 | `images/resource-rabbitmq-graph.png` | RabbitMQ Messaging; start RabbitMQ plus both publishers; graph shows 4 resources, 3 dependencies, and running status for the broker and publishers | `/resources/graph` | 1440 × 900 | graph canvas around RabbitMQ, .NET Publisher, Java Publisher, and RabbitMQ Data; `420, 235, 800, 535` | 1600 × 1070 |
 | `images/resource-rabbitmq-topology.png` | RabbitMQ Messaging; both publishers running; topology reports the sample virtual host, 2 queues, 8 exchanges, and 4 bindings | `/resources/application.rabbitmq%3Arabbitmq/topology` | 1440 × 900 | RabbitMQ title, resource-view navigation, topology summary, and both sample queue rows; `225, 80, 1200, 790` | 2400 × 1580 |
 | `images/resource-sql-server-databases.png` | Application Topology; start SQL Server and open its Databases view with the declared `application_topology` database visible | `/resources/application.sql-server%3Aapplication-topology-sql-server/databases` | 1280 × 720 | SQL Server title and running state, resource navigation, Databases summary, provisioning intent, and database state; `230, 35, 1040, 530` | 2080 × 1060 |
-| `images/resource-container-app-replicas.png` | SignalR Container App; start SignalR API and wait for one active replica group with 3 of 3 replicas running | `/environment` | 1440 × 900 | Zoom the map out once, bring the **Environment map** heading into view, then crop the card containing the container app, replica group, routing binding, and replicas 1–3; `240, 302, 780, 598` | 1560 × 1196 |
-| `images/resource-dotnet-trace.png` | Application Topology; request `/upstream/fallback` and select the resulting eight-span trace | `/telemetry/traces` | 1280 × 720 | trace source, request summary, span waterfall, and selected-span details; `190, 130, 1050, 560` | 2100 × 1120 |
+| `images/resource-container-app-replicas.png` | SignalR Container App; start SignalR API and wait for one active replica group with 3 of 3 replicas running | `/environment` | 1280 × 720 | Crop the fitted map around the frontend, host network, API, routing binding and all three replicas at `481, 432, 540, 288` | 1080 × 576 |
+| `images/resource-dotnet-trace.png` | Application Topology; request `/upstream/fallback` and select the resulting eight-span trace | `/telemetry/traces` | 1280 × 720 | Select the third error and scroll until the request summary, failed call and fallback are visible. Crop at `229, 119, 1040, 580` | 2080 × 1160 |
 
 ### Sample commands
 

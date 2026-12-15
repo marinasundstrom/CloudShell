@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Updated all four homepage screenshots and the .NET trace and container replica guides using the Application Topology and SignalR samples.
+
 - Increased the default gap between two connected resource cards so the dependency label stays readable.
 
 - Replaced the landing page diagram and carousel with a keyboard-accessible tour of a fallback trace, replicas, dependencies and inventory.
