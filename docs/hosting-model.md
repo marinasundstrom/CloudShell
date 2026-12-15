@@ -816,6 +816,34 @@ renewal or background refresh. Sign in again after expiry. This store is for
 a single UI process. A restart loses sessions. Multi-node ticket storage and
 external logout propagation remain open. Other cookie schemes are unaffected.
 
+### Environment-bound shell routes
+
+A split host can register `AddEnvironmentRoutedControlPlane(routes)` alongside
+the catalog and delegated access. Use [the Keycloak sample](../samples/SplitHosting/README.md#routed-shell)
+for configuration. Each map entry associates a catalog ID with an exact
+HTTPS UI origin. Keep origins stable across restarts. Bookmarks, browser
+storage and open tabs rely on this mapping. The default catalog entry,
+query parameters and browser storage never select a fallback.
+
+The server supplies the request origin to the router. For each prerender
+and interactive scope, `ICloudShellEnvironmentBinding` checks the location,
+the current user's tenant grants and the [destination identity](control-plane-api.md#environment-identity)
+before constructing routed layouts or pages. Login, setup, logout and access
+denied use the account layout independently. The navigation, heading and
+settings show the catalog display name. Failed admission shows a generic
+denial with a full reload option. A changed authentication state or ended
+delegated cookie session disposes the bundle and removes routed content.
+Reload to establish a fresh binding.
+
+Resource, deployment, notification, telemetry and other domain managers,
+Control Plane user settings, tag colors and default container host settings
+share the scoped bundle. Extensions should resolve these services inside
+the admitted page and avoid caching managers or results across scopes.
+Routed registration selects Control Plane settings storage. Custom provider clients, external
+streams, CLI and launchers need their own destination and caller checks.
+A previously dispatched operation can still finish. There is no in-place
+switcher or automatic migration of local drafts.
+
 ## Unsaved navigation protection
 
 The shell owns one `UnsavedNavigationGuard` and a circuit-scoped

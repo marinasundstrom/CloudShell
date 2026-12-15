@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using CloudShell.Abstractions.ControlPlane;
 using CloudShell.Abstractions.ResourceManager;
 using CloudShell.Abstractions.Shell;
@@ -105,6 +106,9 @@ public sealed class BoundControlPlaneEnvironment : IDisposable
     public ICloudShellControlPlaneUserSettingsProvider Settings { get; }
     public IResourceTagColorManager TagColors { get; }
     public IDefaultContainerHostSettingsManager ContainerHostSettings { get; }
+    public Task<ControlPlaneEnvironmentIdentity?> GetIdentityAsync(CancellationToken cancellationToken = default) =>
+        client.GetFromJsonAsync<ControlPlaneEnvironmentIdentity>("api/control-plane/v1/environment", cancellationToken);
+
     public void Dispose() => client.Dispose();
 }
 

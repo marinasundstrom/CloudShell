@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Added [environment-bound shell routes](docs/hosting-model.md#environment-bound-shell-routes)
+  to split hosting. Page rendering and scoped managers require matching
+  destination admission. See [ADR-20261215-003](ADR.md#adr-20261215-003-bind-a-split-shell-origin-to-one-authorized-destination).
+
 - Bound Keycloak delegation to [server-side sign-in sessions](docs/hosting-model.md#server-side-sign-in-sessions)
   so interactive callers can exchange tokens after the HTTP request ends.
   Logout, replacement and expiry invalidate the original login.

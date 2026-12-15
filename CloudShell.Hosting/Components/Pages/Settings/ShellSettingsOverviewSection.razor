@@ -23,10 +23,12 @@
             ? "CloudShell"
             : DisplayOptions.CurrentValue.ApplicationName.Trim();
 
+    [CascadingParameter(Name = "BoundEnvironment")] public string? BoundEnvironment { get; set; }
+
     private string GetEnvironmentName() =>
-        string.IsNullOrWhiteSpace(DisplayOptions.CurrentValue.EnvironmentName)
+        BoundEnvironment ?? (string.IsNullOrWhiteSpace(DisplayOptions.CurrentValue.EnvironmentName)
             ? L["Development"].Value
-            : DisplayOptions.CurrentValue.EnvironmentName.Trim();
+            : DisplayOptions.CurrentValue.EnvironmentName.Trim());
 
     private string GetUserSettingsStorageLabel() =>
         UserSettingsOptions.Value.Storage switch

@@ -2295,6 +2295,8 @@ public sealed class SampleSmokeTests
             ]);
         await ui.WaitForHttpOkAsync("/", StartupTimeout);
 
+        // A successful prerender can hide a missing interactive runtime.
+        await ui.WaitForHttpOkAsync("/_framework/blazor.web.js", StartupTimeout);
         var resourcesHtml = await ui.GetStringAsync("/resources");
         Assert.Contains("Split Sample Network", resourcesHtml);
 

@@ -76,3 +76,45 @@ Keycloak audience. Sign-out ends the binding for that login. See the
 [delegation contract](../../docs/authentication-and-authorization.md#live-keycloak-delegation)
 for the trust boundary and limitations. The default sample still runs with
 its existing service credential.
+
+## Routed shell
+
+To opt into [environment-bound routes](../../docs/hosting-model.md#environment-bound-shell-routes),
+serve the UI over HTTPS on a distinct host name per environment. Add this
+configuration to the UI, alongside the [membership roster](../../docs/authentication-and-authorization.md#tenant-membership-and-environment-admission)
+for the tenant. Supply the confidential client's secret through server-side
+configuration at `Authentication:OpenIdConnect:ClientSecret`.
+
+```json
+{
+  "Authentication": {
+    "Enabled": true,
+    "Mode": "OpenIdConnect",
+    "OpenIdConnect": {
+      "Authority": "https://identity.example.org/realms/team",
+      "ClientId": "shell"
+    }
+  },
+  "CloudShell": {
+    "EnvironmentRoutes": {
+      "test": "https://test.shell.example.org",
+      "production": "https://production.shell.example.org"
+    },
+    "EnvironmentConnections": {
+      "DefaultEnvironmentId": "test",
+      "Environments": [
+        { "Id": "test", "DisplayName": "Test", "BaseAddress": "https://test.api.example.org", "ConnectionProfile": "test" },
+        { "Id": "production", "DisplayName": "Production", "BaseAddress": "https://production.api.example.org", "ConnectionProfile": "production" }
+      ]
+    }
+  }
+}
+```
+
+Register each origin's exact `/signin-oidc` callback with Keycloak and enable
+standard token exchange to the two audiences. Configure each independent
+Control Plane with its own environment ID, roster, issuer and bearer audience.
+Preserve the public scheme and host at trusted proxies. The sample rejects
+unmapped origins before starting login. Visit `/resources` on either origin.
+Each host has a separate cookie. Follow a link to the other host to create a
+new circuit. Without the route map the original local sample remains active.

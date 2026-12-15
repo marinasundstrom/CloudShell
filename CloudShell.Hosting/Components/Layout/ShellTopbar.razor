@@ -11,9 +11,11 @@
 </header>
 
 @code {
+    [CascadingParameter(Name = "BoundEnvironment")] public string? BoundEnvironment { get; set; }
+
     private string GetEnvironmentName() =>
-        string.IsNullOrWhiteSpace(DisplayOptions.CurrentValue.EnvironmentName)
+        BoundEnvironment ?? (string.IsNullOrWhiteSpace(DisplayOptions.CurrentValue.EnvironmentName)
             ? HostEnvironment.EnvironmentName
-            : DisplayOptions.CurrentValue.EnvironmentName.Trim();
+            : DisplayOptions.CurrentValue.EnvironmentName.Trim());
 
 }

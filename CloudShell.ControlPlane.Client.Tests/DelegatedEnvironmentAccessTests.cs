@@ -1,3 +1,6 @@
+using CloudShell.Abstractions.ControlPlane;
+using CloudShell.Abstractions.Shell;
+using System.Net.Http.Json;
 using System.Net;
 using System.Security.Claims;
 using System.Security.Cryptography;
@@ -11,6 +14,79 @@ namespace CloudShell.ControlPlane.Client.Tests;
 
 public sealed class DelegatedEnvironmentAccessTests
 {
+    private static void AddRoutes(IServiceCollection services) =>
+        services.AddEnvironmentRoutedControlPlane(new Dictionary<string, string>
+        {
+            ["test"] = "https://test.shell.example.org",
+            ["http"] = "https://other.shell.example.org"
+        });
+
+    [Fact]
+    public async Task ScopedManagersRequireAdmissionAndCannotFollowAnotherOriginOrUser()
+    {
+        using var services = CreateServices(AddRoutes);
+        using var scope = services.CreateScope();
+        var provider = scope.ServiceProvider;
+        var binding = provider.GetRequiredService<ICloudShellEnvironmentBinding>();
+        Assert.Throws<UnauthorizedAccessException>(() => provider.GetRequiredService<IResourceManager>());
+        Assert.Throws<UnauthorizedAccessException>(() => provider.GetRequiredService<ICloudShellControlPlaneUserSettingsProvider>());
+        Assert.True(await binding.BindAsync(new("https://test.shell.example.org/resources?environment=http")));
+        Assert.Equal("Test", binding.DisplayName);
+        var manager = provider.GetRequiredService<IResourceManager>();
+        Assert.Same(manager, provider.GetRequiredService<IControlPlane>());
+        Assert.True(await binding.BindAsync(new("https://test.shell.example.org/settings")));
+        Assert.False(await binding.BindAsync(new("https://other.shell.example.org/")));
+        await manager.ListResourceGroupsAsync();
+        ((Login)provider.GetRequiredService<AuthenticationStateProvider>()).Set("bob");
+        Assert.Null(binding.DisplayName);
+        Assert.False(await binding.BindAsync(new("https://test.shell.example.org/")));
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => manager.ListResourceGroupsAsync());
+        Assert.Equal(["Bearer alice-test", "Bearer alice-test"], services.GetRequiredService<Transport>().Headers);
+    }
+
+    [Theory]
+    [InlineData("https://unknown.example.org", "acme", "test", 0)]
+    [InlineData("https://test.shell.example.org:8443", "acme", "test", 0)]
+    [InlineData("http://test.shell.example.org", "acme", "test", 0)]
+    [InlineData("https://test.shell.example.org", "other", "test", 1)]
+    [InlineData("https://test.shell.example.org", "acme", "other", 1)]
+    public async Task UnknownOrMismatchedRouteHasNoDefault(string url, string tenant, string environment, int calls)
+    {
+        using var services = CreateServices(AddRoutes);
+        using var scope = services.CreateScope();
+        var transport = services.GetRequiredService<Transport>();
+        transport.Identity = new(tenant, environment);
+        var binding = scope.ServiceProvider.GetRequiredService<ICloudShellEnvironmentBinding>();
+        Assert.False(await binding.BindAsync(new(url)));
+        Assert.Null(binding.DisplayName);
+        Assert.Throws<UnauthorizedAccessException>(() => scope.ServiceProvider.GetRequiredService<IControlPlane>());
+        Assert.Equal(calls, transport.Headers.Count);
+    }
+
+    [Fact]
+    public async Task AuthenticationChangeDuringAdmissionNeverPublishesManagers()
+    {
+        using var services = CreateServices(AddRoutes);
+        using var scope = services.CreateScope();
+        var provider = scope.ServiceProvider;
+        var binding = provider.GetRequiredService<ICloudShellEnvironmentBinding>();
+        var login = (Login)provider.GetRequiredService<AuthenticationStateProvider>();
+        services.GetRequiredService<Transport>().Responding = () => login.Set("bob");
+        Assert.False(await binding.BindAsync(new("https://test.shell.example.org/resources")));
+        Assert.Null(binding.DisplayName);
+        Assert.Throws<UnauthorizedAccessException>(() => provider.GetRequiredService<IResourceManager>());
+    }
+
+    [Fact]
+    public void AmbiguousOriginsAreRejected()
+    {
+        Assert.Throws<ArgumentException>(() => new EnvironmentRoutes(new Dictionary<string, string>
+        {
+            ["test"] = "https://shell.example.org",
+            ["production"] = "https://SHELL.example.org:443/"
+        }));
+    }
+
     [Fact]
     public async Task RemoteControlPlaneValidatesDelegatedIssuerAudienceAndIndividualSubject()
     {
@@ -163,12 +239,17 @@ public sealed class DelegatedEnvironmentAccessTests
 
     private sealed class Transport : HttpMessageHandler, IHttpMessageHandlerFactory
     {
+        public Action? Responding;
+        public ControlPlaneEnvironmentIdentity Identity { get; set; } = new("acme", "test");
         public List<string> Headers { get; } = [];
         public HttpMessageHandler CreateHandler(string name) => this;
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Headers.Add(request.Headers.Authorization!.ToString());
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("[]") });
+            Responding?.Invoke();
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content =
+                request.RequestUri!.AbsolutePath == "/api/control-plane/v1/environment"
+                    ? JsonContent.Create(Identity) : new StringContent("[]") });
         }
     }
 }

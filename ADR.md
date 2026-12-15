@@ -11,6 +11,19 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-15
 
+### ADR-20261215-003: Bind a split shell origin to one authorized destination
+
+Give each routed environment a stable HTTPS shell origin. Existing absolute
+paths, deep links and origin-scoped browser storage then stay with their
+destination. A change of origin opens a new document and circuit. This costs
+one trusted origin and OIDC callback per environment.
+
+Before exposing scoped managers, check membership and compare the admitted
+Control Plane's own tenant and environment IDs with the expected pair.
+A missing or mismatched identity blocks the page. A changed sign-in ends the
+binding. Keep the existing combined and single-remote registrations available
+for hosts that have no route map.
+
 ### ADR-20261215-002: Enforce tenant admission at the destination
 
 For an installation using tenant membership, map one authenticated issuer and

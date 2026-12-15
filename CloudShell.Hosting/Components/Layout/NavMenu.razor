@@ -38,7 +38,7 @@
 
 <div class="sidebar-footer">
     <span class="status-dot"></span>
-    <span class="sidebar-footer-text">@L["Local workspace"]</span>
+    <span class="sidebar-footer-text">@(BoundEnvironment ?? L["Local workspace"].Value)</span>
 </div>
 
 @code {
@@ -56,10 +56,12 @@
     private string AriaExpanded => IsCollapsed ? "false" : "true";
     private string? CollapsedClass => IsCollapsed ? "collapsed" : null;
 
+    [CascadingParameter(Name = "BoundEnvironment")] public string? BoundEnvironment { get; set; }
+
     private string GetEnvironmentName() =>
-        string.IsNullOrWhiteSpace(DisplayOptions.CurrentValue.EnvironmentName)
+        BoundEnvironment ?? (string.IsNullOrWhiteSpace(DisplayOptions.CurrentValue.EnvironmentName)
             ? HostEnvironment.EnvironmentName
-            : DisplayOptions.CurrentValue.EnvironmentName.Trim();
+            : DisplayOptions.CurrentValue.EnvironmentName.Trim());
 
     private string GetApplicationName() =>
         string.IsNullOrWhiteSpace(DisplayOptions.CurrentValue.ApplicationName)

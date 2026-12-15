@@ -84,6 +84,9 @@ public static class ControlPlaneClientServiceCollectionExtensions
         IServiceCollection services,
         Action<IServiceProvider, HttpClient> configureClient)
     {
+        if (services.Any(s => s.ServiceType == typeof(ICloudShellEnvironmentBinding)))
+            throw new InvalidOperationException("Environment routes cannot use a default remote Control Plane.");
+
         services.AddHttpClient("CloudShell.ControlPlane.Auth");
         services.AddTransient<ControlPlaneAuthenticationHandler>();
         services.AddTransient<ControlPlaneCredential>(serviceProvider =>
@@ -132,6 +135,11 @@ public static class ControlPlaneClientServiceCollectionExtensions
                 (serviceProvider, client) => configureClient(serviceProvider, client))
             .AddHttpMessageHandler<ControlPlaneAuthenticationHandler>();
 
+        AddDomainManagers(services);
+    }
+
+    internal static void AddDomainManagers(IServiceCollection services)
+    {
         services.AddScoped<IResourceManager>(
             serviceProvider => serviceProvider.GetRequiredService<IControlPlane>());
         services.AddScoped<IResourceTemplateManager>(

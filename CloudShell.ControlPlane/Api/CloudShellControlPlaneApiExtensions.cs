@@ -55,6 +55,10 @@ public static class CloudShellControlPlaneApiExtensions
             .DisableAntiforgery();
 
         RequireEnvironmentAdmission(endpoints, api);
+        if (endpoints.ServiceProvider.GetService<EnvironmentAdmission>() is { } admission)
+            api.MapGet("/environment", () => admission.Identity)
+                .WithName("CloudShellControlPlane_GetEnvironment");
+
         api.MapGet("/resources", ListResources)
             .WithName("CloudShellControlPlane_ListResources")
             .Produces<ResourceResponse[]>(StatusCodes.Status200OK);

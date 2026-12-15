@@ -1,0 +1,56 @@
+@implements IDisposable
+@inject IEnumerable<ICloudShellEnvironmentBinding> Bindings
+@inject NavigationManager Navigation
+@inject IStringLocalizer<SharedResource> L
+
+@if (binding is null)
+{
+    @ChildContent
+}
+else if (admitted && binding.DisplayName is { } name)
+{
+    <CascadingValue Name="BoundEnvironment" Value="@name" IsFixed="true">
+        @ChildContent
+    </CascadingValue>
+}
+else if (checkedAccess)
+{
+    <LayoutView Layout="typeof(AccountLayout)">
+        <h1>@L["Access denied"]</h1>
+        <p>@L["CloudShell could not verify access to this environment."]</p>
+        <FluentButton OnClick="@(() => Navigation.Refresh(forceReload: true))">@L["Reload"]</FluentButton>
+        <FluentAnchor Href="/account/logout">@L["Sign out"]</FluentAnchor>
+    </LayoutView>
+}
+
+@code {
+    [CascadingParameter] private Microsoft.AspNetCore.Http.HttpContext? HttpContext { get; set; }
+    [Parameter] public string? Origin { get; set; }
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+
+    private ICloudShellEnvironmentBinding? binding;
+    private bool admitted;
+    private bool checkedAccess;
+
+    protected override async Task OnInitializedAsync()
+    {
+        binding = Bindings.SingleOrDefault();
+        if (binding is null) return;
+
+        binding.Invalidated += OnInvalidated;
+        var location = new Uri(Navigation.Uri);
+        admitted = Uri.TryCreate(Origin, UriKind.Absolute, out var origin) &&
+            origin == new Uri(location.GetLeftPart(UriPartial.Authority)) &&
+            await binding.BindAsync(location, HttpContext?.RequestAborted ?? default);
+        checkedAccess = true;
+        if (!admitted && HttpContext?.Response is { HasStarted: false } response)
+            response.StatusCode = 403;
+    }
+
+    private void OnInvalidated() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        if (binding is not null) binding.Invalidated -= OnInvalidated;
+    }
+}

@@ -1,3 +1,4 @@
+using CloudShell.Abstractions.ControlPlane;
 using CloudShell.Abstractions.Authorization;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http;
@@ -10,9 +11,10 @@ namespace CloudShell.ControlPlane.Authentication;
 /// <summary>Destination-local policy shared by management endpoints and in-process permission checks.</summary>
 public sealed class EnvironmentAdmission(TenantMembership membership, string environmentId)
 {
-    private readonly string environment = TenantMembership.RequireId(environmentId);
+    public ControlPlaneEnvironmentIdentity Identity { get; } =
+        new(membership.TenantId, TenantMembership.RequireId(environmentId));
 
-    public bool Allows(ClaimsPrincipal caller) => membership.CanEnter(caller, environment);
+    public bool Allows(ClaimsPrincipal caller) => membership.CanEnter(caller, Identity.EnvironmentId);
 
     internal static void Register(IServiceCollection services, IConfiguration configuration,
         CloudShellAuthenticationOptions authentication)

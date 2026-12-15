@@ -205,6 +205,16 @@ Keep breaking changes behind a new route and document, such as
 control-plane adapters should pin the generated client to the major API version
 they support.
 
+## Environment identity
+
+With [environment admission](authentication-and-authorization.md#tenant-membership-and-environment-admission)
+enabled, `GET /api/control-plane/v1/environment` returns the destination's
+`tenantId` and `environmentId` after authentication and membership checks.
+It accepts no selector. An unauthenticated bearer request receives 401 and an
+authenticated non-member receives 403. Hosts without admission omit the route.
+`BoundControlPlaneEnvironment.GetIdentityAsync` uses the same destination and
+credentials as management calls. Admission grants no resource permissions.
+
 ## Default container host settings
 
 GET and PUT `/api/control-plane/v1/container-host-settings` expose

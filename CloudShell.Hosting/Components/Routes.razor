@@ -2,18 +2,32 @@
 
 <Router AppAssembly="typeof(Routes).Assembly" AdditionalAssemblies="ShellCatalog.ViewAssemblies" NotFoundPage="typeof(Pages.NotFound)">
     <Found Context="routeData">
-        @if (routeData.PageType.Assembly == typeof(Routes).Assembly ||
-            ShellCatalog.IsActiveRouteComponent(routeData.PageType))
+        @if (routeData.PageType == typeof(Pages.Account.Login) || routeData.PageType == typeof(Pages.Account.Logout) ||
+             routeData.PageType == typeof(Pages.Account.AccessDenied) || routeData.PageType == typeof(Pages.Account.Setup))
         {
-            <RouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)" />
-            <FocusOnNavigate RouteData="routeData" Selector="h1" />
+            <RouteView RouteData="routeData" />
         }
         else
         {
-            <LayoutView Layout="typeof(Layout.MainLayout)">
-                <EmptyState Title="Extension disabled"
-                            Message="The extension that owns this page is not active." />
-            </LayoutView>
+            <EnvironmentRouteGate Origin="@Origin">
+                @if (routeData.PageType.Assembly == typeof(Routes).Assembly ||
+                    ShellCatalog.IsActiveRouteComponent(routeData.PageType))
+                {
+                    <RouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)" />
+                    <FocusOnNavigate RouteData="routeData" Selector="h1" />
+                }
+                else
+                {
+                    <LayoutView Layout="typeof(Layout.MainLayout)">
+                        <EmptyState Title="Extension disabled"
+                                    Message="The extension that owns this page is not active." />
+                    </LayoutView>
+                }
+            </EnvironmentRouteGate>
         }
     </Found>
 </Router>
+
+@code {
+    [Parameter] public string? Origin { get; set; }
+}

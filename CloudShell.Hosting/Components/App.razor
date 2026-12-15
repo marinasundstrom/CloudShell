@@ -23,7 +23,7 @@
 </head>
 
 <body>
-    <Routes @rendermode="PageRenderMode" />
+    <Routes Origin="@($"{HttpContext.Request.Scheme}://{HttpContext.Request.Host}")" @rendermode="PageRenderMode" />
     <ReconnectModal />
     <script src="@Assets["_content/Microsoft.FluentUI.AspNetCore.Components/Microsoft.FluentUI.AspNetCore.Components.lib.module.js"]" type="module" async></script>
     <script src="@Assets["_content/CloudShell.Hosting/shell.js"]"></script>

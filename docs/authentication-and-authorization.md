@@ -321,9 +321,12 @@ reads the correct resource and the other destination rejects the stale shell
 grant (403). Both destinations reject a valid token issued for the other
 audience (401).
 
-The live check transfers the principal into a fresh Blazor server scope
+The live check opens the resource list on each [routed shell origin](hosting-model.md#environment-bound-shell-routes)
+and checks the server-rendered environment label. A direct link for Alice on
+Production receives 403 without the resource layout. An unmapped origin is
+rejected before login. The test transfers the principal into a fresh Blazor server scope
 after the HTTP request ends. It verifies delegated calls with no current
-HTTP context and rejects reuse after cookie sign-out. Browser rendering,
+HTTP context and rejects reuse after cookie sign-out. Automated browser reconnect coverage,
 external provider logout notifications and directory federation remain open.
 
 ## Hosting-specific authentication
