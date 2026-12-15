@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Added a Get started guide to resource navigation and Compact and Comfortable spacing on desktop, tablet and phone.
+
 - Added SQL Server to the website workspace tour and widened all three desktop captures to show the full row of resource panels.
 
 - Refreshed five website screenshots from running samples and documented the capture settings for future updates.

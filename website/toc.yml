@@ -5,6 +5,8 @@
   items:
   - name: Build your first app
     href: tutorials/first-app.md
+  - name: Resources on desktop, tablet and phone
+    href: workspace.md
   - name: Preview 6 release notes
     href: preview-6.md
 - name: Concepts

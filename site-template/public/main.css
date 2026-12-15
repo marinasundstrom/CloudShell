@@ -255,6 +255,7 @@ body:has(.cs-landing) .contribution {
   box-shadow: 0 18px 45px rgba(39,52,83,.1);
 }
 
+.cs-phone-shot { max-width: 390px; margin-inline: auto; }
 .cs-doc-shot a,
 .cs-doc-shot img { display: block; }
 .cs-doc-shot img { width: 100%; height: auto; }

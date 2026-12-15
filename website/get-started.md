@@ -74,6 +74,7 @@ Open the printed URL to:
 
 ## Next steps
 
+- Explore [Resources on desktop, tablet and phone](workspace.md) and choose a display density.
 - Follow [Build your first CloudShell app](tutorials/first-app.md) for a complete JavaScript walkthrough.
 - Learn the [core concepts](concepts.md).
 - Understand [development and shared hosting](development-and-hosting.md).

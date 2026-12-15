@@ -52,6 +52,21 @@ private endpoints, account details and unrelated resources before publishing.
 6. Check the API, Frontend and SQL Server buttons, arrow keys, Home and End, full-size
    links, mobile crops and alternative text in light and dark site themes.
 
+## Reproduce the tablet and phone guide
+
+The [workspace guide](workspace.md) reuses the desktop API image above.
+For the two smaller screens, open the same API route with Playwright touch
+emulation enabled. In **Quick settings → Density**, select **Comfortable**.
+Close settings and wait for both health checks. Capture the full viewport.
+
+| File in `images/` | CSS viewport | Device scale | PNG pixels | State |
+| --- | --- | --- | --- | --- |
+| `showcase-tablet-panels.png` | 1180 × 820 | 2× | 2360 × 1640 | Landscape, default list width, Dashboard menu open with all 11 entries |
+| `showcase-phone-api.png` | 390 × 844 | 3× | 1170 × 2532 | Mobile emulation, menu closed, Status above Endpoints |
+
+Density can persist across sessions. Confirm **Compact** before refreshing
+the desktop images. Keep the smaller screens in the guide only.
+
 ## Reproduce resource guide screenshots
 
 Resource guide images are feature crops, not full application screenshots. Each crop should retain enough CloudShell context to identify the surface while making the resource-specific capability the dominant subject.
