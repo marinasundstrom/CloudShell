@@ -44,7 +44,8 @@ public sealed class HostInfrastructureRuntimeTests
             Directory.CreateSymbolicLink(path, target);
             Assert.Equal("storage.volume.pathRedirected", Assert.Single(await provisioner.ProvisionAsync(resource)).Code);
             Assert.False(Directory.Exists(target));
-            File.Delete(path);
+            if (OperatingSystem.IsWindows()) Directory.Delete(path);
+            else File.Delete(path);
         }
         finally { Directory.Delete(root, true); }
     }

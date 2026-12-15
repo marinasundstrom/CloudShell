@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Fix Windows cleanup in the redirected volume test while keeping the assertion that provisioning leaves the target untouched.
+
 - Exclude local sample Data directories from Git and check for tracked runtime data during cross-platform verification.
 
 - Report failed Docker lifecycle commands, keep failed inspections distinct from missing containers, and verify pause and resume with the live registry.
