@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Exclude local sample Data directories from Git and check for tracked runtime data during cross-platform verification.
+
 - Report failed Docker lifecycle commands, keep failed inspections distinct from missing containers, and verify pause and resume with the live registry.
 
 - Preserve uploaded blobs in the Container App Deployment sample across managed registry restarts. Smoke tests now verify the downloaded bytes after container recreation and leave existing registries and volumes alone.

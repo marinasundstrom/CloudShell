@@ -43,6 +43,15 @@ jobs:
             git diff --check --root HEAD
           fi
 
+      - name: Check for tracked sample runtime data
+        shell: bash
+        run: |
+          if [ -n "$(git ls-files 'samples/**/Data/**')" ]; then
+            echo "Sample Data directories must stay local." >&2
+            git ls-files 'samples/**/Data/**'
+            exit 1
+          fi
+
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
         with:
