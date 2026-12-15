@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Increased the default gap between two connected resource cards so the dependency label stays readable.
+
 - Replaced the landing page diagram and carousel with a keyboard-accessible tour of a fallback trace, replicas, dependencies and inventory.
 
 - Generate the SignalR frontend index in its host and serve runtime assets through the static asset manifest. Check that the generated startup script returns JavaScript.

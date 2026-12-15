@@ -64,6 +64,8 @@ class ResourceDependencyGraph extends GraphViewport {
             .strength(0.9)
             .distance(link => {
                 const degree = Math.max(link.source.degree || 1, link.target.degree || 1);
+                // Two 168px cards need room for the label between them after centering.
+                if (degree === 1 && link.label) return 340;
                 return Math.min(180 + degree * 12, 280);
             });
 
