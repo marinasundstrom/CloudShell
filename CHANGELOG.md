@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Move build and package verification to .NET SDK 11.0.101 and update ASP.NET Core, OpenAPI, cryptography and SQL client dependencies to resolve NuGet audit warnings.
+
 - Stop watched .NET projects on Unix without leaving the watcher and application listening after the launcher exits.
 
 - Run both registry checks without a silent Compose skip and stop pulling unused SQL Server and Keycloak images for registry CI.

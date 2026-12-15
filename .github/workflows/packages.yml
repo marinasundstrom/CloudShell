@@ -39,7 +39,7 @@ jobs:
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v5
         with:
-          global-json-file: global.json
+          dotnet-version: 11.0.101
 
       - name: Select package version
         id: version
@@ -272,7 +272,7 @@ jobs:
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v5
         with:
-          global-json-file: global.json
+          dotnet-version: 11.0.101
 
       - name: Download verified packages
         uses: actions/download-artifact@v5
@@ -391,7 +391,7 @@ jobs:
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v5
         with:
-          global-json-file: global.json
+          dotnet-version: 11.0.101
 
       - name: Download verified packages
         uses: actions/download-artifact@v5

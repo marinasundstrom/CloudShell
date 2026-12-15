@@ -38,7 +38,7 @@ shell, with an operational experience inspired by the .NET Aspire Dashboard.
 [NuGet.org](https://www.nuget.org/) is the release channel for CloudShell.
 During development, preview builds are published to the public
 [CloudShell MyGet feed](https://www.myget.org/gallery/cloudshell). The current
-development builds target the .NET 11 preview SDK and must be selected with an
+development builds target the .NET 11 SDK and must be selected with an
 explicit prerelease version.
 
 Add the preview feed as a package source:
@@ -280,10 +280,10 @@ See the project workflow and tracking docs:
 
 ## Prerequisites
 
-- .NET 11 preview SDK.
+- .NET 11 SDK.
 - Docker Desktop or a local Docker daemon if you want to use the Docker sample.
 
-The repository includes `global.json` to pin the preview SDK expected by the project.
+The repository includes `global.json` to select the latest installed patch of the .NET 11.0.1xx SDK. CI and release checks use 11.0.101.
 
 ## Run
 

@@ -55,7 +55,7 @@ jobs:
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
         with:
-          global-json-file: global.json
+          dotnet-version: 11.0.101
 
       - name: Show .NET info
         run: dotnet --info
@@ -96,7 +96,7 @@ jobs:
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
         with:
-          global-json-file: global.json
+          dotnet-version: 11.0.101
 
       - name: Restore
         run: dotnet restore CloudShell.slnx
