@@ -952,14 +952,14 @@ public sealed class SampleSmokeTests
         var graphApiEndpointsHtml = await host.GetStringAsync(
             $"/resources/{Uri.EscapeDataString("application.dotnet-app:application-topology-api")}/details?tab={Uri.EscapeDataString(ResourcePredefinedViewIds.Endpoints.Value)}");
         Assert.Contains("Application exposure", graphApiEndpointsHtml);
-        Assert.Contains("Add DNS name", graphApiEndpointsHtml);
+        Assert.Contains("Add name mapping", graphApiEndpointsHtml);
 
         var graphApiConfigurationHtml = await host.GetStringAsync(
             $"/resources/{Uri.EscapeDataString("application.dotnet-app:application-topology-api")}/details?tab={Uri.EscapeDataString(ResourcePredefinedViewIds.Configuration.Value)}");
         Assert.Contains("Troubleshooting", graphApiConfigurationHtml);
         Assert.Contains("Resource identifiers", graphApiConfigurationHtml);
         Assert.Contains("Service discovery", graphApiConfigurationHtml);
-        Assert.Contains("Capabilities and operations", graphApiConfigurationHtml);
+        Assert.Matches(@"Capabilities \(\d+\) and operations \(\d+\)", graphApiConfigurationHtml);
         Assert.Contains("Settings (application-topology-settings)", graphApiConfigurationHtml);
         Assert.Contains("SQL Database (application-topology-db)", graphApiConfigurationHtml);
         Assert.Contains("Health checks", graphApiConfigurationHtml);
@@ -984,13 +984,14 @@ public sealed class SampleSmokeTests
 
         var graphEnvironmentHtml = await host.GetStringAsync("/environment");
         Assert.Contains("Current environment", graphEnvironmentHtml);
-        Assert.Contains("Environment map", graphEnvironmentHtml);
-        Assert.Contains("Deployment records", graphEnvironmentHtml);
-        Assert.Contains("API", graphEnvironmentHtml);
+        // The map and deployment cards load after the Blazor circuit connects.
+        Assert.Contains("Loading environment", graphEnvironmentHtml);
+        using var deployments = JsonDocument.Parse(await host.GetStringAsync("/api/control-plane/v1/deployments"));
+        Assert.Equal(JsonValueKind.Array, deployments.RootElement.ValueKind);
 
         var graphHealthHtml = await host.GetStringAsync("/health");
-        Assert.Contains("Health checks", graphHealthHtml);
-        Assert.Contains("Resources", graphHealthHtml);
+        Assert.Contains("Health summary", graphHealthHtml);
+        Assert.Contains("Resources with checks", graphHealthHtml);
         Assert.Contains("API", graphHealthHtml);
 
         var graphSqlDetailsHtml = await host.GetStringAsync(
@@ -1004,7 +1005,7 @@ public sealed class SampleSmokeTests
         Assert.Contains("Resource identifiers", graphSqlConfigurationHtml);
         Assert.Contains("Resource version", graphSqlConfigurationHtml);
         Assert.Contains("Startup dependencies", graphSqlConfigurationHtml);
-        Assert.Contains("Capabilities and operations", graphSqlConfigurationHtml);
+        Assert.Matches(@"Capabilities \(\d+\) and operations \(\d+\)", graphSqlConfigurationHtml);
         Assert.Contains("Storage volume consumer", graphSqlConfigurationHtml);
         Assert.Contains("Reconcile access", graphSqlConfigurationHtml);
         Assert.DoesNotContain("storage.volumeConsumer", graphSqlConfigurationHtml);

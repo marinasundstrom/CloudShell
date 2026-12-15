@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Updated the Application Topology smoke test for name mappings, capability and operation counts, deferred environment loading, deployment records and the health summary.
+
 - Disabled configuration file watching in client contract and authentication tests that use fixed in-memory settings.
 
 - Fixed repeat builds of the SignalR Container App host by excluding generated files from nested projects.
