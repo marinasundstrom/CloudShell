@@ -40,9 +40,7 @@ it. For example, `cloudshell run --help` shows usage without launching a host.
 The first supported installed local-development path is:
 
 ```bash
-dotnet tool install --global CloudShell.Cli \
-  --add-source https://www.myget.org/F/cloudshell/api/v3/index.json \
-  --version <preview-version>
+dotnet tool install --global CloudShell.Cli --version 0.1.0-preview.6
 
 cd path/to/application
 cloudshell run

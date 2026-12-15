@@ -9,25 +9,24 @@ CloudShell is currently available as a **preview**. The supported first-run path
 
 ## Prerequisites
 
-- A current .NET SDK compatible with the preview package
+- The [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
 - Docker for container-backed resources and built-in services
-- A local application and its normal language runtime; the example below uses Node.js and npm
+- Node.js and npm for the JavaScript example
 
 ## 1. Install the preview CLI
 
-Preview packages are published to the CloudShell MyGet feed. Choose an explicit version from the [CloudShell preview feed](https://www.myget.org/gallery/cloudshell):
+Install [CloudShell CLI 0.1.0-preview.6](https://www.nuget.org/packages/CloudShell.Cli/0.1.0-preview.6) from NuGet.org. The tool includes the local development host.
 
 ```bash
-dotnet tool install --global CloudShell.Cli \
-  --add-source https://www.myget.org/F/cloudshell/api/v3/index.json \
-  --version <preview-version>
+dotnet tool install --global CloudShell.Cli --version 0.1.0-preview.6
+cloudshell --help
 ```
 
-CloudShell uses explicit preview versions so an early project does not update unexpectedly.
+Already using CloudShell? Read the [Preview 6 release notes and upgrade steps](preview-6.md#before-upgrading) before starting a new host against an existing database.
 
 ## 2. Add `cloudshell.yaml`
 
-Create a resource template beside your application. This small example runs a JavaScript service; CloudShell uses the same template model for Java, Go, Python, .NET, executable, and container workloads:
+Save this template alongside an `app` folder containing a Node.js project with an `npm run dev` script that listens on port 5173. Starting from an empty folder? [Build the example app](tutorials/first-app.md#1-create-the-application).
 
 ```yaml
 name: hello-cloudshell

@@ -9,7 +9,7 @@ _disableToc: true
 <div class="cs-landing">
   <section class="cs-hero" aria-labelledby="hero-title">
     <div class="cs-hero-copy">
-      <p class="cs-eyebrow"><span></span> CloudShell preview</p>
+      <p class="cs-eyebrow"><span></span> CloudShell 0.1.0-preview.6</p>
       <h1 id="hero-title">Run your stack.<br><em>Trace a request.</em></h1>
       <p class="cs-lead">CloudShell is a self-hosted control plane for distributed applications. Start services locally, inspect live replicas and follow requests across services in one workspace.</p>
       <div class="cs-actions">

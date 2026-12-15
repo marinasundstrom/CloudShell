@@ -4,12 +4,10 @@ This is the first file-based CloudShell local-development path. The
 `cloudshell.yaml` file declares an ASP.NET Core application project without a
 language-specific launcher project.
 
-Install the CLI preview from the CloudShell MyGet feed:
+Install the CLI preview from NuGet.org:
 
 ```bash
-dotnet tool install --global CloudShell.Cli \
-  --add-source https://www.myget.org/F/cloudshell/api/v3/index.json \
-  --version <preview-version>
+dotnet tool install --global CloudShell.Cli --version 0.1.0-preview.6
 ```
 
 Then run this directory:

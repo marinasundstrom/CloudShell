@@ -1,6 +1,6 @@
 # CloudShell
 
-[![MyGet preview](https://img.shields.io/myget/cloudshell/vpre/CloudShell.Cli?label=MyGet%20preview)](https://www.myget.org/gallery/cloudshell)
+[![NuGet preview](https://img.shields.io/nuget/vpre/CloudShell.Cli?label=NuGet)](https://www.nuget.org/packages/CloudShell.Cli/)
 [![CloudShell docs](https://img.shields.io/badge/docs-CloudShell-1769e0)](https://marinasundstrom.github.io/CloudShell/)
 
 > **Disclaimer:** Project is in an early phase. This is not a committed product.
@@ -35,19 +35,9 @@ shell, with an operational experience inspired by the .NET Aspire Dashboard.
 
 ## Package Channels
 
-[NuGet.org](https://www.nuget.org/) is the release channel for CloudShell.
-During development, preview builds are published to the public
-[CloudShell MyGet feed](https://www.myget.org/gallery/cloudshell). The current
-development builds target the .NET 11 SDK and must be selected with an
-explicit prerelease version.
-
-Add the preview feed as a package source:
-
-```bash
-dotnet nuget add source \
-  https://www.myget.org/F/cloudshell/api/v3/index.json \
-  --name CloudShell
-```
+Install [CloudShell 0.1.0-preview.6](https://www.nuget.org/packages/CloudShell.Cli/0.1.0-preview.6)
+from NuGet.org with the .NET 11 SDK. Use the same version for the CLI and
+any CloudShell packages you reference. The standard NuGet.org source is sufficient.
 
 The main package entry points are:
 
@@ -62,7 +52,7 @@ The main package entry points are:
 | `CloudShell.DeviceRegistry.Client` | Enroll and operate clients against a CloudShell Device Registry. |
 
 Prerelease versions must be selected explicitly when adding a package, for
-example `dotnet add package CloudShell.AppHost --version <preview-version>`.
+example `dotnet add package CloudShell.AppHost --version 0.1.0-preview.6`.
 
 ## Getting Started
 
@@ -70,12 +60,10 @@ The first CloudShell MVP experience uses the installed CLI, a project-local
 `cloudshell.yaml`, and the default development host bundled with the tool at
 the same version.
 
-Install an explicit preview from MyGet:
+Install the CLI from NuGet.org:
 
 ```bash
-dotnet tool install --global CloudShell.Cli \
-  --add-source https://www.myget.org/F/cloudshell/api/v3/index.json \
-  --version <preview-version>
+dotnet tool install --global CloudShell.Cli --version 0.1.0-preview.6
 ```
 
 From a project directory containing `cloudshell.yaml`, run:

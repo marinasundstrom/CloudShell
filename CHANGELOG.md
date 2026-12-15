@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Added Preview 6 release notes, upgrade guidance and NuGet.org installation instructions to the website and sample documentation.
+
 - Enabled direct NuGet.org previews with verified GHCR image reuse, package availability checks and a live CLI smoke test.
 
 - Updated the Application Topology smoke test for name mappings, capability and operation counts, deferred environment loading, deployment records and the health summary.
