@@ -1,13 +1,17 @@
 ---
 title: Resource templates
-description: Describe CloudShell resources and their relationships as reviewable YAML desired state.
+description: Compare YAML and C# declarations for the same application and Configuration Store dependency.
 ---
 
 # Resource templates
 
-A resource template is a YAML document that describes the resources you want CloudShell to know about. It is the portable authoring boundary used by the CLI and language launchers—not a dump of live processes, container IDs, logs, or provider credentials.
+CloudShell supports **infrastructure as code (IaC)** through YAML and [language launchers](launchers.md). Both describe the resources you want and how they relate. Keep the declarations with your application so the team can review changes before applying them.
 
-## The basic shape
+## The same dependency in YAML and C#
+
+The API depends on a Configuration Store called `settings`. In YAML, `dependsOn` names the store by resource ID. In C#, `DependsOn(settings)` takes the resource you just declared.
+
+# [YAML](#tab/yaml)
 
 ```yaml
 name: store-api
@@ -24,6 +28,29 @@ resources:
     project:
       path: ./api
 ```
+
+# [C#](#tab/csharp)
+
+```csharp
+using CloudShell.AppHost.Launcher;
+using CloudShell.ControlPlane.Providers;
+using CloudShell.ControlPlane.ResourceModel;
+
+var app = CloudShellDistributedApplication.CreateBuilder("store-api", args);
+
+app.DefineResources(resources =>
+{
+    var settings = resources.AddConfigurationStore("settings");
+    resources.AddJavaScriptApp("api", "./api")
+        .DependsOn(settings);
+});
+
+return await app.LaunchAsync();
+```
+
+---
+
+The C# launcher emits a template with the same two resources and dependency. It also fills in defaults such as the Node.js runtime and npm package manager. [Run the C# example](launchers.md#try-the-c-launcher) to inspect the generated YAML.
 
 Each entry has a resource `type` and `name`. Together they normally produce a stable ID such as `application.javascript-app:api`. Provider-owned fields such as `project.path`, `image`, or `version` describe desired resource state.
 

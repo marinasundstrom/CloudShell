@@ -5,30 +5,23 @@ description: Author one CloudShell resource graph from C#, TypeScript, Java, Go,
 
 # CloudShell launchers
 
-A launcher is a strongly typed, language-specific builder DSL for describing a CloudShell application environment. Its builders produce a normal CloudShell resource template—the same desired-state document you can author directly in YAML—then the launcher can start a local host or apply that template to a compatible Control Plane.
+Launchers let you write **infrastructure as code** in C#, TypeScript, JavaScript, Java, Go or Python. Declare resources, endpoints and dependencies in your language. The launcher produces a [resource template](resource-templates.md) that CloudShell can apply to a local or shared environment.
 
-> [!IMPORTANT]
-> Launcher packages have not been published yet. To run a launcher or any launcher-based repository sample, clone the CloudShell repository and build the complete solution first. The published preview CLI with a project-local YAML template remains the supported path for trying CloudShell without building the repository.
+The launcher language is independent of the application language. For example, a C# launcher can declare a JavaScript API and a Configuration Store. The Control Plane manages their lifecycle. The API uses the settings it has permission to read.
 
-The launcher is not the CloudShell server and it is not application runtime code. These responsibilities stay separate:
+## Try the C# launcher
 
-- **Launcher:** defines resources and relationships.
-- **CloudShell host:** runs the Control Plane, Resource Manager, providers, and runtime adapters.
-- **Application:** uses injected endpoints and credentials to consume the resources it references.
+With the .NET 11 SDK, create a console project and add the [C# launcher](https://www.nuget.org/packages/CloudShell.AppHost.Launcher/0.1.0-preview.6) and provider packages.
 
-## One model, idiomatic APIs
+```bash
+dotnet new console -n StoreHost
+cd StoreHost
+dotnet add package CloudShell.AppHost.Launcher --version 0.1.0-preview.6
+dotnet add package CloudShell.ControlPlane.Providers --version 0.1.0-preview.6
+dotnet add package CloudShell.ControlPlane.ResourceModel --version 0.1.0-preview.6
+```
 
-C# can use fluent extension methods. TypeScript can use builders and object options. Java, Go, and Python should feel natural in their ecosystems. The resulting template still uses the same type IDs, resource IDs, endpoints, dependencies, references, identities, and access grants.
-
-Current preview launcher work exists for:
-
-- C#
-- TypeScript and JavaScript
-- Java
-- Go
-- Python
-
-Parity is still evolving. C# currently has the broadest builder coverage; the other launchers demonstrate that CloudShell's authoring and workload model is not limited to .NET.
+Replace `Program.cs` with the code from the **C#** tab in [the dependency example](resource-templates.md#the-same-dependency-in-yaml-and-c) and run `dotnet run`. With no arguments the launcher prints YAML. Look for `configuration.store:settings` under the API’s `dependsOn` entry. Printing the template starts no services.
 
 ## Try a launcher from source
 
@@ -186,7 +179,7 @@ raise SystemExit(app.run(options=options))
 4. It applies the resource graph.
 5. CloudShell prints the Resource Manager address and keeps the environment available.
 
-Launchers should also be able to emit the generated template for review. YAML remains the clearest supported starting point today; the builder APIs and package names may change before launcher packages are published.
+For the C# example, plain `dotnet run` prints the template for review. Pass `--run` to the launcher with `dotnet run -- --run` when you have configured the host and application paths.
 
 ## Choose YAML or a launcher
 

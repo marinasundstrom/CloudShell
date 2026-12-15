@@ -5,9 +5,10 @@
 
 > **Disclaimer:** Project is in an early phase. This is not a committed product.
 
-CloudShell is a language-neutral, resource-oriented control plane for modeling,
-running, inspecting, and operating distributed applications in local and
-self-hosted environments.
+CloudShell combines infrastructure as code (IaC) with a self-hosted portal for
+distributed applications. Declare resources and dependencies in YAML or use
+a launcher in C#, TypeScript, JavaScript, Java, Go or Python. Resource Manager
+shows the running services, their health and the requests between them.
 
 It is for developers building local distributed apps, platform teams building
 self-hosted internal cloud tooling, and extension authors adding resource

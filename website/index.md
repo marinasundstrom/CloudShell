@@ -1,6 +1,6 @@
 ---
 title: CloudShell Preview
-description: Build, develop, and host distributed applications with a resource-oriented control plane and an integrated developer workflow.
+description: Use infrastructure as code to define distributed applications in YAML, C#, TypeScript, JavaScript, Java, Go or Python. Explore live services in CloudShell’s self-hosted portal.
 _layout: landing
 _disableContribution: true
 _disableToc: true
@@ -11,7 +11,7 @@ _disableToc: true
     <div class="cs-hero-copy">
       <p class="cs-eyebrow"><span></span> CloudShell 0.1.0-preview.6</p>
       <h1 id="hero-title">Run your stack.<br><em>Trace a request.</em></h1>
-      <p class="cs-lead">CloudShell is a self-hosted control plane for distributed applications. Start services locally, inspect live replicas and follow requests across services in one workspace.</p>
+      <p class="cs-lead">CloudShell brings infrastructure as code and live operations into one self-hosted portal. Declare your stack in YAML or a language like C#, then inspect replicas and trace requests.</p>
       <div class="cs-actions">
         <a class="cs-button cs-button-primary" href="tutorials/first-app.md">Build your first app <span aria-hidden="true">→</span></a>
         <a class="cs-button cs-button-secondary" href="get-started.md">Install the CLI</a>
@@ -58,20 +58,20 @@ _disableToc: true
 
   <section class="cs-section cs-flow" aria-labelledby="flow-title">
     <div class="cs-section-heading">
-      <div><p class="cs-kicker">One application model</p><h2 id="flow-title">From local development to self-hosting.</h2></div>
-      <p>Define your services and dependencies once. Use that model on your laptop and on your own infrastructure.</p>
+      <div><p class="cs-kicker">Infrastructure as code</p><h2 id="flow-title">Declare your stack. See it run.</h2></div>
+      <p>Write YAML or use a launcher in C#, TypeScript, JavaScript, Java, Go or Python. Both describe the same resource graph.</p>
     </div>
     <ol class="cs-steps">
-      <li><span>01</span><div><h3>Build</h3><p>Describe the distributed application with YAML, code-first launchers, resource templates, or the Control Plane API.</p></div></li>
+      <li><span>01</span><div><h3>Build</h3><p>Declare an API, a configuration store and the dependency between them.</p></div></li>
       <li><span>02</span><div><h3>Develop</h3><p>Run the graph close to the code with integrated configuration, endpoints, health, logs, traces, and lifecycle actions.</p></div></li>
       <li><span>03</span><div><h3>Host and operate</h3><p>Apply the same resource model to a standing environment whose providers own runtime state, policy, and operations.</p></div></li>
     </ol>
   </section>
 
   <section class="cs-cta" aria-labelledby="cta-title">
-    <p class="cs-kicker">Development and hosting, designed together</p>
-    <h2 id="cta-title">Build and host your first environment.</h2>
-    <p>Start with the integrated development flow, inspect the full application graph, and explore how CloudShell carries that model into a hosted environment.</p>
-    <div class="cs-actions"><a class="cs-button cs-button-light" href="get-started.md">Get started <span aria-hidden="true">→</span></a><a class="cs-button cs-button-ghost" href="https://github.com/marinasundstrom/CloudShell">Contribute on GitHub</a></div>
+    <p class="cs-kicker">Preview 6</p>
+    <h2 id="cta-title">Explore the refreshed Resource Manager.</h2>
+    <p>Follow a request through your services, check each replica and reload the workspace while the Control Plane starts dependencies.</p>
+    <div class="cs-actions"><a class="cs-button cs-button-light" href="preview-6.md">What’s new <span aria-hidden="true">→</span></a><a class="cs-button cs-button-ghost" href="resource-templates.md">Compare YAML and C#</a></div>
   </section>
 </div>
