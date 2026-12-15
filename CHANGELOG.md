@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Disable shared build servers and drain both output streams independently when publishing the Project Reference API for its executable startup test.
+
 - Use stable .NET 11 SDK and ASP.NET runtime base images for the configuration store, secrets vault and device registry.
 
 - Move build and package verification to .NET SDK 11.0.101 and update ASP.NET Core, OpenAPI, cryptography and SQL client dependencies to resolve NuGet audit warnings.

@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.IO.Compression;
-using System.Text;
 using CloudShell.Abstractions.ResourceManager;
 using CloudShell.ControlPlane.Providers;
 using Microsoft.Extensions.Configuration;
@@ -661,6 +660,7 @@ public sealed class AspNetCoreProjectProcessRuntimeControllerTests
                 [
                     "publish",
                     projectPath,
+                    "--disable-build-servers",
                     "--configuration",
                     "Release",
                     "--output",
@@ -987,27 +987,12 @@ public sealed class AspNetCoreProjectProcessRuntimeControllerTests
 
         using var process = Process.Start(startInfo) ??
             throw new InvalidOperationException($"Could not start '{fileName}'.");
-        var output = new StringBuilder();
-        process.OutputDataReceived += (_, args) =>
-        {
-            if (args.Data is not null)
-            {
-                output.AppendLine(args.Data);
-            }
-        };
-        process.ErrorDataReceived += (_, args) =>
-        {
-            if (args.Data is not null)
-            {
-                output.AppendLine(args.Data);
-            }
-        };
-        process.BeginOutputReadLine();
-        process.BeginErrorReadLine();
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
 
         try
         {
-            await process.WaitForExitAsync().WaitAsync(timeout);
+            await Task.WhenAll(process.WaitForExitAsync(), stdout, stderr).WaitAsync(timeout);
         }
         catch
         {
@@ -1017,7 +1002,7 @@ public sealed class AspNetCoreProjectProcessRuntimeControllerTests
 
         Assert.True(
             process.ExitCode == 0,
-            $"{fileName} {string.Join(' ', arguments)} exited with {process.ExitCode}.{Environment.NewLine}{output}");
+            $"{fileName} {string.Join(' ', arguments)} exited with {process.ExitCode}.{Environment.NewLine}{await stdout}{Environment.NewLine}{await stderr}");
     }
 
     private static void TryKill(Process process)
