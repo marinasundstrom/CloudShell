@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Use stable .NET 11 packages for persistence, identity, configuration and dependency injection. Restore EF tooling alongside DocFX and record the running EF version when baselining older databases.
+
 - Showed the shared RabbitMQ broker and volume in the homepage tour and refreshed the Java, RabbitMQ and SQL Server guide images from running samples.
 
 - Updated all four homepage screenshots and the .NET trace and container replica guides using the Application Topology and SignalR samples.

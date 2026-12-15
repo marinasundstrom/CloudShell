@@ -13,7 +13,6 @@ namespace CloudShell.Persistence;
 
 public static class PersistenceServiceCollectionExtensions
 {
-    private const string EfCoreProductVersion = "11.0.0-preview.4.26230.115";
     private const string CloudShellInitialMigrationId = "20260606102257_InitialCreate";
     private const string IdentityInitialMigrationId = "20260606102306_InitialCreate";
     private const string MigrationsHistoryTable = "__EFMigrationsHistory";
@@ -357,7 +356,7 @@ public static class PersistenceServiceCollectionExtensions
                 """);
             context.Database.ExecuteSql($"""
                 INSERT OR IGNORE INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-                VALUES ({initialMigrationId}, {EfCoreProductVersion});
+                VALUES ({initialMigrationId}, {ProductInfo.GetVersion()});
                 """);
             return;
         }
@@ -381,7 +380,7 @@ public static class PersistenceServiceCollectionExtensions
                 )
                 BEGIN
                     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-                    VALUES ({initialMigrationId}, {EfCoreProductVersion});
+                    VALUES ({initialMigrationId}, {ProductInfo.GetVersion()});
                 END;
                 """);
             return;

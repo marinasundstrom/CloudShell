@@ -73,7 +73,7 @@ Do not copy those settings into a shared or production environment.
 ## Prerequisites
 
 - Docker with the daemon running.
-- The .NET 11 preview SDK selected by the CloudShell repository
+- The .NET 11 SDK selected by the CloudShell repository
   `global.json`.
 - Java 21 and Maven are useful for building the Java service directly; the
   container build includes both.

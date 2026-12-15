@@ -6,7 +6,7 @@ local-development and team-owned environments.
 
 CloudShell is currently an early preview. Its public APIs, package structure,
 resource model, and hosting conventions can change between preview releases.
-The current packages target .NET 11 preview.
+The current packages target .NET 11.
 
 ## Getting started
 

@@ -101,8 +101,9 @@ provider-owned workload paths remain explicit and are not moved.
 
 The application applies EF Core migrations at startup. Existing databases
 created by the previous `EnsureCreated` startup path are baselined to the
-initial migration when their expected tables already exist. The Identity
-database is only migrated when `Authentication:Mode` is `Identity`.
+initial migration when their expected tables already exist. The new history row records
+the running EF Core version. Existing migration records keep their original versions.
+The Identity database is only migrated when `Authentication:Mode` is `Identity`.
 
 ## Telemetry
 
