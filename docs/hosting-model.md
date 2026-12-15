@@ -799,6 +799,23 @@ when leaving the environment.
   apply independently. No production directory token provider or switcher
   is installed automatically.
 
+### Server-side sign-in sessions
+
+`AddDelegatedCookieSessions(scheme)` opts one cookie scheme into an in-memory
+ASP.NET Core ticket store. The browser receives a protected cookie reference.
+The authenticated principal carries an opaque login handle. A circuit can
+use `IDelegatedCookieSessions` to retrieve its sign-in access token and a
+session-ended cancellation token after the original request has gone away.
+The handle must match the authenticated issuer and subject. Multiple logins
+for one person stay independent. Keep the handle and ticket server-side.
+
+Sign-out, replacement, host shutdown and the earlier of the fixed cookie or
+saved token expiry end the binding. The Keycloak adapter checks again after
+token exchange. Requests already sent cannot be recalled. There is no sliding
+renewal or background refresh. Sign in again after expiry. This store is for
+a single UI process. A restart loses sessions. Multi-node ticket storage and
+external logout propagation remain open. Other cookie schemes are unaffected.
+
 ## Unsaved navigation protection
 
 The shell owns one `UnsavedNavigationGuard` and a circuit-scoped

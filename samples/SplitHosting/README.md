@@ -69,10 +69,10 @@ exception is limited to the development fixture. Use HTTPS on shared hosts.
 
 The [provider](UI/KeycloakDelegatedTokenProvider.cs) demonstrates how a host
 can call `AddKeycloakDelegation(membership)` alongside the environment catalog
-and connection factory. Supply the authenticated ticket in the user's scope,
-the Blazor authentication state and the OIDC authority, client ID and secret
+and connection factory. It enables server-side cookie sessions.
+Supply Blazor authentication state and the OIDC authority, client ID and secret
 from server configuration. Configure each connection profile as a distinct
-Keycloak audience. Keep the ticket bound to one signed-in session. See the
+Keycloak audience. Sign-out ends the binding for that login. See the
 [delegation contract](../../docs/authentication-and-authorization.md#live-keycloak-delegation)
 for the trust boundary and limitations. The default sample still runs with
 its existing service credential.

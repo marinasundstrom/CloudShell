@@ -230,7 +230,8 @@ destinations/callers, in-flight operations, denied and cancelled connection crea
 shared transport disposal, scopes, redirects, and cookies. Configured tenant
 admission is available. UI selection remains open.
 
-1. Bind long-lived Blazor circuits to the authenticated session. Preserve the
+1. Exercise [server-side sessions](../../hosting-model.md#server-side-sign-in-sessions)
+   through interactive navigation and reconnects. Preserve the
    existing single-environment combined host as the default configuration.
 2. Destination-bound remote connection factory and scoped domain managers. Verify
    two Control Planes containing identical resource IDs, credential separation,

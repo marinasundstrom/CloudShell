@@ -2,14 +2,13 @@ using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Json;
 using CloudShell.ControlPlane.Client;
-using Microsoft.AspNetCore.Authentication;
 using CloudShell.Abstractions.Authorization;
 
 namespace CloudShell.SplitHosting.UI;
 
 /// <summary>Exchange the signed-in user's access token for a single catalog audience.</summary>
 public sealed class KeycloakDelegatedTokenProvider(
-    AuthenticationTicket session,
+    IDelegatedCookieSessions sessions,
     IConfiguration configuration,
     IHttpClientFactory clients) : IDelegatedEnvironmentTokenProvider
 {
@@ -19,10 +18,9 @@ public sealed class KeycloakDelegatedTokenProvider(
         ControlPlaneEnvironmentConnection destination, CancellationToken cancellationToken)
     {
         var subject = caller.FindFirst(ClaimTypes.NameIdentifier);
-        var signedIn = session.Principal.FindFirst(ClaimTypes.NameIdentifier);
-        var token = session.Properties.GetTokenValue("access_token");
-        if (subject is null || signedIn is null || subject.Issuer != signedIn.Issuer ||
-            subject.Value != signedIn.Value || string.IsNullOrWhiteSpace(token))
+        var token = sessions.GetAccessToken(caller);
+        var ended = sessions.GetSessionEnded(caller);
+        if (subject is null || string.IsNullOrWhiteSpace(token))
             throw new UnauthorizedAccessException("A matching Keycloak sign-in is required.");
 
         var options = configuration.GetSection("Authentication:OpenIdConnect");
@@ -50,14 +48,18 @@ public sealed class KeycloakDelegatedTokenProvider(
         var payload = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
         if (!payload.TryGetProperty("access_token", out var access) || string.IsNullOrWhiteSpace(access.GetString()))
             throw new UnauthorizedAccessException("Keycloak did not issue a delegated access token.");
+        if (ended.IsCancellationRequested)
+            throw new UnauthorizedAccessException("The delegated sign-in ended.");
         return access.GetString()!;
     }
 }
 
 public static class KeycloakDelegationExtensions
 {
-    public static IServiceCollection AddKeycloakDelegation(this IServiceCollection services, TenantMembershipOptions membership)
+    public static IServiceCollection AddKeycloakDelegation(this IServiceCollection services, TenantMembershipOptions membership,
+        string cookieScheme = "CloudShell.Cookie")
     {
+        services.AddDelegatedCookieSessions(cookieScheme);
         services.AddHttpClient(KeycloakDelegatedTokenProvider.Backchannel)
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
         return services.AddDelegatedEnvironmentAccess<KeycloakDelegatedTokenProvider>(membership);

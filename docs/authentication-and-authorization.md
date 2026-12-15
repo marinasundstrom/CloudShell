@@ -295,7 +295,8 @@ changes. There is no live revocation or persisted membership editor yet.
 The [split-host sample](../samples/SplitHosting/README.md#keycloak-delegation-check)
 includes an opt-in `KeycloakDelegatedTokenProvider` for the
 [delegated WebUI adapter](hosting-model.md#delegated-webui-connections).
-The UI host supplies the authenticated user's scoped `AuthenticationTicket`.
+`AddKeycloakDelegation` registers [server-side sign-in sessions](hosting-model.md#server-side-sign-in-sessions)
+for the shell cookie scheme.
 The provider checks the mapped name identifier and issuer against the caller
 and the configured OIDC authority. It uses the saved sign-in access token as
 the subject of a [Keycloak standard token exchange](https://www.keycloak.org/securing-apps/token-exchange).
@@ -313,17 +314,17 @@ required.
 `LiveKeycloakDelegationTests` exercises a real Keycloak realm, OIDC code flow
 with PKCE, the authenticated cookie, Blazor server authentication state and
 two independently configured ASP.NET Core test hosts. Alice and Bob sign
-in concurrently with separate cookie jars and request-scoped tickets. Test
+in concurrently with separate cookie jars and server-side tickets. Test
 admits only Alice and Production admits only Bob. Both environments have a
 `cloudshell.network:orders` resource with a different display name. Each user
 reads the correct resource and the other destination rejects the stale shell
 grant (403). Both destinations reject a valid token issued for the other
 audience (401).
 
-This HTTP integration test initializes Blazor authentication state from an
-authenticated request. A long-lived interactive circuit needs its own
-session binding. Browser rendering, live revocation and directory federation
-remain separate work.
+The live check transfers the principal into a fresh Blazor server scope
+after the HTTP request ends. It verifies delegated calls with no current
+HTTP context and rejects reuse after cookie sign-out. Browser rendering,
+external provider logout notifications and directory federation remain open.
 
 ## Hosting-specific authentication
 

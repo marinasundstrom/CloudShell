@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Bound Keycloak delegation to [server-side sign-in sessions](docs/hosting-model.md#server-side-sign-in-sessions)
+  so interactive callers can exchange tokens after the HTTP request ends.
+  Logout, replacement and expiry invalidate the original login.
+
 - Verified simultaneous Keycloak sign-ins with opposite environment grants
   and identical resource IDs on two independent Control Planes.
 

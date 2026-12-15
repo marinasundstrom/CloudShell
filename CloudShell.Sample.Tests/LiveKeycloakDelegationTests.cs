@@ -56,9 +56,6 @@ public sealed class LiveKeycloakDelegationTests
             config["Authentication:OpenIdConnect:ClientSecret"] = secret;
             var auth = builder.Services.AddCloudShellAuthentication(config);
             builder.Services.Configure<OpenIdConnectOptions>(auth.ChallengeScheme, options => options.ResponseMode = "query");
-            builder.Services.AddScoped(sp => sp.GetRequiredService<IHttpContextAccessor>().HttpContext?
-                .Features.Get<IAuthenticateResultFeature>()?.AuthenticateResult?.Ticket
-                ?? throw new InvalidOperationException("No signed-in session."));
             builder.Services.AddScoped<AuthenticationStateProvider, ServerAuthenticationStateProvider>();
             builder.Services.AddControlPlaneEnvironmentCatalog(options =>
             {
@@ -81,15 +78,29 @@ public sealed class LiveKeycloakDelegationTests
             shell.UseAuthorization();
             var bothSignedIn = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var count = 0;
-            shell.MapGet("/session", async (HttpContext context) =>
+            var principals = new System.Collections.Concurrent.ConcurrentDictionary<string, ClaimsPrincipal>();
+            shell.MapGet("/session", (HttpContext context) =>
             {
-                var services = context.RequestServices;
+                var subject = context.User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+                Assert.True(subject is Alice or Bob);
+                principals[subject] = context.User;
+                return Results.Text(subject == Alice ? "test" : "production");
+            });
+            shell.MapPost("/sign-out", async (HttpContext context) => await context.SignOutAsync());
+            await shell.StartAsync(ct);
+
+            async Task ExerciseCircuitAsync(string subject, string username, string password)
+            {
+                var (target, other) = subject == Alice ? ("test", "production") : ("production", "test");
+                var cookies = await SignInAsync(shell, issuer, username, password, target, ct);
+                // The HTTP scope has ended. Only the authenticated principal crosses into the circuit.
+                await using var circuit = shell.Services.CreateAsyncScope();
+                var services = circuit.ServiceProvider;
+                Assert.Null(services.GetRequiredService<IHttpContextAccessor>().HttpContext);
+                var user = principals[subject];
                 var state = services.GetRequiredService<AuthenticationStateProvider>();
                 ((IHostEnvironmentAuthenticationStateProvider)state).SetAuthenticationState(
-                    Task.FromResult(new AuthenticationState(context.User)));
-                var subject = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
-                Assert.True(subject is Alice or Bob);
-                var (target, other) = subject == Alice ? ("test", "production") : ("production", "test");
+                    Task.FromResult(new AuthenticationState(user)));
                 var connections = services.GetRequiredService<ControlPlaneEnvironmentConnectionFactory>();
                 using var allowed = await connections.ConnectAsync(target, ct);
                 using var denied = await connections.ConnectAsync(other, ct);
@@ -107,17 +118,26 @@ public sealed class LiveKeycloakDelegationTests
 
                 // Exercise audience validation independently of the shell's destination checks.
                 var provider = services.GetRequiredService<IDelegatedEnvironmentTokenProvider>();
-                var token = await provider.GetAccessTokenAsync(context.User, allowed.Environment, ct);
+                var token = await provider.GetAccessTokenAsync(user, allowed.Environment, ct);
                 using var wrong = (other == "production" ? production : test).GetTestClient();
                 wrong.DefaultRequestHeaders.Authorization = new("Bearer", token);
                 using var response = await wrong.GetAsync("/api/control-plane/v1/resource-groups", ct);
                 Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-                return Results.Text(target);
-            });
-            await shell.StartAsync(ct);
+
+                var ended = services.GetRequiredService<IDelegatedCookieSessions>().GetSessionEnded(user);
+                using var logout = shell.GetTestClient();
+                var url = new Uri(Shell + "/sign-out");
+                using var request = new HttpRequestMessage(HttpMethod.Post, url);
+                request.Headers.Add("Cookie", cookies.GetCookieHeader(url));
+                using var result = await logout.SendAsync(request, ct);
+                result.EnsureSuccessStatusCode();
+                Assert.True(ended.IsCancellationRequested);
+                await Assert.ThrowsAsync<UnauthorizedAccessException>(() => allowed.ControlPlane.GetResourceAsync(resourceId, ct));
+            }
+
             await Task.WhenAll(
-                SignInAsync(shell, issuer, "alice", alicePassword, "test", ct),
-                SignInAsync(shell, issuer, "bob", bobPassword, "production", ct));
+                ExerciseCircuitAsync(Alice, "alice", alicePassword),
+                ExerciseCircuitAsync(Bob, "bob", bobPassword));
             Assert.Equal(2, routes.Denials);
         }
         finally
@@ -206,7 +226,7 @@ public sealed class LiveKeycloakDelegationTests
         }
     }
 
-    private static async Task SignInAsync(WebApplication shell, string issuer, string username, string password,
+    private static async Task<CookieContainer> SignInAsync(WebApplication shell, string issuer, string username, string password,
         string expectedTarget, CancellationToken ct)
     {
         using var client = shell.GetTestClient();
@@ -255,6 +275,7 @@ public sealed class LiveKeycloakDelegationTests
         Assert.True(callback.GetLeftPart(UriPartial.Path) == Shell + "/signin-oidc");
         await Visit(callback.PathAndQuery, HttpStatusCode.Redirect);
         await Visit("/session", HttpStatusCode.OK);
+        return cookies;
     }
 
     private async Task<string> StartKeycloakAsync(string name, DirectoryInfo root, CancellationToken ct)
