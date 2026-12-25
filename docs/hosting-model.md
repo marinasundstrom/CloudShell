@@ -795,8 +795,8 @@ when leaving the environment.
   operations and open streams are outside this invalidation mechanism.
 - An absent token or invalidated connection fails locally. No token is
   persisted by this adapter. Destination membership and permissions still
-  apply independently. No production directory token provider or switcher
-  is installed automatically.
+  apply independently. The host supplies the directory token provider.
+  Enable [routed hosting](#environment-bound-shell-routes) to offer environment selection.
 
 ### Server-side sign-in sessions
 
@@ -840,10 +840,25 @@ share the scoped bundle. Extensions should resolve these services inside
 the admitted page and avoid caching managers or results across scopes.
 Routed registration selects Control Plane settings storage. Custom provider clients, external
 streams, CLI and launchers need their own destination and caller checks.
-A previously dispatched operation can still finish. There is no in-place
-switcher or automatic migration of local drafts.
+A previously dispatched operation can still finish on its original Control Plane.
 
 ### Environment selection
+
+The interactive top bar offers an environment menu when at least two
+destinations are admitted. Otherwise the environment label stays unchanged.
+The current choice is marked. Select another environment to open its resource
+inventory in the same tab. No resource ID, query or return URL follows the
+switch. The origin in a bookmark identifies the destination. Other tabs and
+the host default remain independent.
+
+If the [navigation guard](#unsaved-navigation-protection) detects unsaved edits
+or a [kept draft](#registration-drafts), choose Stay on this page or Discard
+and switch. The switch waits for a decision and cannot proceed during a save.
+A probe failure leaves edits and the original environment intact. After approval,
+the shell removes the old view and unload guard, clears drafts, then loads
+`/resources` on the selected origin. Sign-in may be required. If the destination
+denies access on arrival, it shows its own denial page. The old binding cannot
+resume. Back and Forward remain subject to normal origin admission.
 
 The routed binding implements `ICloudShellEnvironmentSwitcher`.
 `ListChoicesAsync` starts with the admitted destination and checks other

@@ -46,7 +46,7 @@ public sealed class AccessibilityContractTests
         var topbar = ReadHostingFile("Components/Layout/ShellTopbar.razor");
         var menu = ReadHostingFile("Components/Layout/NavMenu.razor");
 
-        Assert.Contains("<ShellTopbar />", layout);
+        Assert.Single(layout.Split("<ShellTopbar").Skip(1));
         Assert.Single(topbar.Split("<ShellHeaderTools").Skip(1));
         Assert.DoesNotContain("ShowTools", topbar);
         Assert.DoesNotContain("<ShellHeaderTools", menu);

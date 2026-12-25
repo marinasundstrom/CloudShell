@@ -88,6 +88,7 @@ public sealed partial class LiveKeycloakDelegationTests
             await image.WaitForAsync();
             await VerifyRegistrationGuardAsync(page);
             await VerifyGroupGuardAsync(page);
+            await VerifySwitchAsync(page, routes);
             await page.GotoAsync(Shell("test") + AppDetails + "deployment");
             await page.WaitForSelectorAsync("#navmenu-toggle.collapsed");
             await image.WaitForAsync();
@@ -103,6 +104,53 @@ public sealed partial class LiveKeycloakDelegationTests
             builder.WebHost.ConfigureKestrel(options =>
                 options.Listen(IPAddress.Loopback, browserPort.Value, listener => listener.UseHttps(certificate)));
         });
+    }
+
+    private async Task VerifySwitchAsync(IPage page, Destinations routes)
+    {
+        await page.GotoAsync(Shell("test") + "/resources/add?type=cloudshell.network");
+        var picker = page.Locator(".environment-switcher fluent-button").First;
+        await picker.WaitForAsync();
+        var name = page.Locator("#network-resource-id input");
+        await name.FillAsync("only-in-test");
+        await name.BlurAsync();
+        async Task SelectProduction()
+        {
+            await picker.ClickAsync();
+            await page.Locator("fluent-menu-item:visible").Filter(new() { HasText = "Team production" }).ClickAsync();
+        }
+
+        routes.RejectProductionProbe = true;
+        await SelectProduction();
+        await page.Locator(".environment-switcher [role=alert]").WaitForAsync();
+        Assert.Equal("only-in-test", await name.InputValueAsync());
+        routes.RejectProductionProbe = false;
+
+        await SelectProduction();
+        var stay = page.GetByRole(AriaRole.Button, new() { Name = "Stay on this page" });
+        await stay.WaitForAsync();
+        Assert.Equal(0, await page.GetByText("Keep draft and leave").CountAsync());
+        await stay.ClickAsync();
+        await stay.WaitForAsync(new() { State = WaitForSelectorState.Hidden });
+        Assert.Equal("only-in-test", await name.InputValueAsync());
+        Assert.Equal("test.localhost", new Uri(page.Url).Host);
+
+        await page.SetViewportSizeAsync(390, 844);
+        await page.EmulateMediaAsync(new() { ColorScheme = ColorScheme.Dark });
+        await SelectProduction();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Discard and switch" }).ClickAsync();
+        await page.WaitForURLAsync(Shell("production") + "/resources**");
+        await page.Locator("#resource-inventory").WaitForAsync();
+        Assert.Equal("/resources", new Uri(page.Url).AbsolutePath);
+        await page.SetViewportSizeAsync(1280, 800);
+        await page.GotoAsync(Shell("production") + AppDetails + "deployment");
+        await page.GetByText("example/api:production", new() { Exact = true }).WaitForAsync();
+        Assert.Equal(0, await page.GetByText("example/api:test").CountAsync());
+        await picker.WaitForAsync();
+        await picker.PressAsync("Enter");
+        await page.Locator("fluent-menu-item:visible").Filter(new() { HasText = "Team test" }).PressAsync("Enter");
+        await page.WaitForURLAsync(Shell("test") + "/resources**");
+        await page.Locator("#resource-inventory").WaitForAsync();
     }
 
     private async Task VerifyRegistrationGuardAsync(IPage page)

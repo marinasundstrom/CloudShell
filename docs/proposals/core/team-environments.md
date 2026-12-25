@@ -5,7 +5,7 @@
 - Status: Partially implemented
 - Strategy fit: High. Teams need to deploy, operate and diagnose apps together.
 - Canonical feature docs: [Hosting](../../hosting-model.md), [authorization](../../authentication-and-authorization.md), [container apps](../../resources/container-apps.md) and [deployments](../../orchestration-and-deployments.md).
-- Remaining action: Add authorized environment selection through the shared navigation guard.
+- Remaining action: Verify live revocation across tabs and active streams.
 - Out of scope: Shared multi-tenant Control Planes, cluster scheduling, host shells and autonomous changes.
 
 ## Environment admission follow-up
@@ -17,7 +17,8 @@ and the [Keycloak check](../../authentication-and-authorization.md#live-keycloak
 for [authorized shell routes](../../hosting-model.md#environment-bound-shell-routes).
 Use [routed providers](../../hosting-model.md#routed-provider-views) and
 [guarded navigation](../../hosting-model.md#unsaved-navigation-protection).
-Verify that a switch ends old subscriptions and never carries drafts to another destination.
+[Environment selection](../../hosting-model.md#environment-selection) retires the old binding.
+Verify live permission changes and long-running streams across independent tabs.
 
 ## Access administration
 

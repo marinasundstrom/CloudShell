@@ -35,3 +35,32 @@
         background: transparent;
     }
 }
+
+.environment-label {
+    display: block;
+    font-weight: 600;
+    max-width: min(30vw, 22rem);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.environment-icon { display: none; }
+.environment-switcher small { margin-inline-start: .6rem; color: var(--cloudshell-text-muted); }
+.environment-switcher [role="alert"] {
+    position: absolute;
+    top: 100%;
+    background: var(--cloudshell-surface);
+    color: var(--cloudshell-text);
+    border: 1px solid var(--cloudshell-stroke);
+    padding: .75rem;
+    width: min(20rem, 85vw);
+    inset-inline-start: 1rem;
+}
+
+@media (max-width: 56.25rem) {
+    .environment-label { display: none; }
+    .environment-icon { display: flex; }
+    .shell-topbar { gap: .5rem; }
+    .environment-switcher [role="alert"] { inset-inline: auto 0; }
+}

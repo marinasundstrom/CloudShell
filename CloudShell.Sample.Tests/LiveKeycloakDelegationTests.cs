@@ -136,6 +136,10 @@ public sealed partial class LiveKeycloakDelegationTests
                 const string resourceId = "cloudshell.network:orders";
                 var binding = services.GetRequiredService<ICloudShellEnvironmentBinding>();
                 Assert.True(await binding.BindAsync(page, ct));
+                var selector = Assert.IsAssignableFrom<ICloudShellEnvironmentSwitcher>(binding);
+                var only = Assert.Single(await selector.ListChoicesAsync(ct));
+                Assert.Equal(target, only.Id);
+                Assert.True(only.IsCurrent);
                 var invalidated = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 binding.Invalidated += () => invalidated.TrySetResult();
                 var resource = await services.GetRequiredService<IResourceManager>().GetResourceAsync(resourceId, ct);
@@ -181,7 +185,7 @@ public sealed partial class LiveKeycloakDelegationTests
             Assert.Contains("Access denied", markup);
             Assert.DoesNotContain("Team production", markup);
             Assert.DoesNotContain("example/api:", markup);
-            Assert.Equal(3, routes.Denials);
+            Assert.Equal(5, routes.Denials);
             using var unknown = await browser.GetAsync("https://unknown.shell.example.org/resources", ct);
             Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
         });
@@ -265,7 +269,7 @@ public sealed partial class LiveKeycloakDelegationTests
         return builder;
     }
 
-    private static async Task<WebApplication> StartPlaneAsync(DirectoryInfo root, string issuer, string id, CancellationToken ct)
+    private async Task<WebApplication> StartPlaneAsync(DirectoryInfo root, string issuer, string id, CancellationToken ct)
     {
         var builder = CreateBuilder(root, id);
         var config = builder.Configuration;
@@ -283,6 +287,13 @@ public sealed partial class LiveKeycloakDelegationTests
         config["CloudShell:EnvironmentAccess:Members:0:Issuer"] = issuer;
         config["CloudShell:EnvironmentAccess:Members:0:Subject"] = id == "test" ? Alice : Bob;
         config["CloudShell:EnvironmentAccess:Members:0:EnvironmentIds:0"] = id;
+        if (browserPort is not null && id == "production")
+        {
+            // The browser exercises switching. The two-user HTTP test retains disjoint grants.
+            config["CloudShell:EnvironmentAccess:Members:1:Issuer"] = issuer;
+            config["CloudShell:EnvironmentAccess:Members:1:Subject"] = Alice;
+            config["CloudShell:EnvironmentAccess:Members:1:EnvironmentIds:0"] = id;
+        }
         config["Persistence:Provider"] = "Sqlite";
         config["Persistence:ConnectionString"] = "Data Source=Data/control-plane.db";
         builder.AddCloudShellControlPlane().DefineResources(resources =>
@@ -323,11 +334,15 @@ public sealed partial class LiveKeycloakDelegationTests
         private readonly HttpMessageInvoker productionApi = new(production.GetTestServer().CreateHandler());
         private int denials;
         public volatile bool MisrouteTestAdmission = false;
+        public volatile bool RejectProductionProbe;
         public int Denials => Volatile.Read(ref denials);
         public HttpMessageHandler CreateHandler(string name) => this;
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
+            if (RejectProductionProbe && request.RequestUri!.Host == "production.example.org" &&
+                request.RequestUri.AbsolutePath == "/api/control-plane/v1/environment")
+                return new HttpResponseMessage(HttpStatusCode.Forbidden);
             var target = request.RequestUri!.Host switch
             {
                 "test.example.org" when MisrouteTestAdmission &&

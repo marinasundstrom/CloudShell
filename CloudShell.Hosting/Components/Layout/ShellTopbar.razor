@@ -1,17 +1,89 @@
 @inject Microsoft.Extensions.Options.IOptionsMonitor<CloudShellDisplayOptions> DisplayOptions
 @inject Microsoft.Extensions.Hosting.IHostEnvironment HostEnvironment
+@implements IDisposable
+@inject IEnumerable<ICloudShellEnvironmentBinding> Bindings
 @inject IStringLocalizer<SharedResource> L
 
 <header class="shell-topbar">
-    <div class="environment-picker">
-        <span class="eyebrow">@L["Environment"]</span>
-        <strong>@GetEnvironmentName()</strong>
-    </div>
+    @if (Choices.Count > 1)
+    {
+        <div class="environment-switcher" aria-busy="@Switching">
+            <FluentMenuButton UseMenuService="false" ButtonAppearance="Appearance.Stealth"
+                              ButtonStyle="color:inherit" MenuStyle="max-height:60dvh;overflow-y:auto"
+                              aria-label="@L["Switch environment, current environment {0}", GetEnvironmentName()]">
+                <ButtonContent>
+                    <span class="environment-label">@GetEnvironmentName()</span>
+                    <span class="environment-icon"><FluentIcon Value="@(new Icons.Regular.Size20.Globe().WithColor("currentColor"))" /></span>
+                </ButtonContent>
+                <ChildContent>
+                    @foreach (var choice in Choices)
+                    {
+                        <FluentMenuItem @key="choice.Id" Disabled="@(choice.IsCurrent || Switching)"
+                                        OnClick="() => SelectAsync(choice)">
+                            @if (choice.IsCurrent)
+                            {
+                                <FluentIcon Value="@(new Icons.Regular.Size16.Checkmark())" Slot="start" />
+                            }
+                            @choice.DisplayName
+                            <small>@choice.Id</small>
+                        </FluentMenuItem>
+                    }
+                </ChildContent>
+            </FluentMenuButton>
+            @if (Unavailable)
+            {
+                <span role="alert">@L["Environment unavailable. You are still in {0}.", GetEnvironmentName()]</span>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="environment-picker">
+            <span class="eyebrow">@L["Environment"]</span>
+            <strong>@GetEnvironmentName()</strong>
+        </div>
+    }
     <ShellHeaderTools />
 </header>
 
 @code {
     [CascadingParameter(Name = "BoundEnvironment")] public string? BoundEnvironment { get; set; }
+
+    [Parameter, EditorRequired] public Func<string, CancellationToken, Task<bool>> ConfirmSwitch { get; set; } = default!;
+    private readonly CancellationTokenSource Lifetime = new();
+    private ICloudShellEnvironmentSwitcher? Switcher;
+    private IReadOnlyList<EnvironmentChoice> Choices = [];
+    private bool Switching, Unavailable;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || BoundEnvironment is null ||
+            Bindings.SingleOrDefault() is not ICloudShellEnvironmentSwitcher switcher) return;
+        Switcher = switcher;
+        Choices = await switcher.ListChoicesAsync(Lifetime.Token);
+        if (!Lifetime.IsCancellationRequested && Choices.Count > 1) StateHasChanged();
+    }
+
+    private async Task SelectAsync(EnvironmentChoice choice)
+    {
+        if (choice.IsCurrent || Switching || Switcher is null || Lifetime.IsCancellationRequested) return;
+        Switching = true;
+        Unavailable = false;
+        try
+        {
+            var result = await Switcher.SwitchAsync(choice.Id,
+                token => ConfirmSwitch(choice.DisplayName, token), Lifetime.Token);
+            Unavailable = result == EnvironmentSwitchResult.Unavailable;
+        }
+        catch (OperationCanceledException) { }
+        finally { Switching = false; }
+    }
+
+    public void Dispose()
+    {
+        Lifetime.Cancel();
+        Lifetime.Dispose();
+    }
 
     private string GetEnvironmentName() =>
         BoundEnvironment ?? (string.IsNullOrWhiteSpace(DisplayOptions.CurrentValue.EnvironmentName)

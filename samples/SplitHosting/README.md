@@ -116,8 +116,11 @@ standard token exchange to the two audiences. Configure each independent
 Control Plane with its own environment ID, roster, issuer and bearer audience.
 Preserve the public scheme and host at trusted proxies. The sample rejects
 unmapped origins before starting login. Visit `/resources` on either origin.
-Each host has a separate cookie. Follow a link to the other host to create a
-new circuit. Without the route map the original local sample remains active.
+Give a test user membership on the UI and both Control Planes to see the
+[environment menu](../../docs/hosting-model.md#environment-selection). Select
+Production to open its inventory in a fresh circuit. Each host has a separate
+cookie and can require sign-in. Without the route map the original local sample
+remains active.
 
 ## Browser reconnect check
 
@@ -136,5 +139,7 @@ certificate and a disposable Keycloak realm. It opens the container app
 Deployment pane, interrupts the WebSocket and checks the same circuit
 becomes interactive again. A second interruption sends the admission
 check to the wrong Control Plane. The pane must disappear. After reloading
-at the correct destination, signing out in another tab must clear the view.
+at the correct destination, the test exercises guarded switching, including a
+refused destination, a retained edit, a narrow dark viewport and keyboard return.
+Signing out in another tab must clear the view.
 The default test build does not require Playwright.

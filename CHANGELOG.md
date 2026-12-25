@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Add an [environment menu](docs/hosting-model.md#environment-selection) for users
+  admitted to multiple environments. Verify denied switches, unsaved edits,
+  keyboard navigation and a narrow dark viewport with live Keycloak and Chromium.
+
 - Add the [Blink sample](samples/Blink/README.md) with MQTT device commands, Raven contracts, a shared web and mobile operator panel, and a private development tunnel.
 
 - Verify [environment choices](docs/hosting-model.md#environment-selection) against destination

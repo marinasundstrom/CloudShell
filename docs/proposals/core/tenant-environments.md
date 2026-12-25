@@ -2,10 +2,10 @@
 
 ## Status
 
-- Status: Partially implemented; catalog, destination-bound clients and configured membership available, UI switching not implemented.
+- Status: Partially implemented; routed environment selection is available.
 - Strategy fit: High; a business can manage several environments with independent Control Planes.
 - Canonical current behavior: [Hosting](../../hosting-model.md), [authentication](../../authentication-and-authorization.md), [persistence](../../persistence.md), and [resource metadata](../../resource-metadata.md).
-- Remaining action: add the authorized environment switcher through the shared guard.
+- Remaining action: verify live revocation across tabs and active streams.
 - Out of scope: multiple environments inside one Control Plane, multi-tenant Control Planes, automatic Control Plane provisioning, billing, and cross-environment resource sharing.
 
 ## Deployment model
@@ -36,7 +36,7 @@ IDs so identical resource names in different environments cannot collide.
 
 The first host-scoped configuration slice is described in the
 [environment customization guide](../../environment-customization.md). Tenant
-inheritance, switching, and persisted administration remain proposed.
+inheritance, theme changes on switching and persisted administration remain proposed.
 
 Proposed behavior: tenant branding provides a shared identity, while optional
 per-environment overrides make destinations visually distinct. Branding must also
@@ -133,7 +133,7 @@ Implementation slices:
 2. Shared shell projection for logo, semantic theme tokens (including top-bar
    colors), environment indicator, banner, title, and optional custom stylesheets; verify light/dark, keyboard access, narrow screens, and missing assets.
 3. Bind tenant defaults and environment overrides to the authorized catalog and
-   atomic switching flow once that flow exists. Test concurrent users/tabs,
+   [switching flow](../../hosting-model.md#environment-selection). Test concurrent users/tabs,
    failed switches, and identical resource IDs across destinations.
 4. Add authorized administration with an effective preview and clear inherited
    values. Define persistence, API/client projection, asset lifecycle, and
@@ -155,7 +155,7 @@ sessions without restarting hosts. Keep email separate from immutable identity.
 
 | Surface | Current behavior | Required change |
 | --- | --- | --- |
-| Heading | Routed shells show the admitted catalog entry | Provide a switcher when several environments are accessible |
+| Heading | [Routed shells offer authorized choices](../../hosting-model.md#environment-selection) | Verify tenant branding across origins |
 | Remote DI | [Origin binding](../../hosting-model.md#environment-bound-shell-routes) selects a scoped bundle after access checks | Audit custom provider clients and caches |
 | Persistence | Registrations/groups have environment-local IDs; operational tables have no environment column | Retain separate stores per environment, rather than adding shared multi-environment database partitioning |
 | Tag palette | One `resource-tag-colors.json` per Control Plane data directory | Keep it local to the environment and refresh palette state on switching |
@@ -195,30 +195,10 @@ before apply.
 
 ## Navigation and unsaved work
 
-The shared route/panel guard and initial editor coverage are implemented; see
-[unsaved navigation protection](../../hosting-model.md#unsaved-navigation-protection).
-Remaining work includes other custom editor adoption and environment switching.
-
-Turn the environment heading into a keyboard-accessible button with a chevron.
-List authorized environments and mark the active choice. The single-tenant UI
-needs no tenant selector. Represent environment selection in bookmarks and keep
-it local to each browser tab, not a mutable process-wide or user-wide current value.
-
-Check unsaved work before committing a switch. Use the same dirty-state contract
-for normal navigation, browser history, environment switching, and sign-out.
-Offer Stay and Discard and leave; failed saves retain both the draft and current
-environment. Reload/external navigation uses browser unload confirmation.
-
-[Registration drafts](../../hosting-model.md#registration-drafts) survive internal
-navigation in the same circuit. Switching origins starts a new circuit. Explain
-that boundary before leaving and do not offer to retain a draft across origins.
-
-After an accepted switch, cancel old subscriptions, invalidate destination-specific
-page state, and ignore late responses from the previous connection. Open the new
-environment inventory rather than assuming an identically named resource is the
-same workload. Show an unavailable destination honestly; never silently fall back
-to the old Control Plane while displaying the new environment name. Ongoing
-operations remain owned by their original Control Plane.
+[Environment selection](../../hosting-model.md#environment-selection) uses the
+[shared guard](../../hosting-model.md#unsaved-navigation-protection).
+Review future custom editors and provider subscriptions against this contract.
+Test external session revocation with several open tabs and a pending dialog.
 
 ## Implementation slices and acceptance checks
 
@@ -226,20 +206,18 @@ The catalog and client-bundle contract are implemented and documented in
 [Hosting](../../hosting-model.md#destination-bound-clients). Tests cover concurrent
 destinations/callers, in-flight operations, denied and cancelled connection creation,
 shared transport disposal, scopes, redirects, and cookies. Configured tenant
-admission is available. UI selection remains open.
+admission and guarded selection are available.
 
 [Routed reconnects](../../hosting-model.md#routed-circuit-reconnects) recheck
 the original login and destination.
 
 1. Use [routed provider isolation](../../hosting-model.md#routed-provider-views)
    for each new adapter and test cancellation of custom caches and open streams.
-2. Connect the shared unsaved-navigation guard to a route-aware switcher. Verify Stay, discard,
-   failed save, Back/Forward, refresh, draft restoration, and rapid switching in
-   both light and dark mode and at narrow widths.
+2. Extend browser coverage to Back/Forward, expired destination sessions and
+   permission changes while the menu is open.
 3. Provider views, settings, palettes, telemetry, notifications, and runtime audit.
    Verify each view reaches the selected Control Plane; check shared-machine
    container/process ownership and recovery without duplicate adoption.
 
-Expose switching only when the selected views and commands are consistently
-bound to their destination. Keep unsupported remote provider views explicit.
+Keep unsupported remote provider views explicit.
 Move completed contracts to feature documentation as implementation lands.

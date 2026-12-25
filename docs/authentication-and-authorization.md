@@ -332,6 +332,9 @@ after the HTTP request ends. It verifies delegated calls with no current
 HTTP context and rejects reuse after cookie sign-out. The optional
 [Chromium check](../samples/SplitHosting/README.md#browser-reconnect-check)
 exercises [retained circuits](hosting-model.md#routed-circuit-reconnects).
+The HTTP fixture verifies each user sees only their own destination. The
+browser fixture additionally admits Alice to Production to test
+[guarded switching](hosting-model.md#environment-selection) with live token exchange.
 External provider logout notifications and directory federation remain open.
 
 ## Hosting-specific authentication

@@ -14,6 +14,11 @@ else if (admitted && binding.DisplayName is { } name)
         @ChildContent
     </CascadingValue>
 }
+else if (binding is ICloudShellEnvironmentSwitcher { NextOrigin: { } origin })
+{
+    <p role="status">@L["Opening environment…"]</p>
+    <FluentAnchor Href="@Inventory(origin)">@L["Continue to resources"]</FluentAnchor>
+}
 else if (checkedAccess)
 {
     <LayoutView Layout="typeof(AccountLayout)">
@@ -46,6 +51,15 @@ else if (checkedAccess)
         checkedAccess = true;
         if (!admitted && HttpContext?.Response is { HasStarted: false } response)
             response.StatusCode = 403;
+    }
+
+    private static string Inventory(Uri origin) => new Uri(origin, ResourceManagerRoutes.Resources).AbsoluteUri;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        // Unmount the old editors and their browser unload lock before leaving the origin.
+        if (binding is ICloudShellEnvironmentSwitcher { NextOrigin: { } origin })
+            Navigation.NavigateTo(Inventory(origin), forceLoad: true);
     }
 
     private void OnInvalidated() => _ = InvokeAsync(() =>

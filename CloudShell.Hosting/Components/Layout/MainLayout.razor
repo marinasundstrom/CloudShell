@@ -22,7 +22,7 @@
             @onclick="() => SetCollapsedStateAsync(true)"></button>
 
     <main id="main-content" class="shell-main" tabindex="-1">
-        <ShellTopbar />
+        <ShellTopbar ConfirmSwitch="ConfirmSwitchAsync" />
 
         <article class="shell-content" data-density="@(Density.Comfortable ? "comfortable" : "compact")">
             <CoreShellBlazorHost RequireRegisteredPage="false">
@@ -34,7 +34,7 @@
 
 <FluentToastProvider />
 <FluentDialogProvider />
-<UnsavedNavigationGuard />
+<UnsavedNavigationGuard @ref="Guard" />
 <FluentTooltipProvider />
 <FluentMessageBarProvider />
 <FluentMenuProvider />
@@ -46,6 +46,10 @@
 </div>
 
 @code {
+    private UnsavedNavigationGuard? Guard;
+    private Task<bool> ConfirmSwitchAsync(string target, CancellationToken token) =>
+        Guard?.ConfirmSwitchAsync(target, token) ?? Task.FromResult(false);
+
     private bool IsCompact;
     private bool DesktopCollapsed;
     private DotNetObjectReference<MainLayout>? ViewportReference;

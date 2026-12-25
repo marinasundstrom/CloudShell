@@ -276,3 +276,9 @@
         --cloudshell-phone-row-height: 52px;
     }
 }
+
+@media (max-width: 56.25rem) {
+    .shell:has(.environment-switcher):not([data-drawer-open]) ::deep .brand {
+        padding-inline-end: 12rem;
+    }
+}

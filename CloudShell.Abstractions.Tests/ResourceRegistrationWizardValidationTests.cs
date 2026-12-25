@@ -76,6 +76,10 @@ public sealed class ResourceRegistrationWizardValidationTests
             Assert.Null(Take(state)); // Approval alone must not capture an open editor.
         }
 
+        Assert.True(state.HasRetainedDrafts);
+        Assert.True(await state.ConfirmNavigationAsync(_ => throw new InvalidOperationException()));
+        Assert.False(await state.ConfirmNavigationAsync(_ => Task.FromResult(false), default, leavingCircuit: true));
+        Assert.True(state.HasRetainedDrafts);
         Assert.Null(Take(new UnsavedChangesState()));
         Assert.Null(Take(state, "resources/add?type=other"));
         Assert.Null(Take(state, id: "another"));

@@ -22,7 +22,7 @@ AI diagnosis can start as soon as authorized evidence is available.
 
 | Priority | Feature | First proof |
 | --- | --- | --- |
-| 1 | Authentication and tenancy | [Live Keycloak delegation](authentication-and-authorization.md#live-keycloak-delegation) covers concurrent callers and destination admission. [Retained circuits](hosting-model.md#routed-circuit-reconnects) recheck admission. [Provider adapters](hosting-model.md#routed-provider-views) and [editor guards](hosting-model.md#unsaved-navigation-protection) are in place. Next, connect authorized environment selection to guarded navigation. Keep Active Directory behind an extension. |
+| 1 | Authentication and tenancy | [Live Keycloak delegation](authentication-and-authorization.md#live-keycloak-delegation) covers concurrent callers and destination admission. [Retained circuits](hosting-model.md#routed-circuit-reconnects) recheck admission. [Provider adapters](hosting-model.md#routed-provider-views) and [editor guards](hosting-model.md#unsaved-navigation-protection) are in place. [Environment selection](hosting-model.md#environment-selection) opens an independently admitted inventory. Next, verify live revocation across tabs and active streams. Keep Active Directory behind an extension. |
 | 2 | Access management | An administrator grants and revokes shell, Control Plane, group and resource permissions. UI and API agree on the result. |
 | 3 | Remote deployments | Create, update and verify a container app on a CloudShell target independently from Resource Manager and the CLI. Repeat with a packaged workload. |
 | 4 | Integrated terminal | An operator opens a temporary terminal on one authorized replica from Resource Manager. |
@@ -358,9 +358,9 @@ to the installation's tenant. Local development retains one environment without
 a switcher. A validated opt-in connection catalog and destination-bound client
 bundles support [configured membership](authentication-and-authorization.md#tenant-membership-and-environment-admission).
 The [delegated WebUI adapter](hosting-model.md#delegated-webui-connections)
-binds connections to the current user. Bind routes and provider views to the selected
-destination and complete editor adoption before exposing the switcher. The shared
-unsaved-navigation guard now protects initial configuration and operational panels. Multiple
+binds connections to the current user. [Environment selection](hosting-model.md#environment-selection)
+checks destination membership and guards unsaved work before opening the new
+inventory. Verify revocation for open streams and independent tabs. Multiple
 environments inside one Control Plane are outside this work.
 
 ### Roadmap Item Classification

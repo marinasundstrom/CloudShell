@@ -23,6 +23,7 @@ public sealed class UnsavedChangesState
         foreach (var editor in editors) editor.RetainOnDispose = false;
     }
 
+    public bool HasRetainedDrafts => drafts.Count > 0;
     public bool CanKeepDraft => PendingEditors is [{ CanKeepDraft: true }] && !IsBusy;
 
     private long revision;
@@ -43,11 +44,16 @@ public sealed class UnsavedChangesState
     }
 
     /// <summary>Never clears drafts: actual navigation disposes their editors.</summary>
+    public Task<bool> ConfirmNavigationAsync(Func<CancellationToken, Task<bool>> confirm,
+        CancellationToken cancellationToken = default) =>
+        ConfirmNavigationAsync(confirm, cancellationToken, leavingCircuit: false);
+
+    /// <summary>Leaving the circuit also discards previously retained registration drafts.</summary>
     public async Task<bool> ConfirmNavigationAsync(Func<CancellationToken, Task<bool>> confirm,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken, bool leavingCircuit)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!HasChanges) return true;
+        if (!HasChanges && !(leavingCircuit && HasRetainedDrafts)) return true;
         var before = revision;
         if (!await confirm(cancellationToken)) return false;
         cancellationToken.ThrowIfCancellationRequested();
