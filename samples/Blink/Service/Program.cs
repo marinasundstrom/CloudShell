@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.SignalR;
 using MyServiceBus;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.WebHost.UseStaticWebAssets();
 var key = BlinkSettings.Required("BLINK_OPERATOR_KEY");
 builder.Services.AddSignalR();
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
