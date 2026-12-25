@@ -17,7 +17,12 @@ Use .NET 11 and sibling checkouts of CloudShell and MyServiceBus. Until the MQTT
 
 ```sh
 bus_repo="$(cd ../../../MyServiceBus && pwd)"
-(cd "$bus_repo" && dotnet pack src/MyServiceBus.Mqtt -c Release -o artifacts/packages)
+(
+  cd "$bus_repo"
+  for project in MyServiceBus.Abstractions MyServiceBus MyServiceBus.Mqtt; do
+    dotnet pack "src/$project" -c Release -o artifacts/packages
+  done
+)
 dotnet restore Blink.slnx --source "$bus_repo/artifacts/packages" --source https://api.nuget.org/v3/index.json
 dotnet build Blink.slnx --no-restore
 
