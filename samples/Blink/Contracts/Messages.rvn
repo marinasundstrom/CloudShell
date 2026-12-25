@@ -1,0 +1,7 @@
+namespace Blink.Contracts
+
+public record BlinkCommand(DeviceId: string, CommandId: string)
+public record BlinkCompleted(DeviceId: string, CommandId: string)
+public record SetLedState(DeviceId: string, CommandId: string, IsOn: bool)
+public record LedStateReported(DeviceId: string, CommandId: string, IsOn: bool, Changed: bool)
+public record LedGroupCommand(Group: string, CommandId: string, Operation: string, Members: string[])

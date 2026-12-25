@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="../Client/Blink.Client.csproj" />
+    <ProjectReference Include="../Shared/Blink.Runtime.csproj" />
+  </ItemGroup>
+</Project>

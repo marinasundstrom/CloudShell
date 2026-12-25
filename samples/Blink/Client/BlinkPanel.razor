@@ -1,0 +1,150 @@
+@using System.Net.Http.Json
+@using Microsoft.Extensions.DependencyInjection
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.AspNetCore.SignalR.Client
+@implements IAsyncDisposable
+
+<main class="blink-panel">
+<h1>Blink</h1>
+@if (ServiceUrl == null)
+{
+    <label>Service tunnel URL <input type="url" @bind="remoteUrl" /></label>
+    <label>Tunnel access token <input type="password" @bind="tunnelToken" /></label>
+}
+<label>Operator key <input type="password" @bind="key" /></label>
+<button @onclick="Connect" disabled="@busy">Connect</button>
+@if (hub?.State == HubConnectionState.Connected)
+{
+    <button @onclick="Refresh" disabled="@busy">Refresh devices</button>
+}
+@foreach (var group in devices.GroupBy(device => device.Group).OrderBy(group => group.Key))
+{
+    <section @key="group.Key">
+        <h2>@group.Key</h2>
+        <button disabled="@CannotSend" @onclick="() => SendGroup(group.Key, true)">Group on</button>
+        <button disabled="@CannotSend" @onclick="() => SendGroup(group.Key, false)">Group off</button>
+        <button disabled="@CannotSend" @onclick="() => SendGroup(group.Key, null)">Blink group</button>
+        <ul aria-label="@group.Key">
+            @foreach (var device in group.OrderBy(device => device.Subject))
+            {
+                <li @key="device.DeviceId">
+                    <div>@device.Subject (@device.Presence)
+                        @if (reports.TryGetValue(device.DeviceId, out var report))
+                        {
+                            <small>@(report.IsOn ? "On" : "Off") · @(report.Changed ? "changed" : "unchanged") · @report.CommandId</small>
+                        }
+                        else
+                        {
+                            <small>@(device.IsOn switch { true => "On", false => "Off", null => "Awaiting state" })</small>
+                        }
+                        @if (completions.TryGetValue(device.DeviceId, out var commandId))
+                        {
+                            <small>Last blink completed · @commandId</small>
+                        }
+                    </div>
+                    <div class="actions">
+                        <button disabled="@CannotSend" @onclick="() => Send(device, true)">On</button>
+                        <button disabled="@CannotSend" @onclick="() => Send(device, false)">Off</button>
+                        <button disabled="@CannotSend" @onclick="() => Send(device, null)">Blink</button>
+                    </div>
+                </li>
+            }
+        </ul>
+    </section>
+}
+<p role="status">@status</p>
+</main>
+
+@code {
+    [Parameter] public string? ServiceUrl { get; set; }
+    private readonly CancellationTokenSource lifetime = new();
+    private HubConnection? hub;
+    private HttpClient? http;
+    private DeviceSummary[] devices = [];
+    private readonly Dictionary<string, string> completions = new();
+    private readonly Dictionary<string, StateReport> reports = new();
+    private bool CannotSend => busy || hub?.State != HubConnectionState.Connected;
+    private string remoteUrl = "", tunnelToken = "", key = "", status = "";
+    private bool busy;
+
+    private Task Connect() => Run(async () =>
+    {
+        if (hub != null) await hub.DisposeAsync();
+        http?.Dispose();
+        devices = [];
+        completions.Clear();
+        reports.Clear();
+        var endpoint = new Uri(ServiceUrl ?? remoteUrl);
+        if (ServiceUrl == null && endpoint.Scheme != "https")
+            throw new InvalidOperationException("Enter the HTTPS tunnel URL.");
+        http = new HttpClient { BaseAddress = endpoint };
+        http.DefaultRequestHeaders.Add("X-Blink-Key", key);
+        var tunnelAuthorization = ServiceUrl == null && !string.IsNullOrWhiteSpace(tunnelToken)
+            ? "tunnel " + tunnelToken.Trim() : null;
+        if (tunnelAuthorization != null)
+            http.DefaultRequestHeaders.Add("X-Tunnel-Authorization", tunnelAuthorization);
+        var connectionKey = key;
+        hub = new HubConnectionBuilder().WithUrl(new Uri(endpoint, "/hubs/blink"),
+            options =>
+            {
+                options.Headers["X-Blink-Key"] = connectionKey;
+                if (tunnelAuthorization != null)
+                    options.Headers["X-Tunnel-Authorization"] = tunnelAuthorization;
+            }).AddJsonProtocol(options =>
+                options.PayloadSerializerOptions.TypeInfoResolverChain.Insert(0, BlinkJsonContext.Default))
+            .WithAutomaticReconnect().Build();
+        hub.On<StateReport>("LedStateReported", report => InvokeAsync(() =>
+        {
+            reports[report.DeviceId] = report;
+            StateHasChanged();
+        }));
+        hub.On<Completion>("BlinkCompleted", value => InvokeAsync(() => { completions[value.DeviceId] = value.CommandId; StateHasChanged(); }));
+        hub.Reconnecting += _ => ShowStatus("Reconnecting…");
+        hub.Reconnected += _ => InvokeAsync(async () => { await Run(Load); StateHasChanged(); });
+        hub.Closed += _ => ShowStatus("Disconnected.");
+        await hub.StartAsync(lifetime.Token);
+        await Load();
+    });
+    private Task ShowStatus(string message) => InvokeAsync(() => { status = message; StateHasChanged(); });
+    private Task Refresh() => Run(Load);
+    private async Task Load()
+    {
+        reports.Clear();
+        devices = await http!.GetFromJsonAsync("/api/devices", BlinkJsonContext.Default.DeviceSummaryArray, lifetime.Token) ?? [];
+        status = devices.Length == 0 ? "No active blink devices." : "Connected.";
+    }
+    private Task Send(DeviceSummary device, bool? state) => Run(async () =>
+    {
+        using var response = await Dispatch($"/api/devices/{Uri.EscapeDataString(device.DeviceId)}", state);
+        response.EnsureSuccessStatusCode();
+        var receipt = await response.Content.ReadFromJsonAsync(BlinkJsonContext.Default.CommandReceipt, lifetime.Token);
+        status = $"Sent {receipt?.CommandId} to {device.Subject}.";
+    });
+    private Task<HttpResponseMessage> Dispatch(string path, bool? state) => state is bool value
+        ? http!.PutAsJsonAsync(path + "/state", new SetStateRequest(value), BlinkJsonContext.Default.SetStateRequest, lifetime.Token)
+        : http!.PostAsync(path + "/blink", null, lifetime.Token);
+
+    private Task SendGroup(string group, bool? state) => Run(async () =>
+    {
+        using var response = await Dispatch($"/api/groups/{Uri.EscapeDataString(group)}", state);
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync(BlinkJsonContext.Default.GroupReceipt, lifetime.Token)
+            ?? throw new InvalidOperationException("No group dispatch result received.");
+        status = $"Group command {result.CommandId} sent to {result.Members.Length} devices.";
+    });
+    private async Task Run(Func<Task> work)
+    {
+        busy = true;
+        try { await work(); }
+        catch (Exception ex) { status = ex.Message; }
+        finally { busy = false; }
+    }
+    public async ValueTask DisposeAsync()
+    {
+        lifetime.Cancel();
+        if (hub != null) await hub.DisposeAsync();
+        http?.Dispose();
+        lifetime.Dispose();
+    }
+}

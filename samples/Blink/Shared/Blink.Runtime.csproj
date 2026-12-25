@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Contracts/Blink.Contracts.rvnproj" />
+    <PackageReference Include="Sundstrom.MyServiceBus.Mqtt" Version="0.1.0-preview.12" />
+    <ProjectReference Include="../../../CloudShell.DeviceRegistry.Client/CloudShell.DeviceRegistry.Client.csproj" />
+  </ItemGroup>
+</Project>

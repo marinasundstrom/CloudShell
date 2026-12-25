@@ -12,6 +12,8 @@ Start with these complete walkthroughs (defaults are already configured):
 - [MyServiceBusRabbitMQ](MyServiceBusRabbitMQ/README.md): Raven/Java messaging,
   ordinary RabbitMQ username/password authentication, outboxes, and replicas.
 
+The [smart LED walkthrough](Blink/README.md) controls individual Raspberry Pis and light groups from web and MAUI clients. Two service instances share Device Registry and receive reported state over MyServiceBus MQTT.
+
 ## Sample authoring policy
 
 New application and resource-authoring samples should use a launcher whenever

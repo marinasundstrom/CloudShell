@@ -1,0 +1,10 @@
+@page "/"
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@using Blink.Client
+@using Microsoft.AspNetCore.Components.Web
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><base href="/" /><link rel="stylesheet" href="@Assets["_content/Blink.Client/panel.css"]" /><ImportMap /><title>Blink</title></head>
+<body>
+<BlinkPanel ServiceUrl="@(Configuration["urls"] ?? "http://localhost:7281")" @rendermode="new InteractiveServerRenderMode(prerender: false)" />
+<script src="@Assets["_framework/blazor.web.js"]"></script>
+</body></html>

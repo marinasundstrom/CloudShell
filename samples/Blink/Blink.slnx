@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="AppHost/Blink.AppHost.csproj" />
+  <Project Path="Broker/Blink.Broker.csproj" />
+  <Project Path="Client/Blink.Client.csproj" />
+  <Project Path="Device/Blink.Device.csproj" />
+  <Project Path="Service/Blink.Service.csproj" />
+  <Project Path="Shared/Blink.Runtime.csproj" />
+</Solution>

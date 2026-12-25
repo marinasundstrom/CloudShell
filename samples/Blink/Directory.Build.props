@@ -1,0 +1,13 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <!-- Web and MAUI use different SDKs to generate Razor static web assets. -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Blink.Client'">
+    <BaseIntermediateOutputPath>obj/$(MSBuildVersion)/</BaseIntermediateOutputPath>
+    <BaseOutputPath>bin/$(MSBuildVersion)/</BaseOutputPath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj/**;bin/**</DefaultItemExcludes>
+  </PropertyGroup>
+</Project>
