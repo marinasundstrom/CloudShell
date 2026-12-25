@@ -117,6 +117,8 @@ cloudShell
         runtime.ServiceAuthenticationIssuer = serviceAuthenticationIssuer;
         runtime.ServiceAuthenticationAudience = serviceAuthenticationAudience;
         runtime.ServiceAuthenticationSigningKeyPem = serviceAuthenticationSigningKeyPem;
+        runtime.ManagementClientSecret = builder.Configuration["CloudShell:DeviceRegistryService:ManagementClientSecret"]
+            ?? runtime.ManagementClientSecret;
         runtime.EnrollmentToken =
             builder.Configuration["CloudShell:DeviceRegistryService:EnrollmentToken"];
     })
