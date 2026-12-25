@@ -117,6 +117,7 @@ cloudShell
         runtime.ServiceAuthenticationIssuer = serviceAuthenticationIssuer;
         runtime.ServiceAuthenticationAudience = serviceAuthenticationAudience;
         runtime.ServiceAuthenticationSigningKeyPem = serviceAuthenticationSigningKeyPem;
+        runtime.StartupTimeout = builder.Configuration.GetValue("CloudShell:DeviceRegistryService:StartupTimeout", runtime.StartupTimeout);
         runtime.ManagementClientSecret = builder.Configuration["CloudShell:DeviceRegistryService:ManagementClientSecret"]
             ?? runtime.ManagementClientSecret;
         runtime.EnrollmentToken =
