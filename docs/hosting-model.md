@@ -761,10 +761,8 @@ cookies, and rejects requests outside the selected base URI before authenticatio
 This prevents automatic credential forwarding and cookie reuse between connections.
 Host overrides of the transport must preserve these guarantees.
 
-This is an opt-in client factory, not a UI switcher. Existing default manager
-registrations remain unchanged. Live provider validation, route and provider-view
-binding, and the environment switcher remain tracked in the
-[tenant environments proposal](proposals/core/tenant-environments.md).
+The client factory is opt-in. Existing default manager registrations remain
+unchanged. Routed shells can also use [environment selection](#environment-selection).
 
 ### Delegated WebUI connections
 
@@ -844,6 +842,23 @@ Routed registration selects Control Plane settings storage. Custom provider clie
 streams, CLI and launchers need their own destination and caller checks.
 A previously dispatched operation can still finish. There is no in-place
 switcher or automatic migration of local drafts.
+
+### Environment selection
+
+The routed binding implements `ICloudShellEnvironmentSwitcher`.
+`ListChoicesAsync` starts with the admitted destination and checks other
+configured routes against tenant membership and the destination identity
+endpoint using short-lived delegated connections. Denied, mismatched and
+unreachable alternatives are omitted. Each probe has a five-second timeout.
+Choices expose only the catalog ID, display name and current flag.
+
+`SwitchAsync` accepts a configured ID. It probes again before asking the shell
+to confirm departure. Failure or cancellation leaves the old binding in place.
+Concurrent selections are ignored. Approval ends the binding, cancels its
+provider lifetime and reports the configured `NextOrigin` through invalidation.
+The destination must independently admit the new login and circuit. No new
+Control Plane endpoint, stored selection or change to launcher or SDK targeting
+is required.
 
 ### Routed circuit reconnects
 

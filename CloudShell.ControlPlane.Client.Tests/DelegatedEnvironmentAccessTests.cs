@@ -21,8 +21,63 @@ public sealed class DelegatedEnvironmentAccessTests
         services.AddEnvironmentRoutedControlPlane(new Dictionary<string, string>
         {
             ["test"] = "https://test.shell.example.org",
+            ["prod"] = "https://prod.shell.example.org",
             ["http"] = "https://other.shell.example.org"
         });
+
+    [Fact]
+    public async Task SwitchRequiresFreshAdmissionAndApprovalAndEndsOnlyTheOriginalScope()
+    {
+        using var services = CreateServices(AddRoutes);
+        using var scope = services.CreateScope();
+        var binding = scope.ServiceProvider.GetRequiredService<ICloudShellEnvironmentBinding>();
+        var selector = Assert.IsAssignableFrom<ICloudShellEnvironmentSwitcher>(binding);
+        Assert.Empty(await selector.ListChoicesAsync());
+        Assert.True(await binding.BindAsync(new("https://test.shell.example.org/resources")));
+        var manager = scope.ServiceProvider.GetRequiredService<IResourceManager>();
+        var transport = services.GetRequiredService<Transport>();
+        Assert.True(Assert.Single(await selector.ListChoicesAsync()).IsCurrent);
+        transport.Identity = new("acme", "prod");
+        Assert.Equal([new EnvironmentChoice("test", "Test", true), new EnvironmentChoice("prod", "Production", false)],
+            await selector.ListChoicesAsync());
+        transport.Identity = new("other", "prod");
+        Assert.Equal(EnvironmentSwitchResult.Unavailable, await selector.SwitchAsync("prod", _ => throw new Exception()));
+        Assert.Equal(EnvironmentSwitchResult.Unavailable, await selector.SwitchAsync("https://other.invalid", _ => throw new Exception()));
+        transport.Identity = new("acme", "prod");
+        Assert.Equal(EnvironmentSwitchResult.Stayed, await selector.SwitchAsync("prod", _ => Task.FromResult(false)));
+        Assert.Null(selector.NextOrigin);
+        await manager.ListResourceGroupsAsync();
+        var pending = new TaskCompletionSource<bool>();
+        var asked = new TaskCompletionSource();
+
+        var first = selector.SwitchAsync("prod", _ => { asked.SetResult(); return pending.Task; });
+        await asked.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(EnvironmentSwitchResult.Stayed, await selector.SwitchAsync("prod", _ => throw new Exception()));
+        pending.SetResult(true);
+        Assert.Equal(EnvironmentSwitchResult.Departing, await first);
+        Assert.Equal(new Uri("https://prod.shell.example.org"), selector.NextOrigin);
+        Assert.Null(binding.DisplayName);
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => manager.ListResourceGroupsAsync());
+        Assert.Empty(await selector.ListChoicesAsync());
+    }
+
+    [Fact]
+    public async Task DestinationProbesSkipNonMembersAndCannotSurviveLoginChange()
+    {
+        using var services = CreateServices(AddRoutes);
+        using var scope = services.CreateScope();
+        var provider = scope.ServiceProvider;
+        var binding = provider.GetRequiredService<ICloudShellEnvironmentBinding>();
+        var selector = Assert.IsAssignableFrom<ICloudShellEnvironmentSwitcher>(binding);
+        var login = (Login)provider.GetRequiredService<AuthenticationStateProvider>();
+        login.Set("bob");
+        Assert.True(await binding.BindAsync(new("https://test.shell.example.org")));
+        Assert.Single(await selector.ListChoicesAsync());
+        Assert.Single(services.GetRequiredService<Transport>().Headers);
+        login.Set("alice");
+        Assert.Empty(await selector.ListChoicesAsync());
+        Assert.Null(selector.NextOrigin);
+    }
 
     private sealed record Adapter(BoundControlPlaneEnvironment Connection);
 
@@ -257,6 +312,7 @@ public sealed class DelegatedEnvironmentAccessTests
                 options.Environments =
                 [
                     new() { Id = "test", DisplayName = "Test", ConnectionProfile = "test", BaseAddress = new("https://test.example.org") },
+                    new() { Id = "prod", DisplayName = "Production", ConnectionProfile = "prod", BaseAddress = new("https://prod.example.org") },
                     new() { Id = "http", DisplayName = "HTTP", ConnectionProfile = "http", BaseAddress = new("http://test.example.org") }
                 ];
             })
@@ -267,7 +323,7 @@ public sealed class DelegatedEnvironmentAccessTests
                 TenantId = "acme",
                 Members =
                 [
-                    new() { Issuer = "https://directory.example.org", Subject = "alice", EnvironmentIds = ["test", "http"] },
+                    new() { Issuer = "https://directory.example.org", Subject = "alice", EnvironmentIds = ["test", "http", "prod"] },
                     new() { Issuer = "https://directory.example.org", Subject = "bob", EnvironmentIds = ["test"] }
                 ]
             });

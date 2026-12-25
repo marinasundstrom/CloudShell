@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Verify [environment choices](docs/hosting-model.md#environment-selection) against destination
+  membership and retire the original binding on approved departure
+  ([ADR-20261226-001](ADR.md#adr-20261226-001-switch-environments-by-ending-the-admitted-circuit)).
+
 - Protect [unsaved edits](docs/hosting-model.md#unsaved-navigation-protection)
   when creating resource groups and local users, assigning access and changing
   Resource Manager settings. Verify grant failure and retry, and exercise Escape

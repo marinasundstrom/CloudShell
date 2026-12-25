@@ -9,6 +9,17 @@ Decision IDs are stable enough to reference from changelog entries and related
 docs. When an implementation change follows a decision, the changelog should
 link to the decision so the dependency is visible.
 
+## 2026-12-26
+
+### ADR-20261226-001: Switch environments by ending the admitted circuit
+
+A shell grant can outlive destination membership. Check the destination identity
+with the current caller before listing an alternative and again on selection.
+After approval, retire the old binding and load inventory at the configured
+HTTPS origin. The destination independently authenticates its request and
+admits a new circuit. This keeps managers, provider subscriptions and drafts
+scoped even when resource IDs overlap. See [environment selection](docs/hosting-model.md#environment-selection).
+
 ## 2026-12-15
 
 ### ADR-20261215-006: Keep registration drafts within one authorized circuit
