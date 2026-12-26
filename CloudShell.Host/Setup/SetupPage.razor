@@ -7,38 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>@Titles[(int)Step] · CloudShell setup</title>
-    <style>
-        * { box-sizing:border-box }
-        body { margin:0; color:#192e43; background:#f3f6fa; font:16px/1.5 system-ui,sans-serif }
-        main { width:min(940px,94%); margin:6vh auto }
-        header,footer,.check { display:flex; align-items:center; gap:12px }
-        header { font-size:20px; font-weight:650; margin-bottom:22px }
-        header span { color:white; background:#005ea8; padding:4px 10px; border-radius:9px; font:700 19px/1.6 monospace }
-        article { display:grid; grid-template-columns:235px 1fr; background:white; border:1px solid #d6e0ea; border-radius:14px; overflow:hidden; box-shadow:0 12px 35px #0e324c0a }
-        aside { background:#e9f1fb; padding:38px 26px }
-        ol { list-style:none; padding:0; margin:0 }
-        li { display:flex; align-items:center; gap:12px; padding:12px 0; color:#506579; font-size:15px }
-        b { display:grid; place-items:center; border-radius:50%; width:28px; height:28px; background:white; font-size:14px }
-        [aria-current] { color:#00579d; font-weight:650 }
-        [aria-current] b { background:#005ea8; color:white }
-        section { padding:clamp(22px,5vw,48px); min-width:0 }
-        h1 { margin:0 0 8px; line-height:1.2; font-size:28px; letter-spacing:-.7px }
-        p { color:#475e70; margin:0 0 22px }
-        label { display:block; font-size:15px; font-weight:600; margin-top:17px }
-        input:not([type=checkbox]) { display:block; width:100%; margin-top:5px; padding:9px 12px; border:1px solid #8296a8; border-radius:5px; font:inherit; font-weight:400 }
-        input[type=checkbox] { width:18px; height:18px; margin:0; accent-color:#005ea8 }
-        small { display:block; color:#526779; margin-top:5px; font-size:14px }
-        dl { background:#f5f8fb; padding:15px 20px; border-radius:8px; display:grid; grid-template-columns:auto 1fr; gap:6px 20px; font-size:14px }
-        dt { color:#536779 }
-        dd { margin:0; overflow-wrap:anywhere; font-weight:600 }
-        footer { margin-top:28px; justify-content:space-between; flex-wrap:wrap }
-        button { cursor:pointer; padding:10px 19px; border-radius:6px; background:#005ea8; border:0; color:white; font:600 15px system-ui }
-        button:hover { background:#004f8f }
-        button.secondary { background:white; color:#005ea8; border:1px solid #94a8ba }
-        :focus-visible { outline:3px solid #0086c4; outline-offset:3px }
-        [role=alert] { padding:12px; margin-bottom:14px; background:#fff1ec; border-left:4px solid #bb3914 }
-        @@media(max-width:700px) { article {display:block} main { margin:20px auto } aside { padding:12px 20px } li:not([aria-current]) { display:none } li { padding:0 } }
-    </style>
+    <SetupStyles />
 </head>
 <body>
 <main>

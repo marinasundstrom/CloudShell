@@ -1,0 +1,78 @@
+@using Microsoft.AspNetCore.Components
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@Steps[Step] · CloudShell</title>
+    <SetupStyles />
+</head>
+<body>
+<main>
+    <header><span aria-hidden="true">&gt;_</span> CloudShell</header>
+    <article>
+        <aside>
+            <ol aria-label="Tenant signup">
+                @for (var index = 0; index < Steps.Length; index++)
+                {
+                    <li aria-current="@(index == Step ? "step" : null)">
+                        <b>@(index < Step ? "✓" : (index + 1).ToString())</b> @Steps[index]
+                    </li>
+                }
+            </ol>
+        </aside>
+        <section>
+            <h1>@Steps[Step]</h1>
+            @if (Error is not null)
+            {
+                <p role="alert">@Error</p>
+            }
+            @if (Ready)
+            {
+                <p>Your tenant is ready. Sign in as Tenant Owner to invite people and assign roles in the Tenant console.</p>
+                <a href="/account/login">Sign in to CloudShell</a>
+            }
+            else if (Challenge is null)
+            {
+                <p>Verify your email to become the Tenant Owner. You can invite people, assign roles and manage services in your tenant.</p>
+                <form method="post">
+                    <label>Email address
+                        <input type="email" name="email" maxlength="256" autocomplete="email" required />
+                    </label>
+                    <footer><button type="submit" name="action" value="send">Send verification code</button></footer>
+                </form>
+            }
+            else
+            {
+                <p>Enter the code from your email within 10 minutes. Keep this tab open while you check your inbox.</p>
+                <form method="post">
+                    <input type="hidden" name="challenge" value="@Challenge" />
+                    <label>Verification code
+                        <input name="code" maxlength="64" autocomplete="one-time-code" required />
+                    </label>
+                    <label>Password
+                        <input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="256" required />
+                    </label>
+                    <small>Use 12–256 characters with uppercase and lowercase letters, a digit and a symbol.</small>
+                    <label>Confirm password
+                        <input type="password" name="confirm" autocomplete="new-password" minlength="12" maxlength="256" required />
+                    </label>
+                    <footer>
+                        <a href="/account/signup">Start over</a>
+                        <button type="submit" name="action" value="verify">Create tenant</button>
+                    </footer>
+                </form>
+            }
+        </section>
+    </article>
+</main>
+</body>
+</html>
+
+@code {
+    [Parameter] public string? Challenge { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public bool Ready { get; set; }
+    private static readonly string[] Steps = ["Create your tenant", "Verify your email", "Welcome to CloudShell"];
+    private int Step => Ready ? 2 : Challenge is null ? 0 : 1;
+}

@@ -18,7 +18,7 @@ tenant administration. Billing and tenant-wide workload suspension remain future
 
 ## Tenant ownership
 
-A fresh host can explicitly enable `CloudShell:TenantSignup:Enabled`. The
+A fresh host can explicitly enable [self-service signup](installation.md#self-service-tenant-signup). The
 host-only `CloudShellInstallationSetup` workflow requires an installation ID
 and a trusted delivery callback. It creates one new tenant with a generated ID.
 Only completion with a valid emailed code and a suitable password can pin

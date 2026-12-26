@@ -1,5 +1,58 @@
 # Installing a CloudShell server
 
+## Self-service tenant signup
+
+Signup is **off by default**. Use it on a fresh combined host dedicated
+to one new tenant. Anyone who can reach the signup page and verify an email
+address can claim this slot. Limit network access accordingly. For a server
+that needs an initial platform administrator, use [guided setup](#guided-setup).
+
+Configure the normal HTTPS listener and certificate, then add this section
+to the host configuration before starting CloudShell without `--setup`.
+
+```json
+{
+  "CloudShell": {
+    "TenantSignup": {
+      "Enabled": true,
+      "InstallationId": "engineering",
+      "EnvironmentId": "development",
+      "PublicOrigin": "https://team.example.org",
+      "Smtp": {
+        "Host": "smtp.example.org",
+        "Port": 587,
+        "From": "signup@example.org"
+      }
+    }
+  }
+}
+```
+
+The public origin must match the request scheme, host and port seen by
+the server. The SMTP relay must support STARTTLS. For authenticated delivery
+provide both `CloudShell__TenantSignup__Smtp__Username` and
+`CloudShell__TenantSignup__Smtp__Password` through private host configuration.
+For local testing only, a loopback origin can use HTTP from a loopback
+client and an unauthenticated loopback IP relay can use plaintext SMTP.
+Set `EnableCliLogin` inside `TenantSignup` to true to allow browser-approved
+CLI login. It defaults to false. The environment defaults to `development`.
+
+1. Open the host root or `/account/signup`. Enter your email address and
+   select **Send verification code**.
+2. Enter the code in the original tab within ten minutes. Choose and confirm
+   a strong password. Select **Create tenant**. A failed verification consumes
+   the code. Wait one minute between requests for the same address.
+3. When the normal portal starts, sign in with that address and password.
+   Open **Tenant console** to [invite users and manage roles](administration.md#tenant-ownership).
+
+The signup server only serves onboarding. It limits form submissions to 30
+per minute across the host. A restart invalidates outstanding codes. Only
+one tenant can be created on this Control Plane, even if the setting remains
+enabled. Disable it after provisioning and remove delivery credentials.
+An interrupted signup requires the same email, password and setup directory
+with signup enabled. Restart the host and request a fresh code. Existing
+assignments and guided setup cannot be claimed through this page.
+
 ## Guided setup
 
 Publish the combined host to a new directory. From a source checkout, run

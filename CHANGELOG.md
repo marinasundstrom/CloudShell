@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Add [self-service signup](docs/installation.md#self-service-tenant-signup)
+  to fresh combined hosts with email verification, explicit opt-in and
+  automatic handoff to the normal portal.
+
 - Provision the first verified [tenant owner](docs/administration.md#tenant-ownership)
   through an opt-in host workflow with single-use verification and pinned recovery
   ([ADR-20261226-035](ADR.md#adr-20261226-035-bind-tenant-ownership-to-verified-signup-on-a-fresh-host)).

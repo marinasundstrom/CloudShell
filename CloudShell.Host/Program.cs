@@ -67,6 +67,20 @@ if (args.Any(arg => arg is "--create-tenant" or "--create-environment" or "--lif
 }
 
 var builder = WebApplication.CreateBuilder(args);
+if (builder.Configuration.GetValue<bool>("CloudShell:TenantSignup:Enabled"))
+{
+    var signup = new CloudShellInstallationSetup(builder);
+    try
+    {
+        if (signup.SignupEnabled && !await CloudShell.Host.Setup.TenantSignupServer.RunAsync(args, signup)) return;
+    }
+    catch (Exception)
+    {
+        Console.Error.WriteLine("Signup unavailable. Check the installation, public origin, email delivery and storage settings.");
+        Environment.ExitCode = 1;
+        return;
+    }
+}
 CloudShellInstallationSetup.Load(builder);
 
 var configurationStoreServiceProjectPath = Path.GetFullPath(
