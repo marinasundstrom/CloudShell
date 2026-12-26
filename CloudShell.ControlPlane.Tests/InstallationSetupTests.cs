@@ -70,6 +70,7 @@ public sealed class InstallationSetupTests : IDisposable
         var services = scope.ServiceProvider;
         var users = services.GetRequiredService<UserManager<IdentityUser>>();
         var owner = Assert.Single(users.Users);
+        Assert.Null(services.GetService<ITenantSignInMethods>());
         Assert.True(owner.EmailConfirmed);
         Assert.Equal("CloudShell.TenantOwner", Assert.Single(await users.GetRolesAsync(owner)));
         var principal = await services.GetRequiredService<SignInManager<IdentityUser>>().CreateUserPrincipalAsync(owner);
@@ -278,6 +279,115 @@ public sealed class InstallationSetupTests : IDisposable
         Assert.True(current.IsInRole("CloudShell.TenantOwner"));
         var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
         Assert.Null((await users.FindByEmailAsync(Email))!.PasswordHash);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LinkingRequiresBothMethodsAndConfirmationFromTheOriginalSession(bool external)
+    {
+        const string alternate = "https://identity.example.test/realms/alternate";
+        const string address = "alternate@example.test";
+        if (external)
+            Assert.True(await new CloudShellInstallationSetup(ProviderHost()).CompleteExternalSignupAsync(External("owner", Email)));
+        else
+        {
+            var setup = Signup();
+            string code = "";
+            var id = await setup.RequestSignupAsync(Email, (_, value) => { code = value; return Task.CompletedTask; });
+            Assert.True(await setup.CompleteSignupAsync(id!, code, Password));
+        }
+        async Task<WebApplication> StartLinkedAsync()
+        {
+            var host = external ? ProviderHost() : Host();
+            host.Configuration["CloudShell:TenantSignup:PublicOrigin"] = "https://team.example.test";
+            host.Configuration["Authentication:LinkedOpenIdConnect:Enabled"] = "true";
+            host.Configuration["Authentication:LinkedOpenIdConnect:Authority"] = alternate;
+            host.Configuration["Authentication:LinkedOpenIdConnect:ClientId"] = "other";
+            CloudShellInstallationSetup.Load(host);
+            host.AddCloudShellControlPlane();
+            var app = host.Build();
+            await app.UseCloudShellControlPlaneAsync();
+            return app;
+        }
+        static async Task<ClaimsPrincipal> SessionAsync(WebApplication app, string session)
+        {
+            var user = await PrincipalAsync(app, Email);
+            ((ClaimsIdentity)user.Identity!).AddClaim(new("cloudshell.tenant-session", session));
+            return user;
+        }
+        static long Now() => DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        await using var app = await StartLinkedAsync();
+        var accessor = app.Services.GetRequiredService<IHttpContextAccessor>();
+        var original = await SessionAsync(app, "first");
+        accessor.HttpContext = new DefaultHttpContext { User = original };
+        await using var scope = app.Services.CreateAsyncScope();
+        var methods = scope.ServiceProvider.GetRequiredService<ITenantSignInMethods>();
+        var pending = app.Services.GetRequiredService<TenantLinkChallenges>();
+        var primary = External("owner", Email);
+        var secondary = External("second", address, alternate);
+        Assert.Null(await methods.BeginLinkAsync(true, Password));
+        if (external)
+        {
+            var start = (await methods.BeginLinkAsync(false, null))!;
+            Assert.False(pending.VerifyAdditional(start, secondary, Now()));
+            Assert.False(pending.VerifyPrimary((await methods.BeginLinkAsync(false, null))!, External("wrong", Email), Now(), out _));
+        }
+        else Assert.Null(await methods.BeginLinkAsync(false, "wrong"));
+        async Task<string> StartLink()
+        {
+            var challenge = Assert.IsType<string>(await methods.BeginLinkAsync(false, external ? null : Password));
+            if (external)
+            {
+                Assert.True(pending.VerifyPrimary(challenge, primary, Now(), out var more));
+                Assert.True(more);
+            }
+            return challenge;
+        }
+        Assert.False(pending.VerifyAdditional(await StartLink(), secondary, Now() - 60));
+        Assert.False(pending.VerifyAdditional(await StartLink(), primary, Now()));
+        Assert.False(pending.VerifyAdditional(await StartLink(), External("second", address, alternate, false), Now()));
+        Assert.True(pending.VerifyAdditional(await StartLink(), secondary, Now()));
+        var review = (await methods.GetMethodsAsync())!.Review!;
+        Assert.Equal(address, review.Email);
+        accessor.HttpContext = new DefaultHttpContext { User = await SessionAsync(app, "other") };
+        await using (var other = app.Services.CreateAsyncScope())
+        {
+            var another = other.ServiceProvider.GetRequiredService<ITenantSignInMethods>();
+            Assert.Null((await another.GetMethodsAsync())!.Review);
+            Assert.False(await another.ConfirmLinkAsync(review.Id));
+        }
+        accessor.HttpContext = new DefaultHttpContext { User = original };
+        Assert.True(await methods.ConfirmLinkAsync(review.Id));
+        Assert.False(await methods.ConfirmLinkAsync(review.Id));
+        Assert.False(app.Services.GetRequiredService<EnvironmentAdmission>().Allows(original));
+        accessor.HttpContext = null;
+
+        await using var restarted = await StartLinkedAsync();
+        var restored = await SessionAsync(restarted, "restored");
+        Assert.True(restored.IsInRole("CloudShell.TenantOwner"));
+        accessor.HttpContext = new DefaultHttpContext { User = restored };
+        await using var fresh = restarted.Services.CreateAsyncScope();
+        var current = fresh.ServiceProvider.GetRequiredService<ITenantSignInMethods>();
+        Assert.Equal(address, (await current.GetMethodsAsync())!.LinkedEmail);
+        Assert.Null(await current.BeginLinkAsync(false, Password));
+        var remove = Assert.IsType<string>(await current.BeginLinkAsync(true, external ? null : Password));
+        if (external)
+        {
+            Assert.NotNull(await fresh.ServiceProvider.GetRequiredService<IExternalOwnerRecovery>().BeginRecoveryAsync());
+            Assert.True(restarted.Services.GetRequiredService<TenantLinkChallenges>().VerifyPrimary(remove, primary, Now(), out var more));
+            Assert.False(more);
+        }
+        var unlink = (await current.GetMethodsAsync())!.Review!;
+        Assert.True(unlink.Remove);
+        Assert.True(await current.ConfirmLinkAsync(unlink.Id));
+        Assert.False(restarted.Services.GetRequiredService<EnvironmentAdmission>().Allows(restored));
+        await using var check = restarted.Services.CreateAsyncScope();
+        var users = check.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+        var account = (await users.FindByEmailAsync(Email))!;
+        if (external) Assert.Single(await users.GetLoginsAsync(account));
+        else Assert.True(await users.CheckPasswordAsync(account, Password));
+        accessor.HttpContext = null;
     }
 
     private async Task<WebApplication> StartAsync()

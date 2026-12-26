@@ -84,6 +84,16 @@ public sealed partial class CloudShellInstallationSetup
                 else
                     builder.Services.AddScoped<CloudShell.Abstractions.Authentication.ITenantOwnership>(
                         services => services.GetRequiredService<TenantInvitations>());
+                if (builder.Configuration.GetValue<bool>("Authentication:LinkedOpenIdConnect:Enabled"))
+                {
+                    var additional = setup.GetProvider("Authentication:LinkedOpenIdConnect:");
+                    if (additional.Authority == assignment.Provider?.Authority)
+                        throw new InvalidOperationException("The linked sign-in method requires a distinct issuer.");
+                    builder.Services.AddSingleton(services => new TenantLinkChallenges(additional, assignment.Provider,
+                        services.GetRequiredService<TimeProvider>()));
+                    builder.Services.AddScoped<CloudShell.Abstractions.Authentication.ITenantSignInMethods>(
+                        services => services.GetRequiredService<TenantInvitations>());
+                }
             }
         }
         else if (File.Exists(setup.Pending)) throw new InvalidOperationException("Resume the pending installation using its original setup method.");

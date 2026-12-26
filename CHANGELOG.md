@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Add [linked sign-in methods](docs/administration.md#linked-sign-in-methods)
+  to local and external tenant accounts with session-bound review and revocation
+  ([ADR-20261226-040](ADR.md#adr-20261226-040-keep-the-original-tenant-sign-in-method-authoritative)).
+
 - Connect [tenant owner recovery](docs/administration.md#recover-an-external-owner-account)
   to the provider sign-in page and exercise Keycloak's required password
   change after ownership transfer.

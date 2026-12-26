@@ -90,6 +90,24 @@ suspension. Existing CloudShell sessions follow CloudShell membership
 versions. Disabling an account upstream alone does not immediately revoke
 an issued session. Suspend the CloudShell member for that purpose.
 
+## Linked sign-in methods
+
+On an opted-in signup installation, active members and owners can link one
+additional OpenID Connect identity to their own account. The original password
+or pinned provider remains required to add or remove a link, recover the owner
+or transfer ownership. Linking never merges users, assigns roles or accepts
+invitations. Matching email addresses convey no authority.
+
+`ITenantSignInMethods` binds a five-minute request to the browser session,
+account, original login, role and security stamp. Starting over or restarting
+the host discards pending approval. The additional provider must authenticate
+a verified email for review. Identity enforces uniqueness of the login key
+derived from issuer, subject and client. The email displayed is a snapshot
+at linking time. Confirmation rechecks membership and commits the link
+change and session rotation in one transaction. The access audit records the
+operation and outcome. Local owners must generate a new recovery code after
+a change because codes are bound to the previous security stamp.
+
 ## Recover an external owner account
 
 1. On the sign-in page select **Recover tenant owner account**. Restore

@@ -62,7 +62,8 @@ internal sealed partial class TenantInvitations
     private static async Task<ExternalOwnerTransfers.Account?> LinkedAsync(UserManager<IdentityUser> users, IdentityUser user)
     {
         if (!user.EmailConfirmed || user.PasswordHash is not null || user.SecurityStamp is not { Length: > 0 } stamp ||
-            await users.IsLockedOutAsync(user) || (await users.GetLoginsAsync(user)) is not
+            await users.IsLockedOutAsync(user) || (await users.GetLoginsAsync(user))
+                .Where(l => l.LoginProvider != TenantLinkChallenges.Scheme).ToArray() is not
                 [{ LoginProvider: TenantIdentityProvider.Scheme } link]) return null;
         return new(user.Id, link.ProviderKey, stamp);
     }

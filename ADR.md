@@ -11,6 +11,16 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-040: Keep the original tenant sign-in method authoritative
+
+An existing signup account may attach one optional OIDC identity from a
+distinct configured issuer. Require fresh proof of the original method,
+fresh verification of the candidate and a one-time review by the initiating
+session. Only the original method can authorize removal, ownership changes
+or recovery. Store the second login on the same Identity user, scoped to
+issuer, subject and client. Preserve role and group assignments and rotate
+membership and security stamps atomically. See [linked sign-in methods](docs/administration.md#linked-sign-in-methods).
+
 ### ADR-20261226-039: Keep external owner credential recovery at the provider
 
 A provider may reset credentials while retaining the same subject. Require

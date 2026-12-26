@@ -48,9 +48,8 @@ public sealed partial class CloudShellInstallationSetup
         _ => throw new InvalidOperationException("Unsupported tenant signup provider.")
     };
 
-    private TenantIdentityProvider GetProvider()
+    private TenantIdentityProvider GetProvider(string prefix = "Authentication:OpenIdConnect:")
     {
-        const string prefix = "Authentication:OpenIdConnect:";
         var provider = new TenantIdentityProvider(settings.GetValueOrDefault(prefix + "Authority") ?? "",
             settings.GetValueOrDefault(prefix + "ClientId") ?? "");
         provider.Validate(!bool.TryParse(settings.GetValueOrDefault(prefix + "RequireHttpsMetadata"), out var https) || https);
