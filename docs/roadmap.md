@@ -16,9 +16,10 @@ can explain a failed rollout with AI and, with separate permission, open a
 terminal on the affected replica. Neither user gains Production access.
 
 [Installation discovery and CLI contexts](cli.md#installation-contexts)
-now verify selected environments with existing credentials. Next, support
-interactive CLI sign-in and logout, identity inspection and OS-backed
-credential storage. Preserve unattended credentials and local launchers.
+now support [browser-approved sign-in](cli.md#interactive-sign-in),
+identity inspection, OS credential storage and local logout alongside
+unattended credentials. Next, guide administrators through first-time
+installation and environment setup. Preserve local launcher workflows.
 
 Use this queue for new feature work. The
 [team environments proposal](proposals/core/team-environments.md) tracks

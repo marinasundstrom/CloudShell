@@ -445,8 +445,9 @@ Remaining implementation work:
    attach helpers.
 5. Decide whether generated Control Plane client bindings are required before
    broader SDK hardening.
-6. Add CLI login/profile commands and OS secure-store-backed credential
-   material for the shared profile contract.
+6. Decide how other language SDKs should consume the CLI's
+   [interactive credentials](../../cli.md#interactive-sign-in) while keeping
+   unattended profiles separate.
 7. Decide which SDK APIs are stable enough to document as public preview.
 
 ## Verification

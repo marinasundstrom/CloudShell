@@ -11,6 +11,14 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-030: Keep interactive credentials in the OS store
+
+Bind each [interactive login](docs/cli.md#interactive-sign-in) to a
+random reference, the installation URL and the verified actor. Store
+only the reference in context metadata. Interactive contexts never
+fall back to ambient credentials. Delete the OS entry on local logout.
+Keep profile and unattended workflows independent.
+
 ### ADR-20261226-029: Approve CLI sessions in a browser
 
 Use [device authorization](docs/authentication-and-authorization.md#cli-device-authorization)

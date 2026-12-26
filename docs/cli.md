@@ -38,12 +38,61 @@ recorded PID/state-file management is an implementation precursor. See
 Use `-h` or `--help` after any command to display CLI usage without executing
 it. For example, `cloudshell run --help` shows usage without launching a host.
 
+## Interactive sign-in
+
+Use a trusted installation with [CLI device authorization](authentication-and-authorization.md#cli-device-authorization)
+enabled. Sign in once, then use resource commands against the active context.
+
+```bash
+cloudshell login https://team.example.org
+cloudshell whoami
+cloudshell environment list
+cloudshell resource list
+cloudshell logout
+```
+
+The CLI opens a browser and prints the verification URL and a short code.
+If you're using a remote terminal, add `--no-browser` and open the URL on
+another device. Enter only the code displayed in your own terminal. Check
+the site and account before approving. The CLI waits for approval and
+verifies the selected destination. A single accessible environment is
+selected automatically. Otherwise choose an ID or pass `--environment test`.
+
+The first command creates and activates the `default` context. Use a
+different name for another installation or account.
+
+```bash
+cloudshell login https://team.example.org --context work --environment test
+cloudshell whoami --context work
+cloudshell login --context work
+cloudshell logout --context work
+```
+
+- `whoami` verifies the active or named context with its destination. It
+  shows the account name when supplied, actor fingerprint, installation,
+  tenant and environment. It also works for profile-backed contexts.
+- `login` without a URL renews the active login. Renew after expiry. Only
+  the access token and expiry are stored. No refresh token is retained.
+  Changing the account requires signing out first or choosing another name.
+- Interactive contexts always use their own OS credential. Ambient tokens
+  and active profiles cannot replace it. Explicit URL overrides and local
+  processes do not inherit that credential.
+- The CLI uses macOS Keychain, Linux Secret Service (libsecret and an
+  unlocked default collection) or a Windows user-protected DPAPI file.
+  A missing or locked store can prevent sign-in. There is no plaintext
+  fallback. The context file holds a random login reference. Do not copy
+  or delete it to manage credentials.
+- `logout` works offline. It deletes the local credential and its context.
+  It leaves browser sessions, copies of issued tokens and other contexts
+  intact. Use the provider's controls for remote session revocation.
+  `context clear` deactivates the current context without deleting it.
+
 ## Installation contexts
 
 Start with a trusted [installation URL](connections.md) and a credential
 for that installation. Use an existing [credential profile](sdk-clients.md)
 or set `CLOUDSHELL_CONTROL_PLANE_TOKEN` through your secret manager.
-Interactive login is a separate step on the roadmap.
+For browser sign-in, use [interactive login](#interactive-sign-in).
 
 ```bash
 cloudshell environment list https://team.example.org --profile developer
@@ -71,8 +120,8 @@ cloudshell context remove team
   selection. `context show` verifies it live and prints the actor fingerprint.
   `context use` rechecks a saved name before activating it. A failed
   selection leaves the prior context unchanged. To change accounts, add
-  another name. `clear` deactivates the selection. `remove` deletes a name.
-  Neither command revokes credentials.
+  another name. `clear` deactivates the selection. `remove` deletes a profile-backed name.
+  Use `logout` for interactive logins.
 - `resource`, `template apply` and `lifecycle` use the active context and
   display the target. Each command rechecks the installation, principal,
   tenant and destination. An unavailable context fails the command.
@@ -388,9 +437,8 @@ bearer token is supplied, commands read the active CloudShell profile from
 `CLOUDSHELL_PROFILE` selecting a profile. The first supported profile
 credential kind is `staticBearer`, matching the SDK client profile contract.
 
-Interactive login, credential profile management, secure OS credential
-storage and logout remain future work. [Contexts](#installation-contexts)
-select destinations with existing credentials.
+[Interactive sign-in](#interactive-sign-in) uses a separate OS credential
+per login. Existing profile credentials remain available for automation.
 
 ## Local Host Name Mappings
 

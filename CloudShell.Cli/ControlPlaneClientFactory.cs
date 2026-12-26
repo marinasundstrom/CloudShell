@@ -19,7 +19,7 @@ internal static class ControlPlaneClientFactory
         {
             try
             {
-                var installation = await ContextCommand.ClientAsync(target.Address, saved.Profile, bearerToken, cancellationToken);
+                var installation = await CliSession.ConnectAsync(saved, bearerToken, cancellationToken);
                 var binding = await installation.ConnectAsync(saved.Context.Identity.EnvironmentId, saved.Context, cancellationToken);
                 return new ControlPlaneApiClient(binding, binding.ControlPlane);
             }

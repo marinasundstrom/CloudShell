@@ -73,6 +73,8 @@ internal sealed record ContextCommand(string Operation, string? Name = null, Uri
         if (Operation == "remove")
         {
             var item = state.Find(Name!);
+            if (item.LoginId is not null)
+                throw new CliUsageException("Use cloudshell logout with the context name to delete a stored login.");
             store.Update(state, new(current == item ? null : state.Active, state.Entries.Where(e => e != item).ToArray()));
             console.WriteLine($"Removed {item.Name}.");
             return 0;
@@ -86,7 +88,9 @@ internal sealed record ContextCommand(string Operation, string? Name = null, Uri
         var profile = saved?.Profile ?? Profile;
         try
         {
-            var client = await ClientAsync(address, profile, Environment.GetEnvironmentVariable("CLOUDSHELL_CONTROL_PLANE_TOKEN"), token);
+            var bearer = Environment.GetEnvironmentVariable("CLOUDSHELL_CONTROL_PLANE_TOKEN");
+            var client = saved is null ? await ClientAsync(address, profile, bearer, token)
+                : await CliSession.ConnectAsync(saved, bearer, token);
             if (Operation == "environments")
             {
                 var available = await client.ListAsync(token);
@@ -104,7 +108,7 @@ internal sealed record ContextCommand(string Operation, string? Name = null, Uri
             var environment = EnvironmentId ?? saved!.Context.Identity.EnvironmentId;
             var expected = saved is null ? null : WithEnvironment(saved.Context, environment);
             using var connection = await client.ConnectAsync(environment, expected, token);
-            var selection = new SavedContext(saved?.Name ?? Name!, connection.Context!, profile);
+            var selection = new SavedContext(saved?.Name ?? Name!, connection.Context!, profile, saved?.LoginId);
             if (Operation != "show")
             {
                 var entries = state.Entries.Where(e => e != saved).Append(selection).ToArray();
@@ -114,7 +118,7 @@ internal sealed record ContextCommand(string Operation, string? Name = null, Uri
             if (Operation == "show")
             {
                 console.WriteLine($"Actor fingerprint {selection.Context.Identity.Actor}");
-                console.WriteLine($"Credential profile {selection.Profile ?? "(default)"}");
+                console.WriteLine(selection.LoginId is null ? $"Credential profile {selection.Profile ?? "(default)"}" : "Interactive login");
             }
             return 0;
         }
@@ -130,7 +134,9 @@ internal sealed record ContextCommand(string Operation, string? Name = null, Uri
         }
         catch (Exception) when (!token.IsCancellationRequested)
         {
-            console.WriteLine("Context unavailable. Check credentials, destination access and context configuration.");
+            console.WriteLine(saved?.LoginId is null
+                ? "Context unavailable. Check credentials, destination access and context configuration."
+                : "Context unavailable. Check destination access or renew with cloudshell login --context " + saved.Name);
             return 1;
         }
 

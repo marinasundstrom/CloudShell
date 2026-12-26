@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Add [interactive CLI login, whoami and logout](docs/cli.md#interactive-sign-in)
+  with OS credential storage and explicit renewal
+  ([ADR-20261226-030](ADR.md#adr-20261226-030-keep-interactive-credentials-in-the-os-store)).
+
 - Add opt-in [CLI device authorization](docs/authentication-and-authorization.md#cli-device-authorization)
   and admitted caller inspection ([ADR-20261226-029](ADR.md#adr-20261226-029-approve-cli-sessions-in-a-browser)).
 

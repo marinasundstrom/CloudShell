@@ -19,6 +19,7 @@ internal static class CommandLineParser
 
         return args[0] switch
         {
+            "login" or "logout" or "whoami" => IdentityCommand.Parse(args),
             "context" or "environment" => ContextCommand.Parse(args),
             "lifecycle" => LifecycleCommand.Parse(args.Skip(1).ToArray()),
             "blob" => BlobCommand.Parse(args.Skip(1).ToArray()),
@@ -480,7 +481,7 @@ internal sealed class OptionReader
     }
 
     private static bool IsFlag(string value) =>
-        value is "--start" or "--no-build" or "--start-dependencies" or "--ignore-dependent-warning" or "--dry-run" or "--history";
+        value is "--no-browser" or "--start" or "--no-build" or "--start-dependencies" or "--ignore-dependent-warning" or "--dry-run" or "--history";
 
     private static Uri ReadUriValue(string name, string value)
     {

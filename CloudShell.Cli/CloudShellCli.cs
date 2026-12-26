@@ -52,6 +52,8 @@ internal static class CloudShellCli
 
         switch (command)
         {
+            case IdentityCommand identity:
+                return await identity.ExecuteAsync(console, cancellationToken);
             case ContextCommand context:
                 return await context.ExecuteAsync(console, cancellationToken);
             case LifecycleCommand lifecycle:

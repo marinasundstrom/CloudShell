@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace CloudShell.Cli;
 
-internal sealed record SavedContext(string Name, CloudShellContext Context, string? Profile);
+internal sealed record SavedContext(string Name, CloudShellContext Context, string? Profile, Guid? LoginId = null);
 internal sealed record ContextState(string? Active, IReadOnlyList<SavedContext> Entries)
 {
     internal SavedContext Find(string name) =>
@@ -46,7 +46,7 @@ internal sealed class ContextStore(string file)
         }
     }
 
-    internal void Update(ContextState previous, ContextState next)
+    internal void Update(ContextState previous, ContextState next, Action? beforeCommit = null)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         using var gate = new FileStream(file + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
@@ -59,6 +59,7 @@ internal sealed class ContextStore(string file)
             var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
             if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
             using (var stream = new FileStream(temp, options)) JsonSerializer.Serialize(stream, next);
+            beforeCommit?.Invoke();
             File.Move(temp, file, overwrite: true);
         }
         finally { File.Delete(temp); }

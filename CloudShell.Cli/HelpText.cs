@@ -6,6 +6,9 @@ internal static class HelpText
 CloudShell CLI
 
 Usage:
+  cloudshell login [installation-url] [--context <name>] [--environment <id>] [--no-browser]
+  cloudshell whoami [--context <name>]
+  cloudshell logout [--context <name>]
   cloudshell environment list [installation-url] [--profile <name>]
   cloudshell context add <name> <installation-url> --environment <id> [--profile <name>]
   cloudshell context list | show | clear
@@ -30,6 +33,9 @@ Usage:
   cloudshell host names remove <host-name> [--hosts-file <path>] [--dry-run]
 
 Commands:
+  login                  Approve in a browser and save a verified context in the OS credential store.
+  whoami                 Check the signed-in account at the selected environment.
+  logout                 Delete the local interactive credential and context.
   context                Save and select verified destinations. Clear to return to local daemon discovery.
   environment            List admitted environments or switch the active context to another environment.
   lifecycle              Review creation events or retry one incomplete preparation as a Control Plane administrator.
