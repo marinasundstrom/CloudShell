@@ -1,0 +1,10 @@
+@page "/tenant"
+@page "/tenant/{Section}"
+@layout AdministrationLayout
+@rendermode InteractiveServer
+
+<AdministrationConsole Tenant="true" Section="@Section" />
+
+@code {
+    [Parameter] public string? Section { get; set; }
+}

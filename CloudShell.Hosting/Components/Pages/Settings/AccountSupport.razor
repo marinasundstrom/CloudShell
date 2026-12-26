@@ -1,0 +1,61 @@
+@inject IAccountService Accounts
+@inject IStringLocalizer<SharedResource> L
+@implements IDisposable
+
+<FluentStack Orientation="Orientation.Vertical" VerticalGap="16">
+    <p>@L["Enter the exact email for a local account. This lookup is recorded in the access audit."]</p>
+    <form @onsubmit="InspectAsync" @onsubmit:preventDefault>
+        <FluentStack Wrap="true" Style="align-items:flex-end">
+            <FluentTextField Label="@L["Account email"].Value" Id="support-email" Immediate="true"
+                             @bind-Value="email" @bind-Value:after="Clear" Disabled="@busy" AutoComplete="off" />
+            <FluentButton Type="ButtonType.Submit" Appearance="Appearance.Accent" Disabled="@(busy || string.IsNullOrWhiteSpace(email))"
+                          IconStart="@(new Icons.Regular.Size20.Search())">@L["Look up account"]</FluentButton>
+        </FluentStack>
+    </form>
+    <div role="status">@L[message]</div>
+    @if (summary is { } account)
+    {
+        <dl class="detail-list">
+            <dt>@L["Email"]</dt><dd>@account.Email</dd>
+            <dt>@L["Email confirmed"]</dt><dd>@L[account.EmailConfirmed ? "Yes" : "No"]</dd>
+            <dt>@L["Account lockout"]</dt><dd>@L[account.LockedOut switch { true => "Locked", false => "Not locked", _ => "Unavailable" }]</dd>
+            <dt>@L["Environment membership"]</dt><dd>@L[account.EnvironmentMember switch { true => "Member", false => "Not a member", _ => "Not required" }]</dd>
+            <dt>@L["Assigned roles"]</dt><dd>@(account.Roles.Count > 0 ? string.Join(", ", account.Roles) : L["None"].Value)</dd>
+        </dl>
+        <p>@L["Roles alone do not show effective access to a resource. Check the resource’s access view for scoped grants."]</p>
+        <FluentButton OnClick="Reset">@L["Clear lookup"]</FluentButton>
+    }
+</FluentStack>
+
+@code {
+    private readonly CancellationTokenSource lifetime = new();
+    private string? email;
+    private string message = "";
+    private AccountSupportSummary? summary;
+    private bool busy;
+
+    private void Clear() { summary = null; message = ""; }
+    private void Reset() { email = ""; Clear(); }
+
+    private async Task InspectAsync()
+    {
+        if (busy || string.IsNullOrWhiteSpace(email)) return;
+        busy = true;
+        summary = null;
+        message = "Checking account…";
+        try
+        {
+            summary = await Accounts.InspectUserAsync(email, lifetime.Token);
+            message = summary is null ? "No matching account is available in your scope." : "Account found";
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+        catch (Exception) { message = "Account lookup is unavailable. Try again."; }
+        finally { busy = false; }
+    }
+
+    public void Dispose()
+    {
+        lifetime.Cancel();
+        lifetime.Dispose();
+    }
+}

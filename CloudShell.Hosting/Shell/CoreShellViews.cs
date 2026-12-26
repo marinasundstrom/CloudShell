@@ -8,5 +8,9 @@ public static class CoreShellViews
 
     public const string Users = "cloudshell.core.users";
 
+    public const string Tenant = "cloudshell.core.tenant";
+
+    public const string Administration = "cloudshell.core.administration";
+
     public const string Settings = "cloudshell.core.settings";
 }

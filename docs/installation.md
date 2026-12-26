@@ -47,6 +47,12 @@ After installation, run `dotnet CloudShell.Host.dll` from the same directory
 on every start. This also works if you closed the wizard on the completion
 screen. The host refuses another installation over the saved assignment.
 
+## After sign-in
+
+Open [Service administration or Tenant console](administration.md) in the
+workspace. The first administrator can use both in a tenant installation.
+Choose a narrower role for ongoing operations.
+
 ## Installation ownership
 
 The combined host supports a new single-environment installation with

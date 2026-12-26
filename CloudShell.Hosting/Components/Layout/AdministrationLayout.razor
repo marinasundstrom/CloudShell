@@ -1,0 +1,28 @@
+@inherits LayoutComponentBase
+@using CoreShell.Blazor
+@inject IStringLocalizer<SharedResource> L
+
+<div class="administration">
+    <div class="admin-bar">
+        <CloudShellCoreShellAnchor Page="@ShellIds.OverviewPage" Appearance="Appearance.Stealth"
+                                   IconStart="@(new Icons.Regular.Size20.ArrowLeft())">
+            @L["Workspace"]
+        </CloudShellCoreShellAnchor>
+        <AuthorizeView>
+            <Authorized>
+                <span class="actor">@context.User.Identity?.Name</span>
+                <FluentAnchor Appearance="Appearance.Stealth" Href="/account/logout" data-enhance-nav="false">@L["Sign out"]</FluentAnchor>
+            </Authorized>
+        </AuthorizeView>
+    </div>
+    <main id="main-content" class="shell-content">
+        <CoreShellBlazorHost RequireRegisteredPage="false">@Body</CoreShellBlazorHost>
+    </main>
+</div>
+
+<FluentToastProvider />
+<FluentDialogProvider />
+<UnsavedNavigationGuard />
+<FluentTooltipProvider />
+<FluentMessageBarProvider />
+<FluentMenuProvider />

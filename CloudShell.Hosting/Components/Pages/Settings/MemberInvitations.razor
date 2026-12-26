@@ -1,0 +1,88 @@
+@inject ITenantInvitations Invitations
+@inject IStringLocalizer<SharedResource> L
+@implements IDisposable
+
+<FluentStack Orientation="Orientation.Vertical" VerticalGap="14">
+    <p>@L["Invite a new local user. Access applies to all resource groups in this environment."]</p>
+    <FluentStack Wrap="true" Style="align-items:flex-end">
+        <FluentTextField Id="invite-email" Label="@L["Email"].Value" Immediate="true" @bind-Value="email"
+                         AutoComplete="off" Disabled="@busy" />
+        <FluentSelect TOption="string" Id="invite-level" Label="@L["Access level"].Value" @bind-Value="level" Disabled="@busy">
+            <FluentOption TOption="string" Value="Reader">@L["Reader"]</FluentOption>
+            <FluentOption TOption="string" Value="Contributor">@L["Contributor"]</FluentOption>
+        </FluentSelect>
+        <FluentButton Appearance="Appearance.Accent" OnClick="InviteAsync" IconStart="@(new Icons.Regular.Size20.PersonAdd())"
+                      Disabled="@(busy || string.IsNullOrWhiteSpace(email))">@L["Create invitation"]</FluentButton>
+    </FluentStack>
+    <p>@L[level == "Contributor" ? "Contributors can create and manage resources and groups." : "Readers can inspect resources and groups."]</p>
+    @if (message is not null)
+    {
+        <p role="status">@L[message]</p>
+    }
+    @if (code is not null)
+    {
+        <section class="panel" style="overflow-wrap:anywhere;max-width:100%;box-sizing:border-box">
+            <h3>@L["Invitation for {0}", recipient!]</h3>
+            <p>@L["Send this code privately to the invited address. The recipient enters it at /account/invitation on this server. It expires in 48 hours and cannot be displayed again."]</p>
+            <code id="invitation-code">@(code)</code>
+            <FluentButton OnClick="@(() => code = null)">@L["Hide code"]</FluentButton>
+        </section>
+    }
+    <ShellPanelHeader Title="@L["Pending invitations"].Value" />
+    @foreach (var entry in pending)
+    {
+        <FluentStack Wrap="true" @key="entry.Email">
+            <strong style="overflow-wrap:anywhere">@entry.Email</strong>
+            <span>@entry.Level</span>
+            <span>@L[entry.Expires <= DateTimeOffset.UtcNow ? "Expired" : "Expires {0:u}", entry.Expires]</span>
+            <FluentButton Disabled="@busy" OnClick="@(() => CancelAsync(entry.Email))">@L["Cancel invitation"]</FluentButton>
+        </FluentStack>
+    }
+    @if (!busy && pending.Count == 0 && message is null)
+    {
+        <span>@L["No pending invitations."]</span>
+    }
+</FluentStack>
+
+@code {
+    private readonly CancellationTokenSource lifetime = new();
+    private IReadOnlyList<PendingInvitation> pending = [];
+    private bool busy;
+    private string? email, recipient, code, message;
+    private string? level = "Reader";
+    protected override Task OnInitializedAsync() => RunAsync(null, false);
+    private Task InviteAsync() => RunAsync(email?.Trim(), false);
+    private Task CancelAsync(string address) => RunAsync(address, true);
+
+    private async Task RunAsync(string? address, bool cancel)
+    {
+        if (busy) return;
+        busy = true;
+        message = code = null;
+        var token = lifetime.Token;
+        try
+        {
+            if (address is not null)
+            {
+                if (cancel)
+                    message = await Invitations.CancelAsync(address, token) ? "Invitation cancelled." : "Invitation unavailable.";
+                else if (Enum.TryParse<TenantAccessLevel>(level, out var access))
+                {
+                    code = await Invitations.InviteAsync(address, access, token);
+                    if (code is null) message = "Could not invite this address. Check the email, role and existing accounts.";
+                    else { recipient = address; email = ""; }
+                }
+            }
+            pending = await Invitations.ListAsync(token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception) { pending = []; message = "Invitation service unavailable. Refresh before retrying."; }
+        finally { busy = false; }
+    }
+
+    public void Dispose()
+    {
+        lifetime.Cancel();
+        lifetime.Dispose();
+    }
+}

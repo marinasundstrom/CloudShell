@@ -1,3 +1,5 @@
+@inject IServiceProvider Services
+@implements IDisposable
 @inject ICoreShellNavigationService Navigation
 @inject ICoreShellRouteService Routes
 @inject ICloudShellAuthorizationService Authorization
@@ -82,12 +84,23 @@
 
     private CoreShellMenuContribution? Menu { get; set; }
 
+    private readonly CancellationTokenSource lifetime = new();
+    private AdministrationWorkspace? administration;
+
+    public void Dispose()
+    {
+        lifetime.Cancel();
+        lifetime.Dispose();
+    }
+
     protected override async Task OnInitializedAsync()
     {
         Menu = await Navigation.GetMenuAsync(Id);
         if (Menu is not null)
         {
             await ResolveHrefsAsync(Menu);
+            if (Menu.Groups.Any(group => group.Items.Any(item => item.Id == ShellIds.AdministrationMenuItem)))
+                administration = await AdministrationWorkspace.LoadAsync(Services, lifetime.Token);
         }
 
         var setting = await Settings.GetSettingAsync(CloudShellUserSettingKeys.NavigationCollapsedGroups);
@@ -203,6 +216,8 @@
         href == "/" ? NavLinkMatch.All : NavLinkMatch.Prefix;
 
     private bool CanShowNavigationItem(CoreShellMenuItemContext context) =>
+        (context.Item.Id != ShellIds.AdministrationMenuItem || administration?.Service == true) &&
+        (context.Item.Id != ShellIds.TenantMenuItem || administration?.Tenant == true) &&
         CanShowAuthorization(context.Menu.Authorization) &&
         (context.Group is null || CanShowAuthorization(context.Group.Authorization)) &&
         CanShowAuthorization(context.Item.Authorization);

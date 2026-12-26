@@ -1,0 +1,13 @@
+.scope { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 12rem),1fr)); gap:1rem; }
+.scope div { display:grid; gap:.3rem; padding:1rem 1.25rem; border-inline-start:3px solid var(--cloudshell-accent); background:var(--cloudshell-surface); border-radius:4px; box-shadow:0 1px 5px #0001; }
+.scope strong { font-size:1.15rem; overflow-wrap:anywhere; }
+.scope span, .member small { color:var(--cloudshell-text-muted); }
+.directory { margin-top:1rem; }
+.member { display:grid; grid-template-columns:auto minmax(0,1fr) minmax(0,1fr); align-items:center; gap:1rem; padding:1rem .25rem; border-top:1px solid var(--cloudshell-stroke); overflow-wrap:anywhere; }
+.member small { display:block; margin-top:.3rem; }
+@media (max-width:38rem) {
+    .scope { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.6rem; }
+    .scope div { padding:.65rem; }
+    .member { grid-template-columns:auto minmax(0,1fr); gap:.5rem; }
+    .member ::deep > :last-child { grid-column:2; }
+}

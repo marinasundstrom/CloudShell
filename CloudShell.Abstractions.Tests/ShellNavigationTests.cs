@@ -15,6 +15,20 @@ namespace CloudShell.Abstractions.Tests;
 public sealed class ShellNavigationTests
 {
     [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void AdministrationWorkspaceSeparatesDirectoryAndTenantTools(bool service, bool tenant)
+    {
+        var access = new CloudShell.Abstractions.ControlPlane.ControlPlaneAdministration(
+            "team", "alpha", "test", true, true, true, true, service, tenant, tenant);
+        var console = new AdministrationWorkspace(access, false, tenant, false);
+        Assert.Equal(service, console.Service);
+        Assert.Equal(tenant, console.Tenant);
+        Assert.False((console with { Destination = access with { TenantId = null } }).Tenant);
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void CompactSectionSwitchKeepsCurrentEditorUntilNavigationCompletes(bool settings)
@@ -135,7 +149,9 @@ public sealed class ShellNavigationTests
             workspace =>
             {
                 Assert.Equal(ShellIds.WorkspaceMenuGroup, workspace.Id);
-                var overview = Assert.Single(workspace.Items);
+                var overview = Assert.Single(workspace.Items, item => item.Id == ShellIds.OverviewMenuItem);
+                var administration = Assert.Single(workspace.Items, item => item.Id == ShellIds.AdministrationMenuItem);
+                Assert.Equal(ShellIds.AdministrationPage.Value, administration.Target.Value);
                 Assert.Equal(ShellIds.OverviewMenuItem, overview.Id);
                 Assert.Equal(ShellIds.OverviewPage.Value, overview.Target.Value);
             });
@@ -150,6 +166,8 @@ public sealed class ShellNavigationTests
         ICoreShellRouteService routes = catalog;
         ICoreShellSectionService sections = catalog;
 
+        Assert.Equal("/tenant", (await routes.ResolveTargetAsync(CoreShellTarget.ForPage(ShellIds.TenantPage))).Href);
+        Assert.Equal("/administration", (await routes.ResolveTargetAsync(CoreShellTarget.ForPage(ShellIds.AdministrationPage))).Href);
         var settings = await routes.ResolveTargetAsync(CoreShellTarget.ForPage(ShellIds.SettingsPage));
         var users = await routes.ResolveTargetAsync(CoreShellTarget.ForSection(ShellIds.SettingsUsersSection));
         var resourceManager = await routes.ResolveTargetAsync(
@@ -196,7 +214,7 @@ public sealed class ShellNavigationTests
 
         Assert.NotNull(menu);
         var workspaceGroup = Assert.Single(menu.Groups, group => group.Id == ShellIds.WorkspaceMenuGroup);
-        Assert.Equal(4, workspaceGroup.Items.Count);
+        Assert.Equal(6, workspaceGroup.Items.Count);
         Assert.Contains(workspaceGroup.Items, item => item.Target.Value == ShellIds.OverviewPage.Value);
         Assert.Contains(workspaceGroup.Items, item => item.Target.Value == ResourceManagerShellIds.ResourcesPage.Value);
         Assert.Contains(workspaceGroup.Items, item => item.Target.Value == ResourceManagerShellIds.EnvironmentPage.Value);

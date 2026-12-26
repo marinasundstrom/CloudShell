@@ -3,7 +3,8 @@
 <Router AppAssembly="typeof(Routes).Assembly" AdditionalAssemblies="ShellCatalog.ViewAssemblies" NotFoundPage="typeof(Pages.NotFound)">
     <Found Context="routeData">
         @if (routeData.PageType == typeof(Pages.Account.Login) || routeData.PageType == typeof(Pages.Account.Logout) ||
-             routeData.PageType == typeof(Pages.Account.AccessDenied) || routeData.PageType == typeof(Pages.Account.Setup))
+             routeData.PageType == typeof(Pages.Account.AccessDenied) || routeData.PageType == typeof(Pages.Account.Setup) ||
+             routeData.PageType == typeof(Pages.Account.Invitation))
         {
             <RouteView RouteData="routeData" />
         }

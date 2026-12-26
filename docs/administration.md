@@ -16,6 +16,26 @@ roles through Identity or trusted role mappings. Configure environment admission
 separately. Use different accounts when operators must be isolated from
 tenant administration. There is no billing or suspension switch.
 
+## Open a console
+
+- **Service administration** at `/administration` shows installation, tenant,
+  environment and users. Search by email, identifier or role. **Account lookup**
+  at `/administration/support` is available on local Identity hosts to support
+  staff with inspection access. Service administration has no resource controls.
+- **Tenant console** at `/tenant` lists the current environment’s members.
+  On a combined persistent Identity host open **Invitations** at
+  `/tenant/invitations`. Choose an email and level. Give the recipient
+  the server address and code privately. They can select **Accept invitation**
+  from the sign-in page or open `/account/invitation`.
+- **Workspace** returns to the portal. Existing host and Control Plane tools
+  remain in Settings under their own permissions. Only a privileged Identity
+  administrator can assign the new administrative roles in Users.
+
+Navigation hides unavailable consoles. Direct links repeat permission checks.
+The two consoles share a layout and have independent routes and tools.
+Launchers keep their existing local workspace. They do not gain any access
+or a requirement to provision a tenant.
+
 ## Directory boundary
 
 [Directory discovery](control-plane-api.md#service-directory-and-tenant-membership)

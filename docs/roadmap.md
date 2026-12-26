@@ -20,7 +20,9 @@ now support [browser-approved sign-in](cli.md#interactive-sign-in),
 identity inspection, OS credential storage and local logout alongside
 unattended credentials. [Guided installation](installation.md) creates the
 first environment and administrator while preserving local launcher workflows.
-Next, bring ongoing server management into a dedicated Administration area.
+[Service administration and the tenant console](administration.md) separate
+support from member onboarding. Keep cross-tenant reporting and any future
+service suspension controls separate from resource management.
 
 Use this queue for new feature work. The
 [team environments proposal](proposals/core/team-environments.md) tracks

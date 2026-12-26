@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Add separate [service and tenant consoles](docs/administration.md#open-a-console)
+  with scoped directory search, account support and local invitation acceptance.
+
 - Separate service directory and tenant permissions. Add membership discovery,
   audited local invitations and durable environment admission
   ([ADR-20261226-033](ADR.md#adr-20261226-033-separate-service-inspection-and-tenant-membership-administration)).

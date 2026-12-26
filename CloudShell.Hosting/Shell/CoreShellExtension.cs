@@ -29,6 +29,8 @@ public sealed class CoreShellExtension : ICloudShellExtension
             module =>
             {
                 module.AddPage(ShellIds.OverviewPage, "Overview", "/");
+                module.AddPage(ShellIds.TenantPage, "Tenant console", "/tenant/{section?}");
+                module.AddPage(ShellIds.AdministrationPage, "Service administration", "/administration/{section?}");
 
                 module
                     .AddPage(ShellIds.SettingsPage, "Settings", "/settings/{section?}", isExtendable: true)
@@ -54,15 +56,22 @@ public sealed class CoreShellExtension : ICloudShellExtension
 
                 var mainMenu = module.AddMenu(ShellIds.MainMenu, "Main");
 
-                mainMenu
-                    .AddGroup(ShellIds.WorkspaceMenuGroup, "Workspace", 10)
-                    .AddItem(ShellIds.OverviewMenuItem, "Overview", 0)
+                var workspace = mainMenu.AddGroup(ShellIds.WorkspaceMenuGroup, "Workspace", 10);
+                workspace.AddItem(ShellIds.OverviewMenuItem, "Overview", 0)
                     .WithAttribute(CoreShellAttributeNames.Icon, "grid")
                     .Target(ShellIds.OverviewPage);
+                workspace.AddItem(ShellIds.TenantMenuItem, "Tenant console", 90)
+                    .WithAttribute(CoreShellAttributeNames.Icon, "users")
+                    .Target(ShellIds.TenantPage);
+                workspace.AddItem(ShellIds.AdministrationMenuItem, "Service administration", 100)
+                    .WithAttribute(CoreShellAttributeNames.Icon, "settings")
+                    .Target(ShellIds.AdministrationPage);
             });
 
         builder
             .RegisterView<Home>(CoreShellViews.Overview)
+            .RegisterView<TenantConsole>(CoreShellViews.Tenant)
+            .RegisterView<Administration>(CoreShellViews.Administration)
             .RegisterView<ShellSettings>(CoreShellViews.Settings)
             .RegisterView<Components.Pages.Account.Users>(CoreShellViews.Users)
             .RegisterView<Components.Pages.Extensions.Extensions>(CoreShellViews.Extensions);

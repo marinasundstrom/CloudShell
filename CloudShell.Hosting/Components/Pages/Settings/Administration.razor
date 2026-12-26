@@ -1,0 +1,10 @@
+@page "/administration"
+@page "/administration/{Section}"
+@layout AdministrationLayout
+@rendermode InteractiveServer
+
+<AdministrationConsole Section="@Section" />
+
+@code {
+    [Parameter] public string? Section { get; set; }
+}

@@ -72,6 +72,10 @@ else
             @L["Sign in"]
         </FluentButton>
     </EditForm>
+    @if (Accounts.SupportsLocalUserAdministration)
+    {
+        <FluentAnchor Href="/account/invitation">@L["Accept invitation"]</FluentAnchor>
+    }
 }
 
 @code {

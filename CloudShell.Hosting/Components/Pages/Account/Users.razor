@@ -22,7 +22,7 @@ else
 {
     <PageHeading Eyebrow="@L["Identity"].Value"
                  Title="@L["Users"].Value"
-                 Description="@L["Create local test users for exercising CloudShell UI permissions with the built-in identity provider."].Value">
+                 Description="@L["Create local accounts and assign roles. Tenant membership is managed separately."].Value">
         <Actions>
             <FluentButton Appearance="Appearance.Neutral"
                           IconStart="@(new Icons.Regular.Size20.ArrowSyncCircle())"
@@ -77,6 +77,9 @@ else
                 <label for="user-role">@L["Role"]</label>
                 <FluentSelect TOption="string" Id="user-role" Disabled="@IsCreating" @bind-Value:after="TrackChanges" @bind-Value="Input.Role">
                     <FluentOption TOption="string" Value="">No role</FluentOption>
+                    <FluentOption TOption="string" Value="CloudShell.ServiceAdministrator">CloudShell.ServiceAdministrator</FluentOption>
+                    <FluentOption TOption="string" Value="CloudShell.TenantAdministrator">CloudShell.TenantAdministrator</FluentOption>
+                    <FluentOption TOption="string" Value="CloudShell.HelpDesk">CloudShell.HelpDesk</FluentOption>
                     <FluentOption TOption="string" Value="CloudShell.Reader">CloudShell.Reader</FluentOption>
                     <FluentOption TOption="string" Value="CloudShell.Contributor">CloudShell.Contributor</FluentOption>
                     <FluentOption TOption="string" Value="CloudShell.ShellAdministrator">CloudShell.ShellAdministrator</FluentOption>

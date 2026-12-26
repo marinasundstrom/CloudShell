@@ -1,0 +1,145 @@
+@using Microsoft.Extensions.DependencyInjection
+@inject IServiceProvider Services
+@inject NavigationManager Navigation
+@inject IStringLocalizer<SharedResource> L
+@implements IDisposable
+
+<PageTitle>@Title · CloudShell</PageTitle>
+<PageHeading Eyebrow="@L["CloudShell"].Value" Title="@Title"
+             Description="@L[Tenant ? "Manage membership and invitations for this environment." : "Review the service directory and help users with sign-in."].Value" />
+
+@if (workspace is null)
+{
+    <p role="status">@L["Checking access…"]</p>
+}
+else if (items.Count == 0)
+{
+    <EmptyState Title="@L["Console unavailable"].Value"
+                Message="@L[workspace.Unavailable ? "Cannot reach the current directory." : "Your account has no access to this console."].Value" />
+}
+else
+{
+    @if (workspace.Destination is { } destination)
+    {
+        <div class="scope">
+            @if (destination.InstallationId is not null)
+            {
+                <div><span>@L["Installation"]</span><strong>@destination.InstallationId</strong></div>
+            }
+            <div><span>@L["Tenant"]</span><strong>@(destination.TenantId ?? L["Standalone"].Value)</strong></div>
+            <div><span>@L["Environment"]</span><strong>@(destination.EnvironmentId ?? BoundEnvironment ?? L["Current host"].Value)</strong></div>
+            @if (directory is not null)
+            {
+                <div><span>@L["Members"]</span><strong>@directory.Members.Count</strong></div>
+            }
+        </div>
+    }
+    <CloudShellTabbedLayout Items="@items" SelectedItemId="@(Section ?? items[0].Id)" SelectedItemChanged="Open"
+                            FullWidth="true" SelectFirstItemWhenSelectedMissing="false" AriaLabel="@Title">
+        <EmptyContent>
+            <EmptyState Title="@L["Tool unavailable"].Value" Message="@L["Choose an available tool."].Value" />
+        </EmptyContent>
+        <ChildContent Context="item">
+            @if (item.Id == "members")
+            {
+                @if (directory is null)
+                {
+                    <p role="alert">@L["The directory is unavailable. Check your access and try again."]</p>
+                }
+                else
+                {
+                    <FluentStack Wrap="true">
+                        <FluentTextField Id="directory-search" Immediate="true" @bind-Value="search"
+                                         Placeholder="@L["Search by user or role"].Value" aria-label="@L["Search by user or role"]" />
+                        <FluentButton IconStart="@(new Icons.Regular.Size20.ArrowSync())" OnClick="LoadAsync">@L["Refresh"]</FluentButton>
+                    </FluentStack>
+                    <div class="directory">
+                        @foreach (var user in Filtered)
+                        {
+                            <div class="member">
+                                <FluentIcon Value="@(new Icons.Regular.Size20.Person())" />
+                                <div><strong>@user.Identifier</strong><small>@user.Source</small></div>
+                                <ShellTagList>
+                                    @foreach (var role in user.Roles) { <span>@role</span> }
+                                </ShellTagList>
+                            </div>
+                        }
+                        @if (!Filtered.Any())
+                        {
+                            <p role="status">@L["No matching members."]</p>
+                        }
+                    </div>
+                }
+            }
+            else if (item.Id == "support")
+            {
+                <AccountSupport />
+            }
+            else if (item.Id == "invitations")
+            {
+                <MemberInvitations />
+            }
+        </ChildContent>
+    </CloudShellTabbedLayout>
+}
+
+@code {
+    [Parameter] public bool Tenant { get; set; }
+    [Parameter] public string? Section { get; set; }
+    [CascadingParameter(Name = "BoundEnvironment")] public string? BoundEnvironment { get; set; }
+    private string Title => L[Tenant ? "Tenant console" : "Service administration"].Value;
+    private AdministrationWorkspace? workspace;
+    private MembershipDirectory? directory;
+    private string? search;
+    private readonly List<CloudShellTabbedLayoutItem> items = [];
+    private CancellationTokenSource? loading;
+    private IEnumerable<DirectoryMember> Filtered => directory!.Members.Where(user =>
+        string.IsNullOrWhiteSpace(search) || user.Identifier.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) ||
+        user.Roles.Any(role => role.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase)));
+
+    private void Open(CloudShellTabbedLayoutItem item) => Navigation.NavigateTo(item.Href!);
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        Dispose();
+        loading = new();
+        var token = loading.Token;
+        workspace = null;
+        directory = null;
+        items.Clear();
+        var root = Tenant ? "/tenant" : "/administration";
+        void Add(string id, string label, string icon) =>
+            items.Add(new(id, L[label].Value, items.Count, Title, Icon: icon, Href: $"{root}/{id}"));
+        try
+        {
+            var current = await AdministrationWorkspace.LoadAsync(Services, token);
+            if (token.IsCancellationRequested) return;
+            if (Tenant ? current.Tenant : current.Destination?.CanReadServiceDirectory == true)
+                Add("members", Tenant ? "Members" : "User directory", "users");
+            if (!Tenant && current.Support) Add("support", "Account lookup", "users");
+            if (Tenant && current.Tenant && current.Invitations) Add("invitations", "Invitations", "identity");
+            if (items.FirstOrDefault()?.Id == "members" &&
+                (Section is null || string.Equals(Section, "members", StringComparison.OrdinalIgnoreCase)))
+            {
+                try
+                {
+                    var result = await Services.GetRequiredService<IAdministrationManager>().GetMembershipDirectoryAsync(token);
+                    if (token.IsCancellationRequested) return;
+                    if (result?.TenantId == current.Destination?.TenantId && result?.EnvironmentId == current.Destination?.EnvironmentId)
+                        directory = result;
+                }
+                catch (Exception) when (!token.IsCancellationRequested) { directory = null; }
+            }
+            if (!token.IsCancellationRequested) workspace = current;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+    }
+
+    public void Dispose()
+    {
+        loading?.Cancel();
+        loading?.Dispose();
+        loading = null;
+    }
+}
