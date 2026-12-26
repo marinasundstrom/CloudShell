@@ -40,6 +40,43 @@ public sealed class ResourceStorageTests : IDisposable
         return builder;
     }
 
+    [Fact, Trait("Category", "Integration")]
+    public async Task AdministratorCanCreateTenantBeforeAssigningAnyEnvironment()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var admin = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            ContentRootPath = root.FullName,
+            Args = ["--hostBuilder:reloadConfigOnChange=false"]
+        });
+        var config = admin.Configuration;
+        config["CloudShell:ResourceStorage:Root"] = "local";
+        config["CloudShell:ResourceStorage:FilesRoot"] = "mounted";
+        config["CloudShell:ResourceStorage:FilesRootId"] = "pending";
+        config["CloudShell:ResourceStorage:Preparation:EnvironmentScript"] = Script("startup", "exit 1");
+        config["CloudShell:EnvironmentAccess:TenantId"] = "team";
+        var script = Script("creation", "echo $CLOUDSHELL_EVENT >> events");
+        config["CloudShell:Lifecycle:TenantCreatedScript"] = script;
+        config["CloudShell:Lifecycle:EnvironmentCreatedScript"] = script;
+
+        CloudShellLifecycle.CreateTenant(admin);
+        CloudShellLifecycle.CreateTenant(admin);
+        Assert.Throws<ArgumentException>(() => CloudShellLifecycle.CreateEnvironment(admin));
+        var events = Path.Combine(root.FullName, "events");
+        Assert.Equal(["TenantCreated"], File.ReadAllLines(events));
+
+        config["CloudShell:EnvironmentAccess:EnvironmentId"] = "test";
+        CloudShellLifecycle.CreateEnvironment(admin);
+        CloudShellLifecycle.CreateEnvironment(admin);
+        Assert.False(Directory.Exists(Path.Combine(root.FullName, "mounted")));
+        await using var app = Create("team", "test", c =>
+        {
+            c["CloudShell:Lifecycle:TenantCreatedScript"] = script;
+            c["CloudShell:Lifecycle:EnvironmentCreatedScript"] = script;
+        }).Build();
+        Assert.Equal(["TenantCreated", "EnvironmentCreated"], File.ReadAllLines(events));
+    }
+
     [Fact]
     public void InvalidCreationSettingsCannotRegisterAnAssignment()
     {

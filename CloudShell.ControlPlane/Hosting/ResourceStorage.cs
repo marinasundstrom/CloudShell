@@ -20,17 +20,32 @@ internal sealed class ResourceStorage : IResourceStorage
 
     internal ResourceStorage(IConfiguration config, IHostEnvironment host)
     {
+        (state, files, filesRootId, partition) = Prepare(config, host, AssignmentOperation.Startup);
+        VerifyFilesRoot();
+    }
+
+    internal static (string State, string Files, string? FilesRootId, string Partition) Prepare(
+        IConfiguration config, IHostEnvironment host, AssignmentOperation operation)
+    {
         var access = config.GetSection("CloudShell:EnvironmentAccess");
-        var environment = access.Exists() ? TenantMembership.RequireId(access["EnvironmentId"] ?? "")
-            : config["CloudShell:EnvironmentId"] ?? host.EnvironmentName;
-        ArgumentException.ThrowIfNullOrWhiteSpace(environment);
         var tenant = access.Exists() ? TenantMembership.RequireId(access["TenantId"] ?? "") : null;
-        partition = (tenant is null ? "environments" : "tenant-" + Key(tenant)) +
-            "/env-" + Key(environment.ToUpperInvariant());
+        if (operation == AssignmentOperation.CreateTenant && tenant is null)
+            throw new InvalidOperationException("Tenant creation requires a configured tenant ID.");
+        var environment = operation == AssignmentOperation.CreateTenant ? null
+            : access.Exists() ? TenantMembership.RequireId(access["EnvironmentId"] ?? "")
+            : config["CloudShell:EnvironmentId"] ?? (operation == AssignmentOperation.Startup
+                ? host.EnvironmentName : throw new InvalidOperationException("Environment creation requires an explicit ID."));
+        var partition = tenant is null ? "environments" : "tenant-" + Key(tenant);
+        if (environment is not null)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(environment);
+            partition += "/env-" + Key(environment.ToUpperInvariant());
+        }
         var root = config["CloudShell:ResourceStorage:Root"] ?? config[CloudShellDataDirectory.ConfigurationKey]
             ?? host.ContentRootPath;
-        state = Resolve(root);
-        files = config["CloudShell:ResourceStorage:FilesRoot"] is { } mounted ? Resolve(mounted) : state;
+        string? filesRootId = null;
+        var state = Resolve(root);
+        var files = config["CloudShell:ResourceStorage:FilesRoot"] is { } mounted ? Resolve(mounted) : state;
         if (config["CloudShell:ResourceStorage:FilesRootId"] is { } id)
         {
             if (config["CloudShell:ResourceStorage:FilesRoot"] is null)
@@ -39,10 +54,11 @@ internal sealed class ResourceStorage : IResourceStorage
         }
         CheckRoot(state);
         CheckRoot(files);
-        ResourceStoragePreparation.Run(config, tenant, environment, state, files, partition, LifecycleDatabase);
+        ResourceStoragePreparation.Run(config, tenant, environment, state, files, partition, operation,
+            () => LifecycleDatabase(state, partition));
         CheckRoot(state);
         CheckRoot(files);
-        VerifyFilesRoot();
+        return (state, files, filesRootId, partition);
 
         string Resolve(string value)
         {
@@ -54,7 +70,7 @@ internal sealed class ResourceStorage : IResourceStorage
         }
     }
 
-    private string LifecycleDatabase()
+    private static string LifecycleDatabase(string state, string partition)
     {
         var owner = partition.StartsWith("tenant-", StringComparison.Ordinal) ? partition.Split('/')[0] : partition;
         var directory = ResolveUnder(state, owner + "/lifecycle", directory: true);

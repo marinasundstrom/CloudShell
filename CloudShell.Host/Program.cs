@@ -11,6 +11,30 @@ using CloudShell.ControlPlane.Providers;
 using CloudShell.ControlPlane.Providers.UI;
 using CloudShell.ControlPlane.ResourceModel;
 
+if (args.Any(arg => arg is "--create-tenant" or "--create-environment"))
+{
+    if (args.Length != 1)
+    {
+        Console.Error.WriteLine("Run one creation command at a time using host configuration.");
+        Environment.ExitCode = 2;
+        return;
+    }
+    try
+    {
+        var admin = WebApplication.CreateBuilder();
+        if (args[0] == "--create-tenant") CloudShellLifecycle.CreateTenant(admin);
+        else CloudShellLifecycle.CreateEnvironment(admin);
+        Console.WriteLine("Registration complete.");
+    }
+    catch (Exception)
+    {
+        // Configuration and external process exceptions can contain private paths.
+        Console.Error.WriteLine("Registration failed. Check host configuration, local state and provisioning logs.");
+        Environment.ExitCode = 1;
+    }
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 var configurationStoreServiceProjectPath = Path.GetFullPath(

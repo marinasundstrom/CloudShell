@@ -74,6 +74,10 @@ handles or protect cached paths between allocations.
 
 ## Creation events
 
+Use [local host commands](hosting-model.md#local-tenant-and-environment-creation)
+to register a tenant before its first environment or let host startup
+register the assignment automatically.
+
 A host administrator can opt in to durable registration with one or both
 scripts under `CloudShell:Lifecycle`. For example, use the following alongside
 the tenant's existing environment access and storage configuration.

@@ -9,24 +9,27 @@ namespace CloudShell.ControlPlane.Hosting;
 // can select a command, provide arguments or trigger another run.
 internal static class ResourceStoragePreparation
 {
-    internal static void Run(IConfiguration config, string? tenant, string environment, string state, string files, string partition,
-        Func<string> lifecycleDatabase)
+    internal static void Run(IConfiguration config, string? tenant, string? environment, string state, string files, string partition,
+        AssignmentOperation operation, Func<string> lifecycleDatabase)
     {
         var section = config.GetSection("CloudShell:ResourceStorage:Preparation");
         var lifecycle = config.GetSection("CloudShell:Lifecycle");
+        var startup = operation == AssignmentOperation.Startup;
+        if (!startup && !lifecycle.Exists())
+            throw new InvalidOperationException("Explicit creation requires CloudShell lifecycle configuration.");
         if (!section.Exists() && !lifecycle.Exists()) return;
         var onTenant = Script(lifecycle["TenantCreatedScript"]);
-        var onEnvironment = Script(lifecycle["EnvironmentCreatedScript"]);
+        var onEnvironment = environment is null ? null : Script(lifecycle["EnvironmentCreatedScript"]);
         if (lifecycle.Exists() && onTenant is null && onEnvironment is null)
             throw new InvalidOperationException("Lifecycle registration requires a creation script.");
-        var tenantScript = Script(section["TenantScript"]);
-        var environmentScript = Script(section["EnvironmentScript"]);
+        var tenantScript = startup ? Script(section["TenantScript"]) : null;
+        var environmentScript = startup ? Script(section["EnvironmentScript"]) : null;
         if ((tenantScript is not null || onTenant is not null) && tenant is null)
             throw new InvalidOperationException("Tenant preparation requires a tenant assignment.");
-        if (section.Exists() && tenantScript is null && environmentScript is null)
+        if (startup && section.Exists() && tenantScript is null && environmentScript is null)
             throw new InvalidOperationException("Storage preparation requires a script.");
-        TenantMembership.RequireId(environment);
-        var seconds = Timeout(section);
+        if (environment is not null) TenantMembership.RequireId(environment);
+        var seconds = startup ? Timeout(section) : 0;
         var creationSeconds = Timeout(lifecycle);
 
         static int Timeout(IConfigurationSection options) =>
@@ -35,7 +38,7 @@ internal static class ResourceStoragePreparation
 
         var tenantPartition = tenant is null ? null : partition.Split('/')[0];
         if (lifecycle.Exists())
-            AssignmentLifecycle.Register(lifecycleDatabase(), tenantPartition, partition, creationSeconds,
+            AssignmentLifecycle.Register(lifecycleDatabase(), tenantPartition, environment is null ? null : partition, creationSeconds,
                 onTenant is null ? null : e => Execute(onTenant, "tenant", e.Partition, e),
                 onEnvironment is null ? null : e => Execute(onEnvironment, "environment", e.Partition, e));
 

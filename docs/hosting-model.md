@@ -33,6 +33,38 @@ Review its migration guidance before enabling tenant or environment settings
 on an existing installation. The same host can provision [Blob Storage](resources/blob-storage.md#managed-provisioning)
 from resource declarations.
 
+## Local tenant and environment creation
+
+An administrator can deliver [creation events](resource-storage.md#creation-events)
+before the first Control Plane startup. Run the combined host from its deployment
+directory with the same trusted configuration, local state root and service
+identity as the server. Configure script paths in host settings. Each command
+accepts one flag and exits without opening a listener.
+
+```sh
+export CloudShell__EnvironmentAccess__TenantId=example
+dotnet CloudShell.Host.dll --create-tenant
+
+export CloudShell__EnvironmentAccess__EnvironmentId=test
+dotnet CloudShell.Host.dll --create-environment
+```
+
+Tenant creation needs only the configured tenant ID and tenant creation
+script. Environment creation requires an explicit environment ID and at
+least one applicable lifecycle script. It also registers the tenant if needed.
+For a tenantless assignment set `CloudShell__EnvironmentId` and omit the
+environment access section. Repeated commands share the startup registry.
+Exit code 0 means registration is complete, 1 signals failure and 2 signals
+extra arguments. No recurring preparation runs during these commands.
+Registration grants no access. Server startup still validates membership,
+authentication and the files mount.
+
+Custom Control Plane hosts can invoke `CloudShellLifecycle.CreateTenant(builder)`
+or `CloudShellLifecycle.CreateEnvironment(builder)` from
+`CloudShell.ControlPlane.Hosting` in a trusted administrative process.
+These methods use the supplied host builder configuration. Keep them out
+of request handlers and resource actions.
+
 ## Architectural Direction
 
 The current hosting shapes below describe implemented .NET composition and

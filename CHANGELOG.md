@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Support [local tenant and environment creation](docs/hosting-model.md#local-tenant-and-environment-creation)
+  from the combined host or a custom administrative host before server startup.
+
 - Add [tenant and environment creation scripts](docs/resource-storage.md#creation-events)
   with durable retries and separate every-start hooks
   ([ADR-20261226-023](ADR.md#adr-20261226-023-register-tenant-and-environment-creation-durably)).

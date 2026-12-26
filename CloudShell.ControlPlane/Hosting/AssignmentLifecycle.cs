@@ -10,7 +10,7 @@ internal sealed record AssignmentEvent(AssignmentEventKind Kind, string Id, stri
 // own journal, shared by its environments. No dependency on the files mount.
 internal static class AssignmentLifecycle
 {
-    internal static void Register(string database, string? tenantPartition, string partition, int timeout,
+    internal static void Register(string database, string? tenantPartition, string? partition, int timeout,
         Action<AssignmentEvent>? tenantCreated, Action<AssignmentEvent>? environmentCreated)
     {
         using var db = new SqliteConnection(new SqliteConnectionStringBuilder
@@ -31,7 +31,8 @@ internal static class AssignmentLifecycle
 
         if (tenantPartition is not null)
             Create(AssignmentEventKind.TenantCreated, tenantPartition, tenantCreated);
-        Create(AssignmentEventKind.EnvironmentCreated, partition, environmentCreated);
+        if (partition is not null)
+            Create(AssignmentEventKind.EnvironmentCreated, partition, environmentCreated);
 
         void Create(AssignmentEventKind kind, string scope, Action<AssignmentEvent>? deliver)
         {
