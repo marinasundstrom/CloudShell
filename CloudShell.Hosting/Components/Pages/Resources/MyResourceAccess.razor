@@ -59,12 +59,19 @@
                     <span>@L["Operators can read this resource and run supported lifecycle actions. Revoking this assignment leaves other grants in place."]</span>
                     @if (PendingGrant is { } grant)
                     {
-                        <strong>@L[grant ? "Grant operator access to {0} on {1}?" : "Revoke operator access for {0} on {1}?", Identifier!.Trim(), ResourceId]</strong>
+                        @if (TargetGroup is { } group)
+                        {
+                            <strong>@L[grant ? "Grant {0} operator access to all current and future members of resource group {1}?" : "Revoke the operator assignment for {0} across resource group {1}?", Identifier!.Trim(), group]</strong>
+                        }
+                        else
+                        {
+                            <strong>@L[grant ? "Grant operator access to {0} on {1}?" : "Revoke operator access for {0} on {1}?", Identifier!.Trim(), ResourceId]</strong>
+                        }
                         <div class="access-commands">
                             <FluentButton Appearance="Appearance.Accent" OnClick="ApplyAsync" Disabled="@Loading">
                                 @L[grant ? "Confirm grant" : "Confirm revocation"]
                             </FluentButton>
-                            <FluentButton OnClick="@(() => PendingGrant = null)" Disabled="@Loading">@L["Cancel"]</FluentButton>
+                            <FluentButton OnClick="ClearInspection" Disabled="@Loading">@L["Cancel"]</FluentButton>
                         </div>
                     }
                     else
@@ -73,6 +80,15 @@
                             <FluentButton OnClick="@(() => Prepare(true))" Disabled="@CannotChange">@L["Grant operator access"]</FluentButton>
                             <FluentButton OnClick="@(() => Prepare(false))" Disabled="@CannotChange">@L["Revoke operator access"]</FluentButton>
                         </div>
+                        @if (report.CanManageGroupOperators && report.ResourceGroupId is { } groupId)
+                        {
+                            <h4>@L["Resource group • {0}", groupId]</h4>
+                            <span>@L["Group access applies to all current and future registered members. Direct assignments remain independent."]</span>
+                            <div class="access-commands">
+                                <FluentButton OnClick="@(() => Prepare(true, groupId))" Disabled="@CannotChange">@L["Grant group operator access"]</FluentButton>
+                                <FluentButton OnClick="@(() => Prepare(false, groupId))" Disabled="@CannotChange">@L["Revoke group operator access"]</FluentButton>
+                            </div>
+                        }
                     }
                     @if (ChangeFailed)
                     {
@@ -80,6 +96,10 @@
                     }
                     else if (Change is { } result)
                     {
+                        @if (TargetGroup is { } changedGroup)
+                        {
+                            <strong>@L["Assignment scope • Resource group {0}", changedGroup]</strong>
+                        }
                         <span role="status">@L[(result.Granted, result.Changed) switch
                         {
                             (true, true) => "Operator access granted.",
@@ -106,16 +126,18 @@
     private ResourceEffectiveAccess? Inspection;
     private bool InspectionUnavailable;
     private bool? PendingGrant;
+    private string? TargetGroup;
     private OperatorAccessChange? Change;
     private bool ChangeFailed;
     private bool CannotChange => Loading || Report?.CanManageOperators != true ||
         string.IsNullOrWhiteSpace(Identifier) || Identifier.Length > 256;
 
-    private void Prepare(bool grant)
+    private void Prepare(bool grant, string? group = null)
     {
         if (CannotChange) return;
         ClearInspection();
         PendingGrant = grant;
+        TargetGroup = group;
     }
 
     private async Task ApplyAsync()
@@ -125,7 +147,9 @@
         Request = request;
         try
         {
-            var result = await Resources.SetOperatorAccessAsync(ResourceId, Identifier!.Trim(), grant, request.Token);
+            var result = TargetGroup is { } group
+                ? await Resources.SetGroupOperatorAccessAsync(group, Identifier!.Trim(), grant, request.Token)
+                : await Resources.SetOperatorAccessAsync(ResourceId, Identifier!.Trim(), grant, request.Token);
             if (request.IsCancellationRequested) return;
             Change = result;
             ChangeFailed = result is null;
@@ -188,6 +212,7 @@
         ResourceGrantSourceKind.ResourceGroupClaim => L[source.Wildcard ? "Claim covers all groups" : "Resource group claim"],
         ResourceGrantSourceKind.ResourceClaim => L[source.Wildcard ? "Claim covers all resources" : "Resource scope claim"],
         ResourceGrantSourceKind.ResourcePermissionClaim => L["Direct resource permission claim"],
+        ResourceGrantSourceKind.GroupOperatorAssignment => L["Resource group operator assignment"],
         ResourceGrantSourceKind.OperatorAssignment => L["Direct operator assignment"],
         ResourceGrantSourceKind.ManagePermission => L["Included in Manage resource"],
         ResourceGrantSourceKind.AuthorizationDisabled => L["Authorization disabled on this Control Plane"],
@@ -244,6 +269,7 @@
         InspectionUnavailable = false;
         PendingGrant = null;
         Change = null;
+        TargetGroup = null;
         ChangeFailed = false;
     }
 

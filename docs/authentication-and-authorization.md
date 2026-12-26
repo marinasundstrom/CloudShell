@@ -781,6 +781,14 @@ Each revocation removes only its own source. Membership changes apply on
 the next check. Moving a member through the resource manager closes guarded
 log sessions for affected group operators. Revoke before reusing a group ID.
 
+In **My access** on a registered member, check your access and enter an
+exact directory identifier. Eligible administrators see separate group
+commands labelled with the resource group ID. Review the group scope before
+confirming. Editing the identifier cancels the confirmation. Inspect again
+to verify the remaining sources. To administer a group with no visible
+members use the [group API or client](control-plane-api.md#change-operator-access).
+The group command targets the confirmed group even if a member later moves.
+
 Private audit operations `grant-group-operator` and `revoke-group-operator`
 use a group reference and omit the resource reference.
 

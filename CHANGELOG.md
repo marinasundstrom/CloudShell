@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Show [resource group operator controls](docs/authentication-and-authorization.md#group-operator-access)
+  and distinguish group and direct sources in My access.
+
 - Expose [group operator administration](docs/control-plane-api.md#change-operator-access)
   through the Control Plane API and remote client.
 
