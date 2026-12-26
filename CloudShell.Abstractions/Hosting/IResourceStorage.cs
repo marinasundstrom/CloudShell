@@ -6,6 +6,9 @@ public interface IResourceStorage
     /// <summary>Private local state for databases, credentials and runtime control files.</summary>
     string GetStateDirectory(string purpose, string? resourceId = null);
 
+    /// <summary>Observes an existing state allocation without materializing it.</summary>
+    string? FindStateDirectory(string purpose, string? resourceId = null);
+
     /// <summary>Persistent files, optionally on an administrator-mounted filesystem.</summary>
     string GetFileDirectory(string purpose, string? resourceId = null);
 

@@ -329,6 +329,11 @@ public sealed class ResourceStorageTests : IDisposable
         builder.Services.AddDirectoryLocalVolumeProvisioner(root.FullName);
         await using var app = builder.Build();
         var storage = app.Services.GetRequiredService<IResourceStorage>();
+        const string appId = "application.container-app:orders";
+        Assert.Null(storage.FindStateDirectory("ingress", appId));
+        var ingress = storage.GetStateDirectory("ingress", appId);
+        Assert.Equal(ingress, storage.FindStateDirectory("ingress", appId));
+        Assert.Null(storage.FindStateDirectory("ingress", "application.container-app:other"));
         Assert.Equal(storage.GetStateDirectory("configuration"),
             app.Services.GetRequiredService<ConfigurationStoreRuntimeOptions>().DefinitionsDirectory);
         Assert.Equal(storage.GetStateDirectory("vaults"),

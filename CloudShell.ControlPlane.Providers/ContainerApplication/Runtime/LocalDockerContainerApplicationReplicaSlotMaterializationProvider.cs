@@ -7,7 +7,8 @@ namespace CloudShell.ControlPlane.Providers;
 public sealed class LocalDockerContainerApplicationReplicaSlotMaterializationProvider(
     IContainerHostRuntime containerHostRuntime,
     IOptions<LocalDockerContainerApplicationRuntimeOptions> options,
-    Microsoft.Extensions.Hosting.IHostEnvironment? environment = null) : IResourceReplicaSlotMaterializationProvider
+    Microsoft.Extensions.Hosting.IHostEnvironment? environment = null,
+    CloudShell.Abstractions.Hosting.IResourceStorage? storage = null) : IResourceReplicaSlotMaterializationProvider
 {
     private readonly LocalDockerContainerApplicationRuntimeOptions options = options.Value;
 
@@ -30,7 +31,7 @@ public sealed class LocalDockerContainerApplicationReplicaSlotMaterializationPro
             return new HashSet<int>();
         }
 
-        definition = definition.ActiveSlots(environment).ForGroup(replicaGroup.Id);
+        definition = definition.ActiveSlots(environment, storage).ForGroup(replicaGroup.Id);
         var slots = new HashSet<int>();
         foreach (var slot in replicaGroup.Slots)
         {

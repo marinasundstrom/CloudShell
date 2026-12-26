@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Read staged Docker routes and replica slots from the same
+  [scoped state directory](docs/resource-storage.md) used for publication.
+
 - Preview scoped template deployments in Resource Manager and the CLI,
   with optional stale review detection on apply
   ([ADR-20261226-043](ADR.md#adr-20261226-043-preview-through-the-destination-graph-planner)).

@@ -385,7 +385,9 @@ Storage allocation itself gives no permission to operate on a resource.
 Apply resource and group authorization before reads and writes. Keep
 physical paths out of templates, launcher output, API payloads and diagnostics.
 
-Use `FindFileDirectory` for monitoring without creating storage. A missing
+Use `FindFileDirectory` and `FindStateDirectory` for monitoring without
+creating storage. Staged Docker ingress reads the active route from the
+same private state allocation that publishes it. A missing
 allocation returns null. Never install a fallback based on the working directory
 when the host has assigned storage.
 

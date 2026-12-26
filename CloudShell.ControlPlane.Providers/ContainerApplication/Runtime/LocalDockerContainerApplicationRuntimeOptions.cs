@@ -1,3 +1,4 @@
+using CloudShell.Abstractions.Hosting;
 using CloudShell.Abstractions.ResourceManager;
 using Microsoft.Extensions.Hosting;
 using System.Runtime.InteropServices;
@@ -112,10 +113,14 @@ public sealed class LocalDockerContainerApplicationRuntimeDefinition(
         string Toggle(string prefix) => IsAlternate ? prefix[..^4] : prefix + "alt-";
     }
 
-    internal LocalDockerContainerApplicationRuntimeDefinition ActiveSlots(IHostEnvironment? environment)
+    internal LocalDockerContainerApplicationRuntimeDefinition ActiveSlots(IHostEnvironment? environment, IResourceStorage? storage)
     {
         if (AlternateReplicaProbePortStart is null) return this;
-        var path = Path.Combine(ResolveIngressConfigurationDirectory(environment), "dynamic.yml");
+        var directory = storage is null
+            ? ResolveIngressConfigurationDirectory(environment)
+            : storage.FindStateDirectory("ingress", ResourceId);
+        if (directory is null) return this;
+        var path = Path.Combine(directory, "dynamic.yml");
         if (!File.Exists(path)) return this;
         using var reader = File.OpenText(path);
         if (reader.ReadLine() is not { } line || !line.StartsWith(RoutePrefix, StringComparison.Ordinal) ||

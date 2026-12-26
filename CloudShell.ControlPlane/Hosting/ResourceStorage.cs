@@ -122,6 +122,12 @@ internal sealed class ResourceStorage : IResourceStorage
     public string GetStateDirectory(string purpose, string? resourceId = null) =>
         Allocate(state, "state", purpose, resourceId);
 
+    public string? FindStateDirectory(string purpose, string? resourceId = null)
+    {
+        var path = Allocate(state, "state", purpose, resourceId, create: false);
+        return Directory.Exists(path) ? path : null;
+    }
+
     public string GetFileDirectory(string purpose, string? resourceId = null) =>
         Allocate(files, "files", purpose, resourceId);
 

@@ -65,7 +65,7 @@ public sealed partial class LocalDockerContainerApplicationRuntimeBridge(
     {
         if (options.TryGetApplication(resource.EffectiveResourceId, out definition!))
         {
-            definition = definition.ActiveSlots(hostEnvironment);
+            definition = definition.ActiveSlots(hostEnvironment, resourceStorage);
             return true;
         }
 
@@ -1464,7 +1464,7 @@ public sealed partial class LocalDockerContainerApplicationRuntimeBridge(
     private async Task<LocalDockerContainerApplicationRuntimeDefinition> ResolveContainerNamesAsync(
         GraphResource resource, LocalDockerContainerApplicationRuntimeDefinition candidate, CancellationToken cancellationToken)
     {
-        if (options.TryGetApplication(resource.EffectiveResourceId, out var explicitDefinition)) return explicitDefinition.ActiveSlots(hostEnvironment);
+        if (options.TryGetApplication(resource.EffectiveResourceId, out var explicitDefinition)) return explicitDefinition.ActiveSlots(hostEnvironment, resourceStorage);
         if (resolvedNames.TryGetValue(resource.EffectiveResourceId, out var cached)) return cached;
         await nameResolutionGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
