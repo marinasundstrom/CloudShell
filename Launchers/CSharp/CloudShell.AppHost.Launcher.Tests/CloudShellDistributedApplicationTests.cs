@@ -12,6 +12,16 @@ namespace CloudShell.AppHost.Launcher.Tests;
 public sealed class CloudShellDistributedApplicationTests
 {
     [Fact]
+    public void BlobContainerUsesCanonicalIdentity()
+    {
+        var app = CloudShellDistributedApplication.CreateBuilder("files", ["--apply"]);
+        app.DefineResources(resources => resources.AddBlobContainer("orders", "https://storage.example.test"));
+        var definition = Assert.Single(app.BuildTemplate().Resources);
+        Assert.Equal("cloudshell.blob-container:orders", definition.EffectiveResourceId);
+        Assert.Equal("https://storage.example.test", definition.ResourceAttributeValues["endpoint"].StringValue);
+    }
+
+    [Fact]
     public void ForegroundHostReceivesEnvironmentConfigurationAsSeparateArguments()
     {
         var environment = new CloudShell.Configuration.CloudShellEnvironmentOptions { DisplayName = "Team local" };

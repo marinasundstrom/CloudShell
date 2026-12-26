@@ -84,6 +84,12 @@ public final class CloudShellApp {
             .withGradleBuild(buildArguments);
     }
 
+    public BlobContainerResource addBlobContainer(String name, String endpoint) {
+        BlobContainerResource resource = new BlobContainerResource(name, endpoint);
+        resources.add(resource);
+        return resource;
+    }
+
     public ConfigurationStoreResource addConfigurationStore(String name) {
         ConfigurationStoreResource resource = new ConfigurationStoreResource(name);
         resources.add(resource);

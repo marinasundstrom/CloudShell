@@ -283,6 +283,22 @@ func (r *NetworkResource) build() map[string]any {
 	return document
 }
 
+type BlobContainerResource struct {
+	baseResource
+	endpoint string
+}
+
+func (r *BlobContainerResource) AllowResourceIdentity(resource ResourceHandle, permission string, options ResourceIdentityGrantOptions) *BlobContainerResource {
+	r.allowResourceIdentity(resource, permission, options)
+	return r
+}
+
+func (r *BlobContainerResource) build() map[string]any {
+	document := r.commonDocument()
+	document["endpoint"] = r.endpoint
+	return document
+}
+
 type ConfigurationStoreResource struct {
 	baseResource
 	endpoint string

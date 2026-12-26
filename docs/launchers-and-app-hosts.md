@@ -1,5 +1,8 @@
 # Launchers
 
+See [Blob Storage launcher declarations](resources/blob-storage.md#launchers)
+for referencing an existing container from all five languages.
+
 CloudShell uses **host profile** for the process that composes CloudShell
 itself: Control Plane, Web UI, provider packages, runtime adapters,
 authentication, persistence, and environment-level services. The built-in local

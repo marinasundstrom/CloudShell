@@ -228,6 +228,13 @@ export class CloudShellApp {
     return builder;
   }
 
+  public addBlobContainer(name: string, endpoint: string): ResourceBuilder {
+    const builder = new ResourceBuilder(name, "cloudshell.blob-container", "cloudshell.blob-container")
+      .withAttribute("endpoint", endpoint);
+    this.add(builder);
+    return builder;
+  }
+
   public addConfigurationStore(name: string): ConfigurationStoreResourceBuilder {
     const builder = new ConfigurationStoreResourceBuilder(name);
     this.add(builder);

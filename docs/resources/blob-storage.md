@@ -64,6 +64,30 @@ the .NET, JavaScript, Java, Python and Go runtime resolvers. Grant permissions
 separately with the existing resource identity mechanism. Never put a storage
 token in an endpoint or template.
 
+## Launchers
+
+All five launchers emit the same template resource. Pass the returned
+handle to the consuming application's reference builder.
+
+| Launcher | Declaration |
+| --- | --- |
+| C# | `resources.AddBlobContainer("orders", endpoint)` |
+| TypeScript | `app.addBlobContainer("orders", endpoint)` |
+| Python | `app.add_blob_container("orders", endpoint)` |
+| Java | `app.addBlobContainer("orders", endpoint)` |
+| Go | `app.AddBlobContainer("orders", endpoint)` |
+
+For example, the C# graph can declare a reader as follows.
+
+```csharp
+var orders = resources.AddBlobContainer("orders", "https://storage.example.test");
+var app = resources.AddJavaScriptApp("frontend", "src/frontend").WithReference(orders);
+orders.Allow(app, BlobContainerResourceOperationPermissions.Read);
+```
+
+The consumer needs an identity and an issuer trusted by the storage service.
+The destination validates the reference when applying the template.
+
 ## Authorization
 
 Issue a token with a `cloudshell.resource-permission` claim per grant.
@@ -137,8 +161,7 @@ the service cursor automatically.
 
 The service owns object bytes, ETags, listing and data access. The resource
 ID above scopes a grant. Provisioning is currently host configuration.
-Resource Manager
-browsing, launcher bindings and CLI file commands remain follow-up work.
+Resource Manager browsing and CLI file commands remain follow-up work.
 Future providers and SDKs must preserve container isolation, binary content,
 literal key semantics, pagination, atomic conditional writes and error
 status codes. Keep data transfer outside resource inventory and diagnostics.

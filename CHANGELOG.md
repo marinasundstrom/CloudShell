@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Add [blob container builders](docs/resources/blob-storage.md#launchers)
+  to the C#, Go, Java, Python and TypeScript launcher workflows.
+
 - Register [blob containers](docs/resources/blob-storage.md#resource-model)
   through the storage resource model and discover endpoints from referenced apps.
 

@@ -451,6 +451,15 @@ class NetworkResource(ResourceBuilder):
         return _prune(document)
 
 
+class BlobContainerResource(ResourceBuilder):
+    def __init__(self, name: str, endpoint: str) -> None:
+        super().__init__(name, "cloudshell.blob-container", "cloudshell.blob-container")
+        self.endpoint = endpoint
+
+    def build(self) -> dict[str, Any]:
+        return {**self._common_document(), "endpoint": self.endpoint}
+
+
 class ConfigurationStoreSeed:
     def __init__(self) -> None:
         self.settings: list[dict[str, str]] = []
@@ -990,6 +999,11 @@ class CloudShellDistributedApplication:
             .with_network_kind("Host")
             .with_host_readiness("hostReady")
         )
+
+    def add_blob_container(self, name: str, endpoint: str) -> BlobContainerResource:
+        container = BlobContainerResource(name, endpoint)
+        self.add(container)
+        return container
 
     def add_configuration_store(self, name: str) -> ConfigurationStoreResource:
         return self.add(ConfigurationStoreResource(name))  # type: ignore[return-value]

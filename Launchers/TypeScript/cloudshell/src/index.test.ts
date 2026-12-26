@@ -5,6 +5,15 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cloudshell, formatHostUrlMessage, buildHostRunArgs } from "./index.js";
 
+test("declares a blob container with its canonical identity", () => {
+  const app = cloudshell("files");
+  app.addBlobContainer("orders", "https://storage.example.test");
+  const [container] = app.buildTemplate().resources;
+  assert.equal(container.type, "cloudshell.blob-container");
+  assert.equal(container.resourceId, "cloudshell.blob-container:orders");
+  assert.equal(container.endpoint, "https://storage.example.test");
+});
+
 test("builds a resource template with JavaScript app and configuration store", () => {
   const app = cloudshell("typescript-hosting-poc", {
     metadata: {

@@ -11,6 +11,13 @@ import (
 	"testing"
 )
 
+func TestBlobContainer(t *testing.T) {
+	doc := NewApp("files").AddBlobContainer("orders", "https://storage.example.test").build()
+	if doc["resourceId"] != "cloudshell.blob-container:orders" || doc["endpoint"] != "https://storage.example.test" {
+		t.Fatal(doc)
+	}
+}
+
 func TestBuildsGoAppTemplate(t *testing.T) {
 	app := NewApp("go-test").
 		WithEnvironmentID("local").

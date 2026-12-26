@@ -105,6 +105,15 @@ func (a *App) AddNetwork(name string) *NetworkResource {
 	return resource
 }
 
+func (a *App) AddBlobContainer(name, endpoint string) *BlobContainerResource {
+	resource := &BlobContainerResource{
+		baseResource: newBaseResource(name, "cloudshell.blob-container", "cloudshell.blob-container"),
+		endpoint:     endpoint,
+	}
+	a.Add(resource)
+	return resource
+}
+
 func (a *App) AddConfigurationStore(name string) *ConfigurationStoreResource {
 	resource := NewConfigurationStoreResource(name)
 	a.Add(resource)

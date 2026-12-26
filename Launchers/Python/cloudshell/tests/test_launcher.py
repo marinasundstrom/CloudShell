@@ -8,6 +8,12 @@ from cloudshell.launcher import build_template_apply_command, build_host_run_com
 
 
 class CloudShellPythonLauncherTests(unittest.TestCase):
+    def test_blob_container(self):
+        app = CloudShellDistributedApplication.create_builder("files")
+        container = app.add_blob_container("orders", "https://storage.example.test").build()
+        self.assertEqual("cloudshell.blob-container:orders", container["resourceId"])
+        self.assertEqual("https://storage.example.test", container["endpoint"])
+
     def test_host_settings_reach_foreground_host(self):
         options = LauncherOptions.from_args(["--host-project", "/host/app.csproj", "--host-settings", "/settings/remote.json"])
         _, args = build_host_run_command(options, "http://localhost:5000")

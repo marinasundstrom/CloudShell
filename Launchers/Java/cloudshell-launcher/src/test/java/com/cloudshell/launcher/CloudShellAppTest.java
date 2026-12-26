@@ -8,6 +8,10 @@ public final class CloudShellAppTest {
     }
 
     public static void main(String[] args) {
+        CloudShellApp files = CloudShellApp.create("files");
+        files.addBlobContainer("orders", "https://storage.example.test");
+        assertContains(files.toJson(), "cloudshell.blob-container:orders");
+        assertContains(files.toJson(), "https://storage.example.test");
         buildsTemplateJson();
         buildsApplyAndStartCommands();
         buildsForegroundRunCommand();

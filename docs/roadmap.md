@@ -38,7 +38,7 @@ from C# and a non-C# Launcher. Track missing support in
 
 [Blob Storage](resources/blob-storage.md) provides a local data service with
 container-scoped grants and graph references to existing containers.
-Next, add launcher authoring, Resource Manager browsing and CLI transfers. Preserve data on
+Next, add Resource Manager browsing and CLI transfers. All five launchers support container references. Preserve data on
 resource removal unless an explicit deletion is authorized.
 
 [Container app demand scaling](resources/container-apps.md#demand-based-scaling) covers single-host Docker, HTTP and RabbitMQ. Armed triggers recover after a Control Plane restart. Distributed activation, recovery after loss of the Docker host and additional work-stream providers remain follow-up work.
