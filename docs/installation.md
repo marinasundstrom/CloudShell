@@ -113,8 +113,15 @@ The saved assignment determines the sign-in provider. Existing installations
 cannot change providers by enabling signup. Sign out of the identity provider
 separately on shared devices.
 
-To verify the provider workflow with a disposable Keycloak realm, run this
-test with Docker and Playwright Chromium installed.
+For [ownership transfer](administration.md#ownership-changes), configure
+the provider to honor `prompt=login` and `max_age=0` and include `auth_time`
+in the signed ID token. Keep clocks synchronized. CloudShell rejects a missing
+authentication time or one earlier than the transfer request. No extra
+callback URL or provider management permissions are required.
+
+To verify signup, invitation redemption, suspension and ownership transfer
+with a disposable Keycloak realm, run this test with Docker and Playwright
+Chromium installed.
 
 ```sh
 dotnet test CloudShell.Sample.Tests -p:BrowserTests=true --filter FullyQualifiedName~TenantProviderBrowserTests

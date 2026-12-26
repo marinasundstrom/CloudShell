@@ -3,6 +3,7 @@
 @attribute [ExcludeFromInteractiveRouting]
 @layout AccountLayout
 @inject IEnumerable<ITenantOwnership> Managers
+@inject IEnumerable<IExternalTenantOwnership> ExternalManagers
 @inject IAccountService Accounts
 @inject IStringLocalizer<SharedResource> L
 
@@ -16,6 +17,38 @@
 {
     <p role="status">@L["Ownership transferred. Both users must sign in again. Your account is now a Reader."]</p>
     <FluentAnchor Href="/account/login">@L["Sign in"]</FluentAnchor>
+}
+else if (ExternalManagers.SingleOrDefault() is { CanManageOwnership: true } external)
+{
+    <h2>@L["Transfer ownership"]</h2>
+    @if (failed || Http?.Request.Query.ContainsKey("failed") == true)
+    {
+        <p role="alert">@L["Transfer failed. Check the member's access and sign in again as the current owner."]</p>
+    }
+    @if (external.Review() is { } review)
+    {
+        <p>@L["New Tenant Owner"] <strong>@review.MemberEmail</strong></p>
+        <p>@L["You will become a Reader and lose membership administration. Both users must sign in again."]</p>
+        <EditForm Model="@Approval" method="post" FormName="confirm" OnValidSubmit="ConfirmAsync" Enhance="false">
+            <input type="hidden" name="Approval.Id" value="@review.Id" />
+            <FluentButton Type="ButtonType.Submit" Appearance="Appearance.Accent">@L["Confirm transfer"]</FluentButton>
+        </EditForm>
+        <EditForm Model="@Approval" method="post" FormName="cancel" OnValidSubmit="Cancel" Enhance="false">
+            <input type="hidden" name="Approval.Id" value="@review.Id" />
+            <FluentButton Type="ButtonType.Submit">@L["Cancel"]</FluentButton>
+        </EditForm>
+    }
+    else
+    {
+        <p>@L["Choose an active Reader or Contributor. Sign in again as the current owner, then confirm the transfer within five minutes."]</p>
+        <form method="post" action="/account/ownership/verify" data-enhance="false">
+            <AntiforgeryToken />
+            <label for="member">@L["New owner's email"]</label>
+            <FluentTextField Id="member" Name="memberEmail" AutoComplete="off" />
+            <FluentButton Type="ButtonType.Submit" Appearance="Appearance.Accent">@L["Verify with your identity provider"]</FluentButton>
+        </form>
+    }
+    <FluentAnchor Href="/tenant">@L["Back to Tenant console"]</FluentAnchor>
 }
 else if (Manager?.CanManageOwnership != true)
 {
@@ -60,6 +93,21 @@ else
 }
 
 @code {
+    [SupplyParameterFromForm] private ApprovalInput? Approval { get; set; }
+    private sealed class ApprovalInput
+    {
+        public string Id { get; set; } = "";
+    }
+
+    private void Cancel() => ExternalManagers.Single().Cancel(Approval!.Id);
+
+    private async Task ConfirmAsync()
+    {
+        transferred = await ExternalManagers.Single().ConfirmAsync(Approval!.Id);
+        failed = !transferred;
+        if (transferred) await Accounts.SignOutAsync();
+    }
+
     [SupplyParameterFromForm(FormName = "issue")] private OwnershipInput? Issue { get; set; }
     [SupplyParameterFromForm(FormName = "transfer")] private OwnershipInput? Transfer { get; set; }
     [CascadingParameter] private Microsoft.AspNetCore.Http.HttpContext? Http { get; set; }
@@ -70,6 +118,7 @@ else
 
     protected override void OnInitialized()
     {
+        Approval ??= new();
         Issue ??= new();
         Transfer ??= new();
         if (Http is not null) Http.Response.Headers.CacheControl = "no-store";

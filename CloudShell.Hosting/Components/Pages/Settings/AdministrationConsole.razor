@@ -62,7 +62,8 @@ else
                         <FluentAnchor Appearance="Appearance.Accent" Href="/tenant/invitations"
                                       IconStart="@(new Icons.Regular.Size20.PersonAdd())">@L["Invite user"]</FluentAnchor>
                     }
-                    @if (Tenant && Services.GetService<ITenantOwnership>()?.CanManageOwnership == true)
+                    @if (Tenant && (Services.GetService<ITenantOwnership>()?.CanManageOwnership == true ||
+                                    Services.GetService<IExternalTenantOwnership>()?.CanManageOwnership == true))
                     {
                         <FluentButton OnClick="OpenOwnership">@L["Manage ownership"]</FluentButton>
                     }

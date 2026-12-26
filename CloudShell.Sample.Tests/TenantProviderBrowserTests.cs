@@ -15,7 +15,7 @@ namespace CloudShell.Sample.Tests;
 public sealed class TenantProviderBrowserTests
 {
     [Fact, Trait("Category", "Integration"), Trait("Category", "DockerIntegration"), Trait("Category", "BrowserIntegration")]
-    public async Task KeycloakSignsUpOneOwnerAndBindsOnlyTheInvitedMember()
+    public async Task KeycloakSignsUpOneOwnerAndTransfersOwnershipOnlyToAnActiveInvitedMember()
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(8));
         var ct = timeout.Token;
@@ -147,6 +147,46 @@ public sealed class TenantProviderBrowserTests
             await owner.GetByText("Suspended", new() { Exact = true }).First.WaitForAsync();
             var denied = await Visit("/account/login", "member");
             await denied.GetByText("Sign-in failed. Check your account and tenant access.").WaitForAsync();
+
+            await owner.Locator("fluent-button:not([disabled])").Filter(new() { HasText = "Manage access" }).First.ClickAsync();
+            await owner.GetByText("Assign Contributor", new() { Exact = true }).First.ClickAsync();
+            await owner.GetByText("CloudShell.Contributor", new() { Exact = true }).First.WaitForAsync();
+            var active = await Visit("/account/login", "member");
+            await CheckSession(active);
+            var parallel = await Visit("/account/login", "owner");
+            await CheckSession(parallel);
+            await owner.GetByText("Manage ownership", new() { Exact = true }).First.ClickAsync();
+            await owner.Locator("#member input").First.FillAsync("member@example.test");
+            await owner.GetByText("Verify with your identity provider").First.ClickAsync();
+            // The existing Keycloak SSO session must still prompt for credentials.
+            await owner.Locator("#password").WaitForAsync();
+            if (await owner.Locator("#username").IsVisibleAsync() && await owner.Locator("#username").IsEditableAsync())
+                await owner.Locator("#username").FillAsync("owner");
+            await owner.Locator("#password").FillAsync(password);
+            await owner.Locator("#kc-login").ClickAsync();
+            var confirm = owner.GetByText("Confirm transfer", new() { Exact = true }).First;
+            await confirm.Or(owner.GetByText("Transfer failed.")).First.WaitForAsync();
+            Assert.True(await confirm.IsVisibleAsync(), "Provider verification failed.");
+            await owner.GetByText("member@example.test", new() { Exact = true }).First.WaitForAsync();
+            await parallel.GotoAsync(origin + "/account/ownership");
+            await parallel.GetByText("Verify with your identity provider").First.WaitForAsync();
+            Assert.Equal(0, await parallel.GetByText("Confirm transfer").CountAsync());
+            await confirm.ClickAsync();
+            await owner.GetByText("Ownership transferred.").First.WaitForAsync();
+            foreach (var stale in new[] { active, parallel })
+            {
+                var response = await stale.Context.APIRequest.GetAsync(origin + "/api/control-plane/v1/whoami",
+                    new() { MaxRedirects = 0 });
+                Assert.Contains(response.Status, new[] { 401, 403, 302 });
+            }
+            var former = await Visit("/account/login", "owner");
+            await CheckSession(former);
+            await former.GotoAsync(origin + "/tenant");
+            await former.GetByText("Console unavailable").First.WaitForAsync();
+            var successor = await Visit("/account/login", "member");
+            await CheckSession(successor);
+            await successor.GotoAsync(origin + "/account/ownership");
+            await successor.GetByText("Verify with your identity provider").First.WaitForAsync();
         }
         finally
         {

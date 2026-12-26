@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Add [ownership transfer through OpenID Connect](docs/administration.md#ownership-changes)
+  to the Tenant console and extend the Keycloak browser test to cover the handoff.
+
 - Require fresh, session-bound provider authentication for external tenant
   ownership changes and invalidate both memberships on transfer
   ([ADR-20261226-038](ADR.md#adr-20261226-038-require-fresh-provider-authentication-for-ownership-transfer)).

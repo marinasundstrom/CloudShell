@@ -81,20 +81,35 @@ an issued session. Suspend the CloudShell member for that purpose.
 
 ## Ownership changes
 
-Open **Tenant console → Manage ownership** on a local signup host.
+Open **Tenant console → Manage ownership** as the current owner. Confirm
+that your intended successor can sign in before starting.
+
+For [external tenant membership](#external-tenant-membership), enter the
+member's enrollment email and choose **Verify with your identity provider**.
+Sign in again with your own linked account. Check the recipient carefully,
+then choose **Confirm transfer** or **Cancel**. The former owner retains
+Reader access across all tenant resource groups until suspended separately.
+
+The combined host uses `IExternalTenantOwnership` for this flow. The initial
+antiforgery-protected POST starts a dedicated OIDC challenge. The callback
+verifies the owner's identity without signing in a different account. Only
+the initiating session can submit the one-time review. Existing tabs share
+that session. If verification expires, start again.
+
+For a local password account, choose the action you need.
 
 - To prepare for account recovery, enter your current password and select
   **Generate recovery code**. Save the code immediately. On the sign-in
   page, choose **Recover tenant owner account**, enter the owner email and
   saved code, and set a new password. Sign in and generate a replacement.
-- To transfer ownership, first confirm that the recipient can sign in.
-  Enter their email twice and your current password under **Transfer
+- To transfer ownership, enter the recipient’s email twice and your
+  current password under **Transfer
   ownership**, then select **Transfer ownership**. The new owner should
   generate a fresh recovery code.
 
 `ITenantOwnership` is available only on a combined local signup installation.
 Ordinary membership editing, account creation and service administration
-cannot assign ownership. The owner must confirm their current password
+cannot assign ownership. A local owner must confirm their current password
 to transfer to an active, confirmed Reader or Contributor who joined through
 this tenant's invitations. The previous owner becomes a Reader with access
 across the tenant's resource groups. Suspend that account separately if
@@ -102,7 +117,7 @@ access should end. The transaction changes both roles, cancels the owner's
 recovery code and rotates both security stamps and membership versions.
 Both people must sign in again, including for CLI access.
 
-Owners can also confirm their password to generate one random 256-bit
+Local owners can also confirm their password to generate one random 256-bit
 recovery code. Only a digest bound to the security stamp is stored in the
 tenant's Identity database. Replacing the code invalidates the old one.
 Recovery requires the current owner's email and code, changes the password,
@@ -116,7 +131,7 @@ or codes. Normal startup restores the sole owner from the Identity role
 and versioned membership. The original signup account is admitted without a
 version only while it is still the owner and has never been rotated.
 Back up the Identity database and installation together. Use a single
-combined host per local assignment. These workflows expose no remote
+combined host per signup assignment. These workflows expose no remote
 management API or launcher commands.
 
 ## Open a console
