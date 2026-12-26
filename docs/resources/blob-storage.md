@@ -81,6 +81,33 @@ Larger requests return 413. The service stages the body in temporary storage
 before committing metadata and content in one transaction. Reads use a
 consistent snapshot. List pages reflect live state between requests.
 
+## .NET client
+
+Reference `CloudShell.BlobStorage.Client`. Supply an HttpClient with the
+service base address ending in a slash and a bearer handler for the storage
+audience. The caller owns the HTTP client, credential renewal and destination
+stream. Upload takes ownership of the source stream. Failed HTTP operations
+throw `HttpRequestException` with the response status, including 412 for
+a stale ETag.
+
+```csharp
+using CloudShell.BlobStorage.Client;
+
+var orders = new BlobContainerClient(http, "orders");
+var uploaded = await orders.UploadAsync(
+    "reports/april.csv", File.OpenRead("april.csv"), "text/csv", createOnly: true);
+
+await foreach (var item in orders.ListAsync("reports/"))
+    Console.WriteLine($"{item.Name} ({item.Length} bytes)");
+
+await using var copy = File.Create("download.csv");
+await orders.DownloadToAsync(uploaded.Name, copy);
+```
+
+To remove the same version later, call
+`await orders.DeleteAsync(uploaded.Name, uploaded.ETag)`. Listing follows
+the service cursor automatically.
+
 ## Scope and parity
 
 The service owns object bytes, ETags, listing and data access. The resource

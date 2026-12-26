@@ -167,6 +167,7 @@
   <Project Path="CloudShell.Abstractions.Tests/CloudShell.Abstractions.Tests.csproj" />
   <Project Path="CloudShell.Abstractions/CloudShell.Abstractions.csproj" />
   <Project Path="CloudShell.AppHost/CloudShell.AppHost.csproj" />
+  <Project Path="CloudShell.BlobStorage.Client/CloudShell.BlobStorage.Client.csproj" />
   <Project Path="CloudShell.BlobStorageService/CloudShell.BlobStorageService.csproj" />
   <Project Path="CloudShell.BlobStorageService.Tests/CloudShell.BlobStorageService.Tests.csproj" />
   <Project Path="CloudShell.Client.Tests/CloudShell.Client.Tests.csproj" />

@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Add a [Blob Storage .NET client](docs/resources/blob-storage.md#net-client)
+  for streaming uploads and downloads, listing and conditional updates.
+
 - Add [Blob Storage](docs/resources/blob-storage.md) with local persistence,
   scoped access, paginated listing, ranged downloads and conditional writes.
   See [ADR-20261226-015](ADR.md#adr-20261226-015-serve-blob-content-through-a-dedicated-cloudshell-api).

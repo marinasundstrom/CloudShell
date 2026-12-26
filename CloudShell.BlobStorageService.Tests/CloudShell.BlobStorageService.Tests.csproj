@@ -20,5 +20,6 @@
 
   <ItemGroup>
     <ProjectReference Include="../CloudShell.BlobStorageService/CloudShell.BlobStorageService.csproj" />
+    <ProjectReference Include="../CloudShell.BlobStorage.Client/CloudShell.BlobStorage.Client.csproj" />
   </ItemGroup>
 </Project>
