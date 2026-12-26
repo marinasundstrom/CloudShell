@@ -2,6 +2,7 @@
 @attribute [AllowAnonymous]
 @attribute [ExcludeFromInteractiveRouting]
 @layout AccountLayout
+@inject IEnumerable<ITenantOwnership> Ownership
 @inject IAccountService Accounts
 @inject NavigationManager Navigation
 @inject IStringLocalizer<SharedResource> L
@@ -75,6 +76,10 @@ else
     @if (Accounts.SupportsLocalUserAdministration)
     {
         <FluentAnchor Href="/account/invitation">@L["Accept invitation"]</FluentAnchor>
+        @if (Ownership.Any())
+        {
+            <FluentAnchor Href="/account/owner-recovery">@L["Recover tenant owner account"]</FluentAnchor>
+        }
     }
 }
 

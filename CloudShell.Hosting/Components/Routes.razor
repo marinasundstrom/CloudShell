@@ -4,7 +4,8 @@
     <Found Context="routeData">
         @if (routeData.PageType == typeof(Pages.Account.Login) || routeData.PageType == typeof(Pages.Account.Logout) ||
              routeData.PageType == typeof(Pages.Account.AccessDenied) || routeData.PageType == typeof(Pages.Account.Setup) ||
-             routeData.PageType == typeof(Pages.Account.Invitation))
+             routeData.PageType == typeof(Pages.Account.Invitation) || routeData.PageType == typeof(Pages.Account.Ownership) ||
+             routeData.PageType == typeof(Pages.Account.OwnerRecovery))
         {
             <RouteView RouteData="routeData" />
         }

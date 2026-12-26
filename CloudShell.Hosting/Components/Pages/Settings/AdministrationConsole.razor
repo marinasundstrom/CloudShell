@@ -62,6 +62,10 @@ else
                         <FluentAnchor Appearance="Appearance.Accent" Href="/tenant/invitations"
                                       IconStart="@(new Icons.Regular.Size20.PersonAdd())">@L["Invite user"]</FluentAnchor>
                     }
+                    @if (Tenant && Services.GetService<ITenantOwnership>()?.CanManageOwnership == true)
+                    {
+                        <FluentButton OnClick="OpenOwnership">@L["Manage ownership"]</FluentButton>
+                    }
                     @if (notice is not null) { <p role="status">@L[notice]</p> }
                     <div class="directory">
                         @foreach (var user in Filtered)
@@ -164,6 +168,8 @@ else
         catch (Exception) { notice = "Unable to update membership. Refresh and try again."; }
         finally { saving = false; }
     }
+
+    private void OpenOwnership() => Navigation.NavigateTo("/account/ownership", forceLoad: true);
 
     private void Open(CloudShellTabbedLayoutItem item) => Navigation.NavigateTo(item.Href!);
     protected override Task OnParametersSetAsync() => LoadAsync();

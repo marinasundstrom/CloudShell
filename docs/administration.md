@@ -43,6 +43,17 @@ external identity providers do not enable signup.
 
 ## Ownership changes
 
+Open **Tenant console → Manage ownership** on a local signup host.
+
+- To prepare for account recovery, enter your current password and select
+  **Generate recovery code**. Save the code immediately. On the sign-in
+  page, choose **Recover tenant owner account**, enter the owner email and
+  saved code, and set a new password. Sign in and generate a replacement.
+- To transfer ownership, first confirm that the recipient can sign in.
+  Enter their email twice and your current password under **Transfer
+  ownership**, then select **Transfer ownership**. The new owner should
+  generate a fresh recovery code.
+
 `ITenantOwnership` is available only on a combined local signup installation.
 Ordinary membership editing, account creation and service administration
 cannot assign ownership. The owner must confirm their current password

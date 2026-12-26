@@ -1,0 +1,107 @@
+@page "/account/ownership"
+@attribute [Authorize]
+@attribute [ExcludeFromInteractiveRouting]
+@layout AccountLayout
+@inject IEnumerable<ITenantOwnership> Managers
+@inject IAccountService Accounts
+@inject IStringLocalizer<SharedResource> L
+
+<PageTitle>@L["Tenant ownership"]</PageTitle>
+<div class="account-heading">
+    <span class="eyebrow">@L["Tenant console"]</span>
+    <h1>@L["Tenant ownership"]</h1>
+</div>
+
+@if (transferred)
+{
+    <p role="status">@L["Ownership transferred. Both users must sign in again. Your account is now a Reader."]</p>
+    <FluentAnchor Href="/account/login">@L["Sign in"]</FluentAnchor>
+}
+else if (Manager?.CanManageOwnership != true)
+{
+    <p role="alert">@L["Only the current tenant owner can manage ownership."]</p>
+}
+else
+{
+    @if (failed)
+    {
+        <p role="alert">@L["The change could not be completed. Check your password and the member details."]</p>
+    }
+    @if (code is not null)
+    {
+        <h2>@L["Save your recovery code"]</h2>
+        <p>@L["Save this code in your password manager now. It works once and will not be shown again."]</p>
+        <code id="owner-code" style="overflow-wrap:anywhere">@(code)</code>
+    }
+    else
+    {
+        <h2>@L["Recovery code"]</h2>
+        <p>@L["Keep a code in case you forget your password. Generating a new code replaces the previous one."]</p>
+        <EditForm Model="@Issue" method="post" FormName="issue" OnValidSubmit="IssueAsync" Enhance="false">
+            <label for="issue-password">@L["Current password"]</label>
+            <FluentTextField Id="issue-password" Name="Issue.Password" TextFieldType="TextFieldType.Password"
+                             @bind-Value="Issue!.Password" AutoComplete="current-password" />
+            <FluentButton Type="ButtonType.Submit">@L["Generate recovery code"]</FluentButton>
+        </EditForm>
+        <h2>@L["Transfer ownership"]</h2>
+        <p>@L["Choose an active Reader or Contributor. You will become a Reader and lose membership administration. Both users must sign in again."]</p>
+        <EditForm Model="@Transfer" method="post" FormName="transfer" OnValidSubmit="TransferAsync" Enhance="false">
+            <label for="member">@L["New owner's email"]</label>
+            <FluentTextField Id="member" Name="Transfer.Email" @bind-Value="Transfer!.Email" AutoComplete="off" />
+            <label for="repeat">@L["Confirm new owner's email"]</label>
+            <FluentTextField Id="repeat" Name="Transfer.Confirm" @bind-Value="Transfer!.Confirm" AutoComplete="off" />
+            <label for="transfer-password">@L["Current password"]</label>
+            <FluentTextField Id="transfer-password" Name="Transfer.Password" TextFieldType="TextFieldType.Password"
+                             @bind-Value="Transfer!.Password" AutoComplete="current-password" />
+            <FluentButton Type="ButtonType.Submit" Appearance="Appearance.Accent">@L["Transfer ownership"]</FluentButton>
+        </EditForm>
+    }
+    <FluentAnchor Href="/tenant">@L["Back to Tenant console"]</FluentAnchor>
+}
+
+@code {
+    [SupplyParameterFromForm(FormName = "issue")] private OwnershipInput? Issue { get; set; }
+    [SupplyParameterFromForm(FormName = "transfer")] private OwnershipInput? Transfer { get; set; }
+    [CascadingParameter] private Microsoft.AspNetCore.Http.HttpContext? Http { get; set; }
+    private ITenantOwnership? Manager => Managers.SingleOrDefault();
+    private string? code;
+    private bool failed;
+    private bool transferred;
+
+    protected override void OnInitialized()
+    {
+        Issue ??= new();
+        Transfer ??= new();
+        if (Http is not null) Http.Response.Headers.CacheControl = "no-store";
+    }
+
+    private async Task IssueAsync()
+    {
+        var request = Issue!;
+        Issue = new();
+        try { code = await Manager!.CreateRecoveryCodeAsync(request.Password); }
+        catch (Exception) { code = null; }
+        failed = code is null;
+    }
+
+    private async Task TransferAsync()
+    {
+        var request = Transfer!;
+        Transfer = new();
+        try
+        {
+            transferred = request.Email == request.Confirm &&
+                await Manager!.TransferAsync(request.Email, request.Password);
+            if (transferred) await Accounts.SignOutAsync();
+        }
+        catch (Exception) { }
+        failed = !transferred;
+    }
+
+    private sealed class OwnershipInput
+    {
+        public string Email { get; set; } = "";
+        public string Confirm { get; set; } = "";
+        public string Password { get; set; } = "";
+    }
+}

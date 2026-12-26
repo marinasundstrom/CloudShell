@@ -84,6 +84,7 @@ public class TenantSignupTests
                 if (!line.Contains("Now listening on")) continue;
                 using var closed = await client.GetAsync(signup, token);
                 Assert.DoesNotContain("Send verification code", await closed.Content.ReadAsStringAsync(token));
+                await VerifyOwnerRecoveryAsync(origin, email, password, token);
                 return;
             }
             Assert.Fail("CloudShell did not start.");
@@ -94,6 +95,43 @@ public class TenantSignupTests
             await process.WaitForExitAsync();
             directory.Delete(true);
         }
+    }
+
+    private static async Task VerifyOwnerRecoveryAsync(string origin, string email, string password, CancellationToken token)
+    {
+        using var owner = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { BaseAddress = new Uri(origin) };
+        using var visitor = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { BaseAddress = new Uri(origin) };
+        async Task<HttpResponseMessage> Post(HttpClient client, string path, string handler, Dictionary<string, string> fields)
+        {
+            var form = await client.GetStringAsync(path, token);
+            fields["_handler"] = handler;
+            fields["__RequestVerificationToken"] = form.Split("name=\"__RequestVerificationToken\" value=\"")[1].Split('"')[0];
+            return await client.PostAsync(path, new FormUrlEncodedContent(fields), token);
+        }
+
+        using var login = await Post(owner, "/account/login", "login",
+            new() { ["Input.Identifier"] = email, ["Input.Credential"] = password });
+        Assert.Equal(HttpStatusCode.Redirect, login.StatusCode);
+        using var issue = await Post(owner, "/account/ownership", "issue", new() { ["Issue.Password"] = password });
+        Assert.True(issue.Headers.CacheControl?.NoStore);
+        var html = await issue.Content.ReadAsStringAsync(token);
+        var code = Regex.Match(html, @"id=""owner-code""[^>]*>([A-F0-9]{64})<").Groups[1].Value;
+        Assert.Equal(64, code.Length);
+        Assert.False(html.Contains(password, StringComparison.Ordinal), "Password reflected by ownership form.");
+        var replacement = Guid.NewGuid().ToString("N") + "!aB7";
+        Task<HttpResponseMessage> Recover() => Post(visitor, "/account/owner-recovery", "owner-recovery", new()
+        {
+            ["Input.Email"] = email, ["Input.Code"] = code,
+            ["Input.Password"] = replacement, ["Input.Confirm"] = replacement
+        });
+        using var reset = await Recover();
+        Assert.Equal(HttpStatusCode.Redirect, reset.StatusCode);
+        using var replay = await Recover();
+        Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
+        var failure = await replay.Content.ReadAsStringAsync(token);
+        Assert.False(failure.Contains(code) || failure.Contains(replacement));
+        using var oldSession = await owner.GetAsync("/api/control-plane/v1/whoami", token);
+        Assert.False(oldSession.IsSuccessStatusCode);
     }
 
     private static async Task<string> ReceiveCodeAsync(TcpListener smtp, CancellationToken token)

@@ -1,0 +1,73 @@
+@page "/account/owner-recovery"
+@attribute [AllowAnonymous]
+@attribute [ExcludeFromInteractiveRouting]
+@layout AccountLayout
+@inject IEnumerable<ITenantOwnership> Managers
+@inject NavigationManager Navigation
+@inject IStringLocalizer<SharedResource> L
+
+<PageTitle>@L["Reset owner password"]</PageTitle>
+<div class="account-heading">
+    <span class="eyebrow">@L["Tenant ownership"]</span>
+    <h1>@L["Reset owner password"]</h1>
+    <p>@L["Enter your owner email and saved recovery code. A successful reset signs you out on other devices."]</p>
+</div>
+@if (!Managers.Any())
+{
+    <p role="alert">@L["Owner recovery is unavailable on this host."]</p>
+}
+else
+{
+    <EditForm Model="@Input" method="post" OnValidSubmit="RecoverAsync" FormName="owner-recovery" Enhance="false">
+        <DataAnnotationsValidator />
+        <label for="email">@L["Email"]</label>
+        <FluentTextField Id="email" Name="Input.Email" @bind-Value="Input!.Email" AutoComplete="email" />
+        <label for="code">@L["Recovery code"]</label>
+        <FluentTextField Id="code" Name="Input.Code" TextFieldType="TextFieldType.Password" @bind-Value="Input!.Code" AutoComplete="off" />
+        <label for="password">@L["Password"]</label>
+        <FluentTextField Id="password" Name="Input.Password" TextFieldType="TextFieldType.Password" @bind-Value="Input!.Password" AutoComplete="new-password" />
+        <small>@L["Use at least 12 characters with upper and lowercase letters, a number, and a symbol."]</small>
+        <label for="confirm">@L["Confirm password"]</label>
+        <FluentTextField Id="confirm" Name="Input.Confirm" TextFieldType="TextFieldType.Password" @bind-Value="Input!.Confirm" AutoComplete="new-password" />
+        @if (failed)
+        {
+            <p role="alert">@L["Unable to reset. Check your owner email, recovery code and matching passwords."]</p>
+        }
+        <FluentButton Appearance="Appearance.Accent" Type="ButtonType.Submit">@L["Reset owner password"]</FluentButton>
+    </EditForm>
+}
+
+@code {
+    [SupplyParameterFromForm] private RecoveryInput? Input { get; set; }
+    [CascadingParameter] private Microsoft.AspNetCore.Http.HttpContext? Http { get; set; }
+    private bool failed;
+
+    protected override void OnInitialized()
+    {
+        Input ??= new();
+        if (Http is not null) Http.Response.Headers.CacheControl = "no-store";
+    }
+
+    private async Task RecoverAsync()
+    {
+        var request = Input!;
+        Input = new();
+        var recovered = false;
+        try
+        {
+            recovered = request.Password == request.Confirm && Managers.SingleOrDefault() is { } manager &&
+                await manager.RecoverAsync(request.Email, request.Code.Trim(), request.Password);
+        }
+        catch (Exception) { }
+        if (recovered) Navigation.NavigateTo("/account/login", forceLoad: true);
+        else failed = true;
+    }
+
+    private sealed class RecoveryInput
+    {
+        public string Email { get; set; } = "";
+        public string Code { get; set; } = "";
+        public string Password { get; set; } = "";
+        public string Confirm { get; set; } = "";
+    }
+}

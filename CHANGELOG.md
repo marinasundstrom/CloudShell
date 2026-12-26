@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Add [Manage ownership](docs/administration.md#ownership-changes) to the
+  tenant console and an owner recovery form to local signup hosts.
+
 - Add audited [tenant ownership transfer and single-use recovery](docs/administration.md#ownership-changes)
   with versioned admission for both accounts
   ([ADR-20261226-036](ADR.md#adr-20261226-036-keep-signup-ownership-in-versioned-local-membership)).
