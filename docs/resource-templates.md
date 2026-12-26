@@ -170,6 +170,13 @@ Runtime reconciliation runs only after accepted state has been committed.
 
 ### Scoped template deployment
 
+Use **Resource Manager → Templates → Import group** at
+`/resources/templates`. Choose YAML or JSON, paste the document and select
+**Apply template**. Import uses the selected destination's schema and the
+default create-or-update mode. The UI read-only option still blocks apply.
+Creating a group is a separate operation. The same [CLI example](cli.md#apply-resource-templates)
+works in the editor. A denied submission leaves the draft available for correction.
+
 Select a CloudShell destination and specify an existing group in
 `metadata["resourceGroup.id"]`. Omitting the group targets ungrouped
 resources. A template cannot select a different destination. When environment
@@ -190,6 +197,25 @@ the CLI, launchers and SDKs using `IResourceTemplateManager`. Runtime
 reconciliation, registration and identity provisioning follow graph commit.
 They do not form one transaction. Check diagnostics and workload readiness
 separately after an accepted apply.
+
+#### Verifying scoped deployments
+
+Build the solution first. The CLI test runs the built executable against
+a loopback Control Plane with scoped test credentials. The browser test
+requires Docker and Playwright Chromium and signs into the split shell
+through Keycloak.
+
+```bash
+dotnet test CloudShell.Sample.Tests --filter FullyQualifiedName~ScopedTemplateDeploymentTests
+dotnet test CloudShell.Sample.Tests -p:BrowserTests=true --filter FullyQualifiedName~ResourceManagerDeploysOnlyInTheAdmittedGroup
+```
+
+Both exercise the container app provider with a recording runtime. They
+verify the accepted image and delivery of the updated digest to the runtime.
+The browser test changes the group scope with the editor open. The CLI test
+reapplies the same document and checks that one registration remains.
+Pulling an image, serving traffic and verifying replica readiness need a
+configured container host.
 
 ### Seeded Settings And Secrets
 

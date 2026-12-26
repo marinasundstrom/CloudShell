@@ -10,7 +10,6 @@
 @inject IEnumerable<IResourceCapabilityAttributeProvider> CapabilityAttributeProviders
 @inject ICoreShellToastService Toasts
 @inject NavigationManager Navigation
-@inject ICloudShellAuthorizationService Authorization
 @inject IOptions<ResourceManagerUiOptions> ResourceManagerUiOptions
 @inject IStringLocalizer<SharedResource> L
 @inject ILogger<ResourceTemplates> Logger
@@ -21,11 +20,6 @@
     var selectedExportScope = ExportScopes.FirstOrDefault(scope =>
         string.Equals(scope.Id, SelectedExportScopeId, StringComparison.OrdinalIgnoreCase));
     var isReadOnly = ResourceManagerUiOptions.Value.ReadOnly;
-    var canImport = !isReadOnly &&
-        Authorization.HasPermission(CloudShellPermissions.Resources.Create) &&
-        Authorization.CanAccessResourceGroup(
-            "__new_resource_group",
-            CloudShellPermissions.ResourceGroups.Create);
 }
 
 <PageHeading Eyebrow="@L["Resource Manager"].Value"
@@ -107,7 +101,7 @@
             </FluentButton>
             <FluentButton Appearance="Appearance.Accent"
                           IconStart="@(new Icons.Regular.Size20.ArrowUpload())"
-                          Disabled="@(!canImport || IsBusy)"
+                          Disabled="@(isReadOnly || IsBusy)"
                           OnClick="ImportTemplate">
                 @L["Apply template"]
             </FluentButton>
@@ -117,9 +111,9 @@
         {
             <small class="template-note">@L["Import is disabled because Resource Manager is in read-only mode."]</small>
         }
-        else if (!canImport)
+        else
         {
-            <small class="template-note">@L["Import requires permission to create resource groups and resources."]</small>
+            <small class="template-note">@L["Set metadata.resourceGroup.id to an existing group. The Control Plane checks every resource before applying changes."]</small>
         }
     </div>
 </section>
@@ -284,10 +278,11 @@
 
         try
         {
+            var catalog = await Templates.GetResourceDefinitionSchemaCatalogAsync();
             var template = ResourceTemplateSerializer.DeserializeTemplate(
                 submittedDocument,
                 SelectedTemplateFormat,
-                CreateSerializerOptions());
+                catalog.CreateSerializerOptions());
             var result = await Templates.ApplyResourceTemplateAsync(template);
             Diagnostics.AddRange(result.Diagnostics);
             if (!result.IsCommitted)
@@ -299,10 +294,10 @@
             ImportBaseline = submittedDocument;
             UpdateImportNavigationState();
             await LoadGroupsAsync();
-            StatusMessage = L[
-                "Applied template {0} with {1} resources.",
-                result.Template.Name,
-                result.Template.Resources.Count].Value;
+            StatusMessage = result.HasErrors
+                ? L["Template committed with errors. Check the diagnostics before retrying."].Value
+                : L["Applied template {0} with {1} resources. Check workload readiness separately.",
+                    result.Template.Name, result.Template.Resources.Count].Value;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -336,6 +331,7 @@
 
         return exception switch
         {
+            UnauthorizedAccessException => L["Template operation denied. Check the selected environment and resource permissions."].Value,
             HttpRequestException => L["CloudShell could not reach the Control Plane while trying to {0}. Check connectivity and try again.", operation].Value,
             _ => L["CloudShell could not {0}. Check the template content, selected format, and resource state, then try again.", operation].Value
         };

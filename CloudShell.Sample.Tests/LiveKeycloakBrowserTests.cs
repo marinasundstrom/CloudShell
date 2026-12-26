@@ -19,7 +19,15 @@ public sealed partial class LiveKeycloakDelegationTests
     [Trait("Category", "Integration")]
     [Trait("Category", "DockerIntegration")]
     [Trait("Category", "BrowserIntegration")]
-    public async Task ReconnectRetainsProviderViewOnlyForTheOriginalSession()
+    public Task ReconnectRetainsProviderViewOnlyForTheOriginalSession() => RunBrowserAsync(deployment: false);
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    [Trait("Category", "DockerIntegration")]
+    [Trait("Category", "BrowserIntegration")]
+    public Task ResourceManagerDeploysOnlyInTheAdmittedGroup() => RunBrowserAsync(deployment: true);
+
+    private async Task RunBrowserAsync(bool deployment)
     {
         // Keycloak needs an exact callback origin before the shell starts.
         using (var listener = new TcpListener(IPAddress.Loopback, 0))
@@ -61,6 +69,12 @@ public sealed partial class LiveKeycloakDelegationTests
             await image.WaitForAsync();
             var toggle = page.Locator("#navmenu-toggle");
             await page.WaitForSelectorAsync("#navmenu-toggle.collapsed");
+
+            if (deployment)
+            {
+                await VerifyScopedTemplateAsync(page, test);
+                return;
+            }
 
             socket.Abort();
             var resumed = await connections.Circuits.Reader.ReadAsync(deadline.Token);
@@ -169,7 +183,7 @@ public sealed partial class LiveKeycloakDelegationTests
             builder.Services.AddSingleton<CircuitHandler>(connections);
             builder.WebHost.ConfigureKestrel(options =>
                 options.Listen(IPAddress.Loopback, browserPort.Value, listener => listener.UseHttps(certificate)));
-        });
+        }, deployment);
     }
 
     private async Task VerifySwitchAsync(IPage page, Destinations routes, WebApplication production)
@@ -300,6 +314,69 @@ public sealed partial class LiveKeycloakDelegationTests
         await page.Locator("fluent-menu-item:visible").Filter(new() { HasText = "Team test" }).PressAsync("Enter");
         await page.WaitForURLAsync(Shell("test") + "/resources**");
         await page.Locator("#resource-inventory").WaitForAsync();
+    }
+
+    private async Task VerifyScopedTemplateAsync(IPage page, WebApplication test)
+    {
+        const string create = "Authentication:RolePermissions:CloudShell.Inspector:0";
+        const string manage = "Authentication:RolePermissions:CloudShell.Inspector:1";
+        test.Configuration[create] = "resources.create";
+        test.Configuration[manage] = "resources.manage";
+        SetReaderScope(test, "team");
+        try
+        {
+            await page.GotoAsync(Shell("test") + "/resources/templates");
+            await page.WaitForSelectorAsync("#navmenu-toggle.collapsed");
+            var panel = page.Locator(".template-panel").Filter(new() { HasText = "Import group" });
+            async Task Apply(string name, string environment, char digest)
+            {
+                var document = $$"""
+                    name: {{name}}
+                    environmentId: {{environment}}
+                    metadata:
+                      resourceGroup.id: team
+                    resources:
+                      - type: application.container-app
+                        name: scoped-orders
+                        image: registry.example.test/orders@sha256:{{new string(digest, 64)}}
+                    """;
+                await panel.Locator(".monaco-editor").WaitForAsync();
+                await panel.EvaluateAsync("""
+                    (element, text) => {
+                        const editor = monaco.editor.getEditors().find(e => element.contains(e.getDomNode()));
+                        editor.setValue(text);
+                    }
+                    """, document);
+                await panel.GetByRole(AriaRole.Button, new() { Name = "Apply template" }).ClickAsync();
+            }
+
+            await Apply("Wrong", "production", 'c');
+            var status = page.Locator(".procedure-message").First;
+            await Assertions.Expect(status).ToContainTextAsync("Template operation denied.");
+            await Apply("Create", "test", 'a');
+            await Assertions.Expect(status).ToContainTextAsync("Applied template Create");
+            SetReaderScope(test, "other");
+            await Apply("Denied", "test", 'c');
+            await Assertions.Expect(status).ToContainTextAsync("Template operation denied.");
+            SetReaderScope(test, "team");
+            await Apply("Update", "test", 'b');
+            await Assertions.Expect(status).ToContainTextAsync("Applied template Update");
+            var runtime = Assert.IsType<DeploymentTestRuntime>(test.Services.GetRequiredService<
+                CloudShell.ControlPlane.Providers.IContainerApplicationRuntimeHandler>());
+            Assert.Contains(("application.container-app:scoped-orders",
+                "registry.example.test/orders@sha256:" + new string('b', 64)), runtime.Images);
+            Assert.DoesNotContain(runtime.Images, entry => entry.Image?.EndsWith(new string('c', 64)) == true);
+            var graph = test.Services.GetRequiredService<CloudShell.ResourceModel.ResourceGraphModel>();
+            var state = Assert.Single(graph.GetSnapshot().Resources, r => r.Name == "scoped-orders");
+            Assert.Equal("registry.example.test/orders@sha256:" + new string('b', 64),
+                state.ResourceAttributes["container.image"].ToString());
+        }
+        finally
+        {
+            test.Configuration[create] = null;
+            test.Configuration[manage] = null;
+            SetReaderScope(test, "*");
+        }
     }
 
     private async Task VerifyRegistrationGuardAsync(IPage page)

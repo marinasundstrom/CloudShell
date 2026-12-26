@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Use the selected Control Plane schema for [Resource Manager template imports](docs/resource-templates.md#scoped-template-deployment)
+  and verify scoped apply with Chromium and Keycloak.
+
 - Verify [scoped CLI deployments](docs/cli.md#apply-resource-templates) against
   a running CloudShell destination and return failure for uncommitted applies.
 

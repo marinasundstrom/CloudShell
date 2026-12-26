@@ -5,7 +5,7 @@
 - Status: Partially implemented
 - Strategy fit: High. Teams need to deploy, operate and diagnose apps together.
 - Canonical feature docs: [Hosting](../../hosting-model.md), [authorization](../../authentication-and-authorization.md), [container apps](../../resources/container-apps.md) and [deployments](../../orchestration-and-deployments.md).
-- Remaining action: Verify scoped deployment from Resource Manager and the CLI.
+- Remaining action: Preview deployment changes and verify readiness on a running container host.
 - Out of scope: Shared multi-tenant Control Planes, cluster scheduling, host shells and autonomous changes.
 
 ## Environment admission follow-up
@@ -56,8 +56,8 @@ client. Neither path requires CI, a Launcher or a third-party deployment tool.
 
 | Entry point | Existing starting point | Proposed complete workflow |
 | --- | --- | --- |
-| Resource Manager | Import group accepts YAML or JSON through Apply template. | Select the environment, load or edit the template, review changes, deploy and follow readiness and history without leaving the UI. |
-| [CLI](../../cli.md#apply-resource-templates) | `template apply` accepts a file, apply mode and remote `--control-plane` endpoint. | Preview and deploy non-interactively, wait for readiness or query progress later, and return structured diagnostics and a meaningful exit status for scripts. |
+| Resource Manager | [Scoped apply](../../resource-templates.md#scoped-template-deployment) uses destination schemas and permissions. | Select the environment, load or edit the template, review changes, deploy and follow readiness and history without leaving the UI. |
+| [CLI](../../cli.md#apply-resource-templates) | Scoped create, retry, digest update and denial are verified against a running Control Plane. | Preview and deploy non-interactively, wait for readiness or query progress later, and return structured diagnostics and a meaningful exit status for scripts. |
 
 ### Shared deployment workflow
 
@@ -72,10 +72,8 @@ Defer adapters for other targets until a concrete target needs one.
    digest and existing environment resources. Show the resolved destination,
    apply mode, proposed creates and updates, and validation diagnostics without
    mutating state. Keep registry credentials at the destination.
-2. **Apply.** Select Test explicitly and submit the template through
-   `ApplyResourceTemplateAsync`. Verify authorization for every affected
-   resource, including creation in the target group. Reject attempts to
-   modify unrelated resources. Keep validation and planning in the Control Plane.
+2. **Apply.** Use [destination authorization](../../resource-templates.md#scoped-template-deployment)
+   for the reviewed plan. Detect changes between review and submission.
 3. **Observe.** Distinguish accepted desired state from a ready workload.
    Verify the provider pulls the image and the expected version serves traffic.
 4. **Update.** Reapply unchanged, then change the digest and apply again.

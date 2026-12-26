@@ -305,7 +305,7 @@ public sealed partial class LiveKeycloakDelegationTests
 
     private async Task WithShellAsync(
         Func<WebApplication, string, WebApplication, WebApplication, Destinations, CancellationToken, Task> exercise,
-        Action<WebApplicationBuilder>? configureHost = null)
+        Action<WebApplicationBuilder>? configureHost = null, bool deployment = false)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(5));
         var ct = timeout.Token;
@@ -314,7 +314,7 @@ public sealed partial class LiveKeycloakDelegationTests
         try
         {
             var issuer = await StartKeycloakAsync(name, root, ct);
-            await using var test = await StartPlaneAsync(root, issuer, "test", ct);
+            await using var test = await StartPlaneAsync(root, issuer, "test", ct, deployment);
             await using var production = await StartPlaneAsync(root, issuer, "production", ct);
             using var routes = new Destinations(test, production);
             var builder = CreateBuilder(root, "shell", configureHost);
@@ -382,7 +382,7 @@ public sealed partial class LiveKeycloakDelegationTests
         return builder;
     }
 
-    private async Task<WebApplication> StartPlaneAsync(DirectoryInfo root, string issuer, string id, CancellationToken ct)
+    private async Task<WebApplication> StartPlaneAsync(DirectoryInfo root, string issuer, string id, CancellationToken ct, bool deployment = false)
     {
         var builder = CreateBuilder(root, id);
         var config = builder.Configuration;
@@ -436,6 +436,8 @@ public sealed partial class LiveKeycloakDelegationTests
             .UseStorageBackedSqlServerResourceProvider().UseSqlDatabaseResourceProvider()
             .UseConfigurationStoreResourceProvider().UseSecretsVaultResourceProvider()
             .UseDeviceRegistryResourceProvider().UseEventBrokerResourceProvider().UseRabbitMQResourceProvider();
+        if (deployment)
+            builder.Services.AddSingleton<IContainerApplicationRuntimeHandler, DeploymentTestRuntime>();
         builder.Services.AddKeyedSingleton("scoped", new LiveLogs(id, "cloudshell.network:orders"));
         builder.Services.AddSingleton<ILogProvider>(sp => sp.GetRequiredKeyedService<LiveLogs>("scoped"));
         builder.Services.AddSingleton(new LiveLogs(id));
