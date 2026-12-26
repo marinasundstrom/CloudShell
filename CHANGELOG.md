@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Explain [effective resource access](docs/authentication-and-authorization.md#effective-resource-access)
+  with the destination's matching permissions and scopes
+  ([ADR-20261226-006](ADR.md#adr-20261226-006-explain-resource-access-at-the-destination)).
+
 - Add [container app scaling rules](docs/resources/container-apps.md#demand-based-scaling) for HTTP concurrency and provider-reported backlog, including RabbitMQ activation from zero on local Docker ([ADR-20261226-005](ADR.md#adr-20261226-005-keep-activation-outside-container-app-replicas)).
 
 - Verify [destination role changes](docs/authentication-and-authorization.md#destination-role-changes)

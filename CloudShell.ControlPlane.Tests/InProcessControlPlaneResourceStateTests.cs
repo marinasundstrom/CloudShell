@@ -173,6 +173,52 @@ public sealed class InProcessControlPlaneResourceStateTests
     }
 
     [Fact]
+    public async Task EffectiveAccessExplainsOnlyCompleteGrantsAndDeduplicatesActionPermissions()
+    {
+        var reader = CreateClaimsAuthorization(
+            new Claim(ClaimTypes.Role, "CloudShell.Reader"),
+            new Claim(ClaimTypes.Role, "unmapped-private-role"),
+            new Claim(CloudShellAuthorizationClaimTypes.ResourceGroup, "*"),
+            new Claim(CloudShellAuthorizationClaimTypes.ResourcePermission,
+                ResourcePermissionClaimAuthorization.CreateResourcePermissionClaimValue("app", CommonResourceOperationPermissions.LifecycleAction)));
+        var plane = CreateControlPlane([CreateResource("app", ResourceState.Stopped)], authorization: reader);
+        var report = await plane.GetEffectiveAccessAsync("app");
+        Assert.NotNull(report);
+        Assert.Equal(ResourceAccessLevel.Operate, report.AccessLevel);
+        Assert.Equal(3, report.ResourcePermissions.Count);
+        var read = report.ResourcePermissions.Single(p => p.Permission == CloudShellPermissions.Resources.Read);
+        Assert.True(read.Allowed);
+        Assert.Contains(new ResourceGrantSource(ResourceGrantSourceKind.RolePermission, "CloudShell.Reader"), read.Sources);
+        Assert.Contains(new ResourceGrantSource(ResourceGrantSourceKind.ResourceGroupClaim, Wildcard: true), read.Sources);
+        var lifecycle = report.ResourcePermissions.Single(p => p.Permission == CommonResourceOperationPermissions.LifecycleAction);
+        Assert.Equal(ResourceGrantSourceKind.ResourcePermissionClaim, Assert.Single(lifecycle.Sources).Kind);
+        Assert.Empty(Assert.Single(report.ResourcePermissions, p => !p.Allowed).Sources);
+        Assert.DoesNotContain("unmapped-private-role", JsonSerializer.Serialize(report));
+        Assert.Null(await plane.GetEffectiveAccessAsync("missing"));
+    }
+
+    [Fact]
+    public async Task EffectiveAccessWithholdsHiddenTargetsAndExplainsManageFallback()
+    {
+        var app = CreateResource("app", ResourceState.Stopped);
+        var denied = CreateControlPlane([app], authorization: CreateClaimsAuthorization(
+            new Claim(ClaimTypes.Role, "CloudShell.Reader"),
+            new Claim(CloudShellAuthorizationClaimTypes.ResourceGroup, "another-group")));
+        Assert.Null(await denied.GetEffectiveAccessAsync("app"));
+
+        var manage = CreateClaimsAuthorization(new Claim(CloudShellAuthorizationClaimTypes.ResourcePermission,
+            ResourcePermissionClaimAuthorization.CreateResourcePermissionClaimValue("app", CloudShellPermissions.Resources.Manage)));
+        var report = await CreateControlPlane([app], authorization: manage).GetEffectiveAccessAsync("app");
+        Assert.NotNull(report);
+        Assert.Null(report.ResourceGroupId);
+        Assert.Empty(report.GroupPermissions);
+        Assert.Equal(ResourceAccessLevel.Manage, report.AccessLevel);
+        Assert.All(report.ResourcePermissions, p => Assert.True(p.Allowed));
+        Assert.All(report.ResourcePermissions.Where(p => p.Permission != CloudShellPermissions.Resources.Manage),
+            p => Assert.Equal(ResourceGrantSourceKind.ManagePermission, Assert.Single(p.Sources).Kind));
+    }
+
+    [Fact]
     public async Task GetResourceOperationCapabilities_UsesActionSpecificPermissions()
     {
         var resource = CreateResource(

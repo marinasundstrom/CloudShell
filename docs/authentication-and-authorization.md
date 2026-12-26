@@ -625,6 +625,34 @@ Role permissions and group scopes can be replaced in configuration:
 
 The role claim type is configured with `Authentication:RoleClaimType`.
 
+### Effective resource access
+
+`IResourceManager.GetEffectiveAccessAsync(resourceId)` reports the current
+caller's access at the selected Control Plane. It accepts no subject or scope
+override. Missing and unreadable targets yield no report. A group ID and
+its decisions appear only when that group is readable.
+
+`ResourceEffectiveAccess` shows the resource access level and separate
+permission decisions for reading, managing and the distinct permissions
+required by advertised resource actions. Management covers read and action
+checks. A visible group's rows cover reading and managing that group and
+creating resources in it. These are permission checks. A provider can still
+reject an operation or report it unavailable in the current runtime state.
+
+The built-in evaluator uses one version of the role mappings for the report.
+A resource-permission claim can grant access directly. Otherwise a matching
+permission needs a matching group or eligible resource scope. These can come
+from different roles or claims. Only complete matches contribute sources.
+The report identifies matching roles, wildcard permission and scope matches,
+claim kinds, authorization bypass and management fallback. It omits raw
+claims, unrelated roles and unmatched grants. Custom authorization services
+report policy decisions without inferred role names.
+
+Reports are transient. Never persist one as a grant or reuse one to authorize
+a command. Inspecting another principal requires separate authority and is
+outside this operation. [Declared workload grants](resource-identity-and-permissions.md)
+and provider materialization status remain separate.
+
 ### Destination role changes
 
 The registered claims authorization service reads `Authentication:RolePermissions`

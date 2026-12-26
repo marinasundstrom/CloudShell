@@ -167,6 +167,18 @@ public sealed class InProcessControlPlane(
         return Task.FromResult(ApplyLivenessStatus(resourceManager.GetResource(resourceId)));
     }
 
+    public Task<ResourceEffectiveAccess?> GetEffectiveAccessAsync(
+        string resourceId, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var resource = resourceManager.GetResource(resourceId);
+        if (resource is null || !authorization.IsAuthenticated)
+            return Task.FromResult<ResourceEffectiveAccess?>(null);
+
+        var group = resourceManager.GetGroupForResource(resource.Id);
+        return Task.FromResult(ResourceAccessReport.Create(authorization, resource, group?.Id));
+    }
+
     public Task<IReadOnlyList<Resource>> ListResourceChildrenAsync(
         string resourceId,
         CancellationToken cancellationToken = default)

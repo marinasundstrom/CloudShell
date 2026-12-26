@@ -27,87 +27,101 @@ public sealed class ClaimsCloudShellAuthorizationService(
     public bool IsAuthenticated =>
         BypassAuthorization || User.Identity?.IsAuthenticated == true && (admission?.Allows(User) ?? true);
 
-    public bool HasPermission(string permission) => HasPermission(permission, Grants);
-
-    private bool HasPermission(string permission, CloudShellAuthenticationOptions grants) =>
+    public bool HasPermission(string permission) =>
         BypassAuthorization ||
-        IsAuthenticated && HasClaim(CloudShellAuthenticationOptions.PermissionClaimType, permission, grants);
+        IsAuthenticated && HasClaim(CloudShellAuthenticationOptions.PermissionClaimType, permission, Grants);
 
-    public bool CanAccessResourceGroup(string? resourceGroupId, string permission)
+    public bool CanAccessResourceGroup(string? resourceGroupId, string permission) =>
+        Evaluate(null, resourceGroupId, permission, Grants, null);
+
+    public bool CanAccessResource(string resourceId, string? resourceGroupId, string permission) =>
+        Evaluate(resourceId, resourceGroupId, permission, Grants, null);
+
+    internal Func<string?, string?, string, ResourcePermissionDecision> CaptureEvaluator()
+    {
+        var mappings = Grants;
+        return (resource, group, permission) =>
+        {
+            var sources = new List<ResourceGrantSource>();
+            var allowed = Evaluate(resource, group, permission, mappings, sources);
+            return new(permission, allowed, allowed ? sources.Distinct().ToArray() : []);
+        };
+    }
+
+    private bool Evaluate(string? resource, string? group, string permission,
+        CloudShellAuthenticationOptions mappings, List<ResourceGrantSource>? sources)
     {
         if (BypassAuthorization)
         {
+            sources?.Add(new(ResourceGrantSourceKind.AuthorizationDisabled));
             return true;
         }
 
-        var grants = Grants;
-        if (!HasPermission(permission, grants))
-        {
+        if (resource is null ? !IsAuthenticated : admission is not null && !admission.Allows(User))
             return false;
+
+        var direct = resource is not null && HasResourcePermissionClaim(resource, permission);
+        if (direct)
+        {
+            if (sources is null) return true;
+            sources.Add(new(ResourceGrantSourceKind.ResourcePermissionClaim));
         }
 
-        var scope = resourceGroupId ?? CloudShellAuthenticationOptions.UngroupedScope;
-        return HasClaim(CloudShellAuthenticationOptions.ResourceGroupClaimType, scope, grants);
+        var start = sources?.Count ?? 0;
+        if (!HasClaim(CloudShellAuthenticationOptions.PermissionClaimType, permission, mappings, sources))
+            return direct;
+
+        var scoped = HasClaim(CloudShellAuthenticationOptions.ResourceGroupClaimType,
+            group ?? CloudShellAuthenticationOptions.UngroupedScope, mappings, sources);
+        if (scoped && sources is null) return true;
+        if (resource is not null && !HasAnyResourcePermissionClaim())
+            scoped |= HasClaim(CloudShellAuthenticationOptions.ResourceClaimType, resource, mappings, sources);
+
+        // A permission without a matching scope contributes no grant.
+        if (!scoped && sources is not null) sources.RemoveRange(start, sources.Count - start);
+        return direct || scoped;
     }
 
-    public bool CanAccessResource(string resourceId, string? resourceGroupId, string permission)
+    private bool HasClaim(string claimType, string value, CloudShellAuthenticationOptions mappings,
+        List<ResourceGrantSource>? sources = null)
     {
-        if (BypassAuthorization)
+        bool Matches(string grant) => grant == CloudShellPermissions.All ||
+            string.Equals(grant, value, StringComparison.OrdinalIgnoreCase);
+        var matched = false;
+        foreach (var claim in User.Claims)
         {
-            return true;
+            if (!string.Equals(claim.Type, claimType, StringComparison.OrdinalIgnoreCase) || !Matches(claim.Value))
+                continue;
+            if (sources is null) return true;
+            matched = true;
+            sources.Add(new(claimType switch
+            {
+                CloudShellAuthenticationOptions.PermissionClaimType => ResourceGrantSourceKind.PermissionClaim,
+                CloudShellAuthenticationOptions.ResourceGroupClaimType => ResourceGrantSourceKind.ResourceGroupClaim,
+                _ => ResourceGrantSourceKind.ResourceClaim
+            }, Wildcard: claim.Value == CloudShellPermissions.All));
         }
 
-        if (admission is not null && !admission.Allows(User))
-            return false;
-
-        if (HasResourcePermissionClaim(resourceId, permission))
-        {
-            return true;
-        }
-
-        var grants = Grants;
-        if (!HasClaim(CloudShellAuthenticationOptions.PermissionClaimType, permission, grants))
-        {
-            return false;
-        }
-
-        var groupScope = resourceGroupId ?? CloudShellAuthenticationOptions.UngroupedScope;
-        if (HasClaim(CloudShellAuthenticationOptions.ResourceGroupClaimType, groupScope, grants))
-        {
-            return true;
-        }
-
-        return !HasAnyResourcePermissionClaim() &&
-               HasClaim(CloudShellAuthenticationOptions.ResourceClaimType, resourceId, grants);
-    }
-
-    private bool HasClaim(string claimType, string value, CloudShellAuthenticationOptions grants) =>
-        User.Claims
-            .Where(claim => string.Equals(claim.Type, claimType, StringComparison.OrdinalIgnoreCase))
-            .Any(claim =>
-                string.Equals(claim.Value, CloudShellPermissions.All, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(claim.Value, value, StringComparison.OrdinalIgnoreCase)) ||
-        HasRoleGrant(claimType, value, grants);
-
-    private bool HasRoleGrant(string claimType, string value, CloudShellAuthenticationOptions mappings)
-    {
         var grants = claimType switch
         {
             CloudShellAuthenticationOptions.PermissionClaimType => mappings.RolePermissions,
             CloudShellAuthenticationOptions.ResourceGroupClaimType => mappings.RoleResourceGroups,
             _ => null
         };
-
-        if (grants is null)
+        if (grants is null) return matched;
+        foreach (var role in Roles())
         {
-            return false;
+            foreach (var grant in grants.GetValueOrDefault(role, []))
+            {
+                if (!Matches(grant)) continue;
+                if (sources is null) return true;
+                matched = true;
+                sources.Add(new(claimType == CloudShellAuthenticationOptions.PermissionClaimType
+                    ? ResourceGrantSourceKind.RolePermission : ResourceGrantSourceKind.RoleResourceGroup,
+                    role, grant == CloudShellPermissions.All));
+            }
         }
-
-        return Roles().Any(role =>
-            grants.GetValueOrDefault(role, [])
-                .Any(grant =>
-                    string.Equals(grant, CloudShellPermissions.All, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(grant, value, StringComparison.OrdinalIgnoreCase)));
+        return matched;
     }
 
     private IEnumerable<string> Roles() =>

@@ -1,3 +1,4 @@
+using CloudShell.Abstractions.Authorization;
 using CloudShell.Abstractions.Logs;
 using CloudShell.Abstractions.Notifications;
 using CloudShell.Abstractions.Observability;
@@ -50,6 +51,12 @@ public interface IResourceManager
     Task<Resource?> GetResourceAsync(
         string resourceId,
         CancellationToken cancellationToken = default);
+
+    /// <summary>Returns the current caller's access or null for hidden, missing or unsupported resources.</summary>
+    Task<ResourceEffectiveAccess?> GetEffectiveAccessAsync(
+        string resourceId,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<ResourceEffectiveAccess?>(null);
 
     Task<IReadOnlyList<Resource>> ListResourceChildrenAsync(
         string resourceId,

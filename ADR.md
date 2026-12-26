@@ -11,6 +11,15 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-006: Explain resource access at the destination
+
+The shell and Control Plane can map the same user to different scopes.
+Have the destination explain its own decisions for the current caller and a
+readable resource. Use the same claims evaluator for checks and explanations.
+Only matched sources cross the boundary. Keep [effective access](docs/authentication-and-authorization.md#effective-resource-access)
+separate from declared workload grants and procedure availability. Every
+operation still requires its own authorization check.
+
 ### ADR-20261226-005: Keep activation outside container app replicas
 
 An HTTP request or queued item must be observable when an app has zero running
