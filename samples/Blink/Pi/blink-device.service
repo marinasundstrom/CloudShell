@@ -1,0 +1,14 @@
+[Unit]
+Description=CloudShell smart LED
+Wants=blink-link.service
+After=blink-link.service
+StartLimitIntervalSec=0
+
+[Service]
+WorkingDirectory=%h/.local/share/cloudshell-blink/current
+ExecStart=/bin/bash -c 'source ./device.env && exec ./app/Blink.Device'
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

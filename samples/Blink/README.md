@@ -56,19 +56,29 @@ Each service reads the same registry and can send to any device. The device subs
 
 ## Raspberry Pi
 
-From this directory, publish for a 64-bit Raspberry Pi OS installation:
+Deploy one device agent per Pi from the CloudShell host. Use 64-bit Raspberry Pi OS with SSH enabled. The deployer needs SSH key access to the Pi. Each Pi needs SSH key access back to the CloudShell host for the registry and MQTT connections. Both connections stay on the LAN.
 
-```sh
-dotnet publish Device -c Release -r linux-arm64 --self-contained -o /tmp/blink-pi
+On each Pi, configure an SSH alias in the deployment user's `~/.ssh/config`. Substitute the CloudShell host's LAN hostname and SSH username.
+
+```sshconfig
+Host blink-host
+    HostName cloudshell.local
+    User your-host-user
 ```
 
-Copy that directory to the Pi. Keep the registry and MQTT listener on the host's loopback interface and forward both over an SSH connection from the Pi:
+Run `ssh blink-host true` once on the Pi to verify the host key and authentication. Enable its user services at boot with `sudo loginctl enable-linger "$(id -un)"`. For physical output, give this user access to the GPIO device on the Pi.
+
+From the Blink directory on the host, start the CloudShell services and use the same exported `BLINK_ENROLLMENT_TOKEN` and `BLINK_MQTT_PASSWORD` as the running sample. Give each light a unique, stable name. For example, two workbench lights and one hallway light can be deployed as follows:
 
 ```sh
-ssh -N -L 7280:127.0.0.1:7280 -L 7283:127.0.0.1:7283 user@cloudshell-host
+BLINK_GPIO=17 ./deploy-pi.sh pi@bench-left.local bench-left workbench
+BLINK_GPIO=17 ./deploy-pi.sh pi@bench-right.local bench-right workbench
+./deploy-pi.sh pi@hall.local hall hallway
 ```
 
-In a second Pi shell, supply the enrollment token and MQTT password from the host. Set `BLINK_NAME` to the device name and `BLINK_GPIO` to the BCM pin of an attached active-high LED with its series resistor. Run `./Blink.Device` as a user with GPIO access. Leaving `BLINK_GPIO` unset selects the console simulator.
+The deployer publishes a self-contained Linux ARM64 agent, copies it over SSH, and installs two systemd user services. One maintains the SSH forwards for ports 7280 and 7283. The other enrolls the light and consumes MQTT commands. Use the BCM pin number for an attached active-high LED with its series resistor. Omit `BLINK_GPIO` to use console output, as in the hallway example. Rerun the same deployment command to update that Pi.
+
+Refresh the operator's device list to verify enrollment. On the Pi, use `journalctl --user -u blink-link -u blink-device -f` to follow the connection and light reports. To take a Pi out of service, run `systemctl --user disable --now blink-device blink-link` on it.
 
 ## Remote clients
 

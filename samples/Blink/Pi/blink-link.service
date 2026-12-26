@@ -1,0 +1,11 @@
+[Unit]
+Description=CloudShell Blink registry and MQTT connection
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/bin/ssh -NT -o BatchMode=yes -o StrictHostKeyChecking=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -L 127.0.0.1:7280:127.0.0.1:7280 -L 127.0.0.1:7283:127.0.0.1:7283 blink-host
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
