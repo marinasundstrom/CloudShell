@@ -27,8 +27,11 @@ shell, cp and mv commands. An HTTP success must carry the new opaque
 `X-CloudShell-Route` response header before the old group can retire.
 
 If the published route fails its checks, callers can see errors during
-the probe window. The bridge restores the previous configuration and
-checks the old route again. The orchestrator removes the failed group
+the probe window. Before switching, the bridge saves a copy of the
+serving configuration inside the ingress container. On failure it restores
+the host file and moves the local backup back into place inside Traefik.
+This avoids rereading a newly replaced bind mount during rollback. The
+bridge checks the old route identifier and HTTP status again. The orchestrator removes the failed group
 by label. The accepted template still contains the requested digest.
 Inspect the diagnostics and submit a corrected digest. Runtime replica
 metadata follows the route recorded in `dynamic.yml`. Keep that file

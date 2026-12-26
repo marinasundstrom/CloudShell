@@ -250,9 +250,23 @@ group scope between updates must prevent the pull while the original version
 continues to serve. Restoring access allows the update. The test refreshes
 **Health** and checks the Orders app's status.
 
-These live scenarios cover image deployments to an existing app on a
-local Docker daemon. They do not verify first-time app creation, automatic
-rollback, a remote Docker context or multi-replica traffic switching.
+Run the CLI [staged replacement](orchestration-and-deployments.md#staged-docker-replacements)
+check with Docker and `traefik:v3.0`.
+
+```bash
+dotnet test CloudShell.Sample.Tests --filter FullyQualifiedName~CliSwitchesTrafficAndRollsBackUnreadyReplicas
+```
+
+The test matches response hostnames to both running containers before
+and after switching digests. It samples the public endpoint while a third
+digest returns 503 on just replica two. It then deploys an image that
+passes direct checks and returns 503 only through Traefik. The test
+requires the previous route identifier, both previous backends and healthy
+HTTP content to return automatically. Neither failure should leave any
+candidate containers running.
+
+These scenarios target existing apps on a local daemon. Creation and
+remote Docker contexts remain outside this coverage.
 
 ### Seeded Settings And Secrets
 

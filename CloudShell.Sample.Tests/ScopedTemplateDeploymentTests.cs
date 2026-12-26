@@ -177,6 +177,26 @@ public sealed class ScopedTemplateDeploymentTests : IAsyncLifetime
         var output = await stdout + await stderr;
         Assert.True(expected == process.ExitCode, output);
         if (expected == 0) Assert.Contains("Template applied.", output);
+        else if (live is { Staged: true }) Assert.Contains("Template committed with errors.", output);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    [Trait("Category", "DockerIntegration")]
+    public async Task CliSwitchesTrafficAndRollsBackUnreadyReplicas()
+    {
+        live = new LiveContainerRollout(staged: true);
+        await live.StartAsync();
+        await StartAsync();
+        var first = await live.PublishAsync("first");
+        await Apply("orders", first, "update-existing", 0);
+        await live.AssertServingAsync(first, "first");
+        var second = await live.PublishAsync("second");
+        await Apply("orders", second, "update-existing", 0);
+        await live.AssertServingAsync(second, "second");
+        await live.AssertRollbackAsync(second, broken => Apply("orders", broken, "update-existing", 1));
+        await live.AssertRouteRestoredAsync(second, broken => Apply("orders", broken, "update-existing", 1));
+        Assert.Equal(ResourceHealthStatus.Healthy, (await destination.RefreshResourceHealthAsync(Orders))?.Status);
     }
 
     [Fact]

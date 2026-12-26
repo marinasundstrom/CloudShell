@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Verify [CLI traffic switching and automatic rollback](docs/resource-templates.md#live-docker-verification)
+  with two live replicas, one failed candidate and a failed public route.
+
 - Stage local Docker HTTP replacements, confirm traffic switching and
   roll back failed readiness or ingress checks.
   See [ADR-20261226-014](ADR.md#adr-20261226-014-stage-docker-http-replicas-behind-the-existing-ingress).

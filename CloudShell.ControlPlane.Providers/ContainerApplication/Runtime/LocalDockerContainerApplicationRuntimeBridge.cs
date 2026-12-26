@@ -1028,7 +1028,9 @@ public sealed partial class LocalDockerContainerApplicationRuntimeBridge(
                         if (previous is not null)
                         {
                             await PublishRoutesAsync(path, previous, CancellationToken.None);
-                            await ReloadRoutesAsync(definition, CancellationToken.None);
+                            await commandRunner.ForResource(definition.ResourceId).RunAsync("docker",
+                                ["exec", definition.IngressContainerName, "mv", "/tmp/routes/previous.bak", "/tmp/routes/dynamic.yml"],
+                                CancellationToken.None);
                             if (definition.ActiveRoute is { } route)
                                 await WaitForIngressAsync(definition, resource, endpoint, CancellationToken.None, route.Marker);
                         }
@@ -1100,7 +1102,8 @@ public sealed partial class LocalDockerContainerApplicationRuntimeBridge(
 
     private Task ReloadRoutesAsync(LocalDockerContainerApplicationRuntimeDefinition definition, CancellationToken token) =>
         commandRunner.ForResource(definition.ResourceId).RunAsync("docker",
-            ["exec", definition.IngressContainerName, "/bin/sh", "-ec", CopyRoutes], token);
+            ["exec", definition.IngressContainerName, "/bin/sh", "-ec",
+                "cp /tmp/routes/dynamic.yml /tmp/routes/previous.bak && " + CopyRoutes], token);
 
     private async Task WaitForIngressAsync(
         LocalDockerContainerApplicationRuntimeDefinition definition,
