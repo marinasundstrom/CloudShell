@@ -909,6 +909,19 @@ public sealed class RemoteControlPlaneAuthenticationTests
         Assert.Null(await client.GetMembershipDirectoryAsync());
         Assert.Null(await client.GetAdministrationAsync());
         await client.ListResourceGroupsAsync();
+        Assert.False(await denied.SetAccessAsync(email, null));
+        var changed = level == TenantAccessLevel.Reader ? TenantAccessLevel.Contributor : TenantAccessLevel.Reader;
+        Assert.True(await invitations.SetAccessAsync(email, changed));
+        http.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        var path = "/api/control-plane/v1/environment";
+        Assert.Equal(HttpStatusCode.Forbidden, (await http.GetAsync(path)).StatusCode);
+        var replacement = await GetPasswordTokenAsync(app.GetTestClient(), email, password);
+        http.DefaultRequestHeaders.Authorization = new("Bearer", replacement);
+        Assert.Equal(HttpStatusCode.OK, (await http.GetAsync(path)).StatusCode);
+        Assert.True(await invitations.SetAccessAsync(email, null));
+        Assert.Equal(HttpStatusCode.Forbidden, (await http.GetAsync(path)).StatusCode);
+        Assert.True(await invitations.SetAccessAsync(email, level));
+        Assert.Equal(HttpStatusCode.Forbidden, (await http.GetAsync(path)).StatusCode);
     }
 
     [Theory]

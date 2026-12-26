@@ -2,6 +2,7 @@
 @rendermode InteractiveServer
 @implements IDisposable
 @inject UnsavedChangesState UnsavedChanges
+@inject IEnumerable<IAdministrationManager> Administration
 @inject IAccountService Accounts
 @inject ICloudShellAuthorizationService Authorization
 @inject IStringLocalizer<SharedResource> L
@@ -31,6 +32,11 @@ else
             </FluentButton>
         </Actions>
     </PageHeading>
+
+    @if (Authorization.HasPermission(CloudShellPermissions.Administration.ReadMembers) && HasTenant)
+    {
+        <FluentAnchor Appearance="Appearance.Accent" Href="/tenant">@L["Invite users and manage tenant access"]</FluentAnchor>
+    }
 
     @if (Accounts.LocalUserStoreKind == CloudShellLocalUserStoreKind.InMemory)
     {
@@ -199,11 +205,15 @@ else
     private string? Message { get; set; }
     private bool IsCreating { get; set; }
 
+    private bool HasTenant;
     private bool CanConfigureUsers =>
         Authorization.IsAuthenticated && Authorization.HasPermission(CloudShellPermissions.Identity.ManageUsers);
 
     protected override async Task OnInitializedAsync()
     {
+        if (CanConfigureUsers && Authorization.HasPermission(CloudShellPermissions.Administration.ReadMembers) &&
+            Administration.FirstOrDefault() is { } manager)
+            HasTenant = await manager.GetAdministrationAsync() is { CanReadMembers: true };
         if (CanConfigureUsers &&
             Accounts.SupportsLocalUserAdministration)
         {

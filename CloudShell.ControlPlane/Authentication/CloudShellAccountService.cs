@@ -152,8 +152,9 @@ public sealed class CloudShellAccountService(
         if (user?.Email is null) return null;
 
         var admission = services.GetService<EnvironmentAdmission>();
-        bool? member = admission?.Allows(new System.Security.Claims.ClaimsPrincipal(
-            new System.Security.Claims.ClaimsIdentity([new(System.Security.Claims.ClaimTypes.NameIdentifier, user.Id)], "local")));
+        bool? member = admission?.ManagedMember(user.Id) is { } managed ? !managed.Suspended :
+            admission?.Allows(new System.Security.Claims.ClaimsPrincipal(
+                new System.Security.Claims.ClaimsIdentity([new(System.Security.Claims.ClaimTypes.NameIdentifier, user.Id)], "local")));
         if (member == false && !CanManageUsers) return null;
 
         var roles = await manager.GetRolesAsync(user);

@@ -25,10 +25,12 @@ internal sealed class TenantInvitations(IServiceScopeFactory scopes, IAccountSer
         authorization.HasPermission(CloudShellPermissions.Administration.ReadMembers) &&
         authorization.HasPermission(CloudShellPermissions.Administration.InviteMembers);
 
-    private void Admit(string id)
+    private void Admit(string id, string marker)
     {
         var authority = options.Value.BuiltInAuthority;
-        admission!.AdmitLocal(id, authority.Enabled ? authority.Issuer : null);
+        var parts = marker.Split('|');
+        admission!.AdmitLocal(id, authority.Enabled ? authority.Issuer : null,
+            parts.Length == 2 ? parts[1] : "", parts[0] == "suspended");
     }
 
     internal async Task RestoreAsync()
@@ -36,9 +38,9 @@ internal sealed class TenantInvitations(IServiceScopeFactory scopes, IAccountSer
         if (!Available) return;
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<CloudShellIdentityDbContext>();
-        foreach (var id in await db.UserTokens.AsNoTracking().Where(t => t.LoginProvider == Provider && t.Name == "member")
-                     .Select(t => t.UserId).ToListAsync())
-            Admit(id);
+        foreach (var row in await db.UserTokens.AsNoTracking().Where(t => t.LoginProvider == Provider && t.Name == "member")
+                     .Select(t => new { t.UserId, t.Value }).ToListAsync())
+            Admit(row.UserId, row.Value!);
     }
 
     public async Task<IReadOnlyList<PendingInvitation>> ListAsync(CancellationToken token = default)
@@ -120,10 +122,53 @@ internal sealed class TenantInvitations(IServiceScopeFactory scopes, IAccountSer
                 !(await users.SetAuthenticationTokenAsync(user, Provider, "member", role)).Succeeded) return false;
         }
         await transaction.CommitAsync(token);
-        if (!cancel) Admit(user.Id);
+        if (!cancel) Admit(user.Id, $"CloudShell.{ticket.Level}");
         attempt.Subject = AccessAudit.Reference(user.Id);
         attempt.Outcome = cancel ? "cancelled" : "accepted";
         return true;
+    }
+
+    public async Task<bool> SetAccessAsync(string email, TenantAccessLevel? level, CancellationToken token = default)
+    {
+        bool CanManage() => Available && authorization.IsAuthenticated &&
+            authorization.HasPermission(CloudShellPermissions.Administration.ReadMembers) &&
+            authorization.HasPermission(CloudShellPermissions.Administration.ManageMembers);
+        using var attempt = audit.Begin(authorization, level is null ? "suspend-member" : "assign-member-role", "tenant", token);
+        if (!CanManage() || string.IsNullOrWhiteSpace(email) || (level.HasValue && !Enum.IsDefined(level.Value))) return false;
+        var gate = admission!.MembershipChanges;
+        await gate.WaitAsync(token);
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<CloudShellIdentityDbContext>();
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+            await using var transaction = await db.Database.BeginTransactionAsync(token);
+            var user = await users.FindByEmailAsync(email.Trim());
+            if (user is null || admission.ManagedMember(user.Id) is null ||
+                await users.GetAuthenticationTokenAsync(user, Provider, "member") is not { } marker) return false;
+            var oldRole = marker.Split('|')[0];
+            var role = level is null ? "suspended" : $"CloudShell.{level}";
+            if (oldRole == role || (level is not null && !SafeRole(role))) return false;
+            var roles = await users.GetRolesAsync(user);
+            if (oldRole == "suspended" ? roles.Count != 0 :
+                oldRole is not ("CloudShell.Reader" or "CloudShell.Contributor") || roles.Count != 1 || roles[0] != oldRole)
+                return false;
+            if (roles.Count > 0 && !(await users.RemoveFromRoleAsync(user, oldRole)).Succeeded) return false;
+            if (level is not null && !(await users.AddToRoleAsync(user, role)).Succeeded) return false;
+            var version = Guid.NewGuid().ToString("N");
+            foreach (var claim in (await users.GetClaimsAsync(user)).Where(c => c.Type == EnvironmentAdmission.VersionClaim))
+                if (!(await users.RemoveClaimAsync(user, claim)).Succeeded) return false;
+            var updated = $"{role}|{version}";
+            if (!(await users.AddClaimAsync(user, new(EnvironmentAdmission.VersionClaim, version))).Succeeded ||
+                !(await users.SetAuthenticationTokenAsync(user, Provider, "member", updated)).Succeeded ||
+                !(await users.UpdateSecurityStampAsync(user)).Succeeded || !CanManage()) return false;
+            await transaction.CommitAsync(token);
+            Admit(user.Id, updated);
+            attempt.Subject = AccessAudit.Reference(user.Id);
+            attempt.Outcome = role;
+            return true;
+        }
+        finally { gate.Release(); }
     }
 
     private bool SafeRole(string role)

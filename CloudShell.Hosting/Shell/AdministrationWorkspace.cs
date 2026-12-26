@@ -9,6 +9,7 @@ namespace CloudShell.Hosting.Shell;
 internal sealed record AdministrationWorkspace(ControlPlaneAdministration? Destination, bool Support,
     bool Invitations, bool Unavailable)
 {
+    internal bool ManageMembers { get; init; }
     internal bool Service => Destination?.CanReadServiceDirectory == true || Support;
     internal bool Tenant => Destination is { TenantId: not null, CanReadMembers: true };
 
@@ -24,7 +25,12 @@ internal sealed record AdministrationWorkspace(ControlPlaneAdministration? Desti
             var destination = services.GetService<IAdministrationManager>() is { } manager
                 ? await manager.GetAdministrationAsync(token) : null;
             var invite = local && destination?.CanInviteMembers == true && services.GetService<ITenantInvitations>() is not null;
-            return new(destination, support, invite, false);
+            return new(destination, support, invite, false)
+            {
+                ManageMembers = local && authorization.IsAuthenticated && destination?.CanReadMembers == true &&
+                    authorization.HasPermission(CloudShellPermissions.Administration.ManageMembers) &&
+                    services.GetService<ITenantInvitations>() is not null
+            };
         }
         catch (Exception) when (!token.IsCancellationRequested)
         {

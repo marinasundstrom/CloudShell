@@ -8,7 +8,7 @@ the wildcard administrator role retains every permission.
 | --- | --- |
 | `CloudShell.ServiceAdministrator` | Read the directory with `service.directory.read` and inspect a local account with `identity.users.inspect`. |
 | `CloudShell.HelpDesk` | [Look up one local account](authentication-and-authorization.md#help-desk-account-inspection) by email. No directory listing. |
-| `CloudShell.TenantAdministrator` | Read members with `tenant.members.read` and invite new members with `tenant.members.invite`. |
+| `CloudShell.TenantAdministrator` | Read members with `tenant.members.read` invite new members with `tenant.members.invite` and change invited accounts with `tenant.members.manage`. |
 
 These roles grant no resource actions, shared settings, platform user creation
 or shell configuration. An authorized host administrator assigns administrative
@@ -53,6 +53,20 @@ connection as other managers. Clients must discard results when the binding
 ends and must not infer resource authority from a directory entry. No
 cross-tenant directory or billing system is configured by the combined host.
 
+## Manage users in Tenant console
+
+Open **Members** and choose **Manage access** beside an invited user.
+Assign Reader or Contributor, or suspend access. Assign a level again to
+restore a suspended membership. Host-configured identities, other tenants
+and administrative accounts are outside this workflow. The directory
+identifies suspended members without deleting the local account.
+
+Each change rotates the local security stamp and assigns a new membership
+version. Earlier cookies and bearer tokens fail subsequent environment
+admission checks even if the original level is restored. Users sign in
+again for fresh credentials. Changes do not terminate running workloads
+or forcibly close every existing stream.
+
 ## Local invitations
 
 `ITenantInvitations` runs on a combined host with persistent built-in
@@ -77,6 +91,5 @@ acceptance without recording the code or email.
 Accepted membership applies to the current tenant and environment. The
 issuing host restores it on startup and recognizes the local cookie and
 enabled built-in bearer issuer. This workflow targets one persistent host.
-It does not synchronize caches across replicas, change existing members'
-roles or revoke active sessions. Other destinations still require their own
+It does not synchronize caches across replicas. Other destinations still require their own
 membership. Keep each environment's Identity database private and isolated.

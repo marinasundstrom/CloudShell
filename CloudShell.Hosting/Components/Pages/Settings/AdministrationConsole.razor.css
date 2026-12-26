@@ -11,3 +11,4 @@
     .member { grid-template-columns:auto minmax(0,1fr); gap:.5rem; }
     .member ::deep > :last-child { grid-column:2; }
 }
+.edit { grid-column:2/-1; }

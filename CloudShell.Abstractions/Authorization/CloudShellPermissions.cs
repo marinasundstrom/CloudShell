@@ -250,6 +250,7 @@ public static class CloudShellPermissions
     {
         public const string ReadServiceDirectory = "service.directory.read";
         public const string ReadMembers = "tenant.members.read";
+        public const string ManageMembers = "tenant.members.manage";
         public const string InviteMembers = "tenant.members.invite";
     }
 

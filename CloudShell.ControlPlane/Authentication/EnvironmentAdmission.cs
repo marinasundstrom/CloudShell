@@ -14,16 +14,19 @@ public sealed class EnvironmentAdmission(TenantMembership membership, string env
     public ControlPlaneEnvironmentIdentity Identity { get; } =
         new(membership.TenantId, TenantMembership.RequireId(environmentId));
 
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<(string Issuer, string Subject), byte> accepted = new();
+    internal const string VersionClaim = "cloudshell.membership-version";
+    internal sealed record LocalMember(string? Issuer, string Version, bool Suspended);
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, LocalMember> accepted = new();
+    internal SemaphoreSlim MembershipChanges { get; } = new(1, 1);
 
-    internal void AdmitLocal(string userId, string? bearerIssuer)
-    {
-        accepted.TryAdd((ClaimsIdentity.DefaultIssuer, userId), 0);
-        if (bearerIssuer is not null) accepted.TryAdd((bearerIssuer, userId), 0);
-    }
+    internal void AdmitLocal(string userId, string? bearerIssuer, string version, bool suspended) =>
+        accepted[userId] = new(bearerIssuer, version, suspended);
+
+    internal LocalMember? ManagedMember(string id) =>
+        membership.MembersOf(Identity.EnvironmentId).Any(m => m.Subject == id) ? null : accepted.GetValueOrDefault(id);
 
     internal IEnumerable<(string Issuer, string Subject)> Members =>
-        membership.MembersOf(Identity.EnvironmentId).Union(accepted.Keys);
+        membership.MembersOf(Identity.EnvironmentId).Union(accepted.Keys.Select(id => (ClaimsIdentity.DefaultIssuer, id)));
 
     internal bool CanEnter(ClaimsPrincipal caller, string id)
     {
@@ -32,7 +35,9 @@ public sealed class EnvironmentAdmission(TenantMembership membership, string env
             caller.Identities.ToArray() is not [{ IsAuthenticated: true } identity]) return false;
         var subjects = identity.Claims.Where(c => c.Type is "sub" or ClaimTypes.NameIdentifier)
             .Select(c => (c.Issuer, c.Value)).Distinct().ToArray();
-        return subjects is [var subject] && accepted.ContainsKey(subject);
+        return subjects is [var subject] && accepted.TryGetValue(subject.Value, out var member) &&
+            !member.Suspended && (subject.Issuer == ClaimsIdentity.DefaultIssuer || subject.Issuer == member.Issuer) &&
+            (member.Version.Length == 0 || identity.HasClaim(VersionClaim, member.Version));
     }
 
     public bool Allows(ClaimsPrincipal caller) => CanEnter(caller, Identity.EnvironmentId);

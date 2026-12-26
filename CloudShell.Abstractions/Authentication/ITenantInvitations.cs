@@ -9,6 +9,8 @@ public interface ITenantInvitations
 {
     Task<IReadOnlyList<PendingInvitation>> ListAsync(CancellationToken token = default);
     Task<string?> InviteAsync(string email, TenantAccessLevel level, CancellationToken token = default);
+    /// <summary>Null suspends access. Only users onboarded by this tenant can be changed.</summary>
+    Task<bool> SetAccessAsync(string email, TenantAccessLevel? level, CancellationToken token = default);
     Task<bool> CancelAsync(string email, CancellationToken token = default);
     Task<bool> AcceptAsync(string email, string code, string password, CancellationToken token = default);
 }

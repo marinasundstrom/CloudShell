@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Manage invited [tenant users](docs/administration.md#manage-users-in-tenant-console)
+  in Tenant console, including role changes, suspension and restoration.
+
 - Add separate [service and tenant consoles](docs/administration.md#open-a-console)
   with scoped directory search, account support and local invitation acceptance.
 

@@ -53,6 +53,12 @@ else
                                          Placeholder="@L["Search by user or role"].Value" aria-label="@L["Search by user or role"]" />
                         <FluentButton IconStart="@(new Icons.Regular.Size20.ArrowSync())" OnClick="LoadAsync">@L["Refresh"]</FluentButton>
                     </FluentStack>
+                    @if (Tenant && workspace.Invitations)
+                    {
+                        <FluentAnchor Appearance="Appearance.Accent" Href="/tenant/invitations"
+                                      IconStart="@(new Icons.Regular.Size20.PersonAdd())">@L["Invite user"]</FluentAnchor>
+                    }
+                    @if (notice is not null) { <p role="status">@L[notice]</p> }
                     <div class="directory">
                         @foreach (var user in Filtered)
                         {
@@ -60,8 +66,37 @@ else
                                 <FluentIcon Value="@(new Icons.Regular.Size20.Person())" />
                                 <div><strong>@user.Identifier</strong><small>@user.Source</small></div>
                                 <ShellTagList>
+                                    @if (user.Suspended) { <span>@L["Suspended"]</span> }
                                     @foreach (var role in user.Roles) { <span>@role</span> }
                                 </ShellTagList>
+                                @if (Tenant && workspace.ManageMembers && user.Managed)
+                                {
+                                    <div class="edit">
+                                        @if (editing == user)
+                                        {
+                                            <p>@L["Changing access requires a new sign-in. Reader can inspect all groups. Contributor can also create and manage resources. Suspension blocks this environment."]</p>
+                                            <FluentStack Wrap="true">
+                                                @if (!user.Roles.Contains("CloudShell.Reader"))
+                                                {
+                                                    <FluentButton Disabled="@saving" OnClick="@(() => ChangeAsync(user, TenantAccessLevel.Reader))">@L["Assign Reader"]</FluentButton>
+                                                }
+                                                @if (!user.Roles.Contains("CloudShell.Contributor"))
+                                                {
+                                                    <FluentButton Disabled="@saving" OnClick="@(() => ChangeAsync(user, TenantAccessLevel.Contributor))">@L["Assign Contributor"]</FluentButton>
+                                                }
+                                                @if (!user.Suspended)
+                                                {
+                                                    <FluentButton Disabled="@saving" OnClick="@(() => ChangeAsync(user, null))">@L["Suspend access"]</FluentButton>
+                                                }
+                                                <FluentButton Disabled="@saving" OnClick="@(() => editing = null)">@L["Cancel"]</FluentButton>
+                                            </FluentStack>
+                                        }
+                                        else
+                                        {
+                                            <FluentButton Disabled="@saving" OnClick="@(() => editing = user)">@L["Manage access"]</FluentButton>
+                                        }
+                                    </div>
+                                }
                             </div>
                         }
                         @if (!Filtered.Any())
@@ -97,6 +132,27 @@ else
         string.IsNullOrWhiteSpace(search) || user.Identifier.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) ||
         user.Roles.Any(role => role.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase)));
 
+    private DirectoryMember? editing;
+    private string? notice;
+    private bool saving;
+
+    private async Task ChangeAsync(DirectoryMember user, TenantAccessLevel? level)
+    {
+        if (saving || !Tenant || workspace?.ManageMembers != true || editing != user || !user.Managed || loading is null) return;
+        var token = loading.Token;
+        saving = true;
+        try
+        {
+            var changed = await Services.GetRequiredService<ITenantInvitations>().SetAccessAsync(user.Identifier, level, token);
+            if (token.IsCancellationRequested) return;
+            await LoadAsync();
+            notice = changed ? "Membership updated." : "Access could not be changed. Review the current membership.";
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception) { notice = "Unable to update membership. Refresh and try again."; }
+        finally { saving = false; }
+    }
+
     private void Open(CloudShellTabbedLayoutItem item) => Navigation.NavigateTo(item.Href!);
     protected override Task OnParametersSetAsync() => LoadAsync();
 
@@ -106,6 +162,8 @@ else
         loading = new();
         var token = loading.Token;
         workspace = null;
+        editing = null;
+        notice = null;
         directory = null;
         items.Clear();
         var root = Tenant ? "/tenant" : "/administration";

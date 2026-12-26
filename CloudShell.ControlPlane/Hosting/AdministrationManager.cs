@@ -51,7 +51,12 @@ internal sealed class AdministrationManager(ICloudShellAuthorizationService auth
             cancellationToken.ThrowIfCancellationRequested();
             var user = await users!.FindByIdAsync(id);
             if (user is null) rows.Add(new(id, "Unresolved", []));
-            else rows.Add(new(user.Email ?? user.UserName ?? id, "Identity", (await users.GetRolesAsync(user)).Order().ToArray()));
+            else
+            {
+                var managed = admission?.ManagedMember(id);
+                rows.Add(new(user.Email ?? user.UserName ?? id, "Identity", (await users.GetRolesAsync(user)).Order().ToArray(),
+                    managed is not null, managed?.Suspended == true));
+            }
         }
 
         if (!Allowed()) return null;
