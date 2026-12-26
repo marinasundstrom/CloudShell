@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Require a validated bearer and pinned caller context for
+  [service directory reports and enrollment changes](docs/control-plane-api.md#remote-service-administration)
+  ([ADR-20261226-034](ADR.md#adr-20261226-034-separate-the-service-directory-from-workspace-connections)).
+
 - Show [environment usage summaries](docs/administration.md#usage) in both
   administration consoles without granting access to individual resources.
 

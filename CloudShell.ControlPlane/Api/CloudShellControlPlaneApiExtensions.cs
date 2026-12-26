@@ -132,6 +132,7 @@ public static class CloudShellControlPlaneApiExtensions
 
         MapInstallation(endpoints, api);
         MapLifecycleEvents(api);
+        api.MapServiceAdministration();
         api.MapGet("/administration", async ([FromServices] IAdministrationManager manager,
             HttpResponse response, CancellationToken token) =>
         {

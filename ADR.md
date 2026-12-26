@@ -11,6 +11,14 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-034: Separate the service directory from workspace connections
+
+Keep service destinations in an independent allowlist. Pin installation,
+tenant, environment and caller for each [service request](docs/control-plane-api.md#remote-service-administration).
+Delegate the signed-in user and apply authorization at every destination.
+A service operation must not bind or expose a workspace client. The
+tenant's own administration remains inside its admitted portal.
+
 ### ADR-20261226-033: Separate service inspection and tenant membership administration
 
 Read the [directory](docs/administration.md) at the admitted destination.

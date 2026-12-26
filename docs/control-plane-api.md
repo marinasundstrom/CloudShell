@@ -52,6 +52,25 @@ The [usage summary](administration.md#usage) excludes resource IDs, individual
 samples and attributes. It does not grant resource-level usage access.
 The API returns 404 when unavailable and disables caching.
 
+### Remote service administration
+
+The destination requires a validated bearer, environment admission and a
+`CloudShell-Context` header matching the caller and the entire assignment
+from `whoami`. Cookies alone cannot access these operations.
+
+- `GET /api/control-plane/v1/administration/service` requires
+  `service.directory.read` and an assigned tenant. The response includes the
+  directory, aggregate usage when authorized and invitation pause state when
+  management is available. Responses are private and uncached.
+- `PUT /api/control-plane/v1/administration/service/enrollment` takes a JSON
+  boolean. True pauses invitations. False resumes them. A successful request
+  returns 204. This requires both service directory and tenant management
+  permissions. It never accepts a path, tenant override or resource action.
+
+Use [service and tenant administration](administration.md) to understand
+the scope of each permission. A tenant administrator's member permissions
+alone cannot authorize the service endpoints.
+
 ## Installation discovery
 
 [Installation discovery and destination identity](connections.md) use

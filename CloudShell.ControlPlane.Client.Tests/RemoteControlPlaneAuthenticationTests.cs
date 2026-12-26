@@ -851,6 +851,36 @@ public sealed class RemoteControlPlaneAuthenticationTests
         finally { accessor.HttpContext = null; }
     }
 
+    private static string ServiceToken(WebApplication app, string role) =>
+        app.Services.GetRequiredService<BuiltInAuthorityTokenService>().IssueToken(
+            [new Claim(ClaimTypes.NameIdentifier, "agent"), new Claim(ClaimTypes.Role, role)], "cloudshell-control-plane", []).AccessToken;
+
+    [Fact]
+    public async Task ServiceAdministrationRequiresBearerContextAndServiceAuthority()
+    {
+        await using var app = await CreateIdentityProtectedAppAsync(serviceTenant: "alpha");
+        using var http = app.GetTestClient();
+        const string api = "/api/control-plane/v1/";
+        const string path = api + "administration/service";
+        http.DefaultRequestHeaders.Authorization = new("Bearer", ServiceToken(app, "CloudShell.ServiceAdministrator"));
+        Assert.Equal(HttpStatusCode.Forbidden, (await http.GetAsync(path)).StatusCode);
+        var caller = (await http.GetFromJsonAsync<CloudShellCaller>(api + "whoami"))!;
+        http.DefaultRequestHeaders.Add(CloudShellConnectionIdentity.Header, (caller.Identity with { TenantId = "beta" }).ToHeaderValue());
+        Assert.Equal(HttpStatusCode.Forbidden, (await http.PutAsJsonAsync(path + "/enrollment", true)).StatusCode);
+        http.DefaultRequestHeaders.Remove(CloudShellConnectionIdentity.Header);
+        http.DefaultRequestHeaders.Add(CloudShellConnectionIdentity.Header, caller.Identity.ToHeaderValue());
+        using var response = await http.GetAsync(path);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        var report = await response.Content.ReadFromJsonAsync<ServiceTenantReport>();
+        Assert.Equal("alpha", report!.Scope.TenantId);
+        Assert.False(report.InvitationsPaused);
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PutAsJsonAsync(path + "/enrollment", true)).StatusCode);
+        Assert.True((await http.GetFromJsonAsync<ServiceTenantReport>(path))!.InvitationsPaused);
+        http.DefaultRequestHeaders.Authorization = new("Bearer", ServiceToken(app, "CloudShell.TenantAdministrator"));
+        Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync(path)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await http.PutAsJsonAsync(path + "/enrollment", false)).StatusCode);
+    }
+
     [Theory]
     [InlineData(TenantAccessLevel.Reader)]
     [InlineData(TenantAccessLevel.Contributor)]
@@ -1235,7 +1265,7 @@ public sealed class RemoteControlPlaneAuthenticationTests
         bool useInMemoryIdentity = false,
         bool allowUserNameSignIn = false,
         Action<InMemoryIdentitySetupOptions>? configureInMemoryIdentity = null,
-        string? dataDirectory = null, bool cliLogin = false, bool supportTenant = false)
+        string? dataDirectory = null, bool cliLogin = false, bool supportTenant = false, string? serviceTenant = null)
     {
         var contentRoot = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(contentRoot);
@@ -1266,6 +1296,16 @@ public sealed class RemoteControlPlaneAuthenticationTests
             ["Identity:BuiltIn:Persistence:Provider"] = "Sqlite",
             ["Identity:BuiltIn:Persistence:ConnectionString"] = "Data Source=Data/identity-client-identity-auth.db"
         });
+
+        if (serviceTenant is not null)
+        {
+            builder.Configuration["CloudShell:Installation:Id"] = "team";
+            builder.Configuration["CloudShell:EnvironmentAccess:TenantId"] = serviceTenant;
+            builder.Configuration["CloudShell:EnvironmentAccess:EnvironmentId"] = "test";
+            builder.Configuration["CloudShell:EnvironmentAccess:Members:0:Issuer"] = "http://localhost";
+            builder.Configuration["CloudShell:EnvironmentAccess:Members:0:Subject"] = "agent";
+            builder.Configuration["CloudShell:EnvironmentAccess:Members:0:EnvironmentIds:0"] = "test";
+        }
 
         if (supportTenant)
         {
