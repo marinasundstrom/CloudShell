@@ -35,7 +35,7 @@ configuration in place of the top-level environment ID.
 `Root` defaults to `CloudShell:DataDirectory`, then the host content root.
 `FilesRoot` defaults to the same location and can be an administrator-mounted
 filesystem. Use a private, persistent local disk for state. SQLite uses
-[write-ahead logging](https://sqlite.org/wal.html) for blob data and requires
+[write-ahead logging](https://sqlite.org/wal.html) for the blob index and requires
 local filesystem semantics. CloudShell does not mount shares or distribute
 mount credentials. Keep roots outside public directories.
 
@@ -79,7 +79,7 @@ when the host has assigned storage.
 | Materialized applications and ingress configuration | Local state per resource |
 | Container activation records and opted-in process ownership journals | Local state |
 | Managed volumes, including SQL Server and RabbitMQ attachments | Files root per volume |
-| Deployment artifact packages and staging | Files root |
+| Deployment packages and staging, new blob object versions | Files root |
 | Environment settings | Files root per authenticated issuer and subject |
 
 The built-in registrations select these locations in scoped mode. This
@@ -92,8 +92,8 @@ permissions must be compatible. Provisioning does not change file ownership.
 ## Coverage and migration
 
 The Control Plane resolves its SQLite stores, audit and operator files,
-platform and orchestration settings, tag colors, managed blob database and
-upload staging beneath scoped local state. Deployment packages use file
+platform and orchestration settings, tag colors, and managed blob index beneath
+scoped local state. Deployment packages use file
 storage. Environment settings use separate private user files. Absolute
 SQLite paths and traversal outside managed state are refused. Independent
 service hosts and external databases remain administrator-owned.

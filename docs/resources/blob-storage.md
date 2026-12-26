@@ -9,8 +9,8 @@ external storage server. For applications that require mounted paths, use
 ## Server and local hosting
 
 CloudShell runs the same implementation on a server and on a developer's
-machine. Both use the native HTTP API, SQLite object store and conditional
-writes. There is no separate emulator. A workload sees a service URL and a
+machine. Both use the native HTTP API, a local SQLite index, immutable files
+and conditional writes. There is no separate emulator. A workload sees a service URL and a
 container name. Physical placement belongs to the host administrator.
 
 ### Managed provisioning
@@ -29,10 +29,13 @@ access without purging data. Registering the same name again in that partition
 makes retained objects accessible to its grantees.
 
 On a [scoped host](../resource-storage.md), CloudShell allocates the
-database and temporary upload files beneath local state for that tenant
-and environment. The service uses the same implementation for an
-environment without a tenant. An unscoped host uses the `local` subdirectory
-of `CloudShell:BlobStorage:Directory` (default `Data/managed-blobs`).
+SQLite index beneath local state and new object files beneath the files
+root for that tenant and environment. Set `CloudShell:ResourceStorage:FilesRoot`
+to a persistent mounted directory to keep object bytes on another disk or
+a network share. Keep the SQLite index on local storage. The service uses
+the same implementation for an environment without a tenant. An unscoped host uses the `local` subdirectory
+of `CloudShell:BlobStorage:Directory` (default `Data/managed-blobs`). Relative
+managed paths use `CloudShell:DataDirectory` or the content root.
 Restrict filesystem access to the service account and back up the data.
 
 ### Automatic workload identity
@@ -180,9 +183,25 @@ Metadata contains `name`, `length`, `contentType`, `eTag` and `lastModified`.
 PUT replaces by default. Send `If-None-Match: *` for creation only, or
 one `If-Match` ETag on PUT or DELETE to guard against lost updates.
 A failed condition returns 412. A single upload can contain at most 64 MiB.
-Larger requests return 413. The service stages the body in temporary storage
-before committing metadata and content in one transaction. Reads use a
-consistent snapshot. List pages reflect live state between requests.
+Larger requests return 413. The service streams each upload to a new file
+with a generated version ID, flushes it and publishes that version in a
+conditional SQLite transaction. A reader pins the selected version before
+the previous file can be retired. List pages reflect live state between
+requests. An unavailable or truncated object file returns 503.
+
+### Operating the store
+
+Run one writer service per index. Standalone and unscoped installations keep
+new files in `objects` alongside `blobs.db`. Existing inline SQLite objects
+remain readable and switch to files when replaced. Back up the entire store
+before upgrading. Older servers cannot read file-backed rows. Stop writes
+before copying or restoring the index and its corresponding files together.
+
+The files root must support exclusive creation, durable flushes and stable
+open file handles. Ensure the intended mount is available before starting
+the host. A crash or failed cleanup can leave an unreferenced file. Deletion
+removes the index entry and attempts to remove the old version. There is no
+background garbage collector or secure erasure guarantee.
 
 ## Resource Manager
 

@@ -27,6 +27,7 @@ public sealed partial class BlobServiceTests
         Assert.Equal(new byte[] { 7, 8 }, bytes.ToArray());
         await blobs.DeleteAsync(key, second.ETag);
         Assert.False(await blobs.ListAsync().AnyAsync());
+        Assert.Empty(root.GetFiles("*.blob", SearchOption.AllDirectories));
     }
 
     [Fact]
@@ -49,6 +50,7 @@ public sealed partial class BlobServiceTests
             }
         });
         Assert.Single(await Task.WhenAll(attempts), won => won);
+        Assert.Single(root.GetFiles("*.blob", SearchOption.AllDirectories));
     }
 
     private static async Task PreconditionFailed(Func<Task> operation)

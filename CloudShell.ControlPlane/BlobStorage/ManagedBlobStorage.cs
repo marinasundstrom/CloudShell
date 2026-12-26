@@ -39,8 +39,9 @@ internal sealed class ManagedBlobStorage(string endpoint, bool evaluateClaims)
             authentication.Enabled || authentication.EvaluateClaimsWhenDisabled));
         var storage = CloudShellDataDirectory.Storage(builder.Configuration);
         var directory = storage?.GetStateDirectory("blobs") ??
-            Path.Combine(Path.GetFullPath(config["Directory"] ?? "Data/managed-blobs", builder.Environment.ContentRootPath), "local");
-        builder.Services.AddLocalBlobStorage(directory, storage?.GetStateDirectory("blob-uploads"));
+            Path.Combine(CloudShellDataDirectory.ResolvePath(config["Directory"] ?? "Data/managed-blobs",
+                builder.Configuration, builder.Environment), "local");
+        builder.Services.AddLocalBlobStorage(directory, storage?.GetFileDirectory("blob-objects"));
         builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
     }
 

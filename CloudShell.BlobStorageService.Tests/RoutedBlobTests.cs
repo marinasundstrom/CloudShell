@@ -62,6 +62,7 @@ public sealed partial class BlobServiceTests
         Task<WebApplication> Start(string id) => StartManagedAsync(id, config =>
         {
             config["CloudShell:ResourceStorage:Root"] = root.CreateSubdirectory("shared").FullName;
+            config["CloudShell:ResourceStorage:FilesRoot"] = root.CreateSubdirectory("mounted").FullName;
             config["CloudShell:EnvironmentAccess:TenantId"] = "acme";
             config["CloudShell:EnvironmentAccess:EnvironmentId"] = id;
             config["CloudShell:EnvironmentAccess:Members:0:Issuer"] = Issuer;
@@ -122,6 +123,10 @@ public sealed partial class BlobServiceTests
         using var prodWriter = b.Connect(OrdersId, prodAddress, Grants.Write)!;
         (await writer.PutAsync(Content, new StringContent("test-only"))).EnsureSuccessStatusCode();
         Assert.Equal("test-only", await reader.GetStringAsync(Content));
+        var file = Assert.Single(root.GetFiles("*.blob", SearchOption.AllDirectories));
+        Assert.StartsWith(root.CreateSubdirectory("mounted").FullName, file.FullName);
+        Assert.Equal("test-only", await File.ReadAllTextAsync(file.FullName));
+        Assert.Empty(root.CreateSubdirectory("mounted").GetFiles("*.db", SearchOption.AllDirectories));
         Assert.Equal(HttpStatusCode.NotFound, (await prodReader.GetAsync(Content)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await prodWriter.PutAsync(Content, new StringContent("denied"))).StatusCode);
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => reader.GetAsync("/api/control-plane/v1/resources"));

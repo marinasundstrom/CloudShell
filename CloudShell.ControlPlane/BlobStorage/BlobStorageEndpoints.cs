@@ -13,8 +13,8 @@ public static class BlobStorageEndpoints
 {
     private const int MaxBytes = 64 * 1024 * 1024;
 
-    public static void AddLocalBlobStorage(this IServiceCollection services, string directory, string? temporaryDirectory = null) =>
-        services.AddSingleton(_ => new LocalBlobStore(directory, temporaryDirectory));
+    public static void AddLocalBlobStorage(this IServiceCollection services, string directory, string? filesDirectory = null) =>
+        services.AddSingleton(_ => new LocalBlobStore(directory, filesDirectory));
 
     public static void MapBlobStorage(this IEndpointRouteBuilder endpoints,
         Func<HttpContext, string, string, ValueTask<bool>> authorize)
@@ -35,7 +35,18 @@ public static class BlobStorageEndpoints
             if (!await authorize(http, container, permission)) return Results.NotFound();
             if (http.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
                 limit.MaxRequestBodySize = MaxBytes;
-            return await next(context);
+            try
+            {
+                return await next(context);
+            }
+            catch (BadHttpRequestException error) when (error.StatusCode == StatusCodes.Status413PayloadTooLarge)
+            {
+                return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+            }
         });
         api.MapGet("/", List);
         api.MapMethods("/content", ["GET", "HEAD"], Download);
@@ -75,24 +86,7 @@ public static class BlobStorageEndpoints
             return Results.BadRequest();
         if (request.ContentLength > MaxBytes) return Results.StatusCode(413);
 
-        var path = Path.Combine(store.TemporaryDirectory, Path.GetRandomFileName());
-        var options = new FileStreamOptions
-        {
-            Mode = FileMode.CreateNew,
-            Access = FileAccess.ReadWrite,
-            Share = FileShare.None,
-            Options = FileOptions.Asynchronous | FileOptions.DeleteOnClose
-        };
-        if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-        await using var temp = new FileStream(path, options);
-        var buffer = new byte[65536];
-        int read;
-        while ((read = await request.Body.ReadAsync(buffer, token)) > 0)
-        {
-            if (temp.Length + read > MaxBytes) return Results.StatusCode(413);
-            await temp.WriteAsync(buffer.AsMemory(0, read), token);
-        }
-        var result = store.Put(container, name, media.ToString(), temp, match, createOnly, token);
+        var result = await store.PutAsync(container, name, media.ToString(), request.Body, match, createOnly, MaxBytes, token);
         if (result is null) return Results.StatusCode(412);
         request.HttpContext.Response.Headers.ETag = result.ETag;
         return Results.Ok(result);

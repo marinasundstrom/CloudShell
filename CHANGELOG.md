@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Store [blob object versions](docs/resources/blob-storage.md#operating-the-store)
+  in assigned file storage while retaining reads of existing inline SQLite data.
+
 - Route [provider runtime files and volumes](docs/resource-storage.md#provider-placement)
   through the destination's storage allocator and keep managed paths out of volume metrics.
 

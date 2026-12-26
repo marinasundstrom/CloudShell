@@ -68,6 +68,37 @@ public sealed partial class BlobServiceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task ExistingInlineObjectsRemainReadableUntilReplaced()
+    {
+        using (var db = new Microsoft.Data.Sqlite.SqliteConnection(
+            $"Data Source={System.IO.Path.Combine(root.FullName, "blobs.db")};Pooling=false"))
+        {
+            db.Open();
+            using var command = db.CreateCommand();
+            command.CommandText = """
+                CREATE TABLE blobs (
+                    container TEXT NOT NULL, name TEXT NOT NULL, media TEXT NOT NULL,
+                    etag TEXT NOT NULL, modified INTEGER NOT NULL, content BLOB NOT NULL,
+                    UNIQUE(container, name)
+                );
+                INSERT INTO blobs VALUES ('orders','invoice','text/plain','"old"',1,x'6F6C64');
+                """;
+            command.ExecuteNonQuery();
+        }
+
+        using var http = await StartAsync();
+        Authorize(http);
+        Assert.Equal("old", await http.GetStringAsync(Content));
+        using var request = new HttpRequestMessage(HttpMethod.Put, Content) { Content = new StringContent("new") };
+        request.Headers.IfMatch.Add(new EntityTagHeaderValue("\"old\""));
+        (await http.SendAsync(request)).EnsureSuccessStatusCode();
+        var file = Assert.Single(root.GetFiles("*.blob", SearchOption.AllDirectories));
+        Assert.Equal("new", await File.ReadAllTextAsync(file.FullName));
+        file.Delete();
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await http.GetAsync(Content)).StatusCode);
+    }
+
+    [Fact]
     public async Task PersistsMetadataAndBytesAcrossRestartAndSupportsRanges()
     {
         using var first = await StartAsync();

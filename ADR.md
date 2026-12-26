@@ -11,6 +11,14 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-020: Separate object files from the local storage index
+
+Keep SQLite on a local disk while [blob contents](docs/resources/blob-storage.md#operating-the-store)
+can use the assigned files root. Write a new immutable version before
+publishing the reference transactionally. Pin open reads and retire old
+files after commit. This supports a mounted share on a single service host.
+Unreferenced files after crashes need separate cleanup.
+
 ### ADR-20261226-019: Resolve storage in the destination host
 
 Bind [storage allocation](docs/resource-storage.md) to the host's immutable
