@@ -3723,11 +3723,11 @@ public sealed class InProcessControlPlane(
     {
         if (string.IsNullOrWhiteSpace(provider.ProvisioningResourceId))
         {
-            if (!authorization.HasPermission(CloudShellPermissions.Resources.Manage))
+            if (!authorization.HasPermission(CloudShellPermissions.ControlPlane.Configure))
             {
                 throw new ControlPlaneAccessDeniedException(new ControlPlaneError(
                     ControlPlaneErrorCodes.InsufficientPermission,
-                    $"The '{CloudShellPermissions.Resources.Manage}' permission is required to set up resource identity provider '{provider.Id}'."));
+                    $"The '{CloudShellPermissions.ControlPlane.Configure}' permission is required to set up resource identity provider '{provider.Id}'."));
             }
 
             return;

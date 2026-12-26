@@ -109,6 +109,10 @@
     {
         <p>@L["Host orchestration settings are unavailable for routed environments."]</p>
     }
+    else if (ShowOrchestrationSettings && !CanReadOrchestration)
+    {
+        <p>@L["Control Plane read permission is required to inspect orchestration settings."]</p>
+    }
     else if (ShowOrchestrationSettings)
     {
         @if (!IsEmbedded)
@@ -123,11 +127,11 @@
                 <span>@L["Local dev mode uses the default orchestrator for Aspire-like local resources and resource-owned endpoints. On-premise mode selects an orchestrator such as Docker Compose to own lifecycle, networking, and exposure. Container host registration is independent from orchestrator selection."]</span>
             </ProcedureMessage>
 
-            @if (IsReadOnly)
+            @if (OrchestrationReadOnly)
             {
                 <ProcedureMessage>
                     <strong>@L["Read-only mode"]</strong>
-                    <span>@L["Resource Manager settings can be inspected, but changes are disabled by host configuration."]</span>
+                    <span>@L["Changing shared orchestration settings requires Control Plane configuration permission and a writable UI."]</span>
                 </ProcedureMessage>
             }
 
@@ -143,7 +147,7 @@
             <FluentSelect TOption="string"
                           Id="orchestrator-id"
                           @bind-Value:after="TrackChanges" @bind-Value="SelectedOrchestratorId"
-                          Disabled="@(IsReadOnly || Saving)"
+                          Disabled="@(OrchestrationReadOnly || Saving)"
                           Appearance="Appearance.Outline">
                 @foreach (var orchestrator in GetOrchestrators())
                 {
@@ -155,7 +159,7 @@
             <FluentSelect TOption="string"
                           Id="container-host-id"
                           @bind-Value:after="TrackChanges" @bind-Value="SelectedContainerHostId"
-                          Disabled="@(IsReadOnly || Saving)"
+                          Disabled="@(OrchestrationReadOnly || Saving)"
                           Appearance="Appearance.Outline">
                 <FluentOption TOption="string" Value="">@L["Host environment"]</FluentOption>
                 @foreach (var host in ContainerHosts)
@@ -170,7 +174,7 @@
                                Min="@ResourceOrchestratorSelectionDefaults.MinimumHealthCheckIntervalSeconds.ToString()"
                                Max="@ResourceOrchestratorSelectionDefaults.MaximumHealthCheckIntervalSeconds.ToString()"
                                Step="1"
-                               Disabled="@(IsReadOnly || Saving || IsHealthCheckIntervalConfigured)"
+                               Disabled="@(OrchestrationReadOnly || Saving || IsHealthCheckIntervalConfigured)"
                                @bind-Value:after="TrackChanges" @bind-Value="SelectedHealthCheckIntervalSeconds" />
             <small>
                 @if (IsHealthCheckIntervalConfigured)
@@ -187,7 +191,7 @@
             <FluentSelect TOption="string"
                           Id="dependency-start-failure-behavior"
                           @bind-Value:after="TrackChanges" @bind-Value="SelectedDependencyStartFailureBehavior"
-                          Disabled="@(IsReadOnly || Saving || IsDependencyStartFailureBehaviorConfigured)"
+                          Disabled="@(OrchestrationReadOnly || Saving || IsDependencyStartFailureBehaviorConfigured)"
                           Appearance="Appearance.Outline">
                 <FluentOption TOption="string" Value="@DependencyStartFailureBehavior.FailAction.ToString()">
                     @L["Stop requested action"]
@@ -291,6 +295,10 @@
         ResourceOrchestrationCatalogSnapshot.Empty;
     private bool PendingChange { get; set; }
     private bool IsReadOnly => ResourceManagerUiOptions.Value.ReadOnly;
+    private bool CanReadOrchestration => Authorization.HasPermission(CloudShellPermissions.ControlPlane.Read) ||
+        Authorization.HasPermission(CloudShellPermissions.ControlPlane.Configure);
+    private bool OrchestrationReadOnly => IsReadOnly || !Authorization.HasPermission(CloudShellPermissions.ControlPlane.Configure);
+
     private ResourceManagerDisplaySelection DisplaySelection { get; set; } =
         ResourceManagerDisplaySelection.Default;
 
@@ -308,7 +316,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        if (!Authorization.HasPermission(CloudShellPermissions.Resources.Manage))
+        if (!Authorization.HasPermission(CloudShellPermissions.Resources.Manage) && !CanReadOrchestration)
         {
             Navigation.NavigateTo("/account/access-denied");
             return;
@@ -321,17 +329,15 @@
         SelectedHealthCheckIntervalSeconds = selection.HealthCheckIntervalSeconds;
         SelectedDependencyStartFailureBehavior = GetEffectiveDependencyStartFailureBehavior().Behavior.ToString();
         await ApplyDisplaySelectionAsync();
-        if (IsRouted) return;
+        if (IsRouted || !ShowOrchestrationSettings || !CanReadOrchestration) return;
         OrchestrationSnapshot = await Services.GetOrchestrationSnapshotAsync();
         ContainerHosts = GetContainerHosts();
         ConfigurationWarnings = GetConfigurationWarnings();
     }
 
-    private bool HasPendingSettingsChange()
+    private bool HasOrchestrationChange()
     {
         var selection = OrchestrationSettings.Get();
-        var display = DisplaySelection;
-
         return !string.Equals(
                 SelectedOrchestratorId,
                 selection.OrchestratorId,
@@ -344,7 +350,13 @@
                 ResourceOrchestratorSelectionDefaults.NormalizeHealthCheckInterval(SelectedHealthCheckIntervalSeconds) !=
                 selection.HealthCheckIntervalSeconds) ||
             (!IsDependencyStartFailureBehaviorConfigured &&
-                GetSelectedDependencyStartFailureBehavior() != selection.DependencyStartFailureBehavior) ||
+                GetSelectedDependencyStartFailureBehavior() != selection.DependencyStartFailureBehavior);
+    }
+
+    private bool HasPendingSettingsChange()
+    {
+        var display = DisplaySelection;
+        return (ShowOrchestrationSettings && !IsRouted && HasOrchestrationChange()) ||
             SelectedStartDependenciesAutomatically != SavedStartDependenciesAutomatically ||
             SelectedEnableDisplayNames != display.EnableDisplayNames ||
             (display.CanShowRuntimeManagedResources &&
@@ -404,8 +416,9 @@
 
     private async Task SaveSettingsAsync()
     {
-        if (!IsRouted)
+        if (ShowOrchestrationSettings && !IsRouted && HasOrchestrationChange())
         {
+            if (OrchestrationReadOnly) throw new UnauthorizedAccessException();
             OrchestrationSettings.Select(
                 SelectedOrchestratorId,
                 SelectedContainerHostId,

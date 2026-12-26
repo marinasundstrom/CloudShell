@@ -553,6 +553,14 @@ Neither role grants resource management, operator delegation or environment
 admission. Assign independent scopes as needed. The existing wildcard
 `CloudShell.Administrator` retains full authority.
 
+In combined hosts the orchestration editor requires Control Plane read
+or configuration access. Only configuration access can apply shared
+changes. Personal display choices do not rewrite shared orchestration.
+Routed shells continue to omit host orchestration. Changes to
+[extensions that affect both hosts](extensions.md#activation-authority)
+require both configuration permissions. Identity provider setup without
+a provisioning resource also needs Control Plane configuration.
+
 A standalone WebUI using `AddCloudShellUi` evaluates shell permissions
 from authenticated identities on the UI host. Direct permission claims
 and the host's reloadable `Authentication:RolePermissions` apply. A
@@ -947,7 +955,8 @@ because the new group ID doesn't exist before creation.
 Shell configuration permissions are global. `shell.read` allows a user to view
 shell configuration surfaces such as the extension catalog. `shell.configure`
 allows a user to change global shell composition, including enabling or
-disabling user-managed extensions.
+disabling user-managed extensions subject to the
+[shared provider checks](extensions.md#activation-authority).
 
 Resources inherit access from their registered root resource or resource group.
 Unauthorized registrations are filtered before Resource Manager builds the

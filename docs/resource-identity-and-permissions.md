@@ -461,7 +461,8 @@ admin API reachability, or provider-specific registration prerequisites. Setup
 returns diagnostics and does not write provider-specific state into resource
 metadata. When the provider names a provisioning resource, callers need
 `CloudShell.Identity/provisioningServices/identities/provision/action` or
-`resources.manage` on that provisioning resource. Providers without a setup
+`resources.manage` on that provisioning resource. Without a provisioning resource,
+setup requires `control-plane.configure`. Providers without a setup
 handler return a warning diagnostic so hosts can expose setup as an optional
 operation without requiring every provider to implement it. The projected
 identity provisioning resource also exposes a `setupIdentityProvider` Resource

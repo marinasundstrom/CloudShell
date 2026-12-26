@@ -1107,6 +1107,29 @@ public sealed class InProcessControlPlaneResourceStateTests
         Assert.Equal("api", Assert.Single(request.Identities).Identity.ResourceId);
     }
 
+    [Theory]
+    [InlineData(CloudShellPermissions.Shell.Configure, false)]
+    [InlineData(CloudShellPermissions.Resources.Manage, false)]
+    [InlineData(CloudShellPermissions.ControlPlane.Read, false)]
+    [InlineData(CloudShellPermissions.ControlPlane.Configure, true)]
+    public async Task GlobalProviderSetupRequiresControlPlaneAdministration(string permission, bool allowed)
+    {
+        var handler = new TestResourceIdentityProviderSetupHandler("identity:dev");
+        var plane = CreateControlPlane([], authorization: new PermissionAuthorizationService(permission),
+            identityProviders: [new("identity:dev", "Development identity", ResourceIdentityProviderKind.BuiltIn)],
+            identityProviderSetupHandlers: [handler]);
+        if (allowed)
+        {
+            await plane.SetupResourceIdentityProviderAsync("identity:dev");
+            Assert.Single(handler.Requests);
+        }
+        else
+        {
+            await Assert.ThrowsAsync<ControlPlaneAccessDeniedException>(() => plane.SetupResourceIdentityProviderAsync("identity:dev"));
+            Assert.Empty(handler.Requests);
+        }
+    }
+
     [Fact]
     public async Task SetupResourceIdentityProviderAsync_RequiresPermissionOnProvisioningResource()
     {
