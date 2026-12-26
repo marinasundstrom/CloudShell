@@ -77,7 +77,8 @@ public sealed class InProcessControlPlane(
     IEnumerable<IResourceTypeProvider>? resourceTypeProviders = null,
     ResourceDefinitionSchemaCatalog? resourceDefinitionSchemaCatalog = null,
     IServiceScopeFactory? operationScopes = null,
-    IResourceAccessPrincipalResolver? accessDirectory = null) : IControlPlane
+    IResourceAccessPrincipalResolver? accessDirectory = null,
+    AccessAudit? accessAudit = null) : IControlPlane
 {
     private const string PreferredUsernameClaimType = "preferred_username";
     private const string UnauthenticatedRequestActor = "user";
@@ -196,15 +197,22 @@ public sealed class InProcessControlPlane(
     public async Task<ResourceEffectiveAccess?> InspectResourceAccessAsync(
         string resourceId, string identifier, CancellationToken cancellationToken = default)
     {
+        using var audit = accessAudit?.Begin(authorization, "inspect", resourceId, cancellationToken);
+        ResourceEffectiveAccess? Denied()
+        {
+            audit?.Outcome = "denied";
+            return null;
+        }
+
         cancellationToken.ThrowIfCancellationRequested();
         if (accessDirectory is null || authorization is not ClaimsCloudShellAuthorizationService caller ||
             string.IsNullOrWhiteSpace(identifier) || identifier.Length > 256 || identifier.Any(char.IsControl))
-            return null;
+            return Denied();
 
         var resource = resourceManager.GetResource(resourceId);
-        if (resource is null) return null;
+        if (resource is null) return Denied();
         var groupId = resourceManager.GetGroupForResource(resource.Id)?.Id;
-        if (!CanInspect(caller, resource, groupId)) return null;
+        if (!CanInspect(caller, resource, groupId)) return Denied();
 
         ClaimsPrincipal? subject;
         try { subject = await accessDirectory.ResolveAsync(identifier.Trim(), cancellationToken); }
@@ -214,20 +222,22 @@ public sealed class InProcessControlPlane(
             return null;
         }
         cancellationToken.ThrowIfCancellationRequested();
-        if (subject?.Identities.ToArray() is not [{ IsAuthenticated: true }]) return null;
+        if (subject?.Identities.ToArray() is not [{ IsAuthenticated: true }]) return Denied();
 
         // Directory I/O can outlive a role assignment or resource move.
         resource = resourceManager.GetResource(resourceId);
         if (resource is null || resourceManager.GetGroupForResource(resource.Id)?.Id != groupId ||
-            !CanInspect(caller, resource, groupId)) return null;
+            !CanInspect(caller, resource, groupId)) return Denied();
         var target = caller.ForDirectory(subject);
-        if (!target.IsAuthenticated) return null;
+        if (!target.IsAuthenticated) return Denied();
         var report = ResourceAccessReport.Create(target, resource, groupId);
-        if (report is null) return null;
+        if (report is null) return Denied();
 
         var includeGroup = groupId is not null &&
             caller.CanAccessResourceGroup(groupId, CloudShellPermissions.ResourceGroups.Read) &&
             caller.CanAccessResourceGroup(groupId, CloudShellPermissions.Resources.InspectAccess);
+        audit?.Subject = AccessAudit.Identity(subject);
+        audit?.Outcome = "succeeded";
         return report with
         {
             IsDirectorySnapshot = true,

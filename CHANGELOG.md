@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Record [principal inspections](docs/authentication-and-authorization.md#access-auditing)
+  in a private Control Plane audit sink ([ADR-20261226-008](ADR.md#adr-20261226-008-keep-access-audits-private-to-the-destination)).
+
 - Show [Inspect another principal](docs/authentication-and-authorization.md#scoped-principal-inspection)
   beneath My access for authorized inspectors. Exercise exact lookup and
   revocation during a live Keycloak session in Chromium.

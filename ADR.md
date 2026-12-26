@@ -11,6 +11,15 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-008: Keep access audits private to the destination
+
+Record privileged operations once at the destination domain boundary. Resource
+readers can see ordinary events, so send access evidence to a separate host
+sink. Use pseudonymous references and omit directory inputs. Preserve domain
+outcomes on storage errors, especially after a mutation has committed. This
+best-effort trail cannot guarantee compliance or detect file tampering.
+See [access auditing](docs/authentication-and-authorization.md#access-auditing).
+
 ### ADR-20261226-007: Separate scoped directory inspection from self access
 
 Require explicit `resources.access.inspect` and resource read or manage

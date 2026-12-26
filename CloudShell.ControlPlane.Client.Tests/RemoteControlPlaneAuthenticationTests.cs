@@ -324,6 +324,17 @@ public sealed class RemoteControlPlaneAuthenticationTests
         Assert.Equal(await absent.Content.ReadAsStringAsync(), await denied.Content.ReadAsStringAsync());
         Assert.Null(await CreateClient(app, new StaticBearerControlPlaneCredential(otherToken), CreateOptions())
             .InspectResourceAccessAsync(id, inspector));
+
+        var lines = File.ReadAllLines(Path.Combine(app.Environment.ContentRootPath, "Data", "access-audit.jsonl"));
+        var entries = lines.Select(line => System.Text.Json.JsonSerializer.Deserialize<AccessAuditEntry>(line)!).ToArray();
+        Assert.Equal(["succeeded", "succeeded", "denied", "denied", "denied"], entries.Select(e => e.Outcome));
+        Assert.All(entries, e => Assert.Equal("inspect", e.Operation));
+        Assert.Equal(entries[0].Actor, entries[2].Actor);
+        Assert.NotEqual(entries[0].Actor, entries[3].Actor);
+        Assert.NotNull(entries[0].SubjectReference);
+        Assert.All(entries.Skip(2), e => Assert.Null(e.SubjectReference));
+        foreach (var value in new[] { user, inspector, "missing", token, otherToken })
+            Assert.DoesNotContain(lines, line => line.Contains(value));
     }
 
     [Fact]

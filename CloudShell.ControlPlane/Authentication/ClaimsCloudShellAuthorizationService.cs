@@ -23,6 +23,8 @@ public sealed class ClaimsCloudShellAuthorizationService : ICloudShellAuthorizat
         this.admission = admission;
     }
 
+    internal string AuditActor => BypassAuthorization ? "bypass" : AccessAudit.Identity(User);
+
     internal bool CanInspect(string resourceId, string? groupId)
     {
         if (BypassAuthorization || !IsAuthenticated) return false;

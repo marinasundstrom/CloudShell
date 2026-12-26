@@ -711,6 +711,32 @@ token state are outside this check. Reports are transient and limited to
 resource and group permissions. CLI and launcher consumers use their own
 authorized destination connection.
 
+### Access auditing
+
+The destination Control Plane appends one private record per directory
+inspection reaching the domain manager, including unsuccessful attempts.
+Self access, transport rejections and directory search text are excluded.
+Missing and unauthorized subjects both produce `denied`. Only successful
+reports include a subject reference. Directory exceptions produce `failed`.
+
+Entries include UTC start time, event and optional trace IDs, instance,
+admitted tenant and environment (otherwise the host environment label),
+actor, operation, resource reference and outcome. References are uppercase
+SHA-256 hex of a UTF-8 JSON string array serialized with System.Text.Json
+defaults. Resource input is the requested ID. Identity inputs are claim
+issuer and value for sub, name identifier, client ID or name in that order.
+Issuer differences can produce different references across providers.
+Treat fingerprints as sensitive. Short identifiers can be guessed.
+
+The built-in host appends to `Data/access-audit.jsonl` under its content
+root. Give each process a private writable volume outside served paths,
+restrict directory permissions and arrange rotation and retention. New Unix
+files request mode 0600. Register a thread-safe singleton `IAccessAuditSink`
+before Control Plane setup for centralized storage. Writes are synchronous
+and best effort. A failed append logs only an error with the event ID and
+preserves the operation result. No resource event, client API or UI exposes
+the trail. Tamper protection and guaranteed delivery remain host concerns.
+
 ### Destination role changes
 
 The registered claims authorization service reads `Authentication:RolePermissions`
