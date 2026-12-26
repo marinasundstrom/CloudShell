@@ -4,6 +4,7 @@ namespace CloudShell.Abstractions.ResourceManager;
 public interface IResourceTagColorManager
 {
     Task<IReadOnlyDictionary<string, string>> GetAsync(CancellationToken cancellationToken = default);
+    Task<bool> CanConfigureAsync(CancellationToken cancellationToken = default) => Task.FromResult(false);
     Task SetAsync(ResourceTagColorUpdate update, CancellationToken cancellationToken = default);
 }
 

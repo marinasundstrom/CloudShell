@@ -384,19 +384,28 @@ public static class CloudShellControlPlaneApiExtensions
         api.MapGet("/resources/{resourceId}/monitoring", GetResourceMonitoring)
             .WithName("CloudShellControlPlane_GetResourceMonitoring");
 
-        api.MapGet("/container-host-settings", async (IDefaultContainerHostSettingsManager settings, CancellationToken token) =>
+        api.MapGet("/container-host-settings", async (IDefaultContainerHostSettingsManager settings, HttpResponse response, CancellationToken token) =>
         {
+            response.Headers.CacheControl = "private, no-store";
             try { return Results.Ok(await settings.GetAsync(token)) as IResult; }
-            catch (Exception exception) when (exception is UnauthorizedAccessException or InvalidOperationException) { return ToProblem(exception); }
+            catch (UnauthorizedAccessException) { return Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: "Container host settings access denied"); }
+            catch (InvalidOperationException exception) { return ToProblem(exception); }
         }).WithName("CloudShellControlPlane_GetDefaultContainerHostSettings")
             .Produces<DefaultContainerHostSettingsSnapshot>();
         api.MapPut("/container-host-settings", async (DefaultContainerHostSettings request,
             IDefaultContainerHostSettingsManager settings, CancellationToken token) =>
         {
             try { return Results.Ok(await settings.SaveAsync(request, token)) as IResult; }
-            catch (Exception exception) when (exception is UnauthorizedAccessException or InvalidOperationException) { return ToProblem(exception); }
+            catch (UnauthorizedAccessException) { return Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: "Container host settings access denied"); }
+            catch (InvalidOperationException exception) { return ToProblem(exception); }
         }).WithName("CloudShellControlPlane_SaveDefaultContainerHostSettings")
             .Produces<DefaultContainerHostSettingsResult>();
+
+        api.MapGet("/tag-colors/can-configure", async (IResourceTagColorManager colors, HttpResponse response, CancellationToken token) =>
+        {
+            response.Headers.CacheControl = "private, no-store";
+            return Results.Ok(await colors.CanConfigureAsync(token));
+        }).WithName("CloudShellControlPlane_CanConfigureTagColors").Produces<bool>();
 
         api.MapGet("/tag-colors", async (IResourceTagColorManager colors, CancellationToken token) =>
         {

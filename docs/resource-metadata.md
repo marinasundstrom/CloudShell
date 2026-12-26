@@ -163,7 +163,7 @@ labels, and editing tags does not recreate running containers.
 Pills receive a deterministic color from the full normalized tag (key and value),
 including tags added through templates and APIs. A fixed palette provides paired
 light/dark foreground colors and tinted backgrounds; arbitrary CSS is not accepted.
-Users with `shell.configure` can select an existing pill while editing tags,
+Users with `control-plane.configure` can select an existing pill while editing tags,
 choose a color, and explicitly save the shared color. This is an environment-wide
 presentation change, saved independently of resource creation or tag edits.
 Automatic removes the override. Other UI sessions refresh their palette within
@@ -171,6 +171,10 @@ Automatic removes the override. Other UI sessions refresh their palette within
 
 `IResourceTagColorManager` owns these preferences in the Control Plane. GET/PUT
 `/api/control-plane/v1/tag-colors` and the remote client provide split-host parity.
+The editor queries `CanConfigureAsync` through GET
+`/api/control-plane/v1/tag-colors/can-configure`. An older destination
+without the route leaves shared colors read-only. Signed-in callers can
+still read the palette. The destination checks writes independently.
 PUT accepts `{ "tag": "team: payments", "color": "purple" }`; null color resets it.
 The Control Plane stores overrides atomically in `Data/resource-tag-colors.json`
 under its configured data directory. They survive host restarts and are shared

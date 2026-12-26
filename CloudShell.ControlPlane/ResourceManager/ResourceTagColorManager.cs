@@ -21,10 +21,13 @@ public sealed class ResourceTagColorManager(IConfiguration configuration, IHostE
         finally { Gate.Release(); }
     }
 
+    public Task<bool> CanConfigureAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult(authorization.IsAuthenticated && authorization.HasPermission(CloudShellPermissions.ControlPlane.Configure));
+
     public async Task SetAsync(ResourceTagColorUpdate update, CancellationToken cancellationToken = default)
     {
-        if (!authorization.HasPermission(CloudShellPermissions.Shell.Configure))
-            throw new UnauthorizedAccessException("Changing shared tag colors requires shell.configure.");
+        if (!await CanConfigureAsync(cancellationToken))
+            throw new UnauthorizedAccessException("Changing shared tag colors requires control-plane.configure.");
         var tag = ResourceTagColors.Normalize(update.Tag);
         ResourceTagColors.ValidateColor(update.Color);
         await Gate.WaitAsync(cancellationToken);

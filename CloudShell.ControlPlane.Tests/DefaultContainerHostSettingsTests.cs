@@ -164,7 +164,7 @@ public sealed class DefaultContainerHostSettingsTests : IDisposable
     private sealed class ReadOnlyAuthorization : ICloudShellAuthorizationService
     {
         public bool IsAuthenticated => true;
-        public bool HasPermission(string permission) => permission == CloudShellPermissions.Shell.Read;
+        public bool HasPermission(string permission) => permission == CloudShellPermissions.ControlPlane.Read;
         public bool CanAccessResourceGroup(string? resourceGroupId, string permission) => false;
         public bool CanAccessResource(string resourceId, string? resourceGroupId, string permission) => false;
     }

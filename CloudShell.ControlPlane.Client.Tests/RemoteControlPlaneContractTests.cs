@@ -65,8 +65,35 @@ public sealed class RemoteControlPlaneContractTests
         Assert.False((await first.GetAsync()).ContainsKey("team: payments"));
     }
 
+    [Theory]
+    [InlineData(CloudShellPermissions.Shell.Configure, false, false)]
+    [InlineData(CloudShellPermissions.Shell.Read, false, false)]
+    [InlineData(CloudShellPermissions.Resources.Manage, false, false)]
+    [InlineData(CloudShellPermissions.ControlPlane.Read, true, false)]
+    [InlineData(CloudShellPermissions.ControlPlane.Configure, true, true)]
+    public async Task DestinationAdministrationIsIndependentOfShell(string permission, bool read, bool configure)
+    {
+        await using var app = await CreateAppAsync(authorization: new PermissionAndResourceAuthorizationService([permission]));
+        var client = app.GetTestClient();
+        var colors = new RemoteResourceTagColorManager(client);
+        var hosts = new RemoteDefaultContainerHostSettingsManager(client);
+        Assert.Equal(configure, await colors.CanConfigureAsync());
+        if (read) Assert.Equal(configure, (await hosts.GetAsync()).CanConfigure);
+        else await Assert.ThrowsAsync<UnauthorizedAccessException>(() => hosts.GetAsync());
+        if (configure)
+        {
+            await colors.SetAsync(new("production", "blue"));
+            Assert.True((await hosts.SaveAsync(new())).Settings!.CanConfigure);
+        }
+        else
+        {
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => hosts.SaveAsync(new()));
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => colors.SetAsync(new("production", "blue")));
+        }
+    }
+
     [Fact]
-    public async Task SharedTagColorChangesRequireShellConfigurationPermission()
+    public async Task SharedTagColorChangesRequireControlPlaneConfigurationPermission()
     {
         await using var app = await CreateAppAsync(authorization: new PermissionAndResourceAuthorizationService([]));
         var colors = new RemoteResourceTagColorManager(app.GetTestClient());

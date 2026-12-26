@@ -2,7 +2,6 @@
 @inject UnsavedChangesState UnsavedChanges
 @using Microsoft.Extensions.DependencyInjection
 @inject IServiceProvider Services
-@inject ICloudShellAuthorizationService Authorization
 @inject IOptions<ResourceManagerUiOptions> UiOptions
 @inject IStringLocalizer<SharedResource> L
 
@@ -48,7 +47,7 @@
         <p>@L["Stop workloads using the implicit host before changing these settings. Existing containers are not moved or recreated."]</p>
         @if (!CanEdit)
         {
-            <p>@L["These settings are read-only. Changing them requires shell configuration permission."]</p>
+            <p>@L["These settings are read-only. Changing them requires Control Plane configuration permission."]</p>
         }
         <FluentStack Orientation="Orientation.Horizontal">
             <FluentButton Appearance="Appearance.Accent" OnClick="SaveAsync" Disabled="@(!CanEdit || Busy)">@L["Save"]</FluentButton>
@@ -86,7 +85,7 @@
         NavigationEditor?.UpdateChanges(changes, Busy);
     }
     public void Dispose() => NavigationEditor?.Dispose();
-    private bool CanEdit => !UiOptions.Value.ReadOnly && Authorization.HasPermission(CloudShellPermissions.Shell.Configure);
+    private bool CanEdit => !UiOptions.Value.ReadOnly && Snapshot?.CanConfigure == true;
     private bool Locked(string field) => !CanEdit || Busy || Snapshot?.ConfiguredFields.Contains(field) == true;
 
     protected override async Task OnInitializedAsync()

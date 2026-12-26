@@ -124,6 +124,12 @@ public static class CloudShellPermissions
         public const string Configure = "shell.configure";
     }
 
+    public static class ControlPlane
+    {
+        public const string Read = "control-plane.read";
+        public const string Configure = "control-plane.configure";
+    }
+
     public static class ResourceGroups
     {
         public const string Read = "resource-groups.read";

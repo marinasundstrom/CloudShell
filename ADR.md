@@ -11,6 +11,15 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-011: Separate UI host administration from destination configuration
+
+The shell owns composition and organization dashboards. The destination
+owns shared operational settings and environment metadata. Give each side
+independent permissions and built-in roles. Query the destination for
+edit capabilities so a split UI cannot substitute its local authority.
+Keep the wildcard role for explicitly trusted full administrators.
+See [administration boundaries](docs/authentication-and-authorization.md#administration-boundaries).
+
 ### ADR-20261226-010: Evaluate operator grants against current resource group membership
 
 Store one assignment per group and subject. Expanding it into individual

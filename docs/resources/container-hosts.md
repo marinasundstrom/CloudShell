@@ -344,7 +344,9 @@ containers are outside that guard.
 
 The API exposes GET/PUT `/api/control-plane/v1/container-host-settings`, with the
 same domain settings, effective/saved snapshot, configuration field names, and
-validation result. Reads require `shell.read`; writes require `shell.configure`.
+validation result. Reads require `control-plane.read` or `control-plane.configure`.
+Only `control-plane.configure` permits writes. Snapshots expose `canConfigure`
+for the signed-in destination caller.
 The remote client adapter uses this API, so split UI hosting edits the Control
 Plane's settings. UI read-only mode disables writes. Endpoint passwords, HTTP
 userinfo, query parameters, and fragments are rejected; SSH usernames are allowed.

@@ -43,6 +43,8 @@ public sealed class CloudShellAuthenticationOptions
         new(StringComparer.OrdinalIgnoreCase)
         {
             ["CloudShell.Administrator"] = [CloudShellPermissions.All],
+            ["CloudShell.ShellAdministrator"] = [CloudShellPermissions.Shell.Read, CloudShellPermissions.Shell.Configure],
+            ["CloudShell.ControlPlaneAdministrator"] = [CloudShellPermissions.ControlPlane.Read, CloudShellPermissions.ControlPlane.Configure],
             ["CloudShell.Contributor"] =
             [
                 CloudShellPermissions.Shell.Read,

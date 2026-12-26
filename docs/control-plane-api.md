@@ -284,7 +284,9 @@ GET and PUT `/api/control-plane/v1/container-host-settings` expose
 `IDefaultContainerHostSettingsManager`. GET returns saved and effective defaults
 plus fields controlled by host configuration. PUT accepts
 `DefaultContainerHostSettings` and returns a validation result and updated snapshot.
-Reads require `shell.read`; writes require `shell.configure`. Values are shared
+Reads require `control-plane.read` or `control-plane.configure`.
+Only `control-plane.configure` permits writes. Snapshots expose `canConfigure`
+for the signed-in destination caller. Values are shared
 Control Plane settings, not per-user preferences. Explicit host resources retain
 their own placement and connectivity. See
 [Default host settings](resources/container-hosts.md#default-host-settings) for

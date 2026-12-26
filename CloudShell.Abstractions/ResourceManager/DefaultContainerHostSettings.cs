@@ -9,7 +9,10 @@ public sealed record DefaultContainerHostSettings(
 public sealed record DefaultContainerHostSettingsSnapshot(
     DefaultContainerHostSettings Saved,
     DefaultContainerHostSettings Effective,
-    IReadOnlyList<string> ConfiguredFields);
+    IReadOnlyList<string> ConfiguredFields)
+{
+    public bool CanConfigure { get; init; }
+}
 
 public sealed record DefaultContainerHostSettingsResult(
     DefaultContainerHostSettingsSnapshot? Settings,

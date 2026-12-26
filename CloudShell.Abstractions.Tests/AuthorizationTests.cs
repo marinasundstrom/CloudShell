@@ -283,7 +283,7 @@ public sealed class AuthorizationTests
     }
 
     [Fact]
-    public void DefaultRoles_OnlyAdministratorCanConfigureShell()
+    public void DefaultRoles_SeparateShellAndControlPlaneAdministration()
     {
         var administrator = CreateAuthorization(
             new CloudShellAuthenticationOptions(),
@@ -295,6 +295,15 @@ public sealed class AuthorizationTests
             new CloudShellAuthenticationOptions(),
             new Claim(ClaimTypes.Role, "CloudShell.Reader"));
 
+        var shell = CreateAuthorization(new CloudShellAuthenticationOptions(), new Claim(ClaimTypes.Role, "CloudShell.ShellAdministrator"));
+        var plane = CreateAuthorization(new CloudShellAuthenticationOptions(), new Claim(ClaimTypes.Role, "CloudShell.ControlPlaneAdministrator"));
+        Assert.True(shell.HasPermission(CloudShellPermissions.Shell.Configure));
+        Assert.False(shell.HasPermission(CloudShellPermissions.ControlPlane.Configure));
+        Assert.True(plane.HasPermission(CloudShellPermissions.ControlPlane.Configure));
+        Assert.False(plane.HasPermission(CloudShellPermissions.Shell.Configure));
+        Assert.False(plane.HasPermission(CloudShellPermissions.Resources.Manage));
+        Assert.False(contributor.HasPermission(CloudShellPermissions.ControlPlane.Configure));
+        Assert.True(administrator.HasPermission(CloudShellPermissions.ControlPlane.Configure));
         Assert.True(administrator.HasPermission(CloudShellPermissions.Shell.Configure));
         Assert.True(contributor.HasPermission(CloudShellPermissions.Shell.Read));
         Assert.True(reader.HasPermission(CloudShellPermissions.Shell.Read));

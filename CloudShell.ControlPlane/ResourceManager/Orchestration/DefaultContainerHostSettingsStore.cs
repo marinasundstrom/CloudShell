@@ -110,15 +110,16 @@ public sealed class DefaultContainerHostSettingsManager(
     public Task<DefaultContainerHostSettingsSnapshot> GetAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        RequirePermission(CloudShellPermissions.Shell.Read);
-        return Task.FromResult(store.Snapshot());
+        var configure = authorization.HasPermission(CloudShellPermissions.ControlPlane.Configure);
+        RequirePermission(configure ? CloudShellPermissions.ControlPlane.Configure : CloudShellPermissions.ControlPlane.Read);
+        return Task.FromResult(store.Snapshot() with { CanConfigure = configure });
     }
 
     public Task<DefaultContainerHostSettingsResult> SaveAsync(
         DefaultContainerHostSettings settings, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        RequirePermission(CloudShellPermissions.Shell.Configure);
+        RequirePermission(CloudShellPermissions.ControlPlane.Configure);
         if (settings != store.Snapshot().Saved && resources?.GetResources().Any(resource =>
             resource.DependsOn.Contains("cloudshell.container-host:default", StringComparer.OrdinalIgnoreCase) &&
             resource.State is ResourceState.Running or ResourceState.Starting or ResourceState.Stopping or ResourceState.Paused or ResourceState.Degraded) == true)
@@ -126,7 +127,10 @@ public sealed class DefaultContainerHostSettingsManager(
             return Task.FromResult(new DefaultContainerHostSettingsResult(null,
                 ["Stop workloads using the implicit container host before changing its settings."]));
         }
-        return Task.FromResult(store.Save(settings));
+        var result = store.Save(settings);
+        return Task.FromResult(result.Settings is { } saved
+            ? result with { Settings = saved with { CanConfigure = true } }
+            : result);
     }
 
     private void RequirePermission(string permission)

@@ -1,5 +1,4 @@
 @using Microsoft.Extensions.DependencyInjection
-@using CloudShell.Abstractions.Authorization
 @inject IServiceProvider Services
 <div class="resource-tag-editor">
     <ResourceTagList Tags="Value" OnEdit="Edit" OnRemove="Remove" Disabled="@Disabled" />
@@ -52,11 +51,10 @@
     protected override void OnInitialized()
     {
         Colors = Services.GetService<ResourceTagColorState>();
-        CanSetColor = Services.GetService<ICloudShellAuthorizationService>()?.HasPermission(CloudShellPermissions.Shell.Configure) == true;
     }
     private async Task SaveColor()
     {
-        if (EditingKey is null || Colors is null) return;
+        if (!CanSetColor || EditingKey is null || Colors is null) return;
         SavingColor = true;
         try { await Colors.SaveAsync(ResourceTags.Format(EditingKey, Value[EditingKey]), Color.Length == 0 ? null : Color); SavedColor = Color; ColorMessage = "Shared tag color saved."; }
         catch (Exception exception) when (exception is not OperationCanceledException) { ColorMessage = "The shared color could not be saved. Check your permissions and try again."; }
@@ -64,13 +62,22 @@
     }
     private string Text = "";
     private string? Error, EditingKey;
-    private void Edit(string key)
+    private async Task Edit(string key)
     {
         EditingKey = key;
         Text = ResourceTags.Format(key, Value[key]);
         Error = ColorMessage = null;
         Color = SavedColor = Colors?.Override(key, Value[key]) ?? "";
         FocusTagField = true;
+        CanSetColor = false;
+        if (Colors is not null && Services.GetService<IResourceTagColorManager>() is { } manager)
+        {
+            try { CanSetColor = await manager.CanConfigureAsync(); }
+            catch (Exception ex) when (ex is HttpRequestException or UnauthorizedAccessException or IOException or System.Text.Json.JsonException)
+            {
+                CanSetColor = false;
+            }
+        }
     }
     private void Reset() { Text = ""; EditingKey = Error = ColorMessage = null; }
     private Task HandleKey(KeyboardEventArgs args) => args.Key == "Enter" && !Disabled && !string.IsNullOrWhiteSpace(Text) ? Add() : Task.CompletedTask;

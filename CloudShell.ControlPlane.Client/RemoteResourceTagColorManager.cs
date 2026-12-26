@@ -13,6 +13,15 @@ public sealed class RemoteResourceTagColorManager(HttpClient client) : IResource
         EnsureSuccess(response);
         return await response.Content.ReadFromJsonAsync<Dictionary<string, string>>(cancellationToken) ?? new();
     }
+    public async Task<bool> CanConfigureAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await client.GetAsync(Path + "/can-configure", cancellationToken);
+        if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized)
+            return false;
+        EnsureSuccess(response);
+        return await response.Content.ReadFromJsonAsync<bool>(cancellationToken);
+    }
+
     public async Task SetAsync(ResourceTagColorUpdate update, CancellationToken cancellationToken = default)
     {
         using var response = await client.PutAsJsonAsync(Path, update, cancellationToken);

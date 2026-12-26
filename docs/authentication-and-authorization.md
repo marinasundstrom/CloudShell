@@ -542,11 +542,30 @@ that the token was issued for the intended API resource. `SigningKeyPem` can
 be used for local development and tests when OIDC discovery metadata is not
 available.
 
+## Administration boundaries
+
+Use separate roles for the UI host and the destination. The built-in
+`CloudShell.ShellAdministrator` can inspect and configure shell composition
+and publish the organization dashboard. The built-in
+`CloudShell.ControlPlaneAdministrator` can inspect and configure shared
+destination settings, including the default container host and tag colors.
+Neither role grants resource management, operator delegation or environment
+admission. Assign independent scopes as needed. The existing wildcard
+`CloudShell.Administrator` retains full authority.
+
+When migrating custom roles, explicitly grant `control-plane.read` for
+default host inspection or `control-plane.configure` to change it.
+Configuration includes inspection of those settings. Shell grants alone
+no longer authorize either operation. The destination checks each request.
+A UI capability snapshot only controls presentation.
+
 ## Roles and permissions
 
 Roles map to permissions through configuration. The default roles are:
 
 - `CloudShell.Administrator`: all permissions and all scopes.
+- `CloudShell.ShellAdministrator` grants shell read and configuration.
+- `CloudShell.ControlPlaneAdministrator` grants Control Plane read and configuration.
 - `CloudShell.Contributor`: shell read plus resource read, runtime-managed
   resource inspection, observability and usage read, create, and manage permissions.
 - `CloudShell.Reader`: shell, resource read, observability read, and usage read
@@ -556,6 +575,8 @@ Available permissions are:
 
 - `shell.read`
 - `shell.configure`
+- `control-plane.read`
+- `control-plane.configure`
 - `resource-groups.read`
 - `resource-groups.create`
 - `resource-groups.manage`

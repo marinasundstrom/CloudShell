@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Separate [shell and Control Plane administration](docs/authentication-and-authorization.md#administration-boundaries).
+  Default container host settings and shared tag colors now use destination
+  permissions ([ADR-20261226-011](ADR.md#adr-20261226-011-separate-ui-host-administration-from-destination-configuration)).
+
 - Show [resource group operator controls](docs/authentication-and-authorization.md#group-operator-access)
   and distinguish group and direct sources in My access.
 
