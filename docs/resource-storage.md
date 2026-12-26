@@ -167,6 +167,24 @@ Local records are never automatically merged. An empty shared registry
 generates new events and IDs. Ensure handlers can safely adopt existing
 resources. Switch all hosts together to avoid independent deliveries.
 
+### Verify shared coordination
+
+After restoring the solution, run
+`bash eng/containers/verify-lifecycle-coordination.sh` with Docker,
+OpenSSL and support for Linux amd64 containers. This starts a disposable
+SQL Server 2022 Developer container with `ACCEPT_EULA=Y` on a random
+loopback port. Run it where the SQL Server Developer terms are accepted.
+It uses generated credentials and a separate, restricted database login
+for the combined host processes.
+
+Four processes register assignments using distinct local roots. The fixture
+checks tenant ordering, case-insensitive environment deduplication and
+retry on a different host. It then disconnects the test login during
+delivery, checks recovery with the original ID, omits a required handler
+and takes the coordinator offline. Expected registration failures appear
+during those checks. The command exits zero only after verifying that no
+local journal was created. It removes the container and temporary files.
+
 ## Administrator preparation
 
 When assigning a new tenant, a system administrator can configure the Control

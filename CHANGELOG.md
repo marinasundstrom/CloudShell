@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Verify [distributed lifecycle recovery](docs/resource-storage.md#verify-shared-coordination)
+  across independent hosts against live SQL Server.
+
 - Coordinate tenant and environment creation across Control Plane hosts
   with [SQL Server](docs/resource-storage.md#shared-coordination)
   ([ADR-20261226-024](ADR.md#adr-20261226-024-coordinate-assignment-creation-through-sql-server)).
