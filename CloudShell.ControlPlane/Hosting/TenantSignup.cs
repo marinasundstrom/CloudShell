@@ -1,3 +1,4 @@
+using CloudShell.ControlPlane.Authentication;
 using CloudShell.Abstractions.Authorization;
 using Microsoft.Extensions.Configuration;
 using System.Net.Mail;
@@ -40,11 +41,44 @@ public sealed partial class CloudShellInstallationSetup
     public bool SignupEnabled => bool.TryParse(settings.GetValueOrDefault(Signup + "Enabled"), out var enabled)
         && enabled && !File.Exists(Ready);
 
+    public TenantIdentityProvider? SignupProvider => settings.GetValueOrDefault(Signup + "Provider") switch
+    {
+        null or "Identity" => null,
+        "OpenIdConnect" => GetProvider(),
+        _ => throw new InvalidOperationException("Unsupported tenant signup provider.")
+    };
+
+    private TenantIdentityProvider GetProvider()
+    {
+        const string prefix = "Authentication:OpenIdConnect:";
+        var provider = new TenantIdentityProvider(settings.GetValueOrDefault(prefix + "Authority") ?? "",
+            settings.GetValueOrDefault(prefix + "ClientId") ?? "");
+        provider.Validate(!bool.TryParse(settings.GetValueOrDefault(prefix + "RequireHttpsMetadata"), out var https) || https);
+        return provider;
+    }
+
+    /// <summary>Host boundary. Only supply the validated ID token principal from the pinned OIDC handler.</summary>
+    public async Task<bool> CompleteExternalSignupAsync(System.Security.Claims.ClaimsPrincipal principal)
+    {
+        if (!SignupEnabled || SignupProvider is not { } provider || provider.VerifiedEmail(principal) is not { } email ||
+            provider.Login(principal) is not { } login) return false;
+        await signupGate.WaitAsync();
+        try
+        {
+            if (!SignupEnabled) return false;
+            var plan = PendingPlan ?? SignupPlan();
+            var digest = Convert.ToHexString(Hash($"{plan.TenantId}/oidc/{login.ProviderKey}"));
+            await InstallAsync(plan, email, null, digest, login);
+            return true;
+        }
+        finally { signupGate.Release(); }
+    }
+
     public void ValidateSignup()
     {
         if (!SignupEnabled) throw new InvalidOperationException("Tenant signup is closed.");
         using var gate = Acquire();
-        if (File.Exists(Pending) && Read(Pending).OwnerDigest is null)
+        if (File.Exists(Pending) && (Read(Pending).OwnerDigest is null || Read(Pending).Provider != SignupProvider))
             throw new InvalidOperationException("Administrator setup is pending.");
         SignupPlan().Validate();
     }
@@ -58,7 +92,7 @@ public sealed partial class CloudShellInstallationSetup
     // The host supplies the delivery channel. Only the opaque challenge handle reaches the browser.
     public async Task<string?> RequestSignupAsync(string email, Func<string, string, Task> deliver)
     {
-        if (!SignupEnabled || email.Length > 256 || !MailAddress.TryCreate(email, out var address) ||
+        if (!SignupEnabled || SignupProvider is not null || email.Length > 256 || !MailAddress.TryCreate(email, out var address) ||
             email != address.Address || email.Any(c => !char.IsAsciiLetterOrDigit(c) && !"@.-_+".Contains(c)))
             return null;
         ValidateSignup();
@@ -84,7 +118,7 @@ public sealed partial class CloudShellInstallationSetup
 
     public async Task<bool> CompleteSignupAsync(string id, string code, string password)
     {
-        if (!SignupEnabled) return false;
+        if (!SignupEnabled || SignupProvider is not null) return false;
         await signupGate.WaitAsync();
         try
         {

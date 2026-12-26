@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Bind [external tenant owners and invited members](docs/administration.md#external-tenant-membership)
+  to a pinned issuer and subject through passwordless Identity accounts
+  ([ADR-20261226-037](ADR.md#adr-20261226-037-bind-external-tenant-membership-to-issuer-and-subject)).
+
 - Add [Manage ownership](docs/administration.md#ownership-changes) to the
   tenant console and an owner recovery form to local signup hosts.
 

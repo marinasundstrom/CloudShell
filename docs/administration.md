@@ -41,6 +41,28 @@ the failure. A pending administrator installation cannot become a signup or
 vice versa. There is no remote bootstrap management API. Launchers and
 external identity providers do not enable signup.
 
+## External tenant membership
+
+A fresh signup installation can pin one OpenID Connect issuer and client.
+The host supplies a validated ID token principal to
+`CloudShellInstallationSetup.CompleteExternalSignupAsync` or
+`IExternalTenantMembership.AcceptExternalAsync`. These server operations
+must never accept user-supplied claims. A unique subject and verified
+email from the pinned issuer are required. The initial local Identity
+record has no password. Its external login key is a digest of the exact
+issuer and subject pair. The host rejects a different issuer or client
+when loading the assignment. Rotating a client secret does not change it.
+
+An invited person needs the single-use invitation code and the matching
+verified email. The link, role and membership commit together. Local
+password acceptance is disabled. A matching email alone cannot adopt an
+existing account. The same external subject cannot accept multiple
+accounts. Email changes do not remap an existing link. The tenant console
+retains the enrollment address. Existing suspension, role changes and
+membership versions apply to the CloudShell principal. External owners
+recover credentials with their provider. Local owner codes and password-
+confirmed transfer apply only to local signup installations.
+
 ## Ownership changes
 
 Open **Tenant console → Manage ownership** on a local signup host.

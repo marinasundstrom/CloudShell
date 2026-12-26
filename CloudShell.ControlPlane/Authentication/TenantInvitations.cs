@@ -17,7 +17,7 @@ namespace CloudShell.ControlPlane.Authentication;
 internal sealed partial class TenantInvitations(IServiceScopeFactory scopes, IAccountService accounts,
     ICloudShellAuthorizationService authorization, IOptions<CloudShellAuthenticationOptions> options, IOptionsMonitor<CloudShellAuthenticationOptions> mappings,
     AccessAudit audit, EnvironmentAdmission? admission = null, CloudShell.Abstractions.Hosting.IResourceStorage? storage = null,
-    SignupFounder? founder = null) : ITenantInvitations, ITenantOwnership
+    SignupFounder? founder = null, TenantIdentityProvider? provider = null) : ITenantInvitations, ITenantOwnership, IExternalTenantMembership
 {
     private sealed record Ticket(string Digest, TenantAccessLevel Level, DateTimeOffset Expires);
     private string Provider => $"CloudShell.Tenant/{admission!.Identity.TenantId}/{admission.Identity.EnvironmentId}";
@@ -144,10 +144,15 @@ internal sealed partial class TenantInvitations(IServiceScopeFactory scopes, IAc
         FinishAsync(email, null, null, token);
 
     public Task<bool> AcceptAsync(string email, string code, string password, CancellationToken token = default) =>
-        string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(password) || password.Length is < 12 or > 256
+        provider is not null || string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(password) || password.Length is < 12 or > 256
             ? Task.FromResult(false) : FinishAsync(email, code.Trim(), password, token);
 
-    private async Task<bool> FinishAsync(string email, string? code, string? password, CancellationToken token)
+    public Task<bool> AcceptExternalAsync(System.Security.Claims.ClaimsPrincipal principal, string code, CancellationToken token) =>
+        provider?.VerifiedEmail(principal) is { } email && provider.Login(principal) is { } login && !string.IsNullOrWhiteSpace(code)
+            ? FinishAsync(email, code.Trim(), null, token, login) : Task.FromResult(false);
+
+    private async Task<bool> FinishAsync(string email, string? code, string? password, CancellationToken token,
+        UserLoginInfo? login = null)
     {
         var cancel = code is null;
         if (!Available || (cancel && !Allowed) || string.IsNullOrWhiteSpace(email) || email.Length > 256) return false;
@@ -171,7 +176,8 @@ internal sealed partial class TenantInvitations(IServiceScopeFactory scopes, IAc
             var role = $"CloudShell.{ticket.Level}";
             if (!SafeRole(role)) return false;
             user.EmailConfirmed = true;
-            if (!(await users.AddPasswordAsync(user, password!)).Succeeded ||
+            var linked = login is null ? await users.AddPasswordAsync(user, password!) : await users.AddLoginAsync(user, login);
+            if (!linked.Succeeded ||
                 !(await users.AddToRoleAsync(user, role)).Succeeded ||
                 !(await users.AddClaimAsync(user, new(CloudShellAuthorizationClaimTypes.ResourceGroup, CloudShellPermissions.All))).Succeeded ||
                 !(await users.RemoveAuthenticationTokenAsync(user, Provider, "invite")).Succeeded ||

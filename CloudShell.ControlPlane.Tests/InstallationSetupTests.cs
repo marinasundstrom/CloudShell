@@ -95,6 +95,76 @@ public sealed class InstallationSetupTests : IDisposable
         finally { accessor.HttpContext = null; }
     }
 
+    private const string Issuer = "https://identity.example.test/realms/team";
+    private WebApplicationBuilder ProviderHost()
+    {
+        var host = Host();
+        host.Configuration["CloudShell:TenantSignup:Enabled"] = "true";
+        host.Configuration["CloudShell:TenantSignup:Provider"] = "OpenIdConnect";
+        host.Configuration["CloudShell:TenantSignup:InstallationId"] = "team";
+        host.Configuration["Authentication:OpenIdConnect:Authority"] = Issuer;
+        host.Configuration["Authentication:OpenIdConnect:ClientId"] = "portal";
+        return host;
+    }
+
+    private static ClaimsPrincipal External(string subject, string email, string issuer = Issuer, bool verified = true) =>
+        new(new ClaimsIdentity([
+            new Claim("sub", subject, ClaimValueTypes.String, issuer),
+            new Claim("email", email, ClaimValueTypes.String, issuer),
+            new Claim("email_verified", verified.ToString(), ClaimValueTypes.Boolean, issuer),
+            new Claim(ClaimTypes.Role, "CloudShell.Administrator")
+        ], "oidc"));
+
+    [Fact]
+    public async Task ExternalEnrollmentRequiresVerifiedIdentityAndNeverAdoptsAccountsByEmail()
+    {
+        var setup = new CloudShellInstallationSetup(ProviderHost());
+        Assert.Null(await setup.RequestSignupAsync(Email, (_, _) => throw new Exception()));
+        Assert.False(await setup.CompleteExternalSignupAsync(External("owner", Email, verified: false)));
+        Assert.False(await setup.CompleteExternalSignupAsync(External("owner", Email, "https://another.test")));
+        var duplicate = External("owner", Email);
+        ((ClaimsIdentity)duplicate.Identity!).AddClaim(new("sub", "other", ClaimValueTypes.String, Issuer));
+        Assert.False(await setup.CompleteExternalSignupAsync(duplicate));
+        Assert.True(await setup.CompleteExternalSignupAsync(External("owner", Email)));
+        Assert.False(await setup.CompleteExternalSignupAsync(External("other", Email)));
+        var changed = ProviderHost();
+        changed.Configuration["Authentication:OpenIdConnect:ClientId"] = "other";
+        Assert.Throws<InvalidOperationException>(() => CloudShellInstallationSetup.Load(changed));
+        var host = ProviderHost();
+        host.Configuration["CloudShell:TenantSignup:Enabled"] = "false";
+        CloudShellInstallationSetup.Load(host);
+        host.AddCloudShellControlPlane();
+        await using var app = host.Build();
+        await app.UseCloudShellControlPlaneAsync();
+        var owner = await PrincipalAsync(app, Email);
+        Assert.True(owner.IsInRole("CloudShell.TenantOwner"));
+        Assert.False(owner.IsInRole("CloudShell.Administrator"));
+        var accessor = app.Services.GetRequiredService<IHttpContextAccessor>();
+        accessor.HttpContext = new DefaultHttpContext { User = owner };
+        await using var scope = app.Services.CreateAsyncScope();
+        var invitations = scope.ServiceProvider.GetRequiredService<ITenantInvitations>();
+        var members = scope.ServiceProvider.GetRequiredService<IExternalTenantMembership>();
+        const string invited = "member@example.test";
+        var code = await invitations.InviteAsync(invited, TenantAccessLevel.Reader);
+        Assert.NotNull(code);
+        Assert.False(await invitations.AcceptAsync(invited, code, Password));
+        Assert.False(await members.AcceptExternalAsync(External("member", invited, verified: false), code));
+        Assert.False(await members.AcceptExternalAsync(External("member", Email), code));
+        Assert.False(await members.AcceptExternalAsync(External("member", invited, "https://other.invalid"), code));
+        Assert.False(await members.AcceptExternalAsync(External("owner", invited), code));
+        Assert.False(await members.AcceptExternalAsync(External("member", invited), "wrong"));
+        Assert.True(await members.AcceptExternalAsync(External("member", invited), code));
+        Assert.False(await members.AcceptExternalAsync(External("member", invited), code));
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+        Assert.All(users.Users, user => Assert.Null(user.PasswordHash));
+        var member = await PrincipalAsync(app, invited);
+        Assert.True(member.IsInRole("CloudShell.Reader"));
+        Assert.False(member.IsInRole("CloudShell.Administrator"));
+        Assert.True(await invitations.SetAccessAsync(invited, null));
+        Assert.False(app.Services.GetRequiredService<EnvironmentAdmission>().Allows(member));
+        accessor.HttpContext = null;
+    }
+
     private async Task<WebApplication> StartAsync()
     {
         var host = Host();

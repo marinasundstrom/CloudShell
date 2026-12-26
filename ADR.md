@@ -11,6 +11,16 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-037: Bind external tenant membership to issuer and subject
+
+Pin a single OIDC issuer and client at opt-in tenant creation. Use the
+verified email for initial signup and invitation matching only. Keep the
+external login link, CloudShell role, admission version and invitation
+consumption in the same Identity transaction. Derive the local principal
+from that account. Provider role claims must never grant tenant, service
+or resource authority through this enrollment path. See
+[external tenant membership](docs/administration.md#external-tenant-membership).
+
 ### ADR-20261226-036: Keep signup ownership in versioned local membership
 
 Resolve the [current owner](docs/administration.md#ownership-changes) from

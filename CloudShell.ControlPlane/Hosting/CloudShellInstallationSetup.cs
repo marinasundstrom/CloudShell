@@ -29,7 +29,8 @@ public sealed record InstallationPlan(string InstallationId, string EnvironmentI
 /// <summary>Host-only setup for a fresh, single-environment installation. Never register this as a management API.</summary>
 public sealed partial class CloudShellInstallationSetup
 {
-    private sealed record Assignment(InstallationPlan Plan, Guid AdministratorId, string? OwnerDigest = null);
+    private sealed record Assignment(InstallationPlan Plan, Guid AdministratorId, string? OwnerDigest = null,
+        TenantIdentityProvider? Provider = null);
     private readonly string directory;
     private readonly string root;
     private readonly Dictionary<string, string?> settings;
@@ -66,8 +67,17 @@ public sealed partial class CloudShellInstallationSetup
             if (assignment.OwnerDigest is not null)
             {
                 builder.Services.AddSingleton(new SignupFounder(assignment.AdministratorId.ToString()));
-                builder.Services.AddScoped<CloudShell.Abstractions.Authentication.ITenantOwnership>(
-                    services => services.GetRequiredService<TenantInvitations>());
+                if (assignment.Provider is { } provider)
+                {
+                    if (provider != setup.GetProvider())
+                        throw new InvalidOperationException("The assigned tenant identity provider has changed.");
+                    builder.Services.AddSingleton(provider);
+                    builder.Services.AddScoped<CloudShell.Abstractions.Authentication.IExternalTenantMembership>(
+                        services => services.GetRequiredService<TenantInvitations>());
+                }
+                else
+                    builder.Services.AddScoped<CloudShell.Abstractions.Authentication.ITenantOwnership>(
+                        services => services.GetRequiredService<TenantInvitations>());
             }
         }
         else if (File.Exists(setup.Pending)) throw new InvalidOperationException("Resume the pending installation using its original setup method.");
@@ -158,16 +168,17 @@ public sealed partial class CloudShellInstallationSetup
     public Task InstallAsync(InstallationPlan plan, string email, string password) =>
         InstallAsync(plan, email, password, null);
 
-    private async Task InstallAsync(InstallationPlan plan, string email, string password, string? ownerDigest)
+    private async Task InstallAsync(InstallationPlan plan, string email, string? password, string? ownerDigest, UserLoginInfo? login = null)
     {
         plan.Validate();
         if (!MailAddress.TryCreate(email, out var address) || address.Address != email || email.Length > 256 ||
-            password.Length is < 12 or > 256 || !password.Any(char.IsAsciiDigit) || !password.Any(char.IsAsciiLetterLower)
-            || !password.Any(char.IsAsciiLetterUpper) || password.All(char.IsAsciiLetterOrDigit))
+            login is null && (password is null || password.Length is < 12 or > 256 || !password.Any(char.IsAsciiDigit) || !password.Any(char.IsAsciiLetterLower)
+            || !password.Any(char.IsAsciiLetterUpper) || password.All(char.IsAsciiLetterOrDigit)))
             throw new ArgumentException("Supply an email and a strong administrator password.");
         using var gate = Acquire();
-        var assignment = File.Exists(Pending) ? Read(Pending) : new Assignment(plan, Guid.NewGuid(), ownerDigest);
-        if (assignment.Plan != plan || assignment.OwnerDigest != ownerDigest) throw new InvalidOperationException("Resume the original installation.");
+        var provider = login is null ? null : SignupProvider;
+        var assignment = File.Exists(Pending) ? Read(Pending) : new Assignment(plan, Guid.NewGuid(), ownerDigest, provider);
+        if (assignment.Plan != plan || assignment.OwnerDigest != ownerDigest || assignment.Provider != provider) throw new InvalidOperationException("Resume the original installation.");
         if (!File.Exists(Pending))
         {
             var temp = Path.Combine(directory, Path.GetRandomFileName());
@@ -207,14 +218,18 @@ public sealed partial class CloudShellInstallationSetup
         if (await users.Users.AnyAsync())
         {
             var existing = await users.FindByIdAsync(assignment.AdministratorId.ToString());
-            if (existing?.Email != email || !await users.CheckPasswordAsync(existing, password) || !await users.IsInRoleAsync(existing, role))
+            if (existing is null || !await users.IsInRoleAsync(existing, role) ||
+                (login is null ? existing.Email != email || !await users.CheckPasswordAsync(existing, password!) :
+                    (await users.FindByLoginAsync(login.LoginProvider, login.ProviderKey))?.Id != existing.Id))
                 throw new InvalidOperationException("Existing identity store.");
         }
         else
         {
             await services.GetRequiredService<CloudShellIdentitySeeder>().SeedAsync();
             var admin = new IdentityUser(email) { Id = assignment.AdministratorId.ToString(), Email = email, EmailConfirmed = true };
-            if (!(await users.CreateAsync(admin, password)).Succeeded || !(await users.AddToRoleAsync(admin, role)).Succeeded)
+            var created = login is null ? await users.CreateAsync(admin, password!) : await users.CreateAsync(admin);
+            if (!created.Succeeded || login is not null && !(await users.AddLoginAsync(admin, login)).Succeeded ||
+                !(await users.AddToRoleAsync(admin, role)).Succeeded)
                 throw new InvalidOperationException("Administrator creation failed.");
         }
         await transaction.CommitAsync();
