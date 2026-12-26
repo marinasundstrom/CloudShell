@@ -916,6 +916,10 @@ public sealed class RemoteControlPlane : IControlPlane
         await EnsureSuccessAsync(response, cancellationToken);
     }
 
+    public Task<ResourceDeploymentRevision?> GetDeploymentRevisionAsync(
+        string resourceId, CancellationToken cancellationToken = default) =>
+        GetOptionalAsync<ResourceDeploymentRevision>($"resources/{Escape(resourceId)}/deployment-revision", cancellationToken);
+
     public async Task<IReadOnlyList<ResourceDeploymentRecord>> ListResourceDeploymentsAsync(
         ResourceDeploymentQuery? query = null,
         CancellationToken cancellationToken = default) =>

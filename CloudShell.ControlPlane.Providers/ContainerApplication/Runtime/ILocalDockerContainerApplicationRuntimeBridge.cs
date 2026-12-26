@@ -5,6 +5,10 @@ namespace CloudShell.ControlPlane.Providers;
 
 public interface ILocalDockerContainerApplicationRuntimeBridge
 {
+    Task<ResourceDeploymentRevision> ObserveRevisionAsync(
+        GraphResource resource, ResourceDeploymentRevision desired, CancellationToken cancellationToken) =>
+        Task.FromResult(desired);
+
     Task<bool> RearmScalingAsync(CancellationToken cancellationToken) => Task.FromResult(true);
 
     int? GetDemandReplicaCount(GraphResource resource) => null;

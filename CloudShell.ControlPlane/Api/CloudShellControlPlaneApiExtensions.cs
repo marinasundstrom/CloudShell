@@ -218,6 +218,11 @@ public static class CloudShellControlPlaneApiExtensions
             .Produces<ResourceResponse>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status404NotFound);
 
+        api.MapGet("/resources/{resourceId}/deployment-revision", GetDeploymentRevision)
+            .WithName("CloudShellControlPlane_GetDeploymentRevision")
+            .Produces<ResourceDeploymentRevision>()
+            .Produces(StatusCodes.Status404NotFound);
+
         api.MapGet("/resources/{resourceId}/effective-access", GetEffectiveAccess)
             .WithName("CloudShellControlPlane_GetEffectiveAccess")
             .Produces<ResourceEffectiveAccess>()
@@ -611,6 +616,14 @@ public static class CloudShellControlPlaneApiExtensions
         return resource is null
             ? Results.NotFound()
             : Results.Ok(await CreateResourceResponse(resourceManager, resource, cancellationToken));
+    }
+
+    private static async Task<IResult> GetDeploymentRevision(
+        string resourceId, IResourceDeploymentManager deployments, HttpResponse response, CancellationToken cancellationToken)
+    {
+        response.Headers.CacheControl = "private, no-store";
+        var revision = await deployments.GetDeploymentRevisionAsync(resourceId, cancellationToken);
+        return revision is null ? Results.NotFound() : Results.Ok(revision);
     }
 
     private static async Task<IResult> GetEffectiveAccess(

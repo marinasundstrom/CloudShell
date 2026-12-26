@@ -45,8 +45,12 @@ else
         </Actions>
         <ChildContent>
             <ResourceDetails>
-                <dt>Image</dt>
-                <dd>@GetCurrentContainerImage()</dd>
+                <dt>Desired revision <code>@Revision?.DesiredRevisionId</code></dt>
+                <dd>@(Revision?.DesiredRevision ?? GetCurrentContainerImage())</dd>
+                <dt>Serving revision <code>@Revision?.ServingRevisionId</code></dt>
+                <dd>@(Revision?.ServingRevision ?? "Unknown")</dd>
+                <dt>Ready</dt>
+                <dd>@(Revision?.Ready switch { true => "Yes", false => "No", null => "Unknown" })</dd>
                 <dt>Capacity</dt>
                 <dd>@GetDeploymentCapacity()</dd>
                 <dt>Last deployment</dt>
@@ -186,6 +190,8 @@ else
         !string.IsNullOrWhiteSpace(DeploymentImage) &&
         GetDeploymentReadiness()?.BlocksSubmit != true;
 
+    private ResourceDeploymentRevision? Revision;
+
     protected override Task OnParametersSetAsync() => LoadAsync();
 
     private async Task LoadAsync()
@@ -196,6 +202,7 @@ else
         if (DisplayedResourceId != resourceId)
         {
             Resource = null;
+            Revision = null;
             DeploymentRecords = [];
             DeploymentEvents = [];
             MaterializedReplicas = [];
@@ -209,6 +216,7 @@ else
         try
         {
             var resource = string.IsNullOrWhiteSpace(resourceId) ? null : await ResourceManager.GetResourceAsync(resourceId);
+            var revision = resource is null ? null : await DeploymentManager.GetDeploymentRevisionAsync(resource.Id);
             var records = resource is null ? [] : await LoadDeploymentRecordsAsync(resource.Id);
             var events = resource is null ? [] : await LoadDeploymentEventsAsync(resource.Id);
             var replicas = resource is null ? [] : await LoadMaterializedReplicasAsync(resource.Id);
@@ -216,6 +224,7 @@ else
                 : await ResourceManager.GetResourceOperationCapabilitiesAsync(resource);
             if (IsDisposed || version != LoadVersion) return;
             Resource = resource;
+            Revision = revision;
             DeploymentRecords = records;
             DeploymentEvents = events;
             MaterializedReplicas = replicas;

@@ -33,6 +33,23 @@ public sealed class ApplicationDeploymentLoadingTests
     }
 
     [Fact]
+    public async Task DeploymentDisplaysDesiredAndServingImagesIndependently()
+    {
+        await Render(async (renderer, _) =>
+        {
+            var rendered = await renderer.RenderComponentAsync<CapturedDeployment>(Parameters());
+            var html = rendered.ToHtmlString();
+            Assert.Contains("Desired revision", html);
+            Assert.Contains("orders:next", html);
+            Assert.Contains("Serving revision", html);
+            Assert.Contains("orders:previous", html);
+        }, () => Task.FromResult<Resource?>(App()), new()
+        {
+            Revision = new("app", "orders:next", "orders:previous", true)
+        });
+    }
+
+    [Fact]
     public async Task FailedHistoryOffersRetryWithoutPrivateDiagnostics()
     {
         await Render(async (renderer, _) =>
@@ -220,6 +237,7 @@ public sealed class ApplicationDeploymentLoadingTests
     {
         public CapturedDeployment? Component;
         public Func<Task<Resource?>> Lookup = null!;
+        public ResourceDeploymentRevision? Revision;
         public bool Fail;
         public int DeployCount;
         public IReadOnlyList<Resource> Children = [];
@@ -240,6 +258,7 @@ public sealed class ApplicationDeploymentLoadingTests
         {
             "GetResourceAsync" => Capture.Lookup(),
             "UpdateResourceImageAsync" => Capture.UpdateImage(),
+            "GetDeploymentRevisionAsync" => Task.FromResult(Capture.Revision),
             "ListResourceDeploymentsAsync" => Capture.Fail
                 ? Task.FromException<IReadOnlyList<ResourceDeploymentRecord>>(new Exception("private diagnostics"))
                 : Task.FromResult<IReadOnlyList<ResourceDeploymentRecord>>([]),

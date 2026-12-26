@@ -186,6 +186,29 @@ does not check image availability or guarantee runtime readiness. Tokens are
 process-local. Preview again after a restart, routing to another process,
 or a graph change, including an unrelated commit.
 
+### Deployment revisions
+
+Resource Manager and `cloudshell template apply` request a live observation
+after commit, including commits with errors. Reopen the container app
+deployment page or use `cloudshell resource show application.container-app:orders`
+to check again. After a rollback, **Desired revision** can show the failed
+digest while **Serving revision** shows the previous digest and **Ready**
+says Yes. Readiness describes the public HTTP probe. Check the diagnostics
+and compare both revisions before treating the rollout as successful.
+
+`IResourceDeploymentRevisionProvider` supplies evidence for the authorized
+resource. The Docker provider resolves the desired image and runtime revision ID from the graph and inspects
+running, resource-owned local replicas. For staged ingress it follows the
+active slot set, checks runtime revision labels and requires a successful
+HTTP probe with the matching route marker. Single replicas must publish the probed port. The serving ID comes from the running container label when available. Use digests for immutable identification. Tags can move.
+
+Missing or conflicting evidence leaves the serving revision unknown. Probe
+timeouts report Ready No. Unsupported hosts, demand scaling, ordinary
+multi-replica ingress and missing checks leave readiness unknown. Providers
+without an observer return no row. Observations are snapshots, carry no
+credentials or container configuration and create no deployment history.
+Launchers can request the same observation without changing templates.
+
 ### Scoped template deployment
 
 Use **Resource Manager → Templates → Import group** at

@@ -81,7 +81,8 @@ public sealed class InProcessControlPlane(
     AccessAudit? accessAudit = null,
     EnvironmentAdmission? environmentAdmission = null,
     ILifecycleEventManager? lifecycle = null,
-    IAdministrationManager? administration = null) : IControlPlane
+    IAdministrationManager? administration = null,
+    IEnumerable<IResourceDeploymentRevisionProvider>? revisionProviders = null) : IControlPlane
 {
     private const string PreferredUsernameClaimType = "preferred_username";
     private const string UnauthenticatedRequestActor = "user";
@@ -1770,6 +1771,16 @@ public sealed class InProcessControlPlane(
                 ? $"Resource template '{request.Template.Name}' was not applied."
                 : $"Resource template '{request.Template.Name}' applied.");
 
+        if (result.IsCommitted && request.ObserveRevisions)
+        {
+            var revisions = new List<ResourceDeploymentRevision>();
+            foreach (var definition in request.Template.Resources)
+            {
+                if (await GetDeploymentRevisionAsync(definition.EffectiveResourceId, cancellationToken) is { } revision)
+                    revisions.Add(revision);
+            }
+            return result with { Revisions = revisions };
+        }
         return result;
     }
 
@@ -2395,6 +2406,29 @@ public sealed class InProcessControlPlane(
         ArgumentException.ThrowIfNullOrWhiteSpace(notificationId);
         notifications?.DismissNotification(notificationId);
         return Task.CompletedTask;
+    }
+
+    public async Task<ResourceDeploymentRevision?> GetDeploymentRevisionAsync(
+        string resourceId, CancellationToken cancellationToken = default)
+    {
+        bool CanRead() => registrations.GetRegistration(resourceId) is { } registration &&
+            authorization.CanAccessResource(resourceId, registration.ResourceGroupId, CloudShellPermissions.Resources.Read);
+
+        if (!CanRead()) return null;
+        foreach (var provider in revisionProviders ?? [])
+        {
+            try
+            {
+                var revision = await provider.ObserveAsync(resourceId, cancellationToken);
+                if (revision is not null) return CanRead() ? revision : null;
+            }
+            catch (Exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                // Optional observation must not turn a committed apply into a failed request.
+                return null;
+            }
+        }
+        return null;
     }
 
     public Task<IReadOnlyList<ResourceDeploymentRecord>> ListResourceDeploymentsAsync(

@@ -292,6 +292,13 @@ the Control Plane and are not transferred through this contract. See
 returns a [deployment preview](resource-templates.md#deployment-preview).
 Pass its optional `reviewToken` on apply to reject stale submissions.
 
+Set `observeRevisions` on apply for a best-effort `revisions` list.
+`GET /api/control-plane/v1/resources/{resourceId}/deployment-revision`
+maps to `IResourceDeploymentManager.GetDeploymentRevisionAsync`. Missing,
+unreadable and unsupported resources return 404. See
+[deployment revisions](resource-templates.md#deployment-revisions).
+
+
 Application artifact upload is exposed as a resource-scoped Control Plane
 capability for Resource Manager create/edit workflows. The implementation
 still uses deployment-artifact contracts internally; the public route shape is

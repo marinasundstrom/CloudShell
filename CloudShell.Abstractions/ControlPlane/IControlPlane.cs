@@ -268,6 +268,10 @@ public interface IResourceEventManager
 
 public interface IResourceDeploymentManager
 {
+    Task<ResourceDeploymentRevision?> GetDeploymentRevisionAsync(
+        string resourceId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<ResourceDeploymentRevision?>(null);
+
     Task<IReadOnlyList<ResourceDeploymentRecord>> ListResourceDeploymentsAsync(
         ResourceDeploymentQuery? query = null,
         CancellationToken cancellationToken = default);

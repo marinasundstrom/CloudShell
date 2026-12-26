@@ -25,7 +25,7 @@ internal static class ResourceTemplateApplyClient
             schemaCatalog.CreateSerializerOptions(),
             cancellationToken);
         return await client.ControlPlane.ApplyResourceTemplateAsync(
-            new ResourceTemplateApplyRequest(template, mode) { ReviewToken = reviewToken },
+            new ResourceTemplateApplyRequest(template, mode) { ReviewToken = reviewToken, ObserveRevisions = true },
             cancellationToken);
     }
 

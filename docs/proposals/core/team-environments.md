@@ -68,16 +68,11 @@ as desired state. Providers own workload execution. Future integrations can
 produce templates or consume those operations without changing either client.
 Defer adapters for other targets until a concrete target needs one.
 
-1. **Review.** Start with an Orders template referencing a published image by
-   digest and existing environment resources. Show the resolved destination,
-   apply mode, proposed creates and updates, and validation diagnostics without
-   mutating state. Keep registry credentials at the destination.
-2. **Apply.** Use [destination authorization](../../resource-templates.md#scoped-template-deployment)
-   for the reviewed plan. Detect changes between review and submission.
-3. **Observe.** Build on [live Docker verification](../../resource-templates.md#live-docker-verification)
-   and [staged Docker replacements](../../orchestration-and-deployments.md#staged-docker-replacements).
-   Show which revision is serving and whether it is ready in both clients,
-   including when rollback leaves the desired digest different from the serving one.
+1. **Review.** Use the [destination preview](../../resource-templates.md#deployment-preview)
+   with a published Orders digest.
+2. **Apply.** Submit its review token with the [scoped apply](../../resource-templates.md#scoped-template-deployment).
+3. **Observe.** Use [desired and serving revisions](../../resource-templates.md#deployment-revisions)
+   for the current snapshot. Correlate this with deployment history next.
 4. **Update.** Reapply unchanged, then change the digest and apply again.
    Verify the same app is updated without duplicate resources. Retain
    `UpdateResourceImageAsync` for focused image changes.

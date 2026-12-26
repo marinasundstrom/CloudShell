@@ -121,6 +121,25 @@
     </div>
 </section>
 
+@if (Revisions.Count > 0)
+{
+    <section class="panel template-diagnostics">
+        <h2>@L["Deployment revisions"]</h2>
+        @foreach (var revision in Revisions)
+        {
+            <h3>@revision.ResourceId</h3>
+            <dl>
+                <dt>@L["Desired revision"] <code>@revision.DesiredRevisionId</code></dt>
+                <dd><code>@revision.DesiredRevision</code></dd>
+                <dt>@L["Serving revision"] <code>@revision.ServingRevisionId</code></dt>
+                <dd><code>@(revision.ServingRevision ?? L["Unknown"].Value)</code></dd>
+                <dt>@L["Ready"]</dt>
+                <dd>@L[revision.Ready switch { true => "Yes", false => "No", null => "Unknown" }]</dd>
+            </dl>
+        }
+    </section>
+}
+
 @if (Preview is { } plan)
 {
     <section class="panel template-diagnostics">
@@ -157,6 +176,7 @@
     private string? ExportDocument { get; set; }
     private string? ImportDocument { get; set; }
     private string ImportBaseline = string.Empty;
+    private IReadOnlyList<ResourceDeploymentRevision> Revisions = [];
     private ResourceTemplatePreview? Preview;
     private bool IsApplying;
     private UnsavedChangesState.Editor? NavigationEditor;
@@ -288,6 +308,7 @@
             return;
         }
 
+        Revisions = [];
         var submittedDocument = ImportDocument;
         IsBusy = true;
         IsApplying = true;
@@ -314,7 +335,8 @@
                 return;
             }
 
-            var result = await Templates.ApplyResourceTemplateAsync(request with { ReviewToken = Preview?.ReviewToken });
+            var result = await Templates.ApplyResourceTemplateAsync(request with { ReviewToken = Preview?.ReviewToken, ObserveRevisions = true });
+            Revisions = result.Revisions;
             Preview = null;
             Diagnostics.AddRange(result.Diagnostics);
             if (!result.IsCommitted)
@@ -328,7 +350,7 @@
             await LoadGroupsAsync();
             StatusMessage = result.HasErrors
                 ? L["Template committed with errors. Check the diagnostics before retrying."].Value
-                : L["Applied template {0} with {1} resources. Check workload readiness separately.",
+                : L["Applied template {0} with {1} resources. Check workload readiness.",
                     result.Template.Name, result.Template.Resources.Count].Value;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -347,6 +369,7 @@
     {
         if (IsBusy) return;
         Preview = null;
+        Revisions = [];
         ImportDocument = null;
         ImportBaseline = string.Empty;
         UpdateImportNavigationState();

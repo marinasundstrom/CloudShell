@@ -10,6 +10,11 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Show [desired and serving revisions](docs/resource-templates.md#deployment-revisions)
+  after template apply, on the container app deployment page and in CLI
+  resource details, including after staged Docker rollback
+  ([ADR-20261226-044](ADR.md#adr-20261226-044-observe-serving-revisions-at-the-runtime)).
+
 - Read staged Docker routes and replica slots from the same
   [scoped state directory](docs/resource-storage.md) used for publication.
 

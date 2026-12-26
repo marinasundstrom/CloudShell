@@ -2706,6 +2706,7 @@ input.application-package-file::file-selector-button:hover,
 
 .template-diagnostics {
     display: grid;
+    overflow-wrap: anywhere;
     gap: .45rem;
     margin-top: .9rem;
 }

@@ -401,6 +401,10 @@ public sealed partial class LiveKeycloakDelegationTests
                 await SubmitAsync("Second", "test", "orders", second);
                 await Assertions.Expect(status).ToContainTextAsync("Applied template Second", new() { Timeout = 120000 });
                 await live.AssertServingAsync(second, "second");
+                var revisions = page.Locator(".template-diagnostics").Filter(new() { HasText = "Deployment revisions" });
+                await Assertions.Expect(revisions.Locator("dd").Nth(0)).ToHaveTextAsync(second);
+                await Assertions.Expect(revisions.Locator("dd").Nth(1)).ToHaveTextAsync(second);
+                await Assertions.Expect(revisions.Locator("dd").Nth(2)).ToHaveTextAsync("Yes");
                 if (live.Staged)
                 {
                     async Task RejectAsync(string broken)
@@ -408,6 +412,9 @@ public sealed partial class LiveKeycloakDelegationTests
                         await SubmitAsync("Broken", "test", "orders", broken);
                         await Assertions.Expect(status).ToContainTextAsync("Template committed with errors.",
                             new() { Timeout = 120000 });
+                        await Assertions.Expect(revisions.Locator("dd").Nth(0)).ToHaveTextAsync(broken);
+                        await Assertions.Expect(revisions.Locator("dd").Nth(1)).ToHaveTextAsync(second);
+                        await Assertions.Expect(revisions.Locator("dd").Nth(2)).ToHaveTextAsync("Yes");
                     }
 
                     await live.AssertRollbackAsync(second, RejectAsync);

@@ -49,6 +49,8 @@ public sealed record ResourceTemplateApplyResult(
     bool IsCommitted,
     IReadOnlyList<ResourceDefinitionDiagnostic> Diagnostics)
 {
+    public IReadOnlyList<ResourceDeploymentRevision> Revisions { get; init; } = [];
+
     public bool HasErrors => Diagnostics.Any(diagnostic =>
         diagnostic.Severity == ResourceDefinitionDiagnosticSeverity.Error);
 }
@@ -58,6 +60,7 @@ public sealed record ResourceTemplateApplyRequest(
     ResourceDefinitionApplyMode Mode = ResourceDefinitionApplyMode.CreateOrUpdate)
 {
     public string? ReviewToken { get; init; }
+    public bool ObserveRevisions { get; init; }
 }
 
 public enum ResourceTemplateChangeKind { Create, Update, Unchanged }

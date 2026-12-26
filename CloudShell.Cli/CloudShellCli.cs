@@ -166,7 +166,7 @@ internal static class CloudShellCli
                 var showControlPlaneUrl = await ResolveTargetAsync(
                     show.StateDirectory,
                     show.ControlPlaneUrl);
-                var resource = await console
+                var (resource, observed) = await console
                     .Status()
                     .Spinner(Spinner.Known.Dots)
                     .StartAsync("Loading resource", async _ =>
@@ -183,6 +183,7 @@ internal static class CloudShellCli
                 }
 
                 RenderResource(console, resource);
+                if (observed is not null) RenderRevision(console, observed);
                 return 0;
             }
             case ResourceActionExecuteCommand execute:
@@ -234,7 +235,7 @@ internal static class CloudShellCli
                         WriteIndented = true,
                         Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() }
                     };
-                    console.WriteLine(System.Text.Json.JsonSerializer.Serialize(preview, json));
+                    console.Profile.Out.Writer.WriteLine(System.Text.Json.JsonSerializer.Serialize(preview, json));
                     return preview.ReviewToken is null ? 1 : 0;
                 }
 
@@ -253,7 +254,9 @@ internal static class CloudShellCli
                     ? "[yellow]Template was not committed.[/]"
                     : applyResult.HasErrors
                         ? "[red]Template committed with errors. Check diagnostics before retrying.[/]"
-                        : "[green]Template applied.[/] Check workload readiness separately.");
+                        : "[green]Template applied.[/] Check workload readiness.");
+
+                foreach (var revision in applyResult.Revisions) RenderRevision(console, revision);
 
                 if (applyResult.Diagnostics.Count != 0)
                 {
@@ -306,6 +309,16 @@ internal static class CloudShellCli
         }
         table.AddRow("Started", Markup.Escape(state.StartedAt.ToString("O")));
         console.Write(table);
+    }
+
+    private static void RenderRevision(IAnsiConsole console, CloudShell.Abstractions.ResourceManager.ResourceDeploymentRevision revision)
+    {
+        console.Profile.Out.Writer.WriteLine(revision.ResourceId);
+        console.Profile.Out.Writer.WriteLine($"Desired revision: {revision.DesiredRevision}");
+        if (revision.DesiredRevisionId is { } desired) console.Profile.Out.Writer.WriteLine($"Desired revision ID: {desired}");
+        console.Profile.Out.Writer.WriteLine($"Serving revision: {revision.ServingRevision ?? "unknown"}");
+        if (revision.ServingRevisionId is { } serving) console.Profile.Out.Writer.WriteLine($"Serving revision ID: {serving}");
+        console.Profile.Out.Writer.WriteLine($"Ready: {revision.Ready switch { true => "yes", false => "no", null => "unknown" }}");
     }
 
     private static void RenderResources(

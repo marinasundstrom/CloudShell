@@ -374,8 +374,10 @@ cloudshell template apply orders.yaml --control-plane https://test.example.org -
 Keep the resource ID stable when changing the image digest. Use
 `--mode update-existing` to prevent accidental creation. Exit status 0
 means the template committed without error diagnostics. A denied or
-uncommitted apply or a committed result with errors exits 1. Check
-workload readiness separately. Invalid command usage exits 2.
+uncommitted apply or a committed result with errors exits 1. Compare
+[desired and serving revisions](resource-templates.md#deployment-revisions)
+and check readiness after commit. Use `cloudshell resource show application.container-app:orders`
+to refresh the observation. Invalid command usage exits 2.
 
 YAML is the preferred authoring format. Use `.json` when a workflow needs the
 JSON `ResourceTemplate` projection used by the Control Plane API.

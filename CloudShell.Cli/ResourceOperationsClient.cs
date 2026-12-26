@@ -25,7 +25,7 @@ internal static class ResourceOperationsClient
             cancellationToken);
     }
 
-    public static async Task<Resource?> GetAsync(
+    public static async Task<(Resource? Resource, ResourceDeploymentRevision? Revision)> GetAsync(
         ControlPlaneTarget controlPlaneUrl,
         string? bearerToken,
         string resourceId,
@@ -35,7 +35,8 @@ internal static class ResourceOperationsClient
             controlPlaneUrl,
             bearerToken,
             cancellationToken);
-        return await client.ControlPlane.GetResourceAsync(resourceId, cancellationToken);
+        var resource = await client.ControlPlane.GetResourceAsync(resourceId, cancellationToken);
+        return (resource, resource is null ? null : await client.ControlPlane.GetDeploymentRevisionAsync(resourceId, cancellationToken));
     }
 
     public static async Task<ResourceProcedureResult> ExecuteActionAsync(

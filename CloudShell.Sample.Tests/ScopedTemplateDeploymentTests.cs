@@ -197,13 +197,30 @@ public sealed class ScopedTemplateDeploymentTests : IAsyncLifetime
         await live.StartAsync();
         await StartAsync();
         var first = await live.PublishAsync("first");
-        await Apply("orders", first, "update-existing", 0);
+        var initial = await Apply("orders", first, "update-existing", 0);
+        Assert.True(initial.Contains($"Serving revision: {first}"), initial);
         await live.AssertServingAsync(first, "first");
         var second = await live.PublishAsync("second");
         await Apply("orders", second, "update-existing", 0);
         await live.AssertServingAsync(second, "second");
-        await live.AssertRollbackAsync(second, broken => Apply("orders", broken, "update-existing", 1));
-        await live.AssertRouteRestoredAsync(second, broken => Apply("orders", broken, "update-existing", 1));
+        async Task RejectAsync(string broken)
+        {
+            var output = await Apply("orders", broken, "update-existing", 1);
+            Assert.True(output.Contains($"Desired revision: {broken}"), output);
+            Assert.True(output.Contains($"Serving revision: {second}"), output);
+            Assert.Contains("Ready: yes", output);
+            var observed = await destination.GetDeploymentRevisionAsync(Orders);
+            Assert.Equal(broken, observed?.DesiredRevision);
+            Assert.Equal(second, observed?.ServingRevision);
+            Assert.True(observed!.Ready);
+            Assert.NotNull(observed.ServingRevisionId);
+            Assert.NotEqual(observed.DesiredRevisionId, observed.ServingRevisionId);
+        }
+        await live.AssertRollbackAsync(second, RejectAsync);
+        await live.AssertRouteRestoredAsync(second, RejectAsync);
+        http.DefaultRequestHeaders.Authorization = new("Bearer", "billing");
+        Assert.Null(await destination.GetDeploymentRevisionAsync(Orders));
+        http.DefaultRequestHeaders.Authorization = new("Bearer", "orders");
         Assert.Equal(ResourceHealthStatus.Healthy, (await destination.RefreshResourceHealthAsync(Orders))?.Status);
     }
 
@@ -232,6 +249,12 @@ public sealed class ScopedTemplateDeploymentTests : IAsyncLifetime
         async Task VerifyReadyAsync(string image, string version)
         {
             await live.AssertServingAsync(image, version);
+            var revision = await destination.GetDeploymentRevisionAsync(Orders);
+            Assert.Equal(image, revision?.DesiredRevision);
+            Assert.Equal(image, revision?.ServingRevision);
+            Assert.True(revision!.Ready);
+            Assert.NotNull(revision.DesiredRevisionId);
+            Assert.Equal(revision.DesiredRevisionId, revision.ServingRevisionId);
             var health = await destination.RefreshResourceHealthAsync(Orders);
             Assert.Equal(ResourceHealthStatus.Healthy, health?.Status);
             Assert.NotEmpty(health!.Checks);

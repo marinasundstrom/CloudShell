@@ -11,6 +11,13 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-044: Observe serving revisions at the runtime
+
+Keep the desired revision in the graph and ask a provider for live serving
+evidence. Read access is required even for a caller who just deployed.
+An unavailable observation cannot establish readiness or change the commit
+result. See [deployment revisions](docs/resource-templates.md#deployment-revisions).
+
 ### ADR-20261226-043: Preview through the destination graph planner
 
 Both clients ask the destination to plan with commit disabled. Providers must

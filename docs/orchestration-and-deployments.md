@@ -33,7 +33,8 @@ the host file and moves the local backup back into place inside Traefik.
 This avoids rereading a newly replaced bind mount during rollback. The
 bridge checks the old route identifier and HTTP status again. The orchestrator removes the failed group
 by label. The accepted template still contains the requested digest.
-Inspect the diagnostics and submit a corrected digest. Runtime replica
+Compare [desired and serving revisions](resource-templates.md#deployment-revisions)
+in Resource Manager or the CLI. Inspect the diagnostics and submit a corrected digest. Runtime replica
 metadata follows the route recorded in `dynamic.yml`. Keep that file
 with the destination and leave its generated header intact.
 

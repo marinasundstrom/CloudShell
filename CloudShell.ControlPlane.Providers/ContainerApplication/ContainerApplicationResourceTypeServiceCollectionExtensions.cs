@@ -207,6 +207,8 @@ public static class ContainerApplicationResourceTypeServiceCollectionExtensions
         services.AddHostedService<ContainerScalingRecoveryService>();
         services.TryAddSingleton<ILocalDockerContainerApplicationRuntimeBridge, LocalDockerContainerApplicationRuntimeBridge>();
         services.TryAddEnumerable(
+            ServiceDescriptor.Scoped<IResourceDeploymentRevisionProvider, DockerDeploymentRevisionProvider>());
+        services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IContainerApplicationRuntimeTarget, LocalDockerContainerApplicationRuntimeTarget>());
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IResourceOrchestrationDescriptorProvider, LocalDockerContainerApplicationOrchestrationDescriptorProvider>());
