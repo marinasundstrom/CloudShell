@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Fix server startup when [host-run applications](docs/hosting-model.md)
+  are disabled. Resource Manager now skips their endpoint and view registrations.
+
 - Add [interactive CLI login, whoami and logout](docs/cli.md#interactive-sign-in)
   with OS credential storage and explicit renewal
   ([ADR-20261226-030](ADR.md#adr-20261226-030-keep-interactive-credentials-in-the-os-store)).

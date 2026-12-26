@@ -120,14 +120,22 @@ public sealed class BuiltInProviderResourceManagerUiExtensionTests
             Assert.Contains(type.ResourceTabs, tab => tab.ViewId == configurationId && !tab.IsOperational);
     }
 
-    private static ShellCatalog CreateCatalog()
+    [Fact]
+    public void ServerCatalogKeepsContainerAppsWhenHostExecutionIsDisabled()
+    {
+        var types = CreateCatalog(false).ResourceTypes;
+        Assert.DoesNotContain(types, type => type.Id == "application.dotnet-app");
+        Assert.Contains(types, type => type.Id == "application.container-app");
+    }
+
+    private static ShellCatalog CreateCatalog(bool hostRun = true)
     {
         var services = new ServiceCollection();
         services
             .AddCloudShellUi()
             .AddExtension<CoreShellExtension>()
             .AddExtension(new ResourceManagerExtension(includeSettings: false))
-            .AddBuiltInProviderResourceManagerUi();
+            .AddBuiltInProviderResourceManagerUi(options => options.EnableHostRunApplicationResourceTypes = hostRun);
 
         var registry = Assert.IsType<CloudShellExtensionRegistry>(
             Assert.Single(services, descriptor => descriptor.ServiceType == typeof(CloudShellExtensionRegistry))

@@ -237,6 +237,121 @@ public sealed class BuiltInProviderResourceManagerUiExtension(
                             Source: ResourceProbeSource.ForHttp("/alive", "http"))
                     ]),
                 resourceClass: ResourceManagerResourceClass.Project);
+
+            resourceTypes
+                .AddResourceTypeEndpoint(
+                    AspNetCoreProjectResourceTypeProvider.ResourceTypeId.ToString(),
+                    ResourceEndpointDescriptor.Http(defaultAssignment: ResourceEndpointAssignment.Auto))
+                .AddResourceTypeEndpoint(
+                    JavaScriptAppResourceTypeProvider.ResourceTypeId.ToString(),
+                    ResourceEndpointDescriptor.Http(defaultAssignment: ResourceEndpointAssignment.Auto))
+                .AddResourceTypeEndpoint(
+                    JavaAppResourceTypeProvider.ResourceTypeId.ToString(),
+                    ResourceEndpointDescriptor.Http(defaultAssignment: ResourceEndpointAssignment.Auto))
+                .AddResourceTypeEndpoint(
+                    GoAppResourceTypeProvider.ResourceTypeId.ToString(),
+                    ResourceEndpointDescriptor.Http(defaultAssignment: ResourceEndpointAssignment.Auto))
+                .AddResourceConfigurationView<SharedPages.ApplicationConfiguration>(
+                    ExecutableApplicationResourceTypeProvider.ResourceTypeId.ToString(),
+                    ResourcePredefinedViewIds.Configuration,
+                    "Configuration",
+                    20,
+                    groupTitle: ResourceTabGroupTitles.General)
+                .AddResourceConfigurationView<SharedPages.ApplicationConfiguration>(
+                    AspNetCoreProjectResourceTypeProvider.ResourceTypeId.ToString(),
+                    ResourcePredefinedViewIds.Configuration,
+                    "Configuration",
+                    20,
+                    groupTitle: ResourceTabGroupTitles.General)
+                .AddResourceConfigurationView<SharedPages.ApplicationConfiguration>(
+                    JavaScriptAppResourceTypeProvider.ResourceTypeId.ToString(),
+                    ResourcePredefinedViewIds.Configuration,
+                    "Configuration",
+                    20,
+                    groupTitle: ResourceTabGroupTitles.General)
+                .AddResourceConfigurationView<SharedPages.ApplicationConfiguration>(
+                    JavaAppResourceTypeProvider.ResourceTypeId.ToString(),
+                    ResourcePredefinedViewIds.Configuration,
+                    "Configuration",
+                    20,
+                    groupTitle: ResourceTabGroupTitles.General)
+                .AddResourceConfigurationView<SharedPages.ApplicationConfiguration>(
+                    GoAppResourceTypeProvider.ResourceTypeId.ToString(),
+                    ResourcePredefinedViewIds.Configuration,
+                    "Configuration",
+                    20,
+                    groupTitle: ResourceTabGroupTitles.General)
+                .AddResourceConfigurationView<SharedPages.ApplicationEnvironment>(
+                    ExecutableApplicationResourceTypeProvider.ResourceTypeId.ToString(),
+                    ResourcePredefinedViewIds.Environment,
+                    "Environment",
+                    25,
+                    groupTitle: ResourceTabGroupTitles.Management)
+                .AddResourceOperationsPane<SharedPages.ApplicationStorage>(
+                    ExecutableApplicationResourceTypeProvider.ResourceTypeId.ToString(),
+                    ResourcePredefinedViewIds.Storage,
+                    "Storage",
+                    30,
+                    groupTitle: ResourceTabGroupTitles.Storage,
+                    icon: "storage")
+                .AddResourceOperationsPane<SharedPages.ApplicationStorage>(
+                    AspNetCoreProjectResourceTypeProvider.ResourceTypeId.ToString(),
+                    ResourcePredefinedViewIds.Storage,
+                    "Storage",
+                    30,
+                    groupTitle: ResourceTabGroupTitles.Storage,
+                    icon: "storage")
+                .AddResourceOperationsPane<SharedPages.ApplicationStorage>(
+                    JavaScriptAppResourceTypeProvider.ResourceTypeId.ToString(),
+                    ResourcePredefinedViewIds.Storage,
+                    "Storage",
+                    30,
+                    groupTitle: ResourceTabGroupTitles.Storage,
+                    icon: "storage")
+                .AddResourceOperationsPane<SharedPages.ApplicationStorage>(
+                    JavaAppResourceTypeProvider.ResourceTypeId.ToString(),
+                    ResourcePredefinedViewIds.Storage,
+                    "Storage",
+                    30,
+                    groupTitle: ResourceTabGroupTitles.Storage,
+                    icon: "storage")
+                .AddResourceOperationsPane<SharedPages.ApplicationStorage>(
+                    GoAppResourceTypeProvider.ResourceTypeId.ToString(),
+                    ResourcePredefinedViewIds.Storage,
+                    "Storage",
+                    30,
+                    groupTitle: ResourceTabGroupTitles.Storage,
+                    icon: "storage")
+                .AddResourcePredefinedViewSection<SharedPages.ApplicationEndpointActions>(
+                    ExecutableApplicationResourceTypeProvider.ResourceTypeId.ToString(),
+                    ResourcePredefinedViewIds.Endpoints,
+                    "application.exposure-actions",
+                    "Application exposure",
+                    10)
+                .AddResourcePredefinedViewSection<SharedPages.ApplicationEndpointActions>(
+                    AspNetCoreProjectResourceTypeProvider.ResourceTypeId.ToString(),
+                    ResourcePredefinedViewIds.Endpoints,
+                    "application.exposure-actions",
+                    "Application exposure",
+                    10)
+                .AddResourcePredefinedViewSection<SharedPages.ApplicationEndpointActions>(
+                    JavaScriptAppResourceTypeProvider.ResourceTypeId.ToString(),
+                    ResourcePredefinedViewIds.Endpoints,
+                    "application.exposure-actions",
+                    "Application exposure",
+                    10)
+                .AddResourcePredefinedViewSection<SharedPages.ApplicationEndpointActions>(
+                    JavaAppResourceTypeProvider.ResourceTypeId.ToString(),
+                    ResourcePredefinedViewIds.Endpoints,
+                    "application.exposure-actions",
+                    "Application exposure",
+                    10)
+                .AddResourcePredefinedViewSection<SharedPages.ApplicationEndpointActions>(
+                    GoAppResourceTypeProvider.ResourceTypeId.ToString(),
+                    ResourcePredefinedViewIds.Endpoints,
+                    "application.exposure-actions",
+                    "Application exposure",
+                    10);
         }
 
         resourceTypes
@@ -432,18 +547,6 @@ public sealed class BuiltInProviderResourceManagerUiExtension(
                 41,
                 resourceClass: ResourceManagerResourceClass.Storage)
             .AddResourceTypeEndpoint(
-                AspNetCoreProjectResourceTypeProvider.ResourceTypeId.ToString(),
-                ResourceEndpointDescriptor.Http(defaultAssignment: ResourceEndpointAssignment.Auto))
-            .AddResourceTypeEndpoint(
-                JavaScriptAppResourceTypeProvider.ResourceTypeId.ToString(),
-                ResourceEndpointDescriptor.Http(defaultAssignment: ResourceEndpointAssignment.Auto))
-            .AddResourceTypeEndpoint(
-                JavaAppResourceTypeProvider.ResourceTypeId.ToString(),
-                ResourceEndpointDescriptor.Http(defaultAssignment: ResourceEndpointAssignment.Auto))
-            .AddResourceTypeEndpoint(
-                GoAppResourceTypeProvider.ResourceTypeId.ToString(),
-                ResourceEndpointDescriptor.Http(defaultAssignment: ResourceEndpointAssignment.Auto))
-            .AddResourceTypeEndpoint(
                 ContainerApplicationResourceTypeProvider.ResourceTypeId.ToString(),
                 ResourceEndpointDescriptor.Http(defaultAssignment: ResourceEndpointAssignment.Auto))
             .AddResourceTypeEndpoint(
@@ -455,77 +558,6 @@ public sealed class BuiltInProviderResourceManagerUiExtension(
             .AddResourceTypeEndpoint(
                 RabbitMQResourceTypeProvider.ResourceTypeId.ToString(),
                 ResourceEndpointDescriptor.Http("management", 15672, supportsPortRemapping: false))
-            .AddResourceConfigurationView<SharedPages.ApplicationConfiguration>(
-                ExecutableApplicationResourceTypeProvider.ResourceTypeId.ToString(),
-                ResourcePredefinedViewIds.Configuration,
-                "Configuration",
-                20,
-                groupTitle: ResourceTabGroupTitles.General)
-            .AddResourceConfigurationView<SharedPages.ApplicationConfiguration>(
-                AspNetCoreProjectResourceTypeProvider.ResourceTypeId.ToString(),
-                ResourcePredefinedViewIds.Configuration,
-                "Configuration",
-                20,
-                groupTitle: ResourceTabGroupTitles.General)
-            .AddResourceConfigurationView<SharedPages.ApplicationConfiguration>(
-                JavaScriptAppResourceTypeProvider.ResourceTypeId.ToString(),
-                ResourcePredefinedViewIds.Configuration,
-                "Configuration",
-                20,
-                groupTitle: ResourceTabGroupTitles.General)
-            .AddResourceConfigurationView<SharedPages.ApplicationConfiguration>(
-                JavaAppResourceTypeProvider.ResourceTypeId.ToString(),
-                ResourcePredefinedViewIds.Configuration,
-                "Configuration",
-                20,
-                groupTitle: ResourceTabGroupTitles.General)
-            .AddResourceConfigurationView<SharedPages.ApplicationConfiguration>(
-                GoAppResourceTypeProvider.ResourceTypeId.ToString(),
-                ResourcePredefinedViewIds.Configuration,
-                "Configuration",
-                20,
-                groupTitle: ResourceTabGroupTitles.General)
-            .AddResourceConfigurationView<SharedPages.ApplicationEnvironment>(
-                ExecutableApplicationResourceTypeProvider.ResourceTypeId.ToString(),
-                ResourcePredefinedViewIds.Environment,
-                "Environment",
-                25,
-                groupTitle: ResourceTabGroupTitles.Management)
-            .AddResourceOperationsPane<SharedPages.ApplicationStorage>(
-                ExecutableApplicationResourceTypeProvider.ResourceTypeId.ToString(),
-                ResourcePredefinedViewIds.Storage,
-                "Storage",
-                30,
-                groupTitle: ResourceTabGroupTitles.Storage,
-                icon: "storage")
-            .AddResourceOperationsPane<SharedPages.ApplicationStorage>(
-                AspNetCoreProjectResourceTypeProvider.ResourceTypeId.ToString(),
-                ResourcePredefinedViewIds.Storage,
-                "Storage",
-                30,
-                groupTitle: ResourceTabGroupTitles.Storage,
-                icon: "storage")
-            .AddResourceOperationsPane<SharedPages.ApplicationStorage>(
-                JavaScriptAppResourceTypeProvider.ResourceTypeId.ToString(),
-                ResourcePredefinedViewIds.Storage,
-                "Storage",
-                30,
-                groupTitle: ResourceTabGroupTitles.Storage,
-                icon: "storage")
-            .AddResourceOperationsPane<SharedPages.ApplicationStorage>(
-                JavaAppResourceTypeProvider.ResourceTypeId.ToString(),
-                ResourcePredefinedViewIds.Storage,
-                "Storage",
-                30,
-                groupTitle: ResourceTabGroupTitles.Storage,
-                icon: "storage")
-            .AddResourceOperationsPane<SharedPages.ApplicationStorage>(
-                GoAppResourceTypeProvider.ResourceTypeId.ToString(),
-                ResourcePredefinedViewIds.Storage,
-                "Storage",
-                30,
-                groupTitle: ResourceTabGroupTitles.Storage,
-                icon: "storage")
             .AddResourceOperationsPane<ContainerAppPages.ApplicationDeployment>(
                 ContainerApplicationResourceTypeProvider.ResourceTypeId.ToString(),
                 new ResourceViewId(ResourceTabGroupIds.Application, "deployment"),
@@ -560,36 +592,6 @@ public sealed class BuiltInProviderResourceManagerUiExtension(
                 "Configuration",
                 50,
                 groupTitle: ResourceTabGroupTitles.General)
-            .AddResourcePredefinedViewSection<SharedPages.ApplicationEndpointActions>(
-                ExecutableApplicationResourceTypeProvider.ResourceTypeId.ToString(),
-                ResourcePredefinedViewIds.Endpoints,
-                "application.exposure-actions",
-                "Application exposure",
-                10)
-            .AddResourcePredefinedViewSection<SharedPages.ApplicationEndpointActions>(
-                AspNetCoreProjectResourceTypeProvider.ResourceTypeId.ToString(),
-                ResourcePredefinedViewIds.Endpoints,
-                "application.exposure-actions",
-                "Application exposure",
-                10)
-            .AddResourcePredefinedViewSection<SharedPages.ApplicationEndpointActions>(
-                JavaScriptAppResourceTypeProvider.ResourceTypeId.ToString(),
-                ResourcePredefinedViewIds.Endpoints,
-                "application.exposure-actions",
-                "Application exposure",
-                10)
-            .AddResourcePredefinedViewSection<SharedPages.ApplicationEndpointActions>(
-                JavaAppResourceTypeProvider.ResourceTypeId.ToString(),
-                ResourcePredefinedViewIds.Endpoints,
-                "application.exposure-actions",
-                "Application exposure",
-                10)
-            .AddResourcePredefinedViewSection<SharedPages.ApplicationEndpointActions>(
-                GoAppResourceTypeProvider.ResourceTypeId.ToString(),
-                ResourcePredefinedViewIds.Endpoints,
-                "application.exposure-actions",
-                "Application exposure",
-                10)
             .AddResourcePredefinedViewSection<SharedPages.ApplicationEndpointActions>(
                 ContainerApplicationResourceTypeProvider.ResourceTypeId.ToString(),
                 ResourcePredefinedViewIds.Endpoints,
