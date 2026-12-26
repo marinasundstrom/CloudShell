@@ -34,7 +34,15 @@ else if (ExternalTenants.Any())
         <p role="alert">@L["Sign-in failed. Check your account and tenant access."]</p>
     }
     <p>@L["Sign in with your organization. New members will need their invitation code."]</p>
+    @if (Enrollment is { UsesLinkedEnrollment: true } active)
+    {
+        <p>@active.EnrollmentAuthority</p>
+    }
     <FluentAnchor Appearance="Appearance.Accent" Href="@ProviderUrl" data-enhance-nav="false">@L["Continue with your identity provider"]</FluentAnchor>
+    @if (Enrollment is { UsesLinkedEnrollment: true, OriginalRetired: false })
+    {
+        <FluentAnchor Href="@OriginalUrl" data-enhance-nav="false">@L["Sign in with the original provider"]</FluentAnchor>
+    }
     <FluentAnchor Href="/account/owner-recovery">@L["Recover tenant owner account"]</FluentAnchor>
 }
 else if (UsesExternalProvider)
@@ -99,7 +107,7 @@ else
     }
 }
 
-@if (!RequiresSetup && SignInMethods.Any())
+@if (!RequiresSetup && SignInMethods.Any() && Enrollment?.UsesLinkedEnrollment != true)
 {
     @if (!ExternalTenants.Any() && Failed is not null)
     {
@@ -118,6 +126,8 @@ else
     private string? ReturnUrl { get; set; }
 
     [SupplyParameterFromQuery(Name = "failed")] private string? Failed { get; set; }
+    private IExternalTenantMembership? Enrollment => ExternalTenants.SingleOrDefault();
+    private string OriginalUrl => $"/account/original-provider?returnUrl={Uri.EscapeDataString(GetReturnUrl())}";
     private string LinkedUrl => $"/account/linked-provider?returnUrl={Uri.EscapeDataString(GetReturnUrl())}";
     private string ProviderUrl => $"/account/provider?returnUrl={Uri.EscapeDataString(GetReturnUrl())}";
 

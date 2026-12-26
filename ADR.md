@@ -11,6 +11,16 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-042: Switch enrollment before retiring tenant sign-in
+
+Extend ADR-20261226-041 with two durable host decisions. Pin the destination
+issuer and client for invitation redemption while existing accounts can
+still use their original login. Retire that handler only after the switch
+has persisted and every established account, including suspended users,
+has a validated destination binding. Preserve pending codes and require
+destination verification. Recheck the assignment and bindings on restart.
+See [enrollment and retirement](docs/installation.md#switch-enrollment-and-retire-the-original-provider).
+
 ### ADR-20261226-041: Migrate a tenant login without replacing its user
 
 Extend ADR-20261226-040 with an explicit, opt-in migration from the signup

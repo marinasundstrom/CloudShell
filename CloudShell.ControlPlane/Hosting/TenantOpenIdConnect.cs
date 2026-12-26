@@ -20,7 +20,7 @@ public static class TenantOpenIdConnect
     private const string LinkChallenge = "tenant-link";
     private const string LinkedStart = "/account/linked-provider";
     private const string LinkedComplete = "/account/linked-complete";
-    private const string LinkedProof = "CloudShell.LinkedProof";
+    internal const string LinkedProof = "CloudShell.LinkedProof";
     private const string Start = "/account/provider";
     private const string Ownership = "/account/ownership";
     private const string TransferChallenge = "tenant-transfer";
@@ -33,6 +33,7 @@ public static class TenantOpenIdConnect
             properties.Items.ContainsKey(RecoveryChallenge) || properties.Items.ContainsKey(LinkChallenge));
 
     private const string Complete = "/account/provider-complete";
+    private const string OriginalComplete = "/account/original-complete";
     private const string SignupProof = "CloudShell.SignupProof";
 
     public static void AddTenantProvider(this WebApplicationBuilder builder, TenantIdentityProvider provider, bool signup)
@@ -40,13 +41,13 @@ public static class TenantOpenIdConnect
         AddProvider(builder, provider, signup, linked: false, configureSession: !signup);
     }
 
-    internal static void AddLinkedProvider(this WebApplicationBuilder builder, TenantIdentityProvider provider, bool local)
+    internal static void AddLinkedProvider(this WebApplicationBuilder builder, TenantIdentityProvider provider, bool configureSession, bool enroll)
     {
-        AddProvider(builder, provider, signup: false, linked: true, configureSession: local);
+        AddProvider(builder, provider, signup: false, linked: true, configureSession, enroll);
     }
 
     private static void AddProvider(WebApplicationBuilder builder, TenantIdentityProvider provider, bool signup,
-        bool linked, bool configureSession)
+        bool linked, bool configureSession, bool enroll = false)
     {
         var config = builder.Configuration.GetRequiredSection(linked ? "Authentication:LinkedOpenIdConnect" : "Authentication:OpenIdConnect");
         var callback = linked ? "/signin-tenant-linked" : Callback;
@@ -84,7 +85,8 @@ public static class TenantOpenIdConnect
         // Hosts sharing protection keys must not accept proof issued for another client or tenant.
         var binding = System.Text.Json.JsonSerializer.Serialize(new[]
         {
-            provider.Authority, provider.ClientId, origin.AbsoluteUri, builder.Configuration["CloudShell:EnvironmentAccess:TenantId"]
+            provider.Authority, provider.ClientId, origin.AbsoluteUri, builder.Configuration["CloudShell:EnvironmentAccess:TenantId"],
+            enroll ? "enrollment" : "sign-in"
         });
         builder.Services.AddAuthentication()
             .AddCookie(proofScheme, cookie =>
@@ -203,17 +205,28 @@ public static class TenantOpenIdConnect
             app.MapGet(LinkedComplete, LinkedSignInAsync).AllowAnonymous();
         }
         if (!signup && app.Services.GetService<TenantIdentityProvider>() is null) return;
-        app.MapGet(Start, (HttpContext http) => StartSignInAsync(http, signup, false)).AllowAnonymous();
+        var enrollment = signup ? null : app.Services.GetService<TenantEnrollment>();
+        app.MapGet(Start, (HttpContext http) => StartSignInAsync(http, signup, enrollment is not null)).AllowAnonymous();
         if (signup) return;
-        app.MapGet(Complete, SignInAsync).AllowAnonymous();
+        if (enrollment is null) app.MapGet(Complete, SignInAsync).AllowAnonymous();
+        else
+        {
+            app.MapGet(Complete, LinkedSignInAsync).AllowAnonymous();
+            if (!enrollment.OriginalRetired)
+            {
+                app.MapGet("/account/original-provider", (HttpContext http) =>
+                    StartSignInAsync(http, false, false, original: true)).AllowAnonymous();
+                app.MapGet(OriginalComplete, SignInAsync).AllowAnonymous();
+            }
+        }
         app.MapPost(Ownership + "/verify", BeginTransferAsync).RequireAuthorization();
         app.MapPost(Recovery + "/verify", BeginRecoveryAsync).AllowAnonymous();
     }
 
-    private static async Task StartSignInAsync(HttpContext http, bool signup, bool linked)
+    private static async Task StartSignInAsync(HttpContext http, bool signup, bool linked, bool original = false)
     {
         await http.SignOutAsync(linked ? LinkedProof : signup ? SignupProof : TenantIdentityProvider.Proof);
-        var properties = new AuthenticationProperties { RedirectUri = linked ? LinkedComplete : signup ? "/account/signup" : Complete };
+        var properties = new AuthenticationProperties { RedirectUri = original ? OriginalComplete : linked ? LinkedComplete : signup ? "/account/signup" : Complete };
         if (!signup && http.Request.Query["returnUrl"].ToString() is { } path &&
             Microsoft.AspNetCore.Http.HttpResults.RedirectHttpResult.IsLocalUrl(path))
             properties.RedirectUri += "?returnUrl=" + Uri.EscapeDataString(path);
@@ -264,10 +277,13 @@ public static class TenantOpenIdConnect
         UserManager<IdentityUser> users, SignInManager<IdentityUser> signIn, EnvironmentAdmission admission)
     {
         var principal = (await http.AuthenticateAsync(LinkedProof)).Principal;
-        await http.SignOutAsync(LinkedProof);
         if (principal is null || links.Login(principal) is not { } login)
             return Results.Redirect("/account/login?failed=1");
         var user = await users.FindByLoginAsync(login.LoginProvider, login.ProviderKey);
+        if (user is null && http.RequestServices.GetService<TenantEnrollment>() is not null &&
+            links.Additional.VerifiedEmail(principal) is not null)
+            return Results.Redirect("/account/invitation");
+        await http.SignOutAsync(LinkedProof);
         return await AdmitAsync(http, users, signIn, admission, user, login);
     }
 
@@ -301,7 +317,7 @@ public static class TenantOpenIdConnect
         if (principal is null || provider.Login(principal) is not { } link)
             return Results.Redirect("/account/login?failed=1");
         var user = await users.FindByLoginAsync(link.LoginProvider, link.ProviderKey);
-        if (user is null && provider.VerifiedEmail(principal) is not null)
+        if (user is null && http.RequestServices.GetService<TenantEnrollment>() is null && provider.VerifiedEmail(principal) is not null)
             return Results.Redirect("/account/invitation");
         await http.SignOutAsync(TenantIdentityProvider.Proof);
         return await AdmitAsync(http, users, signIn, admission, user, link);

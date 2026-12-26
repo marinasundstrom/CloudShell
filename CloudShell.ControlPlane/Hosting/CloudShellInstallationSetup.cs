@@ -30,7 +30,8 @@ public sealed record InstallationPlan(string InstallationId, string EnvironmentI
 public sealed partial class CloudShellInstallationSetup
 {
     private sealed record Assignment(InstallationPlan Plan, Guid AdministratorId, string? OwnerDigest = null,
-        TenantIdentityProvider? Provider = null);
+        TenantIdentityProvider? Provider = null, TenantIdentityProvider? EnrollmentProvider = null,
+        bool OriginalRetired = false);
     private readonly string directory;
     private readonly string root;
     private readonly Dictionary<string, string?> settings;
@@ -67,9 +68,14 @@ public sealed partial class CloudShellInstallationSetup
             if (assignment.OwnerDigest is not null)
             {
                 builder.Services.AddSingleton(new SignupFounder(assignment.AdministratorId.ToString()));
+                var additional = builder.Configuration.GetValue<bool>("Authentication:LinkedOpenIdConnect:Enabled")
+                    ? setup.GetProvider("Authentication:LinkedOpenIdConnect:") : null;
+                var enrollment = setup.Enrollment(builder, assignment, additional);
+                if (enrollment is not null) builder.Services.AddSingleton(enrollment);
+                var retired = enrollment?.OriginalRetired == true;
                 if (assignment.Provider is { } provider)
                 {
-                    if (provider != setup.GetProvider())
+                    if (!retired && provider != setup.GetProvider())
                         throw new InvalidOperationException("The assigned tenant identity provider has changed.");
                     builder.Services.AddSingleton(provider);
                     builder.Services.AddScoped<CloudShell.Abstractions.Authentication.IExternalOwnerRecovery>(
@@ -77,22 +83,22 @@ public sealed partial class CloudShellInstallationSetup
                     builder.Services.AddSingleton<ExternalOwnerTransfers>();
                     builder.Services.AddScoped<CloudShell.Abstractions.Authentication.IExternalTenantOwnership>(
                         services => services.GetRequiredService<TenantInvitations>());
-                    builder.AddTenantProvider(provider, signup: false);
+                    if (!retired) builder.AddTenantProvider(provider, signup: false);
                     builder.Services.AddScoped<CloudShell.Abstractions.Authentication.IExternalTenantMembership>(
                         services => services.GetRequiredService<TenantInvitations>());
                 }
                 else
                     builder.Services.AddScoped<CloudShell.Abstractions.Authentication.ITenantOwnership>(
                         services => services.GetRequiredService<TenantInvitations>());
-                if (builder.Configuration.GetValue<bool>("Authentication:LinkedOpenIdConnect:Enabled"))
+                if (additional is not null)
                 {
-                    var additional = setup.GetProvider("Authentication:LinkedOpenIdConnect:");
                     if (additional.Authority == assignment.Provider?.Authority)
                         throw new InvalidOperationException("The linked sign-in method requires a distinct issuer.");
-                    builder.AddLinkedProvider(additional, local: assignment.Provider is null);
+                    builder.AddLinkedProvider(additional, configureSession: assignment.Provider is null || retired,
+                        enroll: enrollment is not null);
                     builder.Services.AddSingleton(services => new TenantLinkChallenges(additional, assignment.Provider,
                         services.GetRequiredService<TimeProvider>(),
-                        builder.Configuration.GetValue<bool>("Authentication:LinkedOpenIdConnect:AllowMigration")));
+                        !retired && builder.Configuration.GetValue<bool>("Authentication:LinkedOpenIdConnect:AllowMigration")));
                     builder.Services.AddScoped<CloudShell.Abstractions.Authentication.ITenantSignInMethods>(
                         services => services.GetRequiredService<TenantInvitations>());
                 }

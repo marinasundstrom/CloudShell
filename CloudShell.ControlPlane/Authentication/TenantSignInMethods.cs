@@ -24,6 +24,24 @@ internal sealed partial class TenantInvitations : ITenantSignInMethods
                 throw new InvalidOperationException("Restore the configured identity provider and login links for migrated tenant accounts.");
     }
 
+    // A linked login alone cannot retire the original method. Count suspended users too.
+    // Only untouched invitation placeholders can enroll directly through the destination.
+    private Task<int> RemainingAsync(CloudShellIdentityDbContext db, CancellationToken token) =>
+        db.Users.CountAsync(user =>
+            !db.UserTokens.Any(t => t.UserId == user.Id && t.LoginProvider == Provider && t.Name == Migration) &&
+            (user.EmailConfirmed || user.PasswordHash != null ||
+             db.UserLogins.Any(l => l.UserId == user.Id) || db.UserRoles.Any(r => r.UserId == user.Id) ||
+             db.UserTokens.Any(t => t.UserId == user.Id && t.LoginProvider == Provider && t.Name == "member") ||
+             !db.UserTokens.Any(t => t.UserId == user.Id && t.LoginProvider == Provider && t.Name == "invite")), token);
+
+    public async Task<int?> RemainingMigrationsAsync(CancellationToken token = default)
+    {
+        if (enrollment is null || OwnerId is null) return null;
+        await using var scope = scopes.CreateAsyncScope();
+        var count = await RemainingAsync(scope.ServiceProvider.GetRequiredService<CloudShellIdentityDbContext>(), token);
+        return OwnerId is null ? null : count;
+    }
+
     private string? CurrentUser => (authorization as ClaimsCloudShellAuthorizationService)?.LocalUserId;
 
     private async Task<TenantLinkChallenges.Account?> LinkAccountAsync(UserManager<IdentityUser> users, IdentityUser? user)

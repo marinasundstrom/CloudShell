@@ -32,6 +32,8 @@ uses the current provider identity and revokes earlier CloudShell sessions.
 accounts add a second provider while retaining their original credentials.
 [Provider migration](administration.md#provider-migration) can replace an
 individual OIDC login while preserving account identity and access.
+[Switch enrollment and retire the original provider](installation.md#switch-enrollment-and-retire-the-original-provider)
+covers installations moving to a new issuer.
 Keep future service suspension controls separate from resource management.
 
 Use this queue for new feature work. The

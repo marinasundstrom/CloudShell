@@ -18,8 +18,8 @@ pins the original issuer and subject. The same
 provider authentication. [External owner recovery](../../administration.md#recover-an-external-owner-account)
 preserves the original login link. [Linked sign-in methods](../../administration.md#linked-sign-in-methods)
 support one additional OIDC provider. [Account migration](../../administration.md#provider-migration)
-can replace a user's original login. Retiring the installation-wide
-enrollment issuer remains open.
+can replace a user's original login. [Enrollment switch and retirement](../../installation.md#switch-enrollment-and-retire-the-original-provider)
+move invitation redemption first and require every existing account to migrate.
 An email match or first login to an existing tenant must never confer ownership.
 
 ## Deployment model

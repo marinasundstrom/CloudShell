@@ -67,7 +67,7 @@ else
         Input ??= new();
         if (Http is not null) Http.Response.Headers.CacheControl = "no-store";
         if (External is not null && Http is not null)
-            proof = (await Http.AuthenticateAsync(IExternalTenantMembership.ProofScheme)).Principal;
+            proof = (await Http.AuthenticateAsync(External.EnrollmentProofScheme)).Principal;
     }
 
     private async Task AcceptAsync()

@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Support [switching tenant enrollment and retiring the original OIDC provider](docs/installation.md#switch-enrollment-and-retire-the-original-provider)
+  with persistent issuer checks and a guard against stranding users
+  ([ADR-20261226-042](ADR.md#adr-20261226-042-switch-enrollment-before-retiring-tenant-sign-in)).
+
 - Expose [provider migration](docs/installation.md#enable-provider-migration)
   in Quick settings and exercise owner and Reader migration between live
   Keycloak realms, including recovery and transfer verification.

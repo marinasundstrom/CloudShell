@@ -105,7 +105,7 @@ an issued session. Suspend the CloudShell member for that purpose.
    lost access to the second account.
 
 The portal uses separate protected OIDC state and callback paths for each
-provider. The optional provider cannot redeem invitations. After a successful
+provider. Only the current enrollment provider can redeem invitations. After a successful
 lookup both methods use the same local roles, admission and suspension checks.
 The portal owns the interactive workflow. No remote management API, CLI or
 launcher command can bind a login on someone else's behalf.
@@ -165,6 +165,13 @@ roles, group claims and existing grants stay with the same account. The
 access audit records `migrate-provider`. Old sessions and outstanding
 ownership proofs expire. Owner recovery and transfer require the new
 identity. The sole destination login cannot be unlinked.
+
+After the [enrollment switch](installation.md#switch-enrollment-and-retire-the-original-provider),
+**Continue with your identity provider** uses the destination. Users still
+on the original provider can select **Sign in with the original provider**
+until retirement. Pending invitations follow the destination. Acceptance
+binds the destination login and membership in the same transaction. New
+users do not need a separate migration.
 
 ## Recover an external owner account
 

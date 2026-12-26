@@ -501,6 +501,116 @@ public sealed class InstallationSetupTests : IDisposable
         restarted.Services.GetRequiredService<IHttpContextAccessor>().HttpContext = null;
     }
 
+    [Fact]
+    public async Task SwitchEnrollmentBeforeRetiringOriginalAndPreservePendingInvitations()
+    {
+        const string alternate = "https://identity.example.test/realms/destination";
+        const string invited = "new@example.test";
+        const string member = "member@example.test";
+        const string prefix = "Authentication:LinkedOpenIdConnect:";
+        Assert.True(await new CloudShellInstallationSetup(ProviderHost()).CompleteExternalSignupAsync(External("owner", Email)));
+
+        async Task<WebApplication> Start(bool enroll = false, bool retire = false, bool original = true, string client = "target")
+        {
+            var host = ProviderHost();
+            if (!original)
+            {
+                host.Configuration["Authentication:OpenIdConnect:Authority"] = null;
+                host.Configuration["Authentication:OpenIdConnect:ClientId"] = null;
+            }
+            host.Configuration[prefix + "Enabled"] = "true";
+            host.Configuration[prefix + "AllowMigration"] = "true";
+            host.Configuration[prefix + "UseForEnrollment"] = enroll.ToString();
+            host.Configuration[prefix + "RetireOriginal"] = retire.ToString();
+            host.Configuration[prefix + "Authority"] = alternate;
+            host.Configuration[prefix + "ClientId"] = client;
+            CloudShellInstallationSetup.Load(host);
+            host.AddCloudShellControlPlane();
+            var app = host.Build();
+            try { await app.UseCloudShellControlPlaneAsync(); }
+            catch { await app.DisposeAsync(); throw; }
+            return app;
+        }
+        static void Session(WebApplication app, ClaimsPrincipal user)
+        {
+            ((ClaimsIdentity)user.Identity!).AddClaim(new("cloudshell.tenant-session", Guid.NewGuid().ToString("N")));
+            app.Services.GetRequiredService<IHttpContextAccessor>().HttpContext = new DefaultHttpContext { User = user };
+        }
+        async Task Change(WebApplication app, string subject, string address, bool linkOnly = false)
+        {
+            Session(app, await PrincipalAsync(app, address));
+            await using var scope = app.Services.CreateAsyncScope();
+            var methods = scope.ServiceProvider.GetRequiredService<ITenantSignInMethods>();
+            var pending = app.Services.GetRequiredService<TenantLinkChallenges>();
+            var challenge = Assert.IsType<string>(linkOnly
+                ? await methods.BeginLinkAsync(false, null) : await methods.BeginMigrationAsync());
+            var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            Assert.True(pending.VerifyPrimary(challenge, External(subject, address), now, out var more));
+            Assert.True(more);
+            Assert.True(pending.VerifyAdditional(challenge, External(subject, address, alternate), now));
+            Assert.True(await methods.ConfirmLinkAsync((await methods.GetMethodsAsync())!.Review!.Id));
+        }
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Start(enroll: true, retire: true));
+        string pendingCode;
+        await using (var app = await Start())
+        {
+            Session(app, await PrincipalAsync(app, Email));
+            await using var scope = app.Services.CreateAsyncScope();
+            var invitations = scope.ServiceProvider.GetRequiredService<ITenantInvitations>();
+            var external = scope.ServiceProvider.GetRequiredService<IExternalTenantMembership>();
+            pendingCode = Assert.IsType<string>(await invitations.InviteAsync(invited, TenantAccessLevel.Reader));
+            var code = await invitations.InviteAsync(member, TenantAccessLevel.Reader);
+            Assert.True(await external.AcceptExternalAsync(External("member", member), code!));
+            await Change(app, "member", member, linkOnly: true);
+            Assert.True(await invitations.SetAccessAsync(member, null));
+        }
+        await using (var switched = await Start(enroll: true))
+        {
+            Session(switched, await PrincipalAsync(switched, Email));
+            await using var scope = switched.Services.CreateAsyncScope();
+            var external = scope.ServiceProvider.GetRequiredService<IExternalTenantMembership>();
+            Assert.True(external.UsesLinkedEnrollment);
+            Assert.Equal(2, await external.RemainingMigrationsAsync());
+            Assert.False(await external.AcceptExternalAsync(External("new", invited), pendingCode));
+            Assert.False(await external.AcceptExternalAsync(External("new", invited, alternate, false), pendingCode));
+            await Change(switched, "owner", Email);
+        }
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Start(client: "changed"));
+        var blocked = await Assert.ThrowsAsync<InvalidOperationException>(() => Start(retire: true, original: false));
+        Assert.Contains("1 tenant account", blocked.Message);
+        await using (var resumed = await Start())
+        {
+            Session(resumed, await PrincipalAsync(resumed, Email));
+            await using var scope = resumed.Services.CreateAsyncScope();
+            var external = scope.ServiceProvider.GetRequiredService<IExternalTenantMembership>();
+            Assert.Equal(alternate, external.EnrollmentAuthority);
+            Assert.False(external.OriginalRetired);
+            Assert.True(await scope.ServiceProvider.GetRequiredService<ITenantInvitations>()
+                .SetAccessAsync(member, TenantAccessLevel.Reader));
+            await Change(resumed, "member", member);
+            Assert.Equal(0, await external.RemainingMigrationsAsync());
+        }
+        await using (var retired = await Start(retire: true, original: false))
+        {
+            await using var scope = retired.Services.CreateAsyncScope();
+            var external = scope.ServiceProvider.GetRequiredService<IExternalTenantMembership>();
+            Assert.True(external.OriginalRetired);
+            Assert.False(await external.AcceptExternalAsync(External("new", invited), pendingCode));
+            Assert.True(await external.AcceptExternalAsync(External("new", invited, alternate), pendingCode));
+            Assert.False(await external.AcceptExternalAsync(External("new", invited, alternate), pendingCode));
+        }
+        await using var restarted = await Start(original: false);
+        var schemes = restarted.Services.GetRequiredService<Microsoft.AspNetCore.Authentication.IAuthenticationSchemeProvider>();
+        Assert.Null(await schemes.GetSchemeAsync("CloudShell.TenantOidc"));
+        Assert.NotNull(await schemes.GetSchemeAsync("CloudShell.LinkedOidc"));
+        Session(restarted, await PrincipalAsync(restarted, invited));
+        await using var fresh = restarted.Services.CreateAsyncScope();
+        Assert.Null(await fresh.ServiceProvider.GetRequiredService<IExternalTenantMembership>().RemainingMigrationsAsync());
+        Assert.True((await fresh.ServiceProvider.GetRequiredService<ITenantSignInMethods>().GetMethodsAsync())!.Migrated);
+        Assert.True((await PrincipalAsync(restarted, Email)).IsInRole("CloudShell.TenantOwner"));
+        restarted.Services.GetRequiredService<IHttpContextAccessor>().HttpContext = null;
+    }
+
     private async Task<WebApplication> StartAsync()
     {
         var host = Host();

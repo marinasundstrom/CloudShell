@@ -3,6 +3,7 @@
 @attribute [ExcludeFromInteractiveRouting]
 @layout AccountLayout
 @inject IEnumerable<ITenantSignInMethods> Managers
+@inject IEnumerable<IExternalTenantMembership> ExternalTenants
 @inject IAccountService Accounts
 @inject IStringLocalizer<SharedResource> L
 
@@ -16,7 +17,7 @@
 {
     @if (methods?.Review?.Migrate == true)
     {
-        <p role="status">@L["Migration complete. Sign in with your new provider using the linked account option."]</p>
+        <p role="status">@L[Switched ? "Migration complete. Continue with your identity provider to sign in again." : "Migration complete. Sign in with your new provider using the linked account option."]</p>
     }
     else
     {
@@ -29,7 +30,7 @@ else if (methods is { Migrated: true })
     <h2>@L["Current identity provider"]</h2>
     <p>@methods.Authority</p>
     <p><strong>@methods.LinkedEmail</strong></p>
-    <p>@L["Your account migrated to this provider. Use the linked account option when signing in."]</p>
+    <p>@L[Switched ? "Use this provider for sign-in and account verification." : "Your account migrated to this provider. Use the linked account option when signing in."]</p>
     <FluentAnchor Href="/" data-enhance-nav="false">@L["Back to CloudShell"]</FluentAnchor>
 }
 else if (methods is null)
@@ -116,6 +117,7 @@ else
 }
 
 @code {
+    private bool Switched => ExternalTenants.SingleOrDefault()?.UsesLinkedEnrollment == true;
     [CascadingParameter] private Microsoft.AspNetCore.Http.HttpContext? Http { get; set; }
     [SupplyParameterFromForm] private ApprovalInput? Approval { get; set; }
     private sealed class ApprovalInput { public string Id { get; set; } = ""; }

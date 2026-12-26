@@ -157,8 +157,8 @@ original provider. Require PKCE, `form_post`, fresh authentication with
 
 Supply `Authentication__LinkedOpenIdConnect__ClientSecret` privately for a
 confidential client. Restart the host. Users can now [link an account](administration.md#linked-sign-in-methods).
-The second provider cannot enroll users. It can handle owner recovery only
-after the owner migrates. Before migration, disabling it hides these
+Initially the second provider can only sign in linked users. It can handle
+enrollment after the switch and owner recovery for destination accounts. Before migration, disabling it hides these
 controls and blocks new sign-ins through it. Existing links
 persist. Keep the issuer and client stable. Changing either prevents the
 old link from matching. Restore the original configuration before removing
@@ -172,16 +172,48 @@ and installation together. Set `Authentication:LinkedOpenIdConnect:AllowMigratio
 to `true` and restart. This is disabled by default. Users can now
 [migrate their own accounts](administration.md#provider-migration).
 
-Keep both clients configured. The original issuer remains the enrollment
-provider and serves users who have yet to migrate. The destination handles
-sign-in, ownership transfer verification and owner recovery for migrated
-accounts. This workflow does not retire the installation's original issuer.
+Keep both clients configured during migration. The original issuer handles
+enrollment until the [enrollment switch](#switch-enrollment-and-retire-the-original-provider).
+The destination handles sign-in, ownership transfer verification and
+owner recovery for migrated accounts.
 
 Set `AllowMigration` to `false` and restart to close migration without
 reversing completed changes. Once a user migrates, startup rejects a
 disabled destination, a changed issuer or client ID, or an inconsistent
 migration binding. Restore the matching configuration and login records
 before restarting. Client secrets can still rotate.
+
+### Switch enrollment and retire the original provider
+
+These are two separate host administrator actions for an installed OIDC
+tenant. Both are off by default. Back up the installation and Identity
+database together. Stop the single combined host before changing settings.
+Verify the destination with a migrated owner before retiring the original
+provider. Leave self-service signup disabled.
+
+1. With both clients configured, set
+   `Authentication:LinkedOpenIdConnect:UseForEnrollment` to `true` and
+   restart. Check the issuer on the sign-in page. Test a new invitation.
+   Existing codes still require the verified invited email through the
+   destination. The original provider can only sign in existing users.
+2. Keep `AllowMigration` enabled until every account has migrated. A
+   secondary link alone is insufficient. Suspended accounts count. Resolve
+   them with their owners under your access policy before proceeding.
+3. Set `Authentication:LinkedOpenIdConnect:RetireOriginal` to `true` and
+   restart. The host checks the persisted enrollment assignment, destination
+   login bindings and remaining accounts before recording retirement. If
+   blocked, clear `RetireOriginal`, keep the original client configured and
+   restart. Pending invitations with no active account do not block retirement.
+4. Verify destination sign-in, invitations and owner recovery. Remove the
+   original `Authentication:OpenIdConnect` settings and its client secret.
+   You can clear the two action flags. Keep the destination configured under
+   `Authentication:LinkedOpenIdConnect`, including `Enabled`, and keep
+   the same `/signin-tenant-linked` redirect URI.
+
+Each completed change persists in `installation.json`. Removing a flag
+does not undo it. Retirement removes the original sign-in handler and
+callback. The installation retains the original issuer and client ID as
+historical metadata. CloudShell does not delete anything at the provider.
 
 ## Guided setup
 

@@ -1,5 +1,6 @@
 using CloudShell.Abstractions.Authentication;
 using CloudShell.Abstractions.Authorization;
+using CloudShell.ControlPlane.Hosting;
 using CloudShell.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -18,7 +19,7 @@ internal sealed partial class TenantInvitations(IServiceScopeFactory scopes, IAc
     ICloudShellAuthorizationService authorization, IOptions<CloudShellAuthenticationOptions> options, IOptionsMonitor<CloudShellAuthenticationOptions> mappings,
     AccessAudit audit, EnvironmentAdmission? admission = null, CloudShell.Abstractions.Hosting.IResourceStorage? storage = null,
     SignupFounder? founder = null, TenantIdentityProvider? provider = null, ExternalOwnerTransfers? transfers = null,
-    TenantLinkChallenges? links = null)
+    TenantLinkChallenges? links = null, TenantEnrollment? enrollment = null)
     : ITenantInvitations, ITenantOwnership, IExternalTenantMembership, IExternalTenantOwnership
 {
     private sealed record Ticket(string Digest, TenantAccessLevel Level, DateTimeOffset Expires);
@@ -84,7 +85,11 @@ internal sealed partial class TenantInvitations(IServiceScopeFactory scopes, IAc
 
     internal async Task RestoreAsync()
     {
-        if (!Available) return;
+        if (!Available)
+        {
+            if (enrollment is not null) throw new InvalidOperationException("Tenant enrollment requires persistent Identity.");
+            return;
+        }
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<CloudShellIdentityDbContext>();
         await ValidateMigrationsAsync(db);
@@ -99,6 +104,12 @@ internal sealed partial class TenantInvitations(IServiceScopeFactory scopes, IAc
                 Admit(owner.Id, OwnerRole);
             if (!admission!.IsOwner(owner.Id))
                 throw new InvalidOperationException("Tenant ownership could not be restored.");
+            if (enrollment is not null)
+            {
+                if (enrollment.OriginalRetired && await RemainingAsync(db, default) is > 0 and var count)
+                    throw new InvalidOperationException($"Cannot retire the original identity provider. {count} tenant account(s) still require migration, including any suspended accounts.");
+                enrollment.Commit();
+            }
         }
     }
 
@@ -150,10 +161,18 @@ internal sealed partial class TenantInvitations(IServiceScopeFactory scopes, IAc
         provider is not null || string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(password) || password.Length is < 12 or > 256
             ? Task.FromResult(false) : FinishAsync(email, code.Trim(), password, token);
 
-    public string? VerifiedEmail(System.Security.Claims.ClaimsPrincipal principal) => provider?.VerifiedEmail(principal);
+    public bool UsesLinkedEnrollment => enrollment is not null;
+    public string EnrollmentProofScheme => UsesLinkedEnrollment ? TenantOpenIdConnect.LinkedProof : TenantIdentityProvider.Proof;
+    public bool OriginalRetired => enrollment?.OriginalRetired == true;
+    public string? EnrollmentAuthority => (enrollment?.Destination ?? provider)?.Authority;
+
+    public string? VerifiedEmail(System.Security.Claims.ClaimsPrincipal principal) =>
+        (enrollment?.Destination ?? provider)?.VerifiedEmail(principal);
 
     public Task<bool> AcceptExternalAsync(System.Security.Claims.ClaimsPrincipal principal, string code, CancellationToken token) =>
-        provider?.VerifiedEmail(principal) is { } email && provider.Login(principal) is { } login && !string.IsNullOrWhiteSpace(code)
+        VerifiedEmail(principal) is { } email &&
+        (UsesLinkedEnrollment ? links?.Login(principal) : provider?.Login(principal)) is { } login &&
+        !string.IsNullOrWhiteSpace(code)
             ? FinishAsync(email, code.Trim(), null, token, login) : Task.FromResult(false);
 
     private async Task<bool> FinishAsync(string email, string? code, string? password, CancellationToken token,
@@ -183,6 +202,8 @@ internal sealed partial class TenantInvitations(IServiceScopeFactory scopes, IAc
             user.EmailConfirmed = true;
             var linked = login is null ? await users.AddPasswordAsync(user, password!) : await users.AddLoginAsync(user, login);
             if (!linked.Succeeded ||
+                (UsesLinkedEnrollment && (login is null || links is null ||
+                    !(await users.SetAuthenticationTokenAsync(user, Provider, Migration, links.Binding(login.ProviderKey))).Succeeded)) ||
                 !(await users.AddToRoleAsync(user, role)).Succeeded ||
                 !(await users.AddClaimAsync(user, new(CloudShellAuthorizationClaimTypes.ResourceGroup, CloudShellPermissions.All))).Succeeded ||
                 !(await users.RemoveAuthenticationTokenAsync(user, Provider, "invite")).Succeeded ||
