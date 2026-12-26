@@ -11,6 +11,16 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-038: Require fresh provider authentication for ownership transfer
+
+Bind one short-lived request to the initiating CloudShell session, linked
+owner, recipient and account security stamps. Require a fresh authentication
+time and the same issuer and subject as the owner. The provider callback
+only authorizes review. Explicit confirmation consumes the review and
+rechecks both accounts before the existing transactional role exchange.
+Keep this state in memory on the single signup host so restart cancels
+pending transfers. See [external tenant membership](docs/administration.md#external-tenant-membership).
+
 ### ADR-20261226-037: Bind external tenant membership to issuer and subject
 
 Pin a single OIDC issuer and client at opt-in tenant creation. Use the

@@ -25,6 +25,8 @@ public sealed class ClaimsCloudShellAuthorizationService : ICloudShellAuthorizat
 
     internal OperatorAccess? Operators { get; init; }
     internal string? Subject => OperatorAccessStore.Subject(User);
+    internal string? LocalSession => User.FindFirst(ExternalOwnerTransfers.SessionClaim) is
+        { Issuer: ClaimsIdentity.DefaultIssuer, Value.Length: > 0 } claim ? claim.Value : null;
     internal string? LocalUserId => IsAuthenticated &&
         User.Identities.ToArray() is [ { IsAuthenticated: true } identity ] &&
         identity.FindFirst(ClaimTypes.NameIdentifier) is { Issuer: ClaimsIdentity.DefaultIssuer } claim

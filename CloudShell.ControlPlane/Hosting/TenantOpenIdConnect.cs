@@ -24,6 +24,21 @@ public static class TenantOpenIdConnect
         if (origin is not { IsAbsoluteUri: true, UserInfo: "", AbsolutePath: "/", Query: "", Fragment: "" } ||
             origin.Scheme != "https" && !(origin.Scheme == "http" && origin.IsLoopback))
             throw new InvalidOperationException("Tenant sign-in requires HTTPS.");
+        if (!signup)
+        {
+            builder.Services.PostConfigure<SecurityStampValidatorOptions>(options =>
+            {
+                var previous = options.OnRefreshingPrincipal;
+                options.OnRefreshingPrincipal = async context =>
+                {
+                    if (previous is not null) await previous(context);
+                    if (context.CurrentPrincipal?.FindFirst(ExternalOwnerTransfers.SessionClaim) is { } session &&
+                        context.NewPrincipal?.Identity is ClaimsIdentity identity &&
+                        context.CurrentPrincipal.FindFirstValue(ClaimTypes.NameIdentifier) == identity.FindFirst(ClaimTypes.NameIdentifier)?.Value)
+                        identity.AddClaim(session.Clone());
+                };
+            });
+        }
         var proofScheme = signup ? SignupProof : TenantIdentityProvider.Proof;
         // Hosts sharing protection keys must not accept proof issued for another client or tenant.
         var binding = System.Text.Json.JsonSerializer.Serialize(new[]
@@ -127,6 +142,8 @@ public static class TenantOpenIdConnect
             !await signIn.CanSignInAsync(user)) return Results.Redirect("/account/login?failed=1");
         var local = await signIn.CreateUserPrincipalAsync(user);
         if (!admission.Allows(local)) return Results.Redirect("/account/login?failed=1");
+        // Correlation only. The session identifier confers no permissions.
+        ((ClaimsIdentity)local.Identity!).AddClaim(new(ExternalOwnerTransfers.SessionClaim, Guid.NewGuid().ToString("N")));
         await http.SignInAsync(IdentityConstants.ApplicationScheme, local);
         var target = http.Request.Query["returnUrl"].ToString();
         return Results.LocalRedirect(Microsoft.AspNetCore.Http.HttpResults.RedirectHttpResult.IsLocalUrl(target) ? target : "/");

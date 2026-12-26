@@ -170,6 +170,78 @@ public sealed class InstallationSetupTests : IDisposable
         accessor.HttpContext = null;
     }
 
+    [Fact]
+    public async Task ExternalTransferRequiresFreshOwnerSubjectSameSessionAndUnchangedMembership()
+    {
+        Assert.True(await new CloudShellInstallationSetup(ProviderHost()).CompleteExternalSignupAsync(External("owner", Email)));
+        async Task<WebApplication> StartProviderAsync()
+        {
+            var host = ProviderHost();
+            CloudShellInstallationSetup.Load(host);
+            host.AddCloudShellControlPlane();
+            var app = host.Build();
+            await app.UseCloudShellControlPlaneAsync();
+            return app;
+        }
+        await using var app = await StartProviderAsync();
+        var owner = await PrincipalAsync(app, Email);
+        var session = new Claim("cloudshell.tenant-session", "first");
+        ((ClaimsIdentity)owner.Identity!).AddClaim(session);
+        var accessor = app.Services.GetRequiredService<IHttpContextAccessor>();
+        accessor.HttpContext = new DefaultHttpContext { User = owner };
+        await using var scope = app.Services.CreateAsyncScope();
+        var invitations = scope.ServiceProvider.GetRequiredService<ITenantInvitations>();
+        var members = scope.ServiceProvider.GetRequiredService<IExternalTenantMembership>();
+        var manager = scope.ServiceProvider.GetRequiredService<IExternalTenantOwnership>();
+        var pending = app.Services.GetRequiredService<ExternalOwnerTransfers>();
+        const string invited = "member@example.test";
+        Assert.Null(await manager.BeginAsync(Email));
+        Assert.Null(await manager.BeginAsync(invited));
+        var code = await invitations.InviteAsync(invited, TenantAccessLevel.Reader);
+        Assert.True(await members.AcceptExternalAsync(External("member", invited), code!));
+        static long Now() => DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var proof = External("owner", "changed@example.test");
+        var challenge = Assert.IsType<string>(await manager.BeginAsync(invited));
+        Assert.False(pending.Verify(challenge, External("other", Email), Now()));
+        Assert.False(pending.Verify(challenge, proof, Now()));
+        Assert.False(pending.Verify((await manager.BeginAsync(invited))!, proof, Now() - 60));
+        Assert.False(pending.Verify((await manager.BeginAsync(invited))!, External("owner", Email, "https://other.test"), Now()));
+        Assert.Null(manager.Review());
+        Assert.True(pending.Verify((await manager.BeginAsync(invited))!, proof, Now()));
+        var review = Assert.IsType<TenantTransferReview>(manager.Review());
+        Assert.Equal(invited, review.MemberEmail);
+        var other = await PrincipalAsync(app, Email);
+        ((ClaimsIdentity)other.Identity!).AddClaim(new("cloudshell.tenant-session", "second"));
+        accessor.HttpContext = new DefaultHttpContext { User = other };
+        await using (var second = app.Services.CreateAsyncScope())
+        {
+            var otherSession = second.ServiceProvider.GetRequiredService<IExternalTenantOwnership>();
+            Assert.Null(otherSession.Review());
+            Assert.False(await otherSession.ConfirmAsync(review.Id));
+        }
+        accessor.HttpContext = new DefaultHttpContext { User = owner };
+        Assert.True(await invitations.SetAccessAsync(invited, null));
+        Assert.Null(await manager.BeginAsync(invited));
+        Assert.True(await invitations.SetAccessAsync(invited, TenantAccessLevel.Contributor));
+        Assert.False(await manager.ConfirmAsync(review.Id));
+        Assert.True(pending.Verify((await manager.BeginAsync(invited))!, proof, Now()));
+        manager.Cancel(manager.Review()!.Id);
+        Assert.Null(manager.Review());
+        var member = await PrincipalAsync(app, invited);
+        Assert.True(pending.Verify((await manager.BeginAsync(invited))!, proof, Now()));
+        var id = manager.Review()!.Id;
+        Assert.False(await manager.ConfirmAsync(review.Id));
+        Assert.True(await manager.ConfirmAsync(id));
+        Assert.False(await manager.ConfirmAsync(id));
+        var admission = app.Services.GetRequiredService<EnvironmentAdmission>();
+        Assert.False(admission.Allows(owner));
+        Assert.False(admission.Allows(member));
+        accessor.HttpContext = null;
+        await using var restarted = await StartProviderAsync();
+        Assert.True((await PrincipalAsync(restarted, Email)).IsInRole("CloudShell.Reader"));
+        Assert.True((await PrincipalAsync(restarted, invited)).IsInRole("CloudShell.TenantOwner"));
+    }
+
     private async Task<WebApplication> StartAsync()
     {
         var host = Host();

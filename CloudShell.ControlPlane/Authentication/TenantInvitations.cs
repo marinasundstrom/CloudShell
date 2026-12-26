@@ -17,7 +17,8 @@ namespace CloudShell.ControlPlane.Authentication;
 internal sealed partial class TenantInvitations(IServiceScopeFactory scopes, IAccountService accounts,
     ICloudShellAuthorizationService authorization, IOptions<CloudShellAuthenticationOptions> options, IOptionsMonitor<CloudShellAuthenticationOptions> mappings,
     AccessAudit audit, EnvironmentAdmission? admission = null, CloudShell.Abstractions.Hosting.IResourceStorage? storage = null,
-    SignupFounder? founder = null, TenantIdentityProvider? provider = null) : ITenantInvitations, ITenantOwnership, IExternalTenantMembership
+    SignupFounder? founder = null, TenantIdentityProvider? provider = null, ExternalOwnerTransfers? transfers = null)
+    : ITenantInvitations, ITenantOwnership, IExternalTenantMembership, IExternalTenantOwnership
 {
     private sealed record Ticket(string Digest, TenantAccessLevel Level, DateTimeOffset Expires);
     private string Provider => $"CloudShell.Tenant/{admission!.Identity.TenantId}/{admission.Identity.EnvironmentId}";

@@ -64,6 +64,14 @@ membership versions apply to the CloudShell principal. External owners
 recover credentials with their provider. Owner recovery codes and transfer
 with password confirmation apply only to local signup installations.
 
+External owners can transfer to an active, linked Reader or Contributor.
+CloudShell requires fresh authentication as the linked owner and explicit
+confirmation from the initiating session within five minutes of starting.
+A new request or host restart discards pending approval. Changes to either
+account's login link or security stamp invalidate the transfer. The existing
+transaction demotes the former owner to Reader, promotes the recipient and
+invalidates both users' sessions.
+
 The combined host uses a short-lived protected cookie for the provider
 proof and a separate application cookie built solely from Identity. It
 does not persist provider tokens. A new sign-in checks admission and

@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Require fresh, session-bound provider authentication for external tenant
+  ownership changes and invalidate both memberships on transfer
+  ([ADR-20261226-038](ADR.md#adr-20261226-038-require-fresh-provider-authentication-for-ownership-transfer)).
+
 - Add [OpenID Connect tenant signup and member sign-in](docs/installation.md#signup-with-openid-connect)
   to the combined host, including invitation redemption without local passwords.
 
