@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Verify [destination role changes](docs/authentication-and-authorization.md#destination-role-changes)
+  with the same Keycloak login across API calls, remote managers, an idle
+  log stream and the connected Chromium inventory.
+
 - Retire [log sessions](docs/observability.md#log-session-authorization)
   on destination role mapping changes and require fresh admission after
   restoration ([ADR-20261226-004](ADR.md#adr-20261226-004-retire-log-sessions-when-mapped-grants-change)).

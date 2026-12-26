@@ -903,9 +903,9 @@ closes the response even before the next read. Dispose the session and enumerato
 normally. Start a new session after fresh admission. Custom provider adapters
 must cancel their own subscriptions on `BoundControlPlaneEnvironment.Ended`.
 
-These checks cover CloudShell sign-in changes. Directory logout, changes to
-the startup membership snapshot and grant changes at the destination have no
-automatic push channel to the shell. Standalone bearer clients, CLI and
+The destination independently [ends log sessions](observability.md#log-session-authorization)
+on changes to the caller's mapped role grants. Directory logout and changes
+to the startup membership snapshot have no automatic push channel to the shell. Standalone bearer clients, CLI and
 launchers do not share the browser ticket lifetime.
 
 ### Routed provider views

@@ -5,7 +5,7 @@
 - Status: Partially implemented
 - Strategy fit: High. Teams need to deploy, operate and diagnose apps together.
 - Canonical feature docs: [Hosting](../../hosting-model.md), [authorization](../../authentication-and-authorization.md), [container apps](../../resources/container-apps.md) and [deployments](../../orchestration-and-deployments.md).
-- Remaining action: Verify destination permission changes during active use.
+- Remaining action: Expose effective access and grant sources for scoped administration.
 - Out of scope: Shared multi-tenant Control Planes, cluster scheduling, host shells and autonomous changes.
 
 ## Environment admission follow-up
@@ -19,8 +19,9 @@ Use [routed providers](../../hosting-model.md#routed-provider-views) and
 [guarded navigation](../../hosting-model.md#unsaved-navigation-protection).
 [Environment selection](../../hosting-model.md#environment-selection) retires the old binding.
 [Session revocation](../../authentication-and-authorization.md#delegated-session-revocation)
-covers independent tabs and log streams. Verify changes to resource grants
-while the browser ticket remains valid.
+covers independent tabs and log streams. [Destination role changes](../../authentication-and-authorization.md#destination-role-changes)
+apply while the browser ticket remains valid. Extend the checks to individual
+grants and privileged operations as administration becomes available.
 
 ## Access administration
 

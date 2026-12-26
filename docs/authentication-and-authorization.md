@@ -349,7 +349,9 @@ both Control Planes through separately owned client bundles. After Alice
 signs out, her pending read ends and the provider stops. Bob receives another
 entry before his own sign-out. Neither test depends on refreshing the page
 to terminate access. External provider logout notifications, directory
-federation and updates to permissions during an admitted stream remain open.
+federation and changes to claims in issued tokens remain separate concerns.
+[Destination role changes](#destination-role-changes) can end an admitted stream
+while leaving the shell ticket valid.
 
 ## Hosting-specific authentication
 
@@ -636,6 +638,18 @@ by another role, a default grant or an explicit claim. Use a custom role for
 a fully configurable permission list. Issued claims, including seeded role
 claims, require reissuance to change. Restart the host for changes to the
 authentication pipeline, claim interpretation or tenant roster.
+
+The live Keycloak check replaces the Test reader's wildcard group scope
+with an unrelated group. The same bearer token gets 404 for the hidden
+resource. The same manager returns no resource and omits it from inventory.
+An open [log stream](observability.md#log-session-authorization) ends at the
+provider and a new session cannot select the source. Restoring the mapping
+permits a fresh stream and reads without signing in again.
+
+The operations inventory refreshes every five seconds on a connected tab.
+A role change may leave earlier results visible until refresh. Views without
+polling need a new read. No general push notification clears already rendered
+data or reverses a command that has been dispatched.
 
 ## Permission evaluation modes
 

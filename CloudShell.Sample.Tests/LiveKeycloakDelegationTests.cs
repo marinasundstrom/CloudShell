@@ -158,6 +158,9 @@ public sealed partial class LiveKeycloakDelegationTests
                 using var response = await wrong.GetAsync("/api/control-plane/v1/resource-groups", ct);
                 Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
 
+                if (subject == Alice)
+                    await VerifyDestinationGrantsAsync(test, allowed, binding, user, services, token, ct);
+
                 // Exercise a separately owned bundle so circuit disposal cannot mask a stale login.
                 var source = (subject == Alice ? test : production).Services.GetRequiredService<LiveLogs>();
                 await using var logs = await allowed.ControlPlane.OpenLogSessionAsync(new([source.Id]), ct);
@@ -215,6 +218,55 @@ public sealed partial class LiveKeycloakDelegationTests
             using var unknown = await browser.GetAsync("https://unknown.shell.example.org/resources", ct);
             Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
         });
+
+    private static void SetReaderScope(WebApplication plane, string group)
+    {
+        plane.Configuration["Authentication:RoleResourceGroups:CloudShell.Reader:0"] = group;
+        ((IConfigurationRoot)plane.Configuration).Reload();
+    }
+
+    private static async Task VerifyDestinationGrantsAsync(WebApplication plane, BoundControlPlaneEnvironment bundle,
+        ICloudShellEnvironmentBinding binding, ClaimsPrincipal user, IServiceProvider services, string token, CancellationToken ct)
+    {
+        const string id = "cloudshell.network:orders";
+        var login = services.GetRequiredService<IDelegatedCookieSessions>().GetSessionEnded(user);
+        var source = plane.Services.GetRequiredKeyedService<LiveLogs>("scoped");
+        var selection = new LogSessionOptions([source.Id]);
+        var manager = services.GetRequiredService<IResourceManager>();
+        using var api = plane.GetTestClient();
+        api.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        var path = "/api/control-plane/v1/resources/" + Uri.EscapeDataString(id);
+        using var before = await api.GetAsync(path, ct);
+        before.EnsureSuccessStatusCode();
+        await using var logs = await bundle.ControlPlane.OpenLogSessionAsync(selection, ct);
+        Assert.NotNull(logs);
+        await using var stream = logs.StreamAsync(0, ct).GetAsyncEnumerator();
+        Assert.True(await stream.MoveNextAsync());
+        var pending = stream.MoveNextAsync().AsTask();
+        Assert.False(pending.IsCompleted);
+
+        SetReaderScope(plane, "another-group");
+        Assert.False(await pending.WaitAsync(TimeSpan.FromSeconds(10), ct));
+        await source.Stopped.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
+        using var denied = await api.GetAsync(path, ct);
+        Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+        Assert.Null(await manager.GetResourceAsync(id, ct));
+        Assert.DoesNotContain(await manager.ListResourcesAsync(cancellationToken: ct), resource => resource.Id == id);
+        Assert.Null(await bundle.ControlPlane.OpenLogSessionAsync(selection, ct));
+        Assert.NotNull(binding.DisplayName);
+        Assert.False(login.IsCancellationRequested);
+
+        SetReaderScope(plane, "*");
+        using var restored = await api.GetAsync(path, ct);
+        restored.EnsureSuccessStatusCode();
+        Assert.NotNull(await manager.GetResourceAsync(id, ct));
+        await using var fresh = await bundle.ControlPlane.OpenLogSessionAsync(selection, ct);
+        Assert.NotNull(fresh);
+        await using var resumed = fresh.StreamAsync(0, ct).GetAsyncEnumerator();
+        Assert.True(await resumed.MoveNextAsync());
+        Assert.Equal("test", resumed.Current.Entry.Message);
+        Assert.False(login.IsCancellationRequested);
+    }
 
     private async Task WithShellAsync(
         Func<WebApplication, string, WebApplication, WebApplication, Destinations, CancellationToken, Task> exercise,
@@ -347,6 +399,8 @@ public sealed partial class LiveKeycloakDelegationTests
             .UseStorageBackedSqlServerResourceProvider().UseSqlDatabaseResourceProvider()
             .UseConfigurationStoreResourceProvider().UseSecretsVaultResourceProvider()
             .UseDeviceRegistryResourceProvider().UseEventBrokerResourceProvider().UseRabbitMQResourceProvider();
+        builder.Services.AddKeyedSingleton("scoped", new LiveLogs(id, "cloudshell.network:orders"));
+        builder.Services.AddSingleton<ILogProvider>(sp => sp.GetRequiredKeyedService<LiveLogs>("scoped"));
         builder.Services.AddSingleton(new LiveLogs(id));
         builder.Services.AddSingleton<ILogProvider>(sp => sp.GetRequiredService<LiveLogs>());
         var app = builder.Build();
@@ -356,9 +410,9 @@ public sealed partial class LiveKeycloakDelegationTests
         return app;
     }
 
-    private sealed class LiveLogs(string environment) : ILogProvider
+    private sealed class LiveLogs(string environment, string? resourceId = null) : ILogProvider
     {
-        public string Id => "delegation.live";
+        public string Id => resourceId is null ? "delegation.live" : "delegation.scoped";
         public string DisplayName => "Delegation logs";
         public TaskCompletionSource Continue { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Stopped { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -367,7 +421,7 @@ public sealed partial class LiveKeycloakDelegationTests
         [
             new(Id, DisplayName, Id, DisplayName, LogSourceKind.Provider, ResourceLogSourceKind.ProviderDefined,
                 Capabilities: LogSourceCapabilities.Read | LogSourceCapabilities.Stream,
-                Origin: ResourceLogSourceOrigin.ProviderProjected, Availability: LogSourceAvailability.Always)
+                ResourceId: resourceId, Origin: ResourceLogSourceOrigin.ProviderProjected, Availability: LogSourceAvailability.Always)
         ];
 
         public ValueTask<ILogSourceSession?> OpenLogSourceAsync(LogSource source, CancellationToken cancellationToken = default) =>

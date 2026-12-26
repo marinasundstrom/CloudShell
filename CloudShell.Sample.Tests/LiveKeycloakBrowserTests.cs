@@ -31,7 +31,7 @@ public sealed partial class LiveKeycloakDelegationTests
         using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddHours(1));
         var connections = new ConnectionTracker();
 
-        await WithShellAsync(async (shell, issuer, _, _, routes, ct) =>
+        await WithShellAsync(async (shell, issuer, test, _, routes, ct) =>
         {
             shell.UseWebSockets();
             shell.Use(async (context, next) =>
@@ -89,6 +89,22 @@ public sealed partial class LiveKeycloakDelegationTests
             await VerifyRegistrationGuardAsync(page);
             await VerifyGroupGuardAsync(page);
             await VerifySwitchAsync(page, routes);
+
+            // The inventory polls on the existing circuit. A role change leaves
+            // the shell ticket valid and must not require a page load.
+            var rows = page.Locator("#resource-inventory .resource-row");
+            await rows.First.WaitForAsync();
+            // Rows also render during prerender. The picker requires an interactive circuit.
+            await page.Locator(".environment-switcher").WaitForAsync();
+            var connected = connections.Circuits.Reader.Count;
+            SetReaderScope(test, "another-group");
+            await page.Locator("#resource-inventory").GetByText("No visible resources").WaitForAsync();
+            Assert.Equal(0, await rows.CountAsync());
+            await page.Locator(".environment-switcher").WaitForAsync();
+            SetReaderScope(test, "*");
+            await rows.First.WaitForAsync();
+            Assert.Equal(connected, connections.Circuits.Reader.Count);
+
             await page.GotoAsync(Shell("test") + AppDetails + "deployment");
             await page.WaitForSelectorAsync("#navmenu-toggle.collapsed");
             await image.WaitForAsync();

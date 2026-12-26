@@ -145,4 +145,7 @@ Signing out of Test in another tab must clear both the Deployment pane and a
 pending switch in a separate editor tab. The independent Production login
 must still work. The [HTTP fixture](../../docs/authentication-and-authorization.md#delegated-session-revocation)
 also verifies cancellation at both ends of an active log stream.
+Both fixtures exercise [destination role changes](../../docs/authentication-and-authorization.md#destination-role-changes)
+while the shell ticket stays active. The browser inventory should clear and
+repopulate on the same connection when Test group access is removed and restored.
 The default test build does not require Playwright.
