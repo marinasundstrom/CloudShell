@@ -147,6 +147,7 @@ public static class BuiltInAuthorityEndpointExtensions
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, user.Id),
+            new(OperatorAccessStore.LocalUserClaim, "true"),
             new(ClaimTypes.Name, user.UserName ?? user.Email ?? user.Id)
         };
         if (!string.IsNullOrWhiteSpace(user.Email))

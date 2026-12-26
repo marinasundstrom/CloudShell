@@ -10,6 +10,7 @@ _site/
 .vscode/
 CloudShell.Host/Data/
 **/Data/access-audit.jsonl
+**/Data/operator-access-*.json*
 # Sample databases, local preferences and generated TLS material
 samples/**/Data/
 .cloudshell

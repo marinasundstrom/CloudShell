@@ -338,6 +338,54 @@ public sealed class RemoteControlPlaneAuthenticationTests
     }
 
     [Fact]
+    public async Task ScopedAdministratorChangesOperatorAccessOnRetainedSessions()
+    {
+        await using var app = await CreateIdentityProtectedAppAsync(includeLifecycleResource: true);
+        const string id = ContractLifecycleResourceProvider.ResourceId;
+        const string admin = "admin@example.test";
+        const string user = "operator@example.test";
+        const string password = "CloudShell123!";
+        Claim Grant(string permission) => new(CloudShellAuthorizationClaimTypes.ResourcePermission,
+            ResourcePermissionClaimAuthorization.CreateResourcePermissionClaimValue(id, permission));
+        await CreateIdentityUserAsync(app, admin, password, Grant(CloudShellPermissions.Resources.Manage),
+            Grant(CloudShellPermissions.Resources.InspectAccess), Grant(CloudShellPermissions.Resources.ManageAccess));
+        await CreateIdentityUserAsync(app, user, password);
+        await using var lookup = app.Services.CreateAsyncScope();
+        var directory = lookup.ServiceProvider.GetRequiredService<IResourceAccessPrincipalResolver>();
+        var context = app.Services.GetRequiredService<Microsoft.AspNetCore.Http.IHttpContextAccessor>();
+        var administrator = await directory.ResolveAsync(admin, default);
+        var target = await directory.ResolveAsync(user, default);
+        Assert.NotNull(administrator);
+        Assert.NotNull(target);
+        await using var adminScope = app.Services.CreateAsyncScope();
+        await using var userScope = app.Services.CreateAsyncScope();
+        try
+        {
+            context.HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext { User = administrator };
+            var manager = adminScope.ServiceProvider.GetRequiredService<IResourceManager>();
+            context.HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext { User = target };
+            var reader = userScope.ServiceProvider.GetRequiredService<IResourceManager>();
+            Assert.True((await manager.GetEffectiveAccessAsync(id))!.CanManageOperators);
+            Assert.Null(await reader.GetEffectiveAccessAsync(id));
+            Assert.Null(await manager.SetOperatorAccessAsync(id, admin, true));
+            Assert.Null(await manager.SetOperatorAccessAsync("other", user, true));
+            Assert.Equal(new OperatorAccessChange(true, true), await manager.SetOperatorAccessAsync(id, user, true));
+            Assert.Equal(new OperatorAccessChange(true, false), await manager.SetOperatorAccessAsync(id, user, true));
+            var report = await reader.GetEffectiveAccessAsync(id);
+            Assert.NotNull(report);
+            Assert.Equal(ResourceAccessLevel.Operate, report.AccessLevel);
+            Assert.False(report.CanManageOperators);
+            Assert.Contains(report.ResourcePermissions, decision => decision.Permission == CloudShellPermissions.Resources.Read &&
+                decision.Sources.Any(source => source.Kind == ResourceGrantSourceKind.OperatorAssignment));
+            Assert.Null(await reader.SetOperatorAccessAsync(id, admin, true));
+            Assert.Equal(new OperatorAccessChange(false, true), await manager.SetOperatorAccessAsync(id, user, false));
+            Assert.Null(await reader.GetEffectiveAccessAsync(id));
+            Assert.Equal(new OperatorAccessChange(false, false), await manager.SetOperatorAccessAsync(id, user, false));
+        }
+        finally { context.HttpContext = null; }
+    }
+
+    [Fact]
     public async Task AuditFileCannotBeWrittenInsideWebRoot()
     {
         await using var app = await CreateIdentityProtectedAppAsync(useInMemoryIdentity: true, dataDirectory: "wwwroot");

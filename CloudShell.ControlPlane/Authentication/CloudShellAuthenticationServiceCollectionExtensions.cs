@@ -33,6 +33,7 @@ public static class CloudShellAuthenticationServiceCollectionExtensions
             sp.GetRequiredService<IOptions<CloudShellAuthenticationOptions>>(),
             sp.GetService<EnvironmentAdmission>())
         {
+            Operators = sp.GetService<OperatorAccess>(),
             RoleMappings = sp.GetRequiredService<IOptionsMonitor<CloudShellAuthenticationOptions>>()
         });
         services.AddScoped<CloudShellSecretSignInService>();

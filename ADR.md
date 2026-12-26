@@ -11,6 +11,15 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-009: Separate operator assignments from workload permissions
+
+A destination grants an admitted directory identity read and lifecycle access
+on one registered resource. A separate administrative permission prevents a
+resource manager or inspector alone from delegating rights. Evaluate the
+assignment with the existing claims policy on each decision so revocation
+works on a retained session. Keep workload declarations and identity tokens
+independent. See [operator access](docs/authentication-and-authorization.md#operator-access).
+
 ### ADR-20261226-008: Keep access audits private to the destination
 
 Record privileged operations once at the destination domain boundary. Resource

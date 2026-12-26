@@ -229,6 +229,8 @@ public static class CloudShellControlPlaneApplicationBuilderExtensions
             ServiceDescriptor.Singleton<IResourceProvider, ManagedResourceProvider>());
         builder.Services.TryAddSingleton<IAccessAuditSink, FileAccessAuditSink>();
         builder.Services.TryAddSingleton<AccessAudit>();
+        builder.Services.TryAddSingleton<OperatorAccessStore>();
+        builder.Services.TryAddScoped<OperatorAccess>();
         builder.Services.AddHostedService<RoleMappingAudit>();
         builder.Services.AddScoped<InProcessControlPlane>();
         builder.Services.AddScoped<IControlPlane>(

@@ -139,6 +139,7 @@ public static class CloudShellPermissions
         public const string Create = "resources.create";
         public const string Manage = "resources.manage";
         public const string InspectAccess = "resources.access.inspect";
+        public const string ManageAccess = "resources.access.manage";
 
         public static class Actions
         {

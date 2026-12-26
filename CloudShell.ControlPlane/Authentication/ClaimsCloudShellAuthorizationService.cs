@@ -23,6 +23,18 @@ public sealed class ClaimsCloudShellAuthorizationService : ICloudShellAuthorizat
         this.admission = admission;
     }
 
+    internal OperatorAccess? Operators { get; init; }
+    internal string? Subject => OperatorAccessStore.Subject(User);
+
+    internal bool CanManageOperators(string resourceId, string? groupId)
+    {
+        if (Operators is null || BypassAuthorization || !IsAuthenticated || Subject is null) return false;
+        var grants = Grants;
+        bool Allows(string permission) => Evaluate(resourceId, groupId, permission, grants, null);
+        return Allows(CloudShellPermissions.Resources.ManageAccess) &&
+            Allows(CloudShellPermissions.Resources.InspectAccess) && Allows(CloudShellPermissions.Resources.Manage);
+    }
+
     internal string AuditActor => BypassAuthorization ? "bypass" : AccessAudit.Identity(User);
 
     internal bool CanInspect(string resourceId, string? groupId)
@@ -35,7 +47,7 @@ public sealed class ClaimsCloudShellAuthorizationService : ICloudShellAuthorizat
     }
 
     internal ClaimsCloudShellAuthorizationService ForDirectory(ClaimsPrincipal subject) =>
-        new(subject, options, admission) { RoleMappings = RoleMappings };
+        new(subject, options, admission) { RoleMappings = RoleMappings, Operators = Operators };
 
     // Only role mappings are reloadable. Keep authentication mode and claim
     // interpretation tied to the configured authentication pipeline.
@@ -86,6 +98,14 @@ public sealed class ClaimsCloudShellAuthorizationService : ICloudShellAuthorizat
         {
             if (sources is null) return true;
             sources.Add(new(ResourceGrantSourceKind.ResourcePermissionClaim));
+        }
+
+        if (resource is not null && permission is CloudShellPermissions.Resources.Read or CloudShellPermissions.Resources.Actions.Lifecycle &&
+            Operators is not null && IsAuthenticated && Subject is { } subject && Operators.Allows(subject, resource, group))
+        {
+            if (sources is null) return true;
+            direct = true;
+            sources.Add(new(ResourceGrantSourceKind.OperatorAssignment));
         }
 
         var start = sources?.Count ?? 0;
@@ -154,6 +174,18 @@ public sealed class ClaimsCloudShellAuthorizationService : ICloudShellAuthorizat
             .Select(claim => claim.Value);
 
     internal IDisposable? WatchGrantChanges(Action revoke)
+    {
+        var rolesWatch = WatchRoles(revoke);
+        if (BypassAuthorization || Operators is null || Subject is not { } subject) return rolesWatch;
+        var operatorsWatch = Operators.Watch(subject, revoke);
+        return new OperatorAccessStore.Subscription(() =>
+        {
+            rolesWatch?.Dispose();
+            operatorsWatch.Dispose();
+        });
+    }
+
+    private IDisposable? WatchRoles(Action revoke)
     {
         if (RoleMappings is null || BypassAuthorization) return null;
         var roles = Roles().Distinct(StringComparer.OrdinalIgnoreCase).ToArray();

@@ -63,6 +63,10 @@ public interface IResourceManager
         string resourceId, string identifier, CancellationToken cancellationToken = default) =>
         Task.FromResult<ResourceEffectiveAccess?>(null);
 
+    /// <summary>Change one directory principal's read and lifecycle assignment on a registered resource.</summary>
+    Task<OperatorAccessChange?> SetOperatorAccessAsync(string resourceId, string identifier, bool grant,
+        CancellationToken cancellationToken = default) => Task.FromResult<OperatorAccessChange?>(null);
+
     Task<IReadOnlyList<Resource>> ListResourceChildrenAsync(
         string resourceId,
         CancellationToken cancellationToken = default);

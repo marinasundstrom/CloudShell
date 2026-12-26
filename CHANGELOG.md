@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Add scoped [operator assignments](docs/authentication-and-authorization.md#operator-access)
+  with destination persistence, live checks and private audit records
+  ([ADR-20261226-009](ADR.md#adr-20261226-009-separate-operator-assignments-from-workload-permissions)).
+
 - [Audit destination role mapping changes](docs/authentication-and-authorization.md#access-auditing)
   on configuration reload, ignoring duplicate and reordered values.
 

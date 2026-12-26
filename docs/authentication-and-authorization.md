@@ -711,6 +711,45 @@ token state are outside this check. Reports are transient and limited to
 resource and group permissions. CLI and launcher consumers use their own
 authorized destination connection.
 
+### Operator access
+
+To delegate read and lifecycle actions on an individual registered resource,
+give an administrator `resources.access.manage`, `resources.access.inspect`
+and `resources.manage` in the same scope. For group assignments also give
+`resource-groups.read` on that group. A role can combine these permissions
+with a destination `RoleResourceGroups` entry for the administered group.
+The full wildcard administrator already qualifies. Authorization bypass
+cannot delegate. The destination checks scope before directory lookup and
+again afterwards. Both parties must pass environment admission. A caller
+cannot change their own assignment.
+
+`IResourceManager.SetOperatorAccessAsync` accepts a resource ID, exact
+directory identifier and grant flag. The target needs no prior resource
+access. The directory adapter must provide exactly one authenticated
+identity and an unambiguous stable issuer and subject matching sign-in.
+Built-in Identity uses the user ID across cookies and newly issued password
+tokens. Service clients have a separate namespace. Changes are additive.
+Revoking removes only the operator assignment. Effective reports show
+`OperatorAssignment` alongside independent claims or role grants. The
+assignment covers `resources.read` and the lifecycle action permission,
+subject to provider support and state. It supplies no group, management,
+custom action, terminal, deployment or workload grant. Existing sessions
+observe changes at the next authorization check. Revocation closes that
+principal's guarded log sessions so they must authorize again.
+
+Each Control Plane owns a private `Data/operator-access-*.json` file under
+its data directory. Use one writer per destination and protect the volume
+from untrusted writes. The file is partitioned by instance, tenant and
+environment. Atomic replacement persists fingerprinted subject/resource
+keys and provider/group scope. Keep instance IDs stable across restarts.
+A moved resource no longer matches. Reusing the same identifiers in the
+original scope can reactivate an assignment, so revoke before removing
+or reusing resources or directory identities. No cross-process reload or
+automatic orphan cleanup is provided. Private audit operations are
+`grant-operator` and `revoke-operator`. Their subject references use
+the local identity namespace and user ID or external namespace, issuer
+and subject. Denied lookups omit the target identity.
+
 ### Access auditing
 
 The destination Control Plane appends one private record per directory

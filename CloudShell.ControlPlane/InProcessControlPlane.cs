@@ -182,7 +182,12 @@ public sealed class InProcessControlPlane(
         if (report is not null && accessDirectory is not null &&
             authorization is ClaimsCloudShellAuthorizationService claims &&
             CanInspect(claims, resource, group?.Id))
-            report = report with { CanInspectPrincipals = true };
+            report = report with
+            {
+                CanInspectPrincipals = true,
+                CanManageOperators = claims.CanManageOperators(resource.Id, group?.Id) &&
+                    registrations.GetRegistration(resource.Id) is { } registration && registration.ResourceGroupId == group?.Id
+            };
         return Task.FromResult(report);
     }
 
@@ -192,6 +197,47 @@ public sealed class InProcessControlPlane(
         if (groupId is null && (resource.ParentResourceId is not null ||
             registrations.GetRegistration(resource.Id) is not { ResourceGroupId: null })) return false;
         return caller.CanInspect(resource.Id, groupId);
+    }
+
+    public async Task<OperatorAccessChange?> SetOperatorAccessAsync(string resourceId, string identifier,
+        bool grant, CancellationToken cancellationToken = default)
+    {
+        using var audit = accessAudit?.Begin(authorization, grant ? "grant-operator" : "revoke-operator",
+            resourceId, cancellationToken);
+        OperatorAccessChange? Denied()
+        {
+            audit?.Outcome = "denied";
+            return null;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        if (accessDirectory is null || authorization is not ClaimsCloudShellAuthorizationService { Operators: { } operators } caller ||
+            string.IsNullOrWhiteSpace(identifier) || identifier.Length > 256 || identifier.Any(char.IsControl))
+            return Denied();
+
+        var resource = resourceManager.GetResource(resourceId);
+        if (resource is null) return Denied();
+        var group = resourceManager.GetGroupForResource(resource.Id)?.Id;
+        bool Authorized(Resource current) => CanInspect(caller, current, group) &&
+            caller.CanManageOperators(current.Id, group) &&
+            registrations.GetRegistration(current.Id) is { } registration && registration.ResourceGroupId == group;
+        if (!Authorized(resource)) return Denied();
+
+        ClaimsPrincipal? principal;
+        try { principal = await accessDirectory.ResolveAsync(identifier.Trim(), cancellationToken); }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested) { return null; }
+        cancellationToken.ThrowIfCancellationRequested();
+        if (principal is null || OperatorAccessStore.Subject(principal) is not { } subject ||
+            subject == caller.Subject || !caller.ForDirectory(principal).IsAuthenticated) return Denied();
+
+        resource = resourceManager.GetResource(resourceId);
+        if (resource is null || resourceManager.GetGroupForResource(resource.Id)?.Id != group ||
+            !Authorized(resource) || operators.Key(subject, resource.Id, group) is not { } key) return Denied();
+
+        audit?.Subject = subject;
+        var changed = operators.Set(subject, key, grant);
+        audit?.Outcome = changed ? "applied" : "unchanged";
+        return new(grant, changed);
     }
 
     public async Task<ResourceEffectiveAccess?> InspectResourceAccessAsync(

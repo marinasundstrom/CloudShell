@@ -9,8 +9,11 @@ public sealed record ResourceEffectiveAccess(
     IReadOnlyList<ResourcePermissionDecision> GroupPermissions)
 {
     public bool CanInspectPrincipals { get; init; }
+    public bool CanManageOperators { get; init; }
     public bool IsDirectorySnapshot { get; init; }
 }
+
+public sealed record OperatorAccessChange(bool Granted, bool Changed);
 
 public sealed record ResourcePermissionDecision(
     string Permission,
@@ -30,5 +33,6 @@ public enum ResourceGrantSourceKind
     ResourceClaim,
     RolePermission,
     RoleResourceGroup,
-    ManagePermission
+    ManagePermission,
+    OperatorAssignment
 }
