@@ -226,6 +226,12 @@ public static class TenantOpenIdConnect
     private static async Task<IResult> BeginLinkAsync(ITenantSignInMethods manager, [FromForm] string? intent,
         [FromForm] string? password)
     {
+        if (intent == "migrate")
+        {
+            if (await manager.BeginMigrationAsync() is not { } migration)
+                return Results.Redirect(Methods + "?failed=1");
+            return Results.Challenge(LinkProperties(migration), [TenantIdentityProvider.Scheme]);
+        }
         var remove = intent == "remove";
         if (intent is not ("add" or "remove") || await manager.GetMethodsAsync() is not { } methods ||
             await manager.BeginLinkAsync(remove, password) is not { } challenge)
@@ -262,7 +268,7 @@ public static class TenantOpenIdConnect
         if (principal is null || links.Login(principal) is not { } login)
             return Results.Redirect("/account/login?failed=1");
         var user = await users.FindByLoginAsync(login.LoginProvider, login.ProviderKey);
-        return await AdmitAsync(http, users, signIn, admission, user);
+        return await AdmitAsync(http, users, signIn, admission, user, login);
     }
 
     private static async Task<IResult> BeginRecoveryAsync([FromForm] string? intent,
@@ -272,7 +278,7 @@ public static class TenantOpenIdConnect
             return Results.Redirect(Recovery + "?failed=1");
         var properties = new AuthenticationProperties { RedirectUri = Recovery };
         properties.Items[RecoveryChallenge] = challenge;
-        return Results.Challenge(properties, [TenantIdentityProvider.Scheme]);
+        return Results.Challenge(properties, [ExternalOwnerTransfers.SchemeFor(challenge)]);
     }
 
     private static async Task<IResult> BeginTransferAsync([FromForm] string? memberEmail,
@@ -282,7 +288,7 @@ public static class TenantOpenIdConnect
             return Results.Redirect(Ownership + "?failed=1");
         var properties = new AuthenticationProperties { RedirectUri = Ownership };
         properties.Items[TransferChallenge] = challenge;
-        return Results.Challenge(properties, [TenantIdentityProvider.Scheme]);
+        return Results.Challenge(properties, [ExternalOwnerTransfers.SchemeFor(challenge)]);
     }
 
     public static async Task<ClaimsPrincipal?> SignupProofAsync(HttpContext context) =>
@@ -298,16 +304,19 @@ public static class TenantOpenIdConnect
         if (user is null && provider.VerifiedEmail(principal) is not null)
             return Results.Redirect("/account/invitation");
         await http.SignOutAsync(TenantIdentityProvider.Proof);
-        return await AdmitAsync(http, users, signIn, admission, user);
+        return await AdmitAsync(http, users, signIn, admission, user, link);
     }
 
     private static async Task<IResult> AdmitAsync(HttpContext http, UserManager<IdentityUser> users,
-        SignInManager<IdentityUser> signIn, EnvironmentAdmission admission, IdentityUser? user)
+        SignInManager<IdentityUser> signIn, EnvironmentAdmission admission, IdentityUser? user, UserLoginInfo login)
     {
         if (user is not { EmailConfirmed: true } || await users.IsLockedOutAsync(user) ||
             !await signIn.CanSignInAsync(user)) return Results.Redirect("/account/login?failed=1");
         var local = await signIn.CreateUserPrincipalAsync(user);
-        if (!admission.Allows(local)) return Results.Redirect("/account/login?failed=1");
+        // A migration or unlink may have committed between login lookup and principal creation.
+        if (!(await users.GetLoginsAsync(user)).Any(l => l.LoginProvider == login.LoginProvider &&
+            l.ProviderKey == login.ProviderKey) || !admission.Allows(local))
+            return Results.Redirect("/account/login?failed=1");
         await http.SignInAsync(IdentityConstants.ApplicationScheme, local);
         var target = http.Request.Query["returnUrl"].ToString();
         return Results.LocalRedirect(Microsoft.AspNetCore.Http.HttpResults.RedirectHttpResult.IsLocalUrl(target) ? target : "/");

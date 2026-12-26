@@ -14,8 +14,23 @@
 
 @if (changed)
 {
-    <p role="status">@L["Sign-in methods updated. Sign in again on all devices."]</p>
+    @if (methods?.Review?.Migrate == true)
+    {
+        <p role="status">@L["Migration complete. Sign in with your new provider using the linked account option."]</p>
+    }
+    else
+    {
+        <p role="status">@L["Sign-in methods updated. Sign in again on all devices."]</p>
+    }
     <FluentAnchor Href="/account/login">@L["Sign in"]</FluentAnchor>
+}
+else if (methods is { Migrated: true })
+{
+    <h2>@L["Current identity provider"]</h2>
+    <p>@methods.Authority</p>
+    <p><strong>@methods.LinkedEmail</strong></p>
+    <p>@L["Your account migrated to this provider. Use the linked account option when signing in."]</p>
+    <FluentAnchor Href="/" data-enhance-nav="false">@L["Back to CloudShell"]</FluentAnchor>
 }
 else if (methods is null)
 {
@@ -29,14 +44,25 @@ else
     }
     <h2>@L["Original method"]</h2>
     <p>@(methods.UsesPassword ? L["Password"] : L["Organization identity provider"])</p>
-    <p>@L["Keep access to this method. You need it to manage links and recover ownership."]</p>
+    @if (methods.SourceAuthority is { } source)
+    {
+        <p>@source</p>
+    }
+    <p>@L["This method verifies changes to your account."]</p>
     <h2>@L["Additional identity provider"]</h2>
     <p>@methods.Authority</p>
     @if (methods.Review is { } review)
     {
         <p><strong>@review.Email</strong></p>
-        <p>@(review.Remove ? L["This account will lose sign-in access."] :
-            L["Only link an account you control. It will have all your current and future tenant permissions."])</p>
+        @if (review.Migrate)
+        {
+            <p>@L["This permanently replaces your original sign-in. Only the new provider can verify owner recovery and transfer for your account. Your ownership and permissions stay the same."]</p>
+        }
+        else
+        {
+            <p>@(review.Remove ? L["This account will lose sign-in access."] :
+                L["Only link an account you control. It will have all your current and future tenant permissions."])</p>
+        }
         <p>@L["Confirming ends your existing CloudShell sessions."]</p>
         @if (methods.UsesPassword)
         {
@@ -45,7 +71,7 @@ else
         <EditForm Model="@Approval" method="post" FormName="confirm-link" OnValidSubmit="ConfirmAsync" Enhance="false">
             <input type="hidden" name="Approval.Id" value="@review.Id" />
             <FluentButton Appearance="Appearance.Accent" Type="ButtonType.Submit">
-                @(review.Remove ? L["Confirm removal"] : L["Confirm link"])
+                @(review.Migrate ? L["Confirm migration"] : review.Remove ? L["Confirm removal"] : L["Confirm link"])
             </FluentButton>
         </EditForm>
         <EditForm Model="@Approval" method="post" FormName="cancel-link" OnValidSubmit="CancelAsync" Enhance="false">
@@ -75,6 +101,16 @@ else
                 @(methods.LinkedEmail is null ? L["Link another account"] : L["Remove linked account"])
             </FluentButton>
         </form>
+        @if (methods.CanMigrate)
+        {
+            <h2>@L["Replace your original provider"]</h2>
+            <p>@L["Verify both accounts and review the destination within five minutes. After migration your original provider can no longer sign you in."]</p>
+            <form method="post" action="/account/sign-in-methods/verify" data-enhance="false">
+                <AntiforgeryToken />
+                <input type="hidden" name="intent" value="migrate" />
+                <FluentButton Type="ButtonType.Submit">@L["Migrate account"]</FluentButton>
+            </form>
+        }
     }
     <FluentAnchor Href="/" data-enhance-nav="false">@L["Back to CloudShell"]</FluentAnchor>
 }

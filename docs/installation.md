@@ -120,14 +120,14 @@ in the signed ID token. Keep clocks synchronized. CloudShell rejects a missing
 authentication time or one earlier than the request. No extra
 callback URL or provider management permissions are required.
 
-Keep the original provider subject intact during recovery. In Keycloak,
+Keep the active provider subject intact during recovery. In Keycloak,
 support can issue a temporary password on the existing user and require a
 password change at sign-in. The test fixture uses realm administration
 credentials to simulate this support action. Keep those credentials out of
 the CloudShell host.
 
-To verify signup, invitations, suspension, transfer, recovery and account
-linking with two disposable Keycloak realms, run this test with Docker and Playwright
+To verify signup, invitations, suspension, transfer, recovery, linking and
+migration with two disposable Keycloak realms, run this test with Docker and Playwright
 Chromium installed.
 
 ```sh
@@ -157,11 +157,31 @@ original provider. Require PKCE, `form_post`, fresh authentication with
 
 Supply `Authentication__LinkedOpenIdConnect__ClientSecret` privately for a
 confidential client. Restart the host. Users can now [link an account](administration.md#linked-sign-in-methods).
-The second provider cannot enroll users or handle owner recovery. Disabling
-it hides these controls and blocks new sign-ins through it. Existing links
+The second provider cannot enroll users. It can handle owner recovery only
+after the owner migrates. Before migration, disabling it hides these
+controls and blocks new sign-ins through it. Existing links
 persist. Keep the issuer and client stable. Changing either prevents the
 old link from matching. Restore the original configuration before removing
 links. Existing sessions follow normal CloudShell revocation rules.
+
+### Enable provider migration
+
+On an OIDC signup installation, configure the [additional provider](#enable-an-additional-sign-in-provider)
+and verify it before allowing migration. Back up the Identity database
+and installation together. Set `Authentication:LinkedOpenIdConnect:AllowMigration`
+to `true` and restart. This is disabled by default. Users can now
+[migrate their own accounts](administration.md#provider-migration).
+
+Keep both clients configured. The original issuer remains the enrollment
+provider and serves users who have yet to migrate. The destination handles
+sign-in, ownership transfer verification and owner recovery for migrated
+accounts. This workflow does not retire the installation's original issuer.
+
+Set `AllowMigration` to `false` and restart to close migration without
+reversing completed changes. Once a user migrates, startup rejects a
+disabled destination, a changed issuer or client ID, or an inconsistent
+migration binding. Restore the matching configuration and login records
+before restarting. Client secrets can still rotate.
 
 ## Guided setup
 

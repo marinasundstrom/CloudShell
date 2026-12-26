@@ -14,7 +14,7 @@
 </div>
 @if (ExternalRecovery.Any())
 {
-    <p>@L["Use the current owner's original provider account. If you lost access, use your provider's recovery options or contact its support team first."]</p>
+    <p>@L["Use the current owner's active provider account. If you lost access, use your provider's recovery options or contact its support team first."]</p>
     <p>@L["Verify your identity within ten minutes to end previous CloudShell sessions. You will need to sign in again."]</p>
     @if (Http?.Request.Query.ContainsKey("failed") == true)
     {

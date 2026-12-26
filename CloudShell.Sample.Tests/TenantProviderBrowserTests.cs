@@ -15,7 +15,7 @@ namespace CloudShell.Sample.Tests;
 public sealed class TenantProviderBrowserTests
 {
     [Fact, Trait("Category", "Integration"), Trait("Category", "DockerIntegration"), Trait("Category", "BrowserIntegration")]
-    public async Task KeycloakEnrollsTransfersRecoversAndLinksTenantAccounts()
+    public async Task KeycloakEnrollsTransfersRecoversLinksAndMigratesTenantAccounts()
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(8));
         var ct = timeout.Token;
@@ -67,6 +67,7 @@ public sealed class TenantProviderBrowserTests
             env["Authentication__OpenIdConnect__ClientId"] = "portal";
             env["Authentication__OpenIdConnect__ClientSecret"] = secret;
             env["Authentication__LinkedOpenIdConnect__Enabled"] = "true";
+            env["Authentication__LinkedOpenIdConnect__AllowMigration"] = "true";
             env["Authentication__LinkedOpenIdConnect__Authority"] = admin.BaseAddress + "realms/alternate";
             env["Authentication__LinkedOpenIdConnect__RequireHttpsMetadata"] = "false";
             env["Authentication__LinkedOpenIdConnect__ClientId"] = "secondary";
@@ -246,13 +247,13 @@ public sealed class TenantProviderBrowserTests
                 await page.Locator("#kc-login").ClickAsync();
             }
 
-            async Task<IPage> LinkedLogin()
+            async Task<IPage> LinkedLogin(string username = "alternate")
             {
                 var page = await browser.NewPageAsync(new() { IgnoreHTTPSErrors = true });
                 page.SetDefaultTimeout(45000);
                 await page.GotoAsync(origin + "/account/login");
                 await page.GetByText("Sign in with a linked account").First.ClickAsync();
-                await Authenticate(page, "alternate", "alternate", password);
+                await Authenticate(page, "alternate", username, password);
                 return page;
             }
 
@@ -290,7 +291,67 @@ public sealed class TenantProviderBrowserTests
                 new[] { 401, 403, 302 });
             var removed = await LinkedLogin();
             await removed.GetByText("Sign-in failed.").First.WaitForAsync();
-            await CheckSession(await Visit("/account/login", "member", replacement));
+            foreach (var context in browser.Contexts.ToArray()) await context.CloseAsync();
+            var relink = await Visit("/account/login", "member", replacement);
+            await CheckSession(relink);
+            await Link(relink, "member", replacement);
+            await relink.GetByText("Sign-in methods updated.").First.WaitForAsync();
+
+            async Task<IPage> Migrate(string source, string credential, string target)
+            {
+                var old = await Visit("/account/login", source, credential);
+                await CheckSession(old);
+                var identity = await (await old.Context.APIRequest.GetAsync(who)).TextAsync();
+                var migrating = await Visit("/account/login", source, credential);
+                await CheckSession(migrating);
+                await migrating.GotoAsync(methods);
+                await migrating.GetByText("Migrate account", new() { Exact = true }).First.ClickAsync();
+                await Authenticate(migrating, "team", source, credential);
+                await Authenticate(migrating, "alternate", target, password);
+                await migrating.GetByText("Confirm migration").First.WaitForAsync();
+                Assert.Equal(200, (await old.Context.APIRequest.GetAsync(who)).Status);
+                await migrating.GetByText("Confirm migration").First.ClickAsync();
+                await migrating.GetByText("Migration complete.").First.WaitForAsync();
+                Assert.Contains((await old.Context.APIRequest.GetAsync(who, new() { MaxRedirects = 0 })).Status,
+                    new[] { 401, 403, 302 });
+                var retired = await Visit("/account/login", source, credential);
+                await retired.WaitForURLAsync(origin + "/account/invitation");
+                await retired.Locator("#code input").First.WaitForAsync();
+                Assert.Contains((await retired.Context.APIRequest.GetAsync(who, new() { MaxRedirects = 0 })).Status,
+                    new[] { 401, 403, 302 });
+                await old.Context.CloseAsync();
+                await migrating.Context.CloseAsync();
+                await retired.Context.CloseAsync();
+                var current = await LinkedLogin(target);
+                await CheckSession(current);
+                Assert.True(identity == await (await current.Context.APIRequest.GetAsync(who)).TextAsync(),
+                    "Migration changed the tenant caller identity.");
+                await current.GotoAsync(methods);
+                await current.GetByText("Current identity provider").First.WaitForAsync();
+                Assert.Equal(0, await current.GetByText("Remove linked account").CountAsync());
+                return current;
+            }
+
+            var migratedOwner = await Migrate("member", replacement, "alternate");
+            await migratedOwner.GotoAsync(origin + "/tenant");
+            await migratedOwner.GetByText("Manage ownership").First.WaitForAsync();
+            var migratedReader = await Migrate("owner", password, "reader");
+            await migratedReader.GotoAsync(origin + "/tenant");
+            await migratedReader.GetByText("Console unavailable").First.WaitForAsync();
+            var recoveredOwner = await Recover("alternate", password);
+            await recoveredOwner.GetByText("Owner recovery complete.").First.WaitForAsync();
+            Assert.Contains((await migratedOwner.Context.APIRequest.GetAsync(who, new() { MaxRedirects = 0 })).Status,
+                new[] { 401, 403, 302 });
+            Assert.Equal(200, (await migratedReader.Context.APIRequest.GetAsync(who)).Status);
+            var verifiedOwner = await LinkedLogin();
+            await CheckSession(verifiedOwner);
+            await verifiedOwner.GotoAsync(origin + "/account/ownership");
+            await verifiedOwner.Locator("#member input").First.FillAsync("owner@example.test");
+            await verifiedOwner.GetByText("Verify with your identity provider").First.ClickAsync();
+            await Authenticate(verifiedOwner, "alternate", "alternate", password);
+            await verifiedOwner.GetByText("Confirm transfer", new() { Exact = true }).First.WaitForAsync();
+            await verifiedOwner.GetByText("Cancel", new() { Exact = true }).First.ClickAsync();
+            await verifiedOwner.GetByText("Verify with your identity provider").First.WaitForAsync();
         }
         finally
         {
@@ -331,12 +392,12 @@ public sealed class TenantProviderBrowserTests
             realm = "alternate", enabled = true,
             clients = new[] { new { clientId = "secondary", enabled = true, protocol = "openid-connect", secret,
                 publicClient = false, standardFlowEnabled = true, redirectUris = new[] { origin + "/signin-tenant-linked" } } },
-            users = new[] { new
+            users = new[] { "alternate", "reader" }.Select(username => new
             {
-                username = "alternate", enabled = true, firstName = "Alternate", lastName = "Test",
-                email = "member@example.test", emailVerified = true,
+                username, enabled = true, firstName = "Alternate", lastName = "Test",
+                email = username == "alternate" ? "member@example.test" : "different@example.test", emailVerified = true,
                 credentials = new[] { new { type = "password", value = password, temporary = false } }
-            } }
+            })
         }, ct);
         alternate.EnsureSuccessStatusCode();
     }

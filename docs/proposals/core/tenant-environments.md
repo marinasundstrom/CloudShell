@@ -17,7 +17,9 @@ pins the original issuer and subject. The same
 [ownership workflow](../../administration.md#ownership-changes) supports fresh
 provider authentication. [External owner recovery](../../administration.md#recover-an-external-owner-account)
 preserves the original login link. [Linked sign-in methods](../../administration.md#linked-sign-in-methods)
-support one additional OIDC provider. Provider migration remains open.
+support one additional OIDC provider. [Account migration](../../administration.md#provider-migration)
+can replace a user's original login. Retiring the installation-wide
+enrollment issuer remains open.
 An email match or first login to an existing tenant must never confer ownership.
 
 ## Deployment model

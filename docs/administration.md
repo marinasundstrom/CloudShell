@@ -72,8 +72,9 @@ account's login link or security stamp invalidate the transfer. The existing
 transaction demotes the former owner to Reader, promotes the recipient and
 invalidates both users' sessions.
 
-For external owner recovery, the provider restores access to the original
-account. The host calls `IExternalOwnerRecovery` with a challenge carried in
+For external owner recovery, the provider restores access to the current
+owner login. After [migration](#provider-migration) this is the destination
+identity. The host calls `IExternalOwnerRecovery` with a challenge carried in
 protected OIDC state and the validated identity and authentication time.
 Only a fresh proof for the current owner's exact issuer and subject within
 ten minutes can rotate that owner's security stamp and membership version.
@@ -98,7 +99,7 @@ an issued session. Suspend the CloudShell member for that purpose.
 2. Complete any prompts for the original method, then sign in with the additional provider.
    Check the issuer and email before choosing **Confirm link**. Only link
    accounts you control. Both methods have the same access.
-3. Sign back in with your original method or **Sign in with a linked account**.
+3. Sign back in with your original method or **Sign in with a linked account or a migrated account**.
    To disconnect, choose **Remove linked account**, verify the original
    method and select **Confirm removal**. You can do this even if you have
    lost access to the second account.
@@ -112,7 +113,7 @@ launcher command can bind a login on someone else's behalf.
 On an opted-in signup installation, active members and owners can link one
 additional OpenID Connect identity to their own account. The original password
 or pinned provider remains required to add or remove a link, recover the owner
-or transfer ownership. Linking never merges users, assigns roles or accepts
+or transfer ownership until an explicit [migration](#provider-migration). Linking never merges users, assigns roles or accepts
 invitations. Matching email addresses convey no authority.
 
 `ITenantSignInMethods` binds a five-minute request to the browser session,
@@ -131,6 +132,18 @@ remove any untrusted link. Suspend a member in CloudShell to block both
 methods. Disabling only one upstream account leaves the other usable.
 
 ## Provider migration
+
+1. Ask the host administrator to [enable migration](installation.md#enable-provider-migration).
+   Keep your current account accessible until you finish.
+2. Open **Quick settings → Sign-in methods → Migrate account**. Sign in
+   first with your current provider, then with the destination. You can
+   migrate directly or use the identity you already linked.
+3. Check both issuers and the destination email. Choose **Cancel** to keep
+   the current sign-in or **Confirm migration** to replace it.
+4. Sign in using **Sign in with a linked account or a migrated account**.
+   Check **Sign-in methods** for the current issuer. Your enrollment
+   address in the tenant directory stays the same, even when your new
+   provider uses another email.
 
 An active OIDC Tenant Owner, Contributor or Reader can move their own
 account to the configured second issuer when the host enables migration.
@@ -156,7 +169,7 @@ identity. The sole destination login cannot be unlinked.
 ## Recover an external owner account
 
 1. On the sign-in page select **Recover tenant owner account**. Restore
-   access to the original account with the provider's recovery tools or
+   access to your current account with the provider's recovery tools or
    support team. If credentials were compromised, revoke existing sessions
    at the provider as well.
 2. Select **Verify owner with your identity provider**. Complete the fresh

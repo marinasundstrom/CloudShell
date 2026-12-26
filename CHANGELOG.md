@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Expose [provider migration](docs/installation.md#enable-provider-migration)
+  in Quick settings and exercise owner and Reader migration between live
+  Keycloak realms, including recovery and transfer verification.
+
 - Add [per-account OIDC migration](docs/administration.md#provider-migration)
   preserving tenant ownership, user identifiers and existing grants
   ([ADR-20261226-041](ADR.md#adr-20261226-041-migrate-a-tenant-login-without-replacing-its-user)).
