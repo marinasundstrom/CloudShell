@@ -265,6 +265,18 @@ requires the previous route identifier, both previous backends and healthy
 HTTP content to return automatically. Neither failure should leave any
 candidate containers running.
 
+Run the same two-replica checks through Resource Manager with Keycloak
+and Playwright Chromium.
+
+```bash
+dotnet test CloudShell.Sample.Tests -p:BrowserTests=true --filter FullyQualifiedName~ResourceManagerSwitchesTrafficAndRollsBackUnreadyReplicas
+```
+
+The browser submits each digest through the template editor, checks
+the committed-with-errors message for both failed rollouts and refreshes
+the Health page after automatic recovery. The CLI reports those failures
+with exit code 1. Both tests verify actual traffic independently.
+
 These scenarios target existing apps on a local daemon. Creation and
 remote Docker contexts remain outside this coverage.
 

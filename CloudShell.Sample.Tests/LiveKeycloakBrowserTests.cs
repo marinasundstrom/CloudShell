@@ -39,6 +39,18 @@ public sealed partial class LiveKeycloakDelegationTests
         await RunBrowserAsync(deployment: true);
     }
 
+    [Fact]
+    [Trait("Category", "Integration")]
+    [Trait("Category", "DockerIntegration")]
+    [Trait("Category", "BrowserIntegration")]
+    public async Task ResourceManagerSwitchesTrafficAndRollsBackUnreadyReplicas()
+    {
+        await using var rollout = new LiveContainerRollout(staged: true);
+        liveRollout = rollout;
+        await rollout.StartAsync();
+        await RunBrowserAsync(deployment: true);
+    }
+
     private async Task RunBrowserAsync(bool deployment)
     {
         // Keycloak needs an exact callback origin before the shell starts.
@@ -382,6 +394,20 @@ public sealed partial class LiveKeycloakDelegationTests
                 await SubmitAsync("Second", "test", "orders", second);
                 await Assertions.Expect(status).ToContainTextAsync("Applied template Second", new() { Timeout = 120000 });
                 await live.AssertServingAsync(second, "second");
+                if (live.Staged)
+                {
+                    async Task RejectAsync(string broken)
+                    {
+                        await SubmitAsync("Broken", "test", "orders", broken);
+                        await Assertions.Expect(status).ToContainTextAsync("Template committed with errors.",
+                            new() { Timeout = 120000 });
+                    }
+
+                    await live.AssertRollbackAsync(second, RejectAsync);
+                    await page.ReloadAsync();
+                    await page.WaitForSelectorAsync("#navmenu-toggle.collapsed");
+                    await live.AssertRouteRestoredAsync(second, RejectAsync);
+                }
 
                 await page.GotoAsync(Shell("test") + "/health");
                 await page.WaitForSelectorAsync("#navmenu-toggle.collapsed");

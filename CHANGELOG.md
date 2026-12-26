@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Verify [Resource Manager traffic switching and automatic rollback](docs/resource-templates.md#live-docker-verification)
+  through Keycloak and Chromium, including the Health page after recovery.
+
 - Verify [CLI traffic switching and automatic rollback](docs/resource-templates.md#live-docker-verification)
   with two live replicas, one failed candidate and a failed public route.
 

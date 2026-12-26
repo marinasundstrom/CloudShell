@@ -308,7 +308,7 @@ public sealed partial class LiveKeycloakDelegationTests
         Func<WebApplication, string, WebApplication, WebApplication, Destinations, CancellationToken, Task> exercise,
         Action<WebApplicationBuilder>? configureHost = null, bool deployment = false)
     {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(liveRollout is { Staged: true } ? 8 : 5));
         var ct = timeout.Token;
         var name = "cloudshell-delegation-" + Guid.NewGuid().ToString("N");
         var root = Directory.CreateTempSubdirectory("cloudshell-delegation-");

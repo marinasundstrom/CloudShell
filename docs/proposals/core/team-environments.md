@@ -5,7 +5,7 @@
 - Status: Partially implemented
 - Strategy fit: High. Teams need to deploy, operate and diagnose apps together.
 - Canonical feature docs: [Hosting](../../hosting-model.md), [authorization](../../authentication-and-authorization.md), [container apps](../../resources/container-apps.md) and [deployments](../../orchestration-and-deployments.md).
-- Remaining action: Preview changes and correlate deployment progress and recovery across clients.
+- Remaining action: Preview changes and show desired and serving revisions in both clients.
 - Out of scope: Shared multi-tenant Control Planes, cluster scheduling, host shells and autonomous changes.
 
 ## Environment admission follow-up
@@ -75,7 +75,9 @@ Defer adapters for other targets until a concrete target needs one.
 2. **Apply.** Use [destination authorization](../../resource-templates.md#scoped-template-deployment)
    for the reviewed plan. Detect changes between review and submission.
 3. **Observe.** Build on [live Docker verification](../../resource-templates.md#live-docker-verification)
-   to show which revision is serving and whether it is ready in both clients.
+   and [staged Docker replacements](../../orchestration-and-deployments.md#staged-docker-replacements).
+   Show which revision is serving and whether it is ready in both clients,
+   including when rollback leaves the desired digest different from the serving one.
 4. **Update.** Reapply unchanged, then change the digest and apply again.
    Verify the same app is updated without duplicate resources. Retain
    `UpdateResourceImageAsync` for focused image changes.

@@ -93,7 +93,7 @@ keep only the delta that affects remaining work.
 | 26 | [Device registration and management](iot/device-registration-and-management.md) | Proposed | Medium-high; extends the existing Device Registry through one provider-neutral inventory and onboarding model. | Start with operator-initiated registration, stable external identifier bindings, and later enrollment reconciliation into the same device record. Keep update, deployment, and flashing execution deferred. |
 | 27 | [Operations workspace and customizable dashboards](core/operations-workspace.md) | Core implemented; follow-up | High; gives developers and operators a compact overview with persistent resource navigation. | Use the operations workspace spec for current behavior; validate provider coverage, large graphs, and multi-instance shared preferences. |
 | 28 | [Development tunnels](networking/development-tunnels.md) | Partially implemented | High; supports remote local-development access and explicit resource discovery. | Strengthen relay health and complete dedicated UI and non-C# launcher parity; use the feature specification for implemented behavior. |
-| 29 | [Running apps as a team](core/team-environments.md) | Partially implemented | High, current product priority | Preview CloudShell deployments, track rollout progress and verify recovery. Continue with interactive terminals and AI diagnosis. |
+| 29 | [Running apps as a team](core/team-environments.md) | Partially implemented | High, current product priority | Preview CloudShell deployments and show the serving revision after recovery. Continue with interactive terminals and AI diagnosis. |
 
 ## Deferred Strategy Notes
 
