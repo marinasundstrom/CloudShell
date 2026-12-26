@@ -51,8 +51,7 @@ public sealed class BlobContainerClient
         string? after = null;
         do
         {
-            var url = $"{path}?prefix={Uri.EscapeDataString(prefix)}&after={Uri.EscapeDataString(after ?? "")}";
-            var page = await http.GetFromJsonAsync<Page>(url, cancellationToken) ?? throw new InvalidDataException();
+            var page = await ListPageAsync(prefix, after, cancellationToken);
             foreach (var item in page.Items) yield return item;
             after = page.Next;
         } while (after is not null);
@@ -66,5 +65,12 @@ public sealed class BlobContainerClient
         response.EnsureSuccessStatusCode();
     }
 
-    private sealed record Page(BlobInfo[] Items, string? Next);
+    public sealed record Page(BlobInfo[] Items, string? Next);
+
+    public async Task<Page> ListPageAsync(string prefix = "", string? after = null,
+        CancellationToken cancellationToken = default)
+    {
+        var url = $"{path}?prefix={Uri.EscapeDataString(prefix)}&after={Uri.EscapeDataString(after ?? "")}";
+        return await http.GetFromJsonAsync<Page>(url, cancellationToken) ?? throw new InvalidDataException();
+    }
 }

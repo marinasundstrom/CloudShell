@@ -38,8 +38,9 @@ from C# and a non-C# Launcher. Track missing support in
 
 [Blob Storage](resources/blob-storage.md) provides a local data service with
 container-scoped grants and graph references to existing containers.
-The CLI transfers objects directly. Next, add Resource Manager browsing. All five launchers support container references. Preserve data on
-resource removal unless an explicit deletion is authorized.
+All five launchers support container references. Resource Manager and the
+CLI transfer objects. Next, automate service provisioning and identity setup,
+and verify routed environment bindings with a remote storage service.
 
 [Container app demand scaling](resources/container-apps.md#demand-based-scaling) covers single-host Docker, HTTP and RabbitMQ. Armed triggers recover after a Control Plane restart. Distributed activation, recovery after loss of the Docker host and additional work-stream providers remain follow-up work.
 

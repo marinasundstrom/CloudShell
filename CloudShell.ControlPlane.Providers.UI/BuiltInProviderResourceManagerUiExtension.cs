@@ -46,12 +46,14 @@ public sealed class BuiltInProviderResourceManagerUiExtension(
             "resource-ui.application.rabbitmq",
             "resource-ui.application.container-app",
             "resource-ui.service.event-broker",
+            "resource-ui.storage.blob-container",
             "resource-ui.service.device-registry"
         ],
         ["resource-manager.resources"]);
 
     public void Configure(ICloudShellExtensionBuilder builder)
     {
+        builder.Services.TryAddScoped<BlobStorage.IBlobStorageConnection, BlobStorage.LocalBlobStorageConnection>();
         builder.Services.TryAddScoped<IResourceDeploymentManager, EmptyResourceDeploymentManager>();
         builder.Services.TryAddScoped<IResourceReplicaSlotStateManager, EmptyResourceReplicaSlotStateManager>();
         builder.Services.TryAddSingleton<IRabbitMQBrokerTopologyProvider, NoopRabbitMQBrokerTopologyProvider>();
@@ -301,6 +303,20 @@ public sealed class BuiltInProviderResourceManagerUiExtension(
                 "devices",
                 33,
                 resourceClass: ResourceManagerResourceClass.Service)
+            .AddResourceType<ConfigurationPages.RegisterConfigurationService>(
+                BlobContainerResourceTypeProvider.ProviderId,
+                "Blob Container",
+                "Register an existing CloudShell Blob Storage container.",
+                "storage",
+                34,
+                resourceClass: ResourceManagerResourceClass.Storage)
+            .AddResourceOperationsPane<BlobStorage.BlobObjects>(
+                BlobContainerResourceTypeProvider.ProviderId,
+                new ResourceViewId(ResourceTabGroupIds.General, "blobs"),
+                "Blobs",
+                20,
+                groupTitle: ResourceTabGroupTitles.General,
+                icon: "storage")
             .AddResourceOperationsPane<ConfigurationPages.ConfigurationStoreValues>(
                 ConfigurationStoreResourceTypeProvider.ResourceTypeId.ToString(),
                 new ResourceViewId(ResourceTabGroupIds.General, "values"),

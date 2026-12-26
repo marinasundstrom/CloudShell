@@ -11,6 +11,14 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-017: Bind blob transfers to a trusted service destination
+
+Endpoint metadata can originate in a resource template. Require an independent
+trust decision before sending storage credentials. The CLI uses an explicit
+URL and storage token. [Resource Manager](docs/resources/blob-storage.md#resource-manager)
+uses an exact host-configured destination and scoped grants, or an adapter
+bound to the authorized environment. Keep object bytes outside inventory APIs.
+
 ### ADR-20261226-016: Register existing blob containers by canonical identity
 
 A [blob container](docs/resources/blob-storage.md#resource-model) is a

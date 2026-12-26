@@ -19,17 +19,28 @@
     private string? ErrorMessage;
     private string? ProviderId => ResourceType?.Id switch
     {
+        BlobContainerResourceTypeProvider.ProviderId => BlobContainerResourceTypeProvider.ProviderId,
         "configuration.store" => ConfigurationStoreResourceTypeProvider.ProviderId,
         "secrets.vault" => SecretsVaultResourceTypeProvider.ProviderId,
         "iot.device-registry" => DeviceRegistryResourceTypeProvider.ProviderId,
         "event.broker" => EventBrokerResourceTypeProvider.ProviderId,
         _ => null
     };
+    private bool IsBlob => ResourceType?.Id == BlobContainerResourceTypeProvider.ProviderId;
+    private string? ValidateBasics() => Draft.ValidateBasics() ??
+        (IsBlob && !System.Text.RegularExpressions.Regex.IsMatch(Draft.Name, @"\A[a-z0-9][a-z0-9-]{0,62}\z")
+            ? "Enter the existing lowercase container name, using 1–63 letters, digits or hyphens." : null);
+    private string? ValidateEndpoint() => Draft.ValidateEndpoint() ??
+        (IsBlob && new Uri(Draft.Endpoint.Trim()) is { Scheme: "http", IsLoopback: false }
+            ? "Use HTTPS or a loopback HTTP address." : null);
+    private string RegistrationId => IsBlob
+        ? $"{BlobContainerResourceTypeProvider.ProviderId}:{Draft.Name}"
+        : ResourceNameNormalizer.Normalize(Draft.Name, ResourceType!.Id);
     private bool IsVault => ResourceType?.Id == SecretsVaultResourceTypeProvider.ResourceTypeId.ToString();
     private IReadOnlyList<ResourceRegistrationWizardStep> Steps =>
     [
-        new("Basics", Basics, Draft.ValidateBasics),
-        new("Service endpoint", Endpoint, Draft.ValidateEndpoint),
+        new("Basics", Basics, ValidateBasics),
+        new("Service endpoint", Endpoint, ValidateEndpoint),
         new("Review", Review)
     ];
     protected override async Task OnInitializedAsync() => Groups = await ResourceManager.ListResourceGroupsAsync();
@@ -54,7 +65,7 @@
             <dt>Resource group</dt><dd>@(Draft.Group.CreateNew ? $"New group: {Draft.Group.Name}" : Groups.FirstOrDefault(group => group.Id == Draft.GroupId)?.Name ?? Draft.Group.CreatedGroupName ?? "Default group")</dd>
             <dt>Service endpoint</dt><dd>@Draft.Endpoint</dd>
         </dl>
-        <p class="muted">The resource will be registered without starting it. Use its Start action when ready.</p>
+        <p class="muted">@(IsBlob ? "Registration leaves the existing container and its contents unchanged." : "The resource will be registered without starting it. Use its Start action when ready.")</p>
     </FormPanel>;
 
     private string? PreviewNotice => Draft.Group.CreateNew
@@ -64,9 +75,9 @@
         format == "json" ? ResourceTemplateFormat.Json : ResourceTemplateFormat.Yaml);
     private ResourceTemplate BuildTemplate()
     {
-        if ((Draft.ValidateBasics() ?? Draft.ValidateEndpoint()) is { } error) throw new InvalidOperationException(error);
-        var id = ResourceNameNormalizer.Normalize(Draft.Name, ResourceType!.Id);
-        var name = ResourceDisplayNameDefaults.Resolve(Draft.Name);
+        if ((ValidateBasics() ?? ValidateEndpoint()) is { } error) throw new InvalidOperationException(error);
+        var id = RegistrationId;
+        var name = IsBlob ? Draft.Name : ResourceDisplayNameDefaults.Resolve(Draft.Name);
         return new ResourceTemplate($"create:{id}",
             [new ResourceDefinition(name, ResourceType!.Id, id,
                 ProviderId,
@@ -79,7 +90,7 @@
 
     private async Task CreateAsync()
     {
-        ErrorMessage = Draft.ValidateBasics() ?? Draft.ValidateEndpoint();
+        ErrorMessage = ValidateBasics() ?? ValidateEndpoint();
         if (ErrorMessage is not null) return;
         if (ProviderId is null)
         {
@@ -89,7 +100,7 @@
         Draft.GroupId = await Draft.Group.ResolveAsync(Draft.GroupId,
             command => ResourceManager.CreateResourceGroupAsync(command)) ?? "";
         var template = BuildTemplate();
-        var id = ResourceNameNormalizer.Normalize(Draft.Name, ResourceType!.Id);
+        var id = RegistrationId;
         var result = await Templates.ApplyResourceTemplateAsync(new ResourceTemplateApplyRequest(template, ResourceDefinitionApplyMode.CreateOnly));
         if (result.HasErrors || !result.IsCommitted)
         {

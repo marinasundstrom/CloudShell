@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Register [blob containers in Resource Manager](docs/resources/blob-storage.md#resource-manager)
+  and browse, upload, download and conditionally delete objects through trusted connections.
+
 - Add [CLI blob transfers](docs/resources/blob-storage.md#cli) with explicit
   service credentials, conditional uploads and non-overwriting downloads.
 

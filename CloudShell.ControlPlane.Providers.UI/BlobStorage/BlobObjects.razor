@@ -1,0 +1,198 @@
+@using CloudShell.Abstractions.Authorization
+@using CloudShell.BlobStorage.Client
+@using CloudShell.Hosting.ResourceManager
+@using Microsoft.JSInterop
+@using Grants = CloudShell.Abstractions.Authorization.BlobContainerResourceOperationPermissions
+@implements IDisposable
+@inject IResourceManager Resources
+@inject ICloudShellAuthorizationService Authorization
+@inject IServiceProvider Services
+@inject IJSRuntime JS
+
+<ResourcePanel Title="Blobs" IsRefreshing="@busy">
+    <Actions>
+        <FluentButton Disabled="@busy" OnClick="RefreshAsync">Refresh</FluentButton>
+    </Actions>
+    <ChildContent>
+        @if (message is not null)
+        {
+            <p role="status">@message</p>
+        }
+        @if (canWrite)
+        {
+            <FluentTextField Label="Object name (defaults to file name)" @bind-Value="uploadName" Disabled="@busy" />
+            <label>Upload a new blob (64 MiB maximum)
+                <InputFile OnChange="UploadAsync" disabled="@busy" />
+            </label>
+        }
+        @if (canRead)
+        {
+            <FluentTextField Label="Name prefix" @bind-Value="prefix" Disabled="@busy" />
+            <FluentButton OnClick="RefreshAsync" Disabled="@busy">Filter</FluentButton>
+        }
+        @if (page is { } current)
+        {
+            @if (current.Items.Length == 0)
+            {
+                <p>No matching blobs.</p>
+            }
+            else
+            {
+                <table>
+                    <thead><tr><th>Name</th><th>Bytes</th><th>Content type</th><th>Modified (UTC)</th><th>Actions</th></tr></thead>
+                    <tbody>
+                        @foreach (var item in current.Items)
+                        {
+                            <tr @key="item.Name">
+                                <td>@item.Name</td><td>@item.Length.ToString("N0")</td><td>@item.ContentType</td>
+                                <td>@item.LastModified.UtcDateTime.ToString("u")</td>
+                                <td>
+                                    <FluentButton Disabled="@busy" OnClick="@(() => DownloadAsync(item))">Download</FluentButton>
+                                    @if (canDelete && pending == item)
+                                    {
+                                        <FluentButton Disabled="@busy" OnClick="@(() => DeleteAsync(item))">Confirm deletion</FluentButton>
+                                        <FluentButton Disabled="@busy" OnClick="@(() => pending = null)">Cancel</FluentButton>
+                                    }
+                                    else if (canDelete)
+                                    {
+                                        <FluentButton Disabled="@busy" OnClick="@(() => pending = item)">Delete</FluentButton>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                @if (current.Next is { } next)
+                {
+                    <FluentButton Disabled="@busy" OnClick="@(() => ListAsync(next))">Next page</FluentButton>
+                }
+            }
+        }
+    </ChildContent>
+</ResourcePanel>
+
+@code {
+    [Parameter] public string? ResourceId { get; set; }
+    private CancellationTokenSource? request;
+    private BlobContainerClient.Page? page;
+    private BlobInfo? pending;
+    private string? loadedId, message;
+    private string prefix = "", activePrefix = "", uploadName = "";
+    private bool busy, canRead, canWrite, canDelete;
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (loadedId == ResourceId) return Task.CompletedTask;
+        loadedId = ResourceId;
+        prefix = uploadName = "";
+        page = null;
+        canRead = canWrite = canDelete = false;
+        return RefreshAsync();
+    }
+
+    private Task RefreshAsync()
+    {
+        activePrefix = prefix;
+        return ListAsync(null);
+    }
+
+    private Task ListAsync(string? after) => ExecuteAsync(Grants.Read, async (client, token) =>
+    {
+        var result = await client.ListPageAsync(activePrefix, after, token);
+        if (!token.IsCancellationRequested) page = result;
+    });
+
+    private Task UploadAsync(InputFileChangeEventArgs args) => ExecuteAsync(Grants.Write, async (client, token) =>
+    {
+        var file = args.File;
+        await client.UploadAsync(string.IsNullOrEmpty(uploadName) ? file.Name : uploadName,
+            file.OpenReadStream(64 * 1024 * 1024, token),
+            string.IsNullOrEmpty(file.ContentType) ? "application/octet-stream" : file.ContentType,
+            createOnly: true, cancellationToken: token);
+    });
+
+    private Task DeleteAsync(BlobInfo item) => ExecuteAsync(Grants.Delete, (client, token) =>
+        client.DeleteAsync(item.Name, item.ETag, token));
+
+    private Task DownloadAsync(BlobInfo item) => ExecuteAsync(Grants.Read, async (client, token) =>
+    {
+        using var buffer = new MemoryStream();
+        await client.DownloadToAsync(item.Name, buffer, token);
+        buffer.Position = 0;
+        using var stream = new DotNetStreamReference(buffer);
+        try
+        {
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", token,
+                "./_content/CloudShell.ControlPlane.Providers.UI/blob-storage.js");
+            await module.InvokeVoidAsync("download", token, item.Name, stream);
+        }
+        catch (JSDisconnectedException)
+        {
+            if (!token.IsCancellationRequested) message = "Download interrupted. Reconnect and try again.";
+        }
+    });
+
+    private async Task ExecuteAsync(string permission, Func<BlobContainerClient, CancellationToken, Task> action)
+    {
+        request?.Cancel();
+        using var operation = request = new CancellationTokenSource();
+        var token = operation.Token;
+        var id = ResourceId;
+        busy = true;
+        pending = null;
+        message = null;
+        try
+        {
+            var resource = id is null ? null : await Resources.GetResourceAsync(id, token);
+            if (resource?.EffectiveTypeId != BlobContainerResourceTypeProvider.ProviderId ||
+                resource.Id != $"{BlobContainerResourceTypeProvider.ProviderId}:{resource.Name}" ||
+                !resource.ResourceAttributes.TryGetValue("endpoint", out var endpoint))
+                throw new UnauthorizedAccessException();
+            var group = await Resources.GetResourceGroupForResourceAsync(resource.Id, token);
+            token.ThrowIfCancellationRequested();
+            bool Allowed(string grant) => Authorization.CanAccessResource(resource.Id, group?.Id, grant);
+            canRead = Allowed(Grants.Read);
+            canWrite = Allowed(Grants.Write);
+            canDelete = Allowed(Grants.Delete);
+            if (!Allowed(permission))
+            {
+                page = null;
+                message = "You do not have permission for this blob operation.";
+                return;
+            }
+            using var http = Services.GetProviderAdapter<IBlobStorageConnection>()?.Connect(resource.Id, endpoint, permission);
+            if (http is null)
+            {
+                page = null;
+                message = "Blob access is unavailable for this environment. Check the trusted storage endpoint and issuer.";
+                return;
+            }
+            await action(new BlobContainerClient(http, resource.Name), token);
+            token.ThrowIfCancellationRequested();
+            if (permission != Grants.Read)
+            {
+                uploadName = "";
+                if (canRead) await RefreshAsync();
+                else message = "Blob operation completed.";
+            }
+        }
+        catch (Exception ex) when (!token.IsCancellationRequested)
+        {
+            page = null;
+            message = ex is HttpRequestException { StatusCode: System.Net.HttpStatusCode.PreconditionFailed }
+                ? "The blob already exists or has changed. Refresh before retrying."
+                : "Blob operation failed. Check access, file size and service availability.";
+        }
+        catch (Exception) when (token.IsCancellationRequested) { }
+        finally
+        {
+            if (request == operation)
+            {
+                request = null;
+                busy = false;
+            }
+        }
+    }
+
+    public void Dispose() => request?.Cancel();
+}

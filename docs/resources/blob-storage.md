@@ -130,6 +130,35 @@ Larger requests return 413. The service stages the body in temporary storage
 before committing metadata and content in one transaction. Reads use a
 consistent snapshot. List pages reflect live state between requests.
 
+## Resource Manager
+
+Choose **Create → Blob Container** in Resource Manager. Enter the existing
+container name, its resource group and the service base URL. Review the
+template and register the reference. Open **Blobs** to filter by name prefix,
+page through metadata, download files or upload a new object. Leave the object
+name blank to use the file name. Uploads are create-only. Deletion requires
+confirmation and uses the listed ETag so a replacement survives a stale delete.
+
+Registration uses the usual destination template permissions. The pane checks
+the current resource and group against the corresponding data permission
+before each operation. Read permits browsing and download. Write permits
+upload. Delete controls appear only for readable objects. Object bytes transit
+the interactive UI during transfers. The pane buffers downloads in memory.
+
+For a combined host, set `CloudShell:BlobStorage:Endpoint` on the shell to
+the trusted service base URL and `CloudShell:BlobStorage:Audience` to the
+service audience. The registered base URL must match. Configure CloudShell's
+built-in authority and give the storage service its issuer, audience and
+public verification key. The shell issues a bearer token limited to one
+container and operation. It disables redirects and never uses a credential
+supplied by a template.
+
+A routed shell must register an `IBlobStorageConnection` keyed by
+`typeof(ICloudShellEnvironmentBinding)` for the admitted environment. The
+adapter owns destination validation and service credentials and returns a
+caller-owned HttpClient. Without that adapter the pane reports unavailable
+and never falls back to the shell host's storage connection.
+
 ## CLI
 
 Set `CLOUDSHELL_BLOB_TOKEN` through your credential manager with a token
@@ -180,11 +209,25 @@ To remove the same version later, call
 `await orders.DeleteAsync(uploaded.Name, uploaded.ETag)`. Listing follows
 the service cursor automatically.
 
+## Verification
+
+Build the solution and install Playwright Chromium for the optional browser
+test. Run the storage suite with both executable and browser coverage.
+
+```sh
+dotnet test CloudShell.BlobStorageService.Tests -p:BrowserTests=true
+```
+
+The tests use temporary storage and signed tokens over loopback. The browser
+fixture mounts the Blobs pane with a test resource manager and a real service.
+It verifies binary upload, download, stale deletion protection and deletion
+after refresh. Separate rendering tests cover denied and untrusted destinations.
+
 ## Scope and parity
 
 The service owns object bytes, ETags, listing and data access. The resource
 ID above scopes a grant. Provisioning is currently host configuration.
-Resource Manager browsing remains follow-up work.
+Service provisioning and automatic identity setup remain follow-up work.
 Future providers and SDKs must preserve container isolation, binary content,
 literal key semantics, pagination, atomic conditional writes and error
 status codes. Keep data transfer outside resource inventory and diagnostics.
