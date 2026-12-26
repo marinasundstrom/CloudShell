@@ -1,0 +1,78 @@
+using CloudShell.Abstractions.Authorization;
+using Microsoft.Extensions.Configuration;
+using System.ComponentModel;
+using System.Diagnostics;
+
+namespace CloudShell.ControlPlane.Hosting;
+
+// Only the host administrator configures executable paths. No resource or request
+// can select a command, provide arguments or trigger another run.
+internal static class ResourceStoragePreparation
+{
+    internal static void Run(IConfiguration config, string? tenant, string environment, string state, string files, string partition)
+    {
+        var section = config.GetSection("CloudShell:ResourceStorage:Preparation");
+        if (!section.Exists()) return;
+        var tenantScript = Script(section["TenantScript"]);
+        var environmentScript = Script(section["EnvironmentScript"]);
+        if (tenantScript is not null && tenant is null)
+            throw new InvalidOperationException("Tenant preparation requires a tenant assignment.");
+        if (tenantScript is null && environmentScript is null)
+            throw new InvalidOperationException("Storage preparation requires a script.");
+        TenantMembership.RequireId(environment);
+        if (!int.TryParse(section["TimeoutSeconds"] ?? "30", out var seconds) || seconds is < 1 or > 300)
+            throw new InvalidOperationException("Storage preparation timeout must be 1 to 300 seconds.");
+
+        if (tenantScript is not null) Execute(tenantScript, "tenant", partition.Split('/')[0]);
+        if (environmentScript is not null) Execute(environmentScript, "environment", partition);
+
+        void Execute(string script, string phase, string relative)
+        {
+            var start = new ProcessStartInfo(script)
+            {
+                UseShellExecute = false,
+                WorkingDirectory = Path.GetDirectoryName(script)!,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true
+            };
+            var variables = start.Environment;
+            variables.Clear();
+            if (OperatingSystem.IsWindows()) variables["SystemRoot"] = Environment.GetEnvironmentVariable("SystemRoot");
+            else variables["PATH"] = "/usr/bin:/bin";
+            variables["CLOUDSHELL_PHASE"] = phase;
+            variables["CLOUDSHELL_TENANT_ID"] = tenant ?? "";
+            if (phase == "environment") variables["CLOUDSHELL_ENVIRONMENT_ID"] = environment;
+            variables["CLOUDSHELL_STATE_ROOT"] = state;
+            variables["CLOUDSHELL_FILES_ROOT"] = files;
+            variables["CLOUDSHELL_PARTITION"] = relative;
+
+            using var process = new Process { StartInfo = start };
+            try
+            {
+                process.Start();
+                process.StandardInput.Close();
+                var completion = Task.WhenAll(process.StandardOutput.BaseStream.CopyToAsync(Stream.Null),
+                    process.StandardError.BaseStream.CopyToAsync(Stream.Null), process.WaitForExitAsync());
+                completion.WaitAsync(TimeSpan.FromSeconds(seconds)).GetAwaiter().GetResult();
+                if (process.ExitCode == 0) return;
+            }
+            catch (Exception error) when (error is Win32Exception or InvalidOperationException or IOException or TimeoutException)
+            {
+                try { process.Kill(entireProcessTree: true); }
+                catch (Exception kill) when (kill is InvalidOperationException or Win32Exception or AggregateException) { }
+                if (error is TimeoutException) throw new TimeoutException($"Storage {phase} preparation timed out.");
+            }
+            throw new InvalidOperationException($"Storage {phase} preparation failed.");
+        }
+    }
+
+    private static string? Script(string? path)
+    {
+        if (path is null) return null;
+        if (!Path.IsPathFullyQualified(path) || !File.Exists(path) || new FileInfo(path).LinkTarget is not null)
+            throw new InvalidOperationException("Storage preparation requires an absolute, existing executable file.");
+        return path;
+    }
+}

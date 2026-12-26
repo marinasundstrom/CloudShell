@@ -72,6 +72,67 @@ after authorization and return 503 when unavailable. The marker detects
 mount mistakes. It provides no authentication. Checks do not revoke open
 handles or protect cached paths between allocations.
 
+## Administrator preparation
+
+When assigning a new tenant, a system administrator can configure the Control
+Plane host to call external provisioning tools. The host reads membership from
+configuration. Preparation runs on the first startup for that assignment and
+on **every restart**. There is no separate tenant-created event. A configuration
+reload, resource deployment or sign-in does not run scripts.
+
+For example, configure the following under `CloudShell:ResourceStorage` on
+a tenant host.
+
+```json
+{
+  "Root": "/srv/cloudshell/state",
+  "FilesRoot": "/mnt/team-files",
+  "FilesRootId": "team-files",
+  "Preparation": {
+    "TenantScript": "/opt/cloudshell/admin/ensure-share",
+    "EnvironmentScript": "/opt/cloudshell/admin/ensure-environment",
+    "TimeoutSeconds": 60
+  }
+}
+```
+
+Both scripts are optional. Omit the tenant script on tenantless hosts.
+Use absolute paths to administrator-owned executables, such as executable
+Unix scripts with a shebang or a Windows executable wrapper. Protect host
+configuration, the scripts and their parent directories as privileged code.
+These settings belong exclusively to host configuration. They have no
+template, launcher resource, API, CLI or Resource Manager projection.
+
+After admission configuration validation, the host runs tenant preparation
+before environment preparation, then verifies the mount marker and allocates
+storage. A tenant script could ask an external provisioner to ensure a share
+exists. The environment script could request the private directory and its
+ACL. Complete the mount and install the marker on the export before returning.
+Keep credentials and mount privileges with the provisioner. Never create a
+marker in an unverified local mountpoint.
+
+Each executable runs directly as the host account in its own containing
+directory with no arguments, closed stdin and discarded stdout and stderr.
+The host clears inherited environment variables and supplies a minimal Unix
+PATH or Windows SystemRoot plus the following inputs.
+
+| Variable | Value |
+| --- | --- |
+| `CLOUDSHELL_PHASE` | `tenant` or `environment` |
+| `CLOUDSHELL_TENANT_ID` | Configured tenant ID or empty |
+| `CLOUDSHELL_ENVIRONMENT_ID` | Environment ID during environment preparation only |
+| `CLOUDSHELL_STATE_ROOT`, `CLOUDSHELL_FILES_ROOT` | Resolved absolute roots |
+| `CLOUDSHELL_PARTITION` | Relative tenant directory in the first phase or full relative environment directory in the second |
+
+Use the supplied partition for placement. Quote all inputs. Serialize
+concurrent provisioning at the external service and make each step safe
+to retry across environments and restarts. Return zero only when ready.
+A launch error, nonzero exit or timeout stops startup. The timeout applies
+per script and defaults to 30 seconds (1–300). The host attempts to stop the
+process tree on timeout. It cannot undo external changes or cancel detached
+tasks. Keep sanitized diagnostics with the provisioner. No completion record
+or automatic deprovisioning is maintained.
+
 ## Provider contract
 
 Control Plane providers inject `IResourceStorage` from

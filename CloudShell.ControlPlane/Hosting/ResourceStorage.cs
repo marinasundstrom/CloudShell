@@ -39,6 +39,9 @@ internal sealed class ResourceStorage : IResourceStorage
         }
         CheckRoot(state);
         CheckRoot(files);
+        ResourceStoragePreparation.Run(config, tenant, environment, state, files, partition);
+        CheckRoot(state);
+        CheckRoot(files);
         VerifyFilesRoot();
 
         string Resolve(string value)

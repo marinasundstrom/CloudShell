@@ -68,10 +68,10 @@ public static class CloudShellControlPlaneApplicationBuilderExtensions
         builder.Services.Configure<FileLogProviderOptions>(
             builder.Configuration.GetSection(FileLogProviderOptions.SectionName));
 
-        CloudShellDataDirectory.Configure(builder);
-        ConfigurePersistence(builder);
         var authentication = builder.Services.AddCloudShellAuthentication(builder.Configuration);
         EnvironmentAdmission.Register(builder.Services, builder.Configuration, authentication);
+        CloudShellDataDirectory.Configure(builder);
+        ConfigurePersistence(builder);
         ManagedBlobStorage.Configure(builder, authentication);
 
         var controlPlane = builder.Services.AddControlPlane();

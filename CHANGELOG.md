@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Run optional [tenant and environment preparation scripts](docs/resource-storage.md#administrator-preparation)
+  before storage allocation ([ADR-20261226-022](ADR.md#adr-20261226-022-prepare-configured-assignments-at-host-startup)).
+
 - Check private [storage assignments](docs/resource-storage.md#private-mounts)
   and optionally pin mounted roots across active managed blob requests
   ([ADR-20261226-021](ADR.md#adr-20261226-021-fail-closed-on-unsafe-storage-assignments)).

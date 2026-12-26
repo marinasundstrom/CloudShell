@@ -43,7 +43,10 @@ CLI transfer objects. Routed connections use the admitted Control Plane.
 [Resource storage](resource-storage.md) assigns Control Plane state, files
 and user settings by tenant and environment. Built-in providers use the
 same allocator for definitions, runtime state, blob files and volumes.
-Host process sandboxing, storage quotas and migration tooling remain open.
+Administrators can [prepare assignments](resource-storage.md#administrator-preparation)
+with external scripts on host startup and pin a mounted files root.
+Tenant creation events, host process sandboxing, storage quotas and migration
+tooling remain open.
 
 [Container app demand scaling](resources/container-apps.md#demand-based-scaling) covers single-host Docker, HTTP and RabbitMQ. Armed triggers recover after a Control Plane restart. Distributed activation, recovery after loss of the Docker host and additional work-stream providers remain follow-up work.
 

@@ -41,6 +41,74 @@ public sealed class ResourceStorageTests : IDisposable
     }
 
     [Fact]
+    public void PreparationRejectsRelativeCommandsAndTenantlessTenantHooks()
+    {
+        Assert.Throws<InvalidOperationException>(() => Create("alpha", "test",
+            c => c["CloudShell:ResourceStorage:Preparation:EnvironmentScript"] = "run.sh"));
+        Assert.Throws<InvalidOperationException>(() => Create(null, "test",
+            c => c["CloudShell:ResourceStorage:Preparation:TenantScript"] = typeof(ResourceStorageTests).Assembly.Location));
+    }
+
+    private string Script(string name, string body)
+    {
+        var path = Path.Combine(root.FullName, name);
+        File.WriteAllText(path, "#!/bin/sh\nset -eu\n" + body + "\n");
+        if (!OperatingSystem.IsWindows())
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        return path;
+    }
+
+    [Fact, Trait("Category", "Integration")]
+    public async Task PreparationRunsInScopeOrderBeforeMountChecksOnEveryStartup()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var first = Script("tenant setup", """
+            test -z "${USER-}"
+            test -z "${CLOUDSHELL_ENVIRONMENT_ID-}"
+            test "$CLOUDSHELL_TENANT_ID" = alpha
+            mkdir -p "$CLOUDSHELL_FILES_ROOT/$CLOUDSHELL_PARTITION"
+            echo "$CLOUDSHELL_PHASE" >> phases
+            """);
+        var second = Script("environment setup", """
+            test "$CLOUDSHELL_ENVIRONMENT_ID" = test
+            test -d "$CLOUDSHELL_FILES_ROOT/$(dirname "$CLOUDSHELL_PARTITION")"
+            mkdir -p -m 700 "$CLOUDSHELL_FILES_ROOT/$CLOUDSHELL_PARTITION"
+            echo share > "$CLOUDSHELL_FILES_ROOT/.cloudshell-root-id"
+            echo "$CLOUDSHELL_PHASE" >> phases
+            """);
+        for (var i = 0; i < 2; i++)
+        {
+            await using var app = Create("alpha", "test", c =>
+            {
+                c["CloudShell:ResourceStorage:Preparation:TenantScript"] = first;
+                c["CloudShell:ResourceStorage:Preparation:EnvironmentScript"] = second;
+                c["CloudShell:ResourceStorage:FilesRootId"] = "share";
+            }).Build();
+            app.Services.GetRequiredService<IResourceStorage>().GetFileDirectory("exports");
+        }
+        Assert.Equal(["tenant", "environment", "tenant", "environment"], File.ReadAllLines(Path.Combine(root.FullName, "phases")));
+    }
+
+    [Fact, Trait("Category", "Integration")]
+    public void PreparationFailureStopsStartupWithoutForwardingScriptOutput()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        const string prefix = "CloudShell:ResourceStorage:Preparation:";
+        var error = Assert.Throws<InvalidOperationException>(() => Create("alpha", "test", c =>
+        {
+            c[prefix + "TenantScript"] = Script("fail", "echo private >&2; exit 1");
+            c[prefix + "EnvironmentScript"] = Script("later", "touch unexpected");
+        }));
+        Assert.DoesNotContain("private", error.ToString());
+        Assert.False(File.Exists(Path.Combine(root.FullName, "unexpected")));
+        Assert.Throws<TimeoutException>(() => Create(null, "test", c =>
+        {
+            c[prefix + "EnvironmentScript"] = Script("slow", "sleep 20");
+            c[prefix + "TimeoutSeconds"] = "1";
+        }));
+    }
+
+    [Fact]
     public async Task PrivateAssignmentsAreCheckedOnEveryLookup()
     {
         if (OperatingSystem.IsWindows()) return;

@@ -11,6 +11,14 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-022: Prepare configured assignments at host startup
+
+Allow administrator-owned [preparation executables](docs/resource-storage.md#administrator-preparation)
+to reconcile tenant and environment infrastructure before storage allocation.
+Configuration establishes membership, so use repeatable startup checks until
+a tenant lifecycle exists. Keep commands and privileged provisioning outside
+resource definitions and refuse startup when preparation fails.
+
 ### ADR-20261226-021: Fail closed on unsafe storage assignments
 
 Enforce private Unix environment directories in the allocator and allow
