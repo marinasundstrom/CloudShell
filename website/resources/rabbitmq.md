@@ -55,6 +55,8 @@ Applications reference the RabbitMQ resource and request an allowed operation. T
 
 The broker can expose multiple endpoints. Applications normally use AMQP, while operators can open the management UI from the resource without treating that UI address as the workload connection contract.
 
+A container app that consumes from a queue can sleep while the queue is empty and wake when a message arrives. To select the broker, queue, and target backlog per worker, see [Scale to zero and wake on demand](container-apps.md#scale-to-zero-and-wake-on-demand).
+
 ## Inspect broker topology in context
 
 CloudShell can project a focused, observed view of broker-native topology into the RabbitMQ resource. The sample view summarizes its virtual host and shows the queues used by the .NET and Java publishers alongside exchange and binding counts.
