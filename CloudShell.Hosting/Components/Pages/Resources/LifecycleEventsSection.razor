@@ -1,0 +1,126 @@
+@using CloudShell.Abstractions.ControlPlane
+@inject ILifecycleEventManager Manager
+@inject IOptions<ResourceManagerUiOptions> Options
+@inject IStringLocalizer<SharedResource> L
+@implements IDisposable
+
+<FluentStack Orientation="Orientation.Vertical" VerticalGap="12">
+    <span>@L["Review tenant and environment creation at the current Control Plane."]</span>
+    <FluentStack Wrap="true">
+        <FluentButton Appearance="Appearance.Accent" OnClick="ReviewAsync" Disabled="@busy"
+                      IconStart="@(new Icons.Regular.Size20.ArrowSync())">
+            @L[report is null ? "Review lifecycle events" : "Refresh events"]
+        </FluentButton>
+        @if (report is not null)
+        {
+            <FluentButton OnClick="Clear">@L["Hide details"]</FluentButton>
+        }
+    </FluentStack>
+    @if (busy)
+    {
+        <span role="status">@L["Waiting for the Control Plane…"]</span>
+    }
+    else if (message is not null)
+    {
+        <span role="status">@L[message]</span>
+    }
+    @if (report is not null)
+    {
+        @if (report.TenantId is { } tenant)
+        {
+            <strong>@L["Tenant {0}", tenant]</strong>
+        }
+        <strong>@L["Environment {0}", report.EnvironmentId]</strong>
+        @if (report.Events.Count == 0)
+        {
+            <span>@L["No creation events recorded."]</span>
+        }
+        @foreach (var item in report.Events)
+        {
+            <section @key="item.EventId">
+                <h4>@L[item.Kind == "TenantCreated" ? "Tenant created" : "Environment created"]</h4>
+                <FluentStack Orientation="Orientation.Vertical">
+                    <code>@item.EventId</code>
+                    <span>@L["Registered {0}", item.CreatedUtc.ToString("u")]</span>
+                    @if (item.CompletedUtc is { } completed)
+                    {
+                        <span>@L["Completed {0}", completed.ToString("u")]</span>
+                    }
+                    else
+                    {
+                        <strong>@L["Preparation incomplete"]</strong>
+                        @if (item.CanRetry && !Options.Value.ReadOnly)
+                        {
+                            @if (pending == item.EventId)
+                            {
+                                <span>@L["Check the external provisioner first. Retrying can repeat work that already succeeded."]</span>
+                                <FluentStack Wrap="true">
+                                    <FluentButton Appearance="Appearance.Accent" OnClick="ConfirmAsync">@L["Confirm retry"]</FluentButton>
+                                    <FluentButton OnClick="@(() => pending = null)">@L["Cancel"]</FluentButton>
+                                </FluentStack>
+                            }
+                            else
+                            {
+                                <FluentButton OnClick="@(() => Select(item))">@L["Retry preparation"]</FluentButton>
+                            }
+                        }
+                    }
+                </FluentStack>
+            </section>
+        }
+    }
+</FluentStack>
+
+@code {
+    private readonly CancellationTokenSource lifetime = new();
+    private LifecycleEventReview? report;
+    private Guid? pending;
+    private bool busy;
+    private string? message;
+
+    private void Clear() => (report, pending, message) = (null, null, null);
+
+    protected void Select(LifecycleEvent item)
+    {
+        if (item.CanRetry && report?.Events.Contains(item) == true && !Options.Value.ReadOnly)
+            pending = item.EventId;
+    }
+
+    protected Task ReviewAsync() => RunAsync(null);
+
+    protected Task ConfirmAsync() => pending is { } id && !Options.Value.ReadOnly ? RunAsync(id) : Task.CompletedTask;
+
+    private async Task RunAsync(Guid? retry)
+    {
+        if (busy) return;
+        busy = true;
+        Clear();
+        var token = lifetime.Token;
+        try
+        {
+            if (retry is { } id)
+            {
+                message = await Manager.RetryLifecycleEventAsync(id, token) switch
+                {
+                    true => "Preparation completed.",
+                    false => "Completion could not be confirmed. Check provisioning logs before retrying.",
+                    null => "The event or your access changed. Review the current results."
+                };
+            }
+            report = await Manager.ReviewLifecycleEventsAsync(token);
+            if (report is null) message = "Lifecycle events unavailable. Check your destination and access.";
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception)
+        {
+            message = "Unable to verify lifecycle events. Refresh before retrying.";
+        }
+        finally { busy = false; }
+    }
+
+    public void Dispose()
+    {
+        lifetime.Cancel();
+        lifetime.Dispose();
+    }
+}

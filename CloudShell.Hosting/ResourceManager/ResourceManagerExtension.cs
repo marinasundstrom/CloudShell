@@ -237,6 +237,11 @@ public sealed class ResourceManagerExtension(bool includeSettings = true) : IClo
                             ResourceManagerShellIds.SettingsOperatorAssignmentsSection,
                             "Operator assignments",
                             60,
+                            ResourceManagementSettingsGroup)
+                        .AddSection<LifecycleEventsSection>(
+                            ResourceManagerShellIds.SettingsLifecycleEventsSection,
+                            "Lifecycle events",
+                            70,
                             ResourceManagementSettingsGroup);
                 });
 

@@ -188,6 +188,20 @@ and takes the coordinator offline. Expected registration failures appear
 during those checks. The command exits zero only after verifying that no
 local journal was created. It removes the container and temporary files.
 
+## Review and retry
+
+Open **Settings → Resource Management → Lifecycle events** in Resource Manager
+and choose **Review lifecycle events**. Check the tenant, environment, event
+ID and UTC timestamps before acting. A destination can show its parent
+tenant and its own environment only. The Control Plane requires
+`control-plane.configure` for both review and retry.
+
+Investigate the external provisioning logs first. Choose **Retry preparation**
+and **Confirm retry** for one incomplete event. Refresh clears a pending
+confirmation. Read-only Resource Manager settings suppress retry controls.
+The server rechecks access, scope and completion at delivery. The
+[CLI](cli.md#lifecycle-events) uses the same destination checks.
+
 ## Recovery host
 
 A creation failure still prevents normal startup. To recover, run

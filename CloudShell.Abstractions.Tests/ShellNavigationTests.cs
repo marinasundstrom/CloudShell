@@ -162,6 +162,9 @@ public sealed class ShellNavigationTests
         var assignments = await routes.ResolveTargetAsync(
             CoreShellTarget.ForSection(ResourceManagerShellIds.SettingsOperatorAssignmentsSection));
         Assert.Equal("/settings/operator-assignments", assignments.Href);
+        var lifecycle = await routes.ResolveTargetAsync(
+            CoreShellTarget.ForSection(ResourceManagerShellIds.SettingsLifecycleEventsSection));
+        Assert.Equal("/settings/lifecycle-events", lifecycle.Href);
         var settingsSections = await sections.GetSectionsAsync(ShellIds.SettingsMainOutlet);
 
         Assert.Equal("/settings", settings.Href);

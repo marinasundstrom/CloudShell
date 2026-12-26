@@ -53,6 +53,9 @@ public static class ResourceManagerShellIds
     public static readonly CoreShellSectionId SettingsOrchestrationSection =
         CoreShellSectionId.Create(ShellIds.SettingsMainOutlet, "resource-manager-orchestration");
 
+    public static readonly CoreShellSectionId SettingsLifecycleEventsSection =
+        CoreShellSectionId.Create(ShellIds.SettingsMainOutlet, "lifecycle-events");
+
     public static readonly CoreShellSectionId SettingsOperatorAssignmentsSection =
         CoreShellSectionId.Create(ShellIds.SettingsMainOutlet, "operator-assignments");
 

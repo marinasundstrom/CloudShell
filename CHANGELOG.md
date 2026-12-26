@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Add [lifecycle review and confirmed retries](docs/resource-storage.md#review-and-retry)
+  to Resource Manager settings.
+
 - List and retry incomplete tenant and environment creation events from
   the [CloudShell CLI](docs/cli.md#lifecycle-events).
 
