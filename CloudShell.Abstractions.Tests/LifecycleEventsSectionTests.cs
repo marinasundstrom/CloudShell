@@ -34,6 +34,9 @@ public sealed class LifecycleEventsSectionTests
             var section = state.View!;
             await section.Refresh();
             Assert.Contains("Preparation incomplete", view.ToHtmlString());
+            Assert.Contains("Exit code 42", view.ToHtmlString());
+            Assert.Contains("Timed out", view.ToHtmlString());
+            Assert.Contains(state.Failure.AttemptId.ToString("N"), view.ToHtmlString());
             Assert.Contains("Environment test", view.ToHtmlString());
             section.Pick();
             Assert.Equal(!readOnly, view.ToHtmlString().Contains("Confirm retry"));
@@ -43,10 +46,13 @@ public sealed class LifecycleEventsSectionTests
             section.Pick();
             await section.Confirm();
             Assert.Equal(!readOnly, state.Completed);
+            Assert.Contains("Exit code 42", view.ToHtmlString());
+            Assert.Equal(!readOnly, view.ToHtmlString().Contains("Manual retry"));
             Assert.DoesNotContain("Retry preparation", view.ToHtmlString());
             state.Denied = true;
             await section.Refresh();
             Assert.DoesNotContain("Environment test", view.ToHtmlString());
+            Assert.DoesNotContain("Exit code 42", view.ToHtmlString());
         });
     }
 
@@ -63,10 +69,25 @@ public sealed class LifecycleEventsSectionTests
     {
         public Section? View;
         public bool Completed, Denied;
-        public readonly LifecycleEvent Event = new(Guid.NewGuid(), "EnvironmentCreated", DateTimeOffset.UtcNow, null, true);
+        public readonly PreparationAttempt Failure = new(Guid.NewGuid(), 1, PreparationTrigger.Registration,
+            DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, PreparationOutcome.NonZeroExit, 42);
+        public readonly LifecycleEvent Event;
+        public Manager() => Event = new(Guid.NewGuid(), "EnvironmentCreated", DateTimeOffset.UtcNow, null, true)
+        {
+            Attempts = [Failure]
+        };
         public Task<LifecycleEventReview?> ReviewLifecycleEventsAsync(CancellationToken cancellationToken) =>
             Task.FromResult<LifecycleEventReview?>(Denied ? null : new("alpha", "test",
-                [Completed ? Event with { CompletedUtc = DateTimeOffset.UtcNow, CanRetry = false } : Event]));
+                [Completed ? Event with
+                {
+                    CompletedUtc = DateTimeOffset.UtcNow, CanRetry = false,
+                    Attempts = [new(Guid.NewGuid(), 2, PreparationTrigger.Retry, DateTimeOffset.UtcNow,
+                        DateTimeOffset.UtcNow, PreparationOutcome.Succeeded, 0), Failure]
+                } : Event])
+            {
+                TenantStartupAttempts = [new(Guid.NewGuid(), 1, PreparationTrigger.Startup,
+                    DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, PreparationOutcome.TimedOut, null)]
+            });
 
         public Task<bool?> RetryLifecycleEventAsync(Guid eventId, CancellationToken cancellationToken)
         {

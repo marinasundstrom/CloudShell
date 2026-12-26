@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Show [preparation diagnostics and history](docs/resource-storage.md#review-and-retry)
+  in Resource Manager settings, including earlier failures after recovery.
+
 - Show the latest preparation result and earlier retry diagnostics with
   [`cloudshell lifecycle list --history`](docs/cli.md#lifecycle-events).
 

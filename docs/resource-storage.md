@@ -230,6 +230,13 @@ ID and UTC timestamps before acting. A destination can show its parent
 tenant and its own environment only. The Control Plane requires
 `control-plane.configure` for both review and retry.
 
+The most recent attempt appears with its trigger, outcome, UTC times and
+attempt ID. Expand **Earlier attempts** to compare failures with later
+retries. **Startup checks** lists the recurring tenant and environment
+phases separately. Use the attempt ID to correlate a failure with
+provisioner logs. See [preparation history](#preparation-history) for
+diagnostic meanings and the review limit.
+
 Investigate the external provisioning logs first. Choose **Retry preparation**
 and **Confirm retry** for one incomplete event. Refresh clears a pending
 confirmation. Read-only Resource Manager settings suppress retry controls.

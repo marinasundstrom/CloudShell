@@ -5,7 +5,7 @@
 @implements IDisposable
 
 <FluentStack Orientation="Orientation.Vertical" VerticalGap="12">
-    <span>@L["Review tenant and environment creation at the current Control Plane."]</span>
+    <span>@L["Review creation and startup preparation at the current Control Plane."]</span>
     <FluentStack Wrap="true">
         <FluentButton Appearance="Appearance.Accent" OnClick="ReviewAsync" Disabled="@busy"
                       IconStart="@(new Icons.Regular.Size20.ArrowSync())">
@@ -42,6 +42,7 @@
                 <FluentStack Orientation="Orientation.Vertical">
                     <code>@item.EventId</code>
                     <span>@L["Registered {0}", item.CreatedUtc.ToString("u")]</span>
+                    <PreparationHistoryView Attempts="@item.Attempts" />
                     @if (item.CompletedUtc is { } completed)
                     {
                         <span>@L["Completed {0}", completed.ToString("u")]</span>
@@ -67,6 +68,21 @@
                     }
                 </FluentStack>
             </section>
+        }
+        @if (report.TenantStartupAttempts.Count > 0 || report.EnvironmentStartupAttempts.Count > 0)
+        {
+            <h4>@L["Startup checks"]</h4>
+            <span>@L["These checks run on each startup. After correcting a failure, restart the host."]</span>
+            @if (report.TenantStartupAttempts.Count > 0)
+            {
+                <strong>@L["Tenant preparation"]</strong>
+                <PreparationHistoryView Attempts="@report.TenantStartupAttempts" />
+            }
+            @if (report.EnvironmentStartupAttempts.Count > 0)
+            {
+                <strong>@L["Environment preparation"]</strong>
+                <PreparationHistoryView Attempts="@report.EnvironmentStartupAttempts" />
+            }
         }
     }
 </FluentStack>

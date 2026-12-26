@@ -1,0 +1,63 @@
+@using CloudShell.Abstractions.ControlPlane
+@inject IStringLocalizer<SharedResource> L
+
+@if (Attempts.Count > 0)
+{
+    <FluentStack Orientation="Orientation.Vertical" VerticalGap="8">
+        @Detail(Attempts[0])
+        @if (Attempts.Count > 1)
+        {
+            <FluentAccordion>
+                <FluentAccordionItem Heading="@L["Earlier attempts ({0})", Attempts.Count - 1].Value">
+                    @foreach (var attempt in Attempts.Skip(1))
+                    {
+                        @Detail(attempt)
+                    }
+                    @if (Attempts[^1].Number > 1)
+                    {
+                        <small>@L["Showing the latest {0} of {1} attempts.", Attempts.Count, Attempts[0].Number]</small>
+                    }
+                </FluentAccordionItem>
+            </FluentAccordion>
+        }
+    </FluentStack>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<PreparationAttempt> Attempts { get; set; } = [];
+
+    private RenderFragment Detail(PreparationAttempt item) => @<section @key="item.AttemptId">
+        <FluentStack Orientation="Orientation.Vertical" VerticalGap="4">
+            <strong>@L["Attempt {0} · {1}", item.Number, L[Trigger(item)].Value]</strong>
+            <span>@L[Diagnostic(item.Outcome)]</span>
+            @if (item.ExitCode is { } code)
+            {
+                <span>@L["Exit code {0}", code]</span>
+            }
+            <span>@L["Started {0}", item.StartedUtc.ToString("u")]</span>
+            @if (item.FinishedUtc is { } finished)
+            {
+                <span>@L["Finished {0}", finished.ToString("u")]</span>
+            }
+            <small>@L["Attempt ID"] <code>@item.AttemptId.ToString("N")</code></small>
+        </FluentStack>
+    </section>;
+
+    private static string Trigger(PreparationAttempt item) => item.Trigger switch
+    {
+        PreparationTrigger.Retry => "Manual retry",
+        PreparationTrigger.Startup => "Startup",
+        _ => item.Number > 1 ? "Registration retry" : "Registration"
+    };
+
+    private static string Diagnostic(PreparationOutcome outcome) => outcome switch
+    {
+        PreparationOutcome.Succeeded => "Succeeded",
+        PreparationOutcome.ScriptUnavailable => "Script unavailable. Check the configured file and its permissions.",
+        PreparationOutcome.LaunchFailed => "Launch failed. Check execute permissions and the interpreter.",
+        PreparationOutcome.ExecutionFailed => "Execution failed. Check host process and I/O health.",
+        PreparationOutcome.TimedOut => "Timed out. Check whether the external work finished before retrying.",
+        PreparationOutcome.NonZeroExit => "Script failed. Check the exit code and provisioner logs.",
+        _ => "Outcome unconfirmed. Verify external changes before retrying."
+    };
+}
