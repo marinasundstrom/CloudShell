@@ -76,6 +76,56 @@ public sealed class LocalDockerContainerApplicationRuntimeDefinition(
 
     public int? ReplicaProbePortStart { get; set; }
 
+    /// <summary>Reserve a second probe port range for staged, fixed-size HTTP replica replacements.</summary>
+    public int? AlternateReplicaProbePortStart { get; set; }
+
+    internal bool IsAlternate { get; private set; }
+    internal sealed record Route(bool Alternate, string Group, string Revision, string Marker);
+    internal Route? ActiveRoute { get; private set; }
+    internal const string RoutePrefix = "# cloudshell ";
+
+    internal void ValidateSlots(int count, int port)
+    {
+        if (AlternateReplicaProbePortStart is not { } alternate) return;
+        if (ReplicaProbePortStart is not { } primary || primary < 1 || alternate < 1 ||
+            count < 2 || Math.Max(primary, alternate) > 65536 - count || Math.Abs(primary - alternate) < count ||
+            port >= primary && port < primary + count || port >= alternate && port < alternate + count)
+            throw new InvalidOperationException("Staged ingress requires two distinct probe port ranges separate from the public port.");
+    }
+
+    internal LocalDockerContainerApplicationRuntimeDefinition ForGroup(string? group)
+    {
+        if (group is null || ActiveRoute is null || ActiveRoute.Group.Equals(group, StringComparison.OrdinalIgnoreCase)) return this;
+        return OtherSlots();
+    }
+
+    internal LocalDockerContainerApplicationRuntimeDefinition OtherSlots()
+    {
+        var copy = (LocalDockerContainerApplicationRuntimeDefinition)MemberwiseClone();
+        copy.IsAlternate = !IsAlternate;
+        (copy.ReplicaProbePortStart, copy.AlternateReplicaProbePortStart) =
+            (AlternateReplicaProbePortStart, ReplicaProbePortStart);
+        copy.ReplicaContainerNamePrefix = Toggle(ReplicaContainerNamePrefix);
+        copy.ReplicaNetworkAliasPrefix = Toggle(ReplicaNetworkAliasPrefix);
+        return copy;
+
+        string Toggle(string prefix) => IsAlternate ? prefix[..^4] : prefix + "alt-";
+    }
+
+    internal LocalDockerContainerApplicationRuntimeDefinition ActiveSlots(IHostEnvironment? environment)
+    {
+        if (AlternateReplicaProbePortStart is null) return this;
+        var path = Path.Combine(ResolveIngressConfigurationDirectory(environment), "dynamic.yml");
+        if (!File.Exists(path)) return this;
+        using var reader = File.OpenText(path);
+        if (reader.ReadLine() is not { } line || !line.StartsWith(RoutePrefix, StringComparison.Ordinal) ||
+            System.Text.Json.JsonSerializer.Deserialize<Route>(line[RoutePrefix.Length..]) is not { } route)
+            throw new InvalidOperationException("Stop and remove the previous ingress configuration before enabling staged ingress.");
+        var copy = route.Alternate ? OtherSlots() : (LocalDockerContainerApplicationRuntimeDefinition)MemberwiseClone();
+        copy.ActiveRoute = route;
+        return copy;
+    }
+
     public int? ReplicaCleanupLimit { get; set; }
 
     public TimeSpan? StatusProbeTimeout { get; set; }

@@ -11,6 +11,17 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-014: Stage Docker HTTP replicas behind the existing ingress
+
+An in-place replacement can destroy the serving revision before the new
+image passes readiness. Allow the destination to reserve a second set of
+replica names and probe ports. Keep the previous group available until the
+existing Traefik ingress confirms the new route over HTTP. Keep route identity
+and slot selection together in the provider's atomic configuration file.
+The deployment coordinator continues to own group cleanup. The template
+commit and the serving revision can diverge after failed reconciliation.
+See [staged Docker replacements](docs/orchestration-and-deployments.md#staged-docker-replacements).
+
 ### ADR-20261226-013: Authorize the complete deployment before graph commit
 
 Registration happens after graph commit. Checking only at registration

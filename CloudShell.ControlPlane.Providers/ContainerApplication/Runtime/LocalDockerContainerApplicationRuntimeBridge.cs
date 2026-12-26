@@ -63,6 +63,7 @@ public sealed partial class LocalDockerContainerApplicationRuntimeBridge(
     {
         if (options.TryGetApplication(resource.EffectiveResourceId, out definition!))
         {
+            definition = definition.ActiveSlots(hostEnvironment);
             return true;
         }
 
@@ -417,6 +418,15 @@ public sealed partial class LocalDockerContainerApplicationRuntimeBridge(
         try
         {
             definition = await ResolveContainerNamesAsync(resource, definition, cancellationToken);
+            if (definition.AlternateReplicaProbePortStart.HasValue)
+            {
+                if (!TryResolveHttpEndpoint(resource, routingBindings, out var endpoint) ||
+                    GetConnectivity(resource) != ContainerHostConnectivity.Local ||
+                    DockerIngressReadiness.SelectChecks(resource.Capabilities
+                        .Get<ResourceHealthCheckDefinitionSet>(ResourceHealthCheckCapabilityIds.HealthChecks)?.Checks ?? [], endpoint.Name).Count == 0)
+                    throw new InvalidOperationException("Staged ingress requires local HTTP replicas with startup or health checks.");
+                definition.ValidateSlots(ResolveReplicas(resource), endpoint.Port!.Value);
+            }
             await PublishImageAsync(definition, resource, ResolveImage(resource), cancellationToken);
             await EnsureContainerNetworkAsync(definition, cancellationToken);
             return [];
@@ -448,7 +458,7 @@ public sealed partial class LocalDockerContainerApplicationRuntimeBridge(
         {
             definition = await ResolveContainerNamesAsync(resource, definition, cancellationToken);
             await StartIngressAsync(
-                definition,
+                definition.ForGroup(replicaGroup?.Id),
                 resource,
                 cancellationToken,
                 createWhenMissing: ResolveReplicas(resource) > 1,
@@ -507,7 +517,7 @@ public sealed partial class LocalDockerContainerApplicationRuntimeBridge(
             {
                 case ResourceActionKind.Start:
                     await StartReplicaAsync(
-                        definition,
+                        definition.ForGroup(replicaGroup?.Id),
                         resource,
                         ResolveImage(resource),
                         instance.ReplicaOrdinal,
@@ -521,6 +531,8 @@ public sealed partial class LocalDockerContainerApplicationRuntimeBridge(
                         instance.ReplicaOrdinal,
                         replicaGroup,
                         cancellationToken);
+                    if (definition.AlternateReplicaProbePortStart.HasValue && replicaGroup is not null)
+                        await RemoveReplicaAsync(definition.OtherSlots(), instance.ReplicaOrdinal, replicaGroup, cancellationToken);
                     break;
                 default:
                     throw new NotSupportedException(
@@ -850,8 +862,8 @@ public sealed partial class LocalDockerContainerApplicationRuntimeBridge(
         else arguments.Add("--rm");
         arguments.AddRange(["--network", definition.ContainerNetworkName, "--network-alias",
             LocalDockerContainerApplicationRuntimeConventions.CreateReplicaNetworkAlias(definition, replica)]);
-        arguments.Add("--network-alias");
-        arguments.Add(resource.Name);
+        if (!definition.AlternateReplicaProbePortStart.HasValue)
+            arguments.AddRange(["--network-alias", resource.Name]);
         arguments.Add("--label");
         arguments.Add($"{ContainerHostRuntimeLabels.Role}=replica");
         arguments.Add("--label");
@@ -987,13 +999,15 @@ public sealed partial class LocalDockerContainerApplicationRuntimeBridge(
             return;
         }
 
-        await WriteIngressConfigurationAsync(
-            definition,
-            resource,
-            endpoint,
-            replicaGroup,
-            serviceRoutingBindings,
-            cancellationToken);
+        var staged = definition.AlternateReplicaProbePortStart.HasValue;
+        var marker = staged ? Guid.NewGuid().ToString("N") : null;
+        if (staged)
+            await CheckSlotsAsync(definition, resource, endpoint, replicaGroup, cancellationToken);
+
+        var path = Path.Combine(definition.ResolveIngressConfigurationDirectory(hostEnvironment), "dynamic.yml");
+        var previous = staged && File.Exists(path) ? await File.ReadAllTextAsync(path, cancellationToken) : null;
+        var content = CreateIngressConfiguration(definition, resource, endpoint, replicaGroup, serviceRoutingBindings, marker);
+        await PublishRoutesAsync(path, content, cancellationToken);
         if (reuseExisting)
         {
             var ingressStatus = await InspectContainerAsync(
@@ -1002,6 +1016,25 @@ public sealed partial class LocalDockerContainerApplicationRuntimeBridge(
                 cancellationToken);
             if (ingressStatus == RuntimeContainerStatus.Running)
             {
+                if (staged)
+                {
+                    try
+                    {
+                        await ReloadRoutesAsync(definition, cancellationToken);
+                        await WaitForIngressAsync(definition, resource, endpoint, cancellationToken, marker);
+                    }
+                    catch
+                    {
+                        if (previous is not null)
+                        {
+                            await PublishRoutesAsync(path, previous, CancellationToken.None);
+                            await ReloadRoutesAsync(definition, CancellationToken.None);
+                            if (definition.ActiveRoute is { } route)
+                                await WaitForIngressAsync(definition, resource, endpoint, CancellationToken.None, route.Marker);
+                        }
+                        throw;
+                    }
+                }
                 return;
             }
 
@@ -1044,11 +1077,16 @@ public sealed partial class LocalDockerContainerApplicationRuntimeBridge(
             $"{GetConnectivity(resource).FormatPort(hostPort, hostPort)}/tcp",
             "-v",
             $"{Path.GetFullPath(definition.ResolveIngressConfigurationDirectory(hostEnvironment))}:/etc/traefik/dynamic:ro",
-            FirstNonEmpty(configuration["ReplicatedContainerHealth:RuntimeIngressImage"], definition.IngressImage)!,
-            "--providers.file.directory=/etc/traefik/dynamic",
+        };
+        if (staged) arguments.AddRange(["--network-alias", resource.Name, "--entrypoint", "/bin/sh"]);
+        arguments.Add(FirstNonEmpty(configuration["ReplicatedContainerHealth:RuntimeIngressImage"], definition.IngressImage)!);
+        if (staged)
+            arguments.AddRange(["-ec", "mkdir -p /tmp/routes && " + CopyRoutes + " && exec traefik \"$@\"", "traefik"]);
+        arguments.AddRange([
+            staged ? "--providers.file.directory=/tmp/routes" : "--providers.file.directory=/etc/traefik/dynamic",
             "--providers.file.watch=true",
             $"--entrypoints.http.address=:{hostPort.ToString(CultureInfo.InvariantCulture)}"
-        };
+        ]);
 
         await commandRunner.ForResource(definition.ResourceId).RunAsync(
             "docker",
@@ -1057,11 +1095,19 @@ public sealed partial class LocalDockerContainerApplicationRuntimeBridge(
         await WaitForIngressAsync(definition, resource, endpoint, cancellationToken);
     }
 
+    // Docker Desktop can expose changed bind-mounted contents without forwarding file watch events.
+    private const string CopyRoutes = "cp /etc/traefik/dynamic/dynamic.yml /tmp/routes/next.tmp && mv /tmp/routes/next.tmp /tmp/routes/dynamic.yml";
+
+    private Task ReloadRoutesAsync(LocalDockerContainerApplicationRuntimeDefinition definition, CancellationToken token) =>
+        commandRunner.ForResource(definition.ResourceId).RunAsync("docker",
+            ["exec", definition.IngressContainerName, "/bin/sh", "-ec", CopyRoutes], token);
+
     private async Task WaitForIngressAsync(
         LocalDockerContainerApplicationRuntimeDefinition definition,
         GraphResource resource,
         NetworkingEndpointRequestValue endpoint,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? marker = null)
     {
         var declared = resource.Capabilities.Get<ResourceHealthCheckDefinitionSet>(
             ResourceHealthCheckCapabilityIds.HealthChecks);
@@ -1084,9 +1130,9 @@ public sealed partial class LocalDockerContainerApplicationRuntimeBridge(
                 UseCookies = false,
                 UseProxy = false
             });
-            await DockerIngressReadiness.WaitAsync(client, target, checks, TimeSpan.FromSeconds(30), cancellationToken);
+            await DockerIngressReadiness.WaitAsync(client, target, checks, TimeSpan.FromSeconds(30), cancellationToken, marker);
         }
-        catch
+        catch when (marker is null)
         {
             // Deployment rollback removes replica slots, but the bridge owns the ingress.
             await RemoveIngressAsync(definition, CancellationToken.None);
@@ -1143,20 +1189,36 @@ public sealed partial class LocalDockerContainerApplicationRuntimeBridge(
         };
     }
 
-    private async Task WriteIngressConfigurationAsync(
-        LocalDockerContainerApplicationRuntimeDefinition definition,
-        GraphResource resource,
-        NetworkingEndpointRequestValue endpoint,
-        ResourceOrchestratorReplicaGroup? replicaGroup,
-        IReadOnlyList<ResourceOrchestratorServiceRoutingBindingDefinition> routingBindings,
-        CancellationToken cancellationToken)
+    private async Task CheckSlotsAsync(LocalDockerContainerApplicationRuntimeDefinition definition,
+        GraphResource resource, NetworkingEndpointRequestValue endpoint,
+        ResourceOrchestratorReplicaGroup? group, CancellationToken token)
     {
-        var ingressConfigurationDirectory = definition.ResolveIngressConfigurationDirectory(hostEnvironment);
-        Directory.CreateDirectory(ingressConfigurationDirectory);
-        await File.WriteAllTextAsync(
-            Path.Combine(ingressConfigurationDirectory, "dynamic.yml"),
-            CreateIngressConfiguration(definition, resource, endpoint, replicaGroup, routingBindings),
-            cancellationToken);
+        var checks = DockerIngressReadiness.SelectChecks(resource.Capabilities
+            .Get<ResourceHealthCheckDefinitionSet>(ResourceHealthCheckCapabilityIds.HealthChecks)?.Checks ?? [], endpoint.Name);
+        var slots = ResolveRoutedReplicaOrdinals(resource, group);
+        if (checks.Count == 0 || slots.Count < 2 || GetConnectivity(resource) != ContainerHostConnectivity.Local)
+            throw new InvalidOperationException("Staged ingress requires local HTTP replicas with startup or health checks.");
+
+        using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false, UseProxy = false });
+        await Task.WhenAll(slots.Select(ordinal =>
+        {
+            var port = LocalDockerContainerApplicationRuntimeConventions.ResolveReplicaProbePort(
+                definition, configuration, ordinal, endpoint.Port!.Value);
+            return DockerIngressReadiness.WaitAsync(client, new UriBuilder("http", "127.0.0.1", port).Uri,
+                checks, TimeSpan.FromSeconds(30), token);
+        }));
+    }
+
+    private static async Task PublishRoutesAsync(string path, string content, CancellationToken token)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            await File.WriteAllTextAsync(temp, content, token);
+            File.Move(temp, path, overwrite: true);
+        }
+        finally { File.Delete(temp); }
     }
 
     private static string CreateIngressConfiguration(
@@ -1164,18 +1226,34 @@ public sealed partial class LocalDockerContainerApplicationRuntimeBridge(
         GraphResource resource,
         NetworkingEndpointRequestValue endpoint,
         ResourceOrchestratorReplicaGroup? replicaGroup,
-        IReadOnlyList<ResourceOrchestratorServiceRoutingBindingDefinition> routingBindings)
+        IReadOnlyList<ResourceOrchestratorServiceRoutingBindingDefinition> routingBindings, string? marker)
     {
         var targetPort = endpoint.TargetPort ?? endpoint.Port!.Value;
         var routedReplicas = ResolveRoutedReplicaOrdinals(resource, replicaGroup);
         var sessionAffinity = ResolveSessionAffinity(resource, endpoint, routingBindings);
         var builder = new StringBuilder();
+        if (marker is not null)
+        {
+            var group = replicaGroup?.Id ?? LocalDockerContainerApplicationRuntimeConventions.ResolveReplicaGroupId(resource);
+            var revision = replicaGroup?.RuntimeRevisionId ?? LocalDockerContainerApplicationRuntimeConventions.ResolveRuntimeRevisionId(resource);
+            var route = new LocalDockerContainerApplicationRuntimeDefinition.Route(definition.IsAlternate, group, revision, marker);
+            builder.AppendLine(LocalDockerContainerApplicationRuntimeDefinition.RoutePrefix + System.Text.Json.JsonSerializer.Serialize(route));
+        }
         builder.AppendLine("http:");
         builder.AppendLine("  routers:");
         builder.AppendLine("    api-http:");
         builder.AppendLine("      entryPoints: [\"http\"]");
         builder.AppendLine("      rule: \"PathPrefix(`/`)\"");
         builder.AppendLine("      service: \"api-http\"");
+        if (marker is not null)
+        {
+            builder.AppendLine("      middlewares: [route-id]");
+            builder.AppendLine("  middlewares:");
+            builder.AppendLine("    route-id:");
+            builder.AppendLine("      headers:");
+            builder.AppendLine("        customResponseHeaders:");
+            builder.AppendLine($"          X-CloudShell-Route: {marker}");
+        }
         builder.AppendLine("  services:");
         builder.AppendLine("    api-http:");
         builder.AppendLine("      loadBalancer:");
@@ -1379,7 +1457,7 @@ public sealed partial class LocalDockerContainerApplicationRuntimeBridge(
     private async Task<LocalDockerContainerApplicationRuntimeDefinition> ResolveContainerNamesAsync(
         GraphResource resource, LocalDockerContainerApplicationRuntimeDefinition candidate, CancellationToken cancellationToken)
     {
-        if (options.TryGetApplication(resource.EffectiveResourceId, out var explicitDefinition)) return explicitDefinition;
+        if (options.TryGetApplication(resource.EffectiveResourceId, out var explicitDefinition)) return explicitDefinition.ActiveSlots(hostEnvironment);
         if (resolvedNames.TryGetValue(resource.EffectiveResourceId, out var cached)) return cached;
         await nameResolutionGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try

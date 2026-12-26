@@ -85,8 +85,8 @@ public sealed class LocalDockerContainerApplicationRuntimeResourceProvider(
         var totalReplicas = replicaCount.ToString(CultureInfo.InvariantCulture);
         var replicaName = $"Replica {replicaOrdinal}";
         var deploymentServiceId = ResourceOrchestratorReplicaGroups.CreateDefaultServiceName(graphResource.EffectiveResourceId);
-        var runtimeRevisionId = LocalDockerContainerApplicationRuntimeConventions.ResolveRuntimeRevisionId(graphResource);
-        var replicaGroupId = ResourceOrchestratorReplicaGroups.CreateReplicaGroupId(
+        var runtimeRevisionId = definition.ActiveRoute?.Revision ?? LocalDockerContainerApplicationRuntimeConventions.ResolveRuntimeRevisionId(graphResource);
+        var replicaGroupId = definition.ActiveRoute?.Group ?? ResourceOrchestratorReplicaGroups.CreateReplicaGroupId(
             deploymentServiceId,
             runtimeRevisionId);
         var protocol = NormalizeProtocol(endpoint?.Protocol);

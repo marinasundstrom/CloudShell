@@ -49,6 +49,36 @@ public sealed class DockerIngressReadinessTests
     }
 
     [Fact]
+    public async Task WaitAsync_RejectsHealthyResponsesFromThePreviousRoute()
+    {
+        using var client = new HttpClient(new ProbeHandler(_ => HttpStatusCode.OK, "old"));
+        await Assert.ThrowsAsync<TimeoutException>(() => DockerIngressReadiness.WaitAsync(
+            client, Endpoint, [new("/")], TimeSpan.FromMilliseconds(100), default, "new"));
+        await DockerIngressReadiness.WaitAsync(client, Endpoint, [new("/")], TimeSpan.FromSeconds(2), default, "old");
+    }
+
+    [Fact]
+    public void StagingUsesDisjointSlotsAndRestoresTheOriginalNamesOnTheNextSwitch()
+    {
+        var definition = new LocalDockerContainerApplicationRuntimeDefinition("orders")
+        {
+            ReplicaProbePortStart = 9000,
+            AlternateReplicaProbePortStart = 9002
+        };
+        Assert.Throws<InvalidOperationException>(() => definition.ValidateSlots(3, 80));
+        Assert.Throws<InvalidOperationException>(() => definition.ValidateSlots(2, 9003));
+        definition.ValidateSlots(2, 80);
+        var alternate = definition.OtherSlots();
+        Assert.Equal(9002, alternate.ReplicaProbePortStart);
+        Assert.NotEqual(definition.ReplicaNetworkAliasPrefix, alternate.ReplicaNetworkAliasPrefix);
+        Assert.NotEqual(definition.ReplicaContainerNamePrefix, alternate.ReplicaContainerNamePrefix);
+        var original = alternate.OtherSlots();
+        Assert.Equal(9000, original.ReplicaProbePortStart);
+        Assert.Equal(definition.ReplicaContainerNamePrefix, original.ReplicaContainerNamePrefix);
+        Assert.Equal(definition.ReplicaNetworkAliasPrefix, original.ReplicaNetworkAliasPrefix);
+    }
+
+    [Fact]
     public async Task WaitAsync_DistinguishesDeadlineFromCallerCancellation()
     {
         using var client = new HttpClient(new ProbeHandler(_ => HttpStatusCode.ServiceUnavailable));
@@ -58,12 +88,14 @@ public sealed class DockerIngressReadinessTests
             client, Endpoint, [new("/health")], TimeSpan.FromSeconds(10), new CancellationToken(true)));
     }
 
-    private sealed class ProbeHandler(Func<HttpRequestMessage, HttpStatusCode> respond) : HttpMessageHandler
+    private sealed class ProbeHandler(Func<HttpRequestMessage, HttpStatusCode> respond, string? marker = null) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            return Task.FromResult(new HttpResponseMessage(respond(request)));
+            var response = new HttpResponseMessage(respond(request));
+            if (marker is not null) response.Headers.Add("X-CloudShell-Route", marker);
+            return Task.FromResult(response);
         }
     }
 }

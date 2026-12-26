@@ -24,7 +24,8 @@ internal static class DockerIngressReadiness
     }
 
     internal static async Task WaitAsync(HttpClient client, Uri endpoint,
-        IReadOnlyList<ResourceHttpProbeSourceDefinition> checks, TimeSpan timeout, CancellationToken cancellationToken)
+        IReadOnlyList<ResourceHttpProbeSourceDefinition> checks, TimeSpan timeout, CancellationToken cancellationToken,
+        string? marker = null)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(timeout);
@@ -43,7 +44,8 @@ internal static class DockerIngressReadiness
                     try
                     {
                         using var response = await client.GetAsync(target, HttpCompletionOption.ResponseHeadersRead, attempt.Token);
-                        if (response.IsSuccessStatusCode) break;
+                        if (response.IsSuccessStatusCode && (marker is null ||
+                            response.Headers.TryGetValues("X-CloudShell-Route", out var routes) && routes.Contains(marker))) break;
                     }
                     catch (HttpRequestException) { }
                     catch (OperationCanceledException) when (!deadline.IsCancellationRequested) { }

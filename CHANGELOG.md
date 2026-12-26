@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Stage local Docker HTTP replacements, confirm traffic switching and
+  roll back failed readiness or ingress checks.
+  See [ADR-20261226-014](ADR.md#adr-20261226-014-stage-docker-http-replicas-behind-the-existing-ingress).
+
 - Verify [Resource Manager container rollouts](docs/resource-templates.md#live-docker-verification)
   in Chromium with Keycloak, live scope changes, Docker and the Health page.
 

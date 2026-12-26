@@ -1,5 +1,46 @@
 # Orchestration and Deployments
 
+## Staged Docker replacements
+
+For fixed-size HTTP apps on a local Docker host, reserve two nonoverlapping
+loopback port ranges on the destination before starting the app. Each range
+needs one port per replica. Use an app-specific ingress directory and a
+declared HTTP startup, readiness or health check. For example, configure
+a two-replica app in the existing local Docker runtime registration.
+
+```csharp
+options.AddApplication("application.container-app:orders", "", runtime =>
+{
+    runtime.ReplicaProbePortStart = 21000;
+    runtime.AlternateReplicaProbePortStart = 22000;
+    runtime.IngressConfigurationDirectory = "Data/orders-ingress";
+});
+```
+
+With the default replacement policy, the Docker bridge starts the next
+image in the inactive slots. It probes every replica directly for up to
+30 seconds in parallel. One failed replica prevents the switch. The bridge
+publishes the new Traefik configuration atomically and copies it into
+Traefik's watched directory inside the container so Docker Desktop file
+notifications are reliable. The default Traefik image supplies the required
+shell, cp and mv commands. An HTTP success must carry the new opaque
+`X-CloudShell-Route` response header before the old group can retire.
+
+If the published route fails its checks, callers can see errors during
+the probe window. The bridge restores the previous configuration and
+checks the old route again. The orchestrator removes the failed group
+by label. The accepted template still contains the requested digest.
+Inspect the diagnostics and submit a corrected digest. Runtime replica
+metadata follows the route recorded in `dynamic.yml`. Keep that file
+with the destination and leave its generated header intact.
+
+This opt-in path covers HTTP image replacements with at least two replicas.
+Plan capacity for both groups. Use the published ingress port for traffic.
+The mechanism does not drain existing connections, reverse application
+data changes or monitor for failures after a successful rollout. Demand
+scaling and direct lifecycle restarts have separate behavior. Without an
+alternate range, Docker keeps the existing in-place replacement behavior.
+
 ## Resource-action lifetime
 
 The registered in-process Control Plane gives each resource action its own service
