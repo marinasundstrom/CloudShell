@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Apply [group operator grants](docs/authentication-and-authorization.md#group-operator-access)
+  to current registered members and preserve independent direct assignments
+  ([ADR-20261226-010](ADR.md#adr-20261226-010-evaluate-operator-grants-against-current-resource-group-membership)).
+
 - Disable operator assignments when their configured storage path is under the web root.
 
 - Add confirmed [operator grant and revoke controls](docs/authentication-and-authorization.md#operator-access)

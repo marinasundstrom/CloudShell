@@ -10,6 +10,7 @@ public sealed record ResourceEffectiveAccess(
 {
     public bool CanInspectPrincipals { get; init; }
     public bool CanManageOperators { get; init; }
+    public bool CanManageGroupOperators { get; init; }
     public bool IsDirectorySnapshot { get; init; }
 }
 
@@ -34,5 +35,6 @@ public enum ResourceGrantSourceKind
     RolePermission,
     RoleResourceGroup,
     ManagePermission,
-    OperatorAssignment
+    OperatorAssignment,
+    GroupOperatorAssignment
 }

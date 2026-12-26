@@ -760,6 +760,30 @@ automatic orphan cleanup is provided. Private audit operations are
 the local identity namespace and user ID or external namespace, issuer
 and subject. Denied lookups omit the target identity.
 
+### Group operator access
+
+`IResourceManager.SetGroupOperatorAccessAsync(groupId, identifier, grant)`
+uses the same directory, admission, self-assignment and persistence rules
+as [individual assignments](#operator-access). The administrator must have
+`resource-groups.read`, `resource-groups.manage`, `resources.manage`,
+`resources.access.inspect` and `resources.access.manage` across the named
+group. Resource-only permissions cannot supply this authority. The group
+must exist before and after directory resolution. Wildcard and ungrouped
+targets are rejected. Empty groups can receive assignments.
+
+Group operators gain read and lifecycle access to registered resources
+currently assigned to that group, including later additions. The assignment
+does not confer group administration, group metadata access or implicit
+access to unregistered descendants. Current persisted registration takes
+precedence over declaration. Direct and group grants are independent.
+A report can show both `OperatorAssignment` and `GroupOperatorAssignment`.
+Each revocation removes only its own source. Membership changes apply on
+the next check. Moving a member through the resource manager closes guarded
+log sessions for affected group operators. Revoke before reusing a group ID.
+
+Private audit operations `grant-group-operator` and `revoke-group-operator`
+use a group reference and omit the resource reference.
+
 ### Access auditing
 
 The destination Control Plane appends one private record per directory

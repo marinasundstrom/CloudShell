@@ -185,6 +185,7 @@ public sealed class InProcessControlPlane(
             report = report with
             {
                 CanInspectPrincipals = true,
+                CanManageGroupOperators = report.ResourceGroupId is { } visible && claims.CanManageOperators(null, visible),
                 CanManageOperators = claims.CanManageOperators(resource.Id, group?.Id) &&
                     registrations.GetRegistration(resource.Id) is { } registration && registration.ResourceGroupId == group?.Id
             };
@@ -199,11 +200,20 @@ public sealed class InProcessControlPlane(
         return caller.CanInspect(resource.Id, groupId);
     }
 
-    public async Task<OperatorAccessChange?> SetOperatorAccessAsync(string resourceId, string identifier,
-        bool grant, CancellationToken cancellationToken = default)
+    public Task<OperatorAccessChange?> SetOperatorAccessAsync(string resourceId, string identifier,
+        bool grant, CancellationToken cancellationToken = default) =>
+        ChangeOperatorAccessAsync(resourceId, identifier, grant, false, cancellationToken);
+
+    public Task<OperatorAccessChange?> SetGroupOperatorAccessAsync(string groupId, string identifier,
+        bool grant, CancellationToken cancellationToken = default) =>
+        ChangeOperatorAccessAsync(groupId, identifier, grant, true, cancellationToken);
+
+    private async Task<OperatorAccessChange?> ChangeOperatorAccessAsync(string id, string identifier,
+        bool grant, bool wholeGroup, CancellationToken cancellationToken)
     {
-        using var audit = accessAudit?.Begin(authorization, grant ? "grant-operator" : "revoke-operator",
-            resourceId, cancellationToken);
+        var operation = wholeGroup ? (grant ? "grant-group-operator" : "revoke-group-operator")
+            : (grant ? "grant-operator" : "revoke-operator");
+        using var audit = accessAudit?.Begin(authorization, operation, id, cancellationToken, wholeGroup);
         OperatorAccessChange? Denied()
         {
             audit?.Outcome = "denied";
@@ -215,13 +225,24 @@ public sealed class InProcessControlPlane(
             string.IsNullOrWhiteSpace(identifier) || identifier.Length > 256 || identifier.Any(char.IsControl))
             return Denied();
 
-        var resource = resourceManager.GetResource(resourceId);
-        if (resource is null) return Denied();
-        var group = resourceManager.GetGroupForResource(resource.Id)?.Id;
-        bool Authorized(Resource current) => CanInspect(caller, current, group) &&
-            caller.CanManageOperators(current.Id, group) &&
-            registrations.GetRegistration(current.Id) is { } registration && registration.ResourceGroupId == group;
-        if (!Authorized(resource)) return Denied();
+        (string Id, string? Group)? AuthorizedTarget()
+        {
+            if (wholeGroup)
+            {
+                if (!caller.CanManageOperators(null, id)) return null;
+                var match = resourceManager.GetResourceGroups().FirstOrDefault(candidate =>
+                    string.Equals(candidate.Id, id, StringComparison.OrdinalIgnoreCase));
+                return match is null ? null : (match.Id, match.Id);
+            }
+
+            var resource = resourceManager.GetResource(id);
+            if (resource is null) return null;
+            var group = resourceManager.GetGroupForResource(resource.Id)?.Id;
+            return CanInspect(caller, resource, group) && caller.CanManageOperators(resource.Id, group) &&
+                registrations.GetRegistration(resource.Id) is { } registration && registration.ResourceGroupId == group
+                ? (resource.Id, group) : null;
+        }
+        if (AuthorizedTarget() is not { } target) return Denied();
 
         ClaimsPrincipal? principal;
         try { principal = await accessDirectory.ResolveAsync(identifier.Trim(), cancellationToken); }
@@ -230,9 +251,9 @@ public sealed class InProcessControlPlane(
         if (principal is null || OperatorAccessStore.Subject(principal) is not { } subject ||
             subject == caller.Subject || !caller.ForDirectory(principal).IsAuthenticated) return Denied();
 
-        resource = resourceManager.GetResource(resourceId);
-        if (resource is null || resourceManager.GetGroupForResource(resource.Id)?.Id != group ||
-            !Authorized(resource) || operators.Key(subject, resource.Id, group) is not { } key) return Denied();
+        if (AuthorizedTarget() != target) return Denied();
+        var key = wholeGroup ? OperatorKey.ForGroup(subject, target.Id) : operators.Key(subject, target.Id, target.Group);
+        if (key is null) return Denied();
 
         audit?.Subject = subject;
         var changed = operators.Set(subject, key, grant);
@@ -712,11 +733,15 @@ public sealed class InProcessControlPlane(
         EnsureRegisteredResourceExists(resourceId);
         EnsureResourceGroupExists(resourceGroupId);
 
+        var previousGroup = registrations.GetRegistration(resourceId)?.ResourceGroupId;
         await registrations.AssignToGroupAsync(
             resourceId,
             resourceGroupId,
             NormalizeOptionalDependencies(resourceId, command.DependsOn),
             cancellationToken);
+
+        if (previousGroup is not null && !string.Equals(previousGroup, resourceGroupId, StringComparison.OrdinalIgnoreCase))
+            (authorization as ClaimsCloudShellAuthorizationService)?.Operators?.InvalidateGroup(previousGroup);
 
         NotifyResourcesChanged(new ResourceChangeNotification(
             ResourceChangeKind.ResourceGroupAssigned,

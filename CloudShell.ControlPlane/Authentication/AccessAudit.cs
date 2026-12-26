@@ -71,11 +71,12 @@ public sealed class AccessAudit(IAccessAuditSink sink, ResourceEnvironmentScope 
             group ? null : Reference(value), group ? Reference(value) : null));
 
     internal Attempt Begin(ICloudShellAuthorizationService authorization, string operation,
-        string resourceId, CancellationToken cancellationToken) =>
+        string resourceId, CancellationToken cancellationToken, bool group = false) =>
         new(this, new(Guid.NewGuid(), DateTimeOffset.UtcNow, Activity.Current?.TraceId.ToString(),
             scope.InstanceId, admission?.Identity.TenantId, admission?.Identity.EnvironmentId ?? scope.EnvironmentId,
             authorization is ClaimsCloudShellAuthorizationService claims ? claims.AuditActor : "custom",
-            operation, Reference(resourceId), null, "failed"), cancellationToken);
+            operation, group ? null : Reference(resourceId), null, "failed",
+            GroupReference: group ? Reference(resourceId) : null), cancellationToken);
 
     internal sealed class Attempt(AccessAudit audit, AccessAuditEntry entry, CancellationToken token) : IDisposable
     {

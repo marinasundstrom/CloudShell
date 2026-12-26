@@ -426,6 +426,10 @@ public sealed class RemoteControlPlaneAuthenticationTests
             Assert.Null(await reader.GetEffectiveAccessAsync(id));
             Assert.Null(await manager.SetOperatorAccessAsync(id, admin, true));
             Assert.Null(await manager.SetOperatorAccessAsync("other", user, true));
+            var declarations = adminScope.ServiceProvider.GetRequiredService<ResourceDeclarationStore>();
+            declarations.AddResourceGroup("orders", "Orders");
+            declarations.AddResourceGroup("other", "Other");
+            Assert.Null(await manager.SetGroupOperatorAccessAsync("orders", user, true));
             Assert.Equal(new OperatorAccessChange(true, true), await manager.SetOperatorAccessAsync(id, user, true));
             Assert.Equal(new OperatorAccessChange(true, false), await manager.SetOperatorAccessAsync(id, user, true));
             var report = await reader.GetEffectiveAccessAsync(id);
@@ -438,6 +442,29 @@ public sealed class RemoteControlPlaneAuthenticationTests
             Assert.Equal(new OperatorAccessChange(false, true), await manager.SetOperatorAccessAsync(id, user, false));
             Assert.Null(await reader.GetEffectiveAccessAsync(id));
             Assert.Equal(new OperatorAccessChange(false, false), await manager.SetOperatorAccessAsync(id, user, false));
+
+            var identity = (ClaimsIdentity)administrator.Identity!;
+            identity.AddClaim(new Claim(CloudShellAuthorizationClaimTypes.Permission, CloudShellPermissions.All));
+            identity.AddClaim(new Claim(CloudShellAuthorizationClaimTypes.ResourceGroup, "orders"));
+            Assert.Null(await manager.SetGroupOperatorAccessAsync("other", user, true));
+            Assert.Null(await manager.SetGroupOperatorAccessAsync("orders", admin, true));
+            Assert.Equal(new OperatorAccessChange(true, true), await manager.SetGroupOperatorAccessAsync("orders", user, true));
+            Assert.Null(await reader.GetEffectiveAccessAsync(id));
+            declarations.AssignToGroup(id, "orders");
+            Assert.True((await manager.GetEffectiveAccessAsync(id))!.CanManageGroupOperators);
+            Assert.Equal(ResourceAccessLevel.Operate, (await reader.GetEffectiveAccessAsync(id))!.AccessLevel);
+            declarations.AssignToGroup(id, "other");
+            Assert.Null(await reader.GetEffectiveAccessAsync(id));
+            declarations.AssignToGroup(id, "orders");
+            Assert.Equal(new OperatorAccessChange(true, true), await manager.SetOperatorAccessAsync(id, user, true));
+            var sources = (await reader.GetEffectiveAccessAsync(id))!.ResourcePermissions
+                .Single(d => d.Permission == CloudShellPermissions.Resources.Read).Sources;
+            Assert.Contains(sources, s => s.Kind == ResourceGrantSourceKind.GroupOperatorAssignment);
+            Assert.Contains(sources, s => s.Kind == ResourceGrantSourceKind.OperatorAssignment);
+            Assert.Equal(new OperatorAccessChange(false, true), await manager.SetGroupOperatorAccessAsync("orders", user, false));
+            Assert.Equal(ResourceAccessLevel.Operate, (await reader.GetEffectiveAccessAsync(id))!.AccessLevel);
+            Assert.Equal(new OperatorAccessChange(false, true), await manager.SetOperatorAccessAsync(id, user, false));
+            Assert.Null(await reader.GetEffectiveAccessAsync(id));
         }
         finally { context.HttpContext = null; }
     }

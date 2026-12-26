@@ -26,11 +26,15 @@ public sealed class ClaimsCloudShellAuthorizationService : ICloudShellAuthorizat
     internal OperatorAccess? Operators { get; init; }
     internal string? Subject => OperatorAccessStore.Subject(User);
 
-    internal bool CanManageOperators(string resourceId, string? groupId)
+    internal bool CanManageOperators(string? resourceId, string? groupId)
     {
         if (Operators is not { Enabled: true } || BypassAuthorization || !IsAuthenticated || Subject is null) return false;
         var grants = Grants;
         bool Allows(string permission) => Evaluate(resourceId, groupId, permission, grants, null);
+        if (resourceId is null && (string.IsNullOrWhiteSpace(groupId) || groupId == CloudShellPermissions.All ||
+            string.Equals(groupId, CloudShellAuthenticationOptions.UngroupedScope, StringComparison.OrdinalIgnoreCase) ||
+            !Allows(CloudShellPermissions.ResourceGroups.Read) || !Allows(CloudShellPermissions.ResourceGroups.Manage)))
+            return false;
         return Allows(CloudShellPermissions.Resources.ManageAccess) &&
             Allows(CloudShellPermissions.Resources.InspectAccess) && Allows(CloudShellPermissions.Resources.Manage);
     }
@@ -101,11 +105,10 @@ public sealed class ClaimsCloudShellAuthorizationService : ICloudShellAuthorizat
         }
 
         if (resource is not null && permission is CloudShellPermissions.Resources.Read or CloudShellPermissions.Resources.Actions.Lifecycle &&
-            Operators is not null && IsAuthenticated && Subject is { } subject && Operators.Allows(subject, resource, group))
+            Operators is not null && IsAuthenticated && Subject is { } subject && Operators.Allows(subject, resource, group, sources))
         {
             if (sources is null) return true;
             direct = true;
-            sources.Add(new(ResourceGrantSourceKind.OperatorAssignment));
         }
 
         var start = sources?.Count ?? 0;

@@ -11,6 +11,14 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-010: Evaluate operator grants against current resource group membership
+
+Store one assignment per group and subject. Expanding it into individual
+grants would miss future members and make independent revocation ambiguous.
+Require group-wide authority for delegation. Resolve current registered
+membership at the destination, including when the operator cannot browse
+the group. See [group operator access](docs/authentication-and-authorization.md#group-operator-access).
+
 ### ADR-20261226-009: Separate operator assignments from workload permissions
 
 A destination grants an admitted directory identity read and lifecycle access
