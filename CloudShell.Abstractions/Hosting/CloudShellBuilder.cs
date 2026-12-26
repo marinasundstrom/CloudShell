@@ -52,6 +52,7 @@ public static class CloudShellBuilderExtensions
         services.TryAddSingleton(new ResourceIdentityProviderCatalog());
         services.TryAddSingleton<ICloudShellExtensionActivationStore, InMemoryCloudShellExtensionActivationStore>();
 
+        registry.HasControlPlane = true;
         return new ControlPlaneBuilder(services, registry);
     }
 

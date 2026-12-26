@@ -67,7 +67,7 @@ else
                             </div>
                         }
                         <div class="heading-actions">
-                            @if (status.IsUserManaged && CanConfigureShell)
+                            @if (ShellCatalog.CanChangeActivation(status, Authorization))
                             {
                                 <FluentButton Appearance="@(status.IsActive ? Appearance.Neutral : Appearance.Accent)"
                                               OnClick="() => ToggleExtensionAsync(status)">
@@ -121,7 +121,7 @@ else
 
     private async Task ToggleExtensionAsync(CloudShellExtensionStatus status)
     {
-        if (!status.IsUserManaged || !CanConfigureShell)
+        if (!ShellCatalog.CanChangeActivation(status, Authorization))
         {
             return;
         }
@@ -130,10 +130,12 @@ else
             ? CloudShellExtensionActivationState.Disabled
             : CloudShellExtensionActivationState.Enabled;
 
+        var updatedBy = await GetUpdatedByAsync();
+        if (!ShellCatalog.CanChangeActivation(status, Authorization)) return;
         await ActivationStore.SetActivationStateAsync(
             status.Extension.Id,
             state,
-            await GetUpdatedByAsync());
+            updatedBy);
     }
 
     private async Task<string?> GetUpdatedByAsync()

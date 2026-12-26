@@ -1,4 +1,5 @@
 using System.Reflection;
+using CloudShell.Abstractions.Authorization;
 using CloudShell.Abstractions.Extensions;
 using CloudShell.Abstractions.ResourceManager;
 using CloudShell.Abstractions.Shell;
@@ -9,6 +10,12 @@ public sealed class ShellCatalog(
     CloudShellExtensionRegistry extensionRegistry,
     ICloudShellExtensionActivationStore activationStore)
 {
+    internal bool CanChangeActivation(CloudShellExtensionStatus status, ICloudShellAuthorizationService authorization) =>
+        status.IsUserManaged && authorization.IsAuthenticated &&
+        authorization.HasPermission(CloudShellPermissions.Shell.Configure) &&
+        (!extensionRegistry.AffectsControlPlane(status.Extension) ||
+         authorization.HasPermission(CloudShellPermissions.ControlPlane.Configure));
+
     public IReadOnlyList<CloudShellExtensionRegistration> Extensions => extensionRegistry
         .GetActiveExtensions(activationStore)
         .OrderBy(extension => extension.DisplayName, StringComparer.OrdinalIgnoreCase)

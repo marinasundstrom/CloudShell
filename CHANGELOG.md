@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Require both administration permissions to toggle [shared Control Plane
+  extensions and dependencies](docs/extensions.md#activation-authority).
+
 - Check the signed-in UI principal and live role mappings for standalone
   shell administration, including organization dashboard publishing.
 

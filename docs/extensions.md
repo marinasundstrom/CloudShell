@@ -3,6 +3,16 @@
 An extension is a Razor class library or .NET class library that references
 `CloudShell.Abstractions`. UI extensions also reference Fluent UI Blazor.
 
+## Activation authority
+
+Host policy still decides which extensions are user-managed. In a combined
+host, toggling resource types, resource providers, log providers or log
+source contributors requires both `shell.configure` and
+`control-plane.configure`. This includes extensions that supply a consumed
+capability anywhere in their dependency chain, even if another provider
+also supplies it. UI-only activation needs `shell.configure`. A standalone
+WebUI registry does not control remote provider activation.
+
 ## Building consistent resource views without custom styling
 
 Reference `CloudShell.Components` and import its namespace for standard resource

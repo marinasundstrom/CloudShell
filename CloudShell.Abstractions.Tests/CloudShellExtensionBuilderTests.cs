@@ -1,3 +1,5 @@
+using CloudShell.Abstractions.Authorization;
+using CloudShell.Hosting.Shell;
 using CloudShell.Abstractions.Extensions;
 using CloudShell.Abstractions.Hosting;
 using CloudShell.Abstractions.ResourceManager;
@@ -7,6 +9,52 @@ namespace CloudShell.Abstractions.Tests;
 
 public sealed class CloudShellExtensionBuilderTests
 {
+    [Fact]
+    public void AdministrationRecognizesTransitiveControlPlaneDependenciesOnlyInSharedHosts()
+    {
+        var services = new ServiceCollection();
+        var ui = services.AddCloudShellUi();
+        ui.AddExtension(new CapabilityExtension("base", ["one"], []), CloudShellExtensionActivationPolicy.UserManaged);
+        ui.AddExtension(new CapabilityExtension("middle", ["two"], ["ONE"]), CloudShellExtensionActivationPolicy.UserManaged);
+        ui.AddExtension(new CapabilityExtension("resource", [], ["two"], true), CloudShellExtensionActivationPolicy.UserManaged);
+        ui.AddExtension(new CapabilityExtension("layout", [], []), CloudShellExtensionActivationPolicy.UserManaged);
+        using var provider = services.BuildServiceProvider();
+        var registry = provider.GetRequiredService<CloudShellExtensionRegistry>();
+        Assert.All(registry.Extensions, extension => Assert.False(registry.AffectsControlPlane(extension)));
+        services.AddCloudShellControlPlane();
+        Assert.Equal([true, true, true, false], registry.Extensions.Select(registry.AffectsControlPlane));
+
+        var catalog = new ShellCatalog(registry, new InMemoryCloudShellExtensionActivationStore());
+        var shared = new CloudShellExtensionStatus(registry.Extensions[0], CloudShellExtensionStatusKind.Enabled, null);
+        var layout = new CloudShellExtensionStatus(registry.Extensions[3], CloudShellExtensionStatusKind.Enabled, null);
+        var shell = new Grants(CloudShellPermissions.Shell.Configure);
+        var plane = new Grants(CloudShellPermissions.ControlPlane.Configure);
+        var both = new Grants(CloudShellPermissions.Shell.Configure, CloudShellPermissions.ControlPlane.Configure);
+        Assert.True(catalog.CanChangeActivation(layout, shell));
+        Assert.False(catalog.CanChangeActivation(layout, plane));
+        Assert.False(catalog.CanChangeActivation(shared, shell));
+        Assert.False(catalog.CanChangeActivation(shared, plane));
+        Assert.True(catalog.CanChangeActivation(shared, both));
+    }
+
+    private sealed class Grants(params string[] permissions) : ICloudShellAuthorizationService
+    {
+        public bool IsAuthenticated => true;
+        public bool HasPermission(string permission) => permissions.Contains(permission);
+        public bool CanAccessResourceGroup(string? group, string permission) => false;
+        public bool CanAccessResource(string resource, string? group, string permission) => false;
+    }
+
+    private sealed class CapabilityExtension(string id, string[] provides, string[] consumes, bool resource = false)
+        : ICloudShellExtension
+    {
+        public CloudShellExtensionManifest Manifest { get; } = new(id, id, id, "1.0", provides, consumes);
+        public void Configure(ICloudShellExtensionBuilder builder)
+        {
+            if (resource) builder.AddResourceType<TestComponent>("test.app", "App", "App", "app", 10);
+        }
+    }
+
     [Fact]
     public void AddResourceTab_RejectsDuplicatePublicRouteSegment()
     {

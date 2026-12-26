@@ -76,7 +76,8 @@ CloudShell also keeps product-specific extension points:
 - `UseStartView` and `UseStartRoute` for selecting the shell start experience.
 - `ICloudShellNavigator` for optional strongly typed or view ID-based navigation.
 - User-managed extension activation through the Extensions UI, guarded by
-  `shell.configure`.
+  `shell.configure` and, for shared provider dependencies,
+  [Control Plane configuration](extensions.md#activation-authority).
 - User-scoped CloudShell environment preferences through
   `ICloudShellUserSettingsProvider`.
 

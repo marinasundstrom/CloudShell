@@ -6,6 +6,28 @@ public sealed class CloudShellExtensionRegistry
 {
     private readonly List<CloudShellExtensionRegistration> _extensions = [];
 
+    internal bool HasControlPlane { get; set; }
+
+    /// <summary>Includes capabilities consumed transitively by providers sharing this registry.</summary>
+    public bool AffectsControlPlane(CloudShellExtensionRegistration extension)
+    {
+        if (!HasControlPlane) return false;
+        var pending = new Queue<CloudShellExtensionRegistration>();
+        pending.Enqueue(extension);
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        while (pending.TryDequeue(out var current))
+        {
+            if (!visited.Add(current.Id)) continue;
+            if (current.ResourceProviderTypes.Count > 0 || current.ResourceTypes.Count > 0 ||
+                current.LogProviderTypes.Count > 0 || current.LogSourceContributorTypes.Count > 0)
+                return true;
+            foreach (var other in _extensions)
+                if (other.Consumes.Intersect(current.Provides, StringComparer.OrdinalIgnoreCase).Any())
+                    pending.Enqueue(other);
+        }
+        return false;
+    }
+
     public IReadOnlyList<CloudShellExtensionRegistration> Extensions => _extensions;
 
     public IReadOnlyList<Assembly> ViewAssemblies => _extensions
