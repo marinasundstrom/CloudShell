@@ -1,0 +1,191 @@
+using Microsoft.Playwright;
+using System.Diagnostics;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Text.Json;
+using static CloudShell.Sample.Tests.LiveKeycloakIdentitySetupTests;
+
+namespace CloudShell.Sample.Tests;
+
+[Collection(SampleSmokeCollection.Name)]
+public sealed class TenantProviderBrowserTests
+{
+    [Fact, Trait("Category", "Integration"), Trait("Category", "DockerIntegration"), Trait("Category", "BrowserIntegration")]
+    public async Task KeycloakSignsUpOneOwnerAndBindsOnlyTheInvitedMember()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(8));
+        var ct = timeout.Token;
+        var name = "cloudshell-enrollment-" + Guid.NewGuid().ToString("N");
+        var directory = Directory.CreateTempSubdirectory();
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var origin = $"https://{listener.LocalEndpoint}";
+        var secret = Guid.NewGuid().ToString("N");
+        var password = Guid.NewGuid().ToString("N") + "!aB7";
+        using var key = RSA.Create(2048);
+        var request = new CertificateRequest("CN=localhost", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddHours(1));
+        var cert = Path.Combine(directory.FullName, "host.pfx");
+        await File.WriteAllBytesAsync(cert, certificate.Export(X509ContentType.Pfx, secret), ct);
+        var output = new DirectoryInfo(AppContext.BaseDirectory);
+        var host = Path.GetFullPath(Path.Combine(output.FullName, "../../../../CloudShell.Host/bin",
+            output.Parent!.Name, output.Name, "CloudShell.Host.dll"));
+        using var server = new Process
+        {
+            StartInfo = new("dotnet")
+            {
+                WorkingDirectory = directory.FullName, UseShellExecute = false, ArgumentList = { host },
+                RedirectStandardOutput = true, RedirectStandardError = true
+            }
+        };
+        var started = false;
+        try
+        {
+            await Docker(ct, "run", "-d", "--name", name, "-p", "127.0.0.1::8080",
+                "-e", "KC_BOOTSTRAP_ADMIN_USERNAME=admin", "-e", "KC_BOOTSTRAP_ADMIN_PASSWORD=" + password,
+                "quay.io/keycloak/keycloak:26.2", "start-dev");
+            var port = (await Docker(ct, "port", name, "8080/tcp")).Trim().Split(':')[^1];
+            using var admin = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:" + port) };
+            await SetupProviderAsync(admin, origin, password, secret, ct);
+            var env = server.StartInfo.Environment;
+            foreach (var k in env.Keys.ToArray())
+                if (k.StartsWith("CloudShell", StringComparison.OrdinalIgnoreCase) || k.Contains("__")) env.Remove(k);
+            env["ASPNETCORE_URLS"] = origin;
+            env["ASPNETCORE_ENVIRONMENT"] = "Development";
+            env["Kestrel__Certificates__Default__Path"] = cert;
+            env["Kestrel__Certificates__Default__Password"] = secret;
+            env["CloudShell__TenantSignup__Enabled"] = "true";
+            env["CloudShell__TenantSignup__Provider"] = "OpenIdConnect";
+            env["CloudShell__TenantSignup__InstallationId"] = "team";
+            env["CloudShell__TenantSignup__PublicOrigin"] = origin;
+            env["Authentication__OpenIdConnect__Authority"] = admin.BaseAddress + "realms/team";
+            env["Authentication__OpenIdConnect__RequireHttpsMetadata"] = "false";
+            env["Authentication__OpenIdConnect__ClientId"] = "portal";
+            env["Authentication__OpenIdConnect__ClientSecret"] = secret;
+            var signup = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            server.OutputDataReceived += (_, e) =>
+            {
+                if (e.Data?.Contains("Tenant signup is open") == true) signup.TrySetResult();
+                if (e.Data?.Contains("Now listening on") == true) ready.TrySetResult();
+            };
+            server.EnableRaisingEvents = true;
+            server.Exited += (_, _) => { signup.TrySetCanceled(); ready.TrySetCanceled(); };
+            listener.Stop();
+            started = server.Start();
+            server.BeginOutputReadLine();
+            server.BeginErrorReadLine();
+            await signup.Task.WaitAsync(ct);
+            using var playwright = await Playwright.CreateAsync();
+            await using var browser = await playwright.Chromium.LaunchAsync();
+            async Task<IPage> Visit(string path, string user)
+            {
+                var page = await browser.NewPageAsync(new() { IgnoreHTTPSErrors = true });
+                page.SetDefaultTimeout(45000);
+                await page.GotoAsync(origin + path);
+                await page.GetByText("Continue with your identity provider").First.ClickAsync();
+                await page.Locator("#username").FillAsync(user);
+                await page.Locator("#password").FillAsync(password);
+                await page.Locator("#kc-login").ClickAsync();
+                return page;
+            }
+
+            async Task CheckSession(IPage page)
+            {
+                try { await page.WaitForURLAsync(origin + "/resources**"); }
+                catch (TimeoutException)
+                {
+                    throw new InvalidOperationException($"Portal sign-in stopped at {new Uri(page.Url).AbsolutePath}.");
+                }
+                var response = await page.Context.APIRequest.GetAsync(origin + "/api/control-plane/v1/whoami");
+                Assert.Equal(200, response.Status);
+            }
+
+            var unverified = await Visit("/", "unverified");
+            await unverified.GetByText("Sign in with a provider account that has a verified email.").WaitForAsync();
+            var owner = await Visit("/", "owner");
+            await owner.GetByText("owner@example.test").WaitForAsync();
+            await owner.GetByText("Create tenant", new() { Exact = true }).ClickAsync();
+            await ready.Task.WaitAsync(ct);
+            await owner.GotoAsync(origin + "/account/login");
+            await owner.GetByText("Continue with your identity provider").First.ClickAsync();
+            await CheckSession(owner);
+            await owner.GotoAsync(origin + "/tenant/invitations");
+            var field = owner.Locator("#invite-email input").First;
+            await field.WaitForAsync();
+            await field.FillAsync("member@example.test");
+            await field.PressAsync("Tab");
+            await owner.Locator("fluent-button:not([disabled])").Filter(new() { HasText = "Create invitation" }).First.ClickAsync();
+            await owner.Locator("#invitation-code").Or(owner.GetByText("Could not invite this address"))
+                .Or(owner.GetByText("Invitation service unavailable")).First.WaitForAsync();
+            Assert.True(await owner.Locator("#invitation-code").IsVisibleAsync(), "Invitation creation failed.");
+            var code = await owner.Locator("#invitation-code").InnerTextAsync();
+            async Task Redeem(IPage page)
+            {
+                await page.Locator("#code input").First.FillAsync(code);
+                await page.Locator("fluent-button").Filter(new() { HasText = "Accept invitation" }).First.ClickAsync();
+            }
+            var other = await Visit("/account/login", "other");
+            await Redeem(other);
+            await other.GetByText("Check the invited account").WaitForAsync();
+            var member = await Visit("/account/login", "member");
+            await Redeem(member);
+            await CheckSession(member);
+            await member.GotoAsync(origin + "/tenant");
+            await member.GetByText("Console unavailable").First.WaitForAsync();
+            var returning = await Visit("/account/login", "member");
+            await CheckSession(returning);
+            await owner.GotoAsync(origin + "/tenant");
+            await owner.GetByText("member@example.test", new() { Exact = true }).First.WaitForAsync();
+            await owner.GetByText("OpenID Connect", new() { Exact = true }).First.WaitForAsync();
+            await owner.Locator("fluent-button:not([disabled])").Filter(new() { HasText = "Manage access" }).First.ClickAsync();
+            await owner.GetByText("Suspend access", new() { Exact = true }).First.ClickAsync();
+            await owner.GetByText("Suspended", new() { Exact = true }).First.WaitForAsync();
+            var denied = await Visit("/account/login", "member");
+            await denied.GetByText("Sign-in failed. Check your account and tenant access.").WaitForAsync();
+        }
+        finally
+        {
+            if (started && !server.HasExited) { server.Kill(true); await server.WaitForExitAsync(); }
+            directory.Delete(true);
+            await Docker(CancellationToken.None, "rm", "-f", name);
+        }
+    }
+
+    private static async Task SetupProviderAsync(HttpClient client, string origin, string password, string secret, CancellationToken ct)
+    {
+        while (true)
+        {
+            try
+            {
+                using var ready = await client.GetAsync("/realms/master/.well-known/openid-configuration", ct);
+                if (ready.IsSuccessStatusCode) break;
+            }
+            catch (HttpRequestException) { }
+            await Task.Delay(500, ct);
+        }
+        using var response = await client.PostAsync("/realms/master/protocol/openid-connect/token",
+            new FormUrlEncodedContent(new Dictionary<string, string>
+            { ["grant_type"] = "password", ["client_id"] = "admin-cli", ["username"] = "admin", ["password"] = password }), ct);
+        response.EnsureSuccessStatusCode();
+        var token = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.GetProperty("access_token").GetString());
+        using var realm = await client.PostAsJsonAsync("/admin/realms", new
+        {
+            realm = "team", enabled = true,
+            clients = new[] { new { clientId = "portal", enabled = true, protocol = "openid-connect", secret,
+                publicClient = false, standardFlowEnabled = true, redirectUris = new[] { origin + "/signin-tenant" } } },
+            users = new[] { "owner", "member", "other", "unverified" }.Select(username => new
+            {
+                username, enabled = true, firstName = username, lastName = "Test",
+                email = username + "@example.test", emailVerified = username != "unverified",
+                credentials = new[] { new { type = "password", value = password, temporary = false } }
+            })
+        }, ct);
+        realm.EnsureSuccessStatusCode();
+    }
+}

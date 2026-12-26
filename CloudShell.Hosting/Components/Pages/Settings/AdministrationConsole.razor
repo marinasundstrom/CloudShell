@@ -101,7 +101,7 @@ else
                                         }
                                         else
                                         {
-                                            <FluentButton Disabled="@saving" OnClick="@(() => editing = user)">@L["Manage access"]</FluentButton>
+                                            <FluentButton Disabled="@(saving || !RendererInfo.IsInteractive)" OnClick="@(() => editing = user)">@L["Manage access"]</FluentButton>
                                         }
                                     </div>
                                 }

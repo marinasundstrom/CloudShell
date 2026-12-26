@@ -7,6 +7,11 @@ to one new tenant. Anyone who can reach the signup page and verify an email
 address can claim this slot. Limit network access accordingly. For a server
 that needs an initial platform administrator, use [guided setup](#guided-setup).
 
+Choose [OpenID Connect](#signup-with-openid-connect) for a provider-managed
+tenant or follow the email workflow below. Both require explicit enablement.
+
+### Signup with email and password
+
 Configure the normal HTTPS listener and certificate, then add this section
 to the host configuration before starting CloudShell without `--setup`.
 
@@ -52,6 +57,68 @@ enabled. Disable it after provisioning and remove delivery credentials.
 An interrupted signup requires the same email, password and setup directory
 with signup enabled. Restart the host and request a fresh code. Existing
 assignments and guided setup cannot be claimed through this page.
+
+### Signup with OpenID Connect
+
+Register a client in the trusted provider, for example a Keycloak realm.
+Use authorization code flow with PKCE and an exact redirect URI of
+`https://team.example.org/signin-tenant`. Allow the `openid`, `profile`
+and `email` scopes. Include `sub`, `email` and `email_verified` in the
+signed ID token. Only use a provider that actually verifies email ownership.
+Supply the client secret through private host configuration
+(`Authentication__OpenIdConnect__ClientSecret` for a confidential client).
+
+Configure the normal HTTPS listener and use this configuration on a fresh
+combined host. No SMTP settings are required.
+
+```json
+{
+  "CloudShell": {
+    "TenantSignup": {
+      "Enabled": true,
+      "Provider": "OpenIdConnect",
+      "InstallationId": "engineering",
+      "EnvironmentId": "development",
+      "PublicOrigin": "https://team.example.org"
+    }
+  },
+  "Authentication": {
+    "Mode": "Identity",
+    "OpenIdConnect": {
+      "Authority": "https://identity.example.org/realms/team",
+      "ClientId": "cloudshell-portal"
+    }
+  }
+}
+```
+
+Leave `Authentication:Mode` at `Identity` for CloudShell membership storage.
+The separate `TenantSignup:Provider` selects who verifies identities.
+Use the exact issuer as authority. Discovery and callback use HTTPS.
+For tests only, loopback metadata can use HTTP with `RequireHttpsMetadata`
+set to false.
+
+1. Open `/account/signup`, continue to the provider, check the verified
+   email shown on return and select **Create tenant**. An interrupted signup
+   must resume with the same provider account and client.
+2. Sign in through the provider. In **Tenant console**, invite a Reader or
+   Contributor and deliver the one-time invitation code privately.
+3. The recipient signs in with their invited account and enters the code
+   on return. A verified email on its own grants no access. Subsequent
+   sign-ins use the [external login link](administration.md#external-tenant-membership).
+
+Turn off `TenantSignup:Enabled` after provisioning. Keep the public origin,
+provider configuration and client credentials available for future sign-ins.
+The saved assignment determines the sign-in provider. Existing installations
+cannot change providers by enabling signup. Sign out of the identity provider
+separately on shared devices.
+
+To verify the provider workflow with a disposable Keycloak realm, run this
+test with Docker and Playwright Chromium installed.
+
+```sh
+dotnet test CloudShell.Sample.Tests -p:BrowserTests=true --filter FullyQualifiedName~TenantProviderBrowserTests
+```
 
 ## Guided setup
 
@@ -111,7 +178,7 @@ Choose a narrower role for ongoing operations.
 The combined host supports a new single-environment installation with
 persistent built-in Identity and SQLite. A standalone environment has no
 tenant. An environment assigned to a tenant requires explicit membership.
-Existing installations, external sign-in, shared databases and additional
+Existing installations, other external sign-in modes, shared databases and additional
 Control Planes continue to use [host configuration](hosting-model.md).
 Local launchers and `cloudshell run` keep their own startup behavior.
 

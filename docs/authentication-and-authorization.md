@@ -194,6 +194,12 @@ Authentication__Secret="replace-with-a-long-random-secret"
 
 ### OpenID Connect
 
+For a new tenant whose owner and members authenticate through an external
+provider while CloudShell assigns roles, follow [signup with OpenID Connect](installation.md#signup-with-openid-connect).
+That mode uses the Identity membership store and the dedicated
+`/signin-tenant` callback. The following configuration describes direct
+portal authentication using an external claims principal.
+
 `OpenIdConnect` works with Microsoft Entra ID (Azure AD) and other OIDC
 providers. CloudShell uses an authorization-code flow with PKCE and a local
 cookie session.

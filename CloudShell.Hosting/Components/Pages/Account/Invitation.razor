@@ -2,6 +2,8 @@
 @attribute [AllowAnonymous]
 @attribute [ExcludeFromInteractiveRouting]
 @layout AccountLayout
+@using Microsoft.AspNetCore.Authentication
+@inject IEnumerable<IExternalTenantMembership> ExternalTenants
 @inject IEnumerable<ITenantInvitations> Managers
 @inject NavigationManager Navigation
 @inject IStringLocalizer<SharedResource> L
@@ -10,35 +12,62 @@
 <div class="account-heading">
     <span class="eyebrow">@L["Tenant membership"]</span>
     <h1>@L["Accept invitation"]</h1>
-    <p>@L["Enter your invited email and one-time code, then choose your password."]</p>
-</div>
-<EditForm Model="@Input" method="post" OnValidSubmit="AcceptAsync" FormName="invitation" Enhance="false">
-    <DataAnnotationsValidator />
-    <label for="email">@L["Email"]</label>
-    <FluentTextField Id="email" Name="Input.Email" @bind-Value="Input!.Email" AutoComplete="email" />
-    <label for="code">@L["Invitation code"]</label>
-    <FluentTextField Id="code" Name="Input.Code" TextFieldType="TextFieldType.Password" @bind-Value="Input!.Code" AutoComplete="off" />
-    <label for="password">@L["Password"]</label>
-    <FluentTextField Id="password" Name="Input.Password" TextFieldType="TextFieldType.Password" @bind-Value="Input!.Password" AutoComplete="new-password" />
-    <small>@L["Use at least 12 characters with upper and lowercase letters, a number, and a symbol."]</small>
-    <label for="confirm">@L["Confirm password"]</label>
-    <FluentTextField Id="confirm" Name="Input.Confirm" TextFieldType="TextFieldType.Password" @bind-Value="Input!.Confirm" AutoComplete="new-password" />
-    @if (failed)
+    @if (External is null)
     {
-        <p role="alert">@L["Unable to accept. Check your email, code and matching passwords or request a new invitation."]</p>
+        <p>@L["Enter your invited email and one-time code, then choose your password."]</p>
     }
-    <FluentButton Appearance="Appearance.Accent" Type="ButtonType.Submit">@L["Accept invitation"]</FluentButton>
-</EditForm>
+    else if (VerifiedEmail is not null)
+    {
+        <p>@L["Enter the invitation code issued to {0}.", VerifiedEmail]</p>
+    }
+</div>
+@if (External is not null && VerifiedEmail is null)
+{
+    <p>@L["Sign in with the verified email address on your invitation."]</p>
+    <FluentAnchor Href="/account/provider" data-enhance-nav="false">@L["Continue with your identity provider"]</FluentAnchor>
+}
+else
+{
+    <EditForm Model="@Input" method="post" OnValidSubmit="AcceptAsync" FormName="invitation" Enhance="false">
+        <DataAnnotationsValidator />
+        @if (External is null)
+        {
+            <label for="email">@L["Email"]</label>
+            <FluentTextField Id="email" Name="Input.Email" @bind-Value="Input!.Email" AutoComplete="email" />
+        }
+        <label for="code">@L["Invitation code"]</label>
+        <FluentTextField Id="code" Name="Input.Code" TextFieldType="TextFieldType.Password" @bind-Value="Input!.Code" AutoComplete="off" />
+        @if (External is null)
+        {
+            <label for="password">@L["Password"]</label>
+            <FluentTextField Id="password" Name="Input.Password" TextFieldType="TextFieldType.Password" @bind-Value="Input!.Password" AutoComplete="new-password" />
+            <small>@L["Use at least 12 characters with upper and lowercase letters, a number, and a symbol."]</small>
+            <label for="confirm">@L["Confirm password"]</label>
+            <FluentTextField Id="confirm" Name="Input.Confirm" TextFieldType="TextFieldType.Password" @bind-Value="Input!.Confirm" AutoComplete="new-password" />
+        }
+        @if (failed)
+        {
+            <p role="alert">@L[External is null ? "Unable to accept. Check your email, code and matching passwords or request a new invitation." : "Check the invited account and code or request a new invitation."]</p>
+        }
+        <FluentButton Appearance="Appearance.Accent" Type="ButtonType.Submit">@L["Accept invitation"]</FluentButton>
+    </EditForm>
+}
 
 @code {
     [SupplyParameterFromForm] private InvitationInput? Input { get; set; }
     [CascadingParameter] private Microsoft.AspNetCore.Http.HttpContext? Http { get; set; }
     private bool failed;
 
-    protected override void OnInitialized()
+    private IExternalTenantMembership? External => ExternalTenants.SingleOrDefault();
+    private System.Security.Claims.ClaimsPrincipal? proof;
+    private string? VerifiedEmail => proof is null ? null : External?.VerifiedEmail(proof);
+
+    protected override async Task OnInitializedAsync()
     {
         Input ??= new();
         if (Http is not null) Http.Response.Headers.CacheControl = "no-store";
+        if (External is not null && Http is not null)
+            proof = (await Http.AuthenticateAsync(IExternalTenantMembership.ProofScheme)).Principal;
     }
 
     private async Task AcceptAsync()
@@ -48,11 +77,13 @@
         var accepted = false;
         try
         {
-            accepted = request.Password == request.Confirm && Managers.SingleOrDefault() is { } manager &&
-                await manager.AcceptAsync(request.Email, request.Code, request.Password);
+            accepted = External is { } external
+                ? proof is not null && await external.AcceptExternalAsync(proof, request.Code)
+                : request.Password == request.Confirm && Managers.SingleOrDefault() is { } manager &&
+                    await manager.AcceptAsync(request.Email, request.Code, request.Password);
         }
         catch (Exception) { }
-        if (accepted) Navigation.NavigateTo("/account/login", forceLoad: true);
+        if (accepted) Navigation.NavigateTo(External is null ? "/account/login" : "/account/provider-complete", forceLoad: true);
         else failed = true;
     }
 

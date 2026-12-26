@@ -1,3 +1,4 @@
+@inject IEnumerable<IExternalTenantMembership> ExternalTenants
 @inject ITenantInvitations Invitations
 @inject IStringLocalizer<SharedResource> L
 @implements IDisposable
@@ -7,10 +8,10 @@
     {
         <p role="status">@L["The service administrator has paused invitations. Existing invitations cannot be accepted until onboarding resumes."]</p>
     }
-    <p>@L["Invite a new local user. Access applies to all resource groups in this environment."]</p>
+    <p>@L[ExternalTenants.Any() ? "Invite a member using their verified provider email. Access applies to all resource groups in this environment." : "Invite a new local user. Access applies to all resource groups in this environment."]</p>
     <FluentStack Wrap="true" Style="align-items:flex-end">
         <FluentTextField Id="invite-email" Label="@L["Email"].Value" Immediate="true" @bind-Value="email"
-                         AutoComplete="off" Disabled="@busy" />
+                         AutoComplete="off" Disabled="@(busy || !RendererInfo.IsInteractive)" />
         <FluentSelect TOption="string" Id="invite-level" Label="@L["Access level"].Value" @bind-Value="level" Disabled="@busy">
             <FluentOption TOption="string" Value="Reader">@L["Reader"]</FluentOption>
             <FluentOption TOption="string" Value="Contributor">@L["Contributor"]</FluentOption>

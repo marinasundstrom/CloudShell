@@ -32,6 +32,24 @@
                 <p>Your tenant is ready. Sign in as Tenant Owner to invite people and assign roles in the Tenant console.</p>
                 <a href="/account/login">Sign in to CloudShell</a>
             }
+            else if (External)
+            {
+                @if (Email is null)
+                {
+                    <p>Sign in with your organization's identity provider. You will need a verified email address to become Tenant Owner.</p>
+                    <a href="/account/provider">Continue with your identity provider</a>
+                }
+                else
+                {
+                    <p>Create a new tenant with <strong>@Email</strong> as Tenant Owner. You can invite members and assign their roles.</p>
+                    <form method="post">
+                        <footer>
+                            <a href="/account/provider">Sign in again</a>
+                            <button type="submit" name="action" value="create">Create tenant</button>
+                        </footer>
+                    </form>
+                }
+            }
             else if (Challenge is null)
             {
                 <p>Verify your email to become the Tenant Owner. You can invite people, assign roles and manage services in your tenant.</p>
@@ -72,7 +90,9 @@
 @code {
     [Parameter] public string? Challenge { get; set; }
     [Parameter] public string? Error { get; set; }
+    [Parameter] public bool External { get; set; }
+    [Parameter] public string? Email { get; set; }
     [Parameter] public bool Ready { get; set; }
     private static readonly string[] Steps = ["Create your tenant", "Verify your email", "Welcome to CloudShell"];
-    private int Step => Ready ? 2 : Challenge is null ? 0 : 1;
+    private int Step => Ready ? 2 : Challenge is null && Email is null ? 0 : 1;
 }

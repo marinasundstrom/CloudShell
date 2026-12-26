@@ -1,6 +1,7 @@
 using CloudShell.Abstractions.Authentication;
 using CloudShell.Abstractions.Authorization;
 using Microsoft.AspNetCore.Http;
+using CloudShell.Abstractions.ControlPlane;
 using CloudShell.Abstractions.Hosting;
 using CloudShell.ControlPlane.Authentication;
 using CloudShell.ControlPlane.Hosting;
@@ -101,6 +102,7 @@ public sealed class InstallationSetupTests : IDisposable
         var host = Host();
         host.Configuration["CloudShell:TenantSignup:Enabled"] = "true";
         host.Configuration["CloudShell:TenantSignup:Provider"] = "OpenIdConnect";
+        host.Configuration["CloudShell:TenantSignup:PublicOrigin"] = "https://team.example.test";
         host.Configuration["CloudShell:TenantSignup:InstallationId"] = "team";
         host.Configuration["Authentication:OpenIdConnect:Authority"] = Issuer;
         host.Configuration["Authentication:OpenIdConnect:ClientId"] = "portal";
@@ -160,6 +162,9 @@ public sealed class InstallationSetupTests : IDisposable
         var member = await PrincipalAsync(app, invited);
         Assert.True(member.IsInRole("CloudShell.Reader"));
         Assert.False(member.IsInRole("CloudShell.Administrator"));
+        var directory = await scope.ServiceProvider.GetRequiredService<IAdministrationManager>().GetMembershipDirectoryAsync();
+        Assert.Equal(2, directory!.Members.Count);
+        Assert.All(directory.Members, row => Assert.Equal("OpenID Connect", row.Source));
         Assert.True(await invitations.SetAccessAsync(invited, null));
         Assert.False(app.Services.GetRequiredService<EnvironmentAdmission>().Allows(member));
         accessor.HttpContext = null;

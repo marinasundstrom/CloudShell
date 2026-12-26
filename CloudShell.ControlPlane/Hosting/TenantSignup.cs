@@ -78,8 +78,12 @@ public sealed partial class CloudShellInstallationSetup
     {
         if (!SignupEnabled) throw new InvalidOperationException("Tenant signup is closed.");
         using var gate = Acquire();
-        if (File.Exists(Pending) && (Read(Pending).OwnerDigest is null || Read(Pending).Provider != SignupProvider))
-            throw new InvalidOperationException("Administrator setup is pending.");
+        if (File.Exists(Pending))
+        {
+            var pending = Read(Pending);
+            if (pending.OwnerDigest is null || pending.Provider != SignupProvider)
+                throw new InvalidOperationException("Resume the original setup method and provider.");
+        }
         SignupPlan().Validate();
     }
 

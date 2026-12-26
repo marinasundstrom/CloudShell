@@ -10,7 +10,7 @@ namespace CloudShell.ControlPlane.Authentication;
 public sealed record TenantIdentityProvider(string Authority, string ClientId)
 {
     internal const string Scheme = "CloudShell.TenantOidc";
-    internal const string Proof = "CloudShell.TenantProof";
+    internal const string Proof = CloudShell.Abstractions.Authentication.IExternalTenantMembership.ProofScheme;
 
     internal void Validate(bool requireHttps)
     {
@@ -30,7 +30,7 @@ public sealed record TenantIdentityProvider(string Authority, string ClientId)
         return new(Scheme, Convert.ToHexString(key), "OpenID Connect");
     }
 
-    internal string? VerifiedEmail(ClaimsPrincipal principal)
+    public string? VerifiedEmail(ClaimsPrincipal principal)
     {
         if (Login(principal) is null || principal.FindAll("email_verified").ToArray() is not [var verified] ||
             verified.Issuer != Authority || !string.Equals(verified.Value, "true", StringComparison.OrdinalIgnoreCase) ||

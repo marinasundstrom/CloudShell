@@ -147,6 +147,7 @@ cloudShell
 var app = builder.Build();
 
 await app.UseCloudShellControlPlaneAsync();
+app.MapTenantProvider();
 await app.UseCloudShellUiAsync();
 app.MapCloudShellControlPlane();
 app.MapCloudShellRabbitMQCredentialApi();

@@ -18,7 +18,8 @@ tenant administration. Billing and tenant-wide workload suspension remain future
 
 ## Tenant ownership
 
-A fresh host can explicitly enable [self-service signup](installation.md#self-service-tenant-signup). The
+A fresh host can explicitly enable [self-service signup](installation.md#self-service-tenant-signup).
+For email and password signup, the
 host-only `CloudShellInstallationSetup` workflow requires an installation ID
 and a trusted delivery callback. It creates one new tenant with a generated ID.
 Only completion with a valid emailed code and a suitable password can pin
@@ -35,15 +36,14 @@ Ownership grants no service directory, platform user creation, shell
 configuration or Control Plane administration permission.
 
 Signup uses the existing storage allocator, preparation and installation
-lock. An interrupted assignment pins a digest of the verified email and
-tenant ID. Retry with the same address and original password after resolving
-the failure. A pending administrator installation cannot become a signup or
-vice versa. There is no remote bootstrap management API. Launchers and
-external identity providers do not enable signup.
+lock. An interrupted assignment pins a digest of the tenant ID and either
+the verified email or the external login key. Retry with the original
+credentials after resolving the failure. A pending administrator installation cannot become a signup or
+vice versa. There is no remote bootstrap management API. Launchers do not enable signup.
 
 ## External tenant membership
 
-A fresh signup installation can pin one OpenID Connect issuer and client.
+A fresh signup installation can [pin one OpenID Connect issuer and client](installation.md#signup-with-openid-connect).
 The host supplies a validated ID token principal to
 `CloudShellInstallationSetup.CompleteExternalSignupAsync` or
 `IExternalTenantMembership.AcceptExternalAsync`. These server operations
@@ -58,10 +58,18 @@ verified email. The link, role and membership commit together. Local
 password acceptance is disabled. A matching email alone cannot adopt an
 existing account. The same external subject cannot accept multiple
 accounts. Email changes do not remap an existing link. The tenant console
-retains the enrollment address. Existing suspension, role changes and
+shows OpenID Connect as the source and retains the enrollment address.
+Existing suspension, role changes and
 membership versions apply to the CloudShell principal. External owners
-recover credentials with their provider. Local owner codes and password-
-confirmed transfer apply only to local signup installations.
+recover credentials with their provider. Owner recovery codes and transfer
+with password confirmation apply only to local signup installations.
+
+The combined host uses a short-lived protected cookie for the provider
+proof and a separate application cookie built solely from Identity. It
+does not persist provider tokens. A new sign-in checks admission and
+suspension. Existing CloudShell sessions follow CloudShell membership
+versions. Disabling an account upstream alone does not immediately revoke
+an issued session. Suspend the CloudShell member for that purpose.
 
 ## Ownership changes
 
@@ -149,7 +157,7 @@ can still cancel pending invitations.
 [Directory discovery](control-plane-api.md#service-directory-and-tenant-membership)
 runs against the bound Control Plane. Each Control Plane serves one environment
 and at most one tenant. Only the current environment's members are listed.
-A standalone installation lists local accounts for service staff. External
+A standalone installation lists local accounts for service staff. Configured external
 members appear under their configured issuer and subject. CloudShell does
 not enumerate an external provider's directory. Local cookie and built-in
 bearer entries for the same local ID represent one member. An unresolved
@@ -247,8 +255,10 @@ admission. The administrator receives a one-time code for private delivery.
 Only its digest, expiry and access level are stored in the account's Identity
 token records. The code expires after 48 hours. Cancel the reservation and
 invite again if it expires or the code is lost. Acceptance requires the
-matching email, code and a new password. Identity commits the role, group
-scope, credentials and membership in one transaction. Cancellation only
+matching email and code. Local sign-in also requires a new password.
+[External enrollment](#external-tenant-membership) takes the verified
+address from the provider. Identity commits the role, group scope,
+credentials or login link and membership in one transaction. Cancellation only
 applies to pending invitations. The host audits issuance, cancellation and
 acceptance without recording the code or email.
 

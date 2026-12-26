@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Add [OpenID Connect tenant signup and member sign-in](docs/installation.md#signup-with-openid-connect)
+  to the combined host, including invitation redemption without local passwords.
+
 - Bind [external tenant owners and invited members](docs/administration.md#external-tenant-membership)
   to a pinned issuer and subject through passwordless Identity accounts
   ([ADR-20261226-037](ADR.md#adr-20261226-037-bind-external-tenant-membership-to-issuer-and-subject)).

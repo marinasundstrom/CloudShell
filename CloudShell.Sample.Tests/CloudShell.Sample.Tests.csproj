@@ -21,6 +21,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(BrowserTests)' != 'true'">
     <Compile Remove="LiveKeycloakBrowserTests.cs" />
+    <Compile Remove="TenantProviderBrowserTests.cs" />
   </ItemGroup>
 
   <ItemGroup>

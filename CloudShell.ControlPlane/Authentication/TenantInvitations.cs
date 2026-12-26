@@ -147,6 +147,8 @@ internal sealed partial class TenantInvitations(IServiceScopeFactory scopes, IAc
         provider is not null || string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(password) || password.Length is < 12 or > 256
             ? Task.FromResult(false) : FinishAsync(email, code.Trim(), password, token);
 
+    public string? VerifiedEmail(System.Security.Claims.ClaimsPrincipal principal) => provider?.VerifiedEmail(principal);
+
     public Task<bool> AcceptExternalAsync(System.Security.Claims.ClaimsPrincipal principal, string code, CancellationToken token) =>
         provider?.VerifiedEmail(principal) is { } email && provider.Login(principal) is { } login && !string.IsNullOrWhiteSpace(code)
             ? FinishAsync(email, code.Trim(), null, token, login) : Task.FromResult(false);

@@ -72,6 +72,7 @@ public sealed partial class CloudShellInstallationSetup
                     if (provider != setup.GetProvider())
                         throw new InvalidOperationException("The assigned tenant identity provider has changed.");
                     builder.Services.AddSingleton(provider);
+                    builder.AddTenantProvider(provider, signup: false);
                     builder.Services.AddScoped<CloudShell.Abstractions.Authentication.IExternalTenantMembership>(
                         services => services.GetRequiredService<TenantInvitations>());
                 }

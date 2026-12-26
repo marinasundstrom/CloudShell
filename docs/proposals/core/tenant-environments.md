@@ -12,8 +12,9 @@
 
 See [tenant ownership](../../administration.md#tenant-ownership) for local
 signup and [ownership changes](../../administration.md#ownership-changes)
-for transfer and recovery. Remaining work includes external signup keyed
-by issuer and subject. An email
+for transfer and recovery. [External signup](../../installation.md#signup-with-openid-connect)
+binds one issuer and subject per account. Provider migration, external
+ownership transfer and linking multiple sign-in methods remain open. An email
 match or first login to an existing tenant must never confer ownership.
 
 ## Deployment model

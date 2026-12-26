@@ -2,6 +2,7 @@
 @attribute [AllowAnonymous]
 @attribute [ExcludeFromInteractiveRouting]
 @layout AccountLayout
+@inject IEnumerable<IExternalTenantMembership> ExternalTenants
 @inject IEnumerable<ITenantOwnership> Ownership
 @inject IAccountService Accounts
 @inject NavigationManager Navigation
@@ -20,6 +21,15 @@
         @L["No local administrator exists yet."]
         <a href="/account/setup">@L["Set up CloudShell"]</a>
     </ProcedureMessage>
+}
+else if (ExternalTenants.Any())
+{
+    @if (Failed is not null)
+    {
+        <p role="alert">@L["Sign-in failed. Check your account and tenant access."]</p>
+    }
+    <p>@L["Sign in with your organization. New members will need their invitation code."]</p>
+    <FluentAnchor Appearance="Appearance.Accent" Href="@ProviderUrl" data-enhance-nav="false">@L["Continue with your identity provider"]</FluentAnchor>
 }
 else if (UsesExternalProvider)
 {
@@ -89,6 +99,9 @@ else
 
     [SupplyParameterFromQuery(Name = "ReturnUrl")]
     private string? ReturnUrl { get; set; }
+
+    [SupplyParameterFromQuery(Name = "failed")] private string? Failed { get; set; }
+    private string ProviderUrl => $"/account/provider?returnUrl={Uri.EscapeDataString(GetReturnUrl())}";
 
     private bool RequiresSetup { get; set; }
     private List<string> Errors { get; } = [];

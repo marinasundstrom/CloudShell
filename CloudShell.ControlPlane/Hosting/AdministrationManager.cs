@@ -13,7 +13,7 @@ namespace CloudShell.ControlPlane.Hosting;
 internal sealed class AdministrationManager(ICloudShellAuthorizationService authorization,
     IOptions<CloudShellAuthenticationOptions> options, IServiceScopeFactory scopes, AccessAudit audit,
     IAccountService accounts, IUsageStore usage, InstallationDirectory? directory = null, EnvironmentAdmission? admission = null,
-    ResourceStorage? storage = null) : IAdministrationManager
+    ResourceStorage? storage = null, TenantIdentityProvider? provider = null) : IAdministrationManager
 {
     public Task<ControlPlaneAdministration?> GetAdministrationAsync(CancellationToken cancellationToken = default)
     {
@@ -76,7 +76,8 @@ internal sealed class AdministrationManager(ICloudShellAuthorizationService auth
             else
             {
                 var managed = admission?.ManagedMember(id);
-                rows.Add(new(user.Email ?? user.UserName ?? id, "Identity", (await users.GetRolesAsync(user)).Order().ToArray(),
+                rows.Add(new(user.Email ?? user.UserName ?? id, provider is null ? "Identity" : "OpenID Connect",
+                    (await users.GetRolesAsync(user)).Order().ToArray(),
                     managed is not null, managed?.Suspended == true));
             }
         }
