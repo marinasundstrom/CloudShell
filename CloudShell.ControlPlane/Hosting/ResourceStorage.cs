@@ -57,23 +57,29 @@ internal sealed class ResourceStorage : IResourceStorage
     public string GetFileDirectory(string purpose, string? resourceId = null) =>
         Allocate(files, "files", purpose, resourceId);
 
+    public string? FindFileDirectory(string purpose, string? resourceId = null)
+    {
+        var path = Allocate(files, "files", purpose, resourceId, create: false);
+        return Directory.Exists(path) ? path : null;
+    }
+
     internal string UserDirectory(string purpose, string issuer, string subject) =>
         Allocate(files, "users", purpose, JsonSerializer.Serialize(new[] { issuer, subject }));
 
-    private string Allocate(string root, string area, string purpose, string? id)
+    private string Allocate(string root, string area, string purpose, string? id, bool create = true)
     {
         if (string.IsNullOrEmpty(purpose) || purpose.Length > 80 ||
             !purpose.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '-'))
             throw new ArgumentException("Expected a lowercase storage purpose.", nameof(purpose));
         if (id is not null) ArgumentException.ThrowIfNullOrWhiteSpace(id);
         var suffix = id is null ? "shared" : Key(id);
-        return ResolveUnder(root, $"{partition}/{area}/{purpose}/{suffix}", directory: true);
+        return ResolveUnder(root, $"{partition}/{area}/{purpose}/{suffix}", directory: true, create);
     }
 
     internal string ControlPlanePath(string relative) =>
         ResolveUnder(GetStateDirectory("control-plane"), relative, directory: false);
 
-    private static string ResolveUnder(string root, string relative, bool directory)
+    private static string ResolveUnder(string root, string relative, bool directory, bool create = true)
     {
         if (Path.IsPathRooted(relative) || relative.Contains('\\') && !OperatingSystem.IsWindows() ||
             relative.Contains(':') || relative.Split('/', '\\').Any(segment => segment is ".." or "."))
@@ -89,6 +95,7 @@ internal sealed class ResourceStorage : IResourceStorage
             if (new FileInfo(current).LinkTarget is not null || new DirectoryInfo(current).LinkTarget is not null)
                 throw new InvalidOperationException("Storage cannot follow a link outside its allocation.");
             if (!directory && current == target) break;
+            if (!create) continue;
             if (OperatingSystem.IsWindows()) Directory.CreateDirectory(current);
             else Directory.CreateDirectory(current, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }

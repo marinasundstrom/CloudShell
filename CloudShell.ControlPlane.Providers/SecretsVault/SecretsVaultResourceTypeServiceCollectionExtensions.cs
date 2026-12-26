@@ -76,7 +76,7 @@ public static class SecretsVaultResourceTypeServiceCollectionExtensions
             ServiceDescriptor.Scoped<IProviderExecutionHandler, SecretsVaultRestartExecutionHandler>());
         services.TryAddEnumerable(
             ServiceDescriptor.Scoped<IProviderExecutionHandler, SecretsVaultInspectExecutionHandler>());
-        services.TryAddSingleton<SecretsVaultRuntimeOptions>();
+        services.TryAddSingleton(sp => BindStorage(sp, new SecretsVaultRuntimeOptions()));
         services.TryAddSingleton<
             ISecretsVaultRuntimeSecretManager,
             SecretsVaultRuntimeSecretManager>();
@@ -97,6 +97,13 @@ public static class SecretsVaultResourceTypeServiceCollectionExtensions
         return services;
     }
 
+    private static SecretsVaultRuntimeOptions BindStorage(IServiceProvider services, SecretsVaultRuntimeOptions options)
+    {
+        if (services.GetService<IResourceStorage>() is { } storage)
+            options.DefinitionsDirectory = storage.GetStateDirectory("vaults");
+        return options;
+    }
+
     public static IServiceCollection AddSecretsVaultResourceType(
         this IServiceCollection services,
         Action<SecretsVaultRuntimeOptions> configureRuntime)
@@ -107,7 +114,7 @@ public static class SecretsVaultResourceTypeServiceCollectionExtensions
         var options = new SecretsVaultRuntimeOptions();
         configureRuntime(options);
 
-        services.AddSingleton(options);
+        services.AddSingleton(sp => BindStorage(sp, options));
         return services.AddSecretsVaultResourceType();
     }
 

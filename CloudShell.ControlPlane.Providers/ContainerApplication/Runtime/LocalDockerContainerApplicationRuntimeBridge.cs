@@ -1,3 +1,4 @@
+using CloudShell.Abstractions.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using CloudShell.Abstractions.ControlPlane;
@@ -28,7 +29,8 @@ public sealed partial class LocalDockerContainerApplicationRuntimeBridge(
     IEnumerable<IPythonAppRuntimeEnvironmentProvider>? pythonEnvironmentProviders = null,
     IServiceScopeFactory? scopeFactory = null,
     ILogger<LocalDockerContainerApplicationRuntimeBridge>? logger = null,
-    IHostApplicationLifetime? hostLifetime = null) : ILocalDockerContainerApplicationRuntimeBridge, IAsyncDisposable, IDisposable
+    IHostApplicationLifetime? hostLifetime = null,
+    IResourceStorage? resourceStorage = null) : ILocalDockerContainerApplicationRuntimeBridge, IAsyncDisposable, IDisposable
 {
     private readonly IReadOnlyList<IAspNetCoreProjectRuntimeEnvironmentProvider> aspNetCoreEnvironmentProviders = aspNetCoreEnvironmentProviders?.ToArray() ?? [];
     private readonly IReadOnlyList<IJavaScriptAppRuntimeEnvironmentProvider> javaScriptEnvironmentProviders = javaScriptEnvironmentProviders?.ToArray() ?? [];
@@ -1004,7 +1006,9 @@ public sealed partial class LocalDockerContainerApplicationRuntimeBridge(
         if (staged)
             await CheckSlotsAsync(definition, resource, endpoint, replicaGroup, cancellationToken);
 
-        var path = Path.Combine(definition.ResolveIngressConfigurationDirectory(hostEnvironment), "dynamic.yml");
+        var ingressDirectory = resourceStorage?.GetStateDirectory("ingress", resource.EffectiveResourceId)
+            ?? definition.ResolveIngressConfigurationDirectory(hostEnvironment);
+        var path = Path.Combine(ingressDirectory, "dynamic.yml");
         var previous = staged && File.Exists(path) ? await File.ReadAllTextAsync(path, cancellationToken) : null;
         var content = CreateIngressConfiguration(definition, resource, endpoint, replicaGroup, serviceRoutingBindings, marker);
         await PublishRoutesAsync(path, content, cancellationToken);
@@ -1078,7 +1082,7 @@ public sealed partial class LocalDockerContainerApplicationRuntimeBridge(
             "-p",
             $"{GetConnectivity(resource).FormatPort(hostPort, hostPort)}/tcp",
             "-v",
-            $"{Path.GetFullPath(definition.ResolveIngressConfigurationDirectory(hostEnvironment))}:/etc/traefik/dynamic:ro",
+            $"{Path.GetFullPath(ingressDirectory)}:/etc/traefik/dynamic:ro",
         };
         if (staged) arguments.AddRange(["--network-alias", resource.Name, "--entrypoint", "/bin/sh"]);
         arguments.Add(FirstNonEmpty(configuration["ReplicatedContainerHealth:RuntimeIngressImage"], definition.IngressImage)!);

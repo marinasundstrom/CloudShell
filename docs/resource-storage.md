@@ -66,6 +66,29 @@ Storage allocation itself gives no permission to operate on a resource.
 Apply resource and group authorization before reads and writes. Keep
 physical paths out of templates, launcher output, API payloads and diagnostics.
 
+Use `FindFileDirectory` for monitoring without creating storage. A missing
+allocation returns null. Never install a fallback based on the working directory
+when the host has assigned storage.
+
+## Provider placement
+
+| Consumer | Destination |
+| --- | --- |
+| Configuration Store, Secrets Vault, Event Broker, Device Registry | Separate local definition directories |
+| RabbitMQ bootstrap credentials, generated CoreDNS files | Local state per resource |
+| Materialized applications and ingress configuration | Local state per resource |
+| Container activation records and opted-in process ownership journals | Local state |
+| Managed volumes, including SQL Server and RabbitMQ attachments | Files root per volume |
+| Deployment artifact packages and staging | Files root |
+| Environment settings | Files root per authenticated issuer and subject |
+
+The built-in registrations select these locations in scoped mode. This
+includes local launcher hosts that supply legacy provider directories.
+A scoped volume's identity determines its backing directory. Existing data
+at a template location is never mounted automatically. A mount requires local
+execution or a provider-specific adapter. Container user IDs and host filesystem
+permissions must be compatible. Provisioning does not change file ownership.
+
 ## Coverage and migration
 
 The Control Plane resolves its SQLite stores, audit and operator files,

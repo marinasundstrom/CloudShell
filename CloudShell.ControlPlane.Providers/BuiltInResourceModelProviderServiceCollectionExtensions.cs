@@ -78,6 +78,17 @@ public static class BuiltInResourceModelProviderServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(options);
 
+        services.AddOptions<ProcessRuntimeSupervisionOptions>().PostConfigure<IServiceProvider>((policy, sp) =>
+        {
+            if (policy.OwnershipDirectory is not null && sp.GetService<IResourceStorage>() is { } storage)
+                policy.OwnershipDirectory = storage.GetStateDirectory("process-ownership");
+        });
+        services.AddOptions<ExecutableProcessRuntimeOptions>().PostConfigure<IServiceProvider>((policy, sp) =>
+        {
+            if (policy.OwnershipDirectory is not null && sp.GetService<IResourceStorage>() is { } storage)
+                policy.OwnershipDirectory = storage.GetStateDirectory("executable-ownership");
+        });
+
         if (options.EnableHostRunApplicationResourceTypes)
         {
             services

@@ -1,3 +1,4 @@
+using CloudShell.Abstractions.Hosting;
 using System.Collections.Concurrent;
 using System.IO.Compression;
 using CloudShell.Abstractions.ResourceManager;
@@ -23,11 +24,13 @@ public sealed record ApplicationArtifactMaterializationResult(
     string EntryPath,
     ApplicationArtifactReference Artifact);
 
-public sealed class ApplicationArtifactFolderResolver : IApplicationArtifactFolderResolver
+public sealed class ApplicationArtifactFolderResolver(IResourceStorage? storage = null) : IApplicationArtifactFolderResolver
 {
     public string GetArtifactFolder(Resource resource)
     {
         ArgumentNullException.ThrowIfNull(resource);
+
+        if (storage is not null) return storage.GetStateDirectory("materialized-apps", resource.EffectiveResourceId);
 
         return Path.Combine(
             Path.GetTempPath(),

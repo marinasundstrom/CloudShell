@@ -66,7 +66,7 @@ public static class EventBrokerResourceTypeServiceCollectionExtensions
             ServiceDescriptor.Scoped<IProviderExecutionHandler, EventBrokerStopExecutionHandler>());
         services.TryAddEnumerable(
             ServiceDescriptor.Scoped<IProviderExecutionHandler, EventBrokerRestartExecutionHandler>());
-        services.TryAddSingleton<EventBrokerRuntimeOptions>();
+        services.TryAddSingleton(sp => BindStorage(sp, new EventBrokerRuntimeOptions()));
         services.TryAddSingleton<EventBrokerProcessRuntimeController>();
         services.AddOptions<ProcessRuntimeSupervisionOptions>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<Microsoft.Extensions.Hosting.IHostedService, ProcessRuntimeHostLifetime<EventBrokerProcessRuntimeController>>());
@@ -76,6 +76,13 @@ public static class EventBrokerResourceTypeServiceCollectionExtensions
             serviceProvider => serviceProvider.GetRequiredService<EventBrokerProcessRuntimeController>());
 
         return services;
+    }
+
+    private static EventBrokerRuntimeOptions BindStorage(IServiceProvider services, EventBrokerRuntimeOptions options)
+    {
+        if (services.GetService<IResourceStorage>() is { } storage)
+            options.DefinitionsDirectory = storage.GetStateDirectory("brokers");
+        return options;
     }
 
     public static IServiceCollection AddEventBrokerResourceType(
@@ -88,7 +95,7 @@ public static class EventBrokerResourceTypeServiceCollectionExtensions
         var options = new EventBrokerRuntimeOptions();
         configureRuntime(options);
 
-        services.AddSingleton(options);
+        services.AddSingleton(sp => BindStorage(sp, options));
         return services.AddEventBrokerResourceType();
     }
 }

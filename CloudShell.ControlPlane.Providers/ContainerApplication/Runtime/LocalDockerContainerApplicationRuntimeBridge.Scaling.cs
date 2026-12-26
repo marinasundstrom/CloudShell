@@ -12,7 +12,7 @@ public sealed partial class LocalDockerContainerApplicationRuntimeBridge
     private readonly ConcurrentDictionary<string, ContainerDemandScaler> scalers = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim scalingGate = new(1, 1);
 
-    private readonly ContainerScalingActivationStore activations = new(configuration, hostEnvironment, environmentScope, options.Value.NameScope);
+    private readonly ContainerScalingActivationStore activations = new(configuration, hostEnvironment, environmentScope, options.Value.NameScope, resourceStorage);
 
     public async Task<bool> RearmScalingAsync(CancellationToken token)
     {

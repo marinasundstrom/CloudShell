@@ -1,3 +1,4 @@
+using CloudShell.Abstractions.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
@@ -52,7 +53,8 @@ public sealed class LocalProcessVolumeAttachments(
                 ?? throw new InvalidOperationException("A mounted volume could not be resolved.");
             if (string.Equals(volume.Attributes.GetString(CloudShellVolumeResourceTypeProvider.Attributes.AccessMode), "ReadOnlyMany", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Read-only volumes require an enforcing runtime adapter.");
-            var source = await FileSystemVolumeMountResolver.ResolveSourceAsync(volume, graph.Resources, hostEnvironment.ContentRootPath, localVolumes, cancellationToken);
+            var source = await FileSystemVolumeMountResolver.ResolveSourceAsync(volume, graph.Resources, hostEnvironment.ContentRootPath, localVolumes, cancellationToken,
+                scope.ServiceProvider.GetService<IResourceStorage>());
             resolved.Add((Path.GetFullPath(mount.TargetPath, root), source));
         }
         var lease = new AttachmentLease();

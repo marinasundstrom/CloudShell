@@ -1,3 +1,4 @@
+using CloudShell.Abstractions.Hosting;
 using System.Globalization;
 using System.Net;
 using CloudShell.Abstractions.ResourceManager;
@@ -17,7 +18,7 @@ public sealed class CoreDnsZoneFilePublishingOptions
 }
 
 public sealed class CoreDnsZoneFilePublishingProvider(
-    IOptions<CoreDnsZoneFilePublishingOptions> options) : INamePublishingProvider
+    IOptions<CoreDnsZoneFilePublishingOptions> options, IResourceStorage? storage = null) : INamePublishingProvider
 {
     private readonly CoreDnsZoneFilePublishingOptions options = options.Value;
 
@@ -44,7 +45,10 @@ public sealed class CoreDnsZoneFilePublishingProvider(
             .Select(CreateEntry)
             .OrderBy(entry => entry.HostName, StringComparer.OrdinalIgnoreCase)
             .ToArray();
-        var outputDirectory = Path.GetFullPath(options.OutputDirectory);
+        var outputDirectory = storage?.GetStateDirectory("dns", context.Definition.Id) ?? Path.GetFullPath(options.OutputDirectory);
+        if (storage is not null && new[] { options.HostsFileName, options.CoreFileName }.Any(name =>
+            Path.GetFileName(name) != name || name is "." or ".." || name.Contains(':')))
+            throw new InvalidOperationException("DNS outputs require plain file names.");
         Directory.CreateDirectory(outputDirectory);
 
         var hostsPath = Path.Combine(outputDirectory, options.HostsFileName);
@@ -59,7 +63,9 @@ public sealed class CoreDnsZoneFilePublishingProvider(
             cancellationToken);
 
         return ResourceProcedureResult.Completed(
-            $"Published {entries.Length.ToString(CultureInfo.InvariantCulture)} CoreDNS host mapping(s) to '{hostsPath}'.");
+            storage is null
+                ? $"Published {entries.Length.ToString(CultureInfo.InvariantCulture)} CoreDNS host mapping(s) to '{hostsPath}'."
+                : $"Published {entries.Length} CoreDNS host mapping(s).");
     }
 
     private static CoreDnsHostEntry CreateEntry(

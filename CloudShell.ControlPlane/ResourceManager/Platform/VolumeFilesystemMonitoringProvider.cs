@@ -1,3 +1,4 @@
+using CloudShell.Abstractions.Hosting;
 using CloudShell.Abstractions.Observability;
 using CloudShell.Abstractions.ResourceManager;
 using Microsoft.Extensions.Hosting;
@@ -7,7 +8,7 @@ namespace CloudShell.ControlPlane.ResourceManager.Platform;
 
 public sealed class VolumeFilesystemMonitoringProvider(
     PlatformResourceStore store,
-    IHostEnvironment? environment = null) : IResourceMonitoringProvider
+    IHostEnvironment? environment = null, IResourceStorage? resourceStorage = null) : IResourceMonitoringProvider
 {
     private const string ProviderName = "cloudshell.volume.filesystem";
     private readonly string? contentRootPath = environment?.ContentRootPath;
@@ -37,7 +38,8 @@ public sealed class VolumeFilesystemMonitoringProvider(
                 now,
                 [],
                 "pending",
-                $"Volume path '{resolved.Path}' has not been materialized yet."));
+                resolved.Source == "managed" ? "Volume has not been materialized yet." :
+                    $"Volume path '{resolved.Path}' has not been materialized yet."));
         }
 
         var usedBytes = GetDirectorySize(resolved.Path, cancellationToken);
@@ -96,6 +98,7 @@ public sealed class VolumeFilesystemMonitoringProvider(
             now,
             metrics,
             maxSizeBytes is { } limit && usedBytes >= limit ? "warning" : "available",
+            resolved.Source == "managed" ? $"Managed volume is using {usedBytes} bytes." :
             maxSizeBytes is { } maxSizeLimit && usedBytes >= maxSizeLimit
                 ? $"Volume path '{resolved.Path}' is using {usedBytes.ToString(CultureInfo.InvariantCulture)} bytes, at or above max size {maxSizeLimit.ToString(CultureInfo.InvariantCulture)} bytes."
                 : $"Volume path '{resolved.Path}' is available."));
@@ -103,6 +106,10 @@ public sealed class VolumeFilesystemMonitoringProvider(
 
     private VolumePathResolution? ResolveVolumePath(Resource resource)
     {
+        if (resourceStorage is not null)
+            return resourceStorage.FindFileDirectory("volumes", resource.Id.ToUpperInvariant()) is { } path
+                ? new VolumePathResolution(path, "managed", null) : null;
+
         var location = GetAttribute(resource, ResourceAttributeNames.VolumeLocation);
         if (!string.IsNullOrWhiteSpace(location))
         {
@@ -185,12 +192,13 @@ public sealed class VolumeFilesystemMonitoringProvider(
                 foreach (var file in Directory.EnumerateFiles(current))
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    total += new FileInfo(file).Length;
+                    var info = new FileInfo(file);
+                    if (info.LinkTarget is null) total += info.Length;
                 }
 
                 foreach (var directory in Directory.EnumerateDirectories(current))
                 {
-                    pending.Push(directory);
+                    if (new DirectoryInfo(directory).LinkTarget is null) pending.Push(directory);
                 }
             }
             catch (IOException)
@@ -208,9 +216,9 @@ public sealed class VolumeFilesystemMonitoringProvider(
     {
         var attributes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            ["storage.volume.path"] = resolution.Path,
             ["storage.volume.source"] = resolution.Source
         };
+        if (resolution.Source != "managed") attributes["storage.volume.path"] = resolution.Path;
         if (!string.IsNullOrWhiteSpace(resolution.StorageResourceId))
         {
             attributes["storage.volume.storageResourceId"] = resolution.StorageResourceId;

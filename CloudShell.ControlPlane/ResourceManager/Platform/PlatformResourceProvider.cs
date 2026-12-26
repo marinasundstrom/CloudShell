@@ -1,3 +1,4 @@
+using CloudShell.Abstractions.Hosting;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
@@ -18,7 +19,7 @@ public sealed class PlatformResourceProvider(
     IEnumerable<ILoadBalancerProvider>? loadBalancerProviders = null,
     IEnumerable<INamePublishingProvider>? namePublishingProviders = null,
     DnsNamePublishingObservationStore? namePublishingObservationStore = null,
-    IHostEnvironment? environment = null) :
+    IHostEnvironment? environment = null, IResourceStorage? resourceStorage = null) :
     IResourceProvider,
     IResourceCreationProvider,
     IResourceProcedureProvider,
@@ -1964,6 +1965,9 @@ public sealed class PlatformResourceProvider(
                 "Storage runtime is provider-managed; CloudShell has no local filesystem observation for this Storage resource.");
         }
 
+        if (resourceStorage is not null)
+            return ("providerManaged", "The host assigns filesystem storage per volume.");
+
         if (string.IsNullOrWhiteSpace(definition.Location))
         {
             return (
@@ -2070,6 +2074,9 @@ public sealed class PlatformResourceProvider(
     private (string Status, string Reason) GetVolumeRuntimeStatus(
         VolumeResourceDefinition definition)
     {
+        if (resourceStorage is not null)
+            return ("providerManaged", "The host assigns the volume directory at attachment.");
+
         if (!string.IsNullOrWhiteSpace(definition.StorageResourceId))
         {
             return GetStorageOwnedVolumeRuntimeStatus(definition);

@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Route [provider runtime files and volumes](docs/resource-storage.md#provider-placement)
+  through the destination's storage allocator and keep managed paths out of volume metrics.
+
 - Assign [Control Plane storage](docs/resource-storage.md) by tenant,
   environment and authenticated user, with separate roots for state and files.
 

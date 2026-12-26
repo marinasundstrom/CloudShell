@@ -1,3 +1,4 @@
+using CloudShell.Abstractions.Hosting;
 using CloudShell.Abstractions.ResourceManager;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -45,7 +46,8 @@ public sealed class FileSystemVolumeMountResolver(
                 ?? throw new InvalidOperationException("A mounted volume could not be resolved.");
             if (string.Equals(volume.Attributes.GetString(CloudShellVolumeResourceTypeProvider.Attributes.AccessMode), "ReadOnlyMany", StringComparison.OrdinalIgnoreCase) && !mount.ReadOnly)
                 throw new InvalidOperationException("A read-only volume cannot be attached as writable.");
-            var source = await ResolveSourceAsync(volume, graph.Resources, hostEnvironment?.ContentRootPath ?? throw new InvalidOperationException("Volume attachment requires a configured execution host content root."), localVolumes, cancellationToken);
+            var source = await ResolveSourceAsync(volume, graph.Resources, hostEnvironment?.ContentRootPath ?? throw new InvalidOperationException("Volume attachment requires a configured execution host content root."), localVolumes, cancellationToken,
+                scope.ServiceProvider.GetService<IResourceStorage>());
             ValidateMountField(source);
             resolved.Add(new(mount.Volume, source, mount.TargetPath, mount.ReadOnly));
         }
@@ -70,7 +72,8 @@ public sealed class FileSystemVolumeMountResolver(
     }
 
     public static async ValueTask<string> ResolveSourceAsync(Resource volume, IReadOnlyList<Resource> resources,
-        string basePath, DirectoryLocalVolumeProvisioner? localVolumes, CancellationToken cancellationToken)
+        string basePath, DirectoryLocalVolumeProvisioner? localVolumes, CancellationToken cancellationToken,
+        IResourceStorage? allocation = null)
     {
         if (volume.Type.TypeId == LocalVolumeResourceTypeProvider.ResourceTypeId)
         {
@@ -88,6 +91,15 @@ public sealed class FileSystemVolumeMountResolver(
             !string.Equals(provider, StorageProviderNames.LocalStorage, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("This volume requires a provider-specific attachment adapter.");
         var location = volume.Attributes.GetString(CloudShellVolumeResourceTypeProvider.Attributes.Location);
+        if (allocation is not null)
+        {
+            // A declaration cannot select a host path or another resource's directory.
+            var subPath = volume.Attributes.GetString(CloudShellVolumeResourceTypeProvider.Attributes.SubPath);
+            foreach (var value in new[] { location, subPath })
+                if (!string.IsNullOrEmpty(value) && (Path.IsPathRooted(value) || value.Split('/', '\\').Contains("..")))
+                    throw new InvalidOperationException("Scoped volume declarations cannot select host paths.");
+            return allocation.GetFileDirectory("volumes", volume.EffectiveResourceId.ToUpperInvariant());
+        }
         if (!string.IsNullOrWhiteSpace(location)) return ResolvePath(location, null, basePath);
         var storageIds = volume.State.StartupDependencies.Select(reference => reference.TryGetResourceId(out var id) ? id : null).ToArray();
         var storage = resources.Where(candidate => candidate.Type.TypeId == StorageResourceTypeProvider.ResourceTypeId &&

@@ -1,3 +1,4 @@
+using CloudShell.Abstractions.Hosting;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -14,7 +15,7 @@ internal sealed class ContainerScalingActivationStore
     private readonly string directory;
 
     public ContainerScalingActivationStore(IConfiguration configuration, IHostEnvironment? host,
-        ResourceEnvironmentScope? environment, string? nameScope)
+        ResourceEnvironmentScope? environment, string? nameScope, IResourceStorage? storage = null)
     {
         var root = host?.ContentRootPath ?? Directory.GetCurrentDirectory();
         var configured = configuration["CloudShell:DataDirectory"];
@@ -23,7 +24,8 @@ internal sealed class ContainerScalingActivationStore
             configuration["CloudShell:InstanceId"], configuration["CloudShell:EnvironmentId"]);
         var scope = JsonSerializer.Serialize(new[] { environment.InstanceId, environment.EnvironmentId,
             nameScope ?? configuration["CloudShell:RuntimeNameScope"] });
-        directory = Path.Combine(dataRoot, "Data", "container-scaling", Hash(scope));
+        directory = storage?.GetStateDirectory("container-scaling", scope)
+            ?? Path.Combine(dataRoot, "Data", "container-scaling", Hash(scope));
     }
 
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));

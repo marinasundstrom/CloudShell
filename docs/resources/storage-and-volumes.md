@@ -311,6 +311,16 @@ container replica. `readOnly` becomes Docker's `readonly` option; a `ReadOnlyMan
 volume cannot be requested writable. Hosts may replace the resolver for other
 storage backends, but must preserve attachment validation and locality rules.
 
+On [scoped hosts](../resource-storage.md), local volume attachments use
+host-assigned directories under the files root. A `cloudshell.volume` uses
+its logical ID. Direct absolute paths and parent traversal are rejected.
+A storage declaration cannot redirect the mount to a different root. Volume
+monitoring uses the same allocation and omits the physical path. For
+`storage.volume`, the directory provisioner's root is assigned by the host.
+Move any existing data before switching to scoped hosting.
+
+On unscoped hosts the following rules apply.
+
 The directory provisioner registered by `AddDirectoryLocalVolumeProvisioner`
 provides backing directories for `storage.volume`; attachment provisions these
 idempotently and retains all data. SQL Server and RabbitMQ accept this type for

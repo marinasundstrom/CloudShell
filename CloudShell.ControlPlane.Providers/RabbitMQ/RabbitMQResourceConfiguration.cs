@@ -1,3 +1,4 @@
+using CloudShell.Abstractions.Hosting;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -239,7 +240,7 @@ public sealed class InMemoryRabbitMQBootstrapCredentialProvider :
 }
 
 public sealed class LocalRabbitMQBootstrapCredentialProvider(
-    IHostEnvironment hostEnvironment) : RabbitMQBootstrapCredentialProviderBase
+    IHostEnvironment hostEnvironment, IResourceStorage? storage = null) : RabbitMQBootstrapCredentialProviderBase
 {
     private readonly Dictionary<string, RabbitMQBootstrapCredentials> managedCredentials =
         new(StringComparer.OrdinalIgnoreCase);
@@ -335,6 +336,7 @@ public sealed class LocalRabbitMQBootstrapCredentialProvider(
     }
 
     private string GetCredentialFilePath(string resourceId) =>
+        storage is not null ? Path.Combine(storage.GetStateDirectory("rabbitmq-credentials", resourceId), "bootstrap.json") :
         Path.Combine(
             hostEnvironment.ContentRootPath,
             "Data",

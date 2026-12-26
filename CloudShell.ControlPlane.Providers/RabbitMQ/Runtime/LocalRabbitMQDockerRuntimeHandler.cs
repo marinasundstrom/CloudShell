@@ -1,3 +1,4 @@
+using CloudShell.Abstractions.Hosting;
 using CloudShell.Abstractions.ControlPlane;
 using CloudShell.Abstractions.ResourceManager;
 using Microsoft.Extensions.Configuration;
@@ -290,11 +291,12 @@ public sealed class LocalRabbitMQDockerRuntimeHandler(
         }
 
         var volume = FindResolvedResource(graphResolution.Resources, mount.Volume);
-        if (volume.Type.TypeId == LocalVolumeResourceTypeProvider.ResourceTypeId)
+        var allocation = scope.ServiceProvider.GetService<IResourceStorage>();
+        if (allocation is not null || volume.Type.TypeId == LocalVolumeResourceTypeProvider.ResourceTypeId)
         {
             FileSystemVolumeMountResolver.EnsureLocalContainerHost(resource, commandPlatform);
             var localPath = await FileSystemVolumeMountResolver.ResolveSourceAsync(
-                volume, graphResolution.Resources, hostEnvironment.ContentRootPath, localVolumes, cancellationToken);
+                volume, graphResolution.Resources, hostEnvironment.ContentRootPath, localVolumes, cancellationToken, allocation);
             return new(localPath, mount.TargetPath, mount.ReadOnly);
         }
         if (volume.Type.TypeId != CloudShellVolumeResourceTypeProvider.ResourceTypeId)

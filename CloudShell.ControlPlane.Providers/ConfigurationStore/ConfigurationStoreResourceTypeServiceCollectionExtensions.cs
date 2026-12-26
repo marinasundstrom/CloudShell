@@ -75,7 +75,7 @@ public static class ConfigurationStoreResourceTypeServiceCollectionExtensions
             ServiceDescriptor.Scoped<IProviderExecutionHandler, ConfigurationStoreRestartExecutionHandler>());
         services.TryAddEnumerable(
             ServiceDescriptor.Scoped<IProviderExecutionHandler, ConfigurationStoreInspectExecutionHandler>());
-        services.TryAddSingleton<ConfigurationStoreRuntimeOptions>();
+        services.TryAddSingleton(sp => BindStorage(sp, new ConfigurationStoreRuntimeOptions()));
         services.TryAddSingleton<
             IConfigurationStoreRuntimeSettingManager,
             ConfigurationStoreRuntimeSettingManager>();
@@ -96,6 +96,13 @@ public static class ConfigurationStoreResourceTypeServiceCollectionExtensions
         return services;
     }
 
+    private static ConfigurationStoreRuntimeOptions BindStorage(IServiceProvider services, ConfigurationStoreRuntimeOptions options)
+    {
+        if (services.GetService<IResourceStorage>() is { } storage)
+            options.DefinitionsDirectory = storage.GetStateDirectory("configuration");
+        return options;
+    }
+
     public static IServiceCollection AddConfigurationStoreResourceType(
         this IServiceCollection services,
         Action<ConfigurationStoreRuntimeOptions> configureRuntime)
@@ -106,7 +113,7 @@ public static class ConfigurationStoreResourceTypeServiceCollectionExtensions
         var options = new ConfigurationStoreRuntimeOptions();
         configureRuntime(options);
 
-        services.AddSingleton(options);
+        services.AddSingleton(sp => BindStorage(sp, options));
         return services.AddConfigurationStoreResourceType();
     }
 

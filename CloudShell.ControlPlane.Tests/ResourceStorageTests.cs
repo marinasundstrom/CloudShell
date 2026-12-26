@@ -1,5 +1,7 @@
 using CloudShell.Abstractions.Hosting;
 using CloudShell.Abstractions.Shell;
+using CloudShell.ControlPlane.Providers;
+using CloudShell.ResourceModel;
 using CloudShell.ControlPlane.Hosting;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -98,6 +100,41 @@ public sealed class ResourceStorageTests : IDisposable
         await using var anonymous = app.Services.CreateAsyncScope();
         Assert.Throws<UnauthorizedAccessException>(() =>
             anonymous.ServiceProvider.GetRequiredService<IUserStorage>().GetDirectory("settings"));
+    }
+
+    [Fact]
+    public async Task ProvidersUseScopedStateAndVolumesWithoutTrustingTemplateLocations()
+    {
+        var builder = Create("team", "test");
+        builder.Services.AddBuiltInResourceModelProviderTypes();
+        builder.Services.AddConfigurationStoreResourceType(o => o.DefinitionsDirectory = root.FullName);
+        builder.Services.AddDirectoryLocalVolumeProvisioner(root.FullName);
+        await using var app = builder.Build();
+        var storage = app.Services.GetRequiredService<IResourceStorage>();
+        Assert.Equal(storage.GetStateDirectory("configuration"),
+            app.Services.GetRequiredService<ConfigurationStoreRuntimeOptions>().DefinitionsDirectory);
+        Assert.Equal(storage.GetStateDirectory("vaults"),
+            app.Services.GetRequiredService<SecretsVaultRuntimeOptions>().DefinitionsDirectory);
+        Assert.Equal(storage.GetStateDirectory("devices"),
+            app.Services.GetRequiredService<DeviceRegistryRuntimeOptions>().DefinitionsDirectory);
+        Assert.Equal(storage.GetStateDirectory("brokers"),
+            app.Services.GetRequiredService<EventBrokerRuntimeOptions>().DefinitionsDirectory);
+
+        var graph = new ResourceGraphBuilder();
+        graph.AddLocalStorage("storage", root.FullName).AddVolume("data", subPath: "orders");
+        var resolver = new ResourceResolver([StorageResourceTypeProvider.ClassDefinition],
+            [new StorageResourceTypeProvider().TypeDefinition, new CloudShellVolumeResourceTypeProvider().TypeDefinition]);
+        var resources = graph.BuildGraph().Resources.Select(state => resolver.Resolve(state)).ToArray();
+        var volume = resources.Single(resource => resource.Name == "data");
+        var key = volume.EffectiveResourceId.ToUpperInvariant();
+        Assert.Null(storage.FindFileDirectory("volumes", key));
+        var path = await FileSystemVolumeMountResolver.ResolveSourceAsync(volume, resources, root.FullName, null,
+            default, storage);
+        Assert.Equal(storage.FindFileDirectory("volumes", key), path);
+        Assert.StartsWith(Path.Combine(root.FullName, "mounted"), path);
+        Assert.False(Directory.Exists(Path.Combine(root.FullName, "orders")));
+        Assert.Equal(storage.GetStateDirectory("materialized-apps", volume.EffectiveResourceId),
+            new ApplicationArtifactFolderResolver(storage).GetArtifactFolder(volume));
     }
 
     [Fact]

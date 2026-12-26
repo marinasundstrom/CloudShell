@@ -69,7 +69,7 @@ public static class DeviceRegistryResourceTypeServiceCollectionExtensions
             ServiceDescriptor.Scoped<IProviderExecutionHandler, DeviceRegistryRestartExecutionHandler>());
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IResourceProjectionProvider, DeviceRegistryResourceProjectionProvider>());
-        services.TryAddSingleton<DeviceRegistryRuntimeOptions>();
+        services.TryAddSingleton(sp => BindStorage(sp, new DeviceRegistryRuntimeOptions()));
         services.TryAddSingleton<IDeviceRegistryRuntimeDeviceManager, DeviceRegistryRuntimeDeviceManager>();
         services.TryAddSingleton<DeviceRegistryProcessRuntimeController>();
         services.AddOptions<ProcessRuntimeSupervisionOptions>();
@@ -83,6 +83,13 @@ public static class DeviceRegistryResourceTypeServiceCollectionExtensions
         return services;
     }
 
+    private static DeviceRegistryRuntimeOptions BindStorage(IServiceProvider services, DeviceRegistryRuntimeOptions options)
+    {
+        if (services.GetService<IResourceStorage>() is { } storage)
+            options.DefinitionsDirectory = storage.GetStateDirectory("devices");
+        return options;
+    }
+
     public static IServiceCollection AddDeviceRegistryResourceType(
         this IServiceCollection services,
         Action<DeviceRegistryRuntimeOptions> configureRuntime)
@@ -93,7 +100,7 @@ public static class DeviceRegistryResourceTypeServiceCollectionExtensions
         var options = new DeviceRegistryRuntimeOptions();
         configureRuntime(options);
 
-        services.AddSingleton(options);
+        services.AddSingleton(sp => BindStorage(sp, options));
         return services.AddDeviceRegistryResourceType();
     }
 

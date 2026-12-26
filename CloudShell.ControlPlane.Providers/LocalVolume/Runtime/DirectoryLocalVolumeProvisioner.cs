@@ -1,3 +1,4 @@
+using CloudShell.Abstractions.Hosting;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
@@ -82,8 +83,12 @@ public static class DirectoryLocalVolumeServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         var provisioner = new DirectoryLocalVolumeProvisioner(rootDirectory);
         services.AddLocalVolumeResourceType();
-        services.Replace(ServiceDescriptor.Singleton(provisioner));
-        services.Replace(ServiceDescriptor.Singleton<ILocalVolumeProvisioner>(provisioner));
+        services.Replace(ServiceDescriptor.Singleton<DirectoryLocalVolumeProvisioner>(sp =>
+            sp.GetService<IResourceStorage>() is { } storage
+                ? new DirectoryLocalVolumeProvisioner(storage.GetFileDirectory("local-volumes"))
+                : provisioner));
+        services.Replace(ServiceDescriptor.Singleton<ILocalVolumeProvisioner>(sp =>
+            sp.GetRequiredService<DirectoryLocalVolumeProvisioner>()));
         return services;
     }
 }
