@@ -130,6 +130,29 @@ Larger requests return 413. The service stages the body in temporary storage
 before committing metadata and content in one transaction. Reads use a
 consistent snapshot. List pages reflect live state between requests.
 
+## CLI
+
+Set `CLOUDSHELL_BLOB_TOKEN` through your credential manager with a token
+for the storage audience. Supply a trusted service base URL explicitly.
+The CLI ignores Control Plane credentials for object transfers and disables
+redirects. Use `cloudshell resource show cloudshell.blob-container:orders`
+to inspect the registered resource. Verify the destination before sending
+storage credentials.
+
+```sh
+endpoint=https://storage.example.test
+cloudshell blob upload orders reports/april.csv april.csv --endpoint "$endpoint" --content-type text/csv
+cloudshell blob list orders --endpoint "$endpoint" --prefix reports/
+cloudshell blob download orders reports/april.csv copy.csv --endpoint "$endpoint"
+cloudshell blob delete orders reports/april.csv --endpoint "$endpoint" --if-match "$etag"
+```
+
+Upload creates a new object. To replace it, supply `--if-match` with
+the quoted ETag from upload or list output. Both commands emit one JSON
+object per line. Download preserves existing files. Delete is unconditional
+unless you pass `--if-match`. Exit codes are 0 for success, 1 for failed
+operations and 2 for usage errors.
+
 ## .NET client
 
 Reference `CloudShell.BlobStorage.Client`. Supply an HttpClient with the
@@ -161,7 +184,7 @@ the service cursor automatically.
 
 The service owns object bytes, ETags, listing and data access. The resource
 ID above scopes a grant. Provisioning is currently host configuration.
-Resource Manager browsing and CLI file commands remain follow-up work.
+Resource Manager browsing remains follow-up work.
 Future providers and SDKs must preserve container isolation, binary content,
 literal key semantics, pagination, atomic conditional writes and error
 status codes. Keep data transfer outside resource inventory and diagnostics.

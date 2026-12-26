@@ -14,11 +14,16 @@ Usage:
   cloudshell resource list [--control-plane <url>] [--type <type>] [--class <class>] [--registered <true|false>]
   cloudshell resource show <resource-id> [--control-plane <url>]
   cloudshell resource action execute <resource-id> <action-id> [--control-plane <url>]
+  cloudshell blob list <container> --endpoint <url> [--prefix <prefix>]
+  cloudshell blob upload <container> <name> <file> --endpoint <url> [--content-type <mime>] [--if-match <etag>]
+  cloudshell blob download <container> <name> <file> --endpoint <url>
+  cloudshell blob delete <container> <name> --endpoint <url> [--if-match <etag>]
   cloudshell template apply <template.yaml|template.json> [--control-plane <url>] [--mode <mode>] [--start] [--host-project <path>] [--data-dir <path>] [--host-settings <path>] [--bearer-token <token>]
   cloudshell host names add <host-name> <ip-address> [--hosts-file <path>] [--dry-run]
   cloudshell host names remove <host-name> [--hosts-file <path>] [--dry-run]
 
 Commands:
+  blob                   Use CLOUDSHELL_BLOB_TOKEN for storage. Upload creates unless --if-match is supplied.
   run                    Run a ResourceTemplate with the foreground local development host.
   control-plane start    Start a local CloudShell Control Plane process and record daemon state.
   control-plane stop     Stop the recorded local Control Plane process.

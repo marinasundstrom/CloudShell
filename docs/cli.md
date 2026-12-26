@@ -1,5 +1,8 @@
 # CloudShell CLI
 
+Use [blob commands](resources/blob-storage.md#cli) for object data.
+They authenticate directly to the storage service with a separate token.
+
 The CloudShell CLI is the command-line entry point for local-development and
 automation workflows. Its command shape should be closer to Azure CLI than to a
 single-purpose app launcher: command groups manage CloudShell surfaces and

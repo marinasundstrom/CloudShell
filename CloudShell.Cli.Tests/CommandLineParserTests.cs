@@ -6,6 +6,17 @@ namespace CloudShell.Cli.Tests;
 public sealed class CommandLineParserTests
 {
     [Theory]
+    [InlineData("blob list orders")]
+    [InlineData("blob list orders --endpoint http://storage.example.test")]
+    [InlineData("blob list orders --endpoint https://user@storage.example.test")]
+    [InlineData("blob delete orders key --endpoint https://storage.example.test --if-match *")]
+    [InlineData("blob upload orders key --endpoint https://storage.example.test")]
+    [InlineData("blob list orders --endpoint https://storage.example.test --bearer-token bad")]
+    public void BlobCommandsRequireAnExplicitSafeDestination(string arguments) =>
+        Assert.Throws<CliUsageException>(() => CommandLineParser.Parse(arguments.Split(' ')));
+
+
+    [Theory]
     [InlineData("run --help")]
     [InlineData("run app.yaml -h")]
     [InlineData("resource show --help")]

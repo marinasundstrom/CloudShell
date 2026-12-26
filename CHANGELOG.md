@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Add [CLI blob transfers](docs/resources/blob-storage.md#cli) with explicit
+  service credentials, conditional uploads and non-overwriting downloads.
+
 - Add [blob container builders](docs/resources/blob-storage.md#launchers)
   to the C#, Go, Java, Python and TypeScript launcher workflows.
 
