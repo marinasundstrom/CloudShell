@@ -204,6 +204,34 @@ dotnet run --project CloudShell.Cli -- template apply ./cloudshell.template.yaml
   --control-plane https://control-plane.example.com
 ```
 
+For a [scoped deployment](resource-templates.md#scoped-template-deployment),
+choose an existing group and use a credential for the intended destination.
+The CLI reads `CLOUDSHELL_CONTROL_PLANE_TOKEN` or the active profile and
+loads the schema from the selected Control Plane. For example, save this
+as `orders.yaml` and replace the image with a published digest.
+
+```yaml
+name: Orders
+environmentId: test
+metadata:
+  resourceGroup.id: orders
+resources:
+  - type: application.container-app
+    name: orders
+    image: registry.example.test/orders@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+```
+
+```bash
+cloudshell template apply orders.yaml --control-plane https://test.example.org --mode create-only
+cloudshell template apply orders.yaml --control-plane https://test.example.org --mode create-or-update
+```
+
+Keep the resource ID stable when changing the image digest. Use
+`--mode update-existing` to prevent accidental creation. Exit status 0
+means the template committed without error diagnostics. A denied or
+uncommitted apply or a committed result with errors exits 1. Check
+workload readiness separately. Invalid command usage exits 2.
+
 YAML is the preferred authoring format. Use `.json` when a workflow needs the
 JSON `ResourceTemplate` projection used by the Control Plane API.
 

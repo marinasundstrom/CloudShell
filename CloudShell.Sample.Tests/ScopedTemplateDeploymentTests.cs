@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
@@ -58,6 +59,7 @@ public sealed class ScopedTemplateDeploymentTests : IAsyncLifetime
         builder.Services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, Pipeline>("Deployment", _ => { });
         var plane = builder.AddCloudShellControlPlane();
         plane.UseContainerApplicationResourceProvider();
+        builder.Services.AddSingleton<IContainerApplicationRuntimeHandler, DeploymentTestRuntime>();
         plane.DefineResources(resources =>
         {
             resources.AddResourceGroup("orders", "Orders");
@@ -122,6 +124,65 @@ public sealed class ScopedTemplateDeploymentTests : IAsyncLifetime
         using var response = await http.PostAsJsonAsync("api/control-plane/v1/resource-templates/apply",
             new ResourceTemplateApplyRequest(template));
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task CliAppliesRetriesAndUpdatesOnlyInTheAuthorizedGroup()
+    {
+        var bin = new DirectoryInfo(AppContext.BaseDirectory);
+        var repository = bin.Parent!.Parent!.Parent!.Parent!;
+        var cli = Path.Combine(repository.FullName, "CloudShell.Cli", "bin", bin.Parent.Name, bin.Name, "cloudshell.dll");
+        Assert.True(File.Exists(cli), "Build the solution before running the CLI integration test.");
+        var file = Path.Combine(root.FullName, "orders.yaml");
+
+        async Task Apply(string group, string image, string mode, int expected)
+        {
+            await File.WriteAllTextAsync(file, $$"""
+                name: Orders
+                environmentId: test
+                metadata:
+                  resourceGroup.id: {{group}}
+                resources:
+                  - type: application.container-app
+                    name: orders
+                    image: {{image}}
+                """);
+            var start = new ProcessStartInfo("dotnet")
+            {
+                WorkingDirectory = root.FullName,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                ArgumentList = { cli, "template", "apply", file, "--control-plane", http.BaseAddress!.AbsoluteUri,
+                    "--mode", mode, "--state-dir", root.FullName }
+            };
+            start.Environment["CLOUDSHELL_CONTROL_PLANE_TOKEN"] = "orders";
+            using var process = Process.Start(start)!;
+            var stdout = process.StandardOutput.ReadToEndAsync();
+            var stderr = process.StandardError.ReadToEndAsync();
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+            try { await process.WaitForExitAsync(timeout.Token); }
+            finally { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+            var output = await stdout + await stderr;
+            Assert.True(expected == process.ExitCode, output);
+            if (expected == 0) Assert.Contains("Template applied.", output);
+        }
+
+        await Apply("billing", First, "create-only", 1);
+        Assert.Empty(app.Services.GetRequiredService<ResourceGraphModel>().GetSnapshot().Resources);
+        await Apply("orders", First, "create-only", 0);
+        Assert.Equal(First, Image(Orders));
+        await Apply("orders", First, "create-or-update", 0);
+        await Apply("orders", Second, "update-existing", 0);
+        await Apply("billing", First, "update-existing", 1);
+        Assert.Equal(Second, Image(Orders));
+        var runtime = Assert.IsType<DeploymentTestRuntime>(app.Services.GetRequiredService<IContainerApplicationRuntimeHandler>());
+        Assert.Contains((Orders, Second), runtime.Images);
+        Assert.All(runtime.Images, entry => Assert.Equal(Orders, entry.Id));
+        var registration = Assert.Single(await destination.ListResourceRegistrationsAsync());
+        Assert.Equal(Orders, registration.ResourceId);
+        Assert.Equal("orders", registration.ResourceGroupId);
     }
 
     [Fact]

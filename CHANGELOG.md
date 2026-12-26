@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Verify [scoped CLI deployments](docs/cli.md#apply-resource-templates) against
+  a running CloudShell destination and return failure for uncommitted applies.
+
 - Authorize [scoped template deployment](docs/resource-templates.md#scoped-template-deployment)
   before graph changes ([ADR-20261226-013](ADR.md#adr-20261226-013-authorize-the-complete-deployment-before-graph-commit)).
 

@@ -217,9 +217,11 @@ internal static class CloudShellCli
                             apply.BearerToken,
                             cancellationToken));
 
-                console.MarkupLine(applyResult.IsCommitted
-                    ? "[green]Template applied.[/]"
-                    : "[yellow]Template was not committed.[/]");
+                console.MarkupLine(!applyResult.IsCommitted
+                    ? "[yellow]Template was not committed.[/]"
+                    : applyResult.HasErrors
+                        ? "[red]Template committed with errors. Check diagnostics before retrying.[/]"
+                        : "[green]Template applied.[/] Check workload readiness separately.");
 
                 if (applyResult.Diagnostics.Count != 0)
                 {
@@ -242,7 +244,7 @@ internal static class CloudShellCli
                     console.Write(table);
                 }
 
-                return applyResult.HasErrors ? 1 : 0;
+                return applyResult.IsCommitted && !applyResult.HasErrors ? 0 : 1;
             default:
                 console.MarkupLine("[red]Unsupported command.[/]");
                 return 2;
