@@ -45,6 +45,13 @@ public sealed class ContainerApplicationResourceDefinitionBuilder(string name) :
     public ContainerApplicationResourceDefinitionBuilder WithReplicas(long replicas) =>
         SetScalarAttribute(ContainerApplicationResourceTypeProvider.Attributes.ContainerReplicas, replicas);
 
+    public ContainerApplicationResourceDefinitionBuilder WithScalingRules(ContainerScalingRules rules)
+    {
+        foreach (var (attribute, value) in rules.ToAttributes())
+            SetAttribute(attribute, value);
+        return this;
+    }
+
     public ContainerApplicationResourceDefinitionBuilder WithSessionAffinity(
         ResourceOrchestratorSessionAffinityMode mode,
         string? cookieName = null,

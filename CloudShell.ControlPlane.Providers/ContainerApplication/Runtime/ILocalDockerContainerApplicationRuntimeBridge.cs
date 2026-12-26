@@ -5,6 +5,10 @@ namespace CloudShell.ControlPlane.Providers;
 
 public interface ILocalDockerContainerApplicationRuntimeBridge
 {
+    int? GetDemandReplicaCount(GraphResource resource) => null;
+
+    Task UpdateScalingRulesAsync(string resourceId, ContainerScalingRules rules, CancellationToken token) => Task.CompletedTask;
+
     bool CanHandle(GraphResource resource);
 
     bool TryResolveDefinition(

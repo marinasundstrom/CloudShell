@@ -36,6 +36,8 @@ from C# and a non-C# Launcher. Track missing support in
 
 ## Current Foundation
 
+[Container app demand scaling](resources/container-apps.md#demand-based-scaling) covers single-host Docker, HTTP and RabbitMQ. Distributed activation, host-failure recovery and additional work-stream providers remain follow-up work.
+
 The current foundation is a resource model with programmatic declarations,
 Resource Manager UI, provider-owned configuration, endpoint-network mappings,
 identity-backed service integrations, sample smoke coverage, and a Control
@@ -534,7 +536,7 @@ platform fronts or repeatedly polishing secondary editor surfaces:
   messages with internal IDs when a readable label exists.
 - Keep endpoint contracts address-less and require concrete reachability through
   endpoint network mappings.
-- Avoid broad IAM, deployment history, autoscaling, advanced service resources,
+- Avoid broad IAM, deployment history, distributed autoscaling, advanced service resources,
   broad shell-composition work, and on-premise hosting work unless a supported
   MVP sample exposes a blocking gap.
 
@@ -625,7 +627,7 @@ If the answer is no, defer the work unless it is a security fix, keeps the
 supported sample suite green, or removes a direct blocker from one of the
 items above. In particular, do not spend additional MVP cycles on broad
 Environment-tab polish, IAM administration, shell-composition implementation,
-deployment history, autoscaling, external deployment projection, or
+deployment history, distributed autoscaling, external deployment projection, or
 on-premise-hosting features unless they become blocking sample evidence.
 
 ### Local Development MVP Target
@@ -712,7 +714,7 @@ Prioritize the remaining local-dev work in this order:
    samples.
 
 Defer the following unless a supported MVP sample exposes a blocking gap:
-broad IAM administration, deployment history, autoscaling, advanced service
+broad IAM administration, deployment history, distributed autoscaling, advanced service
 resources, shell-composition implementation, provider-backed DNS propagation,
 network-level service registries, external deployment projection,
 external-format import/code generation, and initial on-premise hosting.
@@ -737,7 +739,7 @@ Active MVP tie-off queue:
    on DNS/name mapping, local exposure, and any remaining sample-local identity
    bridge that is visible in the app-management loop.
 3. **Make exposed container-app runtime behavior coherent.** Keep rich rollout
-   history, autoscaling, traffic splitting, and public deployment semantics
+   history, distributed autoscaling, traffic splitting, and public deployment semantics
    deferred, but make start, stop, restart, image update, replica update,
    readiness, route rebinding, cleanup, and diagnostics read as one local
    provider path for supported samples.
@@ -951,7 +953,7 @@ listed here before pulling in broader proposal work.
    local processes, ad-hoc containers, and Resource Manager-managed
    sub-resources, while projecting only the artifacts whose resource identity
    has operational value.
-15. Advanced app and environment concepts: defer autoscaling, backend pools,
+15. Advanced app and environment concepts: defer distributed autoscaling, backend pools,
    traffic splitting, provider-backed network-level service discovery,
    provider-backed DNS propagation, external deployment projection,
    formal resource definition pipeline integration, external-format resource
@@ -1657,7 +1659,7 @@ The current model boundaries should hold through the MVP:
 The following work should stay out of the MVP unless a release-gating sample
 forces a smaller slice:
 
-- Autoscaling, traffic splitting, backend pools, provider-materialized TLS
+- Distributed autoscaling, traffic splitting, backend pools, provider-materialized TLS
   binding beyond the current Traefik PEM certificate path, rollout history,
   restore-to-revision-state behavior, state merge from revisions, and
   first-class deployment resources.

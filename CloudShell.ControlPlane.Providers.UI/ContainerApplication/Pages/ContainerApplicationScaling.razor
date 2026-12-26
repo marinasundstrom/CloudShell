@@ -48,43 +48,50 @@ else
             {
                 <p role="alert">Could not refresh scaling data. Showing the last available replica information.</p>
             }
-            <ReplicaCapacitySummary Requested="@RequestedReplicaSlots" Assigned="@(IsReplicated ? OccupiedReplicaSlots : null)"
-                                    Running="@RunningLabel" AttentionStates="AttentionStates" ShowDetail="true" />
-            <ResourceDetailsDisclosure Title="Scale details">
-                <dt>Mode</dt>
-                <dd>@(IsReplicated ? "Replicated" : "Single instance")</dd>
-                <dt>Requested replicas</dt>
-                <dd>@RequestedReplicaSlots</dd>
-                @if (IsReplicated)
-                {
-                    <dt>Assigned replicas</dt>
-                    <dd>@OccupiedReplicaSlots</dd>
-                    <dt>Reconciliation</dt>
-                    <dd>@GetReplicaSlotStateSummary()</dd>
-                }
-                <dt>Session affinity</dt>
-                <dd>@GetSessionAffinityLabel(Resource)</dd>
-            </ResourceDetailsDisclosure>
+            @if (AutomaticRules is { } rules)
+            {
+                <p>@MaterializedReplicas.Count running · Automatic range @rules.MinReplicas–@rules.MaxReplicas</p>
+            }
+            else
+            {
+                <ReplicaCapacitySummary Requested="@RequestedReplicaSlots" Assigned="@(IsReplicated ? OccupiedReplicaSlots : null)"
+                                        Running="@RunningLabel" AttentionStates="AttentionStates" ShowDetail="true" />
+                <ResourceDetailsDisclosure Title="Scale details">
+                    <dt>Mode</dt>
+                    <dd>@(IsReplicated ? "Replicated" : "Single instance")</dd>
+                    <dt>Requested replicas</dt>
+                    <dd>@RequestedReplicaSlots</dd>
+                    @if (IsReplicated)
+                    {
+                        <dt>Assigned replicas</dt>
+                        <dd>@OccupiedReplicaSlots</dd>
+                        <dt>Reconciliation</dt>
+                        <dd>@GetReplicaSlotStateSummary()</dd>
+                    }
+                    <dt>Session affinity</dt>
+                    <dd>@GetSessionAffinityLabel(Resource)</dd>
+                </ResourceDetailsDisclosure>
 
-            <InlineFormRow>
-                <Fields>
-                    <div>
-                        <FluentNumberField TValue="int"
-                                           Id="graph-container-app-replicas" Label="Replicas"
-                                           Min="1"
-                                           Disabled="@(IsReadOnly || IsUpdatingReplicas || IsUpdatingRouting)"
-                                           @bind-Value="Replicas" @bind-Value:after="MarkReplicasDirty" />
-                    </div>
-                </Fields>
-                <Actions>
-                    <FluentButton Appearance="Appearance.Accent"
-                                  IconStart="@(new Icons.Regular.Size20.ArrowSyncCircle())"
-                                  Disabled="@(!CanUpdateReplicaCount)"
-                                  OnClick="UpdateReplicasAsync">
-                        @(IsUpdatingReplicas ? "Updating replicas" : "Update replicas")
-                    </FluentButton>
-                </Actions>
-            </InlineFormRow>
+                <InlineFormRow>
+                    <Fields>
+                        <div>
+                            <FluentNumberField TValue="int"
+                                               Id="graph-container-app-replicas" Label="Replicas"
+                                               Min="1"
+                                               Disabled="@(IsReadOnly || IsUpdatingReplicas || IsUpdatingRouting)"
+                                               @bind-Value="Replicas" @bind-Value:after="MarkReplicasDirty" />
+                        </div>
+                    </Fields>
+                    <Actions>
+                        <FluentButton Appearance="Appearance.Accent"
+                                      IconStart="@(new Icons.Regular.Size20.ArrowSyncCircle())"
+                                      Disabled="@(!CanUpdateReplicaCount)"
+                                      OnClick="UpdateReplicasAsync">
+                            @(IsUpdatingReplicas ? "Updating replicas" : "Update replicas")
+                        </FluentButton>
+                    </Actions>
+                </InlineFormRow>
+            }
 
             @if (!string.IsNullOrWhiteSpace(ReplicaUpdateMessage))
             {
@@ -96,6 +103,8 @@ else
             }
         </ChildContent>
     </ResourcePanel>
+
+    <ContainerScalingRuleEditor @key="Resource.Id" Resource="Resource" ReadOnly="@(IsReadOnly || LoadFailed)" OnSaved="RefreshAsync" />
 
     <ResourcePanel Title="Routing">
         <InlineFormRow>
@@ -183,6 +192,8 @@ else
     private bool IsUpdatingRouting { get; set; }
     private string? RoutingUpdateMessage { get; set; }
     private ResourceSignalSeverity? RoutingUpdateSeverity { get; set; }
+
+    private ContainerScalingRules? AutomaticRules => ContainerScalingRules.Read(id => Resource?.ResourceAttributes.GetValueOrDefault(id.ToString()));
 
     private bool CanUpdateReplicaCount =>
         !IsReadOnly &&

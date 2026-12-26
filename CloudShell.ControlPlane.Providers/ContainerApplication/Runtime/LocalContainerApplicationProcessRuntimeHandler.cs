@@ -99,6 +99,13 @@ public sealed class LocalContainerApplicationProcessRuntimeHandler(
             return RuntimeUnavailable(resource);
         }
 
+        if (operationId != ContainerApplicationResourceTypeProvider.Operations.Stop &&
+            ContainerScalingRules.Read(id => resource.Attributes.GetString(id)) is not null)
+        {
+            return [ResourceDefinitionDiagnostic.Error(RuntimeUnsupportedOperationDiagnosticCode,
+                "Automatic scaling requires the Docker container app runtime.", resource.EffectiveResourceId)];
+        }
+
         if (string.Equals(operationId.Value, ResourceActionIds.Start, StringComparison.OrdinalIgnoreCase))
         {
             return await bridge.StartAsync(resource, definition, cancellationToken);

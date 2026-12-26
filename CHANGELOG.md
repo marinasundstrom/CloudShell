@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Add [container app scaling rules](docs/resources/container-apps.md#demand-based-scaling) for HTTP concurrency and provider-reported backlog, including RabbitMQ activation from zero on local Docker ([ADR-20261226-005](ADR.md#adr-20261226-005-keep-activation-outside-container-app-replicas)).
+
 - Verify [destination role changes](docs/authentication-and-authorization.md#destination-role-changes)
   with the same Keycloak login across API calls, remote managers, an idle
   log stream and the connected Chromium inventory.

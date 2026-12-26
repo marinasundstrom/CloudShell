@@ -20,6 +20,14 @@ public sealed class ContainerApplicationResourceTypeProvider :
         public static readonly ResourceAttributeId ContainerBuildContext = "container.buildContext";
         public static readonly ResourceAttributeId ContainerDockerfile = "container.dockerfile";
         public static readonly ResourceAttributeId ContainerReplicas = "container.replicas";
+        public static readonly ResourceAttributeId ScalingEnabled = "container.scaling.enabled";
+        public static readonly ResourceAttributeId MinReplicas = "container.scaling.minReplicas";
+        public static readonly ResourceAttributeId MaxReplicas = "container.scaling.maxReplicas";
+        public static readonly ResourceAttributeId IdleSeconds = "container.scaling.idleSeconds";
+        public static readonly ResourceAttributeId RequestsPerReplica = "container.scaling.requestsPerReplica";
+        public static readonly ResourceAttributeId MessagesPerReplica = "container.scaling.messagesPerReplica";
+        public static readonly ResourceAttributeId SourceResourceId = "container.scaling.sourceResourceId";
+        public static readonly ResourceAttributeId SourceSelector = "container.scaling.sourceSelector";
         public static readonly ResourceAttributeId EndpointRequests = "container.endpointRequests";
         public static readonly ResourceAttributeId RoutingSessionAffinityMode = "container.routing.sessionAffinity.mode";
         public static readonly ResourceAttributeId RoutingSessionAffinityCookieName = "container.routing.sessionAffinity.cookieName";
@@ -62,6 +70,14 @@ public sealed class ContainerApplicationResourceTypeProvider :
                 DefaultValue: 1,
                 Path: "replicas",
                 ValueType: ResourceAttributeValueType.Integer),
+            [Attributes.ScalingEnabled] = new(Path: "scaling.enabled", ValueType: ResourceAttributeValueType.Boolean),
+            [Attributes.MinReplicas] = new(Path: "scaling.minReplicas", ValueType: ResourceAttributeValueType.Integer),
+            [Attributes.MaxReplicas] = new(Path: "scaling.maxReplicas", ValueType: ResourceAttributeValueType.Integer),
+            [Attributes.IdleSeconds] = new(Path: "scaling.idleSeconds", ValueType: ResourceAttributeValueType.Integer),
+            [Attributes.RequestsPerReplica] = new(Path: "scaling.requestsPerReplica", ValueType: ResourceAttributeValueType.Integer),
+            [Attributes.MessagesPerReplica] = new(Path: "scaling.messagesPerReplica", ValueType: ResourceAttributeValueType.Integer),
+            [Attributes.SourceResourceId] = new(Path: "scaling.sourceResourceId", ValueType: ResourceAttributeValueType.String),
+            [Attributes.SourceSelector] = new(Path: "scaling.sourceSelector", ValueType: ResourceAttributeValueType.String),
             [Attributes.EndpointRequests] = ResourceAttributeDefinition.Collection(
                 itemType: ResourceAttributeValueType.ComplexType,
                 itemShapeId: NetworkingEndpointShapeIds.EndpointRequest,
@@ -148,6 +164,19 @@ public sealed class ContainerApplicationResourceTypeProvider :
         Resource resource)
     {
         var diagnostics = new List<ResourceDefinitionDiagnostic>();
+        ContainerScalingRules.Validate(id => resource.Attributes.GetString(id), diagnostics);
+        if (ContainerScalingRules.Read(id => resource.Attributes.GetString(id)) is { } rules)
+        {
+            var app = new ContainerApplicationResource(resource);
+            if (rules.RequestsPerReplica > 0 && !app.EndpointRequests.Any(e => e.Port > 0 &&
+                (string.Equals(e.Protocol, "http", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(e.Name, "http", StringComparison.OrdinalIgnoreCase))))
+                diagnostics.Add(ResourceDefinitionDiagnostic.Error("application.container.scalingEndpointMissing",
+                    "Add an HTTP endpoint with a published port to use request scaling.", Attributes.EndpointRequests));
+            if (app.SessionAffinity is not null)
+                diagnostics.Add(ResourceDefinitionDiagnostic.Error("application.container.scalingAffinityUnsupported",
+                    "Disable session affinity to use automatic scaling.", Attributes.RoutingSessionAffinityMode));
+        }
         ValidateContainerImage(
             resource.Attributes.GetString(Attributes.ContainerImage),
             diagnostics);
@@ -167,6 +196,7 @@ public sealed class ContainerApplicationResourceTypeProvider :
     {
         var diagnostics = new List<ResourceDefinitionDiagnostic>();
 
+        ContainerScalingRules.Validate(id => state.ResourceAttributes.GetValueOrDefault(id), diagnostics);
         if (state.ResourceAttributes.TryGetValue(Attributes.ContainerImage, out var image))
         {
             ValidateContainerImage(image, diagnostics);

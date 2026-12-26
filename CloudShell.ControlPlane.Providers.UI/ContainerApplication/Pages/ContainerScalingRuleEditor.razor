@@ -1,0 +1,133 @@
+@using CloudShell.Hosting.Components.Layout
+@using A = CloudShell.ControlPlane.Providers.ContainerApplicationResourceTypeProvider.Attributes
+@inject IResourceTemplateManager Templates
+@inject IResourceManager Resources
+@inject UnsavedChangesState UnsavedChanges
+@implements IDisposable
+
+<ResourcePanel Title="Automatic scaling" Description="Choose how much work one replica should handle. One request or one queued message can wake a sleeping app.">
+    <FluentCheckbox @bind-Value="enabled" @bind-Value:after="DraftChanged" Disabled="@(Locked || Resource.State == ResourceState.Running)">Scale with demand</FluentCheckbox>
+    @if (enabled)
+    {
+        <FluentNumberField TValue="int" Label="Minimum replicas (0 sleeps when idle)" Min="0" @bind-Value="minimum" @bind-Value:after="DraftChanged" Disabled="@Locked" />
+        <FluentNumberField TValue="int" Label="Maximum replicas" Min="1" @bind-Value="maximum" @bind-Value:after="DraftChanged" Disabled="@Locked" />
+        <FluentNumberField TValue="int" Label="Scale down after (seconds)" Min="1" @bind-Value="delay" @bind-Value:after="DraftChanged" Disabled="@Locked" />
+        <FluentCheckbox @bind-Value="useRequests" @bind-Value:after="DraftChanged" Disabled="@Locked">Incoming HTTP requests</FluentCheckbox>
+        @if (useRequests)
+        {
+            <FluentNumberField TValue="int" Label="Concurrent requests per replica" Min="1" @bind-Value="requests" @bind-Value:after="DraftChanged" Disabled="@Locked" />
+        }
+        <FluentCheckbox @bind-Value="useMessages" @bind-Value:after="ChangeMessagesAsync" Disabled="@Locked">Messages waiting in a queue</FluentCheckbox>
+        @if (useMessages)
+        {
+            <FluentSelect TOption="string" Label="Message source" @bind-Value="sourceId" @bind-Value:after="DraftChanged" Disabled="@Locked">
+                <FluentOption TOption="string" Value="">Choose a source</FluentOption>
+                @foreach (var source in sources)
+                {
+                    <FluentOption TOption="string" Value="@source.Id">@source.EffectiveDisplayName</FluentOption>
+                }
+                @if (!string.IsNullOrEmpty(sourceId) && sources.All(source => source.Id != sourceId))
+                {
+                    <FluentOption TOption="string" Value="@sourceId">@sourceId</FluentOption>
+                }
+            </FluentSelect>
+            <FluentTextField Label="Queue or work stream name" @bind-Value="queue" @bind-Value:after="DraftChanged" Disabled="@Locked" />
+            <FluentNumberField TValue="int" Label="Waiting messages per replica" Min="1" @bind-Value="messages" @bind-Value:after="DraftChanged" Disabled="@Locked" />
+        }
+    }
+    @if (Resource.State is ResourceState.Running or ResourceState.Starting or ResourceState.Stopping)
+    {
+        <p>Stop the app to switch between fixed and automatic scaling.</p>
+    }
+    @if (enabled && Error is { } validation)
+    {
+        <p role="status">@validation</p>
+    }
+    <FluentButton Appearance="Appearance.Accent" Disabled="@(Locked || !Changed || enabled && Error is not null)" OnClick="SaveAsync">Save scaling rules</FluentButton>
+    @if (feedback is not null)
+    {
+        <p role="status">@feedback</p>
+    }
+</ResourcePanel>
+
+@code {
+    [Parameter, EditorRequired] public Resource Resource { get; set; } = default!;
+    [Parameter] public bool ReadOnly { get; set; }
+    [Parameter] public EventCallback OnSaved { get; set; }
+
+    private IReadOnlyList<Resource> sources = [];
+    private UnsavedChangesState.Editor? editor;
+    protected override void OnInitialized() => editor = UnsavedChanges.Register("Automatic scaling");
+    private void DraftChanged() { feedback = null; editor?.Update(Changed, saving); }
+    private async Task LoadSourcesAsync()
+    {
+        if (!useMessages) return;
+        try
+        {
+            sources = (await Resources.ListResourcesAsync()).Where(r => r.HasCapability(ResourceCapabilityIds.ScalingDemandSource))
+                .OrderBy(r => r.EffectiveDisplayName).ToArray();
+        }
+        catch (HttpRequestException) { feedback = "Could not load message sources."; }
+    }
+    private async Task ChangeMessagesAsync() { DraftChanged(); await LoadSourcesAsync(); }
+    public void Dispose() => editor?.Dispose();
+
+    private bool enabled, useRequests, useMessages, saving;
+    private int minimum, maximum, delay, requests, messages;
+    private string? sourceId, queue, feedback;
+    private ContainerScalingRules? saved;
+    private string? loadedId;
+    private bool Locked => ReadOnly || saving || Resource.State is ResourceState.Starting or ResourceState.Stopping;
+    private ContainerScalingRules Draft => new(minimum, maximum, delay, useRequests ? requests : 0,
+        useMessages ? messages : 0, sourceId?.Trim() ?? "", queue?.Trim() ?? "");
+    private string? Error => useRequests && requests < 1 || useMessages && messages < 1
+        ? "Enter a positive target for each selected rule." : Draft.ValidationError;
+    private bool Changed => (enabled ? Draft : null) != saved;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var current = ContainerScalingRules.Read(id => Resource.ResourceAttributes.GetValueOrDefault(id.ToString()));
+        if (Resource.Id == loadedId && (saved == current || Changed)) return;
+        loadedId = Resource.Id;
+        saved = current;
+        enabled = current is not null;
+        var rules = current ?? new ContainerScalingRules(RequestsPerReplica: 10);
+        (minimum, maximum, delay) = (rules.MinReplicas, rules.MaxReplicas, rules.IdleSeconds);
+        useRequests = rules.RequestsPerReplica > 0;
+        useMessages = rules.MessagesPerReplica > 0;
+        requests = useRequests ? rules.RequestsPerReplica : 10;
+        messages = useMessages ? rules.MessagesPerReplica : 10;
+        (sourceId, queue) = (rules.SourceResourceId, rules.SourceSelector);
+        await LoadSourcesAsync();
+    }
+
+    private async Task SaveAsync()
+    {
+        if (Locked || !Changed || enabled && Error is not null ||
+            Resource.State == ResourceState.Running && enabled != (saved is not null)) return;
+        saving = true;
+        editor?.Update(Changed, true);
+        try
+        {
+            var attributes = Draft.ToAttributes();
+            attributes[A.ScalingEnabled] = enabled;
+            if (enabled) attributes[A.ContainerReplicas] = 1;
+            var result = await Templates.ApplyResourceTemplateAsync(new CloudShell.ResourceModel.ResourceTemplate(
+                "Update container app scaling rules", [new(Resource.Name, ContainerApplicationResourceTypeProvider.ResourceTypeId,
+                    ResourceId: Resource.Id, ProviderId: ContainerApplicationResourceTypeProvider.ProviderId,
+                    Attributes: new CloudShell.ResourceModel.ResourceAttributeValueMap(attributes))]));
+            if (result.IsCommitted && !result.HasErrors)
+            {
+                saved = enabled ? Draft : null;
+                feedback = "Scaling rules saved.";
+                await OnSaved.InvokeAsync();
+            }
+            else feedback = string.Join(" ", result.Diagnostics.Select(d => d.Message));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            feedback = "Could not save scaling rules. Refresh the app and try again.";
+        }
+        finally { saving = false; editor?.Update(Changed); }
+    }
+}

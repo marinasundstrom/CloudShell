@@ -44,25 +44,26 @@ public sealed class LocalDockerContainerApplicationRuntimeResourceProvider(
             return [];
         }
 
-        if (!runtime.TryGetObservedStatus(resource, out var status) ||
-            status != ContainerApplicationRuntimeStatus.Running)
+        var demandReplicas = runtime.GetDemandReplicaCount(resource);
+        if (demandReplicas is null && (!runtime.TryGetObservedStatus(resource, out var status) ||
+            status != ContainerApplicationRuntimeStatus.Running))
         {
             return [];
         }
 
         var parent = ResourceModelResourceManagerMapper.ToResourceManagerResource(resource);
-        if (parent.ResourceHealthChecks.Count == 0)
+        if (demandReplicas is null && parent.ResourceHealthChecks.Count == 0)
         {
             return [];
         }
 
         var endpoint = ResolveHttpEndpoint(resource);
-        if (endpoint is null)
+        if (demandReplicas is null && endpoint is null)
         {
             return [];
         }
 
-        var replicas = ResolveReplicas(resource);
+        var replicas = demandReplicas ?? ResolveReplicas(resource);
         return Enumerable
             .Range(1, replicas)
             .Select(replica => CreateRuntimeReplicaResource(definition, resource, parent, endpoint, replica, replicas))
@@ -73,7 +74,7 @@ public sealed class LocalDockerContainerApplicationRuntimeResourceProvider(
         LocalDockerContainerApplicationRuntimeDefinition definition,
         GraphResource graphResource,
         ResourceManagerResource parent,
-        NetworkingEndpointRequestValue endpoint,
+        NetworkingEndpointRequestValue? endpoint,
         int replica,
         int replicaCount)
     {
@@ -88,15 +89,15 @@ public sealed class LocalDockerContainerApplicationRuntimeResourceProvider(
         var replicaGroupId = ResourceOrchestratorReplicaGroups.CreateReplicaGroupId(
             deploymentServiceId,
             runtimeRevisionId);
-        var protocol = NormalizeProtocol(endpoint.Protocol);
-        var targetPort = endpoint.TargetPort ?? endpoint.Port ?? 8080;
-        var probePort = replicaCount == 1
-            ? endpoint.Port ?? targetPort
+        var protocol = NormalizeProtocol(endpoint?.Protocol);
+        var targetPort = endpoint?.TargetPort ?? endpoint?.Port ?? 8080;
+        var probePort = replicaCount == 1 && runtime.GetDemandReplicaCount(graphResource) is null
+            ? endpoint?.Port ?? targetPort
             : LocalDockerContainerApplicationRuntimeConventions.ResolveReplicaProbePort(
                 definition,
                 configuration,
                 replica,
-                endpoint.Port ?? targetPort);
+                endpoint?.Port ?? targetPort);
 
         return new ResourceManagerResource(
             resourceId,
@@ -105,7 +106,7 @@ public sealed class LocalDockerContainerApplicationRuntimeResourceProvider(
             definition.RuntimeResourceProviderName,
             "local",
             ResourceManagerState.Running,
-            [ResourceEndpoint.Contract(endpoint.Name, protocol, ResourceExposureScope.Local, targetPort)],
+            endpoint is null ? [] : [ResourceEndpoint.Contract(endpoint.Name, protocol, ResourceExposureScope.Local, targetPort)],
             parent.Version,
             DateTimeOffset.UtcNow,
             [],
@@ -130,7 +131,7 @@ public sealed class LocalDockerContainerApplicationRuntimeResourceProvider(
                 new(ResourceCapabilityIds.LogSources),
                 new(ResourceCapabilityIds.Monitoring)
             ],
-            EndpointNetworkMappings:
+            EndpointNetworkMappings: endpoint is null ? [] :
             [
                 ResourceEndpointNetworkMapping.ForEndpoint(
                     resourceId,

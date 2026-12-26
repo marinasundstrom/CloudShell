@@ -21,6 +21,38 @@ namespace CloudShell.ControlPlane.Tests;
 public sealed class ResourceModelContainerApplicationDeploymentApplyTests
 {
     [Fact]
+    public async Task ScalingRulesRoundTripThroughTemplateEditsAndRejectInvalidBounds()
+    {
+        var services = new ServiceCollection();
+        services.AddInMemoryResourceModelGraph();
+        services.AddResourceModelGraphServices();
+        services.AddNetworkResourceType();
+        services.AddContainerApplicationResourceType();
+        await using var provider = services.BuildServiceProvider();
+        var apply = provider.GetRequiredService<ResourceModelGraphDefinitionApplyService>();
+        var graph = new ResourceGraphBuilder();
+        var rules = new ContainerScalingRules(0, 5, 15, RequestsPerReplica: 5);
+        var app = graph.AddContainerApplication("api").WithImage("nginx:alpine").WithHttpEndpoint(80, 5080)
+            .WithScalingRules(rules);
+        var context = new ResourceGraphCommitContext(EnvironmentId: "local", PrincipalId: "operator");
+        var initial = await apply.ApplyTemplateAsync(graph.BuildTemplate("api", environmentId: "local"), context);
+        Assert.False(initial.HasErrors, FormatDiagnostics(initial.Diagnostics));
+        async Task<bool> Update(int maximum)
+        {
+            var template = new ResourceTemplate("Scale API",
+                [new ResourceDefinition("api", ContainerApplicationResourceTypeProvider.ResourceTypeId, ResourceId: app.EffectiveResourceId,
+                    Attributes: new Dictionary<ResourceAttributeId, ResourceAttributeValue>
+                    { [ContainerApplicationResourceTypeProvider.Attributes.MaxReplicas] = maximum })]);
+            return (await apply.ApplyTemplateAsync(template, context)).HasErrors;
+        }
+        Assert.False(await Update(3));
+        Assert.True(await Update(0));
+        var snapshot = await provider.GetRequiredService<ResourceGraphModel>().GetSnapshotAsync();
+        var state = Assert.Single(snapshot.Resources, r => r.EffectiveResourceId == app.EffectiveResourceId);
+        Assert.Equal(rules with { MaxReplicas = 3 }, ContainerScalingRules.Read(id => state.ResourceAttributes.GetValueOrDefault(id)));
+    }
+
+    [Fact]
     public async Task ApplyDefinitionsAsync_ReconcilesContainerAppImageAndReplicaChangesThroughDeploymentCoordinator()
     {
         var runtimeHandler = new RecordingContainerApplicationOrchestratorRuntimeHandler();

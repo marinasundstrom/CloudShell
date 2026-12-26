@@ -374,6 +374,7 @@ public static class ResourceCapabilityMetadataNames
 
 public static class ResourceCapabilityIds
 {
+    public const string ScalingDemandSource = "scaling.demandSource";
     public const string Liveness = "liveness";
     public const string Recovery = "recovery";
     public const string EndpointSource = "endpoint.source";

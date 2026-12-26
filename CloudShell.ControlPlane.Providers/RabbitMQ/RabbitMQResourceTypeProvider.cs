@@ -66,6 +66,7 @@ public sealed class RabbitMQResourceTypeProvider :
         },
         Capabilities:
         [
+            new(CloudShell.Abstractions.ResourceManager.ResourceCapabilityIds.ScalingDemandSource),
             new(VolumeConsumerCapabilityProvider.CapabilityIdValue),
             new(
                 ResourceLogSourceCapabilityIds.LogSources,

@@ -139,6 +139,7 @@ public static class RabbitMQResourceTypeServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
 
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<CloudShell.Abstractions.ResourceManager.IResourceScalingDemandProvider, RabbitMQScalingDemandProvider>());
         services.AddHttpClient(RabbitMQManagementApiAccessReconciler.HttpClientName);
         services.AddOptions<RabbitMQManagementAccessOptions>()
             .BindConfiguration(RabbitMQManagementAccessOptions.SectionName);

@@ -38,7 +38,7 @@ public sealed class ContainerApplicationResourceModelGraphMaterializedChangeAppl
         var changeSet = context.ChangeSet;
         return !changeSet.IsNewResource &&
             changeSet.Resource.Type.TypeId == ContainerApplicationResourceTypeProvider.ResourceTypeId &&
-            RequiresRuntimeReconciliation(changeSet);
+            (RequiresRuntimeReconciliation(changeSet) || HasScalingRuleChange(changeSet));
     }
 
     public async ValueTask<IReadOnlyList<ResourceDefinitionDiagnostic>> ApplyMaterializedChangeAsync(
@@ -46,6 +46,20 @@ public sealed class ContainerApplicationResourceModelGraphMaterializedChangeAppl
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(context);
+
+        var changes = context.ChangeSet;
+        if (HasScalingRuleChange(changes) &&
+            ContainerScalingRules.Read(id => changes.ProposedState.ResourceAttributes.GetValueOrDefault(id)) is { } rules &&
+            _serviceProvider?.GetService<ILocalDockerContainerApplicationRuntimeBridge>() is { } runtime)
+        {
+            try { await runtime.UpdateScalingRulesAsync(changes.Resource.EffectiveResourceId, rules, cancellationToken); }
+            catch (InvalidOperationException ex)
+            {
+                return [ResourceDefinitionDiagnostic.Error("application.container.scalingUpdateFailed", ex.Message,
+                    changes.Resource.EffectiveResourceId)];
+            }
+        }
+        if (!RequiresRuntimeReconciliation(changes)) return [];
 
         return await ApplyDeploymentAsync(
             context.ChangeSet.Resource.EffectiveResourceId,
@@ -294,6 +308,9 @@ public sealed class ContainerApplicationResourceModelGraphMaterializedChangeAppl
         return HasChangedAttribute(changeSet, ContainerImageAttributeId) ||
             HasChangedAttribute(changeSet, ContainerReplicasAttributeId);
     }
+
+    private static bool HasScalingRuleChange(ResourceChangeSet changes) =>
+        changes.AttributeChanges.Any(change => change.AttributeId.Value.StartsWith("container.scaling.", StringComparison.Ordinal));
 
     private static bool HasChangedAttribute(
         ResourceChangeSet changeSet,

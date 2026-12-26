@@ -157,7 +157,7 @@ group semantics.
 * Do not require `cloudshell.service` for normal container app exposure.
 * Do not standardize Kubernetes, Docker Compose, or Docker implementation
   details in the public container app resource model.
-* Do not implement autoscaling, traffic splitting, blue/green rollout, or rich
+* See [demand-based scaling](../../resources/container-apps.md#demand-based-scaling) for local Docker. Defer traffic splitting, blue/green rollout, or rich
   revision history in the MVP. Image deployment should still move toward the
   revision-based deployment model instead of being treated as an in-place
   resource restart.

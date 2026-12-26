@@ -398,9 +398,7 @@ replica count greater than one to the container app declaration helpers.
 Container apps author replica intent through `replicas`, which resolves to the
 provider-owned `container.replicas` attribute. The Resource Manager projection
 also derives compatibility facts such as `container.replicas.enabled`. The
-current MVP supports updating that explicit count;
-autoscaling policy, traffic splitting, and richer replica health are future
-resource-model work. The Scale and replicas tab is also diagnostic: it lists
+local Docker runtime also supports [demand-based scaling](#demand-based-scaling). The Scale and replicas tab is also diagnostic: it lists
 materialized runtime replica resources only after scaling is enabled.
 When updating replicas with automatic restart for a running app, the provider
 preflights restart readiness before saving the new desired count.
@@ -854,3 +852,79 @@ Compose project, pod, or network. Container labels describe ownership; native
 host grouping is used only when an actual provider lifecycle calls for it.
 Other providers' explicitly configured and generated backing-container names
 remain unchanged in this slice.
+
+## Demand-based scaling
+
+On a self-hosted Control Plane with the local Docker container app runtime, open
+**Application > Scale and replicas > Automatic scaling**. Stop the app to switch scaling modes. Once automatic scaling is enabled,
+you can tune the rules while it runs. Choose a minimum of **0**, set the maximum and idle delay, then
+enable either trigger or both. Save and start the app once to arm the triggers.
+An explicit **Stop** disarms them. The portal shows the running worker count
+separately from the configured range.
+
+| Trigger | What wakes the app | Setting |
+| --- | --- | --- |
+| HTTP | The first incoming request to the app's published HTTP endpoint. The listener holds the request while the worker starts and checks readiness. | Concurrent requests per replica |
+| Pending messages | One ready message in the selected RabbitMQ virtual host and queue. CloudShell reads queue statistics through the broker's Management API. | Waiting messages per replica |
+
+For example, with ten messages per replica, one pending message wakes one
+worker and twenty-one pending messages request three. CloudShell uses the
+larger of the HTTP and message targets, bounded by the configured minimum and
+maximum. In-flight requests can finish on their assigned worker. Unacknowledged
+messages and unavailable queue statistics hold back scale-in. The queue stays
+owned by the application and its broker.
+
+The HTTP listener and queue poller run in the Control Plane process. Requests
+signal demand immediately. Queue polling repeats one second after each read,
+so wake latency also depends on the broker's statistics interval. The image is
+prepared when the app starts. Scale-in stops the worker containers and keeps
+them available for Docker to restart. An app stop removes them. Worker startup
+and readiness take additional time. If HTTP activation takes longer than 60
+seconds, the listener returns 503.
+
+### Authoring rules
+
+The portal saves the same resource attributes used by graph templates and
+the C# builder. This example enables both triggers for an API that also
+consumes jobs.
+
+```csharp
+graph.AddContainerApplication("jobs-api")
+    .WithImage("registry.internal/jobs-api:1")
+    .WithHttpEndpoint(targetPort: 8080, port: 5080)
+    .WithScalingRules(new ContainerScalingRules(
+        MinReplicas: 0, MaxReplicas: 8, IdleSeconds: 30,
+        RequestsPerReplica: 20, MessagesPerReplica: 10,
+        SourceResourceId: "application.rabbitmq:broker", SourceSelector: "jobs"));
+```
+
+Templates can set the scalar attributes under `container.scaling`: `enabled`,
+`minReplicas`, `maxReplicas`, `idleSeconds`, `requestsPerReplica`,
+`messagesPerReplica`, `sourceResourceId`, and `sourceSelector`. A target of
+zero disables that trigger. The fixed replica setting defaults to one. The
+automatic range controls the actual number of workers. Configuration persists
+with the app definition. Running listeners and observed demand are local to
+the active Control Plane process.
+
+### Adding a demand source
+
+A resource type can declare `ResourceCapabilityIds.ScalingDemandSource` to
+appear in the portal's message-source selector. Its Control Plane extension
+registers a scoped `IResourceScalingDemandProvider`. Implement `CanRead` for
+the source type and `ReadAsync` for its queue or work-stream selector.
+Return a `ResourceScalingDemand` with nonnegative pending and in-progress
+counts, or null while the source cannot report them. Reads must observe
+cancellation and leave queued work available to consumers. The provider owns
+credentials and resolves them at read time. Rules store the source resource
+ID and selector. The runtime dispatches by resource type, so the scale editor,
+resource template format and replica calculation can be reused.
+
+### Deployment scope
+
+Run the Control Plane and Docker engine on the same host. The activation
+listener binds the app's published port on loopback. Route the on-premise
+reverse proxy to that listener. Reserve separate replica probe ports on the
+host. Use the broker's management-enabled runtime for RabbitMQ triggers.
+Each app can combine one HTTP target with one work-stream target. Session
+affinity, distributed activation across hosts, and automatic rearming after
+Control Plane process replacement are outside this runtime's current scope.

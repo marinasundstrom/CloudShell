@@ -11,6 +11,13 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-005: Keep activation outside container app replicas
+
+An HTTP request or queued item must be observable when an app has zero running
+workers. Store scaling rules on the app and delegate work counts to the source
+resource provider. The local Docker runtime owns the listener, worker readiness
+and scale-in. See [demand-based scaling](docs/resources/container-apps.md#demand-based-scaling).
+
 ### ADR-20261226-004: Retire log sessions when mapped grants change
 
 A log stream can wait indefinitely between entries. Watch the caller's

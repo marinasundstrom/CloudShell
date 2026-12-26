@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.SqlClient" Version="6.1.8" />
+    <PackageReference Include="Yarp.ReverseProxy" Version="2.3.0" />
 
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
 
