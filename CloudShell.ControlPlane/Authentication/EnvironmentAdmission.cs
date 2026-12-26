@@ -17,6 +17,7 @@ public sealed class EnvironmentAdmission(TenantMembership membership, string env
     internal const string VersionClaim = "cloudshell.membership-version";
     internal sealed record LocalMember(string? Issuer, string Version, bool Suspended);
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, LocalMember> accepted = new();
+    internal SemaphoreSlim EnrollmentChanges { get; } = new(1, 1);
     internal SemaphoreSlim MembershipChanges { get; } = new(1, 1);
 
     internal void AdmitLocal(string userId, string? bearerIssuer, string version, bool suspended) =>

@@ -16,7 +16,7 @@ namespace CloudShell.ControlPlane.Authentication;
 // Pending users have no credentials, roles or membership. Never adopt an existing account.
 internal sealed class TenantInvitations(IServiceScopeFactory scopes, IAccountService accounts,
     ICloudShellAuthorizationService authorization, IOptions<CloudShellAuthenticationOptions> options, IOptionsMonitor<CloudShellAuthenticationOptions> mappings,
-    AccessAudit audit, EnvironmentAdmission? admission = null) : ITenantInvitations
+    AccessAudit audit, EnvironmentAdmission? admission = null, CloudShell.Abstractions.Hosting.IResourceStorage? storage = null) : ITenantInvitations
 {
     private sealed record Ticket(string Digest, TenantAccessLevel Level, DateTimeOffset Expires);
     private string Provider => $"CloudShell.Tenant/{admission!.Identity.TenantId}/{admission.Identity.EnvironmentId}";
@@ -24,6 +24,52 @@ internal sealed class TenantInvitations(IServiceScopeFactory scopes, IAccountSer
     private bool Allowed => Available && authorization.IsAuthenticated &&
         authorization.HasPermission(CloudShellPermissions.Administration.ReadMembers) &&
         authorization.HasPermission(CloudShellPermissions.Administration.InviteMembers);
+
+    private string PausePath => Path.Combine(storage!.GetStateDirectory("tenant-administration"), "invitations.paused");
+
+    private bool Paused()
+    {
+        try { File.GetAttributes(PausePath); return true; }
+        catch (FileNotFoundException) { return false; }
+    }
+
+    private bool CanSetPolicy => Available && storage is not null && authorization.IsAuthenticated &&
+        authorization.HasPermission(CloudShellPermissions.Administration.ManageTenants);
+
+    public bool? InvitationsPaused => (CanSetPolicy || Allowed) && storage is not null ? Paused() : null;
+
+    public async Task<bool> SetInvitationsPausedAsync(bool paused, CancellationToken token = default)
+    {
+        using var attempt = audit.Begin(authorization, paused ? "pause-invitations" : "resume-invitations", "tenant", token);
+        if (!CanSetPolicy) return false;
+        await admission!.EnrollmentChanges.WaitAsync(token);
+        try
+        {
+            if (!CanSetPolicy) return false;
+            if (paused)
+            {
+                using var marker = File.Open(PausePath, FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
+            }
+            else File.Delete(PausePath);
+            attempt.Outcome = "applied";
+            return true;
+        }
+        finally { admission.EnrollmentChanges.Release(); }
+    }
+
+    private async Task<bool> CommitEnrollmentAsync(Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction transaction,
+        bool accepting, CancellationToken token)
+    {
+        if (storage is null) return false;
+        await admission!.EnrollmentChanges.WaitAsync(token);
+        try
+        {
+            if (Paused() || (!accepting && !Allowed)) return false;
+            await transaction.CommitAsync(token);
+            return true;
+        }
+        finally { admission.EnrollmentChanges.Release(); }
+    }
 
     private void Admit(string id, string marker)
     {
@@ -76,7 +122,7 @@ internal sealed class TenantInvitations(IServiceScopeFactory scopes, IAccountSer
         var ticket = new Ticket(Convert.ToHexString(Digest(code)), level, DateTimeOffset.UtcNow.AddDays(2));
         if (!(await users.SetAuthenticationTokenAsync(user, Provider, "invite", JsonSerializer.Serialize(ticket))).Succeeded ||
             !Allowed) return null;
-        await transaction.CommitAsync(token);
+        if (!await CommitEnrollmentAsync(transaction, false, token)) return null;
         attempt.Subject = AccessAudit.Reference(user.Id);
         attempt.Outcome = "invited";
         return code;
@@ -121,8 +167,12 @@ internal sealed class TenantInvitations(IServiceScopeFactory scopes, IAccountSer
                 !(await users.RemoveAuthenticationTokenAsync(user, Provider, "invite")).Succeeded ||
                 !(await users.SetAuthenticationTokenAsync(user, Provider, "member", role)).Succeeded) return false;
         }
-        await transaction.CommitAsync(token);
-        if (!cancel) Admit(user.Id, $"CloudShell.{ticket.Level}");
+        if (cancel) await transaction.CommitAsync(token);
+        else
+        {
+            if (!await CommitEnrollmentAsync(transaction, true, token)) return false;
+            Admit(user.Id, $"CloudShell.{ticket.Level}");
+        }
         attempt.Subject = AccessAudit.Reference(user.Id);
         attempt.Outcome = cancel ? "cancelled" : "accepted";
         return true;

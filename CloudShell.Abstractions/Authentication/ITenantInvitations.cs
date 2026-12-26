@@ -7,6 +7,8 @@ public sealed record PendingInvitation(string Email, TenantAccessLevel Level, Da
 /// <summary>Local Identity workflow. The invitation code is delivered once, only to the issuing administrator.</summary>
 public interface ITenantInvitations
 {
+    bool? InvitationsPaused { get; }
+    Task<bool> SetInvitationsPausedAsync(bool paused, CancellationToken token = default);
     Task<IReadOnlyList<PendingInvitation>> ListAsync(CancellationToken token = default);
     Task<string?> InviteAsync(string email, TenantAccessLevel level, CancellationToken token = default);
     /// <summary>Null suspends access. Only users onboarded by this tenant can be changed.</summary>

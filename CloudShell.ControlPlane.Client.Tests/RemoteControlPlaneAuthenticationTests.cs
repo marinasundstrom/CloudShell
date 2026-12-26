@@ -892,6 +892,13 @@ public sealed class RemoteControlPlaneAuthenticationTests
         Assert.DoesNotContain((await support.GetMembershipDirectoryAsync())!.Members, m => m.Identifier == email);
         await using var anonymous = app.Services.CreateAsyncScope();
         var redemption = anonymous.ServiceProvider.GetRequiredService<ITenantInvitations>();
+        Assert.False(await invitations.SetInvitationsPausedAsync(true));
+        Assert.True(await denied.SetInvitationsPausedAsync(true));
+        Assert.True(invitations.InvitationsPaused);
+        Assert.Null(await invitations.InviteAsync("paused@example.test", level));
+        Assert.False(await redemption.AcceptAsync(email, code, password));
+        Assert.True(await denied.SetInvitationsPausedAsync(false));
+        Assert.False(invitations.InvitationsPaused);
         Assert.False(await redemption.AcceptAsync(email, first, password));
         Assert.False(await redemption.AcceptAsync(email, code, "short"));
         Assert.True(await redemption.AcceptAsync(email, code, password));

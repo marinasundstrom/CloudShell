@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Let service administrators [pause or resume tenant invitations](docs/administration.md#tenant-settings)
+  without changing existing memberships or workloads.
+
 - Manage invited [tenant users](docs/administration.md#manage-users-in-tenant-console)
   in Tenant console, including role changes, suspension and restoration.
 

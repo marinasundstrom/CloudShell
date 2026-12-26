@@ -1,0 +1,37 @@
+@inject ITenantInvitations Invitations
+@inject IStringLocalizer<SharedResource> L
+
+<FluentStack Orientation="Orientation.Vertical" VerticalGap="12">
+    <p>@L["Pausing invitations prevents new invitations and acceptance of pending codes for this environment. Existing members and workloads are unaffected."]</p>
+    @if (paused is bool current)
+    {
+        <strong role="status">@L[current ? "Invitations paused" : "Invitations open"]</strong>
+        <FluentButton Appearance="Appearance.Accent" Disabled="@busy" OnClick="@(() => ApplyAsync(!current))">
+            @L[current ? "Resume invitations" : "Pause invitations"]
+        </FluentButton>
+    }
+    else
+    {
+        <span role="alert">@L["Invitation controls unavailable. Refresh to check access."]</span>
+    }
+</FluentStack>
+
+@code {
+    private bool? paused;
+    private bool busy;
+
+    protected override void OnInitialized()
+    {
+        try { paused = Invitations.InvitationsPaused; }
+        catch (Exception) { paused = null; }
+    }
+
+    private async Task ApplyAsync(bool pause)
+    {
+        if (busy) return;
+        busy = true;
+        try { paused = await Invitations.SetInvitationsPausedAsync(pause) ? Invitations.InvitationsPaused : null; }
+        catch (Exception) { paused = null; }
+        finally { busy = false; }
+    }
+}

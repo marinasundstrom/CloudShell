@@ -106,6 +106,10 @@ else
                     </div>
                 }
             }
+            else if (item.Id == "tenant")
+            {
+                <TenantEnrollment />
+            }
             else if (item.Id == "support")
             {
                 <AccountSupport />
@@ -175,6 +179,7 @@ else
             if (token.IsCancellationRequested) return;
             if (Tenant ? current.Tenant : current.Destination?.CanReadServiceDirectory == true)
                 Add("members", Tenant ? "Members" : "User directory", "users");
+            if (!Tenant && current.ManageTenant) Add("tenant", "Tenant settings", "settings");
             if (!Tenant && current.Support) Add("support", "Account lookup", "users");
             if (Tenant && current.Tenant && current.Invitations) Add("invitations", "Invitations", "identity");
             if (items.FirstOrDefault()?.Id == "members" &&

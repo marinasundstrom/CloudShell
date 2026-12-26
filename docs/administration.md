@@ -36,6 +36,16 @@ The two consoles share a layout and have independent routes and tools.
 Launchers keep their existing local workspace. They do not gain any access
 or a requirement to provision a tenant.
 
+## Tenant settings
+
+A service administrator with `service.tenants.manage` and directory read
+access can open **Tenant settings** in Service administration and pause or
+resume local invitations. This affects both issuance and acceptance, including
+pending codes. Time limits keep running. Existing users and workloads are
+unaffected. The combined host persists the pause under the environment's
+private state allocation and audits each change. Tenant administrators
+can still cancel pending invitations.
+
 ## Directory boundary
 
 [Directory discovery](control-plane-api.md#service-directory-and-tenant-membership)
