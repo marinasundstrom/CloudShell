@@ -337,6 +337,63 @@ public sealed class RemoteControlPlaneAuthenticationTests
             Assert.DoesNotContain(lines, line => line.Contains(value));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RemoteOperatorAccessChangesAreScopedAndLiveOnExistingTokens(bool memory)
+    {
+        await using var app = await CreateIdentityProtectedAppAsync(includeLifecycleResource: true, useInMemoryIdentity: memory);
+        const string id = ContractLifecycleResourceProvider.ResourceId;
+        const string admin = "admin@example.test";
+        const string user = "operator@example.test";
+        const string inspector = "inspector@example.test";
+        const string password = "CloudShell123!";
+        Claim Grant(string permission, string resource = id) => new(CloudShellAuthorizationClaimTypes.ResourcePermission,
+            ResourcePermissionClaimAuthorization.CreateResourcePermissionClaimValue(resource, permission));
+        await CreateIdentityUserAsync(app, admin, password, Grant(CloudShellPermissions.Resources.Manage),
+            Grant(CloudShellPermissions.Resources.InspectAccess), Grant(CloudShellPermissions.Resources.ManageAccess));
+        await CreateIdentityUserAsync(app, inspector, password, Grant(CloudShellPermissions.Resources.Manage),
+            Grant(CloudShellPermissions.Resources.InspectAccess), Grant(CloudShellPermissions.Resources.ManageAccess, "other"));
+        await CreateIdentityUserAsync(app, user, password, Grant(CloudShellPermissions.Resources.Read));
+        using var client = app.GetTestClient();
+        var token = await GetPasswordTokenAsync(client, admin, password);
+        var manager = CreateClient(app, new StaticBearerControlPlaneCredential(token), CreateOptions());
+        var limited = CreateClient(app, new StaticBearerControlPlaneCredential(
+            await GetPasswordTokenAsync(client, inspector, password)), CreateOptions());
+        var reader = CreateClient(app, new StaticBearerControlPlaneCredential(
+            await GetPasswordTokenAsync(client, user, password)), CreateOptions());
+        Assert.False((await limited.GetEffectiveAccessAsync(id))!.CanManageOperators);
+        Assert.Null(await limited.SetOperatorAccessAsync(id, user, true));
+        Assert.Null(await manager.SetOperatorAccessAsync(id, admin, true));
+        Assert.Null(await manager.SetOperatorAccessAsync(id, "missing", true));
+        Assert.Equal(ResourceAccessLevel.Read, (await reader.GetEffectiveAccessAsync(id))!.AccessLevel);
+        Assert.Equal(new OperatorAccessChange(true, true), await manager.SetOperatorAccessAsync(id, user, true));
+        Assert.Equal(ResourceAccessLevel.Operate, (await reader.GetEffectiveAccessAsync(id))!.AccessLevel);
+        Assert.Equal(ResourceAccessLevel.Operate, (await manager.InspectResourceAccessAsync(id, user))!.AccessLevel);
+        var capabilities = Assert.Single(await reader.GetResourceOperationCapabilitiesAsync([id])).Value;
+        Assert.False(capabilities.CanManage);
+        Assert.True(capabilities.CanExecuteAction(ResourceActionIds.Stop));
+        await reader.ExecuteResourceActionAsync(id, ResourceActionIds.Stop);
+        const string path = "/api/control-plane/v1/resources/contract%3Alifecycle/effective-access/operator";
+        client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        using var malformed = await client.PostAsJsonAsync(path, new { identifier = user });
+        Assert.Equal(HttpStatusCode.BadRequest, malformed.StatusCode);
+        using var retry = await client.PostAsJsonAsync(path, new { identifier = user, grant = true });
+        retry.EnsureSuccessStatusCode();
+        Assert.True(retry.Headers.CacheControl?.Private);
+        Assert.True(retry.Headers.CacheControl?.NoStore);
+        Assert.DoesNotContain(user, await retry.Content.ReadAsStringAsync());
+        Assert.Equal(new OperatorAccessChange(false, true), await manager.SetOperatorAccessAsync(id, user, false));
+        Assert.Equal(ResourceAccessLevel.Read, (await reader.GetEffectiveAccessAsync(id))!.AccessLevel);
+        Assert.False(Assert.Single(await reader.GetResourceOperationCapabilitiesAsync([id])).Value.CanExecuteAction(ResourceActionIds.Stop));
+        await Assert.ThrowsAnyAsync<UnauthorizedAccessException>(() => reader.ExecuteResourceActionAsync(id, ResourceActionIds.Stop));
+        Assert.Equal([ResourceActionIds.Stop], app.Services.GetRequiredService<ContractLifecycleResourceProvider>().ExecutedActions);
+        var audit = File.ReadAllText(Path.Combine(app.Environment.ContentRootPath, "Data", "access-audit.jsonl"));
+        Assert.Contains("grant-operator", audit);
+        Assert.Contains("revoke-operator", audit);
+        Assert.DoesNotContain(user, audit);
+    }
+
     [Fact]
     public async Task ScopedAdministratorChangesOperatorAccessOnRetainedSessions()
     {

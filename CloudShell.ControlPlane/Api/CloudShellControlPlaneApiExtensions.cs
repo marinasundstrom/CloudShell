@@ -134,6 +134,12 @@ public static class CloudShellControlPlaneApiExtensions
             .Produces<ResourceEffectiveAccess>()
             .Produces(StatusCodes.Status404NotFound);
 
+        api.MapPost("/resources/{resourceId}/effective-access/operator", SetOperatorAccess)
+            .WithName("CloudShellControlPlane_SetOperatorAccess")
+            .Accepts<SetOperatorAccessRequest>("application/json")
+            .Produces<OperatorAccessChange>()
+            .Produces(StatusCodes.Status404NotFound);
+
         api.MapGet("/resources/{resourceId}/children", ListResourceChildren)
             .WithName("CloudShellControlPlane_ListResourceChildren")
             .Produces<ResourceResponse[]>(StatusCodes.Status200OK);
@@ -499,6 +505,15 @@ public static class CloudShellControlPlaneApiExtensions
         response.Headers.CacheControl = "private, no-store";
         var access = await resourceManager.InspectResourceAccessAsync(resourceId, request.Identifier, cancellationToken);
         return access is { IsDirectorySnapshot: true } ? Results.Ok(access) : Results.NotFound();
+    }
+
+    private static async Task<IResult> SetOperatorAccess(
+        string resourceId, SetOperatorAccessRequest request, IResourceManager resourceManager,
+        HttpResponse response, CancellationToken cancellationToken)
+    {
+        response.Headers.CacheControl = "private, no-store";
+        var result = await resourceManager.SetOperatorAccessAsync(resourceId, request.Identifier, request.Grant, cancellationToken);
+        return result is null ? Results.NotFound() : Results.Ok(result);
     }
 
     private static async Task<IResult> ListResourceChildren(

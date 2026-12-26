@@ -212,6 +212,9 @@ public sealed record ResourcePermissionGrantStatusResponse(
 
 public sealed record InspectResourceAccessRequest(string Identifier);
 
+public sealed record SetOperatorAccessRequest(string Identifier,
+    [property: System.Text.Json.Serialization.JsonRequired] bool Grant);
+
 public sealed record GrantResourcePermissionRequest(
     ResourcePrincipalReferenceResponse Principal,
     string TargetResourceId,

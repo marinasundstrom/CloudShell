@@ -43,6 +43,25 @@ or more than 256 characters), missing authority, unavailable directories and
 unknown or hidden principals produce the same 404 and null client result
 after environment admission. A malformed request can fail at JSON binding.
 
+### Change operator access
+
+A caller report with `canManageOperators` offers
+`IResourceManager.SetOperatorAccessAsync(resourceId, identifier, grant)`.
+UI extensions, launchers and SDKs use the same destination binding and
+[operator policy](authentication-and-authorization.md#operator-access).
+Send `POST /api/control-plane/v1/resources/{resourceId}/effective-access/operator`
+with a required boolean. Use false to remove the assignment.
+
+```json
+{ "identifier": "operator@example.test", "grant": true }
+```
+
+The private, non-cacheable response contains `granted` (assignment state)
+and `changed` (false on an idempotent retry). Recheck effective access
+for independent grants. The endpoint accepts no caller-supplied permissions
+or roles. Missing or denied requests share inspection's 404/null behavior.
+A missing grant flag fails binding and never implies revocation.
+
 ## Versioning
 
 The first HTTP API is versioned as `v1`:

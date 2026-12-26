@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Expose [operator access changes](docs/control-plane-api.md#change-operator-access)
+  through the private destination API and remote resource manager.
+
 - Add scoped [operator assignments](docs/authentication-and-authorization.md#operator-access)
   with destination persistence, live checks and private audit records
   ([ADR-20261226-009](ADR.md#adr-20261226-009-separate-operator-assignments-from-workload-permissions)).
