@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Show the latest preparation result and earlier retry diagnostics with
+  [`cloudshell lifecycle list --history`](docs/cli.md#lifecycle-events).
+
 - Record [preparation attempts](docs/resource-storage.md#preparation-history)
   for creation, retries and recurring checks in SQLite and SQL Server.
   Existing shared deployments must rerun the schema script and grant access

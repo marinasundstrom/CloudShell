@@ -479,7 +479,7 @@ internal sealed class OptionReader
     }
 
     private static bool IsFlag(string value) =>
-        value is "--start" or "--no-build" or "--start-dependencies" or "--ignore-dependent-warning" or "--dry-run";
+        value is "--start" or "--no-build" or "--start-dependencies" or "--ignore-dependent-warning" or "--dry-run" or "--history";
 
     private static Uri ReadUriValue(string name, string value)
     {

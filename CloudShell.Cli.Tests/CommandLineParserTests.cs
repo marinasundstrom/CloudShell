@@ -1,3 +1,4 @@
+using CloudShell.Abstractions.ControlPlane;
 using CloudShell.Cli;
 using CloudShell.ResourceModel;
 
@@ -5,6 +6,30 @@ namespace CloudShell.Cli.Tests;
 
 public sealed class CommandLineParserTests
 {
+    [Fact]
+    public void LifecycleHistoryIncludesEarlierFailuresAndKeepsLatestAttemptFirst()
+    {
+        var list = Assert.IsType<LifecycleCommand>(CommandLineParser.Parse(["lifecycle", "list", "--history"]));
+        Assert.True(list.History);
+        Assert.Throws<CliUsageException>(() => CommandLineParser.Parse(["lifecycle", "retry", Guid.NewGuid().ToString(), "--history"]));
+        var now = DateTimeOffset.UtcNow;
+        PreparationAttempt[] attempts =
+        [
+            new(Guid.NewGuid(), 3, PreparationTrigger.Retry, now, now, PreparationOutcome.Succeeded, 0),
+            new(Guid.NewGuid(), 2, PreparationTrigger.Registration, now, null, PreparationOutcome.Unconfirmed, null),
+            new(Guid.NewGuid(), 1, PreparationTrigger.Registration, now, now, PreparationOutcome.NonZeroExit, 42)
+        ];
+        var summary = string.Join("\n", LifecycleCommand.DescribeAttempts(attempts, false));
+        Assert.Contains("manual retry", summary);
+        Assert.DoesNotContain("exit code 42", summary);
+        var history = string.Join("\n", LifecycleCommand.DescribeAttempts(attempts, true));
+        Assert.Contains(attempts[2].AttemptId.ToString("N"), history);
+        Assert.Contains("registration retry", history);
+        Assert.Contains("unconfirmed", history);
+        Assert.Contains("exit code 42", history);
+        Assert.True(history.IndexOf("#3", StringComparison.Ordinal) < history.IndexOf("#1", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void LifecycleCommandsBindOneEventAtTheSelectedDestination()
     {

@@ -149,8 +149,15 @@ list events, correct the provisioning problem, then retry a single ID.
 
 ```sh
 cloudshell lifecycle list --control-plane http://127.0.0.1:5097
+cloudshell lifecycle list --history --control-plane http://127.0.0.1:5097
 cloudshell lifecycle retry <event-id> --control-plane http://127.0.0.1:5097
 ```
+
+The list shows the latest attempt for each creation event and startup phase.
+Use `--history` for the latest 50 attempts in each group, newest first,
+including earlier failures after a successful retry. Match the attempt ID
+to the provisioner logs. Retry takes the event ID, never the attempt ID.
+See [preparation diagnostics](resource-storage.md#preparation-history).
 
 Replace `<event-id>` with the GUID shown as incomplete and retryable.
 Both commands also accept `--state-dir` to discover a local daemon when

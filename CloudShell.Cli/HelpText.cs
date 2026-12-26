@@ -14,7 +14,7 @@ Usage:
   cloudshell resource list [--control-plane <url>] [--type <type>] [--class <class>] [--registered <true|false>]
   cloudshell resource show <resource-id> [--control-plane <url>]
   cloudshell resource action execute <resource-id> <action-id> [--control-plane <url>]
-  cloudshell lifecycle list [--control-plane <url>]
+  cloudshell lifecycle list [--history] [--control-plane <url>]
   cloudshell lifecycle retry <event-id> [--control-plane <url>]
   cloudshell blob list <container> --endpoint <url> [--prefix <prefix>]
   cloudshell blob upload <container> <name> <file> --endpoint <url> [--content-type <mime>] [--if-match <etag>]
