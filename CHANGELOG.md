@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Verify [session revocation](docs/authentication-and-authorization.md#delegated-session-revocation)
+  across connected tabs, a pending switch and concurrent Control Plane log
+  streams with Keycloak and Chromium.
+
 - Stop [delegated log streams](docs/hosting-model.md#delegated-log-streams)
   when the login or environment connection ends, including blocked reads
   and paused consumers ([ADR-20261226-002](ADR.md#adr-20261226-002-bind-remote-log-streams-to-the-admitted-login)).

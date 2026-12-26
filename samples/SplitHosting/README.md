@@ -141,5 +141,8 @@ becomes interactive again. A second interruption sends the admission
 check to the wrong Control Plane. The pane must disappear. After reloading
 at the correct destination, the test exercises guarded switching, including a
 refused destination, a retained edit, a narrow dark viewport and keyboard return.
-Signing out in another tab must clear the view.
+Signing out of Test in another tab must clear both the Deployment pane and a
+pending switch in a separate editor tab. The independent Production login
+must still work. The [HTTP fixture](../../docs/authentication-and-authorization.md#delegated-session-revocation)
+also verifies cancellation at both ends of an active log stream.
 The default test build does not require Playwright.

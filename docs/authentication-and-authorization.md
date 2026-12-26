@@ -288,7 +288,7 @@ groups before handlers run. Explicitly anonymous ingestion endpoints keep
 their existing authentication contracts. In-process claims permission checks
 also require admission. Existing resource permissions still apply. The
 membership snapshot is loaded at startup. Restart affected hosts after roster
-changes. There is no live revocation or persisted membership editor yet.
+changes. There is no live roster update or persisted membership editor yet.
 
 ### Live Keycloak delegation
 
@@ -335,7 +335,21 @@ exercises [retained circuits](hosting-model.md#routed-circuit-reconnects).
 The HTTP fixture verifies each user sees only their own destination. The
 browser fixture additionally admits Alice to Production to test
 [guarded switching](hosting-model.md#environment-selection) with live token exchange.
-External provider logout notifications and directory federation remain open.
+
+### Delegated session revocation
+
+Signing out of the shell ends the server ticket for that login. Connected
+tabs sharing it clear their routed views, including a pending switch dialog.
+The browser test keeps an independent Production login for the same subject
+open and checks that it remains interactive and survives reload. An offline
+browser cannot receive these updates until it reconnects.
+
+The HTTP test follows [live logs](hosting-model.md#delegated-log-streams) from
+both Control Planes through separately owned client bundles. After Alice
+signs out, her pending read ends and the provider stops. Bob receives another
+entry before his own sign-out. Neither test depends on refreshing the page
+to terminate access. External provider logout notifications, directory
+federation and updates to permissions during an admitted stream remain open.
 
 ## Hosting-specific authentication
 

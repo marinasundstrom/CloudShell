@@ -92,12 +92,42 @@ public sealed partial class LiveKeycloakDelegationTests
             await page.GotoAsync(Shell("test") + AppDetails + "deployment");
             await page.WaitForSelectorAsync("#navmenu-toggle.collapsed");
             await image.WaitForAsync();
+
+            // The first two tabs share a Test ticket. Production has an independent
+            // ticket for the same subject from the previous switch.
+            var editor = await context.NewPageAsync();
+            await editor.GotoAsync(Shell("test") + "/resources/add?type=cloudshell.network");
+            var picker = editor.Locator(".environment-switcher fluent-button").First;
+            await picker.WaitForAsync();
+            var name = editor.Locator("#network-resource-id input");
+            await name.FillAsync("revoked-draft");
+            await name.BlurAsync();
+            await picker.ClickAsync();
+            await editor.Locator("fluent-menu-item:visible").Filter(new() { HasText = "Team production" }).ClickAsync();
+            var discard = editor.GetByRole(AriaRole.Button, new() { Name = "Discard and switch" });
+            await discard.WaitForAsync();
+
+            var independent = await context.NewPageAsync();
+            await independent.GotoAsync(Shell("production") + AppDetails + "deployment");
+            var productionImage = independent.GetByText("example/api:production", new() { Exact = true });
+            await productionImage.WaitForAsync();
+            await independent.Locator(".environment-switcher").WaitForAsync();
             var logout = await context.NewPageAsync();
             await logout.GotoAsync(Shell("test") + "/account/logout");
             await logout.Locator("fluent-button[type=submit]").ClickAsync();
             await denied.WaitForAsync();
             Assert.Equal(0, await image.CountAsync());
             Assert.Equal(0, await toggle.CountAsync());
+            await editor.GetByRole(AriaRole.Heading, new() { Name = "Access denied" }).WaitForAsync();
+            Assert.Equal(0, await discard.CountAsync());
+            Assert.Equal(0, await name.CountAsync());
+            Assert.Equal("test.localhost", new Uri(editor.Url).Host);
+            await independent.Locator(".environment-switcher fluent-button").First.ClickAsync();
+            await independent.Locator("fluent-menu-item:visible").Filter(new() { HasText = "Team test" }).WaitForAsync();
+            await independent.ReloadAsync();
+            await productionImage.WaitForAsync();
+            await independent.Locator(".environment-switcher").WaitForAsync();
+            Assert.Equal("production.localhost", new Uri(independent.Url).Host);
         }, builder =>
         {
             builder.Services.AddSingleton<CircuitHandler>(connections);

@@ -1,3 +1,4 @@
+using CloudShell.Abstractions.Logs;
 using CloudShell.EventBroker.Client;
 using System.Net;
 using System.Security.Claims;
@@ -50,6 +51,7 @@ public sealed partial class LiveKeycloakDelegationTests
         WithShellAsync(async (shell, issuer, test, production, routes, ct) =>
         {
             var bothSignedIn = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var bobStreaming = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var count = 0;
             var principals = new System.Collections.Concurrent.ConcurrentDictionary<string, ClaimsPrincipal>();
             shell.MapGet("/session", (HttpContext context) =>
@@ -156,6 +158,25 @@ public sealed partial class LiveKeycloakDelegationTests
                 using var response = await wrong.GetAsync("/api/control-plane/v1/resource-groups", ct);
                 Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
 
+                // Exercise a separately owned bundle so circuit disposal cannot mask a stale login.
+                var source = (subject == Alice ? test : production).Services.GetRequiredService<LiveLogs>();
+                await using var logs = await allowed.ControlPlane.OpenLogSessionAsync(new([source.Id]), ct);
+                Assert.NotNull(logs);
+                await using var stream = logs.StreamAsync(0, ct).GetAsyncEnumerator();
+                Assert.True(await stream.MoveNextAsync());
+                Assert.Equal(target, stream.Current.Entry.Message);
+                var pending = stream.MoveNextAsync().AsTask();
+                Assert.False(pending.IsCompleted);
+                if (subject == Alice)
+                    await bobStreaming.Task.WaitAsync(TimeSpan.FromSeconds(45), ct);
+                else
+                {
+                    bobStreaming.SetResult();
+                    Assert.True(await pending.WaitAsync(TimeSpan.FromSeconds(45), ct));
+                    Assert.Equal("still authorized", stream.Current.Entry.Message);
+                    pending = stream.MoveNextAsync().AsTask();
+                }
+
                 var ended = services.GetRequiredService<IDelegatedCookieSessions>().GetSessionEnded(user);
                 using var logout = shell.GetTestClient();
                 var url = new Uri(Shell(target) + "/sign-out");
@@ -166,6 +187,11 @@ public sealed partial class LiveKeycloakDelegationTests
                 Assert.True(ended.IsCancellationRequested);
                 await invalidated.Task.WaitAsync(ct);
                 Assert.Null(binding.DisplayName);
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending.WaitAsync(TimeSpan.FromSeconds(10)));
+                Assert.False(ct.IsCancellationRequested);
+                await source.Stopped.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
+                if (subject == Alice)
+                    production.Services.GetRequiredService<LiveLogs>().Continue.SetResult();
                 await Assert.ThrowsAsync<UnauthorizedAccessException>(() => allowed.ControlPlane.GetResourceAsync(resourceId, ct));
             }
 
@@ -321,11 +347,45 @@ public sealed partial class LiveKeycloakDelegationTests
             .UseStorageBackedSqlServerResourceProvider().UseSqlDatabaseResourceProvider()
             .UseConfigurationStoreResourceProvider().UseSecretsVaultResourceProvider()
             .UseDeviceRegistryResourceProvider().UseEventBrokerResourceProvider().UseRabbitMQResourceProvider();
+        builder.Services.AddSingleton(new LiveLogs(id));
+        builder.Services.AddSingleton<ILogProvider>(sp => sp.GetRequiredService<LiveLogs>());
         var app = builder.Build();
         await app.UseCloudShellControlPlaneAsync();
         app.MapCloudShellControlPlane();
         await app.StartAsync(ct);
         return app;
+    }
+
+    private sealed class LiveLogs(string environment) : ILogProvider
+    {
+        public string Id => "delegation.live";
+        public string DisplayName => "Delegation logs";
+        public TaskCompletionSource Continue { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Stopped { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public IReadOnlyList<LogSource> GetLogSources() =>
+        [
+            new(Id, DisplayName, Id, DisplayName, LogSourceKind.Provider, ResourceLogSourceKind.ProviderDefined,
+                Capabilities: LogSourceCapabilities.Read | LogSourceCapabilities.Stream,
+                Origin: ResourceLogSourceOrigin.ProviderProjected, Availability: LogSourceAvailability.Always)
+        ];
+
+        public ValueTask<ILogSourceSession?> OpenLogSourceAsync(LogSource source, CancellationToken cancellationToken = default) =>
+            ValueTask.FromResult<ILogSourceSession?>(new DelegateLogSourceSession(Id,
+                (_, _, _) => Task.FromResult<IReadOnlyList<LogEntry>>([]), FollowAsync));
+
+        private async IAsyncEnumerable<LogEntry> FollowAsync(int initialEntries,
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken token)
+        {
+            try
+            {
+                yield return new(DateTimeOffset.UtcNow, environment);
+                await Continue.Task.WaitAsync(token);
+                yield return new(DateTimeOffset.UtcNow, "still authorized");
+                await Task.Delay(Timeout.Infinite, token);
+            }
+            finally { Stopped.TrySetResult(); }
+        }
     }
 
     private sealed class Destinations(WebApplication test, WebApplication production) : HttpMessageHandler, IHttpMessageHandlerFactory

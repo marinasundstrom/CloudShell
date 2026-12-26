@@ -5,7 +5,7 @@
 - Status: Partially implemented; routed environment selection is available.
 - Strategy fit: High; a business can manage several environments with independent Control Planes.
 - Canonical current behavior: [Hosting](../../hosting-model.md), [authentication](../../authentication-and-authorization.md), [persistence](../../persistence.md), and [resource metadata](../../resource-metadata.md).
-- Remaining action: verify live revocation across tabs and active streams.
+- Remaining action: verify destination permission changes during active use.
 - Out of scope: multiple environments inside one Control Plane, multi-tenant Control Planes, automatic Control Plane provisioning, billing, and cross-environment resource sharing.
 
 ## Deployment model
@@ -198,7 +198,8 @@ before apply.
 [Environment selection](../../hosting-model.md#environment-selection) uses the
 [shared guard](../../hosting-model.md#unsaved-navigation-protection).
 Review future custom editors and provider subscriptions against this contract.
-Test external session revocation with several open tabs and a pending dialog.
+[Shell ticket revocation](../../authentication-and-authorization.md#delegated-session-revocation)
+covers several tabs and a pending dialog. External logout notifications remain open.
 
 ## Implementation slices and acceptance checks
 

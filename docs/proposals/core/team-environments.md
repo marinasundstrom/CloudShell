@@ -5,7 +5,7 @@
 - Status: Partially implemented
 - Strategy fit: High. Teams need to deploy, operate and diagnose apps together.
 - Canonical feature docs: [Hosting](../../hosting-model.md), [authorization](../../authentication-and-authorization.md), [container apps](../../resources/container-apps.md) and [deployments](../../orchestration-and-deployments.md).
-- Remaining action: Verify live revocation across tabs and active streams.
+- Remaining action: Verify destination permission changes during active use.
 - Out of scope: Shared multi-tenant Control Planes, cluster scheduling, host shells and autonomous changes.
 
 ## Environment admission follow-up
@@ -18,7 +18,9 @@ for [authorized shell routes](../../hosting-model.md#environment-bound-shell-rou
 Use [routed providers](../../hosting-model.md#routed-provider-views) and
 [guarded navigation](../../hosting-model.md#unsaved-navigation-protection).
 [Environment selection](../../hosting-model.md#environment-selection) retires the old binding.
-Verify live permission changes and long-running streams across independent tabs.
+[Session revocation](../../authentication-and-authorization.md#delegated-session-revocation)
+covers independent tabs and log streams. Verify changes to resource grants
+while the browser ticket remains valid.
 
 ## Access administration
 
