@@ -23,7 +23,7 @@ first environment and administrator while preserving local launcher workflows.
 [Service administration and the tenant console](administration.md) separate
 support from member onboarding. The service directory covers configured Control
 Planes. [Tenant ownership](administration.md#tenant-ownership)
-supports opt-in local signup. Plan owner recovery, transfer and external
+supports opt-in local signup, transfer and owner recovery. Plan external
 identity onboarding next. Keep future service suspension controls
 separate from resource management.
 

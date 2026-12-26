@@ -214,6 +214,10 @@ public sealed class CloudShellAccountService(
         if (!CanManageUsers)
             return AccountOperationResult.Failure("Local user administration is not permitted.");
 
+        if (string.Equals(request.Role?.Trim(), CloudShell.ControlPlane.Hosting.CloudShellInstallationSetup.OwnerRole,
+            StringComparison.OrdinalIgnoreCase))
+            return AccountOperationResult.Failure("Ownership requires a tenant transfer.");
+
         var email = request.Email.Trim();
         if (string.IsNullOrWhiteSpace(email))
         {

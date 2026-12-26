@@ -11,6 +11,16 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-036: Keep signup ownership in versioned local membership
+
+Resolve the [current owner](docs/administration.md#ownership-changes) from
+Identity. Keep the installation's initial account ID only for restoring a
+founder with no versioned membership yet. A permanent admission grant would
+allow stale credentials to survive a transfer. Change both roles, security
+stamps and versions in one transaction. Require fresh password proof for
+transfer and recovery code issuance. Recovery resets the current owner's
+password only and cannot choose a new owner or reopen signup.
+
 ### ADR-20261226-035: Bind tenant ownership to verified signup on a fresh host
 
 Keep self-service signup disabled unless the operator explicitly enables it.

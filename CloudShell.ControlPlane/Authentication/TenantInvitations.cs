@@ -14,9 +14,10 @@ namespace CloudShell.ControlPlane.Authentication;
 
 // Use the environment's Identity database and a fresh scope per operation.
 // Pending users have no credentials, roles or membership. Never adopt an existing account.
-internal sealed class TenantInvitations(IServiceScopeFactory scopes, IAccountService accounts,
+internal sealed partial class TenantInvitations(IServiceScopeFactory scopes, IAccountService accounts,
     ICloudShellAuthorizationService authorization, IOptions<CloudShellAuthenticationOptions> options, IOptionsMonitor<CloudShellAuthenticationOptions> mappings,
-    AccessAudit audit, EnvironmentAdmission? admission = null, CloudShell.Abstractions.Hosting.IResourceStorage? storage = null) : ITenantInvitations
+    AccessAudit audit, EnvironmentAdmission? admission = null, CloudShell.Abstractions.Hosting.IResourceStorage? storage = null,
+    SignupFounder? founder = null) : ITenantInvitations, ITenantOwnership
 {
     private sealed record Ticket(string Digest, TenantAccessLevel Level, DateTimeOffset Expires);
     private string Provider => $"CloudShell.Tenant/{admission!.Identity.TenantId}/{admission.Identity.EnvironmentId}";
@@ -76,7 +77,7 @@ internal sealed class TenantInvitations(IServiceScopeFactory scopes, IAccountSer
         var authority = options.Value.BuiltInAuthority;
         var parts = marker.Split('|');
         admission!.AdmitLocal(id, authority.Enabled ? authority.Issuer : null,
-            parts.Length == 2 ? parts[1] : "", parts[0] == "suspended");
+            parts.Length == 2 ? parts[1] : "", parts[0] == "suspended", parts[0] == OwnerRole);
     }
 
     internal async Task RestoreAsync()
@@ -87,6 +88,15 @@ internal sealed class TenantInvitations(IServiceScopeFactory scopes, IAccountSer
         foreach (var row in await db.UserTokens.AsNoTracking().Where(t => t.LoginProvider == Provider && t.Name == "member")
                      .Select(t => new { t.UserId, t.Value }).ToListAsync())
             Admit(row.UserId, row.Value!);
+        if (founder is not null)
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+            var owner = (await users.GetUsersInRoleAsync(OwnerRole)).Single();
+            if (owner.Id == founder.Id && await users.GetAuthenticationTokenAsync(owner, Provider, "member") is null)
+                Admit(owner.Id, OwnerRole);
+            if (!admission!.IsOwner(owner.Id))
+                throw new InvalidOperationException("Tenant ownership could not be restored.");
+        }
     }
 
     public async Task<IReadOnlyList<PendingInvitation>> ListAsync(CancellationToken token = default)
@@ -205,13 +215,8 @@ internal sealed class TenantInvitations(IServiceScopeFactory scopes, IAccountSer
                 return false;
             if (roles.Count > 0 && !(await users.RemoveFromRoleAsync(user, oldRole)).Succeeded) return false;
             if (level is not null && !(await users.AddToRoleAsync(user, role)).Succeeded) return false;
-            var version = Guid.NewGuid().ToString("N");
-            foreach (var claim in (await users.GetClaimsAsync(user)).Where(c => c.Type == EnvironmentAdmission.VersionClaim))
-                if (!(await users.RemoveClaimAsync(user, claim)).Succeeded) return false;
-            var updated = $"{role}|{version}";
-            if (!(await users.AddClaimAsync(user, new(EnvironmentAdmission.VersionClaim, version))).Succeeded ||
-                !(await users.SetAuthenticationTokenAsync(user, Provider, "member", updated)).Succeeded ||
-                !(await users.UpdateSecurityStampAsync(user)).Succeeded || !CanManage()) return false;
+            var updated = await RotateAsync(users, user, role);
+            if (updated is null || !CanManage()) return false;
             await transaction.CommitAsync(token);
             Admit(user.Id, updated);
             attempt.Subject = AccessAudit.Reference(user.Id);

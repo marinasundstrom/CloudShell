@@ -29,6 +29,7 @@ public sealed class InstallationSetupTests : IDisposable
         var host = Host();
         host.Configuration["CloudShell:TenantSignup:Enabled"] = "true";
         host.Configuration["CloudShell:TenantSignup:InstallationId"] = "team";
+        host.Configuration["CloudShell:TenantSignup:EnableCliLogin"] = "true";
         return new(host);
     }
 
@@ -63,6 +64,7 @@ public sealed class InstallationSetupTests : IDisposable
         CloudShellInstallationSetup.Load(host);
         host.AddCloudShellControlPlane();
         await using var app = host.Build();
+        await app.UseCloudShellControlPlaneAsync();
         await using var scope = app.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
         var users = services.GetRequiredService<UserManager<IdentityUser>>();
@@ -91,6 +93,113 @@ public sealed class InstallationSetupTests : IDisposable
             Assert.False(await invitations.SetAccessAsync(invited, (TenantAccessLevel)99));
         }
         finally { accessor.HttpContext = null; }
+    }
+
+    private async Task<WebApplication> StartAsync()
+    {
+        var host = Host();
+        CloudShellInstallationSetup.Load(host);
+        host.AddCloudShellControlPlane();
+        var app = host.Build();
+        await app.UseCloudShellControlPlaneAsync();
+        return app;
+    }
+
+    private static async Task<ClaimsPrincipal> PrincipalAsync(WebApplication app, string email)
+    {
+        await using var scope = app.Services.CreateAsyncScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+        var user = await users.FindByEmailAsync(email);
+        return await scope.ServiceProvider.GetRequiredService<SignInManager<IdentityUser>>()
+            .CreateUserPrincipalAsync(user!);
+    }
+
+    [Fact]
+    public async Task OwnershipTransferRevokesBothSessionsAndRecoveryIsSingleUseAfterRestart()
+    {
+        var setup = Signup();
+        string proof = "";
+        var id = await setup.RequestSignupAsync(Email, (_, value) => { proof = value; return Task.CompletedTask; });
+        Assert.True(await setup.CompleteSignupAsync(id!, proof, Password));
+        const string invited = "member@example.test";
+        ClaimsPrincipal original, member;
+        string originalCode;
+        await using (var app = await StartAsync())
+        {
+            original = await PrincipalAsync(app, Email);
+            var authority = app.Services.GetRequiredService<BuiltInAuthorityTokenService>();
+            ClaimsPrincipal Bearer(ClaimsPrincipal caller) => authority.ValidateToken(
+                authority.IssueToken(caller.Claims, "cloudshell-control-plane", []).AccessToken)!;
+            var originalBearer = Bearer(original);
+            var admission = app.Services.GetRequiredService<EnvironmentAdmission>();
+            Assert.True(admission.Allows(originalBearer));
+            var accessor = app.Services.GetRequiredService<IHttpContextAccessor>();
+            accessor.HttpContext = new DefaultHttpContext { User = original };
+            await using var scope = app.Services.CreateAsyncScope();
+            var manager = scope.ServiceProvider.GetRequiredService<ITenantOwnership>();
+            var invitations = scope.ServiceProvider.GetRequiredService<ITenantInvitations>();
+            Assert.True(manager.CanManageOwnership);
+            Assert.Null(await manager.CreateRecoveryCodeAsync("wrong"));
+            originalCode = (await manager.CreateRecoveryCodeAsync(Password))!;
+            Assert.NotNull(originalCode);
+            var code = await invitations.InviteAsync(invited, TenantAccessLevel.Reader);
+            Assert.False(await manager.TransferAsync(invited, Password));
+            Assert.True(await invitations.AcceptAsync(invited, code!, Password));
+            Assert.True(await invitations.SetAccessAsync(invited, null));
+            Assert.False(await manager.TransferAsync(invited, Password));
+            Assert.True(await invitations.SetAccessAsync(invited, TenantAccessLevel.Contributor));
+            member = await PrincipalAsync(app, invited);
+            Assert.False(await manager.TransferAsync(invited, "wrong"));
+            Assert.False(await manager.TransferAsync(Email, Password));
+            Assert.True(await manager.TransferAsync(invited, Password));
+            Assert.False(admission.Allows(originalBearer));
+            Assert.False(admission.Allows(Bearer(member)));
+            Assert.True(admission.Allows(Bearer(await PrincipalAsync(app, invited))));
+            Assert.False(admission.Allows(original));
+            Assert.False(admission.Allows(member));
+            Assert.False(manager.CanManageOwnership);
+            Assert.False(await manager.RecoverAsync(Email, originalCode, Password));
+            accessor.HttpContext = null;
+        }
+        await using var restarted = await StartAsync();
+        var policy = restarted.Services.GetRequiredService<EnvironmentAdmission>();
+        Assert.False(policy.Allows(original));
+        Assert.False(policy.Allows(member));
+        var previous = await PrincipalAsync(restarted, Email);
+        var current = await PrincipalAsync(restarted, invited);
+        Assert.True(previous.IsInRole("CloudShell.Reader"));
+        Assert.False(previous.IsInRole("CloudShell.TenantOwner"));
+        Assert.True(current.IsInRole("CloudShell.TenantOwner"));
+        Assert.True(policy.Allows(current));
+        Assert.True(policy.Allows(previous));
+        var http = restarted.Services.GetRequiredService<IHttpContextAccessor>();
+        http.HttpContext = new DefaultHttpContext { User = previous };
+        await using var readerScope = restarted.Services.CreateAsyncScope();
+        Assert.False(readerScope.ServiceProvider.GetRequiredService<ITenantOwnership>().CanManageOwnership);
+        http.HttpContext = new DefaultHttpContext { User = current };
+        await using var ownerScope = restarted.Services.CreateAsyncScope();
+        var ownership = ownerScope.ServiceProvider.GetRequiredService<ITenantOwnership>();
+        var replaced = await ownership.CreateRecoveryCodeAsync(Password);
+        var recovery = await ownership.CreateRecoveryCodeAsync(Password);
+        Assert.NotNull(recovery);
+        http.HttpContext = null;
+        await using var anonymous = restarted.Services.CreateAsyncScope();
+        var reset = anonymous.ServiceProvider.GetRequiredService<ITenantOwnership>();
+        const string changed = "New.TestPassword.457";
+        Assert.False(await reset.RecoverAsync(invited, replaced!, changed));
+        Assert.False(await reset.RecoverAsync(invited, recovery, "weak"));
+        Assert.True(await reset.RecoverAsync(invited, recovery, changed));
+        Assert.False(await reset.RecoverAsync(invited, recovery, Password));
+        Assert.False(policy.Allows(current));
+        Assert.True(policy.Allows(await PrincipalAsync(restarted, invited)));
+        var users = anonymous.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+        var owner = Assert.Single(await users.GetUsersInRoleAsync("CloudShell.TenantOwner"));
+        Assert.True(await users.CheckPasswordAsync(owner, changed));
+        var history = string.Join("", root.GetFiles("access-audit.jsonl", SearchOption.AllDirectories)
+            .Select(file => File.ReadAllText(file.FullName)));
+        Assert.Contains("transferred", history);
+        Assert.Contains("recovered", history);
+        Assert.False(history.Contains(recovery) || history.Contains(invited) || history.Contains(changed));
     }
 
     [Fact]

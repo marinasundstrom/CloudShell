@@ -11,8 +11,9 @@
 ## Tenant ownership at signup
 
 See [tenant ownership](../../administration.md#tenant-ownership) for local
-signup. Remaining work includes audited transfer with last-owner protection,
-account recovery and external signup keyed by issuer and subject. An email
+signup and [ownership changes](../../administration.md#ownership-changes)
+for transfer and recovery. Remaining work includes external signup keyed
+by issuer and subject. An email
 match or first login to an existing tenant must never confer ownership.
 
 ## Deployment model

@@ -59,7 +59,17 @@ public sealed partial class CloudShellInstallationSetup
     public static void Load(WebApplicationBuilder builder)
     {
         var setup = new CloudShellInstallationSetup(builder);
-        if (File.Exists(setup.Ready)) setup.Configure(builder.Configuration, Read(setup.Ready));
+        if (File.Exists(setup.Ready))
+        {
+            var assignment = Read(setup.Ready);
+            setup.Configure(builder.Configuration, assignment);
+            if (assignment.OwnerDigest is not null)
+            {
+                builder.Services.AddSingleton(new SignupFounder(assignment.AdministratorId.ToString()));
+                builder.Services.AddScoped<CloudShell.Abstractions.Authentication.ITenantOwnership>(
+                    services => services.GetRequiredService<TenantInvitations>());
+            }
+        }
         else if (File.Exists(setup.Pending)) throw new InvalidOperationException("Resume the pending installation using its original setup method.");
     }
 
@@ -122,9 +132,15 @@ public sealed partial class CloudShellInstallationSetup
             const string prefix = "CloudShell:EnvironmentAccess:";
             values[prefix + "TenantId"] = tenant;
             values[prefix + "EnvironmentId"] = plan.EnvironmentId;
-            AddMember("setup-cookie", ClaimsIdentity.DefaultIssuer);
-            if (plan.EnableCliLogin)
-                AddMember("setup-bearer", config["Authentication:BuiltInAuthority:Issuer"] ?? new BuiltInAuthorityOptions().Issuer);
+            // Signup membership comes from Identity. A static grant would bypass version revocation.
+            if (assignment.OwnerDigest is null)
+            {
+                AddMember("setup-cookie", ClaimsIdentity.DefaultIssuer);
+                if (plan.EnableCliLogin)
+                    AddMember("setup-bearer", config["Authentication:BuiltInAuthority:Issuer"] ?? new BuiltInAuthorityOptions().Issuer);
+            }
+            else if (config.GetSection(prefix + "Members").Exists())
+                throw new InvalidOperationException("Signup installations require local membership.");
 
             void AddMember(string key, string issuer)
             {

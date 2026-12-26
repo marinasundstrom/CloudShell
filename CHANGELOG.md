@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Add audited [tenant ownership transfer and single-use recovery](docs/administration.md#ownership-changes)
+  with versioned admission for both accounts
+  ([ADR-20261226-036](ADR.md#adr-20261226-036-keep-signup-ownership-in-versioned-local-membership)).
+
 - Add [self-service signup](docs/installation.md#self-service-tenant-signup)
   to fresh combined hosts with email verification, explicit opt-in and
   automatic handoff to the normal portal.

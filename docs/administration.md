@@ -29,8 +29,8 @@ The verified local Identity user receives `CloudShell.TenantOwner` on that
 assignment. The role combines membership and usage administration with
 Contributor access across the tenant environment. Use [Tenant console](#open-a-console)
 to invite Readers and Contributors, change their roles or suspend them.
-The owner is a fixed member outside the editable invitation list. Members
-cannot be promoted to owner or host administrator through this workflow.
+The current owner cannot be suspended or reassigned through membership
+editing. Ownership changes require the separate transfer operation.
 Ownership grants no service directory, platform user creation, shell
 configuration or Control Plane administration permission.
 
@@ -40,6 +40,35 @@ tenant ID. Retry with the same address and original password after resolving
 the failure. A pending administrator installation cannot become a signup or
 vice versa. There is no remote bootstrap management API. Launchers and
 external identity providers do not enable signup.
+
+## Ownership changes
+
+`ITenantOwnership` is available only on a combined local signup installation.
+Ordinary membership editing, account creation and service administration
+cannot assign ownership. The owner must confirm their current password
+to transfer to an active, confirmed Reader or Contributor who joined through
+this tenant's invitations. The previous owner becomes a Reader with access
+across the tenant's resource groups. Suspend that account separately if
+access should end. The transaction changes both roles, cancels the owner's
+recovery code and rotates both security stamps and membership versions.
+Both people must sign in again, including for CLI access.
+
+Owners can also confirm their password to generate one random 256-bit
+recovery code. Only a digest bound to the security stamp is stored in the
+tenant's Identity database. Replacing the code invalidates the old one.
+Recovery requires the current owner's email and code, changes the password,
+clears lockout, consumes the code and invalidates earlier sessions. This
+does not grant authority to a different account. No help desk or email-only
+override is provided. Keep a code in a password manager before losing access.
+
+The existing [access audit](authentication-and-authorization.md) records
+attempts and outcomes for transfer, issuance and recovery without passwords
+or codes. Normal startup restores the sole owner from the Identity role
+and versioned membership. The original signup account is admitted without a
+version only while it is still the owner and has never been rotated.
+Back up the Identity database and installation together. Use a single
+combined host per local assignment. These workflows expose no remote
+management API or launcher commands.
 
 ## Open a console
 

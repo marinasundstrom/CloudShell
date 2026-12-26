@@ -9,7 +9,7 @@ namespace CloudShell.ControlPlane.Hosting;
 public sealed partial class CloudShellInstallationSetup
 {
     private const string Signup = "CloudShell:TenantSignup:";
-    private const string OwnerRole = "CloudShell.TenantOwner";
+    internal const string OwnerRole = "CloudShell.TenantOwner";
     private static readonly string[] OwnerPermissions =
     [
         CloudShellPermissions.Administration.ReadMembers, CloudShellPermissions.Administration.InviteMembers,

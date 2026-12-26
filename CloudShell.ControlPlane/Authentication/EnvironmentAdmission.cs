@@ -15,16 +15,18 @@ public sealed class EnvironmentAdmission(TenantMembership membership, string env
         new(membership.TenantId, TenantMembership.RequireId(environmentId));
 
     internal const string VersionClaim = "cloudshell.membership-version";
-    internal sealed record LocalMember(string? Issuer, string Version, bool Suspended);
+    internal sealed record LocalMember(string? Issuer, string Version, bool Suspended, bool Owner);
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, LocalMember> accepted = new();
     internal SemaphoreSlim EnrollmentChanges { get; } = new(1, 1);
     internal SemaphoreSlim MembershipChanges { get; } = new(1, 1);
 
-    internal void AdmitLocal(string userId, string? bearerIssuer, string version, bool suspended) =>
-        accepted[userId] = new(bearerIssuer, version, suspended);
+    internal void AdmitLocal(string userId, string? bearerIssuer, string version, bool suspended, bool owner = false) =>
+        accepted[userId] = new(bearerIssuer, version, suspended, owner);
+
+    internal bool IsOwner(string id) => accepted.GetValueOrDefault(id)?.Owner == true;
 
     internal LocalMember? ManagedMember(string id) =>
-        membership.MembersOf(Identity.EnvironmentId).Any(m => m.Subject == id) ? null : accepted.GetValueOrDefault(id);
+        IsOwner(id) || membership.MembersOf(Identity.EnvironmentId).Any(m => m.Subject == id) ? null : accepted.GetValueOrDefault(id);
 
     internal IEnumerable<(string Issuer, string Subject)> Members =>
         membership.MembersOf(Identity.EnvironmentId).Union(accepted.Keys.Select(id => (ClaimsIdentity.DefaultIssuer, id)));
