@@ -9,6 +9,7 @@ _site/
 .vs/
 .vscode/
 CloudShell.Host/Data/
+**/Data/access-audit.jsonl
 # Sample databases, local preferences and generated TLS material
 samples/**/Data/
 .cloudshell

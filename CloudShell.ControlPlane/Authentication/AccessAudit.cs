@@ -4,7 +4,9 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using CloudShell.Abstractions.Authorization;
 using CloudShell.Abstractions.ResourceManager;
+using CloudShell.ControlPlane.Hosting;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
 namespace CloudShell.ControlPlane.Authentication;
@@ -13,8 +15,8 @@ namespace CloudShell.ControlPlane.Authentication;
 public sealed record AccessAuditEntry(
     Guid EventId, DateTimeOffset Timestamp, string? TraceId,
     string InstanceId, string? TenantId, string EnvironmentId,
-    string Actor, string Operation, string ResourceReference, string? SubjectReference,
-    string Outcome, string? PermissionReference = null);
+    string Actor, string Operation, string? ResourceReference, string? SubjectReference,
+    string Outcome, string? PermissionReference = null, string? GroupReference = null);
 
 /// <summary>Register a thread-safe singleton to replace the host's local audit file.</summary>
 public interface IAccessAuditSink
@@ -22,16 +24,17 @@ public interface IAccessAuditSink
     void Append(AccessAuditEntry entry);
 }
 
-internal sealed class FileAccessAuditSink(IWebHostEnvironment host) : IAccessAuditSink
+internal sealed class FileAccessAuditSink(IWebHostEnvironment host, IConfiguration configuration) : IAccessAuditSink
 {
+    private readonly string directory = CloudShellDataDirectory.ResolvePath("Data", configuration, host);
     private readonly object gate = new();
 
     public void Append(AccessAuditEntry entry)
     {
-        var directory = Path.Combine(host.ContentRootPath, "Data");
         var path = Path.Combine(directory, "access-audit.jsonl");
-        if (!string.IsNullOrEmpty(host.WebRootPath) &&
-            Path.GetRelativePath(host.WebRootPath, path).Split(Path.DirectorySeparatorChar)[0] != "..")
+        var webRoot = host.WebRootPath ?? Path.Combine(host.ContentRootPath, "wwwroot");
+        var relative = Path.GetRelativePath(webRoot, path);
+        if (!Path.IsPathRooted(relative) && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
             throw new InvalidOperationException("The audit file must be outside the web root.");
 
         var options = new FileStreamOptions { Mode = FileMode.Append, Access = FileAccess.Write, Share = FileShare.Read };
@@ -60,6 +63,12 @@ public sealed class AccessAudit(IAccessAuditSink sink, ResourceEnvironmentScope 
             ?? identity.FindFirst("client_id") ?? identity.FindFirst(identity.NameClaimType);
         return id is null ? "unidentified" : Reference(id.Issuer, id.Value);
     }
+
+    internal void RecordMapping(string role, string value, bool group, bool added) =>
+        Write(new(Guid.NewGuid(), DateTimeOffset.UtcNow, null, scope.InstanceId, admission?.Identity.TenantId,
+            admission?.Identity.EnvironmentId ?? scope.EnvironmentId, "configuration",
+            added ? "add-role-mapping" : "remove-role-mapping", null, Reference(role), "applied",
+            group ? null : Reference(value), group ? Reference(value) : null));
 
     internal Attempt Begin(ICloudShellAuthorizationService authorization, string operation,
         string resourceId, CancellationToken cancellationToken) =>

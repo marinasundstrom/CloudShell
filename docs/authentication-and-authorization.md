@@ -737,8 +737,17 @@ fail independently. Rejected, invalid and cancelled operations use `denied`,
 custom authorization services without caller attribution use `custom`.
 Startup declarations and direct store edits bypass command auditing.
 
-The built-in host appends to `Data/access-audit.jsonl` under its content
-root. Give each process a private writable volume outside served paths,
+The destination compares role permissions and resource group mappings on
+options reload. Each added or removed pair produces `add-role-mapping` or
+`remove-role-mapping` with a role subject and either a permission or group
+reference. Each reference uses one invariant uppercase string. Ordering,
+duplicates, case changes and initial configuration produce no records.
+The actor is `configuration`. Use the configuration provider's history to
+identify the editor. This records changes to mappings, even when overlapping
+grants leave effective access unchanged.
+
+The built-in host appends to `Data/access-audit.jsonl` under
+`CloudShell:DataDirectory` (defaults to the content root). Give each process a private writable volume outside served paths,
 restrict directory permissions and arrange rotation and retention. New Unix
 files request mode 0600. Register a thread-safe singleton `IAccessAuditSink`
 before Control Plane setup for centralized storage. Writes are synchronous

@@ -338,6 +338,43 @@ public sealed class RemoteControlPlaneAuthenticationTests
     }
 
     [Fact]
+    public async Task AuditFileCannotBeWrittenInsideWebRoot()
+    {
+        await using var app = await CreateIdentityProtectedAppAsync(useInMemoryIdentity: true, dataDirectory: "wwwroot");
+        var config = (IConfigurationRoot)app.Configuration;
+        config["Authentication:RoleResourceGroups:PrivateRole:0"] = "PrivateGroup";
+        config.Reload();
+        Assert.False(File.Exists(Path.Combine(app.Environment.ContentRootPath, "wwwroot", "Data", "access-audit.jsonl")));
+    }
+
+    [Fact]
+    public async Task DestinationAuditsOnlyRoleMappingDifferencesOnReload()
+    {
+        await using var app = await CreateIdentityProtectedAppAsync(useInMemoryIdentity: true, dataDirectory: "volume");
+        var config = (IConfigurationRoot)app.Configuration;
+        const string group = "Authentication:RoleResourceGroups:PrivateRole:0";
+        config[group] = "PrivateGroup";
+        config["Authentication:RolePermissions:PrivateRole:0"] = "PrivatePermission";
+        config.Reload();
+        config[group] = "privategroup";
+        config["Authentication:RolePermissions:PrivateRole:1"] = "privatepermission";
+        config.Reload();
+        config[group] = "OtherGroup";
+        config.Reload();
+
+        var lines = File.ReadAllLines(Path.Combine(app.Environment.ContentRootPath, "volume", "Data", "access-audit.jsonl"));
+        Assert.DoesNotContain(lines, line => line.Contains("private", StringComparison.OrdinalIgnoreCase));
+        var entries = lines.Select(line => System.Text.Json.JsonSerializer.Deserialize<AccessAuditEntry>(line)!).ToArray();
+        Assert.Equal(4, entries.Length);
+        Assert.All(entries, e => Assert.Equal("configuration", e.Actor));
+        Assert.Single(entries, e => e.PermissionReference is not null);
+        var groups = entries.Where(e => e.GroupReference is not null).ToArray();
+        Assert.Equal(["add-role-mapping", "remove-role-mapping", "add-role-mapping"], groups.Select(e => e.Operation));
+        Assert.Equal(groups[0].GroupReference, groups[1].GroupReference);
+        Assert.NotEqual(groups[1].GroupReference, groups[2].GroupReference);
+    }
+
+    [Fact]
     public async Task IdentityUserResourcePermissionClaim_CanInspectManagedResource()
     {
         await using var app = await CreateIdentityProtectedAppAsync(includeLifecycleResource: true);
@@ -606,7 +643,8 @@ public sealed class RemoteControlPlaneAuthenticationTests
         bool includeLifecycleResource = false,
         bool useInMemoryIdentity = false,
         bool allowUserNameSignIn = false,
-        Action<InMemoryIdentitySetupOptions>? configureInMemoryIdentity = null)
+        Action<InMemoryIdentitySetupOptions>? configureInMemoryIdentity = null,
+        string? dataDirectory = null)
     {
         var contentRoot = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(contentRoot);
@@ -638,6 +676,7 @@ public sealed class RemoteControlPlaneAuthenticationTests
             ["Identity:BuiltIn:Persistence:ConnectionString"] = "Data Source=Data/identity-client-identity-auth.db"
         });
 
+        if (dataDirectory is not null) builder.Configuration[CloudShellDataDirectory.ConfigurationKey] = dataDirectory;
         var controlPlane = builder.AddCloudShellControlPlane();
         if (useInMemoryIdentity || configureInMemoryIdentity is not null)
         {

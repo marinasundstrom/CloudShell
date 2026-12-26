@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- [Audit destination role mapping changes](docs/authentication-and-authorization.md#access-auditing)
+  on configuration reload, ignoring duplicate and reordered values.
+
 - [Audit permission grants and revocations](docs/authentication-and-authorization.md#access-auditing)
   with separate outcomes for applied changes and idempotent retries.
 
