@@ -15,7 +15,8 @@ signup and [ownership changes](../../administration.md#ownership-changes)
 for transfer and recovery. [External signup](../../installation.md#signup-with-openid-connect)
 binds one issuer and subject per account. The same
 [ownership workflow](../../administration.md#ownership-changes) supports fresh
-provider authentication. Provider migration and linking multiple sign-in methods
+provider authentication. [External owner recovery](../../administration.md#recover-an-external-owner-account)
+preserves the original login link. Provider migration and linking multiple sign-in methods
 remain open. An email
 match or first login to an existing tenant must never confer ownership.
 

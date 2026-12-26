@@ -26,9 +26,9 @@ Planes. [Tenant ownership](administration.md#tenant-ownership)
 supports opt-in local signup, transfer and owner recovery.
 [External signup and onboarding](installation.md#signup-with-openid-connect)
 bind provider accounts to tenant roles. [Ownership transfer](administration.md#ownership-changes)
-requires fresh authentication. External account recovery stays with the
-provider. Keep future service suspension controls separate from resource
-management.
+requires fresh authentication. [External owner recovery](administration.md#recover-an-external-owner-account)
+uses the original provider identity and revokes earlier CloudShell sessions.
+Keep future service suspension controls separate from resource management.
 
 Use this queue for new feature work. The
 [team environments proposal](proposals/core/team-environments.md) tracks

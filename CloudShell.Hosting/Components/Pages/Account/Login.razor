@@ -24,12 +24,17 @@
 }
 else if (ExternalTenants.Any())
 {
+    @if (Recovered == "1")
+    {
+        <p role="status">@L["Owner recovery complete. Previous CloudShell sessions have ended. Sign in again."]</p>
+    }
     @if (Failed is not null)
     {
         <p role="alert">@L["Sign-in failed. Check your account and tenant access."]</p>
     }
     <p>@L["Sign in with your organization. New members will need their invitation code."]</p>
     <FluentAnchor Appearance="Appearance.Accent" Href="@ProviderUrl" data-enhance-nav="false">@L["Continue with your identity provider"]</FluentAnchor>
+    <FluentAnchor Href="/account/owner-recovery">@L["Recover tenant owner account"]</FluentAnchor>
 }
 else if (UsesExternalProvider)
 {
@@ -94,6 +99,8 @@ else
 }
 
 @code {
+    [SupplyParameterFromQuery(Name = "recovered")] private string? Recovered { get; set; }
+
     [SupplyParameterFromForm]
     private LoginInput? Input { get; set; }
 

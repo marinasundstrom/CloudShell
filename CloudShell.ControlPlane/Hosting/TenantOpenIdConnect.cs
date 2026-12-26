@@ -18,7 +18,14 @@ public static class TenantOpenIdConnect
     private const string Start = "/account/provider";
     private const string Ownership = "/account/ownership";
     private const string TransferChallenge = "tenant-transfer";
-    private const string AuthTime = "tenant-transfer-auth-time";
+    private const string Recovery = "/account/owner-recovery";
+    private const string RecoveryChallenge = "tenant-owner-recovery";
+    private const string AuthTime = "tenant-owner-auth-time";
+
+    private static bool IsOwnerChallenge(AuthenticationProperties? properties) =>
+        properties is not null && (properties.Items.ContainsKey(TransferChallenge) ||
+            properties.Items.ContainsKey(RecoveryChallenge));
+
     private const string Complete = "/account/provider-complete";
     private const string SignupProof = "CloudShell.SignupProof";
 
@@ -89,7 +96,7 @@ public static class TenantOpenIdConnect
                 oidc.Events.OnRedirectToIdentityProvider = context =>
                 {
                     context.ProtocolMessage.RedirectUri = new Uri(origin, Callback).AbsoluteUri;
-                    if (!signup && context.Properties.Items.ContainsKey(TransferChallenge))
+                    if (!signup && IsOwnerChallenge(context.Properties))
                     {
                         context.ProtocolMessage.Prompt = "login";
                         context.ProtocolMessage.SetParameter("max_age", "0");
@@ -105,33 +112,48 @@ public static class TenantOpenIdConnect
                         context.Fail("Tenant verification failed.");
                         return Task.CompletedTask;
                     }
-                    if (!signup && context.Properties?.Items.ContainsKey(TransferChallenge) == true &&
+                    if (!signup && IsOwnerChallenge(context.Properties) &&
                         principal.FindAll("auth_time").ToArray() is [var time])
-                        context.Properties.Items[AuthTime] = time.Value;
+                        context.Properties!.Items[AuthTime] = time.Value;
                     // Never import IdP roles, permissions, groups or other claims into the portal.
                     context.Principal = new ClaimsPrincipal(new ClaimsIdentity(principal.Claims.Where(c =>
                         c.Type is "sub" or "email" or "email_verified"), proofScheme));
                     return Task.CompletedTask;
                 };
-                oidc.Events.OnTicketReceived = context =>
+                oidc.Events.OnTicketReceived = async context =>
                 {
-                    if (context.Properties?.Items.TryGetValue(TransferChallenge, out var challenge) != true)
-                        return Task.CompletedTask;
-                    // Finish protocol validation first. This ticket must never sign in or replace the owner.
+                    if (!IsOwnerChallenge(context.Properties)) return;
+                    // Neither owner operation may issue an enrollment proof or sign in another account.
                     context.HandleResponse();
-                    var verified = !signup && challenge is not null && context.Principal is { } principal &&
-                        context.Properties.Items.TryGetValue(AuthTime, out var time) &&
-                        long.TryParse(time, out var seconds) &&
-                        context.HttpContext.RequestServices.GetRequiredService<ExternalOwnerTransfers>()
-                            .Verify(challenge, principal, seconds);
-                    context.Response.Redirect(verified ? Ownership : Ownership + "?failed=1");
-                    return Task.CompletedTask;
+                    var items = context.Properties!.Items;
+                    var recovery = items.TryGetValue(RecoveryChallenge, out var challenge);
+                    var destination = (recovery ? Recovery : Ownership) + "?failed=1";
+                    if (!signup && context.Principal is { } principal && items.TryGetValue(AuthTime, out var time) &&
+                        long.TryParse(time, out var seconds))
+                    {
+                        var services = context.HttpContext.RequestServices;
+                        if (recovery && challenge is not null)
+                        {
+                            if (await services.GetRequiredService<IExternalOwnerRecovery>().CompleteRecoveryAsync(
+                                challenge, principal, seconds, context.HttpContext.RequestAborted))
+                            {
+                                await context.HttpContext.SignOutAsync(TenantIdentityProvider.Proof);
+                                await context.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
+                                destination = "/account/login?recovered=1";
+                            }
+                        }
+                        else if (items.TryGetValue(TransferChallenge, out var transfer) && transfer is not null &&
+                            services.GetRequiredService<ExternalOwnerTransfers>().Verify(transfer, principal, seconds))
+                            destination = Ownership;
+                    }
+                    context.Response.Redirect(destination);
                 };
                 oidc.Events.OnRemoteFailure = context =>
                 {
                     context.HandleResponse();
-                    context.Response.Redirect(context.Properties?.Items.ContainsKey(TransferChallenge) == true
-                        ? Ownership + "?failed=1" : signup ? "/account/signup?failed=1" : "/account/login?failed=1");
+                    var destination = context.Properties?.Items.ContainsKey(RecoveryChallenge) == true ? Recovery :
+                        IsOwnerChallenge(context.Properties) ? Ownership : signup ? "/account/signup" : "/account/login";
+                    context.Response.Redirect(destination + "?failed=1");
                     return Task.CompletedTask;
                 };
             });
@@ -152,6 +174,17 @@ public static class TenantOpenIdConnect
         if (signup) return;
         app.MapGet(Complete, SignInAsync).AllowAnonymous();
         app.MapPost(Ownership + "/verify", BeginTransferAsync).RequireAuthorization();
+        app.MapPost(Recovery + "/verify", BeginRecoveryAsync).AllowAnonymous();
+    }
+
+    private static async Task<IResult> BeginRecoveryAsync([FromForm] string? intent,
+        IExternalOwnerRecovery recovery, CancellationToken token)
+    {
+        if (intent != "recover" || await recovery.BeginRecoveryAsync(token) is not { } challenge)
+            return Results.Redirect(Recovery + "?failed=1");
+        var properties = new AuthenticationProperties { RedirectUri = Recovery };
+        properties.Items[RecoveryChallenge] = challenge;
+        return Results.Challenge(properties, [TenantIdentityProvider.Scheme]);
     }
 
     private static async Task<IResult> BeginTransferAsync([FromForm] string? memberEmail,

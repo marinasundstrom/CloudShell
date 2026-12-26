@@ -3,21 +3,37 @@
 @attribute [ExcludeFromInteractiveRouting]
 @layout AccountLayout
 @inject IEnumerable<ITenantOwnership> Managers
+@inject IEnumerable<IExternalOwnerRecovery> ExternalRecovery
 @inject NavigationManager Navigation
 @inject IStringLocalizer<SharedResource> L
 
-<PageTitle>@L["Reset owner password"]</PageTitle>
+<PageTitle>@L[Title]</PageTitle>
 <div class="account-heading">
     <span class="eyebrow">@L["Tenant ownership"]</span>
-    <h1>@L["Reset owner password"]</h1>
-    <p>@L["Enter your owner email and saved recovery code. A successful reset signs you out on other devices."]</p>
+    <h1>@L[Title]</h1>
 </div>
-@if (!Managers.Any())
+@if (ExternalRecovery.Any())
+{
+    <p>@L["Use the current owner's original provider account. If you lost access, use your provider's recovery options or contact its support team first."]</p>
+    <p>@L["Verify your identity within ten minutes to end previous CloudShell sessions. You will need to sign in again."]</p>
+    @if (Http?.Request.Query.ContainsKey("failed") == true)
+    {
+        <p role="alert">@L["Owner recovery failed. Check your provider account and try again."]</p>
+    }
+    <form method="post" action="/account/owner-recovery/verify" data-enhance="false">
+        <AntiforgeryToken />
+        <input type="hidden" name="intent" value="recover" />
+        <FluentButton Appearance="Appearance.Accent" Type="ButtonType.Submit">@L["Verify owner with your identity provider"]</FluentButton>
+    </form>
+    <FluentAnchor Href="/account/login">@L["Back to sign in"]</FluentAnchor>
+}
+else if (!Managers.Any())
 {
     <p role="alert">@L["Owner recovery is unavailable on this host."]</p>
 }
 else
 {
+    <p>@L["Enter your owner email and saved recovery code. A successful reset signs you out on other devices."]</p>
     <EditForm Model="@Input" method="post" OnValidSubmit="RecoverAsync" FormName="owner-recovery" Enhance="false">
         <DataAnnotationsValidator />
         <label for="email">@L["Email"]</label>
@@ -38,6 +54,8 @@ else
 }
 
 @code {
+    private string Title => ExternalRecovery.Any() ? "Recover tenant owner account" : "Reset owner password";
+
     [SupplyParameterFromForm] private RecoveryInput? Input { get; set; }
     [CascadingParameter] private Microsoft.AspNetCore.Http.HttpContext? Http { get; set; }
     private bool failed;

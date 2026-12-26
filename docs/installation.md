@@ -113,13 +113,20 @@ The saved assignment determines the sign-in provider. Existing installations
 cannot change providers by enabling signup. Sign out of the identity provider
 separately on shared devices.
 
-For [ownership transfer](administration.md#ownership-changes), configure
+For [ownership transfer](administration.md#ownership-changes) and
+[external owner recovery](administration.md#recover-an-external-owner-account), configure
 the provider to honor `prompt=login` and `max_age=0` and include `auth_time`
 in the signed ID token. Keep clocks synchronized. CloudShell rejects a missing
-authentication time or one earlier than the transfer request. No extra
+authentication time or one earlier than the request. No extra
 callback URL or provider management permissions are required.
 
-To verify signup, invitation redemption, suspension and ownership transfer
+Keep the original provider subject intact during recovery. In Keycloak,
+support can issue a temporary password on the existing user and require a
+password change at sign-in. The test fixture uses realm administration
+credentials to simulate this support action. Keep those credentials out of
+the CloudShell host.
+
+To verify signup, invitations, suspension, ownership transfer and recovery
 with a disposable Keycloak realm, run this test with Docker and Playwright
 Chromium installed.
 

@@ -15,7 +15,7 @@ namespace CloudShell.Sample.Tests;
 public sealed class TenantProviderBrowserTests
 {
     [Fact, Trait("Category", "Integration"), Trait("Category", "DockerIntegration"), Trait("Category", "BrowserIntegration")]
-    public async Task KeycloakSignsUpOneOwnerAndTransfersOwnershipOnlyToAnActiveInvitedMember()
+    public async Task KeycloakEnrollsTransfersAndRecoversOnlyTheCurrentTenantOwner()
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(8));
         var ct = timeout.Token;
@@ -82,14 +82,14 @@ public sealed class TenantProviderBrowserTests
             await signup.Task.WaitAsync(ct);
             using var playwright = await Playwright.CreateAsync();
             await using var browser = await playwright.Chromium.LaunchAsync();
-            async Task<IPage> Visit(string path, string user)
+            async Task<IPage> Visit(string path, string user, string? credential = null)
             {
                 var page = await browser.NewPageAsync(new() { IgnoreHTTPSErrors = true });
                 page.SetDefaultTimeout(45000);
                 await page.GotoAsync(origin + path);
                 await page.GetByText("Continue with your identity provider").First.ClickAsync();
                 await page.Locator("#username").FillAsync(user);
-                await page.Locator("#password").FillAsync(password);
+                await page.Locator("#password").FillAsync(credential ?? password);
                 await page.Locator("#kc-login").ClickAsync();
                 return page;
             }
@@ -187,6 +187,49 @@ public sealed class TenantProviderBrowserTests
             await CheckSession(successor);
             await successor.GotoAsync(origin + "/account/ownership");
             await successor.GetByText("Verify with your identity provider").First.WaitForAsync();
+
+            async Task<IPage> Recover(string user, string credential)
+            {
+                var page = await browser.NewPageAsync(new() { IgnoreHTTPSErrors = true });
+                page.SetDefaultTimeout(45000);
+                await page.GotoAsync(origin + "/account/login");
+                await page.GetByText("Recover tenant owner account").First.ClickAsync();
+                await page.GetByText("Verify owner with your identity provider").First.ClickAsync();
+                await page.Locator("#username").FillAsync(user);
+                await page.Locator("#password").FillAsync(credential);
+                await page.Locator("#kc-login").ClickAsync();
+                return page;
+            }
+
+            var rejected = await Recover("owner", password);
+            await rejected.GetByText("Owner recovery failed.").First.WaitForAsync();
+            var who = origin + "/api/control-plane/v1/whoami";
+            Assert.Equal(200, (await successor.Context.APIRequest.GetAsync(who)).Status);
+            Assert.Contains((await rejected.Context.APIRequest.GetAsync(who, new() { MaxRedirects = 0 })).Status,
+                new[] { 401, 403, 302 });
+
+            // Simulate provider support issuing a temporary credential. Only the test controls Keycloak.
+            await AuthenticateAdminAsync(admin, password, ct);
+            var results = await admin.GetFromJsonAsync<JsonElement>("/admin/realms/team/users?username=member&exact=true", ct);
+            var subject = results.EnumerateArray().Single().GetProperty("id").GetString();
+            var temporary = Guid.NewGuid().ToString("N") + "!aB7";
+            using var reset = await admin.PutAsJsonAsync($"/admin/realms/team/users/{subject}/reset-password",
+                new { type = "password", value = temporary, temporary = true }, ct);
+            reset.EnsureSuccessStatusCode();
+            var recovering = await Recover("member", temporary);
+            var replacement = Guid.NewGuid().ToString("N") + "!aB7";
+            await recovering.Locator("#password-new").FillAsync(replacement);
+            await recovering.Locator("#password-confirm").FillAsync(replacement);
+            await recovering.Locator("form button[type=submit], form input[type=submit]").First.ClickAsync();
+            await recovering.GetByText("Owner recovery complete.").First.WaitForAsync();
+            foreach (var page in new[] { successor, recovering })
+                Assert.Contains((await page.Context.APIRequest.GetAsync(who, new() { MaxRedirects = 0 })).Status,
+                    new[] { 401, 403, 302 });
+            Assert.Equal(200, (await former.Context.APIRequest.GetAsync(who)).Status);
+            var restored = await Visit("/account/login", "member", replacement);
+            await CheckSession(restored);
+            await restored.GotoAsync(origin + "/account/ownership");
+            await restored.GetByText("Verify with your identity provider").First.WaitForAsync();
         }
         finally
         {
@@ -208,12 +251,7 @@ public sealed class TenantProviderBrowserTests
             catch (HttpRequestException) { }
             await Task.Delay(500, ct);
         }
-        using var response = await client.PostAsync("/realms/master/protocol/openid-connect/token",
-            new FormUrlEncodedContent(new Dictionary<string, string>
-            { ["grant_type"] = "password", ["client_id"] = "admin-cli", ["username"] = "admin", ["password"] = password }), ct);
-        response.EnsureSuccessStatusCode();
-        var token = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.GetProperty("access_token").GetString());
+        await AuthenticateAdminAsync(client, password, ct);
         using var realm = await client.PostAsJsonAsync("/admin/realms", new
         {
             realm = "team", enabled = true,
@@ -227,5 +265,16 @@ public sealed class TenantProviderBrowserTests
             })
         }, ct);
         realm.EnsureSuccessStatusCode();
+    }
+
+    private static async Task AuthenticateAdminAsync(HttpClient client, string password, CancellationToken ct)
+    {
+        client.DefaultRequestHeaders.Authorization = null;
+        using var response = await client.PostAsync("/realms/master/protocol/openid-connect/token",
+            new FormUrlEncodedContent(new Dictionary<string, string>
+            { ["grant_type"] = "password", ["client_id"] = "admin-cli", ["username"] = "admin", ["password"] = password }), ct);
+        response.EnsureSuccessStatusCode();
+        var token = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.GetProperty("access_token").GetString());
     }
 }

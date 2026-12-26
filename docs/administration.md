@@ -90,6 +90,25 @@ suspension. Existing CloudShell sessions follow CloudShell membership
 versions. Disabling an account upstream alone does not immediately revoke
 an issued session. Suspend the CloudShell member for that purpose.
 
+## Recover an external owner account
+
+1. On the sign-in page select **Recover tenant owner account**. Restore
+   access to the original account with the provider's recovery tools or
+   support team. If credentials were compromised, revoke existing sessions
+   at the provider as well.
+2. Select **Verify owner with your identity provider**. Complete the fresh
+   sign-in as the current owner within ten minutes. If a password reset
+   opens another browser or takes longer, return to CloudShell and start
+   verification again.
+3. Sign in again. CloudShell ends the owner's previous CloudShell sessions
+   without affecting other members. The recovery callback itself grants no
+   session or invitation access. A former owner cannot recover ownership
+   after a transfer.
+
+This flow is available on combined hosts provisioned with OpenID Connect.
+CloudShell cannot replace a lost provider identity or reset an upstream
+password or MFA factor. For local passwords, see [ownership changes](#ownership-changes).
+
 ## Ownership changes
 
 Open **Tenant console → Manage ownership** as the current owner. Confirm
