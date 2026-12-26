@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Verify destination administration changes and revoked settings writes
+  with [live Keycloak delegation](docs/authentication-and-authorization.md#live-keycloak-delegation).
+
 - Protect shared orchestration changes and unscoped identity provider
   setup with `control-plane.configure`. Preserve resource-specific setup
   permissions for providers with a provisioning resource.

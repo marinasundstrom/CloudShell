@@ -353,6 +353,12 @@ federation and changes to claims in issued tokens remain separate concerns.
 [Destination role changes](#destination-role-changes) can end an admitted stream
 while leaving the shell ticket valid.
 
+The live delegation test also changes the destination between shell
+configuration, Control Plane read, Control Plane configuration and shell
+read. The same client checks default container host settings and shared
+tag color capabilities at each step. After revocation, attempts to save
+either setting must fail while the UI session remains signed in.
+
 ## Hosting-specific authentication
 
 Common and split hosting use the same claims and authorization model, but they

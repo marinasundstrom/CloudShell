@@ -217,6 +217,7 @@ public sealed partial class LiveKeycloakDelegationTests
             Assert.DoesNotContain("Team production", markup);
             Assert.DoesNotContain("example/api:", markup);
             Assert.Equal(5, routes.Denials);
+            Assert.Equal(3, routes.SettingsDenials);
             using var unknown = await browser.GetAsync("https://unknown.shell.example.org/resources", ct);
             Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
         });
@@ -273,6 +274,27 @@ public sealed partial class LiveKeycloakDelegationTests
         restored.EnsureSuccessStatusCode();
         Assert.NotNull(await manager.GetEffectiveAccessAsync(id, ct));
         Assert.NotNull(await manager.GetResourceAsync(id, ct));
+        // Change only destination authority while retaining the same delegated caller.
+        const string permission = "Authentication:RolePermissions:CloudShell.Reader:0";
+        void SetPermission(string value)
+        {
+            plane.Configuration[permission] = value;
+            ((IConfigurationRoot)plane.Configuration).Reload();
+        }
+        SetPermission(CloudShellPermissions.Shell.Configure);
+        Assert.False(await bundle.TagColors.CanConfigureAsync(ct));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => bundle.ContainerHostSettings.GetAsync(ct));
+        SetPermission(CloudShellPermissions.ControlPlane.Read);
+        Assert.False((await bundle.ContainerHostSettings.GetAsync(ct)).CanConfigure);
+        SetPermission(CloudShellPermissions.ControlPlane.Configure);
+        var settings = await bundle.ContainerHostSettings.GetAsync(ct);
+        Assert.True(settings.CanConfigure);
+        Assert.True(await bundle.TagColors.CanConfigureAsync(ct));
+        Assert.False(services.GetRequiredService<ICloudShellAuthorizationService>().HasPermission(CloudShellPermissions.Shell.Configure));
+        SetPermission(CloudShellPermissions.Shell.Read);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => bundle.ContainerHostSettings.SaveAsync(settings.Saved, ct));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => bundle.TagColors.SetAsync(new("team", "blue"), ct));
+
         await using var fresh = await bundle.ControlPlane.OpenLogSessionAsync(selection, ct);
         Assert.NotNull(fresh);
         await using var resumed = fresh.StreamAsync(0, ct).GetAsyncEnumerator();
@@ -475,6 +497,8 @@ public sealed partial class LiveKeycloakDelegationTests
         private readonly HttpMessageInvoker testApi = new(test.GetTestServer().CreateHandler());
         private readonly HttpMessageInvoker productionApi = new(production.GetTestServer().CreateHandler());
         private int denials;
+        private int settingsDenials;
+        public int SettingsDenials => Volatile.Read(ref settingsDenials);
         public volatile bool MisrouteTestAdmission = false;
         public volatile bool RejectProductionProbe;
         public int Denials => Volatile.Read(ref denials);
@@ -495,7 +519,12 @@ public sealed partial class LiveKeycloakDelegationTests
             };
             var response = await target.SendAsync(request, ct);
             if (response.StatusCode == HttpStatusCode.Forbidden)
-                Interlocked.Increment(ref denials);
+            {
+                if (request.RequestUri.AbsolutePath is "/api/control-plane/v1/container-host-settings" or "/api/control-plane/v1/tag-colors")
+                    Interlocked.Increment(ref settingsDenials);
+                else
+                    Interlocked.Increment(ref denials);
+            }
             return response;
         }
 

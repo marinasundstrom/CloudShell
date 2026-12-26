@@ -5,7 +5,7 @@
 - Status: Partially implemented
 - Strategy fit: High. Teams need to deploy, operate and diagnose apps together.
 - Canonical feature docs: [Hosting](../../hosting-model.md), [authorization](../../authentication-and-authorization.md), [container apps](../../resources/container-apps.md) and [deployments](../../orchestration-and-deployments.md).
-- Remaining action: Separate shell and Control Plane administration permissions.
+- Remaining action: Review and revoke orphaned operator assignments.
 - Out of scope: Shared multi-tenant Control Planes, cluster scheduling, host shells and autonomous changes.
 
 ## Environment admission follow-up
@@ -36,8 +36,8 @@ Handle orphaned assignments when resources or directory identities change.
 
 Give administrators a way to inspect, grant and revoke access for users,
 groups and automation identities. Show the source and scope of each grant.
-Separate shell entry and administration from Control Plane administration,
-environment access, resource-group scope and individual resource operations.
+Preserve [separate administration permissions](../../authentication-and-authorization.md#administration-boundaries)
+when extending shell entry, environment access and scoped resource operations.
 Keep [workload permissions](../../resource-identity-and-permissions.md) distinct
 from the rights of people operating the app.
 
