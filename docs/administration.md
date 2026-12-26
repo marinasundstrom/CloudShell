@@ -32,7 +32,8 @@ tenant administration. Billing and tenant-wide workload suspension remain future
   administrator can assign the new administrative roles in Users.
 
 Navigation hides unavailable consoles. Direct links repeat permission checks.
-The two consoles share a layout and have independent routes and tools.
+Tenant administration uses the main portal layout. Service administration
+opens in a dedicated layout with a link back to the workspace.
 Launchers keep their existing local workspace. They do not gain any access
 or a requirement to provision a tenant.
 
@@ -71,7 +72,7 @@ summarize all resource grants.
 Remote clients resolve `IAdministrationManager` through the same admitted
 connection as other managers. Clients must discard results when the binding
 ends and must not infer resource authority from a directory entry. No
-cross-tenant directory or billing system is configured by the combined host.
+cross-tenant directory or billing system is configured by default on the combined host.
 
 ## Multiple Control Planes
 
@@ -89,6 +90,45 @@ also require their corresponding permissions on both sides. A failed or
 mismatched probe omits that entry and marks the result incomplete. Reports
 stay separate even when names repeat across installations. Refresh after an
 uncertain write before deciding whether to repeat it.
+
+In the [routed split UI](../samples/SplitHosting/UI/EnvironmentHosting.cs)
+add this section alongside the existing environment routes and Keycloak setup.
+
+```json
+{
+  "CloudShell": {
+    "ServiceAdministration": {
+      "Destinations": [
+        {
+          "Id": "alpha-test", "InstallationId": "team", "TenantId": "alpha",
+          "EnvironmentId": "test", "BaseAddress": "https://alpha.example.org/",
+          "ConnectionProfile": "alpha-control-plane"
+        },
+        {
+          "Id": "beta-test", "InstallationId": "team", "TenantId": "beta",
+          "EnvironmentId": "test", "BaseAddress": "https://beta.example.org/",
+          "ConnectionProfile": "beta-control-plane"
+        }
+      ]
+    }
+  }
+}
+```
+
+The operator still needs admission to the portal. Map the trusted sign-in
+role on the UI host and configure delegated token exchange for each audience.
+Each destination must independently admit and authorize the operator.
+For whole-host visibility, register every tenant environment and assign the
+service role at each one. The list cannot discover unregistered hosts.
+
+Open **Tenants** at `/administration/tenants`. Search by installation, tenant
+or environment and select a row to inspect users and usage. Destinations
+with persistent local Identity and allocated state storage support
+**Pause invitations** and **Resume invitations** for that environment.
+Confirm the installation, tenant and environment before applying the change.
+This affects enrollment only. It leaves existing workloads and memberships
+alone. **Current directory** and **Usage** still refer to the current workspace.
+Ordinary service users receive no directory access through the catalog.
 
 ## Manage users in Tenant console
 

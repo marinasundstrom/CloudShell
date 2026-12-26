@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Open tenant membership in the main portal and provide a separate
+  [service view](docs/administration.md#multiple-control-planes) for reviewing
+  users and usage and confirming invitation changes per destination.
+
 - Add a [delegated service directory](docs/administration.md#multiple-control-planes)
   across independent Control Planes without opening resource workspaces.
 

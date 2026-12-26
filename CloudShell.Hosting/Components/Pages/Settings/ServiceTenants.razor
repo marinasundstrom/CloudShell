@@ -1,0 +1,149 @@
+@inject IServiceAdministration Service
+@inject IStringLocalizer<SharedResource> L
+@implements IDisposable
+
+<FluentStack Orientation="Orientation.Vertical" VerticalGap="14">
+    <FluentStack Wrap="true">
+        @if (selected is null)
+        {
+            <FluentTextField Immediate="true" @bind-Value="search" Placeholder="@L["Find a tenant"].Value"
+                             aria-label="@L["Search by tenant, installation or environment"]" />
+        }
+        else
+        {
+            <FluentButton Disabled="@busy" OnClick="@(() => LoadAsync(null))">@L["All tenants"]</FluentButton>
+        }
+        <FluentButton Disabled="@busy" IconStart="@(new Icons.Regular.Size20.ArrowSync())"
+                      OnClick="@(() => LoadAsync(selected))">@L["Refresh"]</FluentButton>
+    </FluentStack>
+    @if (busy)
+    {
+        <span role="status">@L["Checking access…"]</span>
+    }
+    else if (catalog is { } list)
+    {
+        @if (list.Incomplete)
+        {
+            <span role="status">@L["Some destinations could not be verified."]</span>
+        }
+        @if (!list.Targets.Any(Matches))
+        {
+            <span>@L["No matching tenants available."]</span>
+        }
+        else
+        {
+            <div class="scroll">
+                <table class="data-table">
+                    <thead><tr><th>@L["Tenant"]</th><th>@L["Installation"]</th><th>@L["Environment"]</th></tr></thead>
+                    <tbody>
+                        @foreach (var target in list.Targets.Where(Matches))
+                        {
+                            <tr @key="target.Id">
+                                <td><FluentButton OnClick="@(() => LoadAsync(target))">@target.Scope.TenantId</FluentButton></td>
+                                <td>@target.Scope.InstallationId</td><td>@target.Scope.EnvironmentId</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    }
+    else if (report is { } entry)
+    {
+        <h2>@entry.Scope.TenantId</h2>
+        <span>@L["Installation"] <strong>@entry.Scope.InstallationId</strong> · @L["Environment"] <strong>@entry.Scope.EnvironmentId</strong></span>
+        @if (entry.InvitationsPaused is bool paused)
+        {
+            <FluentStack Wrap="true">
+                <strong>@L[paused ? "Invitations paused" : "Invitations open"]</strong>
+                @if (confirming)
+                {
+                    <span>@L[paused ? "Resume invitations for {0} in {1} / {2}?" : "Pause invitations for {0} in {1} / {2}?",
+                        entry.Scope.TenantId, entry.Scope.InstallationId, entry.Scope.EnvironmentId]</span>
+                    <FluentButton Appearance="Appearance.Accent" OnClick="ConfirmAsync">@L["Confirm"]</FluentButton>
+                    <FluentButton OnClick="@(() => confirming = false)">@L["Cancel"]</FluentButton>
+                }
+                else
+                {
+                    <FluentButton OnClick="Review">@L[paused ? "Resume invitations" : "Pause invitations"]</FluentButton>
+                }
+            </FluentStack>
+        }
+        @if (entry.Usage is { } usage)
+        {
+            <h3>@L["Usage"]</h3>
+            <span>@L["Last 24 hours · Up to 10,000 recent retained samples"]</span>
+            <UsageSummary Report="usage" />
+        }
+        <h3>@L["Members"] (@entry.Directory.Members.Count)</h3>
+        <div class="scroll">
+            <table class="data-table">
+                <thead><tr><th>@L["User"]</th><th>@L["Source"]</th><th>@L["Roles"]</th></tr></thead>
+                <tbody>
+                    @foreach (var member in entry.Directory.Members)
+                    {
+                        <tr>
+                            <td>@member.Identifier @if (member.Suspended) { <strong>@L["Suspended"]</strong> }</td>
+                            <td>@member.Source</td><td>@string.Join(", ", member.Roles)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    else
+    {
+        <span role="alert">@L["Unable to verify tenant status. Refresh to check access and invitation settings."]</span>
+    }
+</FluentStack>
+
+@code {
+    private readonly CancellationTokenSource lifetime = new();
+    private ServiceTenantCatalog? catalog;
+    private ServiceTenantTarget? selected;
+    private ServiceTenantReport? report;
+    private string? search;
+    private bool busy;
+    private bool confirming;
+
+    private bool Matches(ServiceTenantTarget target) => string.IsNullOrWhiteSpace(search) ||
+        target.Scope.TenantId.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) ||
+        target.Scope.EnvironmentId.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) ||
+        target.Scope.InstallationId.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    protected override Task OnInitializedAsync() => LoadAsync(null);
+    protected void Review() => confirming = !busy && report?.InvitationsPaused is not null;
+    protected Task ConfirmAsync() => confirming && report?.InvitationsPaused is bool paused && selected is not null
+        ? LoadAsync(selected, !paused) : Task.CompletedTask;
+
+    protected async Task LoadAsync(ServiceTenantTarget? target, bool? pause = null)
+    {
+        if (busy || lifetime.IsCancellationRequested) return;
+        busy = true;
+        confirming = false;
+        selected = target;
+        catalog = null;
+        report = null;
+        var token = lifetime.Token;
+        try
+        {
+            if (target is null)
+            {
+                var result = await Service.ListAsync(token);
+                if (!token.IsCancellationRequested) catalog = result;
+                return;
+            }
+            if (pause.HasValue && !await Service.SetInvitationsPausedAsync(target.Id, pause.Value, token)) return;
+            var detail = await Service.InspectAsync(target.Id, token);
+            if (!token.IsCancellationRequested && detail?.Scope == target.Scope) report = detail;
+        }
+        catch (Exception) { /* Show only the generic failure state. */ }
+        finally { busy = false; }
+    }
+
+    public void Dispose()
+    {
+        lifetime.Cancel();
+        lifetime.Dispose();
+    }
+}

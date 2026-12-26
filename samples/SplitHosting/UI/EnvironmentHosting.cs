@@ -41,6 +41,11 @@ public static class EnvironmentHosting
                 config.GetRequiredSection(ControlPlaneEnvironmentOptions.SectionName).Bind(options))
             .AddKeycloakDelegation(config.GetRequiredSection("CloudShell:EnvironmentAccess").Get<TenantMembershipOptions>()!)
             .AddEnvironmentRoutedControlPlane(config.GetRequiredSection("CloudShell:EnvironmentRoutes").Get<Dictionary<string, string>>()!);
+
+        var destinations = config.GetSection("CloudShell:ServiceAdministration:Destinations");
+        if (destinations.Exists())
+            builder.Services.AddServiceAdministration(destinations.Get<List<ServiceDestination>>()
+                ?? throw new InvalidOperationException("Invalid service destinations."));
     }
 
     public static void UseEnvironmentOrigins(this WebApplication app)

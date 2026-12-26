@@ -19,7 +19,7 @@ else if (items.Count == 0)
 }
 else
 {
-    @if (workspace.Destination is { } destination)
+    @if (workspace.Destination is { } destination && !string.Equals(Section ?? items[0].Id, "tenants", StringComparison.OrdinalIgnoreCase))
     {
         <div class="scope">
             @if (destination.InstallationId is not null)
@@ -40,7 +40,11 @@ else
             <EmptyState Title="@L["Tool unavailable"].Value" Message="@L["Choose an available tool."].Value" />
         </EmptyContent>
         <ChildContent Context="item">
-            @if (item.Id == "members")
+            @if (item.Id == "tenants")
+            {
+                <ServiceTenants />
+            }
+            else if (item.Id == "members")
             {
                 @if (directory is null)
                 {
@@ -181,15 +185,16 @@ else
         {
             var current = await AdministrationWorkspace.LoadAsync(Services, token);
             if (token.IsCancellationRequested) return;
+            if (!Tenant && current.HasCatalog) Add("tenants", "Tenants", "users");
             if (Tenant ? current.Tenant : current.Destination?.CanReadServiceDirectory == true)
-                Add("members", Tenant ? "Members" : "User directory", "users");
+                Add("members", Tenant ? "Members" : current.HasCatalog ? "Current directory" : "User directory", "users");
             if (!Tenant && current.ManageTenant) Add("tenant", "Tenant settings", "settings");
             if (!Tenant && current.Support) Add("support", "Account lookup", "users");
             if (Tenant && current.Tenant && current.Invitations) Add("invitations", "Invitations", "identity");
             if (current.Destination is { CanReadUsage: true } scope && (Tenant ? current.Tenant : scope.CanReadServiceDirectory))
                 Add("usage", "Usage", "usage");
-            if (items.FirstOrDefault()?.Id == "members" &&
-                (Section is null || string.Equals(Section, "members", StringComparison.OrdinalIgnoreCase)))
+            if (items.Any(i => i.Id == "members") &&
+                string.Equals(Section ?? items[0].Id, "members", StringComparison.OrdinalIgnoreCase))
             {
                 try
                 {

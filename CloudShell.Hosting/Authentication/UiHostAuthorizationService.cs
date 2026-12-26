@@ -20,9 +20,11 @@ internal sealed class UiHostAuthorizationService(IHttpContextAccessor accessor,
 
     public bool HasPermission(string permission)
     {
-        if (bypass) return true;
+        var service = permission is CloudShellPermissions.Administration.ReadServiceDirectory or
+            CloudShellPermissions.Administration.ManageTenants or CloudShellPermissions.Administration.ReadUsage;
+        if (bypass) return !service;
         if (IsDestinationHint(permission)) return true;
-        if (!IsAuthenticated || permission is not (CloudShellPermissions.Shell.Configure or CloudShellPermissions.Shell.Read))
+        if (!IsAuthenticated || !service && permission is not (CloudShellPermissions.Shell.Configure or CloudShellPermissions.Shell.Read))
             return false;
 
         bool Matches(string value) => value == CloudShellPermissions.All ||
@@ -39,7 +41,13 @@ internal sealed class UiHostAuthorizationService(IHttpContextAccessor accessor,
                     if (grants.Any(Matches)) return true;
                     continue;
                 }
-                if (claim.Value is "CloudShell.Administrator" or "CloudShell.ShellAdministrator") return true;
+                if (claim.Value == "CloudShell.Administrator") return true;
+                if (service)
+                {
+                    if (claim.Value == "CloudShell.ServiceAdministrator") return true;
+                    continue;
+                }
+                if (claim.Value == "CloudShell.ShellAdministrator") return true;
                 if (permission == CloudShellPermissions.Shell.Read &&
                     claim.Value is "CloudShell.Reader" or "CloudShell.Contributor") return true;
             }

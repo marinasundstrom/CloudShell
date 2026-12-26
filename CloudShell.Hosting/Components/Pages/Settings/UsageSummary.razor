@@ -1,0 +1,32 @@
+@inject IStringLocalizer<SharedResource> L
+
+@if (Report.Measurements.Count == 0)
+{
+    <EmptyState Title="@L["No recorded usage"].Value" Message="@L["No measurements were recorded for this environment during the last 24 hours."].Value" />
+}
+else
+{
+    <strong>@L["{0} reporting resources", Report.ReportingResources]</strong>
+    <span>@L["Updated {0:u}", Report.To]</span>
+    <div style="max-width:100%;overflow:auto">
+        <table class="data-table">
+            <thead><tr>
+                <th>@L["Measurement"]</th><th>@L["Unit"]</th><th>@L["Samples"]</th>
+                <th>@L["Average"]</th><th>@L["Peak"]</th>
+            </tr></thead>
+            <tbody>
+                @foreach (var metric in Report.Measurements)
+                {
+                    <tr>
+                        <td>@metric.Name</td><td>@(metric.Unit ?? "—")</td><td>@metric.Samples</td>
+                        <td>@metric.Average.ToString("G5")</td><td>@metric.Peak.ToString("G5")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public AdministrationUsage Report { get; set; } = default!;
+}

@@ -21,8 +21,10 @@ identity inspection, OS credential storage and local logout alongside
 unattended credentials. [Guided installation](installation.md) creates the
 first environment and administrator while preserving local launcher workflows.
 [Service administration and the tenant console](administration.md) separate
-support from member onboarding. Keep cross-tenant reporting and any future
-service suspension controls separate from resource management.
+support from member onboarding. The service directory covers configured Control
+Planes. Define [tenant ownership at signup](proposals/core/tenant-environments.md#tenant-ownership-at-signup)
+before adding self-service onboarding. Keep future service suspension controls
+separate from resource management.
 
 Use this queue for new feature work. The
 [team environments proposal](proposals/core/team-environments.md) tracks

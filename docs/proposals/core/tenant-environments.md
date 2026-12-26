@@ -8,6 +8,24 @@
 - Remaining action: verify destination session expiry and browser history navigation.
 - Out of scope: multiple environments inside one Control Plane, multi-tenant Control Planes, automatic Control Plane provisioning, billing, and cross-environment resource sharing.
 
+## Tenant ownership at signup
+
+Proposed for self-service tenancy. On verified signup, create the tenant
+and bind its first owner atomically to the authenticated identity. Key
+external identities by issuer and subject. An email match or first login
+to an existing tenant must never confer ownership. Keep installation
+bootstrap and its wildcard administrator separate.
+
+Give the owner full authority within that tenant, including inviting people,
+delegating membership administration and assigning environment-specific
+resource roles. Keep ownership transfer explicit and audited, protect the last
+owner and define recovery before enabling signup. Sign-in methods should
+resolve to the same membership model. Service administrators oversee the
+host without inheriting tenant ownership or workload privileges.
+
+See [administration](../../administration.md) for the current operator roles
+and local invitation workflow. Tenant Owner is not yet a built-in role.
+
 ## Deployment model
 
 Local development normally uses one environment with no switching. Shared
