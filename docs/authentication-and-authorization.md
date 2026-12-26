@@ -623,6 +623,20 @@ Role permissions and group scopes can be replaced in configuration:
 
 The role claim type is configured with `Authentication:RoleClaimType`.
 
+### Destination role changes
+
+The registered claims authorization service reads `Authentication:RolePermissions`
+and `Authentication:RoleResourceGroups` from the current options on each
+decision. A host configuration provider must signal reload. Each resource
+check uses one version for both permission and scope. Changing the destination
+mapping does not sign out the caller or change another Control Plane.
+
+Grants are additive. Removing one mapping cannot remove access still allowed
+by another role, a default grant or an explicit claim. Use a custom role for
+a fully configurable permission list. Issued claims, including seeded role
+claims, require reissuance to change. Restart the host for changes to the
+authentication pipeline, claim interpretation or tenant roster.
+
 ## Permission evaluation modes
 
 CloudShell supports four authorization modes. Use the same model for the UI

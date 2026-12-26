@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Apply [destination role changes](docs/authentication-and-authorization.md#destination-role-changes)
+  to subsequent permission checks within the same login
+  ([ADR-20261226-003](ADR.md#adr-20261226-003-evaluate-destination-role-mappings-on-configuration-reload)).
+
 - Verify [session revocation](docs/authentication-and-authorization.md#delegated-session-revocation)
   across connected tabs, a pending switch and concurrent Control Plane log
   streams with Keycloak and Chromium.

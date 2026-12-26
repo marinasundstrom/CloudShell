@@ -11,6 +11,14 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-003: Evaluate destination role mappings on configuration reload
+
+A valid delegated login can outlast a local role grant. Evaluate each claims
+authorization decision against one current [role mapping](docs/authentication-and-authorization.md#destination-role-changes)
+while keeping the authenticated principal, authentication mode, role claim
+type and environment admission independent of mapping reloads. A configuration
+change must never switch a running authenticated scope to bypass mode.
+
 ### ADR-20261226-002: Bind remote log streams to the admitted login
 
 Receiving HTTP headers ends the request phase while the response body can

@@ -16,15 +16,22 @@ public sealed class ClaimsCloudShellAuthorizationService(
 
     private ClaimsPrincipal User => user;
 
+    // Only role mappings are reloadable. Keep authentication mode and claim
+    // interpretation tied to the configured authentication pipeline.
+    internal IOptionsMonitor<CloudShellAuthenticationOptions>? RoleMappings { get; init; }
+    private CloudShellAuthenticationOptions Grants => RoleMappings?.CurrentValue ?? options;
+
     private bool BypassAuthorization =>
         !options.Enabled && !options.EvaluateClaimsWhenDisabled;
 
     public bool IsAuthenticated =>
         BypassAuthorization || User.Identity?.IsAuthenticated == true && (admission?.Allows(User) ?? true);
 
-    public bool HasPermission(string permission) =>
+    public bool HasPermission(string permission) => HasPermission(permission, Grants);
+
+    private bool HasPermission(string permission, CloudShellAuthenticationOptions grants) =>
         BypassAuthorization ||
-        IsAuthenticated && HasClaim(CloudShellAuthenticationOptions.PermissionClaimType, permission);
+        IsAuthenticated && HasClaim(CloudShellAuthenticationOptions.PermissionClaimType, permission, grants);
 
     public bool CanAccessResourceGroup(string? resourceGroupId, string permission)
     {
@@ -33,13 +40,14 @@ public sealed class ClaimsCloudShellAuthorizationService(
             return true;
         }
 
-        if (!HasPermission(permission))
+        var grants = Grants;
+        if (!HasPermission(permission, grants))
         {
             return false;
         }
 
         var scope = resourceGroupId ?? CloudShellAuthenticationOptions.UngroupedScope;
-        return HasClaim(CloudShellAuthenticationOptions.ResourceGroupClaimType, scope);
+        return HasClaim(CloudShellAuthenticationOptions.ResourceGroupClaimType, scope, grants);
     }
 
     public bool CanAccessResource(string resourceId, string? resourceGroupId, string permission)
@@ -57,35 +65,36 @@ public sealed class ClaimsCloudShellAuthorizationService(
             return true;
         }
 
-        if (!HasClaim(CloudShellAuthenticationOptions.PermissionClaimType, permission))
+        var grants = Grants;
+        if (!HasClaim(CloudShellAuthenticationOptions.PermissionClaimType, permission, grants))
         {
             return false;
         }
 
         var groupScope = resourceGroupId ?? CloudShellAuthenticationOptions.UngroupedScope;
-        if (HasClaim(CloudShellAuthenticationOptions.ResourceGroupClaimType, groupScope))
+        if (HasClaim(CloudShellAuthenticationOptions.ResourceGroupClaimType, groupScope, grants))
         {
             return true;
         }
 
         return !HasAnyResourcePermissionClaim() &&
-               HasClaim(CloudShellAuthenticationOptions.ResourceClaimType, resourceId);
+               HasClaim(CloudShellAuthenticationOptions.ResourceClaimType, resourceId, grants);
     }
 
-    private bool HasClaim(string claimType, string value) =>
+    private bool HasClaim(string claimType, string value, CloudShellAuthenticationOptions grants) =>
         User.Claims
             .Where(claim => string.Equals(claim.Type, claimType, StringComparison.OrdinalIgnoreCase))
             .Any(claim =>
                 string.Equals(claim.Value, CloudShellPermissions.All, StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(claim.Value, value, StringComparison.OrdinalIgnoreCase)) ||
-        HasRoleGrant(claimType, value);
+        HasRoleGrant(claimType, value, grants);
 
-    private bool HasRoleGrant(string claimType, string value)
+    private bool HasRoleGrant(string claimType, string value, CloudShellAuthenticationOptions mappings)
     {
         var grants = claimType switch
         {
-            CloudShellAuthenticationOptions.PermissionClaimType => options.RolePermissions,
-            CloudShellAuthenticationOptions.ResourceGroupClaimType => options.RoleResourceGroups,
+            CloudShellAuthenticationOptions.PermissionClaimType => mappings.RolePermissions,
+            CloudShellAuthenticationOptions.ResourceGroupClaimType => mappings.RoleResourceGroups,
             _ => null
         };
 

@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Options;
 using CloudShell.Abstractions.Authentication;
 using CloudShell.Abstractions.Authorization;
 using CloudShell.Persistence;
@@ -25,7 +27,13 @@ public static class CloudShellAuthenticationServiceCollectionExtensions
         services.Configure<CloudShellAuthenticationOptions>(
             configuration.GetSection(CloudShellAuthenticationOptions.SectionName));
         services.AddHttpContextAccessor();
-        services.AddScoped<ICloudShellAuthorizationService, ClaimsCloudShellAuthorizationService>();
+        services.AddScoped<ICloudShellAuthorizationService>(sp => new ClaimsCloudShellAuthorizationService(
+            sp.GetRequiredService<IHttpContextAccessor>(),
+            sp.GetRequiredService<IOptions<CloudShellAuthenticationOptions>>(),
+            sp.GetService<EnvironmentAdmission>())
+        {
+            RoleMappings = sp.GetRequiredService<IOptionsMonitor<CloudShellAuthenticationOptions>>()
+        });
         services.AddScoped<CloudShellSecretSignInService>();
         services.AddScoped<CloudShellAccountService>();
         services.AddScoped<IAccountService>(
