@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Use [assigned storage](docs/resource-storage.md#provider-placement) for
+  generated Compose and Traefik files, combined-host preferences and dashboards.
+
 - Store [blob object versions](docs/resources/blob-storage.md#operating-the-store)
   in assigned file storage while retaining reads of existing inline SQLite data.
 

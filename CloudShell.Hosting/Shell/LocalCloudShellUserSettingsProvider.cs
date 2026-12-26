@@ -1,5 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json;
+using CloudShell.Abstractions.Hosting;
+using CloudShell.Abstractions.Authorization;
 using CloudShell.Abstractions.Shell;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.Hosting;
@@ -8,7 +10,8 @@ namespace CloudShell.Hosting.Shell;
 
 internal sealed class LocalCloudShellUserSettingsProvider(
     AuthenticationStateProvider authenticationStateProvider,
-    IHostEnvironment environment) : ICloudShellLocalUserSettingsProvider
+    IHostEnvironment environment, IResourceStorage? storage = null,
+    ICloudShellAuthorizationService? authorization = null) : ICloudShellLocalUserSettingsProvider
 {
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web)
     {
@@ -16,9 +19,9 @@ internal sealed class LocalCloudShellUserSettingsProvider(
     };
 
     private static readonly SemaphoreSlim Gate = new(1, 1);
-    private readonly string settingsPath = Path.GetFullPath(
-        "Data/environment-settings.json",
-        environment.ContentRootPath);
+    private string SettingsPath(string key) => storage is null
+        ? Path.Combine(environment.ContentRootPath, "Data", "environment-settings.json")
+        : Path.Combine(storage.GetFileDirectory("shell-settings", key), "environment-settings.json");
 
     public async Task<IReadOnlyDictionary<string, CloudShellUserSetting>> GetSettingsAsync(
         CancellationToken cancellationToken = default)
@@ -27,7 +30,7 @@ internal sealed class LocalCloudShellUserSettingsProvider(
         await Gate.WaitAsync(cancellationToken);
         try
         {
-            var document = await LoadAsync(cancellationToken);
+            var document = await LoadAsync(SettingsPath(userKey), cancellationToken);
             return document.Users.GetValueOrDefault(userKey, [])
                 .Select(item => new CloudShellUserSetting(item.Key, item.Value.Value, item.Value.UpdatedAt))
                 .ToDictionary(setting => setting.Key, StringComparer.OrdinalIgnoreCase);
@@ -47,7 +50,7 @@ internal sealed class LocalCloudShellUserSettingsProvider(
         await Gate.WaitAsync(cancellationToken);
         try
         {
-            var document = await LoadAsync(cancellationToken);
+            var document = await LoadAsync(SettingsPath(userKey), cancellationToken);
             return document.Users.GetValueOrDefault(userKey, [])
                 .TryGetValue(key, out var setting)
                 ? new CloudShellUserSetting(key, setting.Value, setting.UpdatedAt)
@@ -69,7 +72,7 @@ internal sealed class LocalCloudShellUserSettingsProvider(
         await Gate.WaitAsync(cancellationToken);
         try
         {
-            var document = await LoadAsync(cancellationToken);
+            var document = await LoadAsync(SettingsPath(userKey), cancellationToken);
             if (!document.Users.TryGetValue(userKey, out var settings))
             {
                 settings = new Dictionary<string, StoredSetting>(StringComparer.OrdinalIgnoreCase);
@@ -77,7 +80,7 @@ internal sealed class LocalCloudShellUserSettingsProvider(
             }
 
             settings[key] = new StoredSetting(value, DateTimeOffset.UtcNow);
-            await PersistAsync(document, cancellationToken);
+            await PersistAsync(SettingsPath(userKey), document, cancellationToken);
         }
         finally
         {
@@ -94,11 +97,11 @@ internal sealed class LocalCloudShellUserSettingsProvider(
         await Gate.WaitAsync(cancellationToken);
         try
         {
-            var document = await LoadAsync(cancellationToken);
+            var document = await LoadAsync(SettingsPath(userKey), cancellationToken);
             if (document.Users.TryGetValue(userKey, out var settings) &&
                 settings.Remove(key))
             {
-                await PersistAsync(document, cancellationToken);
+                await PersistAsync(SettingsPath(userKey), document, cancellationToken);
             }
         }
         finally
@@ -110,6 +113,16 @@ internal sealed class LocalCloudShellUserSettingsProvider(
     private async Task<string> GetUserKeyAsync()
     {
         var user = (await authenticationStateProvider.GetAuthenticationStateAsync()).User;
+        if (storage is not null)
+        {
+            if (authorization?.IsAuthenticated != true) throw new UnauthorizedAccessException();
+            if (user.Identity?.IsAuthenticated != true) return "local";
+            var claims = user.Claims.Where(c => c.Type is "sub" or ClaimTypes.NameIdentifier)
+                .Select(c => (c.Issuer, c.Value)).Distinct().ToArray();
+            if (claims is not [var subject] || string.IsNullOrWhiteSpace(subject.Value))
+                throw new UnauthorizedAccessException();
+            return JsonSerializer.Serialize(new[] { subject.Issuer, subject.Value });
+        }
         if (user.Identity?.IsAuthenticated == true)
         {
             var value =
@@ -125,7 +138,7 @@ internal sealed class LocalCloudShellUserSettingsProvider(
         return "local";
     }
 
-    private async Task<SettingsDocument> LoadAsync(CancellationToken cancellationToken)
+    private async Task<SettingsDocument> LoadAsync(string settingsPath, CancellationToken cancellationToken)
     {
         if (!File.Exists(settingsPath))
         {
@@ -148,6 +161,7 @@ internal sealed class LocalCloudShellUserSettingsProvider(
     }
 
     private async Task PersistAsync(
+        string settingsPath,
         SettingsDocument document,
         CancellationToken cancellationToken)
     {

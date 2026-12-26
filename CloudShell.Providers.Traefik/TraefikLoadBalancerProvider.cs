@@ -1,15 +1,17 @@
 using System.Globalization;
 using System.Text;
+using CloudShell.Abstractions.Hosting;
 using CloudShell.Abstractions.ResourceManager;
 
 namespace CloudShell.Providers.Traefik;
 
 public sealed class TraefikLoadBalancerProvider(TraefikProviderOptions options,
     ResourceEnvironmentScope? environmentScope = null,
-    ITraefikContainerCommandRunner? commandRunner = null) :
+    ITraefikContainerCommandRunner? commandRunner = null, IResourceStorage? storage = null) :
     ILoadBalancerProvider,
     ILoadBalancerRuntimeProvider
 {
+    private readonly string configurationDirectory = storage?.GetStateDirectory("traefik") ?? options.DynamicConfigurationDirectory;
     private readonly ITraefikContainerCommandRunner commands = commandRunner ?? new ProcessTraefikContainerCommandRunner();
     private const string RuntimeCertificateDirectory = "/etc/traefik/certificates";
 
@@ -30,6 +32,7 @@ public sealed class TraefikLoadBalancerProvider(TraefikProviderOptions options,
 
         var path = await WriteDynamicConfigurationAsync(context, cancellationToken);
         return ResourceProcedureResult.Completed(
+            storage is not null ? "Applied Traefik configuration." :
             $"Applied Traefik configuration for {context.Definition.LoadBalancerRoutes.Count.ToString(CultureInfo.InvariantCulture)} route(s) to {path}.");
     }
 
@@ -51,6 +54,7 @@ public sealed class TraefikLoadBalancerProvider(TraefikProviderOptions options,
             cancellationToken);
 
         return ResourceProcedureResult.Completed(
+            storage is not null ? $"Started Traefik container '{runtime.Name}'." :
             $"Started Traefik container '{runtime.Name}' with configuration from {path}.");
     }
 
@@ -97,7 +101,7 @@ public sealed class TraefikLoadBalancerProvider(TraefikProviderOptions options,
         bool useRuntimeContainerPaths,
         CancellationToken cancellationToken)
     {
-        Directory.CreateDirectory(options.DynamicConfigurationDirectory);
+        Directory.CreateDirectory(configurationDirectory);
         var certificateFiles = await WriteCertificateFilesAsync(
             context,
             useRuntimeContainerPaths,
@@ -194,7 +198,7 @@ public sealed class TraefikLoadBalancerProvider(TraefikProviderOptions options,
     {
         var desired = ResourceContainerNames.Create(context.Definition.Id, context.Definition.Name,
             environmentScope?.EnvironmentId ?? "local", "ingress",
-            nameScope: environmentScope is null ? Path.GetFullPath(options.DynamicConfigurationDirectory) : null,
+            nameScope: environmentScope is null ? Path.GetFullPath(configurationDirectory) : null,
             instanceId: environmentScope?.InstanceId);
         var listing = await commands.RunAsync(context.HostResource, ["ps", "-a", "--format", "{{.Names}}"], cancellationToken);
         if (listing.ExitCode != 0)
@@ -239,7 +243,7 @@ public sealed class TraefikLoadBalancerProvider(TraefikProviderOptions options,
 
     private string CreateDynamicConfigurationPath(string resourceId) =>
         Path.Combine(
-            options.DynamicConfigurationDirectory,
+            configurationDirectory,
             $"{CreateFileName(resourceId)}.dynamic.yml");
 
     private async Task<IReadOnlyDictionary<string, TraefikCertificateFile>> WriteCertificateFilesAsync(
@@ -283,7 +287,7 @@ public sealed class TraefikLoadBalancerProvider(TraefikProviderOptions options,
     }
 
     private string CreateCertificateDirectory() =>
-        Path.Combine(options.DynamicConfigurationDirectory, "certificates");
+        Path.Combine(configurationDirectory, "certificates");
 
     private void DeleteCertificateFiles(string resourceId)
     {

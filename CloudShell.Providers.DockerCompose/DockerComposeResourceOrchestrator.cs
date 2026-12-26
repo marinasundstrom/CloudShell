@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using CloudShell.Abstractions.Hosting;
 using CloudShell.Abstractions.Logging;
 using CloudShell.Abstractions.ResourceManager;
 using Microsoft.Extensions.Logging;
@@ -15,7 +16,7 @@ public sealed partial class DockerComposeResourceOrchestrator(
     IEnumerable<IResourceOrchestrationDescriptorProvider> descriptorProviders,
     IContainerHostResolver containerHostResolver,
     IEnumerable<IResourceVolumeMountMaterializationStore>? materializationStores = null,
-    ILoggerFactory? loggerFactory = null) : IResourceOrchestrator
+    ILoggerFactory? loggerFactory = null, IResourceStorage? storage = null) : IResourceOrchestrator
 {
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web);
     private readonly IReadOnlyList<IResourceVolumeMountMaterializationStore> materializationStores =
@@ -104,6 +105,11 @@ public sealed partial class DockerComposeResourceOrchestrator(
             var generatedFile = ResolveGeneratedComposeFilePath();
             if (File.Exists(generatedFile))
             {
+                if (storage is not null && string.IsNullOrWhiteSpace(options.ComposeFilePath))
+                {
+                    yield return "--project-directory";
+                    yield return ResolveWorkingDirectory();
+                }
                 yield return "--file";
                 yield return generatedFile;
             }
@@ -254,10 +260,17 @@ public sealed partial class DockerComposeResourceOrchestrator(
             ? Environment.CurrentDirectory
             : Path.GetFullPath(options.WorkingDirectory);
 
-    private string ResolveGeneratedComposeFilePath() =>
-        Path.IsPathRooted(options.GeneratedComposeFilePath)
+    private string ResolveGeneratedComposeFilePath()
+    {
+        if (storage is not null)
+        {
+            var project = string.IsNullOrWhiteSpace(options.ProjectName) ? "cloudshell" : options.ProjectName.Trim();
+            return Path.Combine(storage.GetStateDirectory("compose", project), "compose.yaml");
+        }
+        return Path.IsPathRooted(options.GeneratedComposeFilePath)
             ? options.GeneratedComposeFilePath
             : Path.GetFullPath(options.GeneratedComposeFilePath, ResolveWorkingDirectory());
+    }
 
     private async Task<string?> ResolveDockerHostAsync(
         ResourceOrchestrationContext context,
@@ -681,7 +694,7 @@ public sealed partial class DockerComposeResourceOrchestrator(
         }
     }
 
-    private static ComposeVolumeMaterialization CreateComposeVolumeMaterialization(
+    private ComposeVolumeMaterialization CreateComposeVolumeMaterialization(
         ResourceVolumeMount mount,
         IResourceManagerStore? resourceManager,
         string workingDirectory)
@@ -704,12 +717,12 @@ public sealed partial class DockerComposeResourceOrchestrator(
             new ResourceVolumeMountMaterialization(
                 mount.NormalizedVolumeReference,
                 mount.NormalizedTargetPath,
-                source,
+                storage is null ? source : "managed",
                 mount.ReadOnly,
                 ObservedAt: DateTimeOffset.UtcNow));
     }
 
-    private static IReadOnlyList<ResourceVolumeMountMaterialization> CreateComposeVolumeMaterializations(
+    private IReadOnlyList<ResourceVolumeMountMaterialization> CreateComposeVolumeMaterializations(
         IReadOnlyList<ResourceVolumeMount> mounts,
         IResourceManagerStore? resourceManager,
         string workingDirectory) =>
@@ -723,7 +736,7 @@ public sealed partial class DockerComposeResourceOrchestrator(
                 workingDirectory).Materialization)
             .ToArray();
 
-    private static string ResolveComposeVolumeSource(
+    private string ResolveComposeVolumeSource(
         string volumeReference,
         IResourceManagerStore? resourceManager,
         string workingDirectory)
@@ -731,6 +744,8 @@ public sealed partial class DockerComposeResourceOrchestrator(
         var volume = resourceManager?.GetResource(volumeReference);
         if (volume is null)
         {
+            if (storage is not null)
+                throw new InvalidOperationException("Scoped mounts require a registered volume.");
             return volumeReference;
         }
 
@@ -747,6 +762,9 @@ public sealed partial class DockerComposeResourceOrchestrator(
             throw new InvalidOperationException(
                 $"Volume resource '{volume.Id}' uses storage medium '{medium}', which cannot be mounted by Docker Compose.");
         }
+
+        if (storage is not null)
+            return storage.GetFileDirectory("volumes", volume.Id.ToUpperInvariant());
 
         var path = GetAttribute(volume, ResourceAttributeNames.VolumeLocation);
         if (string.IsNullOrWhiteSpace(path))

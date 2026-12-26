@@ -28,6 +28,11 @@ capabilities it loads: the host chooses deployment shape and configuration;
 capability packages contribute resource behavior, UI support, services, and
 client helpers.
 
+For destination-owned files, see [tenant and environment storage](resource-storage.md).
+Review its migration guidance before enabling tenant or environment settings
+on an existing installation. The same host can provision [Blob Storage](resources/blob-storage.md#managed-provisioning)
+from resource declarations.
+
 ## Architectural Direction
 
 The current hosting shapes below describe implemented .NET composition and

@@ -45,6 +45,13 @@ Tenant IDs are case sensitive. Environment IDs follow the case-insensitive
 admission policy. IDs become stable digests. A tenantless environment has
 a separate namespace even if its ID matches a tenant environment.
 
+For backup and diagnosis, the current layout below either root starts with
+`tenant-<tenant digest>/env-<environment digest>` or
+`environments/env-<environment digest>`. Digests are lowercase SHA-256 hex
+of UTF-8 IDs, with the environment uppercased invariantly. Within that
+partition the allocator chooses the area, purpose and resource or user key.
+Providers must use the allocation API so this layout can evolve.
+
 ## Provider contract
 
 Control Plane providers inject `IResourceStorage` from
@@ -77,10 +84,12 @@ when the host has assigned storage.
 | Configuration Store, Secrets Vault, Event Broker, Device Registry | Separate local definition directories |
 | RabbitMQ bootstrap credentials, generated CoreDNS files | Local state per resource |
 | Materialized applications and ingress configuration | Local state per resource |
+| Generated Docker Compose documents | Local state per project |
+| Traefik configuration and certificates, combined-host organization dashboards | Local state |
 | Container activation records and opted-in process ownership journals | Local state |
 | Managed volumes, including SQL Server and RabbitMQ attachments | Files root per volume |
 | Deployment packages and staging, new blob object versions | Files root |
-| Environment settings | Files root per authenticated issuer and subject |
+| Environment settings and combined-host local shell preferences | Separate files per authenticated issuer and subject |
 
 The built-in registrations select these locations in scoped mode. This
 includes local launcher hosts that supply legacy provider directories.
@@ -89,12 +98,22 @@ at a template location is never mounted automatically. A mount requires local
 execution or a provider-specific adapter. Container user IDs and host filesystem
 permissions must be compatible. Provisioning does not change file ownership.
 
+Generated Compose mounts require a registered volume. Compose uses the
+same scoped volume ID as other managed attachments. Existing user-supplied
+Compose files remain administrator-controlled inputs. Give separate Docker
+projects unique names on a shared engine. Filesystem allocation cannot
+isolate the engine itself.
+
+A combined host uses the authenticated Blazor principal for local shell
+preferences. A split routed shell uses the admitted Control Plane's user
+settings. UI-host organization dashboards on a standalone shell remain
+shared presentation settings for that shell.
+
 ## Coverage and migration
 
 The Control Plane resolves its SQLite stores, audit and operator files,
 platform and orchestration settings, tag colors, and managed blob index beneath
-scoped local state. Deployment packages use file
-storage. Environment settings use separate private user files. Absolute
+scoped local state. Deployment packages use file storage. Environment settings use separate private user files. Absolute
 SQLite paths and traversal outside managed state are refused. Independent
 service hosts and external databases remain administrator-owned.
 

@@ -8,6 +8,14 @@ Use **CloudShell Control Plane** for the service and **CloudShell Control Plane 
 
 Avoid naming the WebUI host as the control plane. The WebUI is the shell surface. The control plane owns resource inventory, registrations, lifecycle procedures, logs, and provider-backed operational data.
 
+## Managed object transfers
+
+A Control Plane with managed storage enabled hosts the
+[Blob Storage API](resources/blob-storage.md#http-contract) at
+`/api/storage/v1/containers/{container}/blobs`. Object bytes stay outside
+the resource inventory. The destination requires a validated bearer token,
+environment admission where configured and a data grant for the operation.
+
 ## Effective access
 
 `GET /api/control-plane/v1/resources/{resourceId}/effective-access` returns the

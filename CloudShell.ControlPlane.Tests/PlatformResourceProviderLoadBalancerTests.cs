@@ -1,6 +1,10 @@
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
+using CloudShell.Abstractions.Hosting;
+using CloudShell.ControlPlane.Hosting;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
 using CloudShell.Abstractions.ResourceManager;
 using CloudShell.ControlPlane.ResourceManager;
 using CloudShell.ControlPlane.ResourceManager.Platform;
@@ -209,6 +213,30 @@ public sealed class PlatformResourceProviderLoadBalancerTests
         Assert.Contains("url: \"http://cloudshell-application-api-replica-3:5000\"", config);
         Assert.Contains("rule: \"HostSNI(`*`)\"", config);
         Assert.Contains("address: \"postgres.internal:5432\"", config);
+    }
+
+    [Fact]
+    public async Task TraefikWritesOnlyInsideAssignedStateAndOmitsTheDirectoryFromResults()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var builder = WebApplication.CreateBuilder(new WebApplicationOptions { ContentRootPath = root.FullName });
+            builder.Configuration["CloudShell:EnvironmentId"] = "test";
+            builder.AddCloudShellControlPlane();
+            await using var app = builder.Build();
+            var storage = app.Services.GetRequiredService<IResourceStorage>();
+            var provider = new TraefikLoadBalancerProvider(new() { DynamicConfigurationDirectory = root.FullName },
+                storage: storage);
+            var resource = CreateResource("load-balancer:public", "Public", []);
+            var definition = new LoadBalancerResourceDefinition(resource.Id, resource.Name, "traefik");
+            var result = await provider.ApplyAsync(new LoadBalancerProviderContext(resource, definition, null,
+                [], new TestResourceManagerStore([resource])));
+            Assert.DoesNotContain(root.FullName, result.Message);
+            Assert.Empty(root.GetFiles());
+            Assert.Single(Directory.GetFiles(storage.GetStateDirectory("traefik"), "*.dynamic.yml"));
+        }
+        finally { root.Delete(true); }
     }
 
     [Fact]

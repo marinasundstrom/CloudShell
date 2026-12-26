@@ -1,4 +1,5 @@
 using System.Text.Json;
+using CloudShell.Abstractions.Hosting;
 using CloudShell.Abstractions.Authorization;
 using Microsoft.Extensions.Hosting;
 
@@ -11,11 +12,14 @@ public interface IOrganizationDashboardSettings
     Task SetAsync(string key, string layout, CancellationToken cancellationToken = default);
 }
 
-internal sealed class OrganizationDashboardSettings(IHostEnvironment environment, ICloudShellAuthorizationService authorization)
+internal sealed class OrganizationDashboardSettings(IHostEnvironment environment, ICloudShellAuthorizationService authorization,
+    IResourceStorage? storage = null)
     : IOrganizationDashboardSettings
 {
     private static readonly SemaphoreSlim Gate = new(1, 1);
-    private readonly string PathName = Path.Combine(environment.ContentRootPath, "Data", "organization-dashboards.json");
+    private readonly string PathName = Path.Combine(
+        storage?.GetStateDirectory("dashboards") ?? Path.Combine(environment.ContentRootPath, "Data"),
+        "organization-dashboards.json");
 
     public async Task<string?> GetAsync(string key, CancellationToken cancellationToken = default)
     {
