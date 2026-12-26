@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Verify [CLI container rollouts](docs/resource-templates.md#live-docker-verification)
+  with cold Docker pulls, scoped denials, retry and version-specific HTTP health checks.
+
 - Use the selected Control Plane schema for [Resource Manager template imports](docs/resource-templates.md#scoped-template-deployment)
   and verify scoped apply with Chromium and Keycloak.
 

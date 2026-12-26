@@ -21,6 +21,7 @@ using Microsoft.Extensions.Options;
 
 namespace CloudShell.Sample.Tests;
 
+[Collection(SampleSmokeCollection.Name)]
 public sealed class ScopedTemplateDeploymentTests : IAsyncLifetime
 {
     private readonly DirectoryInfo root = Directory.CreateTempSubdirectory();
@@ -32,7 +33,11 @@ public sealed class ScopedTemplateDeploymentTests : IAsyncLifetime
     private static readonly string First = "registry.example.test/api@sha256:" + new string('a', 64);
     private static readonly string Second = "registry.example.test/api@sha256:" + new string('b', 64);
 
-    public async Task InitializeAsync()
+    private LiveContainerRollout? live;
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    private async Task StartAsync()
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
@@ -59,11 +64,17 @@ public sealed class ScopedTemplateDeploymentTests : IAsyncLifetime
         builder.Services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, Pipeline>("Deployment", _ => { });
         var plane = builder.AddCloudShellControlPlane();
         plane.UseContainerApplicationResourceProvider();
-        builder.Services.AddSingleton<IContainerApplicationRuntimeHandler, DeploymentTestRuntime>();
+        if (live is null) builder.Services.AddSingleton<IContainerApplicationRuntimeHandler, DeploymentTestRuntime>();
+        else
+        {
+            plane.UseDockerHostResourceProvider();
+            live.Configure(builder.Services);
+        }
         plane.DefineResources(resources =>
         {
             resources.AddResourceGroup("orders", "Orders");
             resources.AddResourceGroup("billing", "Billing");
+            live?.Declare(resources, "orders");
         });
         app = builder.Build();
         await app.UseCloudShellControlPlaneAsync();
@@ -77,8 +88,12 @@ public sealed class ScopedTemplateDeploymentTests : IAsyncLifetime
     public async Task DisposeAsync()
     {
         http.Dispose();
-        if (app is not null) await app.DisposeAsync();
-        root.Delete(true);
+        try { if (app is not null) await app.DisposeAsync(); }
+        finally
+        {
+            if (live is not null) await live.DisposeAsync();
+            root.Delete(true);
+        }
     }
 
     private sealed class Pipeline(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger,
@@ -126,49 +141,80 @@ public sealed class ScopedTemplateDeploymentTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
-    [Fact]
-    [Trait("Category", "Integration")]
-    public async Task CliAppliesRetriesAndUpdatesOnlyInTheAuthorizedGroup()
+    private async Task Apply(string group, string image, string mode, int expected)
     {
         var bin = new DirectoryInfo(AppContext.BaseDirectory);
         var repository = bin.Parent!.Parent!.Parent!.Parent!;
         var cli = Path.Combine(repository.FullName, "CloudShell.Cli", "bin", bin.Parent.Name, bin.Name, "cloudshell.dll");
         Assert.True(File.Exists(cli), "Build the solution before running the CLI integration test.");
         var file = Path.Combine(root.FullName, "orders.yaml");
-
-        async Task Apply(string group, string image, string mode, int expected)
+        await File.WriteAllTextAsync(file, $$"""
+            name: Orders
+            environmentId: test
+            metadata:
+              resourceGroup.id: {{group}}
+            resources:
+              - type: application.container-app
+                name: orders
+                image: {{image}}
+            """);
+        var start = new ProcessStartInfo("dotnet")
         {
-            await File.WriteAllTextAsync(file, $$"""
-                name: Orders
-                environmentId: test
-                metadata:
-                  resourceGroup.id: {{group}}
-                resources:
-                  - type: application.container-app
-                    name: orders
-                    image: {{image}}
-                """);
-            var start = new ProcessStartInfo("dotnet")
-            {
-                WorkingDirectory = root.FullName,
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                ArgumentList = { cli, "template", "apply", file, "--control-plane", http.BaseAddress!.AbsoluteUri,
-                    "--mode", mode, "--state-dir", root.FullName }
-            };
-            start.Environment["CLOUDSHELL_CONTROL_PLANE_TOKEN"] = "orders";
-            using var process = Process.Start(start)!;
-            var stdout = process.StandardOutput.ReadToEndAsync();
-            var stderr = process.StandardError.ReadToEndAsync();
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
-            try { await process.WaitForExitAsync(timeout.Token); }
-            finally { if (!process.HasExited) process.Kill(entireProcessTree: true); }
-            var output = await stdout + await stderr;
-            Assert.True(expected == process.ExitCode, output);
-            if (expected == 0) Assert.Contains("Template applied.", output);
-        }
+            WorkingDirectory = root.FullName,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            ArgumentList = { cli, "template", "apply", file, "--control-plane", http.BaseAddress!.AbsoluteUri,
+                "--mode", mode, "--state-dir", root.FullName }
+        };
+        start.Environment["CLOUDSHELL_CONTROL_PLANE_TOKEN"] = "orders";
+        using var process = Process.Start(start)!;
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        try { await process.WaitForExitAsync(timeout.Token); }
+        finally { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+        var output = await stdout + await stderr;
+        Assert.True(expected == process.ExitCode, output);
+        if (expected == 0) Assert.Contains("Template applied.", output);
+    }
 
+    [Fact]
+    [Trait("Category", "Integration")]
+    [Trait("Category", "DockerIntegration")]
+    public async Task CliPullsColdDigestsAndServesHealthyRevisions()
+    {
+        live = new LiveContainerRollout();
+        await live.StartAsync();
+        await StartAsync();
+        var first = await live.PublishAsync("first");
+        await Apply("orders", first, "update-existing", 0);
+        await VerifyReadyAsync(first, "first");
+        var replica = await live.ReplicaIdAsync();
+        await Apply("orders", first, "create-or-update", 0);
+        Assert.Equal(replica, await live.ReplicaIdAsync());
+        var second = await live.PublishAsync("second");
+        await Apply("billing", second, "update-existing", 1);
+        await live.AssertColdAsync(second);
+        Assert.Equal(replica, await live.ReplicaIdAsync());
+        await VerifyReadyAsync(first, "first");
+        await Apply("orders", second, "update-existing", 0);
+        await VerifyReadyAsync(second, "second");
+
+        async Task VerifyReadyAsync(string image, string version)
+        {
+            await live.AssertServingAsync(image, version);
+            var health = await destination.RefreshResourceHealthAsync(Orders);
+            Assert.Equal(ResourceHealthStatus.Healthy, health?.Status);
+            Assert.NotEmpty(health!.Checks);
+        }
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task CliAppliesRetriesAndUpdatesOnlyInTheAuthorizedGroup()
+    {
+        await StartAsync();
         await Apply("billing", First, "create-only", 1);
         Assert.Empty(app.Services.GetRequiredService<ResourceGraphModel>().GetSnapshot().Resources);
         await Apply("orders", First, "create-only", 0);
@@ -188,6 +234,7 @@ public sealed class ScopedTemplateDeploymentTests : IAsyncLifetime
     [Fact]
     public async Task EntireBatchIsAuthorizedBeforeGraphOrRegistrationChanges()
     {
+        await StartAsync();
         var orders = Template("orders", Container("orders", First));
         var billing = Template("billing", Container("billing", First));
         await Denied(orders with { EnvironmentId = "production" });

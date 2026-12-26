@@ -206,7 +206,7 @@ requires Docker and Playwright Chromium and signs into the split shell
 through Keycloak.
 
 ```bash
-dotnet test CloudShell.Sample.Tests --filter FullyQualifiedName~ScopedTemplateDeploymentTests
+dotnet test CloudShell.Sample.Tests --filter FullyQualifiedName~CliAppliesRetriesAndUpdatesOnlyInTheAuthorizedGroup
 dotnet test CloudShell.Sample.Tests -p:BrowserTests=true --filter FullyQualifiedName~ResourceManagerDeploysOnlyInTheAdmittedGroup
 ```
 
@@ -214,8 +214,28 @@ Both exercise the container app provider with a recording runtime. They
 verify the accepted image and delivery of the updated digest to the runtime.
 The browser test changes the group scope with the editor open. The CLI test
 reapplies the same document and checks that one registration remains.
-Pulling an image, serving traffic and verifying replica readiness need a
-configured container host.
+
+#### Live Docker verification
+
+With Docker running, build the solution and run the live CLI check.
+
+```bash
+dotnet test CloudShell.Sample.Tests --filter FullyQualifiedName~CliPullsColdDigestsAndServesHealthyRevisions
+```
+
+This uses a temporary registry (`registry:2`) on the Docker daemon's loopback
+interface with host networking. The fixture publishes two unique versions of
+an `nginx:alpine` container and removes the local images before rollout.
+It targets an existing, stopped, single-replica Orders app with a Docker
+host, local HTTP endpoint and health probe. The CLI submits a digest using
+`template apply --mode update-existing` to an authenticated Control Plane.
+
+The test verifies a successful manifest GET in registry logs, the running
+replica's exact image reference, version-specific HTTP content and a healthy
+Control Plane probe. Reapplying the same image keeps the replica ID. A denied
+group move leaves the first version serving and the second digest absent.
+The authorized update must serve the second version. These checks are
+external observations. A successful apply alone does not establish readiness.
 
 ### Seeded Settings And Secrets
 
