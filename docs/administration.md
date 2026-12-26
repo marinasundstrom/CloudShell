@@ -173,6 +173,13 @@ until retirement. Pending invitations follow the destination. Acceptance
 binds the destination login and membership in the same transaction. New
 users do not need a separate migration.
 
+Open **Tenant console → Invitations** to see the active issuer. The Tenant
+Owner can refresh this view to check how many accounts still depend on the
+original provider. Suspended users and users with only a second login
+linked count until they migrate. An unused invitation does not count.
+The host checks the records again on retirement. Afterward this view shows
+that the original provider has been retired.
+
 ## Recover an external owner account
 
 1. On the sign-in page select **Recover tenant owner account**. Restore

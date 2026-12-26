@@ -10,6 +10,11 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Show the active enrollment issuer and remaining migration count in
+  [Tenant console](docs/administration.md#provider-migration). Verify
+  sign-in, invitations and owner verification after removing the original
+  realm from a disposable Keycloak server.
+
 - Support [switching tenant enrollment and retiring the original OIDC provider](docs/installation.md#switch-enrollment-and-retire-the-original-provider)
   with persistent issuer checks and a guard against stranding users
   ([ADR-20261226-042](ADR.md#adr-20261226-042-switch-enrollment-before-retiring-tenant-sign-in)).

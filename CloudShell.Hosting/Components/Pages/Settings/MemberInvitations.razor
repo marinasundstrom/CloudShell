@@ -4,6 +4,20 @@
 @implements IDisposable
 
 <FluentStack Orientation="Orientation.Vertical" VerticalGap="14">
+    @if (ExternalTenants.SingleOrDefault() is { UsesLinkedEnrollment: true } enrollment)
+    {
+        <h3>@L["Enrollment provider"]</h3>
+        <span>@enrollment.EnrollmentAuthority</span>
+        @if (enrollment.OriginalRetired)
+        {
+            <p>@L["The original provider has been retired."]</p>
+        }
+        else if (remaining is { } count)
+        {
+            <p>@L["Accounts still requiring migration"] <strong id="remaining-migrations">@count</strong></p>
+            <p>@L["This count includes suspended accounts. Pending invitations use the new provider."]</p>
+        }
+    }
     @if (paused)
     {
         <p role="status">@L["The service administrator has paused invitations. Existing invitations cannot be accepted until onboarding resumes."]</p>
@@ -52,6 +66,7 @@
 @code {
     private readonly CancellationTokenSource lifetime = new();
     private IReadOnlyList<PendingInvitation> pending = [];
+    private int? remaining;
     private bool busy, paused;
     private string? email, recipient, code, message;
     private string? level = "Reader";
@@ -64,6 +79,7 @@
         if (busy) return;
         busy = true;
         message = code = null;
+        remaining = null;
         var token = lifetime.Token;
         try
         {
@@ -80,6 +96,8 @@
             }
             paused = Invitations.InvitationsPaused != false;
             pending = await Invitations.ListAsync(token);
+            if (ExternalTenants.SingleOrDefault() is { UsesLinkedEnrollment: true, OriginalRetired: false } external)
+                remaining = await external.RemainingMigrationsAsync(token);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception) { pending = []; message = "Invitation service unavailable. Refresh before retrying."; }

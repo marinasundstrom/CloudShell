@@ -173,7 +173,11 @@ public static class TenantOpenIdConnect
                             if (await services.GetRequiredService<IExternalOwnerRecovery>().CompleteRecoveryAsync(
                                 challenge, principal, seconds, context.HttpContext.RequestAborted))
                             {
-                                await context.HttpContext.SignOutAsync(TenantIdentityProvider.Proof);
+                                // The original proof cookie handler is absent after provider retirement.
+                                var schemes = services.GetRequiredService<IAuthenticationSchemeProvider>();
+                                foreach (var proof in new[] { TenantIdentityProvider.Proof, LinkedProof })
+                                    if (await schemes.GetSchemeAsync(proof) is not null)
+                                        await context.HttpContext.SignOutAsync(proof);
                                 await context.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
                                 destination = "/account/login?recovered=1";
                             }

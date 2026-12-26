@@ -36,6 +36,12 @@ individual OIDC login while preserving account identity and access.
 covers installations moving to a new issuer.
 Keep future service suspension controls separate from resource management.
 
+The current tenancy work is sufficient for the next team workflows. Revisit
+it when a concrete use case exposes a gap. Next, focus on deployment previews
+and showing the desired and serving revisions in Resource Manager and the
+CLI. Verify scoped access and revocation as part of that workflow. Keep
+the integrated terminal, AI diagnosis and launcher compatibility in view.
+
 Use this queue for new feature work. The
 [team environments proposal](proposals/core/team-environments.md) tracks
 acceptance scenarios and open decisions. The order reflects dependencies.

@@ -15,9 +15,9 @@ namespace CloudShell.Sample.Tests;
 public sealed class TenantProviderBrowserTests
 {
     [Fact, Trait("Category", "Integration"), Trait("Category", "DockerIntegration"), Trait("Category", "BrowserIntegration")]
-    public async Task KeycloakEnrollsTransfersRecoversLinksAndMigratesTenantAccounts()
+    public async Task KeycloakMigratesTenantAccountsAndRetiresTheOriginalEnrollmentProvider()
     {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(8));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(14));
         var ct = timeout.Token;
         var name = "cloudshell-enrollment-" + Guid.NewGuid().ToString("N");
         var directory = Directory.CreateTempSubdirectory();
@@ -34,7 +34,7 @@ public sealed class TenantProviderBrowserTests
         var output = new DirectoryInfo(AppContext.BaseDirectory);
         var host = Path.GetFullPath(Path.Combine(output.FullName, "../../../../CloudShell.Host/bin",
             output.Parent!.Name, output.Name, "CloudShell.Host.dll"));
-        using var server = new Process
+        var server = new Process
         {
             StartInfo = new("dotnet")
             {
@@ -88,12 +88,33 @@ public sealed class TenantProviderBrowserTests
             await signup.Task.WaitAsync(ct);
             using var playwright = await Playwright.CreateAsync();
             await using var browser = await playwright.Chromium.LaunchAsync();
-            async Task<IPage> Visit(string path, string user, string? credential = null)
+            async Task RestartAsync()
+            {
+                foreach (var context in browser.Contexts.ToArray()) await context.CloseAsync();
+                var startInfo = server.StartInfo;
+                server.Kill(true);
+                await server.WaitForExitAsync(ct);
+                server.Dispose();
+                started = false;
+                server = new Process { StartInfo = startInfo, EnableRaisingEvents = true };
+                var listening = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                server.OutputDataReceived += (_, e) =>
+                {
+                    if (e.Data?.Contains("Now listening on") == true) listening.TrySetResult();
+                };
+                server.Exited += (_, _) => listening.TrySetException(new InvalidOperationException("Tenant restart failed."));
+                started = server.Start();
+                server.BeginOutputReadLine();
+                server.BeginErrorReadLine();
+                await listening.Task.WaitAsync(ct);
+            }
+
+            async Task<IPage> Visit(string path, string user, string? credential = null, bool originalProvider = false)
             {
                 var page = await browser.NewPageAsync(new() { IgnoreHTTPSErrors = true });
                 page.SetDefaultTimeout(45000);
                 await page.GotoAsync(origin + path);
-                await page.GetByText("Continue with your identity provider").First.ClickAsync();
+                await page.GetByText(originalProvider ? "Sign in with the original provider" : "Continue with your identity provider").First.ClickAsync();
                 await page.Locator("#username").FillAsync(user);
                 await page.Locator("#password").FillAsync(credential ?? password);
                 await page.Locator("#kc-login").ClickAsync();
@@ -120,16 +141,20 @@ public sealed class TenantProviderBrowserTests
             await owner.GotoAsync(origin + "/account/login");
             await owner.GetByText("Continue with your identity provider").First.ClickAsync();
             await CheckSession(owner);
-            await owner.GotoAsync(origin + "/tenant/invitations");
-            var field = owner.Locator("#invite-email input").First;
-            await field.WaitForAsync();
-            await field.FillAsync("member@example.test");
-            await field.PressAsync("Tab");
-            await owner.Locator("fluent-button:not([disabled])").Filter(new() { HasText = "Create invitation" }).First.ClickAsync();
-            await owner.Locator("#invitation-code").Or(owner.GetByText("Could not invite this address"))
-                .Or(owner.GetByText("Invitation service unavailable")).First.WaitForAsync();
-            Assert.True(await owner.Locator("#invitation-code").IsVisibleAsync(), "Invitation creation failed.");
-            var code = await owner.Locator("#invitation-code").InnerTextAsync();
+            async Task<string> Invite(IPage page, string address)
+            {
+                await page.GotoAsync(origin + "/tenant/invitations");
+                var field = page.Locator("#invite-email input").First;
+                await field.WaitForAsync();
+                await field.FillAsync(address);
+                await field.PressAsync("Tab");
+                await page.Locator("fluent-button:not([disabled])").Filter(new() { HasText = "Create invitation" }).First.ClickAsync();
+                await page.Locator("#invitation-code").Or(page.GetByText("Could not invite this address"))
+                    .Or(page.GetByText("Invitation service unavailable")).First.WaitForAsync();
+                Assert.True(await page.Locator("#invitation-code").IsVisibleAsync(), "Invitation creation failed.");
+                return await page.Locator("#invitation-code").InnerTextAsync();
+            }
+            var code = await Invite(owner, "member@example.test");
             async Task Redeem(IPage page)
             {
                 await page.Locator("#code input").First.FillAsync(code);
@@ -297,12 +322,12 @@ public sealed class TenantProviderBrowserTests
             await Link(relink, "member", replacement);
             await relink.GetByText("Sign-in methods updated.").First.WaitForAsync();
 
-            async Task<IPage> Migrate(string source, string credential, string target)
+            async Task<IPage> Migrate(string source, string credential, string target, bool switched = false)
             {
-                var old = await Visit("/account/login", source, credential);
+                var old = await Visit("/account/login", source, credential, originalProvider: switched);
                 await CheckSession(old);
                 var identity = await (await old.Context.APIRequest.GetAsync(who)).TextAsync();
-                var migrating = await Visit("/account/login", source, credential);
+                var migrating = await Visit("/account/login", source, credential, originalProvider: switched);
                 await CheckSession(migrating);
                 await migrating.GotoAsync(methods);
                 await migrating.GetByText("Migrate account", new() { Exact = true }).First.ClickAsync();
@@ -314,15 +339,15 @@ public sealed class TenantProviderBrowserTests
                 await migrating.GetByText("Migration complete.").First.WaitForAsync();
                 Assert.Contains((await old.Context.APIRequest.GetAsync(who, new() { MaxRedirects = 0 })).Status,
                     new[] { 401, 403, 302 });
-                var retired = await Visit("/account/login", source, credential);
-                await retired.WaitForURLAsync(origin + "/account/invitation");
-                await retired.Locator("#code input").First.WaitForAsync();
+                var retired = await Visit("/account/login", source, credential, originalProvider: switched);
+                if (switched) await retired.GetByText("Sign-in failed.").First.WaitForAsync();
+                else await retired.Locator("#code input").First.WaitForAsync();
                 Assert.Contains((await retired.Context.APIRequest.GetAsync(who, new() { MaxRedirects = 0 })).Status,
                     new[] { 401, 403, 302 });
                 await old.Context.CloseAsync();
                 await migrating.Context.CloseAsync();
                 await retired.Context.CloseAsync();
-                var current = await LinkedLogin(target);
+                var current = switched ? await Visit("/account/login", target) : await LinkedLogin(target);
                 await CheckSession(current);
                 Assert.True(identity == await (await current.Context.APIRequest.GetAsync(who)).TextAsync(),
                     "Migration changed the tenant caller identity.");
@@ -335,15 +360,66 @@ public sealed class TenantProviderBrowserTests
             var migratedOwner = await Migrate("member", replacement, "alternate");
             await migratedOwner.GotoAsync(origin + "/tenant");
             await migratedOwner.GetByText("Manage ownership").First.WaitForAsync();
-            var migratedReader = await Migrate("owner", password, "reader");
+
+            // The invitation predates the switch. Only the destination realm may redeem it.
+            code = await Invite(migratedOwner, "join@example.test");
+            env["CloudShell__TenantSignup__Enabled"] = "false";
+            env["Authentication__LinkedOpenIdConnect__UseForEnrollment"] = "true";
+            await RestartAsync();
+            var wrongRealm = await Visit("/account/login", "join", originalProvider: true);
+            await wrongRealm.GetByText("Sign-in failed.").First.WaitForAsync();
+            var joined = await Visit("/account/login", "join");
+            await Redeem(joined);
+            await CheckSession(joined);
+            var activeOwner = await Visit("/account/login", "alternate");
+            await CheckSession(activeOwner);
+            async Task Remaining(int expected)
+            {
+                await activeOwner.GotoAsync(origin + "/tenant/invitations");
+                var count = activeOwner.Locator("#remaining-migrations").First;
+                await count.WaitForAsync();
+                Assert.Equal(expected.ToString(), await count.InnerTextAsync());
+            }
+            await Remaining(1);
+            var migratedReader = await Migrate("owner", password, "reader", switched: true);
             await migratedReader.GotoAsync(origin + "/tenant");
             await migratedReader.GetByText("Console unavailable").First.WaitForAsync();
+            await Remaining(0);
+
+            env.Remove("Authentication__LinkedOpenIdConnect__UseForEnrollment");
+            env["Authentication__LinkedOpenIdConnect__RetireOriginal"] = "true";
+            await RestartAsync();
+            var retiredLogin = await browser.NewPageAsync(new() { IgnoreHTTPSErrors = true });
+            await retiredLogin.GotoAsync(origin + "/account/login");
+            Assert.Equal(0, await retiredLogin.GetByText("Sign in with the original provider").CountAsync());
+            var probe = await retiredLogin.Context.APIRequest.GetAsync(origin + "/account/original-provider",
+                new() { MaxRedirects = 0 });
+            Assert.False(probe.Headers.TryGetValue("location", out var redirect) && redirect.Contains("/realms/team"));
+
+            // This realm exists only inside this test's disposable Keycloak container.
+            await AuthenticateAdminAsync(admin, password, ct);
+            using var deleted = await admin.DeleteAsync("/admin/realms/team", ct);
+            deleted.EnsureSuccessStatusCode();
+            env.Remove("Authentication__LinkedOpenIdConnect__RetireOriginal");
+            foreach (var keyName in env.Keys.Where(k => k.StartsWith("Authentication__OpenIdConnect__")).ToArray())
+                env.Remove(keyName);
+            await RestartAsync();
+            migratedOwner = await Visit("/account/login", "alternate");
+            await CheckSession(migratedOwner);
+            migratedReader = await Visit("/account/login", "reader");
+            await CheckSession(migratedReader);
+            await CheckSession(await Visit("/account/login", "join"));
+            code = await Invite(migratedOwner, "later@example.test");
+            await migratedOwner.GetByText("The original provider has been retired.").First.WaitForAsync();
+            var later = await Visit("/account/login", "later");
+            await Redeem(later);
+            await CheckSession(later);
             var recoveredOwner = await Recover("alternate", password);
             await recoveredOwner.GetByText("Owner recovery complete.").First.WaitForAsync();
             Assert.Contains((await migratedOwner.Context.APIRequest.GetAsync(who, new() { MaxRedirects = 0 })).Status,
                 new[] { 401, 403, 302 });
             Assert.Equal(200, (await migratedReader.Context.APIRequest.GetAsync(who)).Status);
-            var verifiedOwner = await LinkedLogin();
+            var verifiedOwner = await Visit("/account/login", "alternate");
             await CheckSession(verifiedOwner);
             await verifiedOwner.GotoAsync(origin + "/account/ownership");
             await verifiedOwner.Locator("#member input").First.FillAsync("owner@example.test");
@@ -356,6 +432,7 @@ public sealed class TenantProviderBrowserTests
         finally
         {
             if (started && !server.HasExited) { server.Kill(true); await server.WaitForExitAsync(); }
+            server.Dispose();
             directory.Delete(true);
             await Docker(CancellationToken.None, "rm", "-f", name);
         }
@@ -379,7 +456,7 @@ public sealed class TenantProviderBrowserTests
             realm = "team", enabled = true,
             clients = new[] { new { clientId = "portal", enabled = true, protocol = "openid-connect", secret,
                 publicClient = false, standardFlowEnabled = true, redirectUris = new[] { origin + "/signin-tenant" } } },
-            users = new[] { "owner", "member", "other", "unverified" }.Select(username => new
+            users = new[] { "owner", "member", "other", "unverified", "join" }.Select(username => new
             {
                 username, enabled = true, firstName = username, lastName = "Test",
                 email = username + "@example.test", emailVerified = username != "unverified",
@@ -392,10 +469,11 @@ public sealed class TenantProviderBrowserTests
             realm = "alternate", enabled = true,
             clients = new[] { new { clientId = "secondary", enabled = true, protocol = "openid-connect", secret,
                 publicClient = false, standardFlowEnabled = true, redirectUris = new[] { origin + "/signin-tenant-linked" } } },
-            users = new[] { "alternate", "reader" }.Select(username => new
+            users = new[] { "alternate", "reader", "join", "later" }.Select(username => new
             {
                 username, enabled = true, firstName = "Alternate", lastName = "Test",
-                email = username == "alternate" ? "member@example.test" : "different@example.test", emailVerified = true,
+                email = username switch { "alternate" => "member@example.test", "reader" => "different@example.test", _ => username + "@example.test" },
+                emailVerified = true,
                 credentials = new[] { new { type = "password", value = password, temporary = false } }
             })
         }, ct);

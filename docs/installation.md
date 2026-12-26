@@ -126,9 +126,11 @@ password change at sign-in. The test fixture uses realm administration
 credentials to simulate this support action. Keep those credentials out of
 the CloudShell host.
 
-To verify signup, invitations, suspension, transfer, recovery, linking and
-migration with two disposable Keycloak realms, run this test with Docker and Playwright
-Chromium installed.
+The following test uses Docker and Playwright Chromium with two disposable
+Keycloak realms. It exercises signup, invitations, suspension, transfer,
+recovery, linking and migration. It then switches enrollment, retires the
+original provider and removes the original test realm before restarting
+CloudShell without the old client configuration.
 
 ```sh
 dotnet test CloudShell.Sample.Tests -p:BrowserTests=true --filter FullyQualifiedName~TenantProviderBrowserTests
@@ -158,8 +160,9 @@ original provider. Require PKCE, `form_post`, fresh authentication with
 Supply `Authentication__LinkedOpenIdConnect__ClientSecret` privately for a
 confidential client. Restart the host. Users can now [link an account](administration.md#linked-sign-in-methods).
 Initially the second provider can only sign in linked users. It can handle
-enrollment after the switch and owner recovery for destination accounts. Before migration, disabling it hides these
-controls and blocks new sign-ins through it. Existing links
+enrollment after the switch and owner recovery for destination accounts.
+Before any migration or enrollment switch, disabling the second provider
+hides its controls and blocks new sign-ins through it. Existing links
 persist. Keep the issuer and client stable. Changing either prevents the
 old link from matching. Restore the original configuration before removing
 links. Existing sessions follow normal CloudShell revocation rules.
@@ -196,8 +199,9 @@ provider. Leave self-service signup disabled.
    restart. Check the issuer on the sign-in page. Test a new invitation.
    Existing codes still require the verified invited email through the
    destination. The original provider can only sign in existing users.
-2. Keep `AllowMigration` enabled until every account has migrated. A
-   secondary link alone is insufficient. Suspended accounts count. Resolve
+2. Keep `AllowMigration` enabled until every account has migrated. Have
+   the Tenant Owner check the remaining count under **Tenant console →
+   Invitations**. A secondary link alone is insufficient. Suspended accounts count. Resolve
    them with their owners under your access policy before proceeding.
 3. Set `Authentication:LinkedOpenIdConnect:RetireOriginal` to `true` and
    restart. The host checks the persisted enrollment assignment, destination
@@ -315,5 +319,5 @@ the assignment with its databases and any configured external storage.
   use numeric keys. The installer reserves `setup-cookie` and `setup-bearer`.
 - Startup reloads the assignment for every run. Do not edit the assignment
   to rename an environment, switch tenants or move data. Setup provides
-  no migration or reset operation. Keep configured provider settings
-  consistent across restarts.
+  no data migration or reset operation. For identity provider changes,
+  follow the [enrollment and retirement steps](#switch-enrollment-and-retire-the-original-provider).
