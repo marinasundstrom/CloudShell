@@ -28,7 +28,7 @@ public sealed class ClaimsCloudShellAuthorizationService : ICloudShellAuthorizat
 
     internal bool CanManageOperators(string resourceId, string? groupId)
     {
-        if (Operators is null || BypassAuthorization || !IsAuthenticated || Subject is null) return false;
+        if (Operators is not { Enabled: true } || BypassAuthorization || !IsAuthenticated || Subject is null) return false;
         var grants = Grants;
         bool Allows(string permission) => Evaluate(resourceId, groupId, permission, grants, null);
         return Allows(CloudShellPermissions.Resources.ManageAccess) &&

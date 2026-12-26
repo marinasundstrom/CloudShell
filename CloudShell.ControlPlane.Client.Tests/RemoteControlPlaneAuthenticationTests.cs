@@ -445,11 +445,19 @@ public sealed class RemoteControlPlaneAuthenticationTests
     [Fact]
     public async Task AuditFileCannotBeWrittenInsideWebRoot()
     {
-        await using var app = await CreateIdentityProtectedAppAsync(useInMemoryIdentity: true, dataDirectory: "wwwroot");
+        await using var app = await CreateIdentityProtectedAppAsync(includeLifecycleResource: true, useInMemoryIdentity: true, dataDirectory: "wwwroot");
         var config = (IConfigurationRoot)app.Configuration;
         config["Authentication:RoleResourceGroups:PrivateRole:0"] = "PrivateGroup";
         config.Reload();
         Assert.False(File.Exists(Path.Combine(app.Environment.ContentRootPath, "wwwroot", "Data", "access-audit.jsonl")));
+        const string admin = "admin@example.test";
+        const string password = "CloudShell123!";
+        await CreateIdentityUserAsync(app, admin, password, new Claim(ClaimTypes.Role, "CloudShell.Administrator"));
+        var token = await GetPasswordTokenAsync(app.GetTestClient(), admin, password);
+        var manager = CreateClient(app, new StaticBearerControlPlaneCredential(token), CreateOptions());
+        var report = await manager.GetEffectiveAccessAsync(ContractLifecycleResourceProvider.ResourceId);
+        Assert.True(report!.CanInspectPrincipals);
+        Assert.False(report.CanManageOperators);
     }
 
     [Fact]

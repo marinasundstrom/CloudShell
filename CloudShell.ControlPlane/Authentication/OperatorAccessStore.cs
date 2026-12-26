@@ -15,7 +15,8 @@ internal sealed class OperatorAccessStore
     internal const string LocalUserClaim = "cloudshell.local-user";
     private readonly string path;
     private readonly object gate = new();
-    private Dictionary<string, string> assignments;
+    private Dictionary<string, string> assignments = [];
+    internal bool Enabled { get; }
     private event Action<string>? Revoked;
 
     public OperatorAccessStore(IConfiguration configuration, IWebHostEnvironment host,
@@ -26,7 +27,8 @@ internal sealed class OperatorAccessStore
         path = CloudShellDataDirectory.ResolvePath($"Data/operator-access-{destination}.json", configuration, host);
         var relative = Path.GetRelativePath(host.WebRootPath ?? Path.Combine(host.ContentRootPath, "wwwroot"), path);
         if (!Path.IsPathRooted(relative) && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
-            throw new InvalidOperationException("Operator access must be stored outside the web root.");
+            return;
+        Enabled = true;
         assignments = File.Exists(path)
             ? JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllBytes(path)) ?? throw new InvalidDataException()
             : [];
@@ -54,6 +56,7 @@ internal sealed class OperatorAccessStore
     {
         lock (gate)
         {
+            if (!Enabled) throw new InvalidOperationException("Operator assignments require private storage.");
             if ((assignments.GetValueOrDefault(key.Id) == key.Scope) == grant) return false;
             var next = new Dictionary<string, string>(assignments);
             if (grant) next[key.Id] = key.Scope;
@@ -93,6 +96,8 @@ internal sealed record OperatorKey(string Id, string Scope);
 internal sealed class OperatorAccess(OperatorAccessStore store, EfCoreResourceStore registrations,
     ResourceDeclarationStore declarations)
 {
+    internal bool Enabled => store.Enabled;
+
     internal OperatorKey? Key(string subject, string resource, string? group, bool requireExactGroup = true)
     {
         var persisted = registrations.GetRegistration(resource);

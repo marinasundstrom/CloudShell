@@ -10,6 +10,8 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Disable operator assignments when their configured storage path is under the web root.
+
 - Expose [operator access changes](docs/control-plane-api.md#change-operator-access)
   through the private destination API and remote resource manager.
 

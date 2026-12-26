@@ -739,7 +739,8 @@ principal's guarded log sessions so they must authorize again.
 
 Each Control Plane owns a private `Data/operator-access-*.json` file under
 its data directory. Use one writer per destination and protect the volume
-from untrusted writes. The file is partitioned by instance, tenant and
+from untrusted writes. Assignments are disabled if their data file would
+be inside the web root. The file is partitioned by instance, tenant and
 environment. Atomic replacement persists fingerprinted subject/resource
 keys and provider/group scope. Keep instance IDs stable across restarts.
 A moved resource no longer matches. Reusing the same identifiers in the
