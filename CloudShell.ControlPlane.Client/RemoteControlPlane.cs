@@ -126,11 +126,19 @@ public sealed class RemoteControlPlane : IControlPlane
         string resourceId, CancellationToken cancellationToken = default) =>
         GetOptionalAsync<ResourceEffectiveAccess>($"resources/{Escape(resourceId)}/effective-access", cancellationToken);
 
-    public async Task<OperatorAccessChange?> SetOperatorAccessAsync(
-        string resourceId, string identifier, bool grant, CancellationToken cancellationToken = default)
+    public Task<OperatorAccessChange?> SetOperatorAccessAsync(
+        string resourceId, string identifier, bool grant, CancellationToken cancellationToken = default) =>
+        ChangeOperatorAccessAsync($"resources/{Escape(resourceId)}", identifier, grant, cancellationToken);
+
+    public Task<OperatorAccessChange?> SetGroupOperatorAccessAsync(
+        string groupId, string identifier, bool grant, CancellationToken cancellationToken = default) =>
+        ChangeOperatorAccessAsync($"resource-groups/{Escape(groupId)}", identifier, grant, cancellationToken);
+
+    private async Task<OperatorAccessChange?> ChangeOperatorAccessAsync(
+        string target, string identifier, bool grant, CancellationToken cancellationToken)
     {
         using var response = await httpClient.PostAsJsonAsync(
-            BuildUri($"resources/{Escape(resourceId)}/effective-access/operator"), new { identifier, grant },
+            BuildUri($"{target}/effective-access/operator"), new { identifier, grant },
             SerializerOptions, cancellationToken);
         if (response.StatusCode == HttpStatusCode.NotFound) return null;
         await EnsureSuccessAsync(response, cancellationToken);

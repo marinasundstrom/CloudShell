@@ -167,6 +167,12 @@ public static class CloudShellControlPlaneApiExtensions
             .Produces<ProblemDetails>(StatusCodes.Status403Forbidden)
             .Produces<ProblemDetails>(StatusCodes.Status404NotFound);
 
+        api.MapPost("/resource-groups/{groupId}/effective-access/operator", SetGroupOperatorAccess)
+            .WithName("CloudShellControlPlane_SetGroupOperatorAccess")
+            .Accepts<SetOperatorAccessRequest>("application/json")
+            .Produces<OperatorAccessChange>()
+            .Produces(StatusCodes.Status404NotFound);
+
         api.MapGet("/resource-groups", ListResourceGroups)
             .WithName("CloudShellControlPlane_ListResourceGroups");
 
@@ -505,6 +511,15 @@ public static class CloudShellControlPlaneApiExtensions
         response.Headers.CacheControl = "private, no-store";
         var access = await resourceManager.InspectResourceAccessAsync(resourceId, request.Identifier, cancellationToken);
         return access is { IsDirectorySnapshot: true } ? Results.Ok(access) : Results.NotFound();
+    }
+
+    private static async Task<IResult> SetGroupOperatorAccess(
+        string groupId, SetOperatorAccessRequest request, IResourceManager resourceManager,
+        HttpResponse response, CancellationToken cancellationToken)
+    {
+        response.Headers.CacheControl = "private, no-store";
+        var result = await resourceManager.SetGroupOperatorAccessAsync(groupId, request.Identifier, request.Grant, cancellationToken);
+        return result is null ? Results.NotFound() : Results.Ok(result);
     }
 
     private static async Task<IResult> SetOperatorAccess(

@@ -62,6 +62,15 @@ for independent grants. The endpoint accepts no caller-supplied permissions
 or roles. Missing or denied requests share inspection's 404/null behavior.
 A missing grant flag fails binding and never implies revocation.
 
+For a [group assignment](authentication-and-authorization.md#group-operator-access)
+use `IResourceManager.SetGroupOperatorAccessAsync(groupId, identifier, grant)`
+or `POST /api/control-plane/v1/resource-groups/{groupId}/effective-access/operator`.
+The body, private response and rejection behavior are the same. A self
+report offers `canManageGroupOperators` with a visible group ID when the
+caller qualifies. This operation targets the named group, including future
+members. Use the group route to remove the group assignment. Revoking on
+one member cannot override an inherited grant.
+
 ## Versioning
 
 The first HTTP API is versioned as `v1`:

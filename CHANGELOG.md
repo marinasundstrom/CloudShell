@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Expose [group operator administration](docs/control-plane-api.md#change-operator-access)
+  through the Control Plane API and remote client.
+
 - Apply [group operator grants](docs/authentication-and-authorization.md#group-operator-access)
   to current registered members and preserve independent direct assignments
   ([ADR-20261226-010](ADR.md#adr-20261226-010-evaluate-operator-grants-against-current-resource-group-membership)).

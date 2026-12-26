@@ -395,6 +395,54 @@ public sealed class RemoteControlPlaneAuthenticationTests
     }
 
     [Fact]
+    public async Task RemoteGroupOperatorAccessFollowsLiveAdministrativeScope()
+    {
+        await using var app = await CreateIdentityProtectedAppAsync(includeLifecycleResource: true);
+        const string id = ContractLifecycleResourceProvider.ResourceId;
+        const string admin = "group-admin@example.test";
+        const string user = "operator@example.test";
+        const string password = "CloudShell123!";
+        var declarations = app.Services.GetRequiredService<ResourceDeclarationStore>();
+        declarations.AddResourceGroup("orders", "Orders");
+        declarations.AddResourceGroup("billing", "Billing");
+        declarations.AssignToGroup(id, "orders");
+        var config = (IConfigurationRoot)app.Configuration;
+        const string scope = "Authentication:RoleResourceGroups:TeamAdmin:0";
+        config[scope] = "orders";
+        config["Authentication:RolePermissions:TeamAdmin:0"] = CloudShellPermissions.All;
+        config.Reload();
+        await CreateIdentityUserAsync(app, admin, password, new Claim(ClaimTypes.Role, "TeamAdmin"));
+        await CreateIdentityUserAsync(app, user, password);
+        using var client = app.GetTestClient();
+        var token = await GetPasswordTokenAsync(client, admin, password);
+        var manager = CreateClient(app, new StaticBearerControlPlaneCredential(token), CreateOptions());
+        var reader = CreateClient(app, new StaticBearerControlPlaneCredential(
+            await GetPasswordTokenAsync(client, user, password)), CreateOptions());
+        Assert.True((await manager.GetEffectiveAccessAsync(id))!.CanManageGroupOperators);
+        Assert.Null(await manager.SetGroupOperatorAccessAsync("billing", user, true));
+        Assert.Null(await manager.SetGroupOperatorAccessAsync("orders", "missing", true));
+        Assert.Equal(new OperatorAccessChange(true, true), await manager.SetGroupOperatorAccessAsync("orders", user, true));
+        Assert.Equal(new OperatorAccessChange(true, false), await manager.SetGroupOperatorAccessAsync("orders", user, true));
+        var report = await reader.GetEffectiveAccessAsync(id);
+        Assert.Equal(ResourceAccessLevel.Operate, report!.AccessLevel);
+        Assert.False(report.CanManageGroupOperators);
+        await reader.ExecuteResourceActionAsync(id, ResourceActionIds.Stop);
+        config[scope] = "billing";
+        config.Reload();
+        Assert.Null(await manager.SetGroupOperatorAccessAsync("orders", user, false));
+        Assert.Equal(ResourceAccessLevel.Operate, (await reader.GetEffectiveAccessAsync(id))!.AccessLevel);
+        config[scope] = "orders";
+        config.Reload();
+        Assert.Equal(new OperatorAccessChange(false, true), await manager.SetGroupOperatorAccessAsync("orders", user, false));
+        Assert.Null(await reader.GetEffectiveAccessAsync(id));
+        var entries = File.ReadLines(Path.Combine(app.Environment.ContentRootPath, "Data", "access-audit.jsonl"))
+            .Select(line => System.Text.Json.JsonSerializer.Deserialize<AccessAuditEntry>(line)!)
+            .Where(e => e.Operation.EndsWith("-group-operator", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(["denied", "denied", "applied", "unchanged", "denied", "applied"], entries.Select(e => e.Outcome));
+        Assert.All(entries, e => { Assert.NotNull(e.GroupReference); Assert.Null(e.ResourceReference); });
+    }
+
+    [Fact]
     public async Task ScopedAdministratorChangesOperatorAccessOnRetainedSessions()
     {
         await using var app = await CreateIdentityProtectedAppAsync(includeLifecycleResource: true);
