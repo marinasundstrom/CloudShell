@@ -72,13 +72,62 @@ after authorization and return 503 when unavailable. The marker detects
 mount mistakes. It provides no authentication. Checks do not revoke open
 handles or protect cached paths between allocations.
 
+## Creation events
+
+A host administrator can opt in to durable registration with one or both
+scripts under `CloudShell:Lifecycle`. For example, use the following alongside
+the tenant's existing environment access and storage configuration.
+
+```json
+{
+  "CloudShell": {
+    "Lifecycle": {
+      "TenantCreatedScript": "/opt/cloudshell/admin/create-share",
+      "EnvironmentCreatedScript": "/opt/cloudshell/admin/grant-directory",
+      "TimeoutSeconds": 60
+    }
+  }
+}
+```
+
+The Control Plane registers the configured assignment before every-start
+preparation and mount verification. First registration emits `TenantCreated`,
+then `EnvironmentCreated`. A second environment in the same tenant emits
+only `EnvironmentCreated`. For tenantless hosts configure only the environment
+script. Changing membership, restarting or changing a script path never
+replays a completed creation. Enabling this on an existing installation
+treats the first registration as creation. Review existing shares first.
+
+Creation scripts follow the [administrator preparation](#administrator-preparation)
+execution contract. They also receive `CLOUDSHELL_EVENT` and a stable
+`CLOUDSHELL_EVENT_ID` (32 hex characters). Use the latter as an idempotency
+key with the external provisioner. A tenant script has no environment ID.
+For example, create the share once in the tenant handler and grant the
+environment's service account access in the environment handler. Keep
+mount checks that must run on every boot in startup preparation.
+
+Registration persists in a private local `lifecycle/assignments.db` under the
+tenant partition or the tenantless environment partition on the state root.
+Back up this SQLite database with the local state. Hosts sharing a tenant
+must use the same local registry and consistent script settings. An independent
+state root has its own lifecycle. Never share SQLite over SMB.
+
+The registry commits the event ID before delivery and serializes handlers
+within a tenant. A failed script stops registration and leaves its event
+pending for the next attempt. Restore a missing handler to retry. A crash
+after external work but before completion can repeat delivery with the same
+ID. Completed events stay completed even if a later mount check fails.
+An event without a configured handler is recorded as complete. Removing
+an assignment from configuration retains its registration and data.
+No sign-in, template, launcher resource or remote API can dispatch these events.
+
 ## Administrator preparation
 
 When assigning a new tenant, a system administrator can configure the Control
 Plane host to call external provisioning tools. The host reads membership from
-configuration. Preparation runs on the first startup for that assignment and
-on **every restart**. There is no separate tenant-created event. A configuration
-reload, resource deployment or sign-in does not run scripts.
+configuration. Startup preparation runs after [creation events](#creation-events)
+on the first startup and on **every restart**. A configuration reload,
+resource deployment or sign-in does not run scripts.
 
 For example, configure the following under `CloudShell:ResourceStorage` on
 a tenant host.
@@ -131,7 +180,7 @@ A launch error, nonzero exit or timeout stops startup. The timeout applies
 per script and defaults to 30 seconds (1–300). The host attempts to stop the
 process tree on timeout. It cannot undo external changes or cancel detached
 tasks. Keep sanitized diagnostics with the provisioner. No completion record
-or automatic deprovisioning is maintained.
+or automatic deprovisioning is maintained for every-start scripts.
 
 ## Live SMB verification
 

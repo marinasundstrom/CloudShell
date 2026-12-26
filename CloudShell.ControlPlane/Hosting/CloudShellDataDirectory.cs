@@ -19,6 +19,7 @@ public static class CloudShellDataDirectory
     {
         var config = builder.Configuration;
         if (!config.GetSection("CloudShell:EnvironmentAccess").Exists() &&
+            !config.GetSection("CloudShell:Lifecycle").Exists() &&
             !config.GetSection("CloudShell:ResourceStorage").Exists() &&
             config["CloudShell:EnvironmentId"] is null) return;
 

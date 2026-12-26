@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Add [tenant and environment creation scripts](docs/resource-storage.md#creation-events)
+  with durable retries and separate every-start hooks
+  ([ADR-20261226-023](ADR.md#adr-20261226-023-register-tenant-and-environment-creation-durably)).
+
 - Verify [SMB isolation](docs/resource-storage.md#live-smb-verification)
   with three credentials, scripted preparation and managed blob restarts.
 

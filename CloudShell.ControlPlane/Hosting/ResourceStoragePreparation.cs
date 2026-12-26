@@ -9,24 +9,40 @@ namespace CloudShell.ControlPlane.Hosting;
 // can select a command, provide arguments or trigger another run.
 internal static class ResourceStoragePreparation
 {
-    internal static void Run(IConfiguration config, string? tenant, string environment, string state, string files, string partition)
+    internal static void Run(IConfiguration config, string? tenant, string environment, string state, string files, string partition,
+        Func<string> lifecycleDatabase)
     {
         var section = config.GetSection("CloudShell:ResourceStorage:Preparation");
-        if (!section.Exists()) return;
+        var lifecycle = config.GetSection("CloudShell:Lifecycle");
+        if (!section.Exists() && !lifecycle.Exists()) return;
+        var onTenant = Script(lifecycle["TenantCreatedScript"]);
+        var onEnvironment = Script(lifecycle["EnvironmentCreatedScript"]);
+        if (lifecycle.Exists() && onTenant is null && onEnvironment is null)
+            throw new InvalidOperationException("Lifecycle registration requires a creation script.");
         var tenantScript = Script(section["TenantScript"]);
         var environmentScript = Script(section["EnvironmentScript"]);
-        if (tenantScript is not null && tenant is null)
+        if ((tenantScript is not null || onTenant is not null) && tenant is null)
             throw new InvalidOperationException("Tenant preparation requires a tenant assignment.");
-        if (tenantScript is null && environmentScript is null)
+        if (section.Exists() && tenantScript is null && environmentScript is null)
             throw new InvalidOperationException("Storage preparation requires a script.");
         TenantMembership.RequireId(environment);
-        if (!int.TryParse(section["TimeoutSeconds"] ?? "30", out var seconds) || seconds is < 1 or > 300)
-            throw new InvalidOperationException("Storage preparation timeout must be 1 to 300 seconds.");
+        var seconds = Timeout(section);
+        var creationSeconds = Timeout(lifecycle);
 
-        if (tenantScript is not null) Execute(tenantScript, "tenant", partition.Split('/')[0]);
+        static int Timeout(IConfigurationSection options) =>
+            int.TryParse(options["TimeoutSeconds"] ?? "30", out var value) && value is >= 1 and <= 300
+                ? value : throw new InvalidOperationException("Storage preparation timeout must be 1 to 300 seconds.");
+
+        var tenantPartition = tenant is null ? null : partition.Split('/')[0];
+        if (lifecycle.Exists())
+            AssignmentLifecycle.Register(lifecycleDatabase(), tenantPartition, partition, creationSeconds,
+                onTenant is null ? null : e => Execute(onTenant, "tenant", e.Partition, e),
+                onEnvironment is null ? null : e => Execute(onEnvironment, "environment", e.Partition, e));
+
+        if (tenantScript is not null) Execute(tenantScript, "tenant", tenantPartition!);
         if (environmentScript is not null) Execute(environmentScript, "environment", partition);
 
-        void Execute(string script, string phase, string relative)
+        void Execute(string script, string phase, string relative, AssignmentEvent? creation = null)
         {
             var start = new ProcessStartInfo(script)
             {
@@ -42,6 +58,11 @@ internal static class ResourceStoragePreparation
             if (OperatingSystem.IsWindows()) variables["SystemRoot"] = Environment.GetEnvironmentVariable("SystemRoot");
             else variables["PATH"] = "/usr/bin:/bin";
             variables["CLOUDSHELL_PHASE"] = phase;
+            if (creation is not null)
+            {
+                variables["CLOUDSHELL_EVENT"] = creation.Kind.ToString();
+                variables["CLOUDSHELL_EVENT_ID"] = creation.Id;
+            }
             variables["CLOUDSHELL_TENANT_ID"] = tenant ?? "";
             if (phase == "environment") variables["CLOUDSHELL_ENVIRONMENT_ID"] = environment;
             variables["CLOUDSHELL_STATE_ROOT"] = state;
@@ -55,7 +76,7 @@ internal static class ResourceStoragePreparation
                 process.StandardInput.Close();
                 var completion = Task.WhenAll(process.StandardOutput.BaseStream.CopyToAsync(Stream.Null),
                     process.StandardError.BaseStream.CopyToAsync(Stream.Null), process.WaitForExitAsync());
-                completion.WaitAsync(TimeSpan.FromSeconds(seconds)).GetAwaiter().GetResult();
+                completion.WaitAsync(TimeSpan.FromSeconds(creation is null ? seconds : creationSeconds)).GetAwaiter().GetResult();
                 if (process.ExitCode == 0) return;
             }
             catch (Exception error) when (error is Win32Exception or InvalidOperationException or IOException or TimeoutException)

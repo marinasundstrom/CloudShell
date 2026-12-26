@@ -39,7 +39,7 @@ internal sealed class ResourceStorage : IResourceStorage
         }
         CheckRoot(state);
         CheckRoot(files);
-        ResourceStoragePreparation.Run(config, tenant, environment, state, files, partition);
+        ResourceStoragePreparation.Run(config, tenant, environment, state, files, partition, LifecycleDatabase);
         CheckRoot(state);
         CheckRoot(files);
         VerifyFilesRoot();
@@ -52,6 +52,16 @@ internal sealed class ResourceStorage : IResourceStorage
             if (Within(web, path) || Within(web, Path.Combine(path, partition))) throw new InvalidOperationException("Storage must be outside the web root.");
             return path;
         }
+    }
+
+    private string LifecycleDatabase()
+    {
+        var owner = partition.StartsWith("tenant-", StringComparison.Ordinal) ? partition.Split('/')[0] : partition;
+        var directory = ResolveUnder(state, owner + "/lifecycle", directory: true);
+        const string name = "assignments.db";
+        foreach (var suffix in new[] { "", "-journal", "-wal", "-shm" })
+            ResolveUnder(directory, name + suffix, directory: false, create: false);
+        return Path.Combine(directory, name);
     }
 
     private static void CheckRoot(string path)

@@ -41,6 +41,83 @@ public sealed class ResourceStorageTests : IDisposable
     }
 
     [Fact]
+    public void InvalidCreationSettingsCannotRegisterAnAssignment()
+    {
+        Assert.Throws<InvalidOperationException>(() => Create("alpha", "test",
+            c => c["CloudShell:Lifecycle:EnvironmentCreatedScript"] = "./setup"));
+        Assert.Throws<InvalidOperationException>(() => Create(null, "test",
+            c => c["CloudShell:Lifecycle:TenantCreatedScript"] = typeof(ResourceStorageTests).Assembly.Location));
+        Assert.Empty(root.GetFiles("assignments.db", SearchOption.AllDirectories));
+    }
+
+    [Fact, Trait("Category", "Integration")]
+    public async Task CreationIsScopedAndDistinctFromEveryStartPreparation()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var script = Script("create", """
+            echo "$CLOUDSHELL_EVENT $CLOUDSHELL_TENANT_ID ${CLOUDSHELL_ENVIRONMENT_ID-} $CLOUDSHELL_EVENT_ID" >> events
+            """);
+        var startup = Script("startup", "echo startup >> events");
+        foreach (var (tenant, environment) in new (string?, string)[]
+            { ("alpha", "test"), ("alpha", "TEST"), ("alpha", "prod"), ("Alpha", "test"), (null, "test"), (null, "test") })
+        {
+            await using var app = Create(tenant, environment, c =>
+            {
+                if (tenant is not null) c["CloudShell:Lifecycle:TenantCreatedScript"] = script;
+                c["CloudShell:Lifecycle:EnvironmentCreatedScript"] = script;
+                c["CloudShell:ResourceStorage:Preparation:EnvironmentScript"] = startup;
+            }).Build();
+        }
+
+        var events = File.ReadAllLines(Path.Combine(root.FullName, "events"));
+        Assert.Equal(["TenantCreated alpha ", "EnvironmentCreated alpha test", "startup", "startup",
+            "EnvironmentCreated alpha prod", "startup", "TenantCreated Alpha ", "EnvironmentCreated Alpha test",
+            "startup", "EnvironmentCreated  test", "startup", "startup"],
+            events.Select(line => line == "startup" ? line : line[..line.LastIndexOf(' ')]));
+        Assert.Equal(6, events.Where(line => line != "startup").Select(line => Guid.ParseExact(line.Split(' ')[^1], "N")).Distinct().Count());
+    }
+
+    [Fact, Trait("Category", "Integration")]
+    public async Task FailedCreationRetriesOnlyThePendingEventWithItsOriginalId()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var script = Script("create", """
+            echo "$CLOUDSHELL_EVENT $CLOUDSHELL_EVENT_ID" >> events
+            if test "$CLOUDSHELL_PHASE" = environment && ! test -f ready; then exit 1; fi
+            """);
+        WebApplicationBuilder Register(bool includeEnvironment = true) => Create("team", "test", c =>
+        {
+            c["CloudShell:Lifecycle:TenantCreatedScript"] = script;
+            if (includeEnvironment) c["CloudShell:Lifecycle:EnvironmentCreatedScript"] = script;
+        });
+        Assert.Throws<InvalidOperationException>(() => Register());
+        Assert.Throws<InvalidOperationException>(() => Register(false));
+        File.WriteAllText(Path.Combine(root.FullName, "ready"), "");
+        await using var app = Register().Build();
+        var events = File.ReadAllLines(Path.Combine(root.FullName, "events"));
+        Assert.Equal(3, events.Length);
+        Assert.StartsWith("TenantCreated ", events[0]);
+        Assert.StartsWith("EnvironmentCreated ", events[1]);
+        Assert.Equal(events[1], events[2]);
+    }
+
+    [Fact, Trait("Category", "Integration")]
+    public async Task ConcurrentRegistrationsSerializeCreation()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var script = Script("create", "echo $CLOUDSHELL_EVENT >> events\nsleep 0.1");
+        await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Task.Run(async () =>
+        {
+            await using var app = Create("team", "test", c =>
+            {
+                c["CloudShell:Lifecycle:TenantCreatedScript"] = script;
+                c["CloudShell:Lifecycle:EnvironmentCreatedScript"] = script;
+            }).Build();
+        })));
+        Assert.Equal(["TenantCreated", "EnvironmentCreated"], File.ReadAllLines(Path.Combine(root.FullName, "events")));
+    }
+
+    [Fact]
     public void PreparationRejectsRelativeCommandsAndTenantlessTenantHooks()
     {
         Assert.Throws<InvalidOperationException>(() => Create("alpha", "test",

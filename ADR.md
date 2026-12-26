@@ -11,6 +11,14 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-023: Register tenant and environment creation durably
+
+Use the first registration per assigned local state root to emit ordered
+[creation events](docs/resource-storage.md#creation-events). Persist a stable
+event ID before delivery and serialize handlers per tenant. External work
+can survive a crash before its completion record, so require idempotent
+consumers. Preserve the recurring preparation contract of ADR-20261226-022.
+
 ### ADR-20261226-022: Prepare configured assignments at host startup
 
 Allow administrator-owned [preparation executables](docs/resource-storage.md#administrator-preparation)
