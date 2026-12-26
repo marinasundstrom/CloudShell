@@ -58,7 +58,14 @@ public static class CloudShellHostApplicationBuilderExtensions
         builder.Services.AddAuthentication();
         builder.Services.AddAuthorization();
         builder.Services.AddCascadingAuthenticationState();
-        builder.Services.TryAddScoped<ICloudShellAuthorizationService, PermissiveAuthorizationService>();
+        var authentication = builder.Configuration.GetSection("Authentication");
+        var bypass = authentication.GetValue<bool?>("Enabled") == false &&
+            !authentication.GetValue<bool>("EvaluateClaimsWhenDisabled");
+        var roleType = authentication["RoleClaimType"] ?? System.Security.Claims.ClaimTypes.Role;
+        builder.Services.Configure<UiHostRoleOptions>(authentication);
+        builder.Services.TryAddScoped<ICloudShellAuthorizationService>(sp => new UiHostAuthorizationService(
+            sp.GetRequiredService<Microsoft.AspNetCore.Http.IHttpContextAccessor>(),
+            sp.GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<UiHostRoleOptions>>(), roleType, bypass));
         builder.Services.TryAddScoped<IAccountService, ExternalAccountService>();
         builder.Services.TryAddSingleton<IResourceOrchestrationSettings, LocalResourceOrchestrationSettings>();
         builder.Services.TryAddScoped<IResourceOrchestrationCatalog, LocalResourceOrchestrationCatalog>();

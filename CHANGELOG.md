@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Check the signed-in UI principal and live role mappings for standalone
+  shell administration, including organization dashboard publishing.
+
 - Require `identity.users.manage` for built-in user administration and offer
   separate shell and Control Plane roles on the Users page.
 

@@ -553,6 +553,16 @@ Neither role grants resource management, operator delegation or environment
 admission. Assign independent scopes as needed. The existing wildcard
 `CloudShell.Administrator` retains full authority.
 
+A standalone WebUI using `AddCloudShellUi` evaluates shell permissions
+from authenticated identities on the UI host. Direct permission claims
+and the host's reloadable `Authentication:RolePermissions` apply. A
+configured role replaces its shell defaults. Without an override, Reader
+and Contributor can read the catalog, and ShellAdministrator and Administrator
+can configure it. A custom authorization service takes precedence. Explicit
+`Authentication:Enabled=false` retains development bypass unless claim
+evaluation is requested. Resource UI hints still defer enforcement to the
+destination. Never use a UI hint to authorize a server operation.
+
 Local Identity account listing and creation require `identity.users.manage`
 in both the UI and the account service. Treat this as full trust because
 creating users can assign wildcard administration and scope claims. Neither
