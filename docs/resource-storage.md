@@ -246,7 +246,10 @@ tenant and its own environment only. The Control Plane requires
 
 The most recent attempt appears with its trigger, outcome, UTC times and
 attempt ID. Expand **Earlier attempts** to compare failures with later
-retries. **Startup checks** lists the recurring tenant and environment
+retries. For manual retries, compare **Initiator fingerprint** and look
+up **Access audit event** in the destination audit. **Initiator not
+recorded** means the journal lacks attribution for that retry.
+**Startup checks** lists the recurring tenant and environment
 phases separately. Use the attempt ID to correlate a failure with
 provisioner logs. See [preparation history](#preparation-history) for
 diagnostic meanings and the review limit.

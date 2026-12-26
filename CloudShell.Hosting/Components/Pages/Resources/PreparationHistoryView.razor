@@ -29,6 +29,18 @@
     private RenderFragment Detail(PreparationAttempt item) => @<section @key="item.AttemptId">
         <FluentStack Orientation="Orientation.Vertical" VerticalGap="4">
             <strong>@L["Attempt {0} · {1}", item.Number, L[Trigger(item)].Value]</strong>
+            @if (item.Trigger == PreparationTrigger.Retry)
+            {
+                @if (item.RetryAudit is { } audit)
+                {
+                    <small>@L["Initiator fingerprint"] <code style="overflow-wrap:anywhere">@audit.Actor</code></small>
+                    <small>@L["Access audit event"] <code>@audit.AuditEventId.ToString("D")</code></small>
+                }
+                else
+                {
+                    <small>@L["Initiator not recorded"]</small>
+                }
+            }
             <span>@L[Diagnostic(item.Outcome)]</span>
             @if (item.ExitCode is { } code)
             {

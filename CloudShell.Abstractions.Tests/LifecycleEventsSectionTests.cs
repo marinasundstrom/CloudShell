@@ -48,10 +48,13 @@ public sealed class LifecycleEventsSectionTests
             Assert.Equal(!readOnly, state.Completed);
             Assert.Contains("Exit code 42", view.ToHtmlString());
             Assert.Equal(!readOnly, view.ToHtmlString().Contains("Manual retry"));
+            Assert.Equal(!readOnly, view.ToHtmlString().Contains(state.Audit.Actor));
+            Assert.Equal(!readOnly, view.ToHtmlString().Contains(state.Audit.AuditEventId.ToString("D")));
             Assert.DoesNotContain("Retry preparation", view.ToHtmlString());
             state.Denied = true;
             await section.Refresh();
             Assert.DoesNotContain("Environment test", view.ToHtmlString());
+            Assert.DoesNotContain(state.Audit.Actor, view.ToHtmlString());
             Assert.DoesNotContain("Exit code 42", view.ToHtmlString());
         });
     }
@@ -69,6 +72,7 @@ public sealed class LifecycleEventsSectionTests
     {
         public Section? View;
         public bool Completed, Denied;
+        public readonly PreparationRetryAudit Audit = new(new string('B', 64), Guid.NewGuid());
         public readonly PreparationAttempt Failure = new(Guid.NewGuid(), 1, PreparationTrigger.Registration,
             DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, PreparationOutcome.NonZeroExit, 42);
         public readonly LifecycleEvent Event;
@@ -82,7 +86,7 @@ public sealed class LifecycleEventsSectionTests
                 {
                     CompletedUtc = DateTimeOffset.UtcNow, CanRetry = false,
                     Attempts = [new(Guid.NewGuid(), 2, PreparationTrigger.Retry, DateTimeOffset.UtcNow,
-                        DateTimeOffset.UtcNow, PreparationOutcome.Succeeded, 0), Failure]
+                        DateTimeOffset.UtcNow, PreparationOutcome.Succeeded, 0) { RetryAudit = Audit }, Failure]
                 } : Event])
             {
                 TenantStartupAttempts = [new(Guid.NewGuid(), 1, PreparationTrigger.Startup,

@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Show the initiator fingerprint and audit event in Resource Manager's
+  [preparation history](docs/resource-storage.md#review-and-retry).
+
 - Show the initiator fingerprint and audit event for each manual retry in
   [CLI lifecycle history](docs/cli.md#lifecycle-events).
 
