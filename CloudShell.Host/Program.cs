@@ -13,7 +13,9 @@ using CloudShell.ControlPlane.ResourceModel;
 
 if (args is ["--lifecycle-recovery"])
 {
-    await CloudShellLifecycle.BuildRecoveryHost(WebApplication.CreateBuilder()).RunAsync();
+    var recovery = WebApplication.CreateBuilder();
+    CloudShellInstallationSetup.Load(recovery);
+    await CloudShellLifecycle.BuildRecoveryHost(recovery).RunAsync();
     return;
 }
 
@@ -28,6 +30,7 @@ if (args.Any(arg => arg is "--create-tenant" or "--create-environment" or "--lif
     try
     {
         var admin = WebApplication.CreateBuilder();
+        CloudShellInstallationSetup.Load(admin);
         if (args[0] == "--create-tenant") CloudShellLifecycle.CreateTenant(admin);
         else CloudShellLifecycle.CreateEnvironment(admin);
         Console.WriteLine("Registration complete.");
@@ -42,6 +45,7 @@ if (args.Any(arg => arg is "--create-tenant" or "--create-environment" or "--lif
 }
 
 var builder = WebApplication.CreateBuilder(args);
+CloudShellInstallationSetup.Load(builder);
 
 var configurationStoreServiceProjectPath = Path.GetFullPath(
     "../CloudShell.ConfigurationStoreService/CloudShell.ConfigurationStoreService.csproj",

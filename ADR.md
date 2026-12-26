@@ -11,6 +11,15 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-031: Pin the first environment before initializing state
+
+Keep [installation](docs/installation.md) under host administration. Record
+the selected scope before provisioning and load it before normal startup
+opens databases. Use the existing allocation and preparation contracts.
+Publish the assignment after committing the administrator. An interrupted
+installation must resume with the same scope. Never store setup passwords
+in the assignment or expose a remote reconfiguration endpoint.
+
 ### ADR-20261226-030: Keep interactive credentials in the OS store
 
 Bind each [interactive login](docs/cli.md#interactive-sign-in) to a

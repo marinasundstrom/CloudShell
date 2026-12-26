@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Provision and restore a [first environment and administrator](docs/installation.md)
+  with resumable host-owned setup
+  ([ADR-20261226-031](ADR.md#adr-20261226-031-pin-the-first-environment-before-initializing-state)).
+
 - Fix server startup when [host-run applications](docs/hosting-model.md)
   are disabled. Resource Manager now skips their endpoint and view registrations.
 
