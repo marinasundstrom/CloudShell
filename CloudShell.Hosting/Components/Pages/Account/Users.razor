@@ -79,6 +79,8 @@ else
                     <FluentOption TOption="string" Value="">No role</FluentOption>
                     <FluentOption TOption="string" Value="CloudShell.Reader">CloudShell.Reader</FluentOption>
                     <FluentOption TOption="string" Value="CloudShell.Contributor">CloudShell.Contributor</FluentOption>
+                    <FluentOption TOption="string" Value="CloudShell.ShellAdministrator">CloudShell.ShellAdministrator</FluentOption>
+                    <FluentOption TOption="string" Value="CloudShell.ControlPlaneAdministrator">CloudShell.ControlPlaneAdministrator</FluentOption>
                     <FluentOption TOption="string" Value="CloudShell.Administrator">CloudShell.Administrator</FluentOption>
                 </FluentSelect>
 
@@ -195,7 +197,7 @@ else
     private bool IsCreating { get; set; }
 
     private bool CanConfigureUsers =>
-        Authorization.HasPermission(CloudShellPermissions.Shell.Configure);
+        Authorization.IsAuthenticated && Authorization.HasPermission(CloudShellPermissions.Identity.ManageUsers);
 
     protected override async Task OnInitializedAsync()
     {
@@ -214,7 +216,7 @@ else
 
     private async Task CreateUserAsync()
     {
-        if (IsCreating) return;
+        if (IsCreating || !CanConfigureUsers) return;
         Errors.Clear();
         Message = null;
 

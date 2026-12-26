@@ -595,12 +595,46 @@ public sealed class RemoteControlPlaneAuthenticationTests
         Assert.True(capability.CanDelete);
     }
 
+    private static IAccountService AccountsFor(IServiceProvider services, ClaimsPrincipal principal)
+    {
+        var accessor = services.GetRequiredService<Microsoft.AspNetCore.Http.IHttpContextAccessor>();
+        accessor.HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext { User = principal };
+        try
+        {
+            // Capture the scoped caller before the HTTP request ends.
+            _ = services.GetRequiredService<ICloudShellAuthorizationService>();
+            return services.GetRequiredService<IAccountService>();
+        }
+        finally { accessor.HttpContext = null; }
+    }
+
+    [Theory]
+    [InlineData("CloudShell.ShellAdministrator")]
+    [InlineData("CloudShell.ControlPlaneAdministrator")]
+    [InlineData(null)]
+    public async Task BuiltInAccountService_DeniesAdministrationWithoutIdentityPermission(string? role)
+    {
+        await using var app = await CreateIdentityProtectedAppAsync(useInMemoryIdentity: true);
+        await CreateIdentityUserAsync(app, "existing@example.test", "CloudShell123!");
+        await using var scope = app.Services.CreateAsyncScope();
+        var accounts = AccountsFor(scope.ServiceProvider, new ClaimsPrincipal(role is null
+            ? new ClaimsIdentity()
+            : new ClaimsIdentity([new Claim(ClaimTypes.Role, role)], "test")));
+        Assert.Empty(await accounts.ListUsersAsync());
+        var result = await accounts.CreateUserAsync(new("admin@example.test", "CloudShell123!", "CloudShell.Administrator"));
+        Assert.False(result.Succeeded);
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+        Assert.Null(await users.FindByNameAsync("admin@example.test"));
+    }
+
     [Fact]
     public async Task BuiltInAccountService_CreatesLocalPermissionTestUser()
     {
         await using var app = await CreateIdentityProtectedAppAsync();
         await using var scope = app.Services.CreateAsyncScope();
-        var accounts = scope.ServiceProvider.GetRequiredService<CloudShellAccountService>();
+        var accounts = AccountsFor(scope.ServiceProvider, new ClaimsPrincipal(new ClaimsIdentity([
+            new Claim(CloudShellAuthorizationClaimTypes.Permission, CloudShellPermissions.Identity.ManageUsers)
+        ], "test")));
 
         Assert.Equal(CloudShellLocalUserStoreKind.Persistent, accounts.LocalUserStoreKind);
 

@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Require `identity.users.manage` for built-in user administration and offer
+  separate shell and Control Plane roles on the Users page.
+
 - Separate [shell and Control Plane administration](docs/authentication-and-authorization.md#administration-boundaries).
   Default container host settings and shared tag colors now use destination
   permissions ([ADR-20261226-011](ADR.md#adr-20261226-011-separate-ui-host-administration-from-destination-configuration)).

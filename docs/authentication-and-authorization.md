@@ -96,7 +96,7 @@ the first administrator. Keep this option disabled in production after
 provisioning accounts.
 
 When CloudShell runs in `Identity` mode, administrators with
-`shell.configure` can use the shell Users page to create additional local test
+`identity.users.manage` can use the shell Users page to create additional local test
 users. This is a rudimentary built-in identity-provider surface for local
 development and permission-boundary testing. It can assign one built-in role
 and basic CloudShell scope claims such as resource-group scope, direct resource
@@ -553,6 +553,12 @@ Neither role grants resource management, operator delegation or environment
 admission. Assign independent scopes as needed. The existing wildcard
 `CloudShell.Administrator` retains full authority.
 
+Local Identity account listing and creation require `identity.users.manage`
+in both the UI and the account service. Treat this as full trust because
+creating users can assign wildcard administration and scope claims. Neither
+specialized administrator role includes it. First-user setup remains gated
+by `AllowLocalSetup` and an empty local store.
+
 When migrating custom roles, explicitly grant `control-plane.read` for
 default host inspection or `control-plane.configure` to change it.
 Configuration includes inspection of those settings. Shell grants alone
@@ -577,6 +583,7 @@ Available permissions are:
 - `shell.configure`
 - `control-plane.read`
 - `control-plane.configure`
+- `identity.users.manage`
 - `resource-groups.read`
 - `resource-groups.create`
 - `resource-groups.manage`

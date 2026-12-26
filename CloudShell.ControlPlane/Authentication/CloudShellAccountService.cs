@@ -18,6 +18,9 @@ public sealed class CloudShellAccountService(
 {
     public string Mode => options.Value.Mode;
 
+    private bool CanManageUsers => services.GetRequiredService<ICloudShellAuthorizationService>() is
+        { IsAuthenticated: true } authorization && authorization.HasPermission(CloudShellPermissions.Identity.ManageUsers);
+
     public bool AllowLocalSetup => options.Value.AllowLocalSetup;
 
     public bool SupportsLocalUserAdministration => UsesLocalIdentity;
@@ -137,6 +140,7 @@ public sealed class CloudShellAccountService(
     public async Task<IReadOnlyList<CloudShellAccountUser>> ListUsersAsync(
         CancellationToken cancellationToken = default)
     {
+        if (!CanManageUsers) return [];
         if (!UsesLocalIdentity)
         {
             return [];
@@ -177,6 +181,9 @@ public sealed class CloudShellAccountService(
         {
             return AccountOperationResult.Failure("Local user administration is unavailable.");
         }
+
+        if (!CanManageUsers)
+            return AccountOperationResult.Failure("Local user administration is not permitted.");
 
         var email = request.Email.Trim();
         if (string.IsNullOrWhiteSpace(email))
