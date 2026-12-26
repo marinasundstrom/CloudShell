@@ -13,10 +13,10 @@ internal sealed partial class TenantInvitations : IExternalOwnerRecovery
     // Bind protected state to this installation and owner generation. Parallel attempts
     // need no pending server records and the first success invalidates all of them.
     private string RecoveryChallenge(ExternalOwnerTransfers.Account account, long started) =>
-        $"{started}.{Convert.ToHexString(Digest(JsonSerializer.Serialize(new
+        account.Challenge($"{started}.{Convert.ToHexString(Digest(JsonSerializer.Serialize(new
         {
             Provider, provider!.Authority, provider.ClientId, account, started
-        })))}";
+        })))}");
 
     public async Task<string?> BeginRecoveryAsync(CancellationToken token = default)
     {
@@ -33,9 +33,11 @@ internal sealed partial class TenantInvitations : IExternalOwnerRecovery
         CancellationToken token = default)
     {
         using var attempt = audit.Begin(authorization, "recover-external-tenant-owner", "tenant", token);
-        if (founder is null || !Available || provider?.Login(principal) is not { } login ||
-            challenge is not { Length: <= 90 } || challenge.Split('.') is not [var timestamp, _] ||
-            !long.TryParse(timestamp, out var started)) return false;
+        if (founder is null || !Available || provider is null || challenge is not { Length: <= 90 }) return false;
+        var migrated = ExternalOwnerTransfers.SchemeFor(challenge) == TenantLinkChallenges.Scheme;
+        var value = migrated ? challenge["linked:".Length..] : challenge;
+        if ((migrated ? links?.Login(principal) : provider.Login(principal)) is not { } login ||
+            value.Split('.') is not [var timestamp, _] || !long.TryParse(timestamp, out var started)) return false;
         var gate = admission!.MembershipChanges;
         await gate.WaitAsync(token);
         try
@@ -50,7 +52,8 @@ internal sealed partial class TenantInvitations : IExternalOwnerRecovery
             await using var transaction = await db.Database.BeginTransactionAsync(token);
             var owner = await users.FindByLoginAsync(login.LoginProvider, login.ProviderKey);
             if (owner is null || !admission.IsOwner(owner.Id) || await users.GetRolesAsync(owner) is not [OwnerRole] ||
-                await LinkedAsync(users, owner) is not { } link || RecoveryChallenge(link, started) != challenge)
+                await LinkedAsync(users, owner) is not { } link || link.LoginKey != login.ProviderKey ||
+                RecoveryChallenge(link, started) != challenge)
                 return false;
 
             attempt.Subject = AccessAudit.Reference(owner.Id);

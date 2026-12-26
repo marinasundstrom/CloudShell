@@ -91,7 +91,8 @@ public sealed partial class CloudShellInstallationSetup
                         throw new InvalidOperationException("The linked sign-in method requires a distinct issuer.");
                     builder.AddLinkedProvider(additional, local: assignment.Provider is null);
                     builder.Services.AddSingleton(services => new TenantLinkChallenges(additional, assignment.Provider,
-                        services.GetRequiredService<TimeProvider>()));
+                        services.GetRequiredService<TimeProvider>(),
+                        builder.Configuration.GetValue<bool>("Authentication:LinkedOpenIdConnect:AllowMigration")));
                     builder.Services.AddScoped<CloudShell.Abstractions.Authentication.ITenantSignInMethods>(
                         services => services.GetRequiredService<TenantInvitations>());
                 }

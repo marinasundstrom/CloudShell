@@ -130,6 +130,29 @@ If you suspect compromise, check **Sign-in methods** after recovery and
 remove any untrusted link. Suspend a member in CloudShell to block both
 methods. Disabling only one upstream account leaves the other usable.
 
+## Provider migration
+
+An active OIDC Tenant Owner, Contributor or Reader can move their own
+account to the configured second issuer when the host enables migration.
+This is a one-way change for an individual account. Password accounts
+can still link a provider. Their original password remains required.
+
+`ITenantSignInMethods.BeginMigrationAsync` starts a five-minute challenge.
+The source proof must match the existing issuer and subject. The target
+must supply a verified email and fresh authentication. An existing link
+must match the exact target identity. A login already assigned to another
+account cannot be used. The initiating session reviews the target before
+confirmation. Starting over or restarting discards unfinished requests.
+
+The Identity transaction checks membership, both login keys and the
+security stamp again. It removes the original login, persists a binding
+to the destination issuer, client and login key, and rotates the security
+stamp and membership version. The user ID, enrollment email, ownership,
+roles, group claims and existing grants stay with the same account. The
+access audit records `migrate-provider`. Old sessions and outstanding
+ownership proofs expire. Owner recovery and transfer require the new
+identity. The sole destination login cannot be unlinked.
+
 ## Recover an external owner account
 
 1. On the sign-in page select **Recover tenant owner account**. Restore

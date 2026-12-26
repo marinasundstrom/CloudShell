@@ -6,10 +6,17 @@ using System.Security.Claims;
 namespace CloudShell.ControlPlane.Authentication;
 
 // One local signup tenant per host. A restart or a new request discards any outstanding approval.
-public sealed class ExternalOwnerTransfers(TenantIdentityProvider provider, TimeProvider clock)
+public sealed class ExternalOwnerTransfers(TenantIdentityProvider provider, TimeProvider clock,
+    TenantLinkChallenges? links = null)
 {
     internal const string SessionClaim = "cloudshell.tenant-session";
-    internal sealed record Account(string Id, string LoginKey, string Stamp);
+    internal sealed record Account(string Id, string LoginKey, string Stamp, bool Migrated)
+    {
+        internal string Challenge(string value) => Migrated ? "linked:" + value : value;
+    }
+
+    internal static string SchemeFor(string challenge) =>
+        challenge.StartsWith("linked:", StringComparison.Ordinal) ? TenantLinkChallenges.Scheme : TenantIdentityProvider.Scheme;
     internal sealed record Request(string Challenge, string Session, Account Owner, Account Member,
         string Email, DateTimeOffset Created, string? ReviewId = null);
 
@@ -21,7 +28,7 @@ public sealed class ExternalOwnerTransfers(TenantIdentityProvider provider, Time
     {
         lock (gate)
         {
-            pending = new(Guid.NewGuid().ToString("N"), session, owner, member, email, clock.GetUtcNow());
+            pending = new(owner.Challenge(Guid.NewGuid().ToString("N")), session, owner, member, email, clock.GetUtcNow());
             return pending.Challenge;
         }
     }
@@ -35,7 +42,7 @@ public sealed class ExternalOwnerTransfers(TenantIdentityProvider provider, Time
             pending = null;
             if (!Fresh(request) || authenticatedAt < request.Created.ToUnixTimeSeconds() ||
                 authenticatedAt > clock.GetUtcNow().ToUnixTimeSeconds() + 30 ||
-                provider.Login(principal)?.ProviderKey != request.Owner.LoginKey) return false;
+                (request.Owner.Migrated ? links?.Login(principal) : provider.Login(principal))?.ProviderKey != request.Owner.LoginKey) return false;
             pending = request with { ReviewId = Guid.NewGuid().ToString("N") };
             return true;
         }
@@ -59,13 +66,20 @@ internal sealed partial class TenantInvitations
 {
     private string? Session => (authorization as ClaimsCloudShellAuthorizationService)?.LocalSession;
 
-    private static async Task<ExternalOwnerTransfers.Account?> LinkedAsync(UserManager<IdentityUser> users, IdentityUser user)
+    private async Task<ExternalOwnerTransfers.Account?> LinkedAsync(UserManager<IdentityUser> users, IdentityUser user)
     {
         if (!user.EmailConfirmed || user.PasswordHash is not null || user.SecurityStamp is not { Length: > 0 } stamp ||
-            await users.IsLockedOutAsync(user) || (await users.GetLoginsAsync(user))
-                .Where(l => l.LoginProvider != TenantLinkChallenges.Scheme).ToArray() is not
-                [{ LoginProvider: TenantIdentityProvider.Scheme } link]) return null;
-        return new(user.Id, link.ProviderKey, stamp);
+            await users.IsLockedOutAsync(user)) return null;
+        var logins = await users.GetLoginsAsync(user);
+        if (await users.GetAuthenticationTokenAsync(user, Provider, Migration) is { } binding)
+        {
+            if (links is null || logins is not [{ LoginProvider: TenantLinkChallenges.Scheme } target] ||
+                binding != links.Binding(target.ProviderKey)) return null;
+            return new(user.Id, target.ProviderKey, stamp, true);
+        }
+        if (logins.Where(l => l.LoginProvider != TenantLinkChallenges.Scheme).ToArray() is not
+            [{ LoginProvider: TenantIdentityProvider.Scheme } link]) return null;
+        return new(user.Id, link.ProviderKey, stamp, false);
     }
 
     public async Task<string?> BeginAsync(string memberEmail, CancellationToken token = default)

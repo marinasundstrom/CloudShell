@@ -327,6 +327,7 @@ public sealed class InstallationSetupTests : IDisposable
         var primary = External("owner", Email);
         var secondary = External("second", address, alternate);
         Assert.Null(await methods.BeginLinkAsync(true, Password));
+        Assert.Null(await methods.BeginMigrationAsync());
         if (external)
         {
             var start = (await methods.BeginLinkAsync(false, null))!;
@@ -388,6 +389,116 @@ public sealed class InstallationSetupTests : IDisposable
         if (external) Assert.Single(await users.GetLoginsAsync(account));
         else Assert.True(await users.CheckPasswordAsync(account, Password));
         accessor.HttpContext = null;
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public async Task MigrationPreservesTheAccountAndItsGrantsAcrossRestart(bool owner, bool linkFirst)
+    {
+        const string alternate = "https://identity.example.test/realms/destination";
+        const string invited = "member@example.test";
+        Assert.True(await new CloudShellInstallationSetup(ProviderHost()).CompleteExternalSignupAsync(External("owner", Email)));
+
+        async Task<WebApplication> Start(bool allow, string client = "target")
+        {
+            var host = ProviderHost();
+            host.Configuration["Authentication:LinkedOpenIdConnect:Enabled"] = "true";
+            host.Configuration["Authentication:LinkedOpenIdConnect:AllowMigration"] = allow.ToString();
+            host.Configuration["Authentication:LinkedOpenIdConnect:Authority"] = alternate;
+            host.Configuration["Authentication:LinkedOpenIdConnect:ClientId"] = client;
+            CloudShellInstallationSetup.Load(host);
+            host.AddCloudShellControlPlane();
+            var app = host.Build();
+            try { await app.UseCloudShellControlPlaneAsync(); }
+            catch { await app.DisposeAsync(); throw; }
+            return app;
+        }
+        static ClaimsPrincipal Login(WebApplication host, ClaimsPrincipal user)
+        {
+            ((ClaimsIdentity)user.Identity!).AddClaim(new("cloudshell.tenant-session", Guid.NewGuid().ToString("N")));
+            host.Services.GetRequiredService<IHttpContextAccessor>().HttpContext = new DefaultHttpContext { User = user };
+            return user;
+        }
+        static long Now() => DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var email = owner ? Email : invited;
+        var source = External(owner ? "owner" : "member", email);
+        var target = External("new-subject", "new@example.test", alternate);
+        await using var app = await Start(true);
+        var pending = app.Services.GetRequiredService<TenantLinkChallenges>();
+        Login(app, await PrincipalAsync(app, Email));
+        await using var admin = app.Services.CreateAsyncScope();
+        var invitations = admin.ServiceProvider.GetRequiredService<ITenantInvitations>();
+        var code = await invitations.InviteAsync(invited, TenantAccessLevel.Reader);
+        Assert.NotNull(code);
+        Assert.True(await admin.ServiceProvider.GetRequiredService<IExternalTenantMembership>()
+            .AcceptExternalAsync(External("member", invited), code!));
+        if (linkFirst)
+        {
+            var manager = admin.ServiceProvider.GetRequiredService<ITenantSignInMethods>();
+            var link = (await manager.BeginLinkAsync(false, null))!;
+            Assert.True(pending.VerifyPrimary(link, source, Now(), out _));
+            Assert.True(pending.VerifyAdditional(link, target, Now()));
+            Assert.True(await manager.ConfirmLinkAsync((await manager.GetMethodsAsync())!.Review!.Id));
+        }
+        var original = Login(app, await PrincipalAsync(app, email));
+        await using var scope = app.Services.CreateAsyncScope();
+        var methods = scope.ServiceProvider.GetRequiredService<ITenantSignInMethods>();
+        Assert.True((await methods.GetMethodsAsync())!.CanMigrate);
+        var wrong = Assert.IsType<string>(await methods.BeginMigrationAsync());
+        Assert.False(pending.VerifyPrimary(wrong, External("wrong", email), Now(), out _));
+        async Task<string> StartMigration()
+        {
+            var challenge = Assert.IsType<string>(await methods.BeginMigrationAsync());
+            Assert.True(pending.VerifyPrimary(challenge, source, Now(), out var more));
+            Assert.True(more);
+            return challenge;
+        }
+        if (linkFirst)
+            Assert.False(pending.VerifyAdditional(await StartMigration(), External("wrong", "new@example.test", alternate), Now()));
+        Assert.False(pending.VerifyAdditional(await StartMigration(), target, Now() - 60));
+        Assert.True(pending.VerifyAdditional(await StartMigration(), target, Now()));
+        var review = (await methods.GetMethodsAsync())!.Review!;
+        Assert.True(review.Migrate);
+        var recovery = scope.ServiceProvider.GetRequiredService<IExternalOwnerRecovery>();
+        var before = (await recovery.BeginRecoveryAsync())!;
+        Assert.True(await methods.ConfirmLinkAsync(review.Id));
+        Assert.False(await methods.ConfirmLinkAsync(review.Id));
+        Assert.False(app.Services.GetRequiredService<EnvironmentAdmission>().Allows(original));
+        if (owner) Assert.False(await recovery.CompleteRecoveryAsync(before, source, Now()));
+        app.Services.GetRequiredService<IHttpContextAccessor>().HttpContext = null;
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Start(false, "drift"));
+        await using var restarted = await Start(false);
+        var restored = Login(restarted, await PrincipalAsync(restarted, email));
+        Assert.Equal(original.FindFirstValue(ClaimTypes.NameIdentifier), restored.FindFirstValue(ClaimTypes.NameIdentifier));
+        Assert.True(restored.IsInRole(owner ? "CloudShell.TenantOwner" : "CloudShell.Reader"));
+        Assert.True(restarted.Services.GetRequiredService<EnvironmentAdmission>().Allows(restored));
+        await using var fresh = restarted.Services.CreateAsyncScope();
+        var access = fresh.ServiceProvider.GetRequiredService<ICloudShellAuthorizationService>();
+        Assert.Equal(owner, access.HasPermission(CloudShellPermissions.Administration.ManageMembers));
+        Assert.Equal(owner, access.HasPermission(CloudShellPermissions.Resources.Manage));
+        Assert.True(access.HasPermission(CloudShellPermissions.Resources.Read));
+        Assert.False(access.HasPermission(CloudShellPermissions.ControlPlane.Configure));
+        var users = fresh.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+        Assert.Equal("CloudShell.LinkedOidc", Assert.Single(await users.GetLoginsAsync((await users.FindByEmailAsync(email))!)).LoginProvider);
+        var current = fresh.ServiceProvider.GetRequiredService<ITenantSignInMethods>();
+        Assert.True((await current.GetMethodsAsync())!.Migrated);
+        Assert.Null(await current.BeginLinkAsync(true, null));
+        Assert.Null(await current.BeginMigrationAsync());
+        if (owner)
+        {
+            var ownership = fresh.ServiceProvider.GetRequiredService<IExternalTenantOwnership>();
+            var transfers = restarted.Services.GetRequiredService<ExternalOwnerTransfers>();
+            Assert.False(transfers.Verify((await ownership.BeginAsync(invited))!, source, Now()));
+            Assert.True(transfers.Verify((await ownership.BeginAsync(invited))!, target, Now()));
+            var transferId = ownership.Review()!.Id;
+            var recover = fresh.ServiceProvider.GetRequiredService<IExternalOwnerRecovery>();
+            var proof = (await recover.BeginRecoveryAsync())!;
+            Assert.False(await recover.CompleteRecoveryAsync(proof, source, Now()));
+            Assert.True(await recover.CompleteRecoveryAsync(proof, target, Now()));
+            Assert.False(await ownership.ConfirmAsync(transferId));
+        }
+        restarted.Services.GetRequiredService<IHttpContextAccessor>().HttpContext = null;
     }
 
     private async Task<WebApplication> StartAsync()

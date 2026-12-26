@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Add [per-account OIDC migration](docs/administration.md#provider-migration)
+  preserving tenant ownership, user identifiers and existing grants
+  ([ADR-20261226-041](ADR.md#adr-20261226-041-migrate-a-tenant-login-without-replacing-its-user)).
+
 - Add opt-in [secondary OIDC sign-in](docs/installation.md#enable-an-additional-sign-in-provider)
   with self-service linking and removal in Quick settings and two-realm Keycloak coverage.
 

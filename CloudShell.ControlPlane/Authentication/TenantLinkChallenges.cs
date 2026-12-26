@@ -7,12 +7,17 @@ using System.Text.Json;
 namespace CloudShell.ControlPlane.Authentication;
 
 /// <summary>Trusted host boundary for validated OIDC tickets. Pending links never issue sign-in cookies.</summary>
-public sealed class TenantLinkChallenges(TenantIdentityProvider additional, TenantIdentityProvider? primary, TimeProvider clock)
+public sealed class TenantLinkChallenges(TenantIdentityProvider additional, TenantIdentityProvider? primary, TimeProvider clock,
+    bool allowMigration = false)
 {
     internal const string Scheme = "CloudShell.LinkedOidc";
     internal TenantIdentityProvider Additional => additional;
-    internal sealed record Account(string User, string Stamp, string? PrimaryKey, string? LinkedKey, string? Email, string Role);
-    internal sealed record Request(Account Account, string Session, DateTimeOffset Started, bool PrimaryVerified,
+    internal bool CanMigrate => allowMigration && primary is not null;
+    internal string Binding(string key) => Convert.ToHexString(SHA256.HashData(
+        JsonSerializer.SerializeToUtf8Bytes(new[] { additional.Authority, additional.ClientId, key })));
+
+    internal sealed record Account(string User, string Stamp, string? PrimaryKey, string? LinkedKey, string? Email, string Role, bool Migrated);
+    internal sealed record Request(Account Account, string Session, DateTimeOffset Started, bool PrimaryVerified, bool Migrate,
         UserLoginInfo? Candidate = null, TenantSignInReview? Review = null);
 
     private readonly Dictionary<string, Request> pending = new();
@@ -28,7 +33,7 @@ public sealed class TenantLinkChallenges(TenantIdentityProvider additional, Tena
     private static TenantSignInReview Review(string email, bool remove) => new(Guid.NewGuid().ToString("N"), email, remove);
     internal bool Fresh(Request request) => clock.GetUtcNow() < request.Started.AddMinutes(5);
 
-    internal string Start(Account account, string session)
+    internal string Start(Account account, string session, bool migrate = false)
     {
         lock (gate)
         {
@@ -36,7 +41,7 @@ public sealed class TenantLinkChallenges(TenantIdentityProvider additional, Tena
                          .Select(p => p.Key).ToArray())
                 pending.Remove(key);
             var challenge = Guid.NewGuid().ToString("N");
-            pending[challenge] = new(account, session, clock.GetUtcNow(), primary is null,
+            pending[challenge] = new(account, session, clock.GetUtcNow(), primary is null, migrate,
                 Review: primary is null && account.Email is { } email ? Review(email, true) : null);
             return challenge;
         }
@@ -52,7 +57,7 @@ public sealed class TenantLinkChallenges(TenantIdentityProvider additional, Tena
         {
             if (!pending.Remove(challenge, out var request) || request.PrimaryVerified || !Timely(request, authenticatedAt) ||
                 primary?.Login(principal) is not { } link || link.ProviderKey != request.Account.PrimaryKey) return false;
-            needsAdditional = request.Account.LinkedKey is null;
+            needsAdditional = request.Migrate || request.Account.LinkedKey is null;
             pending[challenge] = request with { PrimaryVerified = true,
                 Review = needsAdditional ? null : Review(request.Account.Email!, true) };
             return true;
@@ -64,9 +69,13 @@ public sealed class TenantLinkChallenges(TenantIdentityProvider additional, Tena
         lock (gate)
         {
             if (!pending.Remove(challenge, out var request) || !request.PrimaryVerified || request.Review is not null ||
-                request.Account.LinkedKey is not null || !Timely(request, authenticatedAt) ||
-                Login(principal) is not { ProviderDisplayName: { } email } link) return false;
-            pending[challenge] = request with { Candidate = link, Review = Review(email, false) };
+                !Timely(request, authenticatedAt) || Login(principal) is not { ProviderDisplayName: { } email } link ||
+                request.Account.LinkedKey is { } existing && (!request.Migrate || existing != link.ProviderKey)) return false;
+            pending[challenge] = request with
+            {
+                Candidate = link,
+                Review = Review(email, false) with { Migrate = request.Migrate }
+            };
             return true;
         }
     }

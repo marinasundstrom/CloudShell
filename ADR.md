@@ -11,6 +11,17 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-041: Migrate a tenant login without replacing its user
+
+Extend ADR-20261226-040 with an explicit, opt-in migration from the signup
+issuer to the configured second OIDC issuer. Require fresh proof of both
+accounts and a separate confirmation in the initiating session. If a link
+already exists it must match the destination. Replace the source login and
+rotate admission and security stamps atomically on the same Identity user.
+Bind the destination issuer, client and login to that account on restart.
+Owner recovery and transfer follow the migrated login. Other accounts and
+new invitations retain the signup issuer. See [provider migration](docs/administration.md#provider-migration).
+
 ### ADR-20261226-040: Keep the original tenant sign-in method authoritative
 
 An existing signup account may attach one optional OIDC identity from a

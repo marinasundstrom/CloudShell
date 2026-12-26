@@ -87,6 +87,7 @@ internal sealed partial class TenantInvitations(IServiceScopeFactory scopes, IAc
         if (!Available) return;
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<CloudShellIdentityDbContext>();
+        await ValidateMigrationsAsync(db);
         foreach (var row in await db.UserTokens.AsNoTracking().Where(t => t.LoginProvider == Provider && t.Name == "member")
                      .Select(t => new { t.UserId, t.Value }).ToListAsync())
             Admit(row.UserId, row.Value!);
