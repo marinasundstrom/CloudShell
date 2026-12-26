@@ -38,7 +38,7 @@ public sealed partial class BlobServiceTests : IAsyncDisposable
         return new HttpClient(new HttpClientHandler { UseProxy = false }) { BaseAddress = new Uri(host.Urls.Single()) };
     }
 
-    private void Authorize(HttpClient http, string permissions = "read write delete", string audience = Audience)
+    private void Authorize(HttpClient http, string permissions = "read write delete", string audience = Audience, string? subject = null)
     {
         using var authority = new BuiltInAuthorityTokenService(Options.Create(new CloudShellAuthenticationOptions
         {
@@ -46,6 +46,7 @@ public sealed partial class BlobServiceTests : IAsyncDisposable
         }));
         var claims = permissions.Split(' ').Select(permission => new Claim(CloudShellAuthorizationClaimTypes.ResourcePermission,
             ResourcePermissionClaimAuthorization.CreateResourcePermissionClaimValue("cloudshell.blob-container:orders", $"CloudShell.Storage/containers/blobs/{permission}/action")));
+        if (subject is not null) claims = claims.Append(new Claim("sub", subject));
         http.DefaultRequestHeaders.Authorization = new("Bearer", authority.IssueToken(claims, audience, []).AccessToken);
     }
 

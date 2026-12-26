@@ -133,6 +133,27 @@ process tree on timeout. It cannot undo external changes or cancel detached
 tasks. Keep sanitized diagnostics with the provisioner. No completion record
 or automatic deprovisioning is maintained.
 
+## Live SMB verification
+
+After restoring the solution, run
+`bash eng/containers/verify-resource-storage-smb.sh` on a development machine
+with Linux Docker containers and CIFS kernel support. The fixture builds a
+Samba server and a Linux .NET client, publishes no ports and uses an internal
+Docker network. Only run it with trusted code. The client container needs
+`SYS_ADMIN` and `DAC_READ_SEARCH` to mount the disposable shares. The test
+process runs as an unprivileged user. The fixture removes its containers,
+network and image tags on exit.
+
+The server provisions private directories for alpha/test, alpha/prod and
+beta/test. The client mounts the same signed SMB 3.1.1 export separately
+with three temporary credentials. A host preparation script writes a scope
+receipt on each startup. The test exercises the same blob key through each
+Control Plane, reopens it after restart, verifies the mounted bytes and
+deletes it. It also checks that the two other credentials cannot read the
+file or create a sibling file. This exercises server permissions and Linux
+CIFS semantics. It does not validate Windows ACLs, NFS or simultaneous
+writers sharing a single database.
+
 ## Provider contract
 
 Control Plane providers inject `IResourceStorage` from

@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Verify [SMB isolation](docs/resource-storage.md#live-smb-verification)
+  with three credentials, scripted preparation and managed blob restarts.
+
 - Run optional [tenant and environment preparation scripts](docs/resource-storage.md#administrator-preparation)
   before storage allocation ([ADR-20261226-022](ADR.md#adr-20261226-022-prepare-configured-assignments-at-host-startup)).
 
