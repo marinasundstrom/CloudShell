@@ -13,6 +13,8 @@ namespace CloudShell.ControlPlane.Authentication;
 
 public static class BuiltInAuthorityEndpointExtensions
 {
+    internal static readonly object ValidatedBearer = new();
+
     public static IEndpointRouteBuilder MapCloudShellBuiltInAuthority(
         this IEndpointRouteBuilder endpoints)
     {
@@ -94,6 +96,7 @@ public static class BuiltInAuthorityEndpointExtensions
                 if (principal is not null)
                 {
                     context.User = principal;
+                    context.Items[ValidatedBearer] = principal;
                 }
             }
 

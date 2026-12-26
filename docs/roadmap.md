@@ -36,11 +36,11 @@ from C# and a non-C# Launcher. Track missing support in
 
 ## Current Foundation
 
-[Blob Storage](resources/blob-storage.md) provides a local data service with
-container-scoped grants and graph references to existing containers.
-All five launchers support container references. Resource Manager and the
-CLI transfer objects. Next, automate service provisioning and identity setup,
-and verify routed environment bindings with a remote storage service.
+[Blob Storage](resources/blob-storage.md) uses the same implementation
+locally and on servers. The Control Plane can provision containers and workload
+identities. All five launchers support references. Resource Manager and the
+CLI transfer objects. Next, verify routed access to remote managed storage.
+Filesystem isolation remains future work.
 
 [Container app demand scaling](resources/container-apps.md#demand-based-scaling) covers single-host Docker, HTTP and RabbitMQ. Armed triggers recover after a Control Plane restart. Distributed activation, recovery after loss of the Docker host and additional work-stream providers remain follow-up work.
 

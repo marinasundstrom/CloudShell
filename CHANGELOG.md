@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Provision [managed Blob Storage](docs/resources/blob-storage.md#managed-provisioning)
+  from the resource graph and generate per-workload credentials at startup.
+
 - Register [blob containers in Resource Manager](docs/resources/blob-storage.md#resource-manager)
   and browse, upload, download and conditionally delete objects through trusted connections.
 

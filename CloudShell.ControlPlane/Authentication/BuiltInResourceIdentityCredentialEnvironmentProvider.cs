@@ -4,7 +4,7 @@ using Microsoft.Extensions.Configuration;
 namespace CloudShell.ControlPlane.Authentication;
 
 public sealed class BuiltInResourceIdentityCredentialEnvironmentProvider(
-    IConfiguration configuration) : IResourceIdentityCredentialEnvironmentProvider
+    IConfiguration configuration, BuiltInResourceIdentityRegistry? registry = null) : IResourceIdentityCredentialEnvironmentProvider
 {
     private const string TokenEndpointEnvironmentVariable = "CLOUDSHELL_IDENTITY_TOKEN_ENDPOINT";
     private const string ClientIdEnvironmentVariable = "CLOUDSHELL_IDENTITY_CLIENT_ID";
@@ -23,7 +23,15 @@ public sealed class BuiltInResourceIdentityCredentialEnvironmentProvider(
         ArgumentNullException.ThrowIfNull(request);
 
         var clientId = BuiltInResourceIdentityRegistry.CreateClientId(request.Identity);
-        var tokenEndpoint = ResolveTokenEndpoint();
+        var managed = request.Provider.Id == BuiltInResourceIdentityRegistry.ManagedProviderId;
+        var secret = managed ? registry?.GetManagedSecret(clientId)
+            : BuiltInResourceIdentityRegistry.ResolveClientSecret(request.Provider, clientId);
+        if (secret is null) return [];
+        var endpoint = configuration["CloudShell:BlobStorage:ManagedEndpoint"];
+        if (managed && string.IsNullOrWhiteSpace(endpoint)) return [];
+        var tokenEndpoint = managed
+            ? endpoint!.TrimEnd('/') + "/api/auth/v1/token"
+            : ResolveTokenEndpoint();
         if (string.IsNullOrWhiteSpace(tokenEndpoint))
         {
             return [];
@@ -33,9 +41,7 @@ public sealed class BuiltInResourceIdentityCredentialEnvironmentProvider(
         [
             new(TokenEndpointEnvironmentVariable, tokenEndpoint),
             new(ClientIdEnvironmentVariable, clientId),
-            new(
-                ClientSecretEnvironmentVariable,
-                BuiltInResourceIdentityRegistry.ResolveClientSecret(request.Provider, clientId)),
+            new(ClientSecretEnvironmentVariable, secret),
             new(ScopeEnvironmentVariable, request.DefaultScope)
         ];
     }

@@ -71,8 +71,12 @@ public static class CloudShellControlPlaneApplicationBuilderExtensions
         ConfigurePersistence(builder);
         var authentication = builder.Services.AddCloudShellAuthentication(builder.Configuration);
         EnvironmentAdmission.Register(builder.Services, builder.Configuration, authentication);
+        ManagedBlobStorage.Configure(builder, authentication);
 
         var controlPlane = builder.Services.AddControlPlane();
+        if (authentication.BuiltInAuthority.Enabled && builder.Configuration["CloudShell:BlobStorage:ManagedEndpoint"] is not null)
+            controlPlane.AddIdentityProvider(BuiltInResourceIdentityRegistry.ManagedProviderId,
+                "Managed Blob Storage", ResourceIdentityProviderKind.BuiltIn);
         builder.Services.AddSingleton(serviceProvider =>
             serviceProvider.GetRequiredService<IOptions<ResourceIdentityOptions>>()
                 .Value

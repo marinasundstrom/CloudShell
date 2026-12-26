@@ -6,6 +6,7 @@ namespace CloudShell.ControlPlane.Authentication;
 
 public sealed class BuiltInResourceIdentityRegistry
 {
+    internal const string ManagedProviderId = "identity:managed-blobs";
     public const string ClientSecretSettingName = "clientSecret";
     public const string DefaultScope = "ControlPlane.Access";
 
@@ -26,7 +27,9 @@ public sealed class BuiltInResourceIdentityRegistry
         ArgumentNullException.ThrowIfNull(grants);
 
         var clientId = CreateClientId(entry.Identity);
-        var secret = ResolveClientSecret(provider, clientId);
+        var secret = provider.Id == ManagedProviderId
+            ? Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32))
+            : ResolveClientSecret(provider, clientId);
         var matchingGrants = grants
             .Where(grant =>
                 grant.ResourceIdentity is { } grantIdentity &&
@@ -62,6 +65,9 @@ public sealed class BuiltInResourceIdentityRegistry
 
         lock (gate)
         {
+            if (provider.Id == ManagedProviderId && registrations.TryGetValue(clientId, out var existing) &&
+                existing.ProviderId == provider.Id)
+                client.Secret = clients[clientId].Secret;
             clients[clientId] = client;
             registrations[clientId] = new BuiltInResourceIdentityRegistration(
                 entry.Identity,
@@ -69,6 +75,13 @@ public sealed class BuiltInResourceIdentityRegistry
                 clientId,
                 principal);
         }
+    }
+
+    internal string? GetManagedSecret(string clientId)
+    {
+        lock (gate)
+            return registrations.TryGetValue(clientId, out var entry) && entry.ProviderId == ManagedProviderId
+                ? clients[clientId].Secret : null;
     }
 
     public bool TryGetClient(
@@ -117,6 +130,8 @@ public sealed class BuiltInResourceIdentityRegistry
     public static string ResolveClientSecret(
         ResourceIdentityProviderDefinition provider,
         string clientId) =>
+        provider.Id == ManagedProviderId
+            ? throw new InvalidOperationException("Managed identities require a provisioned client.") :
         provider.ProviderSettings.TryGetValue(ClientSecretSettingName, out var configuredSecret) &&
         !string.IsNullOrWhiteSpace(configuredSecret)
             ? configuredSecret

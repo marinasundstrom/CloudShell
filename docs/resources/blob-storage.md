@@ -6,7 +6,63 @@ binary objects. The service runs on one host with local SQLite and needs no
 external storage server. For applications that require mounted paths, use
 [Storage and Volumes](storage-and-volumes.md).
 
-## Run the service
+## Server and local hosting
+
+CloudShell runs the same implementation on a server and on a developer's
+machine. Both use the native HTTP API, SQLite object store and conditional
+writes. There is no separate emulator. A workload sees a service URL and a
+container name. Physical placement belongs to the host administrator.
+
+### Managed provisioning
+
+Set `CloudShell:BlobStorage:ManagedEndpoint` to the Control Plane's public
+base URL (HTTPS or loopback HTTP). Enable the built-in authority or configure
+service bearer validation with issuer, audience and verification keys. Use
+distinct credentials and audiences per destination. The Control Plane maps
+the storage API on its existing listener. The setting does not open a port.
+
+Register a blob container pointing at that base URL through Resource Manager,
+a launcher or a template. The live graph and registration supply the allowlist.
+No second process or static container list is needed. A different endpoint
+remains an independent service reference. Removing the registration stops
+access without purging data. Registering the same name again in that partition
+makes retained objects accessible to its grantees.
+
+The administrator can set `CloudShell:BlobStorage:Directory` to an allocated
+persistent root. The default is `Data/managed-blobs` under the content root.
+CloudShell creates a SQLite database on demand beneath
+`tenant-<tenantId>/environment-<environmentId>` using the host's environment
+access settings, or beneath `local` for an unbound host. These paths organize
+data. They provide no OS-level isolation between tenants. Use a dedicated
+root or mount per installation, restrict filesystem access to the service
+account and back up the data. Never take a directory from a resource template.
+
+### Automatic workload identity
+
+Enable `Authentication:BuiltInAuthority:Enabled` and configure its issuer and
+audience. In a Control Plane host with the built-in resource providers, use
+the following inside `DefineResources` with the configured managed base URL.
+
+```csharp
+var orders = resources.AddBlobContainer("orders", endpoint);
+var reader = resources.AddJavaScriptApp("reader", "src/reader")
+    .WithReference(orders)
+    .WithManagedBlobIdentity();
+orders.Allow(reader, BlobContainerResourceOperationPermissions.Read);
+```
+
+The helper in `CloudShell.ControlPlane.Hosting` binds the built-in provider
+`identity:managed-blobs` and requests startup provisioning. Existing launcher
+identity declarations can use this provider ID and startup flag. The host
+generates a random secret per provisioned client in memory. Restart workloads
+with the host to receive fresh credentials. Project runtimes receive the
+standard `CLOUDSHELL_IDENTITY_*` environment variables for client credentials
+at `/api/auth/v1/token`. The reference alone grants no permissions.
+A reader needs no inventory permission. Where environment admission is
+enabled, also admit the workload's built-in issuer and client ID as a member.
+For other identity providers, use their normal provisioning and grants.
+
+## Run the service independently
 
 Use a separate instance, directory and bearer audience per environment.
 Configure these settings through the service host. This example uses an
@@ -41,7 +97,7 @@ and retains data. Reusing the name exposes those same objects to its grantees.
 
 ## Resource model
 
-Register an existing container by its exact service name and base URL.
+Register a container by its exact service name and base URL.
 The default storage provider accepts the following template.
 
 ```yaml
@@ -55,8 +111,8 @@ resources:
 The canonical resource ID is `cloudshell.blob-container:orders`. Use HTTPS
 or loopback HTTP. Credentials, queries and fragments are rejected. The
 Storage resource projects a `blobs` endpoint with the container list address.
-The Control Plane persists the declaration. Applying or removing it leaves
-the service allowlist and stored objects unchanged.
+The Control Plane persists the declaration. For an independent service, applying or
+removing a declaration leaves the service allowlist and stored objects unchanged.
 
 An application reference supplies service discovery and the variables
 `CLOUDSHELL_BLOB_ORDERS_ENDPOINT` and `CLOUDSHELL_BLOB_ORDERS_CONTAINER` to
@@ -132,7 +188,7 @@ consistent snapshot. List pages reflect live state between requests.
 
 ## Resource Manager
 
-Choose **Create → Blob Container** in Resource Manager. Enter the existing
+Choose **Create → Blob Container** in Resource Manager. Enter the
 container name, its resource group and the service base URL. Review the
 template and register the reference. Open **Blobs** to filter by name prefix,
 page through metadata, download files or upload a new object. Leave the object
@@ -145,7 +201,9 @@ before each operation. Read permits browsing and download. Write permits
 upload. Delete controls appear only for readable objects. Object bytes transit
 the interactive UI during transfers. The pane buffers downloads in memory.
 
-For a combined host, set `CloudShell:BlobStorage:Endpoint` on the shell to
+For a combined host with managed storage, the pane uses the configured
+managed URL and built-in authority automatically. For an independent service,
+set `CloudShell:BlobStorage:Endpoint` on the shell to
 the trusted service base URL and `CloudShell:BlobStorage:Audience` to the
 service audience. The registered base URL must match. Configure CloudShell's
 built-in authority and give the storage service its issuer, audience and
@@ -226,8 +284,8 @@ after refresh. Separate rendering tests cover denied and untrusted destinations.
 ## Scope and parity
 
 The service owns object bytes, ETags, listing and data access. The resource
-ID above scopes a grant. Provisioning is currently host configuration.
-Service provisioning and automatic identity setup remain follow-up work.
+ID above scopes a grant. Managed and independently hosted services share
+the same handlers and local store.
 Future providers and SDKs must preserve container isolation, binary content,
 literal key semantics, pagination, atomic conditional writes and error
 status codes. Keep data transfer outside resource inventory and diagnostics.

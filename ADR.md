@@ -11,6 +11,16 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-018: Share Blob Storage across server and local hosts
+
+Use one [storage implementation](docs/resources/blob-storage.md#server-and-local-hosting)
+for development and servers. An opt-in Control Plane hosts the same handlers
+as the independent service, resolves containers from current declarations
+and registrations and owns physical placement. Keep identity secrets in the
+runtime and require explicit data grants. Tenant and environment directories
+organize persistence without promising filesystem isolation.
+
+
 ### ADR-20261226-017: Bind blob transfers to a trusted service destination
 
 Endpoint metadata can originate in a resource template. Require an independent

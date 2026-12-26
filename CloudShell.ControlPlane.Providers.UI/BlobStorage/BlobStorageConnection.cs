@@ -24,6 +24,12 @@ public sealed class LocalBlobStorageConnection(IConfiguration configuration, ISe
         // Never send an authority token to a destination supplied only by a template.
         var trusted = configuration["CloudShell:BlobStorage:Endpoint"]?.TrimEnd('/');
         var audience = configuration["CloudShell:BlobStorage:Audience"];
+        if (configuration["CloudShell:BlobStorage:ManagedEndpoint"]?.TrimEnd('/') == endpoint.TrimEnd('/'))
+        {
+            trusted = endpoint.TrimEnd('/');
+            audience = services.GetRequiredService<Microsoft.Extensions.Options.IOptions<CloudShellAuthenticationOptions>>()
+                .Value.BuiltInAuthority.Audience;
+        }
         if (string.IsNullOrWhiteSpace(audience) || trusted != endpoint.TrimEnd('/') ||
             !Uri.TryCreate(trusted + "/", UriKind.Absolute, out var address) ||
             !(address.Scheme == "https" || address.Scheme == "http" && address.IsLoopback) ||
