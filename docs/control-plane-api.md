@@ -16,6 +16,11 @@ A Control Plane with managed storage enabled hosts the
 the resource inventory. The destination requires a validated bearer token,
 environment admission where configured and a data grant for the operation.
 
+## Installation discovery
+
+[Installation discovery and destination identity](connections.md) use
+  `GET /api/control-plane/v1/installation` and `GET /api/control-plane/v1/connection`.
+
 ## Lifecycle administration
 
 `ILifecycleEventManager` provides the same typed operations in process and

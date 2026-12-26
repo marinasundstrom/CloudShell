@@ -11,6 +11,15 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-028: Verify installation contexts at each destination
+
+Use a caller-filtered [installation directory](docs/connections.md) and
+relative public mounts within the trusted installation URL. Pin each
+selection to the installation ID, tenant, environment and destination audit
+actor. Require fresh destination admission before use and compare the
+expected context on operations. Discovery conveys no resource permissions.
+Keep browser-specific origins and server-side delegation profiles private.
+
 ### ADR-20261226-027: Attribute manual retries at the destination
 
 Bind a manual preparation retry to the authenticated destination principal

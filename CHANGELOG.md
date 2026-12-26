@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Discover authorized [installation environments](docs/connections.md)
+  and check expected contexts at the destination
+  ([ADR-20261226-028](ADR.md#adr-20261226-028-verify-installation-contexts-at-each-destination)).
+
 - Show the initiator fingerprint and audit event in Resource Manager's
   [preparation history](docs/resource-storage.md#review-and-retry).
 

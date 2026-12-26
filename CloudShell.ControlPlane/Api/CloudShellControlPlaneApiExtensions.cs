@@ -40,9 +40,38 @@ public static class CloudShellControlPlaneApiExtensions
 
     private static void RequireEnvironmentAdmission(IEndpointRouteBuilder endpoints, RouteGroupBuilder api)
     {
+        var directory = endpoints.ServiceProvider.GetService<InstallationDirectory>();
+        api.AddEndpointFilter(async (context, next) =>
+        {
+            var http = context.HttpContext;
+            if (http.Request.Headers.TryGetValue(CloudShellConnectionIdentity.Header, out var expected) &&
+                (directory?.Identify(http.User) is not { } identity || expected.Count != 1 || expected[0] != identity.ToHeaderValue()))
+                return Results.StatusCode(StatusCodes.Status403Forbidden);
+            return await next(context);
+        });
         if (endpoints.ServiceProvider.GetService<EnvironmentAdmission>() is { } admission)
             api.WithMetadata(admission).RequireAuthorization(policy => policy.RequireAuthenticatedUser()
                 .RequireAssertion(context => admission.Allows(context.User)));
+    }
+
+    private static void MapInstallation(IEndpointRouteBuilder endpoints, RouteGroupBuilder api)
+    {
+        if (endpoints.ServiceProvider.GetService<InstallationDirectory>() is not { } directory) return;
+
+        // A member can discover another environment even without admission to the directory host's own resources.
+        endpoints.MapGet(CloudShellControlPlaneApiDefaults.RoutePrefix + "/installation", (HttpContext http) =>
+        {
+            http.Response.Headers.CacheControl = "private, no-store";
+            return directory.Discover(http.User) is { } result ? Results.Ok(result) : Results.StatusCode(403);
+        }).WithMetadata(directory).RequireAuthorization().Produces<CloudShellInstallation>().Produces(403)
+            .WithGroupName(CloudShellControlPlaneApiDefaults.DocumentName).WithName("CloudShell_GetInstallation");
+
+        api.MapGet("/connection", (HttpContext http) =>
+        {
+            http.Response.Headers.CacheControl = "private, no-store";
+            return directory.Identify(http.User) is { } result ? Results.Ok(result) : Results.StatusCode(403);
+        }).WithMetadata(directory).RequireAuthorization().Produces<CloudShellConnectionIdentity>().Produces(403)
+            .WithName("CloudShell_GetConnection");
     }
 
     internal static void MapLifecycleRecovery(this IEndpointRouteBuilder endpoints)
@@ -51,6 +80,7 @@ public static class CloudShellControlPlaneApiExtensions
         RequireEnvironmentAdmission(endpoints, api);
         if (endpoints.ServiceProvider.GetService<EnvironmentAdmission>() is { } admission)
             api.MapGet("/environment", () => admission.Identity);
+        MapInstallation(endpoints, api);
         MapLifecycleEvents(api);
     }
 
@@ -91,6 +121,7 @@ public static class CloudShellControlPlaneApiExtensions
             api.MapGet("/environment", () => admission.Identity)
                 .WithName("CloudShellControlPlane_GetEnvironment");
 
+        MapInstallation(endpoints, api);
         MapLifecycleEvents(api);
         api.MapGet("/resources", ListResources)
             .WithName("CloudShellControlPlane_ListResources")

@@ -26,6 +26,67 @@ namespace CloudShell.ControlPlane.Client.Tests;
 public sealed class RemoteControlPlaneAuthenticationTests
 {
     [Fact]
+    public async Task InstallationFiltersMembershipAndRejectsMismatchedOperationContexts()
+    {
+        await using var app = await CreateProtectedAppAsync(environment: "test", configure: config =>
+        {
+            config["CloudShell:Installation:Id"] = "work";
+            config["CloudShell:Installation:Environments:test"] = "teams/test";
+            config["CloudShell:Installation:Environments:prod"] = "private-prod";
+        });
+        using var http = app.GetTestClient();
+        const string api = "/api/control-plane/v1/";
+        Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync(api + "installation")).StatusCode);
+        http.DefaultRequestHeaders.Authorization = new("Bearer", await GetTokenAsync(http));
+        using var response = await http.GetAsync(api + "installation");
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        var installation = (await response.Content.ReadFromJsonAsync<CloudShellInstallation>())!;
+        Assert.Equal("work", installation.InstallationId);
+        Assert.Equal("acme", installation.TenantId);
+        Assert.Equal(new CloudShellEnvironmentRoute("test", "teams/test"), Assert.Single(installation.Environments));
+        Assert.DoesNotContain("cloudshell-test", await response.Content.ReadAsStringAsync());
+        var identity = (await http.GetFromJsonAsync<CloudShellConnectionIdentity>(api + "connection"))!;
+        Assert.Equal(new("work", "acme", "test", installation.Actor), identity);
+        http.DefaultRequestHeaders.Add(CloudShellConnectionIdentity.Header, (identity with { EnvironmentId = "prod" }).ToHeaderValue());
+        Assert.Equal(HttpStatusCode.Forbidden, (await http.GetAsync(api + "resources")).StatusCode);
+        http.DefaultRequestHeaders.Remove(CloudShellConnectionIdentity.Header);
+        http.DefaultRequestHeaders.Add(CloudShellConnectionIdentity.Header, identity.ToHeaderValue());
+        Assert.Equal(HttpStatusCode.OK, (await http.GetAsync(api + "resources")).StatusCode);
+    }
+
+    [Fact]
+    public async Task NamedStandaloneInstallationRequiresAuthenticationAndHasNoTenant()
+    {
+        await using var app = await CreateProtectedAppAsync(configure: config =>
+        {
+            config["CloudShell:Installation:Id"] = "lab";
+            config["CloudShell:EnvironmentId"] = "local";
+        });
+        using var http = app.GetTestClient();
+        const string url = "/api/control-plane/v1/installation";
+        Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync(url)).StatusCode);
+        http.DefaultRequestHeaders.Authorization = new("Bearer", await GetTokenAsync(http));
+        var installation = (await http.GetFromJsonAsync<CloudShellInstallation>(url))!;
+        Assert.Null(installation.TenantId);
+        Assert.Equal(new CloudShellEnvironmentRoute("local", ""), Assert.Single(installation.Environments));
+    }
+
+    [Fact]
+    public async Task InstallationDoesNotRequireMembershipInDirectoryHostEnvironment()
+    {
+        await using var app = await CreateProtectedAppAsync(environment: "prod", configure: config =>
+        {
+            config["CloudShell:Installation:Id"] = "work";
+            config["CloudShell:Installation:Environments:test"] = "test";
+        });
+        using var http = app.GetTestClient();
+        http.DefaultRequestHeaders.Authorization = new("Bearer", await GetTokenAsync(http));
+        Assert.Equal(HttpStatusCode.OK, (await http.GetAsync("/api/control-plane/v1/installation")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await http.GetAsync("/api/control-plane/v1/connection")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await http.GetAsync("/api/control-plane/v1/resources")).StatusCode);
+    }
+
+    [Fact]
     public async Task DestinationDeniesStaleShellGrantForSameResourceInTwoEnvironments()
     {
         await using var test = await CreateProtectedAppAsync(includeLifecycleResource: true, environment: "test");

@@ -14,6 +14,8 @@ public sealed class EnvironmentAdmission(TenantMembership membership, string env
     public ControlPlaneEnvironmentIdentity Identity { get; } =
         new(membership.TenantId, TenantMembership.RequireId(environmentId));
 
+    internal bool CanEnter(ClaimsPrincipal caller, string id) => membership.CanEnter(caller, id);
+
     public bool Allows(ClaimsPrincipal caller) => membership.CanEnter(caller, Identity.EnvironmentId);
 
     internal static void Register(IServiceCollection services, IConfiguration configuration,
@@ -21,7 +23,16 @@ public sealed class EnvironmentAdmission(TenantMembership membership, string env
     {
         var section = configuration.GetSection("CloudShell:EnvironmentAccess");
         if (!section.Exists())
+        {
+            if (configuration.GetSection("CloudShell:Installation").Exists())
+            {
+                if (!authentication.Enabled)
+                    throw new InvalidOperationException("Installation discovery requires authentication.");
+                services.AddSingleton(new InstallationDirectory(configuration, null));
+                ConfigureApiRedirects(services);
+            }
             return;
+        }
 
         if (!authentication.Enabled)
             throw new InvalidOperationException("Environment access requires authentication.");
@@ -31,8 +42,15 @@ public sealed class EnvironmentAdmission(TenantMembership membership, string env
             throw new InvalidOperationException("Environment access requires a service bearer issuer and audience.");
 
         var options = section.Get<TenantMembershipOptions>() ?? throw new InvalidOperationException("Missing tenant membership.");
-        services.AddSingleton(new EnvironmentAdmission(new TenantMembership(options), section["EnvironmentId"] ?? ""));
+        var admission = new EnvironmentAdmission(new TenantMembership(options), section["EnvironmentId"] ?? "");
+        services.AddSingleton(admission);
+        services.AddSingleton(new InstallationDirectory(configuration, admission));
 
+        ConfigureApiRedirects(services);
+    }
+
+    private static void ConfigureApiRedirects(IServiceCollection services)
+    {
         // A remote management client cannot follow an interactive login or access-denied redirect.
         services.PostConfigureAll<CookieAuthenticationOptions>(cookie =>
         {
@@ -48,5 +66,6 @@ public sealed class EnvironmentAdmission(TenantMembership membership, string env
     }
 
     private static bool IsManagementApi(HttpContext context) =>
-        context.GetEndpoint()?.Metadata.GetMetadata<EnvironmentAdmission>() is not null;
+        context.GetEndpoint()?.Metadata.GetMetadata<EnvironmentAdmission>() is not null ||
+        context.GetEndpoint()?.Metadata.GetMetadata<InstallationDirectory>() is not null;
 }
