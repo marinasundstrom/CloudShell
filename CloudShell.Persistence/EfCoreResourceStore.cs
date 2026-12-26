@@ -5,7 +5,8 @@ using System.Text.Json;
 namespace CloudShell.Persistence;
 
 public sealed class EfCoreResourceStore(
-    IDbContextFactory<CloudShellDbContext> contextFactory) :
+    IDbContextFactory<CloudShellDbContext> contextFactory,
+    ResourceDeclarationStore? declarations = null) :
     IResourceRuntimeIntentStore,
     IResourceRegistrationStore,
     IResourceGroupStore
@@ -79,7 +80,7 @@ public sealed class EfCoreResourceStore(
             {
                 ResourceId = resourceId,
                 ProviderId = providerId,
-                ResourceGroupId = NormalizeGroupId(resourceGroupId),
+                ResourceGroupId = await ResolveGroupIdAsync(context, resourceGroupId, cancellationToken),
                 RegisteredAt = DateTimeOffset.UtcNow,
                 DependsOnJson = SerializeDependencies(dependsOn ?? [])
             });
@@ -87,7 +88,7 @@ public sealed class EfCoreResourceStore(
         else
         {
             registration.ProviderId = providerId;
-            registration.ResourceGroupId = NormalizeGroupId(resourceGroupId);
+            registration.ResourceGroupId = await ResolveGroupIdAsync(context, resourceGroupId, cancellationToken);
             if (dependsOn is not null)
             {
                 registration.DependsOnJson = SerializeDependencies(dependsOn);
@@ -125,7 +126,7 @@ public sealed class EfCoreResourceStore(
             .SingleOrDefaultAsync(item => item.ResourceId == resourceId, cancellationToken)
             ?? throw new InvalidOperationException($"Resource '{resourceId}' is not registered.");
 
-        registration.ResourceGroupId = NormalizeGroupId(resourceGroupId);
+        registration.ResourceGroupId = await ResolveGroupIdAsync(context, resourceGroupId, cancellationToken);
         if (dependsOn is not null)
         {
             registration.DependsOnJson = SerializeDependencies(dependsOn);
@@ -249,8 +250,24 @@ public sealed class EfCoreResourceStore(
         return new ResourceGroup(group.Id, group.Name, group.Description, []);
     }
 
-    private static string? NormalizeGroupId(string? resourceGroupId) =>
-        string.IsNullOrWhiteSpace(resourceGroupId) ? null : resourceGroupId;
+    private async Task<string?> ResolveGroupIdAsync(CloudShellDbContext context, string? groupId, CancellationToken token)
+    {
+        if (string.IsNullOrWhiteSpace(groupId)) return null;
+        var declared = declarations?.GetResourceGroups().FirstOrDefault(group =>
+            string.Equals(group.Id, groupId, StringComparison.OrdinalIgnoreCase));
+        if (declared is null) return groupId;
+
+        // A persisted member needs a durable parent. Save both together without replacing existing group metadata.
+        if (!await context.ResourceGroups.AnyAsync(group => group.Id == declared.Id, token))
+            context.ResourceGroups.Add(new ResourceGroupEntity
+            {
+                Id = declared.Id,
+                Name = declared.Name,
+                Description = declared.Description,
+                CreatedAt = DateTimeOffset.UtcNow
+            });
+        return declared.Id;
+    }
 
     private static string SerializeDependencies(IReadOnlyList<string> dependsOn) =>
         JsonSerializer.Serialize(NormalizeDependencies(dependsOn));

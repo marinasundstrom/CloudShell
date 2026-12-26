@@ -34,6 +34,7 @@ public sealed class ResourceModelGraphDefinitionApplyService(
         ArgumentNullException.ThrowIfNull(options);
 
         var snapshot = await graphModel.GetSnapshotAsync(cancellationToken);
+        options.Authorize?.Invoke(snapshot);
         var changes = await changeApplier.ApplyDefinitionsAsync(
             snapshot,
             definitions,
@@ -43,6 +44,8 @@ public sealed class ResourceModelGraphDefinitionApplyService(
                 Commit: true),
             new ResourceDefinitionGraphChangeApplierOptions(options.Mode),
             cancellationToken);
+        // Planning may await providers. Check current permissions again before publishing.
+        options.Authorize?.Invoke(snapshot);
         var commit = await graphModel.CommitAsync(
             changes,
             commitContext,
@@ -274,6 +277,8 @@ public sealed record ResourceModelGraphDefinitionApplyOptions(
     ResourceDefinitionApplyMode Mode = ResourceDefinitionApplyMode.UpdateExisting,
     bool ReconcileRuntime = true)
 {
+    public Action<ResourceGraphSnapshot>? Authorize { get; init; }
+
     public static ResourceModelGraphDefinitionApplyOptions Default { get; } = new();
 
     public static ResourceModelGraphDefinitionApplyOptions CreateMissing { get; } =

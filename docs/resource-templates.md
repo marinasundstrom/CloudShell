@@ -43,8 +43,8 @@ document shape:
 }
 ```
 
-The file-level envelope may later grow apply metadata such as environment,
-mode, validation options, or parameters. The inner resource entries should stay
+The file-level envelope accepts an environment ID and metadata.
+The apply request supplies the mode. The inner resource entries should stay
 based on `ResourceDefinition` so add-resource flows, edit-resource flows,
 exports, imports, and file-based apply all use the same resource-state model.
 YAML and JSON are both supported through the shared Resource model serializer;
@@ -167,6 +167,29 @@ template and an apply mode:
 
 In all modes, provider validation runs before graph state is committed.
 Runtime reconciliation runs only after accepted state has been committed.
+
+### Scoped template deployment
+
+Select a CloudShell destination and specify an existing group in
+`metadata["resourceGroup.id"]`. Omitting the group targets ungrouped
+resources. A template cannot select a different destination. When environment
+admission is configured, an explicit `environmentId` must match that destination.
+
+The Control Plane checks every definition before planning and again before
+graph commit. The named group must exist and allow `resource-groups.read`.
+Creation requires `resources.create` in the destination group. Updates require
+`resources.manage` in both the current and requested scopes. An unregistered
+graph target also requires ungrouped management. Use the explicit resource ID
+when the stored ID differs from the type and name. External startup dependencies
+require read or management access. Embedded workload grants require management
+of the target and any referenced source identity resource.
+
+A denied batch returns HTTP 403 before graph changes. A hidden registration
+cannot be claimed as a new resource. These checks cover Resource Manager,
+the CLI, launchers and SDKs using `IResourceTemplateManager`. Runtime
+reconciliation, registration and identity provisioning follow graph commit.
+They do not form one transaction. Check diagnostics and workload readiness
+separately after an accepted apply.
 
 ### Seeded Settings And Secrets
 

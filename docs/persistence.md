@@ -17,6 +17,12 @@ providers already enforce that boundary by owning their own stores; the
 built-in provider keeps the same boundary even when it runs in the CloudShell
 process.
 
+When a persisted registration targets a group declared by the host, the store
+saves the group's ID, name and description alongside its first persisted
+member. Existing database group metadata wins. The group remains in storage
+if the host later removes its declaration. Declaring a group alone does not
+write it to the database.
+
 For example, configuration service resources are registered and grouped in the
 core database, but their key-value entries and access tokens are stored by the
 configuration provider. The development sample stores them in

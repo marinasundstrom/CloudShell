@@ -9,7 +9,11 @@ public sealed class AuthorizedResourceRegistrationStore(
     ResourceDeclarationStore declarations,
     ICloudShellAuthorizationService authorization) : IResourceRegistrationStore
 {
-    public IReadOnlyList<ResourceRegistration> GetRegistrations()
+    public IReadOnlyList<ResourceRegistration> GetRegistrations() =>
+        GetAuthorizationInventory().Where(registration => CanAccess(
+            registration, CloudShellPermissions.Resources.Read)).ToArray();
+
+    internal IReadOnlyList<ResourceRegistration> GetAuthorizationInventory()
     {
         // Persisted registrations take precedence even when access to them is denied.
         var persisted = inner.GetRegistrations();
@@ -18,9 +22,6 @@ public sealed class AuthorizedResourceRegistrationStore(
             .Concat(declarations.GetDeclarations()
                 .Where(declaration => !persistedIds.Contains(declaration.ResourceId))
                 .Select(ToRegistration))
-            .Where(registration => CanAccess(
-                registration,
-                CloudShellPermissions.Resources.Read))
             .ToArray();
     }
 

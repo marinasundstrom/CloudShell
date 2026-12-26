@@ -78,7 +78,8 @@ public sealed class InProcessControlPlane(
     ResourceDefinitionSchemaCatalog? resourceDefinitionSchemaCatalog = null,
     IServiceScopeFactory? operationScopes = null,
     IResourceAccessPrincipalResolver? accessDirectory = null,
-    AccessAudit? accessAudit = null) : IControlPlane
+    AccessAudit? accessAudit = null,
+    EnvironmentAdmission? environmentAdmission = null) : IControlPlane
 {
     private const string PreferredUsernameClaimType = "preferred_username";
     private const string UnauthenticatedRequestActor = "user";
@@ -1651,14 +1652,27 @@ public sealed class InProcessControlPlane(
         foreach (var definition in request.Template.Resources)
             if (definition.Tags is not null) ResourceTags.Validate(definition.Tags);
 
-        var apply = await templates.ApplyTemplateAsync(
-            request.Template,
-            new ResourceGraphCommitContext(
-                EnvironmentId: request.Template.EnvironmentId,
-                PrincipalId: triggeredBy,
-                Timestamp: DateTimeOffset.UtcNow),
-            new ResourceModelGraphDefinitionApplyOptions(request.Mode),
-            cancellationToken);
+        ResourceDefinitionTemplateApplyResult apply;
+        try
+        {
+            apply = await templates.ApplyTemplateAsync(
+                request.Template,
+                new ResourceGraphCommitContext(
+                    EnvironmentId: environmentAdmission?.Identity.EnvironmentId ?? request.Template.EnvironmentId,
+                    PrincipalId: triggeredBy,
+                    Timestamp: DateTimeOffset.UtcNow),
+                new ResourceModelGraphDefinitionApplyOptions(request.Mode)
+                {
+                    Authorize = snapshot => AuthorizeTemplate(request.Template, snapshot)
+                },
+                cancellationToken);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            CreateOrUpdateTemplateApplyNotification(request, notificationRecipientKey, operationId,
+                ResourceSignalSeverity.Error, CloudShellNotificationStatus.Failed, "Template deployment denied.");
+            throw;
+        }
 
         var diagnostics = apply.Diagnostics;
         if (!apply.HasErrors && apply.IsCommitted)
@@ -1694,6 +1708,70 @@ public sealed class InProcessControlPlane(
                 : $"Resource template '{request.Template.Name}' applied.");
 
         return result;
+    }
+
+    private void AuthorizeTemplate(ResourceDefinitionTemplate template, CloudShell.ResourceModel.ResourceGraphSnapshot graph)
+    {
+        static void Require(bool allowed)
+        {
+            if (!allowed) throw new UnauthorizedAccessException("Template deployment denied.");
+        }
+
+        Require(authorization.IsAuthenticated);
+        if (environmentAdmission is not null && template.EnvironmentId is { } environment)
+            Require(string.Equals(environment, environmentAdmission.Identity.EnvironmentId, StringComparison.OrdinalIgnoreCase));
+
+        var group = GetTemplateResourceGroupId(template);
+        if (group is not null)
+        {
+            Require(authorization.CanAccessResourceGroup(group, CloudShellPermissions.ResourceGroups.Read));
+            EnsureResourceGroupExists(group);
+        }
+
+        // A hidden registration must never be treated as a new resource.
+        var inventory = (registrations is AuthorizedResourceRegistrationStore secured
+            ? secured.GetAuthorizationInventory() : registrations.GetRegistrations())
+            .ToDictionary(r => r.ResourceId, StringComparer.OrdinalIgnoreCase);
+        var incoming = template.Resources.Select(d => d.EffectiveResourceId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var definition in template.Resources)
+        {
+            var id = definition.EffectiveResourceId;
+            Require(id == id.Trim());
+            // The graph also matches implicit IDs by type and name. Never authorize a different ID.
+            if (string.IsNullOrWhiteSpace(definition.ResourceId))
+                Require(!graph.Resources.Any(r => r.TypeId == definition.TypeId &&
+                    string.Equals(r.Name, definition.Name, StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(r.EffectiveResourceId, id, StringComparison.OrdinalIgnoreCase)));
+
+            if (inventory.TryGetValue(id, out var current))
+            {
+                Require(current.ResourceId == id);
+                Require(authorization.CanAccessResource(id, current.ResourceGroupId, CloudShellPermissions.Resources.Manage));
+                Require(authorization.CanAccessResource(id, group, CloudShellPermissions.Resources.Manage));
+            }
+            else
+            {
+                Require(authorization.CanAccessResourceGroup(group, CloudShellPermissions.Resources.Create));
+                if (graph.Resources.Any(r => string.Equals(r.EffectiveResourceId, id, StringComparison.OrdinalIgnoreCase)))
+                    Require(authorization.CanAccessResource(id, null, CloudShellPermissions.Resources.Manage));
+            }
+
+            foreach (var dependency in definition.StartupDependencyIds.Where(d => !incoming.Contains(d)))
+            {
+                var scope = inventory.GetValueOrDefault(dependency)?.ResourceGroupId;
+                Require(CanAccessResource(dependency, scope, CloudShellPermissions.Resources.Read));
+            }
+
+            foreach (var grant in CloudShell.ResourceModel.ResourceDeclarationAttributes
+                .GetDeclarationAttributes(definition).AccessGrantsOrEmpty)
+            {
+                Require(authorization.CanAccessResource(id, group, CloudShellPermissions.Resources.Manage));
+                if (grant.Principal.SourceResourceId is { } source)
+                    Require(authorization.CanAccessResource(source, incoming.Contains(source) ? group :
+                        inventory.GetValueOrDefault(source)?.ResourceGroupId, CloudShellPermissions.Resources.Manage));
+            }
+        }
     }
 
     private void CreateOrUpdateTemplateApplyNotification(

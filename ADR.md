@@ -11,6 +11,17 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-013: Authorize the complete deployment before graph commit
+
+Registration happens after graph commit. Checking only at registration
+can allow denied changes to reach providers. Use the destination's complete
+registration inventory and graph snapshot to authorize every template target
+before planning and again before commit. Preserve registration checks and
+keep permission evaluation out of launchers and clients.
+Persist [declared groups](docs/persistence.md) with their first durable member
+so a valid deployment cannot fail solely because its parent was defined in code.
+See [scoped template deployment](docs/resource-templates.md#scoped-template-deployment).
+
 ### ADR-20261226-012: Review operator grants in their original scope
 
 Keep the original target and an opaque grant version alongside the private

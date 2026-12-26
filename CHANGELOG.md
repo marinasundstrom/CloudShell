@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Authorize [scoped template deployment](docs/resource-templates.md#scoped-template-deployment)
+  before graph changes ([ADR-20261226-013](ADR.md#adr-20261226-013-authorize-the-complete-deployment-before-graph-commit)).
+
 - Add [operator assignment review](docs/authentication-and-authorization.md#operator-assignment-review)
   to Resource Management settings with individual confirmation and refresh.
 
