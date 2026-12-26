@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Select [named CLI contexts](docs/cli.md#installation-contexts) for resource
+  operations, template deployment and lifecycle administration.
+
 - Add [verified installation connections](connections.md#net-client) to the
   Control Plane SDK with fresh discovery and identity checks on reconnect.
 

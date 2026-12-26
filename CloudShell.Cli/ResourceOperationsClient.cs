@@ -6,7 +6,7 @@ namespace CloudShell.Cli;
 internal static class ResourceOperationsClient
 {
     public static async Task<IReadOnlyList<Resource>> ListAsync(
-        Uri controlPlaneUrl,
+        ControlPlaneTarget controlPlaneUrl,
         string? bearerToken,
         string? resourceType,
         ResourceClass? resourceClass,
@@ -26,7 +26,7 @@ internal static class ResourceOperationsClient
     }
 
     public static async Task<Resource?> GetAsync(
-        Uri controlPlaneUrl,
+        ControlPlaneTarget controlPlaneUrl,
         string? bearerToken,
         string resourceId,
         CancellationToken cancellationToken)
@@ -39,7 +39,7 @@ internal static class ResourceOperationsClient
     }
 
     public static async Task<ResourceProcedureResult> ExecuteActionAsync(
-        Uri controlPlaneUrl,
+        ControlPlaneTarget controlPlaneUrl,
         string? bearerToken,
         ResourceActionExecuteCommand command,
         CancellationToken cancellationToken)

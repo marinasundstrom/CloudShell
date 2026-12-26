@@ -30,9 +30,9 @@ internal sealed record LifecycleCommand(string StateDirectory, Uri? Destination,
             throw new CliUsageException("Use an HTTPS or loopback HTTP Control Plane URL without credentials, query or fragment.");
     }
 
-    internal async Task<int> ExecuteAsync(Uri url, IAnsiConsole console, CancellationToken token)
+    internal async Task<int> ExecuteAsync(ControlPlaneTarget url, IAnsiConsole console, CancellationToken token)
     {
-        Validate(url);
+        Validate(url.Address);
         try
         {
             using var client = await ControlPlaneClientFactory.CreateAsync(url, BearerToken, token);

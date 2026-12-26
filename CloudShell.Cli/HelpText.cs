@@ -6,6 +6,11 @@ internal static class HelpText
 CloudShell CLI
 
 Usage:
+  cloudshell environment list [installation-url] [--profile <name>]
+  cloudshell context add <name> <installation-url> --environment <id> [--profile <name>]
+  cloudshell context list | show | clear
+  cloudshell context use <name> | remove <name>
+  cloudshell environment use <id>
   cloudshell run [cloudshell.yaml] [--url <url>] [--data-dir <path>] [--host-settings <path>] [--host-project <path>]
   cloudshell control-plane start [--host-project <path>] [--data-dir <path>] [--host-settings <path>] [--url <url>] [--state-dir <path>] [--no-build] [--bearer-token <token>]
   cloudshell control-plane stop [--state-dir <path>]
@@ -25,6 +30,8 @@ Usage:
   cloudshell host names remove <host-name> [--hosts-file <path>] [--dry-run]
 
 Commands:
+  context                Save and select verified destinations. Clear to return to local daemon discovery.
+  environment            List admitted environments or switch the active context to another environment.
   lifecycle              Review creation events or retry one incomplete preparation as a Control Plane administrator.
   blob                   Use CLOUDSHELL_BLOB_TOKEN for storage. Upload creates unless --if-match is supplied.
   run                    Run a ResourceTemplate with the foreground local development host.
@@ -40,7 +47,7 @@ Commands:
 
 Options:
   -h, --help             Show CLI usage without running the command.
-  --control-plane        Control Plane base URL. Defaults to recorded daemon state.
+  --control-plane        Control Plane base URL. Overrides the active context and recorded daemon state.
   --bearer-token         Bearer token for Control Plane API calls. Defaults to CLOUDSHELL_CONTROL_PLANE_TOKEN, then the active CloudShell profile.
   --host-project         Custom CloudShell host project. Run uses its bundled development host by default.
   --data-dir             Directory for CloudShell host databases and local data files.

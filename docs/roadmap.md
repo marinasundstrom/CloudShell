@@ -15,6 +15,11 @@ signs in, selects Test, and deploys an app from Resource Manager or the CLI. A t
 can explain a failed rollout with AI and, with separate permission, open a
 terminal on the affected replica. Neither user gains Production access.
 
+[Installation discovery and CLI contexts](cli.md#installation-contexts)
+now verify selected environments with existing credentials. Next, support
+interactive CLI sign-in and logout, identity inspection and OS-backed
+credential storage. Preserve unattended credentials and local launchers.
+
 Use this queue for new feature work. The
 [team environments proposal](proposals/core/team-environments.md) tracks
 acceptance scenarios and open decisions. The order reflects dependencies.

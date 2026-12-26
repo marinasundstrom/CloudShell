@@ -1,17 +1,37 @@
+using CloudShell.Abstractions.ControlPlane;
 using CloudShell.ControlPlane.Client;
 
 namespace CloudShell.Cli;
 
+internal sealed record ControlPlaneTarget(Uri Address, SavedContext? Selection = null)
+{
+    public static implicit operator ControlPlaneTarget(Uri address) => new(address);
+}
+
 internal static class ControlPlaneClientFactory
 {
     public static async Task<ControlPlaneApiClient> CreateAsync(
-        Uri controlPlaneUrl,
+        ControlPlaneTarget target,
         string? bearerToken,
         CancellationToken cancellationToken)
     {
+        if (target.Selection is { } saved)
+        {
+            try
+            {
+                var installation = await ContextCommand.ClientAsync(target.Address, saved.Profile, bearerToken, cancellationToken);
+                var binding = await installation.ConnectAsync(saved.Context.Identity.EnvironmentId, saved.Context, cancellationToken);
+                return new ControlPlaneApiClient(binding, binding.ControlPlane);
+            }
+            catch (Exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                throw new InvalidOperationException("Active context unavailable. Check access with cloudshell context show.");
+            }
+        }
+
         var httpClient = new HttpClient
         {
-            BaseAddress = NormalizeBaseAddress(controlPlaneUrl)
+            BaseAddress = NormalizeBaseAddress(target.Address)
         };
         var resolvedBearerToken = await CliCredentialResolver.ResolveBearerTokenAsync(
             bearerToken,
@@ -35,10 +55,10 @@ internal static class ControlPlaneClientFactory
 }
 
 internal sealed class ControlPlaneApiClient(
-    HttpClient httpClient,
-    RemoteControlPlane controlPlane) : IDisposable
+    IDisposable connection,
+    IControlPlane controlPlane) : IDisposable
 {
-    public RemoteControlPlane ControlPlane { get; } = controlPlane;
+    public IControlPlane ControlPlane { get; } = controlPlane;
 
-    public void Dispose() => httpClient.Dispose();
+    public void Dispose() => connection.Dispose();
 }

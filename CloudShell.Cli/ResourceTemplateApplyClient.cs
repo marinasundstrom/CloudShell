@@ -7,7 +7,7 @@ namespace CloudShell.Cli;
 internal static class ResourceTemplateApplyClient
 {
     public static async Task<ResourceTemplateApplyResult> ApplyAsync(
-        Uri controlPlaneUrl,
+        ControlPlaneTarget controlPlaneUrl,
         string templatePath,
         ResourceDefinitionApplyMode mode,
         string? bearerToken,

@@ -13,7 +13,7 @@ internal static class CloudShellCli
         try
         {
             var command = CommandLineParser.Parse(args);
-            return await ExecuteAsync(command, console, cancellationToken);
+            return await ExecuteAsync(command, console, args.Contains("--state-dir", StringComparer.OrdinalIgnoreCase), cancellationToken);
         }
         catch (CliUsageException ex)
         {
@@ -32,13 +32,30 @@ internal static class CloudShellCli
     private static async Task<int> ExecuteAsync(
         CliCommand command,
         IAnsiConsole console,
+        bool explicitState,
         CancellationToken cancellationToken)
     {
         var daemon = new ControlPlaneDaemon();
+        async Task<ControlPlaneTarget> ResolveTargetAsync(string stateDirectory, Uri? explicitUrl)
+        {
+            if (explicitUrl is not null) return explicitUrl;
+            if (!explicitState && command is not TemplateApplyCommand { StartControlPlane: true } &&
+                ContextStore.ForUser().Read().Current is { } current)
+            {
+                console.WriteLine($"Context {current.Name}  {ContextCommand.Describe(current.Context)}");
+                return new(current.Context.Installation, current);
+            }
+            var state = await daemon.ReadStateAsync(stateDirectory);
+            return state?.BaseUrl ?? throw new CliUsageException(
+                "No active context or daemon. Use context add, --control-plane or --start.");
+        }
+
         switch (command)
         {
+            case ContextCommand context:
+                return await context.ExecuteAsync(console, cancellationToken);
             case LifecycleCommand lifecycle:
-                var destination = await ResolveControlPlaneUrlAsync(daemon, lifecycle.StateDirectory, lifecycle.Destination);
+                var destination = await ResolveTargetAsync(lifecycle.StateDirectory, lifecycle.Destination);
                 return await lifecycle.ExecuteAsync(destination, console, cancellationToken);
             case BlobCommand blob:
                 return await blob.ExecuteAsync(console, cancellationToken);
@@ -125,8 +142,7 @@ internal static class CloudShellCli
             }
             case ResourceListCommand list:
             {
-                var listControlPlaneUrl = await ResolveControlPlaneUrlAsync(
-                    daemon,
+                var listControlPlaneUrl = await ResolveTargetAsync(
                     list.StateDirectory,
                     list.ControlPlaneUrl);
                 var resources = await console
@@ -145,8 +161,7 @@ internal static class CloudShellCli
             }
             case ResourceShowCommand show:
             {
-                var showControlPlaneUrl = await ResolveControlPlaneUrlAsync(
-                    daemon,
+                var showControlPlaneUrl = await ResolveTargetAsync(
                     show.StateDirectory,
                     show.ControlPlaneUrl);
                 var resource = await console
@@ -170,8 +185,7 @@ internal static class CloudShellCli
             }
             case ResourceActionExecuteCommand execute:
             {
-                var actionControlPlaneUrl = await ResolveControlPlaneUrlAsync(
-                    daemon,
+                var actionControlPlaneUrl = await ResolveTargetAsync(
                     execute.StateDirectory,
                     execute.ControlPlaneUrl);
                 var procedure = await console
@@ -206,8 +220,7 @@ internal static class CloudShellCli
                                 cancellationToken));
                 }
 
-                var templateControlPlaneUrl = await ResolveControlPlaneUrlAsync(
-                    daemon,
+                var templateControlPlaneUrl = await ResolveTargetAsync(
                     apply.StateDirectory,
                     apply.ControlPlaneUrl);
 
@@ -260,22 +273,6 @@ internal static class CloudShellCli
         console.Write(new Panel(new Text(HelpText.Text))
             .Header("CloudShell CLI")
             .Border(BoxBorder.Rounded));
-
-    private static async Task<Uri> ResolveControlPlaneUrlAsync(
-        ControlPlaneDaemon daemon,
-        string stateDirectory,
-        Uri? explicitUrl)
-    {
-        if (explicitUrl is not null)
-        {
-            return explicitUrl;
-        }
-
-        var state = await daemon.ReadStateAsync(stateDirectory);
-        return state?.BaseUrl ??
-            throw new CliUsageException(
-                "No Control Plane URL was supplied and no local daemon state was found. Use --control-plane or --start.");
-    }
 
     private static void RenderControlPlaneState(
         IAnsiConsole console,

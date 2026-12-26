@@ -38,6 +38,59 @@ recorded PID/state-file management is an implementation precursor. See
 Use `-h` or `--help` after any command to display CLI usage without executing
 it. For example, `cloudshell run --help` shows usage without launching a host.
 
+## Installation contexts
+
+Start with a trusted [installation URL](connections.md) and a credential
+for that installation. Use an existing [credential profile](sdk-clients.md)
+or set `CLOUDSHELL_CONTROL_PLANE_TOKEN` through your secret manager.
+Interactive login is a separate step on the roadmap.
+
+```bash
+cloudshell environment list https://team.example.org --profile developer
+cloudshell context add team https://team.example.org --environment test --profile developer
+cloudshell context show
+cloudshell resource list
+cloudshell template apply orders.yaml --mode update-existing
+```
+
+`context add` verifies and activates a new name. The environment ID is
+required even when only one destination is available. Use a separate name
+for each selection you want to keep. To change the environment saved under
+the active name, list verified destinations and select an ID exactly as shown.
+
+```bash
+cloudshell environment list
+cloudshell environment use staging
+cloudshell context list
+cloudshell context use team
+cloudshell context clear
+cloudshell context remove team
+```
+
+- `context list` shows local records offline. An asterisk marks the active
+  selection. `context show` verifies it live and prints the actor fingerprint.
+  `context use` rechecks a saved name before activating it. A failed
+  selection leaves the prior context unchanged. To change accounts, add
+  another name. `clear` deactivates the selection. `remove` deletes a name.
+  Neither command revokes credentials.
+- `resource`, `template apply` and `lifecycle` use the active context and
+  display the target. Each command rechecks the installation, principal,
+  tenant and destination. An unavailable context fails the command.
+  `--control-plane` explicitly targets a URL. An explicit `--state-dir`
+  or `template apply --start` bypasses context selection for local use.
+  With no active context, daemon discovery is unchanged.
+- `run`, local daemon management, `ui open`, host mappings and Blob Storage
+  data commands keep their own targets and lifetimes.
+- The CLI stores names, installation URLs, verified identity metadata and
+  optional profile names in `~/.cloudshell/contexts.json`. Use an absolute
+  `CLOUDSHELL_CONFIG_DIR` to isolate configurations, including CI jobs.
+  Protect this directory. The CLI writes neither credentials nor discovered
+  destination URLs to the context file. Use only trusted installations.
+- Explicit bearer tokens and `CLOUDSHELL_CONTROL_PLANE_TOKEN` take precedence
+  over profile credentials. Unset the variable before using a different
+  installation's profile. `--profile` or `CLOUDSHELL_PROFILE` at creation
+  pins a profile name. Otherwise the CLI reads the active credential profile.
+
 ## YAML App Host MVP
 
 The first supported installed local-development path is:
@@ -163,8 +216,8 @@ match **Access audit event** to the destination's private audit record.
 See [preparation diagnostics](resource-storage.md#preparation-history).
 
 Replace `<event-id>` with the GUID shown as incomplete and retryable.
-Both commands also accept `--state-dir` to discover a local daemon when
-no URL is supplied. Retry exits nonzero for stale events, lost access or
+Both commands use the [active context](#installation-contexts) by default
+and accept `--state-dir` to explicitly discover a local daemon. Retry exits nonzero for stale events, lost access or
 unconfirmed delivery. Refresh the list before another attempt. The CLI
 never submits executable paths or script arguments.
 
@@ -304,10 +357,8 @@ that directory as their base when the host supports the setting.
 The `--start` path uses the CLI's recorded local process state and remains
 separate from the foreground `cloudshell run` lifecycle.
 
-`--control-plane` is the first explicit target selector. Later, the CLI should
-support profile-backed target selection so commands can default to a named
-local, split, team-owned, or on-premise Control Plane without repeating the URL
-on every command.
+Use a verified [installation context](#installation-contexts) to avoid
+repeating the URL. Use `--control-plane` to override it for one command.
 
 The apply mode defaults to `create-or-update`. Supported modes are:
 
@@ -337,8 +388,9 @@ bearer token is supplied, commands read the active CloudShell profile from
 `CLOUDSHELL_PROFILE` selecting a profile. The first supported profile
 credential kind is `staticBearer`, matching the SDK client profile contract.
 
-CLI login/profile commands, OS secure-store-backed credential material, logout,
-and profile target management remain future work.
+Interactive login, credential profile management, secure OS credential
+storage and logout remain future work. [Contexts](#installation-contexts)
+select destinations with existing credentials.
 
 ## Local Host Name Mappings
 
