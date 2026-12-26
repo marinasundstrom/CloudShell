@@ -11,6 +11,14 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-012: Review operator grants in their original scope
+
+Keep the original target and an opaque grant version alongside the private
+fingerprints. Authorize cleanup at the destination even when the target
+no longer resolves. Recheck the reported reason before removal and distinguish
+unknown directory state from confirmed deletion. Preserve older hashes
+under [explicit legacy review](docs/authentication-and-authorization.md#operator-assignment-review).
+
 ### ADR-20261226-011: Separate UI host administration from destination configuration
 
 The shell owns composition and organization dashboards. The destination

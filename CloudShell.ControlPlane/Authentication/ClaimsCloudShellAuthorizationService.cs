@@ -39,6 +39,10 @@ public sealed class ClaimsCloudShellAuthorizationService : ICloudShellAuthorizat
             Allows(CloudShellPermissions.Resources.InspectAccess) && Allows(CloudShellPermissions.Resources.Manage);
     }
 
+    internal bool CanReviewLegacy => Operators is { Enabled: true } && !BypassAuthorization &&
+        IsAuthenticated && Subject is not null && HasPermission(CloudShellPermissions.All) &&
+        HasClaim(CloudShellAuthenticationOptions.ResourceGroupClaimType, CloudShellPermissions.All, Grants);
+
     internal string AuditActor => BypassAuthorization ? "bypass" : AccessAudit.Identity(User);
 
     internal bool CanInspect(string resourceId, string? groupId)

@@ -134,6 +134,16 @@ public static class CloudShellControlPlaneApiExtensions
             .Produces<ResourceEffectiveAccess>()
             .Produces(StatusCodes.Status404NotFound);
 
+        api.MapGet("/operator-assignments/review", ReviewOperatorAssignments)
+            .WithName("CloudShellControlPlane_ReviewOperatorAssignments")
+            .Produces<OperatorAssignmentReview>()
+            .Produces(StatusCodes.Status404NotFound);
+
+        api.MapPost("/operator-assignments/{assignmentId:guid}/revoke", RevokeOperatorAssignment)
+            .WithName("CloudShellControlPlane_RevokeOperatorAssignment")
+            .Produces<OperatorAccessChange>()
+            .Produces(StatusCodes.Status404NotFound);
+
         api.MapPost("/resources/{resourceId}/effective-access/operator", SetOperatorAccess)
             .WithName("CloudShellControlPlane_SetOperatorAccess")
             .Accepts<SetOperatorAccessRequest>("application/json")
@@ -520,6 +530,22 @@ public static class CloudShellControlPlaneApiExtensions
         response.Headers.CacheControl = "private, no-store";
         var access = await resourceManager.InspectResourceAccessAsync(resourceId, request.Identifier, cancellationToken);
         return access is { IsDirectorySnapshot: true } ? Results.Ok(access) : Results.NotFound();
+    }
+
+    private static async Task<IResult> ReviewOperatorAssignments(IResourceManager resourceManager,
+        HttpResponse response, CancellationToken cancellationToken)
+    {
+        response.Headers.CacheControl = "private, no-store";
+        var result = await resourceManager.ReviewOperatorAssignmentsAsync(cancellationToken);
+        return result is null ? Results.NotFound() : Results.Ok(result);
+    }
+
+    private static async Task<IResult> RevokeOperatorAssignment(Guid assignmentId, [FromBody] OperatorAssignmentIssue issue,
+        IResourceManager resourceManager, HttpResponse response, CancellationToken cancellationToken)
+    {
+        response.Headers.CacheControl = "private, no-store";
+        var result = await resourceManager.RevokeOperatorAssignmentAsync(assignmentId, issue, cancellationToken);
+        return result is null ? Results.NotFound() : Results.Ok(result);
     }
 
     private static async Task<IResult> SetGroupOperatorAccess(

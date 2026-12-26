@@ -256,9 +256,94 @@ public sealed class InProcessControlPlane(
         if (key is null) return Denied();
 
         audit?.Subject = subject;
-        var changed = operators.Set(subject, key, grant);
+        var changed = operators.Set(subject, key, grant, wholeGroup ? null : target.Id, target.Group,
+            accessDirectory is IdentityAccessPrincipalResolver);
         audit?.Outcome = changed ? "applied" : "unchanged";
         return new(grant, changed);
+    }
+
+    private static bool CanReview(ClaimsCloudShellAuthorizationService caller, StoredOperatorAssignment entry) =>
+        entry.Subject is null ? caller.CanReviewLegacy :
+        caller.Subject != entry.Subject && caller.CanManageOperators(entry.ResourceId, entry.GroupId);
+
+    private async Task<IReadOnlyDictionary<string, bool>> CheckSubjectsAsync(
+        IEnumerable<StoredOperatorAssignment> entries, CancellationToken token)
+    {
+        if (accessDirectory is not null)
+        {
+            var subjects = entries.Where(e => e.Subject is not null && e.Local == (accessDirectory is IdentityAccessPrincipalResolver))
+                .Select(e => e.Subject!).ToHashSet();
+            if (subjects.Count > 0)
+            {
+                try { return await accessDirectory.CheckSubjectsAsync(subjects, token); }
+                catch (Exception) when (!token.IsCancellationRequested) { /* Unknown is never proof of deletion. */ }
+            }
+        }
+        return new Dictionary<string, bool>();
+    }
+
+    public async Task<OperatorAssignmentReview?> ReviewOperatorAssignmentsAsync(CancellationToken cancellationToken = default)
+    {
+        using var audit = accessAudit?.Begin(authorization, "review-operators", "assignments", cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (authorization is not ClaimsCloudShellAuthorizationService { Operators: { Enabled: true } operators } caller ||
+            !caller.IsAuthenticated || caller.Subject is null)
+        {
+            audit?.Outcome = "denied";
+            return null;
+        }
+
+        var entries = operators.Snapshot().Select(pair => pair.Value).Where(e => CanReview(caller, e)).ToArray();
+        var subjects = await CheckSubjectsAsync(entries, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        var checkTarget = operators.CaptureTargetCheck();
+        var findings = new List<OperatorAssignmentFinding>();
+        var incomplete = false;
+        foreach (var entry in entries)
+        {
+            if (!CanReview(caller, entry)) continue;
+            var issue = checkTarget(entry);
+            if (issue is null)
+            {
+                if (!subjects.TryGetValue(entry.Subject!, out var exists)) incomplete = true;
+                else if (!exists) issue = OperatorAssignmentIssue.PrincipalMissing;
+            }
+            if (issue is null) continue;
+            var visibleGroup = caller.CanAccessResourceGroup(entry.GroupId, CloudShellPermissions.ResourceGroups.Read);
+            findings.Add(new(entry.Id, issue.Value, entry.ResourceId, visibleGroup ? entry.GroupId : null,
+                entry.Subject?[..12]));
+        }
+        audit?.Outcome = "allowed";
+        return new(findings, incomplete);
+    }
+
+    public async Task<OperatorAccessChange?> RevokeOperatorAssignmentAsync(Guid assignmentId, OperatorAssignmentIssue issue,
+        CancellationToken cancellationToken = default)
+    {
+        using var audit = accessAudit?.Begin(authorization, "revoke-operator-assignment", assignmentId.ToString(), cancellationToken);
+        audit?.Outcome = "denied";
+        cancellationToken.ThrowIfCancellationRequested();
+        if (authorization is not ClaimsCloudShellAuthorizationService { Operators: { Enabled: true } operators } caller)
+            return null;
+        var (key, entry) = operators.Snapshot().SingleOrDefault(pair => pair.Value.Id == assignmentId);
+        if (entry is null || !CanReview(caller, entry)) return null;
+
+        var missing = issue == OperatorAssignmentIssue.PrincipalMissing && entry.Subject is { } subject &&
+            (await CheckSubjectsAsync([entry], cancellationToken)).TryGetValue(subject, out var exists) && !exists;
+        cancellationToken.ThrowIfCancellationRequested();
+        var checkTarget = operators.CaptureTargetCheck();
+        var current = checkTarget(entry);
+        if (current is null && missing) current = OperatorAssignmentIssue.PrincipalMissing;
+        if (current != issue || !CanReview(caller, entry)) return null;
+        audit?.Subject = entry.Subject;
+        audit?.Outcome = "failed";
+        if (!operators.Remove(key, entry))
+        {
+            audit?.Outcome = "denied";
+            return null;
+        }
+        audit?.Outcome = "applied";
+        return new(false, true);
     }
 
     public async Task<ResourceEffectiveAccess?> InspectResourceAccessAsync(

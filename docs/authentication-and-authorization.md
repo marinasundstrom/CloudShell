@@ -844,6 +844,39 @@ The group command targets the confirmed group even if a member later moves.
 Private audit operations `grant-group-operator` and `revoke-group-operator`
 use a group reference and omit the resource reference.
 
+### Operator assignment review
+
+Use [review and revocation](control-plane-api.md#review-operator-assignments)
+before reusing identifiers. The destination checks the same administrative
+permissions against the original resource or group, even after deletion.
+Review excludes the caller's own identified grants. It checks registrations
+and declarations independently of inventory visibility. A missing resource,
+changed provider or group, or deleted group qualifies. An empty group or
+offline provider alone does not. A move never reveals the new group.
+
+New entries also persist a unique assignment ID, original resource and
+group IDs and the resolver kind. Review shows a subject fingerprint prefix.
+Identity compares fingerprints with current local user IDs, so reusing a
+username does not restore access. External resolvers can implement
+`IResourceAccessPrincipalResolver.CheckSubjectsAsync` using
+`SubjectReference` for trusted principals. Return false only for confirmed
+absence. Omitted results, resolver changes and outages leave principal
+checks incomplete. Other target checks remain available.
+
+Older files contain only hashes. Existing grants still work. Repeat an
+exact grant to attach metadata or revoke it through the ordinary route.
+Only administrators with wildcard permissions and wildcard group scope can
+review and explicitly revoke an unverified legacy entry. It may still be
+active, even for the caller. Removing one retires all guarded operator
+streams because the subject is unknown. Back up the private volume before
+upgrading. Older binaries cannot read the new format after the first write.
+
+Revocation checks the reason and current authority again and removes only
+the reviewed grant version. Restored targets and replacement grants require
+a new review. Private audits record `review-operators` and
+`revoke-operator-assignment` with a fingerprint of the review scope or
+assignment ID. No directory search text is stored.
+
 ### Access auditing
 
 The destination Control Plane appends one private record per directory

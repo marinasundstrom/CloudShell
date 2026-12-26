@@ -71,6 +71,23 @@ caller qualifies. This operation targets the named group, including future
 members. Use the group route to remove the group assignment. Revoking on
 one member cannot override an inherited grant.
 
+### Review operator assignments
+
+Call `IResourceManager.ReviewOperatorAssignmentsAsync()` or
+`GET /api/control-plane/v1/operator-assignments/review`. The private,
+non-cacheable report includes scoped `findings` and
+`principalCheckIncomplete`. An empty list covers only eligible grants.
+Follow [destination review rules](authentication-and-authorization.md#operator-assignment-review)
+in clients, extensions, launchers and SDKs.
+
+After individual confirmation, call
+`RevokeOperatorAssignmentAsync(assignmentId, issue)` or
+`POST /api/control-plane/v1/operator-assignments/{assignmentId}/revoke`
+with the returned numeric `issue` as the JSON body (1 missing resource,
+2 changed registration, 3 missing group, 4 missing principal, 5 unverified
+legacy entry). Success returns the private operator change response.
+Unknown, stale and denied changes return 404 or null. Refresh after changes.
+
 ## Versioning
 
 The first HTTP API is versioned as `v1`:

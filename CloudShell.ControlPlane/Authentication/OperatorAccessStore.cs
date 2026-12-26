@@ -10,19 +10,22 @@ using Microsoft.Extensions.Configuration;
 
 namespace CloudShell.ControlPlane.Authentication;
 
+internal sealed record StoredOperatorAssignment(Guid Id, string Scope, string? Subject = null,
+    string? ResourceId = null, string? GroupId = null, bool Local = false);
+
 // One writer per destination data directory. Publish changes only after the atomic rename.
 internal sealed class OperatorAccessStore
 {
     internal const string LocalUserClaim = "cloudshell.local-user";
     private readonly string path;
     private readonly object gate = new();
-    private Dictionary<string, string> assignments = [];
+    private Dictionary<string, StoredOperatorAssignment> assignments = [];
     internal bool Enabled { get; }
-    private event Action<string>? Revoked;
+    private event Action<string?>? Revoked;
     private event Action<string>? MemberRemoved;
     private HashSet<string> groupSubjects = [];
 
-    private void IndexGroups() => groupSubjects = assignments.Values
+    private void IndexGroups() => groupSubjects = assignments.Values.Select(entry => entry.Scope)
         .Where(value => value.StartsWith("group:", StringComparison.Ordinal)).ToHashSet();
 
     internal bool HasGroupGrant(string subject)
@@ -43,9 +46,13 @@ internal sealed class OperatorAccessStore
         if (!Path.IsPathRooted(relative) && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
             return;
         Enabled = true;
-        assignments = File.Exists(path)
-            ? JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllBytes(path)) ?? throw new InvalidDataException()
-            : [];
+        if (!File.Exists(path)) return;
+        var entries = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(File.ReadAllBytes(path))
+            ?? throw new InvalidDataException();
+        foreach (var (key, value) in entries)
+            assignments[key] = value.ValueKind == JsonValueKind.String
+                ? new(Guid.NewGuid(), value.GetString()!)
+                : value.Deserialize<StoredOperatorAssignment>() ?? throw new InvalidDataException();
         IndexGroups();
     }
 
@@ -64,38 +71,65 @@ internal sealed class OperatorAccessStore
 
     internal string? Lookup(string key)
     {
-        lock (gate) return assignments.GetValueOrDefault(key);
+        lock (gate) return assignments.GetValueOrDefault(key)?.Scope;
     }
 
-    internal bool Set(string subject, OperatorKey key, bool grant)
+    internal KeyValuePair<string, StoredOperatorAssignment>[] Snapshot()
+    {
+        lock (gate) return assignments.ToArray();
+    }
+
+    internal bool Set(string subject, OperatorKey key, bool grant, string? resource, string? group, bool local)
     {
         lock (gate)
         {
             if (!Enabled) throw new InvalidOperationException("Operator assignments require private storage.");
-            if ((assignments.GetValueOrDefault(key.Id) == key.Scope) == grant) return false;
-            var next = new Dictionary<string, string>(assignments);
-            if (grant) next[key.Id] = key.Scope;
+            var current = assignments.GetValueOrDefault(key.Id);
+            var matches = current?.Scope == key.Scope;
+            // An exact repeat grant can supply the missing metadata for an older entry.
+            if (matches == grant && (!grant || current?.Subject is not null)) return false;
+            var next = new Dictionary<string, StoredOperatorAssignment>(assignments);
+            if (grant) next[key.Id] = new(Guid.NewGuid(), key.Scope, subject, resource, group, local);
             else next.Remove(key.Id);
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            try
-            {
-                var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
-                if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-                using (var stream = new FileStream(temp, options)) JsonSerializer.Serialize(stream, next);
-                File.Move(temp, path, overwrite: true);
-                assignments = next;
-                IndexGroups();
-            }
-            finally { File.Delete(temp); }
+            Save(next);
+            if (grant) return !matches;
         }
-        if (!grant) Revoked?.Invoke(subject);
+        Revoked?.Invoke(subject);
         return true;
+    }
+
+    internal bool Remove(string key, StoredOperatorAssignment expected)
+    {
+        lock (gate)
+        {
+            if (!Enabled || assignments.GetValueOrDefault(key) != expected) return false;
+            var next = new Dictionary<string, StoredOperatorAssignment>(assignments);
+            next.Remove(key);
+            Save(next);
+        }
+        Revoked?.Invoke(expected.Subject);
+        return true;
+    }
+
+    private void Save(Dictionary<string, StoredOperatorAssignment> next)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
+            if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            using (var stream = new FileStream(temp, options)) JsonSerializer.Serialize(stream, next);
+            File.Move(temp, path, overwrite: true);
+            assignments = next;
+            IndexGroups();
+        }
+        finally { File.Delete(temp); }
     }
 
     internal IDisposable Watch(string subject, Action revoke)
     {
-        void Changed(string id) { if (id == subject) revoke(); }
+        void Changed(string? id) { if (id is null || id == subject) revoke(); }
         void Moved(string group)
         {
             var key = OperatorKey.ForGroup(subject, group);
@@ -163,6 +197,34 @@ internal sealed class OperatorAccess(OperatorAccessStore store, EfCoreResourceSt
 
     internal void InvalidateGroup(string group) => store.InvalidateGroup(group);
 
-    internal bool Set(string subject, OperatorKey key, bool grant) => store.Set(subject, key, grant);
+    internal bool Set(string subject, OperatorKey key, bool grant, string? resource, string? group, bool local) =>
+        store.Set(subject, key, grant, resource, group, local);
+
+    internal KeyValuePair<string, StoredOperatorAssignment>[] Snapshot() => store.Snapshot();
+    internal bool Remove(string key, StoredOperatorAssignment expected) => store.Remove(key, expected);
+
+    // Review uses the unfiltered destination inventory. Share lookups only within one request.
+    internal Func<StoredOperatorAssignment, OperatorAssignmentIssue?> CaptureTargetCheck()
+    {
+        var groups = new Lazy<HashSet<string>>(() => registrations.GetResourceGroups().Select(g => g.Id)
+            .Concat(declarations.GetResourceGroups().Select(g => g.Id)).ToHashSet(StringComparer.OrdinalIgnoreCase));
+        var resources = new Dictionary<string, (string? Provider, string? Group)>();
+        return Check;
+
+        OperatorAssignmentIssue? Check(StoredOperatorAssignment entry)
+        {
+            if (entry.Subject is null) return OperatorAssignmentIssue.LegacyUnverified;
+            if (entry.ResourceId is { } resource)
+            {
+                if (!resources.TryGetValue(resource, out var registration))
+                    resources[resource] = registration = Registration(resource);
+                var (provider, group) = registration;
+                if (provider is null) return OperatorAssignmentIssue.ResourceMissing;
+                if (AccessAudit.Reference(provider, group) != entry.Scope) return OperatorAssignmentIssue.RegistrationChanged;
+            }
+            return entry.GroupId is { } id && !groups.Value.Contains(id) ? OperatorAssignmentIssue.GroupMissing : null;
+        }
+    }
+
     internal IDisposable Watch(string subject, Action revoke) => store.Watch(subject, revoke);
 }

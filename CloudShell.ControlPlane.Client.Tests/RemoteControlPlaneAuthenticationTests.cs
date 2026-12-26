@@ -394,6 +394,124 @@ public sealed class RemoteControlPlaneAuthenticationTests
         Assert.DoesNotContain(user, audit);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OrphanReviewRechecksOriginalScopeRegistrationAndGrantVersion(bool memory)
+    {
+        await using var app = await CreateIdentityProtectedAppAsync(includeLifecycleResource: true, useInMemoryIdentity: memory);
+        const string id = ContractLifecycleResourceProvider.ResourceId;
+        const string admin = "group-admin@example.test";
+        const string user = "operator@example.test";
+        const string password = "CloudShell123!";
+        var declarations = app.Services.GetRequiredService<ResourceDeclarationStore>();
+        declarations.AddResourceGroup("orders", "Orders");
+        declarations.AddResourceGroup("billing", "Billing");
+        declarations.AssignToGroup(id, "orders");
+        var config = (IConfigurationRoot)app.Configuration;
+        const string scope = "Authentication:RoleResourceGroups:TeamAdmin:0";
+        config[scope] = "orders";
+        config["Authentication:RolePermissions:TeamAdmin:0"] = CloudShellPermissions.All;
+        config.Reload();
+        await CreateIdentityUserAsync(app, admin, password, new Claim(ClaimTypes.Role, "TeamAdmin"));
+        await CreateIdentityUserAsync(app, user, password);
+        using var client = app.GetTestClient();
+        var token = await GetPasswordTokenAsync(client, admin, password);
+        var manager = CreateClient(app, new StaticBearerControlPlaneCredential(token), CreateOptions());
+        Assert.NotNull(await manager.SetOperatorAccessAsync(id, user, true));
+        Assert.NotNull(await manager.SetGroupOperatorAccessAsync("orders", user, true));
+        var review = await manager.ReviewOperatorAssignmentsAsync();
+        Assert.Empty(review!.Findings);
+        Assert.False(review.PrincipalCheckIncomplete);
+        declarations.AssignToGroup(id, "billing");
+        var moved = Assert.Single((await manager.ReviewOperatorAssignmentsAsync())!.Findings);
+        Assert.Equal(OperatorAssignmentIssue.RegistrationChanged, moved.Issue);
+        Assert.Equal("orders", moved.ResourceGroupId);
+        Assert.Equal(id, moved.ResourceId);
+        config[scope] = "billing";
+        config.Reload();
+        Assert.Empty((await manager.ReviewOperatorAssignmentsAsync())!.Findings);
+        Assert.Null(await manager.RevokeOperatorAssignmentAsync(moved.AssignmentId, moved.Issue));
+        config[scope] = "orders";
+        config.Reload();
+        declarations.AssignToGroup(id, "orders");
+        Assert.Null(await manager.RevokeOperatorAssignmentAsync(moved.AssignmentId, moved.Issue));
+        Assert.NotNull(await manager.SetOperatorAccessAsync(id, user, false));
+        Assert.NotNull(await manager.SetOperatorAccessAsync(id, user, true));
+        declarations.AssignToGroup(id, "billing");
+        Assert.Null(await manager.RevokeOperatorAssignmentAsync(moved.AssignmentId, moved.Issue));
+        var replacement = Assert.Single((await manager.ReviewOperatorAssignmentsAsync())!.Findings);
+        Assert.Null(await manager.RevokeOperatorAssignmentAsync(replacement.AssignmentId, OperatorAssignmentIssue.GroupMissing));
+        Assert.Equal(new OperatorAccessChange(false, true),
+            await manager.RevokeOperatorAssignmentAsync(replacement.AssignmentId, replacement.Issue));
+        declarations.AssignToGroup(id, "orders");
+        await using (var services = app.Services.CreateAsyncScope())
+        {
+            var users = services.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+            Assert.True((await users.DeleteAsync((await users.FindByNameAsync(user))!)).Succeeded);
+        }
+        await CreateIdentityUserAsync(app, user, password);
+        var deleted = Assert.Single((await manager.ReviewOperatorAssignmentsAsync())!.Findings);
+        Assert.Null(deleted.ResourceId);
+        Assert.Equal(OperatorAssignmentIssue.PrincipalMissing, deleted.Issue);
+        Assert.Equal(moved.SubjectReference, deleted.SubjectReference);
+        Assert.NotNull(await manager.RevokeOperatorAssignmentAsync(deleted.AssignmentId, deleted.Issue));
+        Assert.Empty((await manager.ReviewOperatorAssignmentsAsync())!.Findings);
+        Assert.Null(await manager.RevokeOperatorAssignmentAsync(deleted.AssignmentId, deleted.Issue));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OrphanReviewAfterRestartHandlesMissingTargetsAndLegacyFiles(bool legacy)
+    {
+        const string admin = "owner@example.test";
+        const string user = "operator@example.test";
+        const string password = "CloudShell123!";
+        var directory = Directory.CreateTempSubdirectory().FullName;
+        async Task<RemoteControlPlane> Administrator(WebApplication app)
+        {
+            await CreateIdentityUserAsync(app, admin, password, new Claim(ClaimTypes.Role, "CloudShell.Administrator"));
+            using var client = app.GetTestClient();
+            return CreateClient(app, new StaticBearerControlPlaneCredential(
+                await GetPasswordTokenAsync(client, admin, password)), CreateOptions());
+        }
+
+        await using (var app = await CreateIdentityProtectedAppAsync(true, true, dataDirectory: directory))
+        {
+            var manager = await Administrator(app);
+            await CreateIdentityUserAsync(app, user, password);
+            app.Services.GetRequiredService<ResourceDeclarationStore>().AddResourceGroup("orders", "Orders");
+            Assert.NotNull(await manager.SetGroupOperatorAccessAsync("orders", user, true));
+            Assert.NotNull(await manager.SetOperatorAccessAsync(ContractLifecycleResourceProvider.ResourceId, user, true));
+        }
+        var file = Assert.Single(Directory.GetFiles(Path.Combine(directory, "Data"), "operator-access-*.json"));
+        var content = File.ReadAllText(file);
+        Assert.DoesNotContain(user, content);
+        if (legacy)
+        {
+            using var json = System.Text.Json.JsonDocument.Parse(content);
+            var original = json.RootElement.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetProperty("Scope").GetString());
+            File.WriteAllText(file, System.Text.Json.JsonSerializer.Serialize(original));
+        }
+        await using (var app = await CreateIdentityProtectedAppAsync(useInMemoryIdentity: true, dataDirectory: directory))
+        {
+            var manager = await Administrator(app);
+            var findings = (await manager.ReviewOperatorAssignmentsAsync())!.Findings;
+            Assert.Equal(2, findings.Count);
+            if (legacy)
+                Assert.All(findings, finding => Assert.Equal(OperatorAssignmentIssue.LegacyUnverified, finding.Issue));
+            else
+            {
+                Assert.Contains(findings, finding => finding.Issue == OperatorAssignmentIssue.ResourceMissing);
+                Assert.Contains(findings, finding => finding.Issue == OperatorAssignmentIssue.GroupMissing);
+            }
+            foreach (var finding in findings)
+                Assert.NotNull(await manager.RevokeOperatorAssignmentAsync(finding.AssignmentId, finding.Issue));
+        }
+        Assert.Equal("{}", File.ReadAllText(file));
+    }
+
     [Fact]
     public async Task RemoteGroupOperatorAccessFollowsLiveAdministrativeScope()
     {
@@ -898,7 +1016,11 @@ public sealed class RemoteControlPlaneAuthenticationTests
             ["Identity:BuiltIn:Persistence:ConnectionString"] = "Data Source=Data/identity-client-identity-auth.db"
         });
 
-        if (dataDirectory is not null) builder.Configuration[CloudShellDataDirectory.ConfigurationKey] = dataDirectory;
+        if (dataDirectory is not null)
+        {
+            builder.Configuration[CloudShellDataDirectory.ConfigurationKey] = dataDirectory;
+            builder.Configuration["CloudShell:InstanceId"] = "test-destination";
+        }
         var controlPlane = builder.AddCloudShellControlPlane();
         if (useInMemoryIdentity || configureInMemoryIdentity is not null)
         {

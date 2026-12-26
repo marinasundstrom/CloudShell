@@ -16,6 +16,21 @@ public sealed record ResourceEffectiveAccess(
 
 public sealed record OperatorAccessChange(bool Granted, bool Changed);
 
+public enum OperatorAssignmentIssue
+{
+    ResourceMissing = 1,
+    RegistrationChanged,
+    GroupMissing,
+    PrincipalMissing,
+    LegacyUnverified
+}
+
+public sealed record OperatorAssignmentFinding(Guid AssignmentId, OperatorAssignmentIssue Issue,
+    string? ResourceId, string? ResourceGroupId, string? SubjectReference);
+
+public sealed record OperatorAssignmentReview(IReadOnlyList<OperatorAssignmentFinding> Findings,
+    bool PrincipalCheckIncomplete);
+
 public sealed record ResourcePermissionDecision(
     string Permission,
     bool Allowed,

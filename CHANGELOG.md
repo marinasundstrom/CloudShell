@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Review and revoke [orphaned operator assignments](docs/authentication-and-authorization.md#operator-assignment-review)
+  through the destination and remote client ([ADR-20261226-012](ADR.md#adr-20261226-012-review-operator-grants-in-their-original-scope)).
+
 - Verify destination administration changes and revoked settings writes
   with [live Keycloak delegation](docs/authentication-and-authorization.md#live-keycloak-delegation).
 

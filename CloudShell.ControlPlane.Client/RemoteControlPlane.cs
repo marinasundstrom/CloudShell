@@ -134,6 +134,19 @@ public sealed class RemoteControlPlane : IControlPlane
         string groupId, string identifier, bool grant, CancellationToken cancellationToken = default) =>
         ChangeOperatorAccessAsync($"resource-groups/{Escape(groupId)}", identifier, grant, cancellationToken);
 
+    public Task<OperatorAssignmentReview?> ReviewOperatorAssignmentsAsync(CancellationToken cancellationToken = default) =>
+        GetOptionalAsync<OperatorAssignmentReview>("operator-assignments/review", cancellationToken);
+
+    public async Task<OperatorAccessChange?> RevokeOperatorAssignmentAsync(Guid assignmentId, OperatorAssignmentIssue issue,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PostAsJsonAsync(
+            BuildUri($"operator-assignments/{assignmentId:D}/revoke"), issue, SerializerOptions, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadRequiredAsync<OperatorAccessChange>(response, cancellationToken);
+    }
+
     private async Task<OperatorAccessChange?> ChangeOperatorAccessAsync(
         string target, string identifier, bool grant, CancellationToken cancellationToken)
     {

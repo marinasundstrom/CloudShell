@@ -71,6 +71,12 @@ public interface IResourceManager
     Task<OperatorAccessChange?> SetGroupOperatorAccessAsync(string groupId, string identifier, bool grant,
         CancellationToken cancellationToken = default) => Task.FromResult<OperatorAccessChange?>(null);
 
+    Task<OperatorAssignmentReview?> ReviewOperatorAssignmentsAsync(CancellationToken cancellationToken = default)
+        => Task.FromResult<OperatorAssignmentReview?>(null);
+
+    Task<OperatorAccessChange?> RevokeOperatorAssignmentAsync(Guid assignmentId, OperatorAssignmentIssue issue,
+        CancellationToken cancellationToken = default) => Task.FromResult<OperatorAccessChange?>(null);
+
     Task<IReadOnlyList<Resource>> ListResourceChildrenAsync(
         string resourceId,
         CancellationToken cancellationToken = default);
