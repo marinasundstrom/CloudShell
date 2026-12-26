@@ -1,3 +1,4 @@
+using CloudShell.Abstractions.Authorization;
 using CloudShell.Client.Authentication;
 using CloudShell.Abstractions.ControlPlane;
 using CloudShell.Abstractions.Logs;
@@ -120,6 +121,10 @@ public sealed class RemoteControlPlane : IControlPlane
             cancellationToken);
         return response?.ToResource();
     }
+
+    public Task<ResourceEffectiveAccess?> GetEffectiveAccessAsync(
+        string resourceId, CancellationToken cancellationToken = default) =>
+        GetOptionalAsync<ResourceEffectiveAccess>($"resources/{Escape(resourceId)}/effective-access", cancellationToken);
 
     public async Task<IReadOnlyList<Resource>> ListResourceChildrenAsync(
         string resourceId,

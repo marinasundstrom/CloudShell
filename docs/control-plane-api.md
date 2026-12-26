@@ -8,6 +8,22 @@ Use **CloudShell Control Plane** for the service and **CloudShell Control Plane 
 
 Avoid naming the WebUI host as the control plane. The WebUI is the shell surface. The control plane owns resource inventory, registrations, lifecycle procedures, logs, and provider-backed operational data.
 
+## Effective access
+
+`GET /api/control-plane/v1/resources/{resourceId}/effective-access` returns the
+[effective access report](authentication-and-authorization.md#effective-resource-access)
+for the authenticated caller. The destination resolves group membership, scope
+and action permissions. A successful response contains `resourceId`, optional
+`resourceGroupId`, `accessLevel`, `resourcePermissions` and `groupPermissions`.
+Each decision includes `permission`, `allowed` and its matching `sources`.
+The route sets `Cache-Control: private, no-store`. Missing and hidden resources
+return 404. Environment admission still applies before the handler.
+
+Remote consumers use `IResourceManager.GetEffectiveAccessAsync`. A 404 maps to
+null, including on an older destination without the route. UI extensions,
+launchers and SDKs must keep reports scoped to that caller and destination.
+Never use a report to skip authorization or infer another user's grants.
+
 ## Versioning
 
 The first HTTP API is versioned as `v1`:

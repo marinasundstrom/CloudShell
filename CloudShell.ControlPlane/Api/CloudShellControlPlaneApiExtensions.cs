@@ -123,6 +123,11 @@ public static class CloudShellControlPlaneApiExtensions
             .Produces<ResourceResponse>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status404NotFound);
 
+        api.MapGet("/resources/{resourceId}/effective-access", GetEffectiveAccess)
+            .WithName("CloudShellControlPlane_GetEffectiveAccess")
+            .Produces<ResourceEffectiveAccess>()
+            .Produces(StatusCodes.Status404NotFound);
+
         api.MapGet("/resources/{resourceId}/children", ListResourceChildren)
             .WithName("CloudShellControlPlane_ListResourceChildren")
             .Produces<ResourceResponse[]>(StatusCodes.Status200OK);
@@ -471,6 +476,14 @@ public static class CloudShellControlPlaneApiExtensions
         return resource is null
             ? Results.NotFound()
             : Results.Ok(await CreateResourceResponse(resourceManager, resource, cancellationToken));
+    }
+
+    private static async Task<IResult> GetEffectiveAccess(
+        string resourceId, IResourceManager resourceManager, HttpResponse response, CancellationToken cancellationToken)
+    {
+        response.Headers.CacheControl = "private, no-store";
+        var access = await resourceManager.GetEffectiveAccessAsync(resourceId, cancellationToken);
+        return access is null ? Results.NotFound() : Results.Ok(access);
     }
 
     private static async Task<IResult> ListResourceChildren(

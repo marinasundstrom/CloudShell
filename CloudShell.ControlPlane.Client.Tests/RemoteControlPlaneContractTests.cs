@@ -336,6 +336,35 @@ public sealed class RemoteControlPlaneContractTests
     }
 
     [Fact]
+    public async Task EffectiveAccessIsCallerScopedAndNotCacheable()
+    {
+        const string id = "network:contract";
+        const string path = "/api/control-plane/v1/resources/network%3Acontract/effective-access";
+        await using var app = await CreateAppAsync(authorization: new PermissionAndResourceAuthorizationService(
+            [], (id, CloudShellPermissions.Resources.Read)));
+        using var http = app.GetTestClient();
+        using var response = await http.GetAsync(path + "?principalId=administrator");
+        response.EnsureSuccessStatusCode();
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        Assert.True(response.Headers.CacheControl?.Private);
+        var manager = CreateClient(app);
+        var report = await manager.GetEffectiveAccessAsync(id);
+        Assert.NotNull(report);
+        Assert.Equal(id, report.ResourceId);
+        Assert.Equal(ResourceAccessLevel.Read, report.AccessLevel);
+        Assert.Null(report.ResourceGroupId);
+        Assert.Empty(report.GroupPermissions);
+        Assert.Equal(ResourceGrantSourceKind.Policy, Assert.Single(Assert.Single(report.ResourcePermissions, p => p.Allowed).Sources).Kind);
+        var direct = await response.Content.ReadFromJsonAsync<ResourceEffectiveAccess>();
+        Assert.Equal(JsonSerializer.Serialize(report), JsonSerializer.Serialize(direct));
+
+        await using var hidden = await CreateAppAsync(authorization: new PermissionAndResourceAuthorizationService([]));
+        var denied = CreateClient(hidden);
+        Assert.Null(await denied.GetEffectiveAccessAsync(id));
+        Assert.Null(await denied.GetEffectiveAccessAsync("missing"));
+    }
+
+    [Fact]
     public async Task RemoteControlPlane_MapsCapabilitiesAndDeleteResults()
     {
         await using var app = await CreateAppAsync();

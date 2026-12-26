@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Serve [caller-scoped access reports](docs/control-plane-api.md#effective-access)
+  through the Control Plane API and remote resource manager.
+
 - Explain [effective resource access](docs/authentication-and-authorization.md#effective-resource-access)
   with the destination's matching permissions and scopes
   ([ADR-20261226-006](ADR.md#adr-20261226-006-explain-resource-access-at-the-destination)).
