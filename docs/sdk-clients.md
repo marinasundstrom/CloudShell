@@ -9,6 +9,9 @@ abstractions unless they expose that domain surface directly. Service-specific
 clients depend on the small shared client credential package and their own
 request/response contracts.
 
+Use the [installation client](connections.md#net-client) for caller-specific
+discovery and verified environment selection in tools and launchers.
+
 ## Projects
 
 - `CloudShell.Client`: shared SDK credential primitives, including

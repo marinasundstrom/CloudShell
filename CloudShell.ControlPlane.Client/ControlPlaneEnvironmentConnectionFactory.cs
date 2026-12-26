@@ -47,18 +47,26 @@ public sealed class ControlPlaneEnvironmentConnectionFactory(
         ArgumentNullException.ThrowIfNull(authorization);
         ArgumentNullException.ThrowIfNull(authorization.Credential);
         ArgumentNullException.ThrowIfNull(authorization.Scopes);
+        return Create(environment!, authorization, handlers.CreateHandler(TransportName));
+    }
+
+    internal static BoundControlPlaneEnvironment Create(ControlPlaneEnvironmentConnection environment,
+        ControlPlaneEnvironmentAuthorization authorization, HttpMessageHandler transport, CloudShellContext? context = null)
+    {
         var options = new RemoteControlPlaneOptions
         {
-            BaseAddress = environment!.BaseAddress,
+            BaseAddress = environment.BaseAddress,
             Credential = new() { Scopes = authorization.Scopes.ToArray() }
         };
         var authentication = new ControlPlaneAuthenticationHandler(authorization.Credential, Options.Create(options))
         {
-            InnerHandler = new PooledTransport(handlers.CreateHandler(TransportName))
+            InnerHandler = new PooledTransport(transport)
         };
         var boundary = new DestinationBoundary(environment.BaseAddress) { InnerHandler = authentication };
         var client = new HttpClient(boundary) { BaseAddress = environment.BaseAddress };
-        return new BoundControlPlaneEnvironment(environment, client, authorization, boundary);
+        if (context is not null)
+            client.DefaultRequestHeaders.Add(CloudShellConnectionIdentity.Header, context.Identity.ToHeaderValue());
+        return new BoundControlPlaneEnvironment(environment, client, authorization, boundary) { Context = context };
     }
 
     // The factory owns the pooled transport lifetime; disposing one connection must
@@ -107,6 +115,8 @@ public sealed partial class BoundControlPlaneEnvironment : IDisposable
         ContainerHostSettings = new RemoteDefaultContainerHostSettingsManager(client);
     }
 
+    internal HttpClient Client => client;
+    public CloudShellContext? Context { get; internal init; }
     public ControlPlaneEnvironmentConnection Environment { get; }
     public IControlPlane ControlPlane { get; }
     public ICloudShellControlPlaneUserSettingsProvider Settings { get; }

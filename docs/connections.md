@@ -61,3 +61,28 @@ to use its own approved shell origins and delegated credentials.
   The destination rejects mismatches with 403. This is a precondition.
   Normal authentication, environment and operation permissions still apply.
   Direct clients can omit the header. Discovery grants no resource access.
+
+## .NET client
+
+Use `CloudShellInstallationClient` from `CloudShell.ControlPlane.Client`
+with a trusted URL and a caller-specific `ControlPlaneCredential`.
+
+```csharp
+var installation = new CloudShellInstallationClient(new Uri("https://team.example.org/"), credential);
+var available = await installation.ListAsync(cancellationToken);
+var selected = available.Single(c => c.Identity.EnvironmentId == "test");
+using var connection = await installation.ConnectAsync("test", selected, cancellationToken);
+var groups = await connection.ControlPlane.ListResourceGroupsAsync(cancellationToken);
+```
+
+The client verifies each candidate against its own Control Plane and omits
+unreachable or denied destinations. Both the directory and the destination
+must agree on exact identity, including identifier casing. Use HTTPS
+(loopback HTTP for development). Relative mounts stay under the installation
+base path. Redirects and cookies are disabled.
+
+Pass the saved `CloudShellContext` as the expected selection when reopening a
+connection. Reconnect rediscovers the mount and checks identity again.
+Dispose each independent `BoundControlPlaneEnvironment` after use.
+Launchers and other SDKs should follow the same checks, scope and disposal
+rules. Local launchers continue to own their foreground host.

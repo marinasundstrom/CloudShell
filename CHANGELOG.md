@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Add [verified installation connections](connections.md#net-client) to the
+  Control Plane SDK with fresh discovery and identity checks on reconnect.
+
 - Discover authorized [installation environments](docs/connections.md)
   and check expected contexts at the destination
   ([ADR-20261226-028](ADR.md#adr-20261226-028-verify-installation-contexts-at-each-destination)).
