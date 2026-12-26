@@ -5,7 +5,7 @@
 - Status: Partially implemented
 - Strategy fit: High. Teams need to deploy, operate and diagnose apps together.
 - Canonical feature docs: [Hosting](../../hosting-model.md), [authorization](../../authentication-and-authorization.md), [container apps](../../resources/container-apps.md) and [deployments](../../orchestration-and-deployments.md).
-- Remaining action: Grant and revoke operator access within explicitly administered scopes.
+- Remaining action: Extend scoped operator access to group assignments and verify live revocation.
 - Out of scope: Shared multi-tenant Control Planes, cluster scheduling, host shells and autonomous changes.
 
 ## Environment admission follow-up
@@ -30,8 +30,9 @@ explains the signed-in caller's grants.
 [Scoped inspection](../../authentication-and-authorization.md#scoped-principal-inspection)
 provides a directory snapshot for one exact principal on a readable resource.
 [Access auditing](../../authentication-and-authorization.md#access-auditing)
-covers inspections, permission commands and role mapping reloads. Extend
-these boundaries to operator grant mutations.
+covers inspections, permission commands and role mapping reloads. [Operator access](../../authentication-and-authorization.md#operator-access)
+covers individual registered resources. Extend administration to groups and
+handle orphaned assignments when resources or directory identities change.
 
 Give administrators a way to inspect, grant and revoke access for users,
 groups and automation identities. Show the source and scope of each grant.

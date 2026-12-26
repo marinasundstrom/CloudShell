@@ -42,7 +42,7 @@
                 </div>
                 @if (Loading)
                 {
-                    <span role="status">@L["Checking directory access…"]</span>
+                    <span role="status">@L[PendingGrant is null ? "Checking directory access…" : "Updating operator access…"]</span>
                 }
                 else if (InspectionUnavailable)
                 {
@@ -52,6 +52,42 @@
                 {
                     <strong role="status">@L["Directory snapshot • {0}", L[snapshot.AccessLevel.ToString()].Value]</strong>
                     @Details(snapshot)
+                }
+                @if (report.CanManageOperators)
+                {
+                    <h4>@L["Operator access"]</h4>
+                    <span>@L["Operators can read this resource and run supported lifecycle actions. Revoking this assignment leaves other grants in place."]</span>
+                    @if (PendingGrant is { } grant)
+                    {
+                        <strong>@L[grant ? "Grant operator access to {0} on {1}?" : "Revoke operator access for {0} on {1}?", Identifier!.Trim(), ResourceId]</strong>
+                        <div class="access-commands">
+                            <FluentButton Appearance="Appearance.Accent" OnClick="ApplyAsync" Disabled="@Loading">
+                                @L[grant ? "Confirm grant" : "Confirm revocation"]
+                            </FluentButton>
+                            <FluentButton OnClick="@(() => PendingGrant = null)" Disabled="@Loading">@L["Cancel"]</FluentButton>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="access-commands">
+                            <FluentButton OnClick="@(() => Prepare(true))" Disabled="@CannotChange">@L["Grant operator access"]</FluentButton>
+                            <FluentButton OnClick="@(() => Prepare(false))" Disabled="@CannotChange">@L["Revoke operator access"]</FluentButton>
+                        </div>
+                    }
+                    @if (ChangeFailed)
+                    {
+                        <span role="alert">@L["Could not confirm the change. Check your scope and inspect access again."]</span>
+                    }
+                    else if (Change is { } result)
+                    {
+                        <span role="status">@L[(result.Granted, result.Changed) switch
+                        {
+                            (true, true) => "Operator access granted.",
+                            (true, false) => "Operator access was already assigned.",
+                            (false, true) => "Operator assignment revoked.",
+                            _ => "No operator assignment was present."
+                        }]</span>
+                    }
                 }
             </section>
         }
@@ -69,6 +105,45 @@
     private string? Identifier;
     private ResourceEffectiveAccess? Inspection;
     private bool InspectionUnavailable;
+    private bool? PendingGrant;
+    private OperatorAccessChange? Change;
+    private bool ChangeFailed;
+    private bool CannotChange => Loading || Report?.CanManageOperators != true ||
+        string.IsNullOrWhiteSpace(Identifier) || Identifier.Length > 256;
+
+    private void Prepare(bool grant)
+    {
+        if (CannotChange) return;
+        ClearInspection();
+        PendingGrant = grant;
+    }
+
+    private async Task ApplyAsync()
+    {
+        if (CannotChange || PendingGrant is not { } grant) return;
+        using var request = new CancellationTokenSource();
+        Request = request;
+        try
+        {
+            var result = await Resources.SetOperatorAccessAsync(ResourceId, Identifier!.Trim(), grant, request.Token);
+            if (request.IsCancellationRequested) return;
+            Change = result;
+            ChangeFailed = result is null;
+        }
+        catch (Exception)
+        {
+            if (!request.IsCancellationRequested) ChangeFailed = true;
+        }
+        finally
+        {
+            if (Request == request)
+            {
+                PendingGrant = null;
+                Request = null;
+            }
+        }
+    }
+
 
     private RenderFragment Details(ResourceEffectiveAccess report) => @<text>
         @Decisions(report.ResourcePermissions)
@@ -113,6 +188,7 @@
         ResourceGrantSourceKind.ResourceGroupClaim => L[source.Wildcard ? "Claim covers all groups" : "Resource group claim"],
         ResourceGrantSourceKind.ResourceClaim => L[source.Wildcard ? "Claim covers all resources" : "Resource scope claim"],
         ResourceGrantSourceKind.ResourcePermissionClaim => L["Direct resource permission claim"],
+        ResourceGrantSourceKind.OperatorAssignment => L["Direct operator assignment"],
         ResourceGrantSourceKind.ManagePermission => L["Included in Manage resource"],
         ResourceGrantSourceKind.AuthorizationDisabled => L["Authorization disabled on this Control Plane"],
         _ => L["Control Plane policy"]
@@ -166,6 +242,9 @@
         Request = null;
         Inspection = null;
         InspectionUnavailable = false;
+        PendingGrant = null;
+        Change = null;
+        ChangeFailed = false;
     }
 
     private void Hide()

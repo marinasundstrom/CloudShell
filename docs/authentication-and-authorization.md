@@ -737,6 +737,15 @@ custom action, terminal, deployment or workload grant. Existing sessions
 observe changes at the next authorization check. Revocation closes that
 principal's guarded log sessions so they must authorize again.
 
+In Resource Manager open **My access** on Overview or Access control and
+select **Check my access**. An eligible administrator can enter the exact
+directory identifier, choose **Grant operator access** or **Revoke operator
+access** and confirm the identifier and resource. Editing the identifier
+clears pending confirmation. A prior inspection is optional so a first
+grant works when no resource report exists. Inspect again to see independent
+sources. [Remote clients](control-plane-api.md#change-operator-access)
+use the same policy and explicit grant flag.
+
 Each Control Plane owns a private `Data/operator-access-*.json` file under
 its data directory. Use one writer per destination and protect the volume
 from untrusted writes. Assignments are disabled if their data file would

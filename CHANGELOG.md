@@ -12,6 +12,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 - Disable operator assignments when their configured storage path is under the web root.
 
+- Add confirmed [operator grant and revoke controls](docs/authentication-and-authorization.md#operator-access)
+  to My access on resource overview and access control pages.
+
 - Expose [operator access changes](docs/control-plane-api.md#change-operator-access)
   through the private destination API and remote resource manager.
 
