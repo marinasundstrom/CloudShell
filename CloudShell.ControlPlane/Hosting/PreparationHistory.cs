@@ -19,7 +19,7 @@ internal sealed class PreparationHistory(DbConnection db, string? resource = nul
         var top = db is SqliteConnection ? "" : "TOP (50)";
         command.CommandText = $"""
             SELECT {top} AttemptId, TriggerKind, StartedUtc, FinishedUtc, Outcome, ExitCode,
-                ROW_NUMBER() OVER (ORDER BY AttemptSequence)
+                ROW_NUMBER() OVER (ORDER BY AttemptSequence), RetryActor, AuditEventId
             FROM {table}
             WHERE ScopeKey = @scope AND EventKey = @event AND Phase = @phase
             ORDER BY AttemptSequence DESC {limit}
@@ -34,23 +34,29 @@ internal sealed class PreparationHistory(DbConnection db, string? resource = nul
             result.Add(new(Guid.ParseExact(reader.GetString(0), "N"), reader.GetInt64(6),
                 Enum.Parse<PreparationTrigger>(reader.GetString(1)), Utc(2), reader.IsDBNull(3) ? null : Utc(3),
                 reader.IsDBNull(4) ? PreparationOutcome.Unconfirmed : Enum.Parse<PreparationOutcome>(reader.GetString(4)),
-                reader.IsDBNull(5) ? null : reader.GetInt32(5)));
+                reader.IsDBNull(5) ? null : reader.GetInt32(5))
+            {
+                RetryAudit = reader.IsDBNull(7) || reader.IsDBNull(8) ? null :
+                    new(reader.GetString(7), Guid.ParseExact(reader.GetString(8), "N"))
+            });
         return result;
     }
 
     internal void Run(string scope, string? eventId, string phase, PreparationTrigger trigger,
-        Func<Guid, ScriptResult> execute, Action<DbTransaction>? complete = null)
+        Func<Guid, ScriptResult> execute, Action<DbTransaction>? complete = null, PreparationRetryAudit? audit = null)
     {
         var id = Guid.NewGuid();
         using (var start = Command(id, $"""
-            INSERT INTO {table}(AttemptId, ScopeKey, EventKey, Phase, TriggerKind, StartedUtc)
-            VALUES (@attempt, @scope, @event, @phase, @trigger, {now})
+            INSERT INTO {table}(AttemptId, ScopeKey, EventKey, Phase, TriggerKind, StartedUtc, RetryActor, AuditEventId)
+            VALUES (@attempt, @scope, @event, @phase, @trigger, {now}, @actor, @audit)
             """))
         {
             Bind(start, "@scope", scope);
             Bind(start, "@event", eventId ?? "");
             Bind(start, "@phase", phase);
             Bind(start, "@trigger", trigger.ToString());
+            Bind(start, "@actor", (object?)audit?.Actor ?? DBNull.Value);
+            Bind(start, "@audit", (object?)audit?.AuditEventId.ToString("N") ?? DBNull.Value);
             start.ExecuteNonQuery();
         }
 

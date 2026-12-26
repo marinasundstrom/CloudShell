@@ -33,7 +33,10 @@ cannot authorize retry. Responses use private, no-store caching.
   A `PreparationAttempt` carries a unique ID, number, trigger
   (`Registration`, `Retry` or `Startup`), UTC start, optional finish,
   [outcome](resource-storage.md#preparation-history) and optional numeric exit code.
-  `Retry` denotes a manual request. Repeated host registrations retain
+  `Retry` denotes a manual request. New manual attempts include `retryAudit`
+  with `actor` (destination access audit fingerprint) and `auditEventId`
+  (GUID). Treat missing or null attribution as unknown on older retries.
+  The destination derives both values. Repeated host registrations retain
   `Registration`. Missing history on older servers defaults to empty lists.
 - `POST /api/control-plane/v1/lifecycle-events/retry` accepts a JSON string
   containing the event GUID. The destination rechecks the ID and completion

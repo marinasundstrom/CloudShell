@@ -34,15 +34,19 @@ internal sealed class LifecycleEventManager(ICloudShellAuthorizationService auth
     public async Task<bool?> RetryLifecycleEventAsync(Guid eventId, CancellationToken cancellationToken = default)
     {
         using var attempt = audit.Begin(authorization, "retry-lifecycle", eventId.ToString("N"), cancellationToken);
-        if (eventId == Guid.Empty || !Authorized() || storage?.Lifecycle is not { } registration)
+        if (eventId == Guid.Empty || !Authorized() || attempt.Actor is "anonymous" or "unidentified" ||
+            storage?.Lifecycle is not { } registration)
         {
             attempt.Outcome = "unavailable";
             return null;
         }
         try
         {
-            var applied = await Task.Run(() => registration.Retry(eventId,
-                () => !cancellationToken.IsCancellationRequested && Authorized()), cancellationToken);
+            var retry = new AssignmentRetry(eventId, new(attempt.Actor, attempt.EventId),
+                () => !cancellationToken.IsCancellationRequested &&
+                    authorization is ClaimsCloudShellAuthorizationService { CanAdministerLifecycle: true } claims &&
+                    claims.AuditActor == attempt.Actor);
+            var applied = await Task.Run(() => registration.Retry(retry), cancellationToken);
             attempt.Outcome = applied ? "completed" : "unavailable";
             return applied ? true : null;
         }

@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Attribute manual preparation retries to the destination audit actor and
+  event ([ADR-20261226-027](ADR.md#adr-20261226-027-attribute-manual-retries-at-the-destination)).
+  Rerun [lifecycle.sql](eng/sql/lifecycle.sql) before upgrading SQL Server hosts.
+
 - Show [preparation diagnostics and history](docs/resource-storage.md#review-and-retry)
   in Resource Manager settings, including earlier failures after recovery.
 

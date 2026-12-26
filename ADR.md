@@ -11,6 +11,15 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-027: Attribute manual retries at the destination
+
+Bind a manual preparation retry to the authenticated destination principal
+and its access audit event when the attempt starts. Recheck the actor and
+permission under the delivery lock. Store the existing issuer-qualified
+fingerprint, never a caller-supplied identity or raw claim. The scoped
+[journal](docs/resource-storage.md#preparation-history) retains attribution
+even if delivery is interrupted or the private audit sink fails.
+
 ### ADR-20261226-026: Journal each preparation invocation
 
 Keep the creation event as the idempotency key and allocate a different

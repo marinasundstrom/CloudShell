@@ -910,6 +910,13 @@ issuer and value for sub, name identifier, client ID or name in that order.
 Issuer differences can produce different references across providers.
 Treat fingerprints as sensitive. Short identifiers can be guessed.
 
+For `retry-lifecycle`, the resource input is the creation event GUID in
+compact lowercase format. The [preparation journal](resource-storage.md#preparation-history)
+copies the actor and audit event ID at the start of an authorized manual
+execution. Administrators with lifecycle review access can correlate the
+attempt with this private record. Rejected requests stay in the private
+audit only. Lifecycle permissions do not grant access to the audit file.
+
 Grant and revoke commands record the requested principal (kind name,
 provider ID and principal ID) and permission (one string) as references.
 The declaration store distinguishes `applied` from `unchanged` under its

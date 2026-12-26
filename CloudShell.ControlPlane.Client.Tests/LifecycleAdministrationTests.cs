@@ -4,6 +4,7 @@ using CloudShell.ControlPlane.Authentication;
 using CloudShell.ControlPlane.Hosting;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using System.Net;
 using System.Security.Claims;
@@ -14,6 +15,12 @@ namespace CloudShell.ControlPlane.Client.Tests;
 public sealed class LifecycleAdministrationTests : IDisposable
 {
     private readonly DirectoryInfo root = Directory.CreateTempSubdirectory();
+
+    private sealed class AuditSink : IAccessAuditSink
+    {
+        public readonly System.Collections.Concurrent.ConcurrentQueue<AccessAuditEntry> Entries = new();
+        public void Append(AccessAuditEntry entry) => Entries.Enqueue(entry);
+    }
 
     [Fact, Trait("Category", "Integration")]
     public async Task RecoveryAdmitsOnlyDestinationAdministratorsAndRetriesExactlyTheSelectedEvent()
@@ -35,6 +42,7 @@ public sealed class LifecycleAdministrationTests : IDisposable
         {
             BuiltInAuthority = new() { Issuer = issuer, SigningKeyPem = key.ExportPkcs8PrivateKeyPem() }
         }));
+        var sink = new AuditSink();
         WebApplicationBuilder Builder(string environment)
         {
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions
@@ -43,12 +51,16 @@ public sealed class LifecycleAdministrationTests : IDisposable
                 Args = ["--hostBuilder:reloadConfigOnChange=false"]
             });
             builder.WebHost.UseTestServer();
+            builder.Services.AddSingleton<IAccessAuditSink>(sink);
             var config = builder.Configuration;
             config["CloudShell:EnvironmentAccess:TenantId"] = "alpha";
             config["CloudShell:EnvironmentAccess:EnvironmentId"] = environment;
             config["CloudShell:EnvironmentAccess:Members:0:Issuer"] = issuer;
             config["CloudShell:EnvironmentAccess:Members:0:Subject"] = "alice";
             config["CloudShell:EnvironmentAccess:Members:0:EnvironmentIds:0"] = environment;
+            config["CloudShell:EnvironmentAccess:Members:1:Issuer"] = issuer;
+            config["CloudShell:EnvironmentAccess:Members:1:Subject"] = "second-admin";
+            config["CloudShell:EnvironmentAccess:Members:1:EnvironmentIds:0"] = environment;
             config["CloudShell:ResourceStorage:Root"] = "state";
             config["CloudShell:ResourceStorage:FilesRoot"] = "missing";
             config["CloudShell:ResourceStorage:FilesRootId"] = "share";
@@ -63,6 +75,19 @@ public sealed class LifecycleAdministrationTests : IDisposable
         Assert.Throws<InvalidOperationException>(() => CloudShellLifecycle.CreateEnvironment(Builder("test")));
         var attempts = Path.Combine(root.FullName, "attempts");
         var ids = File.ReadAllLines(attempts).Select(Guid.Parse).ToArray();
+        // Simulate upgrading a journal with existing attempts and no attribution columns.
+        var database = Assert.Single(root.GetFiles("assignments.db", SearchOption.AllDirectories));
+        using (var db = new Microsoft.Data.Sqlite.SqliteConnection(
+            new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder { DataSource = database.FullName, Pooling = false }.ToString()))
+        {
+            db.Open();
+            using var command = db.CreateCommand();
+            command.CommandText = """
+                ALTER TABLE preparation_attempts DROP COLUMN RetryActor;
+                ALTER TABLE preparation_attempts DROP COLUMN AuditEventId;
+                """;
+            command.ExecuteNonQuery();
+        }
         await using var app = CloudShellLifecycle.BuildRecoveryHost(Builder("test"));
         await app.StartAsync();
         using var http = app.GetTestClient();
@@ -101,6 +126,7 @@ public sealed class LifecycleAdministrationTests : IDisposable
         Assert.Null(await client.RetryLifecycleEventAsync(ids[0]));
         Assert.Null(await client.RetryLifecycleEventAsync(review.Events[0].EventId));
         Assert.False(await client.RetryLifecycleEventAsync(ids[1]));
+        Login("second-admin", CloudShellPermissions.ControlPlane.Configure);
         File.WriteAllText(Path.Combine(root.FullName, "ready"), "");
         var results = await Task.WhenAll(client.RetryLifecycleEventAsync(ids[1]), client.RetryLifecycleEventAsync(ids[1]));
         Assert.Single(results, r => r == true);
@@ -114,6 +140,16 @@ public sealed class LifecycleAdministrationTests : IDisposable
             history.Select(a => a.Outcome));
         Assert.Equal(0, history[0].ExitCode);
         Assert.All(history.Take(2), a => Assert.Equal(PreparationTrigger.Retry, a.Trigger));
+        Assert.Null(original.RetryAudit);
+        var retries = sink.Entries.Where(e => e.Operation == "retry-lifecycle" && e.Outcome != "unavailable").ToArray();
+        Assert.Equal(["failed", "completed"], retries.Select(e => e.Outcome));
+        Assert.NotEqual(retries[0].Actor, retries[1].Actor);
+        Assert.Equal(retries.Reverse().Select(e => new PreparationRetryAudit(e.Actor, e.EventId)),
+            history.Take(2).Select(a => a.RetryAudit));
+        var report = await http.GetStringAsync(route);
+        Assert.DoesNotContain("alice", report);
+        Assert.DoesNotContain("second-admin", report);
+        Assert.DoesNotContain(issuer, report);
         Assert.Equal(original, history[2]);
         Assert.Equal(File.ReadAllLines(Path.Combine(root.FullName, "invocations")).Skip(1).Reverse().Select(Guid.Parse),
             history.Select(a => a.AttemptId));
@@ -143,6 +179,7 @@ public sealed class LifecycleAdministrationTests : IDisposable
         {
             Assert.Null(a.ExitCode);
             Assert.Equal(PreparationTrigger.Startup, a.Trigger);
+            Assert.Null(a.RetryAudit);
             Assert.NotNull(a.FinishedUtc);
         });
     }

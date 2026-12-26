@@ -196,6 +196,20 @@ gets a fresh `CLOUDSHELL_ATTEMPT_ID`. Use it to find the corresponding
 provisioner logs. Continue to deduplicate external creation work by
 `CLOUDSHELL_EVENT_ID`, which stays stable across retries.
 
+Manual retries record the initiating principal's [access audit fingerprint](authentication-and-authorization.md#access-auditing)
+and the destination audit event ID before launching the script. Match the ID
+to a private `retry-lifecycle` entry. Compare the fingerprint with the
+issuer and subject of a known account using the linked audit rules. Treat
+fingerprints as sensitive. Shared credentials identify the service account
+only. A crash or audit sink failure may leave no matching private entry.
+The attempt still identifies the caller. Scripts receive neither field.
+
+Retries require an identifiable authenticated principal. Rejected requests
+create no script attempt. Registration and startup runs have no manual
+initiator. Older attempts retain their original results without backfill.
+SQLite upgrades automatically. Rerun [lifecycle.sql](../eng/sql/lifecycle.sql)
+on existing SQL Server databases before upgrading.
+
 | Outcome | Administrator action |
 | --- | --- |
 | Succeeded | No action required. |

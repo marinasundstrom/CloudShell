@@ -7,11 +7,13 @@ internal enum AssignmentEventKind { TenantCreated, EnvironmentCreated }
 
 internal sealed record AssignmentEvent(AssignmentEventKind Kind, string Id, string Partition, Guid AttemptId);
 
+internal sealed record AssignmentRetry(Guid EventId, PreparationRetryAudit Audit, Func<bool> Authorized);
+
 internal interface IAssignmentJournal : IDisposable
 {
     PreparationHistory History { get; }
     LifecycleEvent? Read(AssignmentEventKind kind, string scope, bool hasHandler);
-    bool Apply(AssignmentEventKind kind, string scope, Func<AssignmentEvent, ScriptResult>? deliver, Guid? retry = null, Func<bool>? authorized = null);
+    bool Apply(AssignmentEventKind kind, string scope, Func<AssignmentEvent, ScriptResult>? deliver, AssignmentRetry? retry = null);
 }
 
 internal sealed record AssignmentLifecycle(string? Tenant, string? Environment, string? TenantPartition,
@@ -45,19 +47,20 @@ internal sealed record AssignmentLifecycle(string? Tenant, string? Environment, 
         };
     }
 
-    internal bool Retry(Guid id, Func<bool> authorized)
+    internal bool Retry(AssignmentRetry retry)
     {
+        var id = retry.EventId;
         using var journal = Open();
         if (TenantPartition is not null)
         {
             var parent = journal.Read(AssignmentEventKind.TenantCreated, TenantPartition, TenantCreated is not null);
             if (parent?.EventId == id)
-                return parent.CanRetry && journal.Apply(AssignmentEventKind.TenantCreated, TenantPartition, TenantCreated, id, authorized);
+                return parent.CanRetry && journal.Apply(AssignmentEventKind.TenantCreated, TenantPartition, TenantCreated, retry);
             if (parent?.CompletedUtc is null) return false;
         }
         var child = journal.Read(AssignmentEventKind.EnvironmentCreated, Partition!, EnvironmentCreated is not null);
         return child?.EventId == id && child.CanRetry &&
-            journal.Apply(AssignmentEventKind.EnvironmentCreated, Partition!, EnvironmentCreated, id, authorized);
+            journal.Apply(AssignmentEventKind.EnvironmentCreated, Partition!, EnvironmentCreated, retry);
     }
 }
 
@@ -104,6 +107,19 @@ internal sealed class LocalAssignmentJournal : IAssignmentJournal
                     ON preparation_attempts(ScopeKey, EventKey, Phase, AttemptSequence);
                 """;
             schema.ExecuteNonQuery();
+            // The journal lock also serializes upgrades of existing local databases.
+            schema.CommandText = "SELECT COUNT(*) FROM pragma_table_info('preparation_attempts') WHERE name = 'RetryActor'";
+            if (schema.ExecuteScalar() is 0L)
+            {
+                using var upgrade = db.BeginTransaction();
+                schema.Transaction = upgrade;
+                schema.CommandText = """
+                    ALTER TABLE preparation_attempts ADD COLUMN RetryActor TEXT;
+                    ALTER TABLE preparation_attempts ADD COLUMN AuditEventId TEXT;
+                    """;
+                schema.ExecuteNonQuery();
+                upgrade.Commit();
+            }
         }
         catch
         {
@@ -131,25 +147,25 @@ internal sealed class LocalAssignmentJournal : IAssignmentJournal
             reader.IsDBNull(2) ? null : Utc(2), hasHandler && reader.IsDBNull(2));
     }
 
-    public bool Apply(AssignmentEventKind kind, string scope, Func<AssignmentEvent, ScriptResult>? deliver, Guid? retry = null, Func<bool>? authorized = null)
+    public bool Apply(AssignmentEventKind kind, string scope, Func<AssignmentEvent, ScriptResult>? deliver, AssignmentRetry? retry = null)
     {
         if (retry is null) Insert(kind, scope, deliver is null);
 
         using var command = db.CreateCommand();
         command.Parameters.AddWithValue("$scope", scope);
         command.CommandText = "SELECT event_id FROM assignments WHERE partition = $scope AND completed_utc IS NULL";
-        if (command.ExecuteScalar() is not string id || retry.HasValue && id != retry.Value.ToString("N")) return false;
+        if (command.ExecuteScalar() is not string id || retry is not null && id != retry.EventId.ToString("N")) return false;
         if (deliver is null) throw new InvalidOperationException($"Pending {kind} requires a preparation script.");
-        if (authorized is not null && !authorized()) return false;
+        if (retry is not null && !retry.Authorized()) return false;
         History.Run(scope, id, kind == AssignmentEventKind.TenantCreated ? "tenant" : "environment",
-            retry.HasValue ? PreparationTrigger.Retry : PreparationTrigger.Registration,
+            retry is not null ? PreparationTrigger.Retry : PreparationTrigger.Registration,
             attempt => deliver(new(kind, id, scope, attempt)), transaction =>
             {
                 command.Transaction = (SqliteTransaction)transaction;
                 command.CommandText = "UPDATE assignments SET completed_utc = CURRENT_TIMESTAMP WHERE partition = $scope AND event_id = $id AND completed_utc IS NULL";
                 command.Parameters.AddWithValue("$id", id);
                 if (command.ExecuteNonQuery() != 1) throw new InvalidOperationException("Assignment changed.");
-            });
+            }, retry?.Audit);
         return true;
     }
 

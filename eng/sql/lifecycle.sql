@@ -28,3 +28,8 @@ BEGIN
     CREATE INDEX IX_CloudShellPreparationAttempts_History
         ON dbo.CloudShellPreparationAttempts(ScopeKey, EventKey, Phase, AttemptSequence);
 END;
+
+IF COL_LENGTH('dbo.CloudShellPreparationAttempts', 'RetryActor') IS NULL
+    ALTER TABLE dbo.CloudShellPreparationAttempts ADD RetryActor char(64) NULL;
+IF COL_LENGTH('dbo.CloudShellPreparationAttempts', 'AuditEventId') IS NULL
+    ALTER TABLE dbo.CloudShellPreparationAttempts ADD AuditEventId char(32) NULL;

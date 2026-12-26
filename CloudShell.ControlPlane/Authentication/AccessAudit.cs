@@ -61,7 +61,7 @@ public sealed class AccessAudit(IAccessAuditSink sink, ResourceEnvironmentScope 
         if (user.Identity is not ClaimsIdentity { IsAuthenticated: true } identity) return "anonymous";
         var id = identity.FindFirst("sub") ?? identity.FindFirst(ClaimTypes.NameIdentifier)
             ?? identity.FindFirst("client_id") ?? identity.FindFirst(identity.NameClaimType);
-        return id is null ? "unidentified" : Reference(id.Issuer, id.Value);
+        return string.IsNullOrWhiteSpace(id?.Value) ? "unidentified" : Reference(id.Issuer, id.Value);
     }
 
     internal void RecordMapping(string role, string value, bool group, bool added) =>
@@ -80,6 +80,8 @@ public sealed class AccessAudit(IAccessAuditSink sink, ResourceEnvironmentScope 
 
     internal sealed class Attempt(AccessAudit audit, AccessAuditEntry entry, CancellationToken token) : IDisposable
     {
+        internal Guid EventId => entry.EventId;
+        internal string Actor => entry.Actor;
         public string Outcome { get; set; } = "failed";
         public string? Permission { get; set; }
         public string? Subject { get; set; }

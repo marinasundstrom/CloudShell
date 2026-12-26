@@ -72,7 +72,7 @@ internal sealed class SqlServerAssignmentJournal : IAssignmentJournal
             hasHandler && reader.IsDBNull(2) && reader.GetBoolean(3));
     }
 
-    public bool Apply(AssignmentEventKind kind, string scope, Func<AssignmentEvent, ScriptResult>? deliver, Guid? retry = null, Func<bool>? authorized = null)
+    public bool Apply(AssignmentEventKind kind, string scope, Func<AssignmentEvent, ScriptResult>? deliver, AssignmentRetry? retry = null)
     {
         var pending = Execute("""
             IF @register = 1 AND NOT EXISTS (SELECT 1 FROM dbo.CloudShellLifecycleAssignments WHERE ScopeKey = @scope)
@@ -82,14 +82,14 @@ internal sealed class SqlServerAssignmentJournal : IAssignmentJournal
             FROM dbo.CloudShellLifecycleAssignments
             WHERE ScopeKey = @scope AND EventKind = @kind AND HasHandler = @handler;
             """);
-        if (pending is DBNull || retry.HasValue && !retry.Value.Equals(pending)) return false;
+        if (pending is DBNull || retry is not null && !retry.EventId.Equals(pending)) return false;
         if (pending is not Guid id || deliver is null)
             throw new InvalidOperationException($"Inconsistent lifecycle handler configuration for {kind}.");
 
-        if (authorized is not null && !authorized()) return false;
+        if (retry is not null && !retry.Authorized()) return false;
         var key = id.ToString("N");
         History.Run(scope, key, kind == AssignmentEventKind.TenantCreated ? "tenant" : "environment",
-            retry.HasValue ? PreparationTrigger.Retry : PreparationTrigger.Registration,
+            retry is not null ? PreparationTrigger.Retry : PreparationTrigger.Registration,
             attempt => deliver(new(kind, key, scope, attempt)), transaction =>
             {
                 if (Execute("""
@@ -98,7 +98,7 @@ internal sealed class SqlServerAssignmentJournal : IAssignmentJournal
                     SELECT @@ROWCOUNT;
                     """, id, transaction) is not 1)
                     throw Unavailable();
-            });
+            }, retry?.Audit);
         return true;
 
         object? Execute(string sql, Guid? eventId = null, DbTransaction? transaction = null)

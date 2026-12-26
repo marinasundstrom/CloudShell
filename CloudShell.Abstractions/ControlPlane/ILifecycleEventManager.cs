@@ -11,9 +11,15 @@ public enum PreparationOutcome
 [JsonConverter(typeof(JsonStringEnumConverter<PreparationTrigger>))]
 public enum PreparationTrigger { Registration, Retry, Startup }
 
+/// <summary>Destination access audit reference. The actor is an issuer-qualified identity fingerprint.</summary>
+public sealed record PreparationRetryAudit(string Actor, Guid AuditEventId);
+
 /// <summary>One invocation. Unconfirmed means no durable result was received.</summary>
 public sealed record PreparationAttempt(Guid AttemptId, long Number, PreparationTrigger Trigger,
-    DateTimeOffset StartedUtc, DateTimeOffset? FinishedUtc, PreparationOutcome Outcome, int? ExitCode);
+    DateTimeOffset StartedUtc, DateTimeOffset? FinishedUtc, PreparationOutcome Outcome, int? ExitCode)
+{
+    public PreparationRetryAudit? RetryAudit { get; init; }
+}
 
 /// <summary>Creation events in the currently admitted destination. No executable or storage details.</summary>
 public sealed record LifecycleEvent(Guid EventId, string Kind, DateTimeOffset CreatedUtc,
