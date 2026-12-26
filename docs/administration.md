@@ -16,6 +16,31 @@ roles through Identity or trusted role mappings. Configure environment admission
 separately. Use different accounts when operators must be isolated from
 tenant administration. Billing and tenant-wide workload suspension remain future work.
 
+## Tenant ownership
+
+A fresh host can explicitly enable `CloudShell:TenantSignup:Enabled`. The
+host-only `CloudShellInstallationSetup` workflow requires an installation ID
+and a trusted delivery callback. It creates one new tenant with a generated ID.
+Only completion with a valid emailed code and a suitable password can pin
+the assignment. Requesting a code does not reserve a tenant. The first
+successful completion closes signup, including across restart.
+
+The verified local Identity user receives `CloudShell.TenantOwner` on that
+assignment. The role combines membership and usage administration with
+Contributor access across the tenant environment. Use [Tenant console](#open-a-console)
+to invite Readers and Contributors, change their roles or suspend them.
+The owner is a fixed member outside the editable invitation list. Members
+cannot be promoted to owner or host administrator through this workflow.
+Ownership grants no service directory, platform user creation, shell
+configuration or Control Plane administration permission.
+
+Signup uses the existing storage allocator, preparation and installation
+lock. An interrupted assignment pins a digest of the verified email and
+tenant ID. Retry with the same address and original password after resolving
+the failure. A pending administrator installation cannot become a signup or
+vice versa. There is no remote bootstrap management API. Launchers and
+external identity providers do not enable signup.
+
 ## Open a console
 
 - **Service administration** at `/administration` shows installation, tenant,

@@ -11,6 +11,15 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-035: Bind tenant ownership to verified signup on a fresh host
+
+Keep self-service signup disabled unless the operator explicitly enables it.
+A single-environment host can create one tenant. Allocate its ID on the server
+and pin the verified identity before running preparation. Publish the assignment
+only after committing the local owner and role. Keep guided administrator setup
+separate. The [owner role](docs/administration.md#tenant-ownership) exists only
+in a signup installation and has no platform or service administration grants.
+
 ### ADR-20261226-034: Separate the service directory from workspace connections
 
 Keep service destinations in an independent allowlist. Pin installation,

@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Provision the first verified [tenant owner](docs/administration.md#tenant-ownership)
+  through an opt-in host workflow with single-use verification and pinned recovery
+  ([ADR-20261226-035](ADR.md#adr-20261226-035-bind-tenant-ownership-to-verified-signup-on-a-fresh-host)).
+
 - Open tenant membership in the main portal and provide a separate
   [service view](docs/administration.md#multiple-control-planes) for reviewing
   users and usage and confirming invitation changes per destination.

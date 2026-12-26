@@ -1,3 +1,6 @@
+using CloudShell.Abstractions.Authentication;
+using CloudShell.Abstractions.Authorization;
+using Microsoft.AspNetCore.Http;
 using CloudShell.Abstractions.Hosting;
 using CloudShell.ControlPlane.Authentication;
 using CloudShell.ControlPlane.Hosting;
@@ -20,6 +23,92 @@ public sealed class InstallationSetupTests : IDisposable
     private const string Email = "owner@example.test";
     private const string Password = "OnlyForTests.123";
     private readonly InstallationPlan plan = new("team", "test", "alpha", true);
+
+    private CloudShellInstallationSetup Signup()
+    {
+        var host = Host();
+        host.Configuration["CloudShell:TenantSignup:Enabled"] = "true";
+        host.Configuration["CloudShell:TenantSignup:InstallationId"] = "team";
+        return new(host);
+    }
+
+    [Fact]
+    public async Task SignupRequiresOptInAndSingleUseEmailVerification()
+    {
+        var disabled = new CloudShellInstallationSetup(Host());
+        Assert.False(disabled.SignupEnabled);
+        Assert.Null(await disabled.RequestSignupAsync(Email, (_, _) => throw new Exception()));
+        Assert.False(await disabled.CompleteSignupAsync("unknown", "code", Password));
+        var setup = Signup();
+        string code = "";
+        var id = await setup.RequestSignupAsync(Email, (_, value) => { code = value; return Task.CompletedTask; });
+        Assert.NotNull(id);
+        Assert.False(await setup.CompleteSignupAsync(id, "wrong", Password));
+        Assert.False(await setup.CompleteSignupAsync(id, code, Password));
+        Assert.Null(setup.PendingPlan);
+        Assert.Empty(root.GetFiles("*.db", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public async Task OnlyFirstVerifiedUserBecomesTenantOwnerAndCanManageInvitedMembers()
+    {
+        var setup = Signup();
+        string first = "", second = "";
+        var a = await setup.RequestSignupAsync(Email, (_, value) => { first = value; return Task.CompletedTask; });
+        var b = await setup.RequestSignupAsync("second@example.test", (_, value) => { second = value; return Task.CompletedTask; });
+        Assert.True(await setup.CompleteSignupAsync(a!, first, Password));
+        Assert.False(await setup.CompleteSignupAsync(b!, second, Password));
+        Assert.False(Signup().SignupEnabled);
+        var host = Host();
+        CloudShellInstallationSetup.Load(host);
+        host.AddCloudShellControlPlane();
+        await using var app = host.Build();
+        await using var scope = app.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var users = services.GetRequiredService<UserManager<IdentityUser>>();
+        var owner = Assert.Single(users.Users);
+        Assert.True(owner.EmailConfirmed);
+        Assert.Equal("CloudShell.TenantOwner", Assert.Single(await users.GetRolesAsync(owner)));
+        var principal = await services.GetRequiredService<SignInManager<IdentityUser>>().CreateUserPrincipalAsync(owner);
+        Assert.True(services.GetRequiredService<EnvironmentAdmission>().Allows(principal));
+        var accessor = services.GetRequiredService<IHttpContextAccessor>();
+        accessor.HttpContext = new DefaultHttpContext { User = principal };
+        try
+        {
+            var auth = services.GetRequiredService<ICloudShellAuthorizationService>();
+            Assert.True(auth.HasPermission(CloudShellPermissions.Administration.InviteMembers));
+            Assert.True(auth.HasPermission(CloudShellPermissions.Resources.Manage));
+            Assert.False(auth.HasPermission(CloudShellPermissions.Administration.ReadServiceDirectory));
+            Assert.False(auth.HasPermission(CloudShellPermissions.ControlPlane.Configure));
+            Assert.False(auth.HasPermission(CloudShellPermissions.All));
+            var invitations = services.GetRequiredService<ITenantInvitations>();
+            const string invited = "member@example.test";
+            var code = await invitations.InviteAsync(invited, TenantAccessLevel.Reader);
+            Assert.NotNull(code);
+            Assert.True(await invitations.AcceptAsync(invited, code, Password));
+            Assert.True(await invitations.SetAccessAsync(invited, TenantAccessLevel.Contributor));
+            Assert.False(await invitations.SetAccessAsync(Email, null));
+            Assert.False(await invitations.SetAccessAsync(invited, (TenantAccessLevel)99));
+        }
+        finally { accessor.HttpContext = null; }
+    }
+
+    [Fact]
+    public async Task InterruptedSignupPinsOwnerAndCannotBecomeAdministratorSetup()
+    {
+        var host = Host();
+        host.Configuration["CloudShell:TenantSignup:Enabled"] = "true";
+        host.Configuration["CloudShell:TenantSignup:InstallationId"] = "team";
+        host.Configuration["CloudShell:ResourceStorage:FilesRoot"] = root.CreateSubdirectory("mounted").FullName;
+        host.Configuration["CloudShell:ResourceStorage:FilesRootId"] = "work";
+        var setup = new CloudShellInstallationSetup(host);
+        string code = "";
+        var id = await setup.RequestSignupAsync(Email, (_, value) => { code = value; return Task.CompletedTask; });
+        await Assert.ThrowsAsync<IOException>(() => setup.CompleteSignupAsync(id!, code, Password));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => setup.InstallAsync(setup.PendingPlan!, Email, Password));
+        var other = await setup.RequestSignupAsync("second@example.test", (_, value) => { code = value; return Task.CompletedTask; });
+        await Assert.ThrowsAsync<InvalidOperationException>(() => setup.CompleteSignupAsync(other!, code, Password));
+    }
 
     [Theory]
     [InlineData(true)]

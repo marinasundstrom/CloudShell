@@ -27,9 +27,9 @@ public sealed record InstallationPlan(string InstallationId, string EnvironmentI
 }
 
 /// <summary>Host-only setup for a fresh, single-environment installation. Never register this as a management API.</summary>
-public sealed class CloudShellInstallationSetup
+public sealed partial class CloudShellInstallationSetup
 {
-    private sealed record Assignment(InstallationPlan Plan, Guid AdministratorId);
+    private sealed record Assignment(InstallationPlan Plan, Guid AdministratorId, string? OwnerDigest = null);
     private readonly string directory;
     private readonly string root;
     private readonly Dictionary<string, string?> settings;
@@ -60,7 +60,7 @@ public sealed class CloudShellInstallationSetup
     {
         var setup = new CloudShellInstallationSetup(builder);
         if (File.Exists(setup.Ready)) setup.Configure(builder.Configuration, Read(setup.Ready));
-        else if (File.Exists(setup.Pending)) throw new InvalidOperationException("Finish the pending installation with --setup.");
+        else if (File.Exists(setup.Pending)) throw new InvalidOperationException("Resume the pending installation using its original setup method.");
     }
 
     public FileStream Acquire()
@@ -104,6 +104,7 @@ public sealed class CloudShellInstallationSetup
     private void Configure(ConfigurationManager config, Assignment assignment)
     {
         var plan = assignment.Plan;
+        if (assignment.OwnerDigest is not null) ConfigureOwner(config, plan);
         var values = new Dictionary<string, string?>
         {
             ["CloudShell:Installation:Id"] = plan.InstallationId,
@@ -138,7 +139,10 @@ public sealed class CloudShellInstallationSetup
         config.AddInMemoryCollection(values);
     }
 
-    public async Task InstallAsync(InstallationPlan plan, string email, string password)
+    public Task InstallAsync(InstallationPlan plan, string email, string password) =>
+        InstallAsync(plan, email, password, null);
+
+    private async Task InstallAsync(InstallationPlan plan, string email, string password, string? ownerDigest)
     {
         plan.Validate();
         if (!MailAddress.TryCreate(email, out var address) || address.Address != email || email.Length > 256 ||
@@ -146,8 +150,8 @@ public sealed class CloudShellInstallationSetup
             || !password.Any(char.IsAsciiLetterUpper) || password.All(char.IsAsciiLetterOrDigit))
             throw new ArgumentException("Supply an email and a strong administrator password.");
         using var gate = Acquire();
-        var assignment = File.Exists(Pending) ? Read(Pending) : new Assignment(plan, Guid.NewGuid());
-        if (assignment.Plan != plan) throw new InvalidOperationException("Resume the original installation.");
+        var assignment = File.Exists(Pending) ? Read(Pending) : new Assignment(plan, Guid.NewGuid(), ownerDigest);
+        if (assignment.Plan != plan || assignment.OwnerDigest != ownerDigest) throw new InvalidOperationException("Resume the original installation.");
         if (!File.Exists(Pending))
         {
             var temp = Path.Combine(directory, Path.GetRandomFileName());
@@ -177,8 +181,9 @@ public sealed class CloudShellInstallationSetup
         var services = scope.ServiceProvider;
         var users = services.GetRequiredService<UserManager<IdentityUser>>();
         var auth = services.GetRequiredService<IOptions<CloudShellAuthenticationOptions>>().Value;
-        var role = auth.AdministratorRole;
-        if (!auth.RolePermissions.TryGetValue(role, out var grants) || !grants.Contains(CloudShellPermissions.All) ||
+        var role = ownerDigest is null ? auth.AdministratorRole : OwnerRole;
+        if (!auth.RolePermissions.TryGetValue(role, out var grants) ||
+            (ownerDigest is null ? !grants.Contains(CloudShellPermissions.All) : !OwnerPermissions.ToHashSet().SetEquals(grants)) ||
             !auth.RoleResourceGroups.TryGetValue(role, out var groups) || !groups.Contains(CloudShellPermissions.All))
             throw new InvalidOperationException("Administrator role unavailable.");
         var db = services.GetRequiredService<CloudShellIdentityDbContext>();
