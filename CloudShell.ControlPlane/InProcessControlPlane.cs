@@ -76,7 +76,8 @@ public sealed class InProcessControlPlane(
     IEnumerable<ICloudShellNotificationActionHandler>? notificationActionHandlers = null,
     IEnumerable<IResourceTypeProvider>? resourceTypeProviders = null,
     ResourceDefinitionSchemaCatalog? resourceDefinitionSchemaCatalog = null,
-    IServiceScopeFactory? operationScopes = null) : IControlPlane
+    IServiceScopeFactory? operationScopes = null,
+    IResourceAccessPrincipalResolver? accessDirectory = null) : IControlPlane
 {
     private const string PreferredUsernameClaimType = "preferred_username";
     private const string UnauthenticatedRequestActor = "user";
@@ -176,7 +177,63 @@ public sealed class InProcessControlPlane(
             return Task.FromResult<ResourceEffectiveAccess?>(null);
 
         var group = resourceManager.GetGroupForResource(resource.Id);
-        return Task.FromResult(ResourceAccessReport.Create(authorization, resource, group?.Id));
+        var report = ResourceAccessReport.Create(authorization, resource, group?.Id);
+        if (report is not null && accessDirectory is not null &&
+            authorization is ClaimsCloudShellAuthorizationService claims &&
+            CanInspect(claims, resource, group?.Id))
+            report = report with { CanInspectPrincipals = true };
+        return Task.FromResult(report);
+    }
+
+    private bool CanInspect(ClaimsCloudShellAuthorizationService caller, Resource resource, string? groupId)
+    {
+        // A hidden group must never be treated as an ungrouped assignment.
+        if (groupId is null && (resource.ParentResourceId is not null ||
+            registrations.GetRegistration(resource.Id) is not { ResourceGroupId: null })) return false;
+        return caller.CanInspect(resource.Id, groupId);
+    }
+
+    public async Task<ResourceEffectiveAccess?> InspectResourceAccessAsync(
+        string resourceId, string identifier, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (accessDirectory is null || authorization is not ClaimsCloudShellAuthorizationService caller ||
+            string.IsNullOrWhiteSpace(identifier) || identifier.Length > 256 || identifier.Any(char.IsControl))
+            return null;
+
+        var resource = resourceManager.GetResource(resourceId);
+        if (resource is null) return null;
+        var groupId = resourceManager.GetGroupForResource(resource.Id)?.Id;
+        if (!CanInspect(caller, resource, groupId)) return null;
+
+        ClaimsPrincipal? subject;
+        try { subject = await accessDirectory.ResolveAsync(identifier.Trim(), cancellationToken); }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // Directory failures must not disclose identity details or provider errors.
+            return null;
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        if (subject?.Identities.ToArray() is not [{ IsAuthenticated: true }]) return null;
+
+        // Directory I/O can outlive a role assignment or resource move.
+        resource = resourceManager.GetResource(resourceId);
+        if (resource is null || resourceManager.GetGroupForResource(resource.Id)?.Id != groupId ||
+            !CanInspect(caller, resource, groupId)) return null;
+        var target = caller.ForDirectory(subject);
+        if (!target.IsAuthenticated) return null;
+        var report = ResourceAccessReport.Create(target, resource, groupId);
+        if (report is null) return null;
+
+        var includeGroup = groupId is not null &&
+            caller.CanAccessResourceGroup(groupId, CloudShellPermissions.ResourceGroups.Read) &&
+            caller.CanAccessResourceGroup(groupId, CloudShellPermissions.Resources.InspectAccess);
+        return report with
+        {
+            IsDirectorySnapshot = true,
+            ResourceGroupId = includeGroup ? report.ResourceGroupId : null,
+            GroupPermissions = includeGroup ? report.GroupPermissions : []
+        };
     }
 
     public Task<IReadOnlyList<Resource>> ListResourceChildrenAsync(

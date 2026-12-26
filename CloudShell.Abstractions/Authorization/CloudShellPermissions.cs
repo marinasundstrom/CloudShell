@@ -138,6 +138,7 @@ public static class CloudShellPermissions
         public const string ReadRuntimeManaged = "resources.runtime-managed.read";
         public const string Create = "resources.create";
         public const string Manage = "resources.manage";
+        public const string InspectAccess = "resources.access.inspect";
 
         public static class Actions
         {

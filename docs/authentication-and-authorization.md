@@ -659,6 +659,51 @@ a command. Inspecting another principal requires separate authority and is
 outside this operation. [Declared workload grants](resource-identity-and-permissions.md)
 and provider materialization status remain separate.
 
+### Scoped principal inspection
+
+`IResourceManager.InspectResourceAccessAsync(resourceId, identifier)` explains
+one directory principal's access to one resource. The caller needs both
+`resources.access.inspect` and read or manage access there. The standard
+administrator wildcard qualifies. Management alone does not. Authorization
+bypass and unsupported policy services cannot inspect other principals.
+
+For example, configure a dedicated destination role and assign it to the
+inspector through the trusted identity provider. Group scopes and permissions
+combine across the caller's claims and roles. Review all grants, particularly
+wildcards, when limiting an administrator to one group.
+
+```json
+{
+  "Authentication": {
+    "RolePermissions": {
+      "Orders.Inspector": ["resources.read", "resource-groups.read", "resources.access.inspect"]
+    },
+    "RoleResourceGroups": { "Orders.Inspector": ["orders"] }
+  }
+}
+```
+
+The destination checks caller scope before lookup and again before returning
+a result. Resource-only inspection omits group details. Group decisions
+require group read and inspection in that group and group visibility for
+the subject. Unknown, unadmitted and unreadable targets give no report.
+The check never grants permissions, changes the caller or opens a session.
+
+Identity hosts resolve the exact Identity username using the local user store
+and its claims principal factory. External hosts register a scoped
+`IResourceAccessPrincipalResolver` from `CloudShell.ControlPlane.Authentication`
+on the destination. Resolve one unambiguous directory key using trusted
+server configuration. Return one authenticated identity with the issuer,
+subject, roles and grants expected by this destination or return null.
+No directory credentials or raw claims belong in the client. A provider must
+not accept caller-supplied role lists, tokens or directory URLs.
+
+`IsDirectorySnapshot` distinguishes the result from a caller report. Existing
+sessions may hold different claims. Account sign-in eligibility and live
+token state are outside this check. Reports are transient and limited to
+resource and group permissions. CLI and launcher consumers use their own
+authorized destination connection.
+
 ### Destination role changes
 
 The registered claims authorization service reads `Authentication:RolePermissions`

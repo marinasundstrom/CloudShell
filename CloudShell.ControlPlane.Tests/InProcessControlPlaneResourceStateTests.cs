@@ -172,6 +172,83 @@ public sealed class InProcessControlPlaneResourceStateTests
             action => Assert.False(string.IsNullOrWhiteSpace(action.Reason)));
     }
 
+    private sealed class AccessDirectory : IResourceAccessPrincipalResolver
+    {
+        public int Calls;
+        public Action? OnLookup;
+        public Task<ClaimsPrincipal?> ResolveAsync(string identifier, CancellationToken cancellationToken)
+        {
+            Calls++;
+            OnLookup?.Invoke();
+            if (identifier == "error") throw new InvalidOperationException("private directory detail");
+            if (identifier != "reader") return Task.FromResult<ClaimsPrincipal?>(null);
+            return Task.FromResult<ClaimsPrincipal?>(new ClaimsPrincipal(new ClaimsIdentity([
+                new Claim(ClaimTypes.NameIdentifier, "private-id"),
+                new Claim(ClaimTypes.Role, "CloudShell.Reader"),
+                new Claim(CloudShellAuthorizationClaimTypes.ResourceGroup, "orders")
+            ], "directory")));
+        }
+    }
+
+    [Fact]
+    public async Task InspectResourceAccessRequiresExplicitScopeBeforeLookupAndLimitsGroupDetails()
+    {
+        var directory = new AccessDirectory();
+        var orders = CreateResource("app", ResourceState.Stopped);
+        var other = CreateResource("another", ResourceState.Stopped);
+        IControlPlane Plane(params Claim[] claims) => CreateControlPlaneHost([orders, other],
+            groups: [new("orders", "Orders", "", ["app"]), new("other", "Other", "", ["another"])],
+            authorization: CreateClaimsAuthorization(claims), accessDirectory: directory).ControlPlane;
+        var reader = new Claim(ClaimTypes.Role, "CloudShell.Reader");
+        var scope = new Claim(CloudShellAuthorizationClaimTypes.ResourceGroup, "orders");
+        var inspect = new Claim(CloudShellAuthorizationClaimTypes.Permission, CloudShellPermissions.Resources.InspectAccess);
+        var manager = Plane(reader, scope, new Claim(CloudShellAuthorizationClaimTypes.Permission, CloudShellPermissions.Resources.Manage));
+        Assert.False((await manager.GetEffectiveAccessAsync("app"))!.CanInspectPrincipals);
+        Assert.Null(await manager.InspectResourceAccessAsync("app", "reader"));
+        Assert.Null(await Plane(scope, inspect).InspectResourceAccessAsync("app", "reader"));
+        var admin = Plane(reader, scope, inspect);
+        Assert.Null(await admin.InspectResourceAccessAsync("another", "reader"));
+        Assert.Null(await admin.InspectResourceAccessAsync("app", "invalid\n"));
+        Assert.Equal(0, directory.Calls);
+        Assert.True((await admin.GetEffectiveAccessAsync("app"))!.CanInspectPrincipals);
+        var report = await admin.InspectResourceAccessAsync("app", "reader");
+        Assert.NotNull(report);
+        Assert.True(report.IsDirectorySnapshot);
+        Assert.False(report.CanInspectPrincipals);
+        Assert.Equal(ResourceAccessLevel.Read, report.AccessLevel);
+        Assert.Equal("orders", report.ResourceGroupId);
+        Assert.DoesNotContain("private-id", JsonSerializer.Serialize(report));
+        Assert.Null(await admin.InspectResourceAccessAsync("app", "unknown"));
+        Assert.Null(await admin.InspectResourceAccessAsync("app", "error"));
+        Assert.Null(await Plane(reader, inspect, new Claim(CloudShellAuthorizationClaimTypes.ResourceGroup, "other"))
+            .InspectResourceAccessAsync("another", "reader"));
+
+        var direct = Plane(reader, scope, new Claim(CloudShellAuthorizationClaimTypes.ResourcePermission,
+            ResourcePermissionClaimAuthorization.CreateResourcePermissionClaimValue("app", CloudShellPermissions.Resources.InspectAccess)));
+        var limited = await direct.InspectResourceAccessAsync("app", "reader");
+        Assert.NotNull(limited);
+        Assert.Null(limited.ResourceGroupId);
+        Assert.Empty(limited.GroupPermissions);
+    }
+
+    [Fact]
+    public async Task InspectResourceAccessRechecksAuthorityAfterDirectoryLookup()
+    {
+        var options = new CloudShellAuthenticationOptions();
+        options.RolePermissions["Inspector"] = [CloudShellPermissions.Resources.InspectAccess, CloudShellPermissions.Resources.Read];
+        options.RoleResourceGroups["Inspector"] = ["orders"];
+        var context = new DefaultHttpContext
+        {
+            User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Role, "Inspector")], "test"))
+        };
+        var auth = new ClaimsCloudShellAuthorizationService(new HttpContextAccessor { HttpContext = context }, Options.Create(options));
+        var directory = new AccessDirectory { OnLookup = () => options.RolePermissions.Remove("Inspector") };
+        var plane = CreateControlPlaneHost([CreateResource("app", ResourceState.Stopped)],
+            groups: [new("orders", "Orders", "", ["app"])], authorization: auth, accessDirectory: directory).ControlPlane;
+        Assert.Null(await plane.InspectResourceAccessAsync("app", "reader"));
+        Assert.Equal(1, directory.Calls);
+    }
+
     [Fact]
     public async Task EffectiveAccessExplainsOnlyCompleteGrantsAndDeduplicatesActionPermissions()
     {
@@ -4756,7 +4833,8 @@ public sealed class InProcessControlPlaneResourceStateTests
         IResourceEventSink? resourceEventSink = null,
         ICloudShellNotificationStore? notifications = null,
         bool allowLocalPathResourceDefinitions = true,
-        IServiceScopeFactory? operationScopes = null)
+        IServiceScopeFactory? operationScopes = null,
+        IResourceAccessPrincipalResolver? accessDirectory = null)
     {
         provider ??= new TestResourceProvider();
         var registrations = new TestResourceRegistrationStore(
@@ -4856,7 +4934,8 @@ public sealed class InProcessControlPlaneResourceStateTests
             deploymentArtifactOptions: Options.Create(deploymentArtifactOptions ?? new DeploymentArtifactOptions()),
             resourceEventSink: resourceEventSink,
             notifications: notifications,
-            operationScopes: operationScopes);
+            operationScopes: operationScopes,
+            accessDirectory: accessDirectory);
 
         return new ControlPlaneTestHost(controlPlane, replicaGroupReconciliation, replicaReconciliationStore);
     }
@@ -5887,7 +5966,8 @@ public sealed class InProcessControlPlaneResourceStateTests
                 .Where(resource => string.Equals(resource.ParentResourceId, resourceId, StringComparison.OrdinalIgnoreCase))
                 .ToArray();
 
-        public ResourceGroup? GetGroupForResource(string resourceId) => null;
+        public ResourceGroup? GetGroupForResource(string resourceId) =>
+            groups.FirstOrDefault(group => group.ResourceIds.Contains(resourceId, StringComparer.OrdinalIgnoreCase));
 
         public bool IsRegistered(string resourceId) =>
             GetResources().Any(resource => string.Equals(resource.Id, resourceId, StringComparison.OrdinalIgnoreCase));

@@ -11,6 +11,15 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-007: Separate scoped directory inspection from self access
+
+Require explicit `resources.access.inspect` and resource read or manage
+authority before looking up another principal. Check again after directory
+I/O. The destination resolves one exact identifier, verifies environment
+admission and evaluates the resulting principal independently. Limit group
+decisions to group inspectors. [Directory reports](docs/authentication-and-authorization.md#scoped-principal-inspection)
+describe current directory grants and make no claim about issued tokens.
+
 ### ADR-20261226-006: Explain resource access at the destination
 
 The shell and Control Plane can map the same user to different scopes.

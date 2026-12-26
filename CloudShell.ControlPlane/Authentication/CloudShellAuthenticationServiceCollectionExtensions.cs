@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
 using CloudShell.Abstractions.Authentication;
@@ -55,6 +56,7 @@ public static class CloudShellAuthenticationServiceCollectionExtensions
         switch (options.Mode.ToUpperInvariant())
         {
             case "IDENTITY":
+                services.TryAddScoped<IResourceAccessPrincipalResolver, IdentityAccessPrincipalResolver>();
                 services
                     .AddIdentity<IdentityUser, IdentityRole>(identity =>
                     {

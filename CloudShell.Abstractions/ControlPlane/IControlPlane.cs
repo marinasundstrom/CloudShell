@@ -58,6 +58,11 @@ public interface IResourceManager
         CancellationToken cancellationToken = default) =>
         Task.FromResult<ResourceEffectiveAccess?>(null);
 
+    /// <summary>Inspect a directory principal on one readable resource within the caller's inspection scope.</summary>
+    Task<ResourceEffectiveAccess?> InspectResourceAccessAsync(
+        string resourceId, string identifier, CancellationToken cancellationToken = default) =>
+        Task.FromResult<ResourceEffectiveAccess?>(null);
+
     Task<IReadOnlyList<Resource>> ListResourceChildrenAsync(
         string resourceId,
         CancellationToken cancellationToken = default);

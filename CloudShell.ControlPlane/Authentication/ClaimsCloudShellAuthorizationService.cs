@@ -5,16 +5,35 @@ using Microsoft.Extensions.Options;
 
 namespace CloudShell.ControlPlane.Authentication;
 
-public sealed class ClaimsCloudShellAuthorizationService(
-    IHttpContextAccessor httpContextAccessor,
-    IOptions<CloudShellAuthenticationOptions> options,
-    EnvironmentAdmission? admission = null) : ICloudShellAuthorizationService
+public sealed class ClaimsCloudShellAuthorizationService : ICloudShellAuthorizationService
 {
-    private readonly CloudShellAuthenticationOptions options = options.Value;
-    private readonly ClaimsPrincipal user =
-        httpContextAccessor.HttpContext?.User ?? new ClaimsPrincipal();
+    private readonly CloudShellAuthenticationOptions options;
+    private readonly EnvironmentAdmission? admission;
+    private ClaimsPrincipal User { get; }
 
-    private ClaimsPrincipal User => user;
+    public ClaimsCloudShellAuthorizationService(IHttpContextAccessor httpContextAccessor,
+        IOptions<CloudShellAuthenticationOptions> options, EnvironmentAdmission? admission = null)
+        : this(httpContextAccessor.HttpContext?.User ?? new ClaimsPrincipal(), options.Value, admission) { }
+
+    private ClaimsCloudShellAuthorizationService(ClaimsPrincipal user,
+        CloudShellAuthenticationOptions options, EnvironmentAdmission? admission)
+    {
+        User = user;
+        this.options = options;
+        this.admission = admission;
+    }
+
+    internal bool CanInspect(string resourceId, string? groupId)
+    {
+        if (BypassAuthorization || !IsAuthenticated) return false;
+        var grants = Grants;
+        bool Allows(string permission) => Evaluate(resourceId, groupId, permission, grants, null);
+        return Allows(CloudShellPermissions.Resources.InspectAccess) &&
+            (Allows(CloudShellPermissions.Resources.Read) || Allows(CloudShellPermissions.Resources.Manage));
+    }
+
+    internal ClaimsCloudShellAuthorizationService ForDirectory(ClaimsPrincipal subject) =>
+        new(subject, options, admission) { RoleMappings = RoleMappings };
 
     // Only role mappings are reloadable. Keep authentication mode and claim
     // interpretation tied to the configured authentication pipeline.

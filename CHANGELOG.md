@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Authorize [directory access inspection](docs/authentication-and-authorization.md#scoped-principal-inspection)
+  within a resource or group, with an Identity resolver and external extension
+  point ([ADR-20261226-007](ADR.md#adr-20261226-007-separate-scoped-directory-inspection-from-self-access)).
+
 - Show [My access](docs/authentication-and-authorization.md#effective-resource-access)
   on resource Overview and Access control. Verify scoped results and refresh
   after revocation and restoration with live Keycloak and Chromium.
