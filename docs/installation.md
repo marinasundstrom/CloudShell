@@ -126,13 +126,42 @@ password change at sign-in. The test fixture uses realm administration
 credentials to simulate this support action. Keep those credentials out of
 the CloudShell host.
 
-To verify signup, invitations, suspension, ownership transfer and recovery
-with a disposable Keycloak realm, run this test with Docker and Playwright
+To verify signup, invitations, suspension, transfer, recovery and account
+linking with two disposable Keycloak realms, run this test with Docker and Playwright
 Chromium installed.
 
 ```sh
 dotnet test CloudShell.Sample.Tests -p:BrowserTests=true --filter FullyQualifiedName~TenantProviderBrowserTests
 ```
+
+### Enable an additional sign-in provider
+
+On a combined host already provisioned through local or OIDC tenant signup,
+set `CloudShell:TenantSignup:PublicOrigin` to the portal's HTTPS origin.
+Keep signup disabled. Register a separate authorization code client with
+the exact redirect URI `https://team.example.org/signin-tenant-linked`
+using your own portal origin. Choose a trusted issuer distinct from the
+original provider. Require PKCE, `form_post`, fresh authentication with
+`prompt=login` and `max_age=0`, and signed `sub`, `auth_time`, `email` and
+`email_verified` claims. Add the following section under `Authentication`.
+
+```json
+{
+  "LinkedOpenIdConnect": {
+    "Enabled": true,
+    "Authority": "https://identity.example.org/realms/alternate",
+    "ClientId": "cloudshell-linked"
+  }
+}
+```
+
+Supply `Authentication__LinkedOpenIdConnect__ClientSecret` privately for a
+confidential client. Restart the host. Users can now [link an account](administration.md#linked-sign-in-methods).
+The second provider cannot enroll users or handle owner recovery. Disabling
+it hides these controls and blocks new sign-ins through it. Existing links
+persist. Keep the issuer and client stable. Changing either prevents the
+old link from matching. Restore the original configuration before removing
+links. Existing sessions follow normal CloudShell revocation rules.
 
 ## Guided setup
 

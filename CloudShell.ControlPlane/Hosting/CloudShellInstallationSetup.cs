@@ -89,6 +89,7 @@ public sealed partial class CloudShellInstallationSetup
                     var additional = setup.GetProvider("Authentication:LinkedOpenIdConnect:");
                     if (additional.Authority == assignment.Provider?.Authority)
                         throw new InvalidOperationException("The linked sign-in method requires a distinct issuer.");
+                    builder.AddLinkedProvider(additional, local: assignment.Provider is null);
                     builder.Services.AddSingleton(services => new TenantLinkChallenges(additional, assignment.Provider,
                         services.GetRequiredService<TimeProvider>()));
                     builder.Services.AddScoped<CloudShell.Abstractions.Authentication.ITenantSignInMethods>(

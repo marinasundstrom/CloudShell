@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Add opt-in [secondary OIDC sign-in](docs/installation.md#enable-an-additional-sign-in-provider)
+  with self-service linking and removal in Quick settings and two-realm Keycloak coverage.
+
 - Add [linked sign-in methods](docs/administration.md#linked-sign-in-methods)
   to local and external tenant accounts with session-bound review and revocation
   ([ADR-20261226-040](ADR.md#adr-20261226-040-keep-the-original-tenant-sign-in-method-authoritative)).

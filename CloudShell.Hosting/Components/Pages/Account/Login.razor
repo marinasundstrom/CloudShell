@@ -3,6 +3,7 @@
 @attribute [ExcludeFromInteractiveRouting]
 @layout AccountLayout
 @inject IEnumerable<IExternalTenantMembership> ExternalTenants
+@inject IEnumerable<ITenantSignInMethods> SignInMethods
 @inject IEnumerable<ITenantOwnership> Ownership
 @inject IAccountService Accounts
 @inject NavigationManager Navigation
@@ -98,6 +99,15 @@ else
     }
 }
 
+@if (!RequiresSetup && SignInMethods.Any())
+{
+    @if (!ExternalTenants.Any() && Failed is not null)
+    {
+        <p role="alert">@L["Sign-in failed. Check your account and tenant access."]</p>
+    }
+    <FluentAnchor Href="@LinkedUrl" data-enhance-nav="false">@L["Sign in with a linked account"]</FluentAnchor>
+}
+
 @code {
     [SupplyParameterFromQuery(Name = "recovered")] private string? Recovered { get; set; }
 
@@ -108,6 +118,7 @@ else
     private string? ReturnUrl { get; set; }
 
     [SupplyParameterFromQuery(Name = "failed")] private string? Failed { get; set; }
+    private string LinkedUrl => $"/account/linked-provider?returnUrl={Uri.EscapeDataString(GetReturnUrl())}";
     private string ProviderUrl => $"/account/provider?returnUrl={Uri.EscapeDataString(GetReturnUrl())}";
 
     private bool RequiresSetup { get; set; }

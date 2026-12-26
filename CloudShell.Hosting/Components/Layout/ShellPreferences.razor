@@ -1,4 +1,5 @@
 @implements IDisposable
+@inject IEnumerable<ITenantSignInMethods> SignInMethods
 @inject NavigationManager Navigation
 @inject IStringLocalizer<SharedResource> L
 @inject IJSRuntime JSRuntime
@@ -33,6 +34,10 @@
                 <span class="signed-in-user">
                     @(authentication.User.Identity?.Name ?? L["Authenticated user"])
                 </span>
+                @if (SignInMethods.Any())
+                {
+                    <FluentAnchor Href="/account/sign-in-methods" data-enhance-nav="false">@L["Sign-in methods"]</FluentAnchor>
+                }
                 <a href="/account/logout"
                    data-enhance-nav="false"
                    @onclick="NavigateToSignOut"

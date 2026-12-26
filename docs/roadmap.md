@@ -28,6 +28,8 @@ supports opt-in local signup, transfer and owner recovery.
 bind provider accounts to tenant roles. [Ownership transfer](administration.md#ownership-changes)
 requires fresh authentication. [External owner recovery](administration.md#recover-an-external-owner-account)
 uses the original provider identity and revokes earlier CloudShell sessions.
+[Linked sign-in methods](administration.md#linked-sign-in-methods) let existing
+accounts add a second provider while retaining their original credentials.
 Keep future service suspension controls separate from resource management.
 
 Use this queue for new feature work. The

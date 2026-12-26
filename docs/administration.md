@@ -92,6 +92,23 @@ an issued session. Suspend the CloudShell member for that purpose.
 
 ## Linked sign-in methods
 
+1. After an administrator [enables the additional provider](installation.md#enable-an-additional-sign-in-provider),
+   open **Quick settings → Sign-in methods**. For a password account, enter
+   your current password. Select **Link another account**.
+2. Complete any prompts for the original method, then sign in with the additional provider.
+   Check the issuer and email before choosing **Confirm link**. Only link
+   accounts you control. Both methods have the same access.
+3. Sign back in with your original method or **Sign in with a linked account**.
+   To disconnect, choose **Remove linked account**, verify the original
+   method and select **Confirm removal**. You can do this even if you have
+   lost access to the second account.
+
+The portal uses separate protected OIDC state and callback paths for each
+provider. The optional provider cannot redeem invitations. After a successful
+lookup both methods use the same local roles, admission and suspension checks.
+The portal owns the interactive workflow. No remote management API, CLI or
+launcher command can bind a login on someone else's behalf.
+
 On an opted-in signup installation, active members and owners can link one
 additional OpenID Connect identity to their own account. The original password
 or pinned provider remains required to add or remove a link, recover the owner
@@ -107,6 +124,11 @@ at linking time. Confirmation rechecks membership and commits the link
 change and session rotation in one transaction. The access audit records the
 operation and outcome. Local owners must generate a new recovery code after
 a change because codes are bound to the previous security stamp.
+
+Ownership transfer and recovery preserve each account's sign-in methods.
+If you suspect compromise, check **Sign-in methods** after recovery and
+remove any untrusted link. Suspend a member in CloudShell to block both
+methods. Disabling only one upstream account leaves the other usable.
 
 ## Recover an external owner account
 

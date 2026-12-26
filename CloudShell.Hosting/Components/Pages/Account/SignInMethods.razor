@@ -1,0 +1,115 @@
+@page "/account/sign-in-methods"
+@attribute [Authorize]
+@attribute [ExcludeFromInteractiveRouting]
+@layout AccountLayout
+@inject IEnumerable<ITenantSignInMethods> Managers
+@inject IAccountService Accounts
+@inject IStringLocalizer<SharedResource> L
+
+<PageTitle>@L["Sign-in methods"]</PageTitle>
+<div class="account-heading">
+    <span class="eyebrow">@L["Your account"]</span>
+    <h1>@L["Sign-in methods"]</h1>
+</div>
+
+@if (changed)
+{
+    <p role="status">@L["Sign-in methods updated. Sign in again on all devices."]</p>
+    <FluentAnchor Href="/account/login">@L["Sign in"]</FluentAnchor>
+}
+else if (methods is null)
+{
+    <p role="alert">@L["Sign-in methods are unavailable. Sign in again or contact your administrator."]</p>
+}
+else
+{
+    @if (failed || Http?.Request.Query.ContainsKey("failed") == true)
+    {
+        <p role="alert">@L["Unable to change sign-in methods. Check your accounts and try again."]</p>
+    }
+    <h2>@L["Original method"]</h2>
+    <p>@(methods.UsesPassword ? L["Password"] : L["Organization identity provider"])</p>
+    <p>@L["Keep access to this method. You need it to manage links and recover ownership."]</p>
+    <h2>@L["Additional identity provider"]</h2>
+    <p>@methods.Authority</p>
+    @if (methods.Review is { } review)
+    {
+        <p><strong>@review.Email</strong></p>
+        <p>@(review.Remove ? L["This account will lose sign-in access."] :
+            L["Only link an account you control. It will have all your current and future tenant permissions."])</p>
+        <p>@L["Confirming ends your existing CloudShell sessions."]</p>
+        @if (methods.UsesPassword)
+        {
+            <p>@L["If you are the Tenant Owner, generate a new recovery code after signing in again. Your old code will expire."]</p>
+        }
+        <EditForm Model="@Approval" method="post" FormName="confirm-link" OnValidSubmit="ConfirmAsync" Enhance="false">
+            <input type="hidden" name="Approval.Id" value="@review.Id" />
+            <FluentButton Appearance="Appearance.Accent" Type="ButtonType.Submit">
+                @(review.Remove ? L["Confirm removal"] : L["Confirm link"])
+            </FluentButton>
+        </EditForm>
+        <EditForm Model="@Approval" method="post" FormName="cancel-link" OnValidSubmit="CancelAsync" Enhance="false">
+            <input type="hidden" name="Approval.Id" value="@review.Id" />
+            <FluentButton Type="ButtonType.Submit">@L["Cancel"]</FluentButton>
+        </EditForm>
+    }
+    else
+    {
+        @if (methods.LinkedEmail is { } email)
+        {
+            <p><strong>@email</strong></p>
+        }
+        else
+        {
+            <p>@L["Verify your original sign-in method, then sign in with the additional provider. Review and confirm within five minutes."]</p>
+        }
+        <form method="post" action="/account/sign-in-methods/verify" data-enhance="false">
+            <AntiforgeryToken />
+            <input type="hidden" name="intent" value="@(methods.LinkedEmail is null ? "add" : "remove")" />
+            @if (methods.UsesPassword)
+            {
+                <label for="password">@L["Current password"]</label>
+                <FluentTextField Id="password" Name="password" TextFieldType="TextFieldType.Password" AutoComplete="current-password" />
+            }
+            <FluentButton Appearance="Appearance.Accent" Type="ButtonType.Submit">
+                @(methods.LinkedEmail is null ? L["Link another account"] : L["Remove linked account"])
+            </FluentButton>
+        </form>
+    }
+    <FluentAnchor Href="/" data-enhance-nav="false">@L["Back to CloudShell"]</FluentAnchor>
+}
+
+@code {
+    [CascadingParameter] private Microsoft.AspNetCore.Http.HttpContext? Http { get; set; }
+    [SupplyParameterFromForm] private ApprovalInput? Approval { get; set; }
+    private sealed class ApprovalInput { public string Id { get; set; } = ""; }
+    private TenantSignInMethods? methods;
+    private bool changed;
+    private bool failed;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Http is not null) Http.Response.Headers.CacheControl = "no-store";
+        Approval ??= new();
+        if (Managers.SingleOrDefault() is { } manager) methods = await manager.GetMethodsAsync();
+    }
+
+    private async Task CancelAsync()
+    {
+        var manager = Managers.Single();
+        manager.CancelLink(Approval!.Id);
+        methods = await manager.GetMethodsAsync();
+    }
+
+    private async Task ConfirmAsync()
+    {
+        var manager = Managers.Single();
+        changed = await manager.ConfirmLinkAsync(Approval!.Id);
+        if (changed) await Accounts.SignOutAsync();
+        else
+        {
+            failed = true;
+            methods = await manager.GetMethodsAsync();
+        }
+    }
+}

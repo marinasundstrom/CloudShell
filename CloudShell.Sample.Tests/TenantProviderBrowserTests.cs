@@ -15,7 +15,7 @@ namespace CloudShell.Sample.Tests;
 public sealed class TenantProviderBrowserTests
 {
     [Fact, Trait("Category", "Integration"), Trait("Category", "DockerIntegration"), Trait("Category", "BrowserIntegration")]
-    public async Task KeycloakEnrollsTransfersAndRecoversOnlyTheCurrentTenantOwner()
+    public async Task KeycloakEnrollsTransfersRecoversAndLinksTenantAccounts()
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(8));
         var ct = timeout.Token;
@@ -66,6 +66,11 @@ public sealed class TenantProviderBrowserTests
             env["Authentication__OpenIdConnect__RequireHttpsMetadata"] = "false";
             env["Authentication__OpenIdConnect__ClientId"] = "portal";
             env["Authentication__OpenIdConnect__ClientSecret"] = secret;
+            env["Authentication__LinkedOpenIdConnect__Enabled"] = "true";
+            env["Authentication__LinkedOpenIdConnect__Authority"] = admin.BaseAddress + "realms/alternate";
+            env["Authentication__LinkedOpenIdConnect__RequireHttpsMetadata"] = "false";
+            env["Authentication__LinkedOpenIdConnect__ClientId"] = "secondary";
+            env["Authentication__LinkedOpenIdConnect__ClientSecret"] = secret;
             var signup = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             server.OutputDataReceived += (_, e) =>
@@ -230,6 +235,62 @@ public sealed class TenantProviderBrowserTests
             await CheckSession(restored);
             await restored.GotoAsync(origin + "/account/ownership");
             await restored.GetByText("Verify with your identity provider").First.WaitForAsync();
+
+            async Task Authenticate(IPage page, string realm, string username, string credential)
+            {
+                await page.WaitForURLAsync($"**/realms/{realm}/**");
+                await page.Locator("#password").WaitForAsync();
+                var field = page.Locator("#username");
+                if (await field.IsVisibleAsync() && await field.IsEditableAsync()) await field.FillAsync(username);
+                await page.Locator("#password").FillAsync(credential);
+                await page.Locator("#kc-login").ClickAsync();
+            }
+
+            async Task<IPage> LinkedLogin()
+            {
+                var page = await browser.NewPageAsync(new() { IgnoreHTTPSErrors = true });
+                page.SetDefaultTimeout(45000);
+                await page.GotoAsync(origin + "/account/login");
+                await page.GetByText("Sign in with a linked account").First.ClickAsync();
+                await Authenticate(page, "alternate", "alternate", password);
+                return page;
+            }
+
+            // Same verified email in the second realm must never bind an existing account automatically.
+            var unlinked = await LinkedLogin();
+            await unlinked.GetByText("Sign-in failed.").First.WaitForAsync();
+            var methods = origin + "/account/sign-in-methods";
+            async Task Link(IPage page, string user, string credential)
+            {
+                await page.GotoAsync(methods);
+                await page.GetByText("Link another account").First.ClickAsync();
+                await Authenticate(page, "team", user, credential);
+                await Authenticate(page, "alternate", "alternate", password);
+                await page.GetByText("member@example.test", new() { Exact = true }).First.WaitForAsync();
+                await page.GetByText("Confirm link").First.ClickAsync();
+            }
+
+            await Link(restored, "member", replacement);
+            await restored.GetByText("Sign-in methods updated.").First.WaitForAsync();
+            var linked = await LinkedLogin();
+            await CheckSession(linked);
+            await linked.GotoAsync(origin + "/account/ownership");
+            await linked.GetByText("Verify with your identity provider").First.WaitForAsync();
+            // The same subject cannot be claimed by the previous owner, now a Reader.
+            await Link(former, "owner", password);
+            await former.GetByText("Unable to change sign-in methods.").First.WaitForAsync();
+            var original = await Visit("/account/login", "member", replacement);
+            await CheckSession(original);
+            await linked.GotoAsync(methods);
+            await linked.GetByText("Remove linked account").First.ClickAsync();
+            await Authenticate(linked, "team", "member", replacement);
+            await linked.GetByText("Confirm removal").First.ClickAsync();
+            await linked.GetByText("Sign-in methods updated.").First.WaitForAsync();
+            Assert.Contains((await original.Context.APIRequest.GetAsync(who, new() { MaxRedirects = 0 })).Status,
+                new[] { 401, 403, 302 });
+            var removed = await LinkedLogin();
+            await removed.GetByText("Sign-in failed.").First.WaitForAsync();
+            await CheckSession(await Visit("/account/login", "member", replacement));
         }
         finally
         {
@@ -265,6 +326,19 @@ public sealed class TenantProviderBrowserTests
             })
         }, ct);
         realm.EnsureSuccessStatusCode();
+        using var alternate = await client.PostAsJsonAsync("/admin/realms", new
+        {
+            realm = "alternate", enabled = true,
+            clients = new[] { new { clientId = "secondary", enabled = true, protocol = "openid-connect", secret,
+                publicClient = false, standardFlowEnabled = true, redirectUris = new[] { origin + "/signin-tenant-linked" } } },
+            users = new[] { new
+            {
+                username = "alternate", enabled = true, firstName = "Alternate", lastName = "Test",
+                email = "member@example.test", emailVerified = true,
+                credentials = new[] { new { type = "password", value = password, temporary = false } }
+            } }
+        }, ct);
+        alternate.EnsureSuccessStatusCode();
     }
 
     private static async Task AuthenticateAdminAsync(HttpClient client, string password, CancellationToken ct)
