@@ -5,6 +5,8 @@ namespace CloudShell.ControlPlane.Providers;
 
 public interface ILocalDockerContainerApplicationRuntimeBridge
 {
+    Task<bool> RearmScalingAsync(CancellationToken cancellationToken) => Task.FromResult(true);
+
     int? GetDemandReplicaCount(GraphResource resource) => null;
 
     Task UpdateScalingRulesAsync(string resourceId, ContainerScalingRules rules, CancellationToken token) => Task.CompletedTask;

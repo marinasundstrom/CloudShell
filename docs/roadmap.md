@@ -36,7 +36,7 @@ from C# and a non-C# Launcher. Track missing support in
 
 ## Current Foundation
 
-[Container app demand scaling](resources/container-apps.md#demand-based-scaling) covers single-host Docker, HTTP and RabbitMQ. Distributed activation, host-failure recovery and additional work-stream providers remain follow-up work.
+[Container app demand scaling](resources/container-apps.md#demand-based-scaling) covers single-host Docker, HTTP and RabbitMQ. Armed triggers recover after a Control Plane restart. Distributed activation, recovery after loss of the Docker host and additional work-stream providers remain follow-up work.
 
 The current foundation is a resource model with programmatic declarations,
 Resource Manager UI, provider-owned configuration, endpoint-network mappings,

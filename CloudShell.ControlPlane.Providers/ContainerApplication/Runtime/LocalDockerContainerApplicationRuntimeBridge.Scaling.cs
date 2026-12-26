@@ -2,6 +2,8 @@ using CloudShell.Abstractions.ResourceManager;
 using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
+using CloudShell.ControlPlane.ResourceModel;
 
 namespace CloudShell.ControlPlane.Providers;
 
@@ -10,6 +12,42 @@ public sealed partial class LocalDockerContainerApplicationRuntimeBridge
     private readonly ConcurrentDictionary<string, ContainerDemandScaler> scalers = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim scalingGate = new(1, 1);
 
+    private readonly ContainerScalingActivationStore activations = new(configuration, hostEnvironment, environmentScope, options.Value.NameScope);
+
+    public async Task<bool> RearmScalingAsync(CancellationToken token)
+    {
+        bool complete = true;
+        foreach (var path in activations.Files())
+        {
+            token.ThrowIfCancellationRequested();
+            try
+            {
+                var id = ContainerScalingActivationStore.Read(path).ResourceId;
+                if (scalers.ContainsKey(id)) continue;
+                using var scope = CreateDemandScope();
+                var resolver = scope.ServiceProvider.GetRequiredService<ResourceModelGraphResourceResolver>();
+                var resolved = await resolver.ResolveAsync(id, cancellationToken: token);
+                if (resolved.Target is not { } resource || resolved.HasErrors)
+                    throw new InvalidOperationException($"Scaling activation is waiting for resource '{id}'.");
+                if (resource.Type.TypeId != ContainerApplicationResourceTypeProvider.ResourceTypeId || ScalingRules(resource) is not { } rules)
+                {
+                    await StopScalerAsync(resource);
+                    continue;
+                }
+
+                var definition = await ResolveContainerNamesAsync(resource, ResolveDefinition(resource), token);
+                await StartScalerAsync(resource, definition, rules, token, recovering: true);
+            }
+            catch (FileNotFoundException) when (!File.Exists(path)) { } // Explicitly stopped during recovery.
+            catch (Exception ex) when (!token.IsCancellationRequested)
+            {
+                logger?.LogWarning(ex, "Unable to rearm container scaling from {Activation}; recovery will retry.", path);
+                complete = false;
+            }
+        }
+        return complete;
+    }
+
     public int? GetDemandReplicaCount(Resource resource) => ScalingRules(resource) is null ? null :
         scalers.TryGetValue(resource.EffectiveResourceId, out var scaler) ? scaler.WorkerCount : 0;
 
@@ -17,7 +55,7 @@ public sealed partial class LocalDockerContainerApplicationRuntimeBridge
         ContainerScalingRules.Read(id => resource.Attributes.GetString(id));
 
     private async Task StartScalerAsync(Resource resource, LocalDockerContainerApplicationRuntimeDefinition definition,
-        ContainerScalingRules rules, CancellationToken token)
+        ContainerScalingRules rules, CancellationToken token, bool recovering = false)
     {
         if (rules.ValidationError is { } error) throw new InvalidOperationException(error);
         bool http = TryResolveHttpEndpoint(resource, [], out var endpoint);
@@ -41,6 +79,7 @@ public sealed partial class LocalDockerContainerApplicationRuntimeBridge
         await scalingGate.WaitAsync(token);
         try
         {
+            if (recovering && (scalers.ContainsKey(resource.EffectiveResourceId) || !activations.IsArmed(resource.EffectiveResourceId))) return;
             var revision = LocalDockerContainerApplicationRuntimeConventions.ResolveRuntimeRevisionId(resource);
             if (scalers.TryGetValue(resource.EffectiveResourceId, out var existing))
             {
@@ -53,11 +92,14 @@ public sealed partial class LocalDockerContainerApplicationRuntimeBridge
                 scalers.TryRemove(resource.EffectiveResourceId, out _);
             }
             var image = ResolveImage(resource);
-            await PublishImageAsync(definition, resource, image, token);
             var runner = commandRunner.ForResource(definition.ResourceId);
-            var cachedImage = await runner.RunAsync("docker", ["image", "inspect", "--format", "{{.Id}}", image], token, throwOnError: false);
-            if (cachedImage.ExitCode != 0)
-                await runner.RunAsync("docker", ["pull", image], token);
+            async Task<bool> ImageAvailableAsync() =>
+                (await runner.RunAsync("docker", ["image", "inspect", "--format", "{{.Id}}", image], token, throwOnError: false)).ExitCode == 0;
+            if (!recovering || !await ImageAvailableAsync())
+            {
+                await PublishImageAsync(definition, resource, image, token);
+                if (!await ImageAvailableAsync()) await runner.RunAsync("docker", ["pull", image], token);
+            }
             await EnsureContainerNetworkAsync(definition, token);
             await RemoveIngressAsync(definition, token);
             // A previous host may have exited before releasing its workers.
@@ -125,7 +167,11 @@ public sealed partial class LocalDockerContainerApplicationRuntimeBridge
                 },
                 ReadQueueAsync, logger ?? NullLogger<LocalDockerContainerApplicationRuntimeBridge>.Instance,
                 (ordinal, ct) => RemoveReplicaAsync(definition, ordinal, ct)) { RevisionId = revision };
-            try { await scaler.StartAsync(token); }
+            try
+            {
+                await scaler.StartAsync(token);
+                activations.Arm(resource.EffectiveResourceId, revision);
+            }
             catch { await scaler.DisposeAsync(); throw; }
             scalers[resource.EffectiveResourceId] = scaler;
         }
@@ -169,11 +215,13 @@ public sealed partial class LocalDockerContainerApplicationRuntimeBridge
         finally { scalingGate.Release(); }
     }
 
-    private async Task StopScalerAsync(Resource resource, string? revisionId = null)
+    private async Task StopScalerAsync(Resource resource, string? revisionId = null, bool disarm = true)
     {
         await scalingGate.WaitAsync();
         try
         {
+            if (disarm && hostLifetime?.ApplicationStopping.IsCancellationRequested != true)
+                activations.Disarm(resource.EffectiveResourceId, revisionId);
             if (scalers.TryGetValue(resource.EffectiveResourceId, out var scaler) &&
                 (revisionId is null || scaler.RevisionId == revisionId))
             {

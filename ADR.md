@@ -25,7 +25,9 @@ operation still requires its own authorization check.
 An HTTP request or queued item must be observable when an app has zero running
 workers. Store scaling rules on the app and delegate work counts to the source
 resource provider. The local Docker runtime owns the listener, worker readiness
-and scale-in. See [demand-based scaling](docs/resources/container-apps.md#demand-based-scaling).
+and scale-in. Persist activation intent independently of replica count so that
+a Control Plane restart can restore the listener and queue poller even at zero
+replicas. Operator Stop clears this intent. Host shutdown preserves it. See [demand-based scaling](docs/resources/container-apps.md#demand-based-scaling).
 
 ### ADR-20261226-004: Retire log sessions when mapped grants change
 

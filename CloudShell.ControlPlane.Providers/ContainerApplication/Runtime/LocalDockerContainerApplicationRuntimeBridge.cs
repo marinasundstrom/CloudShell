@@ -27,7 +27,8 @@ public sealed partial class LocalDockerContainerApplicationRuntimeBridge(
     IEnumerable<IGoAppRuntimeEnvironmentProvider>? goEnvironmentProviders = null,
     IEnumerable<IPythonAppRuntimeEnvironmentProvider>? pythonEnvironmentProviders = null,
     IServiceScopeFactory? scopeFactory = null,
-    ILogger<LocalDockerContainerApplicationRuntimeBridge>? logger = null) : ILocalDockerContainerApplicationRuntimeBridge, IAsyncDisposable, IDisposable
+    ILogger<LocalDockerContainerApplicationRuntimeBridge>? logger = null,
+    IHostApplicationLifetime? hostLifetime = null) : ILocalDockerContainerApplicationRuntimeBridge, IAsyncDisposable, IDisposable
 {
     private readonly IReadOnlyList<IAspNetCoreProjectRuntimeEnvironmentProvider> aspNetCoreEnvironmentProviders = aspNetCoreEnvironmentProviders?.ToArray() ?? [];
     private readonly IReadOnlyList<IJavaScriptAppRuntimeEnvironmentProvider> javaScriptEnvironmentProviders = javaScriptEnvironmentProviders?.ToArray() ?? [];
@@ -226,10 +227,10 @@ public sealed partial class LocalDockerContainerApplicationRuntimeBridge(
         {
             if (operationId != ContainerApplicationResourceTypeProvider.Operations.Stop)
                 await ResolveVolumeMountsAsync(resource, cancellationToken);
-            definition = await ResolveContainerNamesAsync(resource, definition, cancellationToken);
             if (operationId == ContainerApplicationResourceTypeProvider.Operations.Stop ||
                 operationId == ContainerApplicationResourceTypeProvider.Operations.Restart)
-                await StopScalerAsync(resource);
+                await StopScalerAsync(resource, disarm: operationId == ContainerApplicationResourceTypeProvider.Operations.Stop);
+            definition = await ResolveContainerNamesAsync(resource, definition, cancellationToken);
 
             switch (operationId.ToString())
             {
@@ -494,8 +495,8 @@ public sealed partial class LocalDockerContainerApplicationRuntimeBridge(
         var definition = ResolveDefinition(resource);
         try
         {
-            definition = await ResolveContainerNamesAsync(resource, definition, cancellationToken);
             if (action.Kind == ResourceActionKind.Stop) await StopScalerAsync(resource, replicaGroup?.RuntimeRevisionId);
+            definition = await ResolveContainerNamesAsync(resource, definition, cancellationToken);
             if (ScalingRules(resource) is { } rules)
             {
                 if (action.Kind == ResourceActionKind.Start)

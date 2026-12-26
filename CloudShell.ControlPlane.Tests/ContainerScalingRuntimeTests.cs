@@ -8,7 +8,7 @@ using CloudShell.ControlPlane.Providers;
 using CloudShell.ResourceModel;
 using CloudShell.ControlPlane.ResourceModel;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Hosting;
 
 namespace CloudShell.ControlPlane.Tests;
 
@@ -17,7 +17,7 @@ public sealed class ContainerScalingRuntimeTests
     [Fact]
     [Trait("Category", "Integration")]
     [Trait("Category", "DockerIntegration")]
-    public async Task IdleHttpAppServesTheFirstRequestAfterEachSleep()
+    public async Task IdleHttpAppServesTheFirstRequestAfterHostRestartAndEachSleep()
     {
         using var portReservation = new TcpListener(IPAddress.Loopback, 0);
         portReservation.Start();
@@ -32,13 +32,14 @@ public sealed class ContainerScalingRuntimeTests
             .Resolve(Assert.Single(graph.BuildGraph().Resources, r => r.TypeId == provider.TypeId));
         var runner = new ProcessLocalContainerApplicationCommandRunner(new ContainerHostCommandPlatform([],
             new CloudShell.Abstractions.ResourceManager.PathHostToolResolver()));
-        var options = new LocalDockerContainerApplicationRuntimeOptions();
-        options.AddApplication(app.EffectiveResourceId, "", definition => definition.ContainerNetworkName = name);
-        await using var runtime = new LocalDockerContainerApplicationRuntimeBridge(runner, Options.Create(options), new ConfigurationBuilder().Build());
+        var root = Directory.CreateTempSubdirectory("cloudshell-scale-").FullName;
+        IHost BuildHost() => CreateScalingHost(graph, app, name, root);
         try
         {
-            var result = await runtime.ExecuteLifecycleAsync(app, ContainerApplicationResourceTypeProvider.Operations.Start);
-            Assert.True(result.Count == 0, string.Join(" ", result.Select(d => d.Message)));
+            await ArmAndShutdownAsync(BuildHost(), app);
+            using var restarted = BuildHost();
+            await restarted.StartAsync();
+            var runtime = restarted.Services.GetRequiredService<ILocalDockerContainerApplicationRuntimeBridge>();
             Assert.Equal(0, runtime.GetDemandReplicaCount(app));
             using var client = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}") };
             Assert.Contains("nginx", await client.GetStringAsync("/"));
@@ -77,20 +78,28 @@ public sealed class ContainerScalingRuntimeTests
             Assert.False(saved.HasErrors, string.Join(" ", saved.Diagnostics.Select(d => d.Message)));
             using var resizeTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             while (runtime.GetDemandReplicaCount(app) != 2) await Task.Delay(100, resizeTimeout.Token);
+            Assert.Empty(await runtime.ExecuteLifecycleAsync(app, ContainerApplicationResourceTypeProvider.Operations.Stop));
+            await restarted.StopAsync();
+            using var afterStop = BuildHost();
+            await afterStop.StartAsync();
+            Assert.Equal(ContainerApplicationRuntimeStatus.Stopped,
+                afterStop.Services.GetRequiredService<ILocalDockerContainerApplicationRuntimeBridge>().GetStatus(app));
+            await afterStop.StopAsync();
         }
         finally
         {
-            await runtime.ExecuteLifecycleAsync(app, ContainerApplicationResourceTypeProvider.Operations.Stop);
+            Directory.Delete(root, recursive: true);
             await runner.RunAsync("docker", ["network", "rm", name], default, throwOnError: false);
         }
     }
     [Fact]
     [Trait("Category", "Integration")]
     [Trait("Category", "DockerIntegration")]
-    public async Task PublishingOneMessageWakesAnIdleWorkerWithoutHttp()
+    public async Task PublishingOneMessageWakesAnIdleWorkerAfterHostRestart()
     {
         var name = $"queue-scale-{Guid.NewGuid():N}";
         var brokerName = name + "-broker";
+        var root = Directory.CreateTempSubdirectory("cloudshell-scale-").FullName;
         var password = Guid.NewGuid().ToString("N");
         var runner = new ProcessLocalContainerApplicationCommandRunner(new ContainerHostCommandPlatform([],
             new RM.PathHostToolResolver()));
@@ -127,20 +136,17 @@ public sealed class ContainerScalingRuntimeTests
             var provider = new ContainerApplicationResourceTypeProvider();
             var app = new ResourceResolver([ContainerApplicationResourceTypeProvider.ClassDefinition], [provider.TypeDefinition])
                 .Resolve(Assert.Single(graph.BuildGraph().Resources, r => r.TypeId == provider.TypeId));
-            var config = new ConfigurationBuilder().Build();
-            var registrations = new ServiceCollection();
-            registrations.AddSingleton<IConfiguration>(config);
-            registrations.AddSingleton<RM.IResourceManagerStore>(new BrokerStore(broker));
-            registrations.AddSingleton<IRabbitMQBootstrapCredentialProvider, InMemoryRabbitMQBootstrapCredentialProvider>();
-            registrations.AddRabbitMQResourceType();
-            registrations.AddRabbitMQManagementApiAccessReconciler(o => { o.Username = "scaler"; o.Password = password; });
-            await using var services = registrations.BuildServiceProvider();
-            var options = new LocalDockerContainerApplicationRuntimeOptions();
-            options.AddApplication(app.EffectiveResourceId, "", definition => definition.ContainerNetworkName = name);
-            await using var runtime = new LocalDockerContainerApplicationRuntimeBridge(runner, Options.Create(options),
-                config, scopeFactory: services.GetRequiredService<IServiceScopeFactory>());
-            var diagnostics = await runtime.ExecuteLifecycleAsync(app, ContainerApplicationResourceTypeProvider.Operations.Start);
-            Assert.Empty(diagnostics);
+            IHost BuildHost() => CreateScalingHost(graph, app, name, root, services =>
+            {
+                services.AddSingleton<RM.IResourceManagerStore>(new BrokerStore(broker));
+                services.AddSingleton<IRabbitMQBootstrapCredentialProvider, InMemoryRabbitMQBootstrapCredentialProvider>();
+                services.AddRabbitMQResourceType();
+                services.AddRabbitMQManagementApiAccessReconciler(o => { o.Username = "scaler"; o.Password = password; });
+            });
+            await ArmAndShutdownAsync(BuildHost(), app);
+            using var restarted = BuildHost();
+            await restarted.StartAsync();
+            var runtime = restarted.Services.GetRequiredService<ILocalDockerContainerApplicationRuntimeBridge>();
             Assert.Equal(0, runtime.GetDemandReplicaCount(app));
             using var sent = await client.PostAsJsonAsync("api/exchanges/%2F/amq.default/publish",
                 new { routing_key = "jobs", payload = "one job", payload_encoding = "string", properties = new { } }, timeout.Token);
@@ -154,8 +160,40 @@ public sealed class ContainerScalingRuntimeTests
         }
         finally
         {
+            Directory.Delete(root, recursive: true);
             await runner.RunAsync("docker", ["rm", "-f", brokerName], default, throwOnError: false);
             await runner.RunAsync("docker", ["network", "rm", name], default, throwOnError: false);
+        }
+    }
+
+    private static IHost CreateScalingHost(ResourceGraphBuilder graph, Resource app, string network, string root,
+        Action<IServiceCollection>? configure = null)
+    {
+        var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { ContentRootPath = root, DisableDefaults = true });
+        builder.Configuration["CloudShell:DataDirectory"] = root;
+        builder.Services.AddInMemoryResourceModelGraph(graph.BuildGraph().Resources.Select(ResourceState.FromDefinition).ToArray());
+        builder.Services.AddResourceModelGraphServices();
+        builder.Services.AddNetworkResourceType();
+        builder.Services.AddContainerApplicationResourceType();
+        builder.Services.AddLocalDockerContainerApplicationRuntime(options =>
+            options.AddApplication(app.EffectiveResourceId, "", definition => definition.ContainerNetworkName = network));
+        configure?.Invoke(builder.Services);
+        return builder.Build();
+    }
+
+    private static async Task ArmAndShutdownAsync(IHost host, Resource app)
+    {
+        using (host)
+        {
+            await host.StartAsync();
+            var runtime = host.Services.GetRequiredService<ILocalDockerContainerApplicationRuntimeBridge>();
+            var result = await runtime.ExecuteLifecycleAsync(app, ContainerApplicationResourceTypeProvider.Operations.Start);
+            Assert.True(result.Count == 0, string.Join(" ", result.Select(d => d.Message)));
+            Assert.Equal(0, runtime.GetDemandReplicaCount(app));
+            host.Services.GetRequiredService<IHostApplicationLifetime>().StopApplication();
+            // The Control Plane sends a lifecycle stop to host-scoped resources during graceful shutdown.
+            Assert.Empty(await runtime.ExecuteLifecycleAsync(app, ContainerApplicationResourceTypeProvider.Operations.Stop));
+            await host.StopAsync();
         }
     }
 

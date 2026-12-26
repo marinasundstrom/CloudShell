@@ -18,6 +18,7 @@ link to ADR entries when a change depends on a recorded decision.
   ([ADR-20261226-006](ADR.md#adr-20261226-006-explain-resource-access-at-the-destination)).
 
 - Add [container app scaling rules](docs/resources/container-apps.md#demand-based-scaling) for HTTP concurrency and provider-reported backlog, including RabbitMQ activation from zero on local Docker ([ADR-20261226-005](ADR.md#adr-20261226-005-keep-activation-outside-container-app-replicas)).
+- Restore armed HTTP and RabbitMQ triggers automatically after a Control Plane restart on the same host. Explicitly stopped apps stay stopped.
 
 - Verify [destination role changes](docs/authentication-and-authorization.md#destination-role-changes)
   with the same Keycloak login across API calls, remote managers, an idle

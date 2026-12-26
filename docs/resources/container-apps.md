@@ -859,7 +859,7 @@ On a self-hosted Control Plane with the local Docker container app runtime, open
 **Application > Scale and replicas > Automatic scaling**. Stop the app to switch scaling modes. Once automatic scaling is enabled,
 you can tune the rules while it runs. Choose a minimum of **0**, set the maximum and idle delay, then
 enable either trigger or both. Save and start the app once to arm the triggers.
-An explicit **Stop** disarms them. The portal shows the running worker count
+After a Control Plane restart on the same host, armed apps resume listening for HTTP requests and polling their queues automatically. A minimum of zero lets them keep sleeping until demand arrives. An explicit **Stop** disarms the triggers across restarts. The portal shows the running worker count
 separately from the configured range.
 
 | Trigger | What wakes the app | Setting |
@@ -904,7 +904,7 @@ Templates can set the scalar attributes under `container.scaling`: `enabled`,
 zero disables that trigger. The fixed replica setting defaults to one. The
 automatic range controls the actual number of workers. Configuration persists
 with the app definition. Running listeners and observed demand are local to
-the active Control Plane process.
+the active Control Plane process. Keep the Control Plane data directory across restarts. It stores which apps were armed in each environment. On upgrade from a version that only kept this state in memory, start each previously armed app once.
 
 ### Adding a demand source
 
@@ -926,5 +926,4 @@ listener binds the app's published port on loopback. Route the on-premise
 reverse proxy to that listener. Reserve separate replica probe ports on the
 host. Use the broker's management-enabled runtime for RabbitMQ triggers.
 Each app can combine one HTTP target with one work-stream target. Session
-affinity, distributed activation across hosts, and automatic rearming after
-Control Plane process replacement are outside this runtime's current scope.
+affinity and distributed activation across hosts are outside this runtime's current scope.

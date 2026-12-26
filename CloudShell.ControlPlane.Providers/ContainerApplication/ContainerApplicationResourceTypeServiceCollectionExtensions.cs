@@ -204,6 +204,7 @@ public static class ContainerApplicationResourceTypeServiceCollectionExtensions
         }
 
         services.AddFileSystemVolumeMountResolver();
+        services.AddHostedService<ContainerScalingRecoveryService>();
         services.TryAddSingleton<ILocalDockerContainerApplicationRuntimeBridge, LocalDockerContainerApplicationRuntimeBridge>();
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IContainerApplicationRuntimeTarget, LocalDockerContainerApplicationRuntimeTarget>());
