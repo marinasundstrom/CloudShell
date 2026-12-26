@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Register [blob containers](docs/resources/blob-storage.md#resource-model)
+  through the storage resource model and discover endpoints from referenced apps.
+
 - Add a [Blob Storage .NET client](docs/resources/blob-storage.md#net-client)
   for streaming uploads and downloads, listing and conditional updates.
 

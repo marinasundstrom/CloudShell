@@ -75,6 +75,11 @@ public sealed class AspNetCoreProjectServiceDiscoveryEnvironmentResolver(
             ConfigurationStoreResourceTypeProvider.ResourceTypeId,
             ConfigurationStoreResourceTypeProvider.Attributes.Endpoint,
             "settings");
+        if (resource.TypeId == BlobContainerResourceTypeProvider.ResourceTypeId)
+        {
+            AddEndpointAttribute(resource, variables, resource.TypeId, BlobContainerResourceTypeProvider.Endpoint, "blobs");
+            BlobContainerResourceTypeProvider.AddClientVariables(resource, variables, ResolveCloudShellClientEnvironmentSegments(resource));
+        }
         AddConfigurationStoreClientVariables(resource, variables);
         AddEndpointAttribute(
             resource,

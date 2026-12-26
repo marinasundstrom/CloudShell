@@ -11,6 +11,14 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-016: Register existing blob containers by canonical identity
+
+A [blob container](docs/resources/blob-storage.md#resource-model) is a
+storage resource with a service endpoint. Use its service name to derive
+the same grant target in every client. Registration and workload references
+convey no storage credentials. Keep container membership under service
+configuration and avoid destructive side effects when a group is removed.
+
 ### ADR-20261226-015: Serve blob content through a dedicated CloudShell API
 
 Applications need addressable objects with independent permissions and

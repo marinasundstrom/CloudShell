@@ -36,6 +36,11 @@ public static class StorageResourceTypeServiceCollectionExtensions
             ServiceDescriptor.Singleton<IResourceProjectionProvider, StorageResourceProjectionProvider>());
         services.TryAddSingleton<IStorageInspector, NoopStorageInspector>();
 
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IResourceTypeProvider, BlobContainerResourceTypeProvider>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IResourceChangeApplyProvider, BlobContainerResourceTypeProvider>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IResourceDefinitionApplyProvider, BlobContainerResourceTypeProvider>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<CloudShell.ControlPlane.ResourceModel.IResourceModelResourceManagerEndpointProjectionProvider, BlobContainerResourceTypeProvider>());
+
         return services;
     }
 }

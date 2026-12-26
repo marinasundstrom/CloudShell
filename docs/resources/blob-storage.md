@@ -39,6 +39,31 @@ start with a letter or digit. Set one indexed configuration entry per
 container. Restart to change the allowlist. Removing a name disables access
 and retains data. Reusing the name exposes those same objects to its grantees.
 
+## Resource model
+
+Register an existing container by its exact service name and base URL.
+The default storage provider accepts the following template.
+
+```yaml
+name: team-files
+resources:
+  - type: cloudshell.blob-container
+    name: orders
+    endpoint: https://storage.example.test
+```
+
+The canonical resource ID is `cloudshell.blob-container:orders`. Use HTTPS
+or loopback HTTP. Credentials, queries and fragments are rejected. The
+Storage resource projects a `blobs` endpoint with the container list address.
+The Control Plane persists the declaration. Applying or removing it leaves
+the service allowlist and stored objects unchanged.
+
+An application reference supplies service discovery and the variables
+`CLOUDSHELL_BLOB_ORDERS_ENDPOINT` and `CLOUDSHELL_BLOB_ORDERS_CONTAINER` to
+the .NET, JavaScript, Java, Python and Go runtime resolvers. Grant permissions
+separately with the existing resource identity mechanism. Never put a storage
+token in an endpoint or template.
+
 ## Authorization
 
 Issue a token with a `cloudshell.resource-permission` claim per grant.
@@ -112,7 +137,7 @@ the service cursor automatically.
 
 The service owns object bytes, ETags, listing and data access. The resource
 ID above scopes a grant. Provisioning is currently host configuration.
-Control Plane resource registration, template authoring, Resource Manager
+Resource Manager
 browsing, launcher bindings and CLI file commands remain follow-up work.
 Future providers and SDKs must preserve container isolation, binary content,
 literal key semantics, pagination, atomic conditional writes and error

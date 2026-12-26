@@ -10,6 +10,66 @@ namespace CloudShell.ResourceModel.Tests;
 public sealed class ResourceGraphBuilderTests
 {
     [Fact]
+    public async Task BlobContainerReferenceProvidesDiscoveryWithoutCredentials()
+    {
+        var services = new ServiceCollection();
+        services.AddInMemoryResourceModelGraph();
+        services.AddStorageResourceType();
+        services.AddJavaScriptAppResourceType();
+        services.AddResourceModelGraphServices();
+        using var provider = services.BuildServiceProvider();
+        var graph = new ResourceGraphBuilder();
+        var container = graph.AddBlobContainer("orders", "https://storage.example.test");
+        graph.AddJavaScriptApp("frontend", "src/frontend").WithReference(container);
+        var result = await provider.GetRequiredService<ResourceModelGraphDefinitionApplyService>()
+            .ApplyTemplateAsync(graph.BuildTemplate("files", environmentId: "local"),
+                new ResourceGraphCommitContext(PrincipalId: "developer", Timestamp: DateTimeOffset.UtcNow));
+        Assert.False(result.HasErrors, string.Join(" ", result.Diagnostics.Select(d => d.Message)));
+        var model = provider.GetRequiredService<ResourceGraphModel>();
+        var resource = provider.GetRequiredService<ResourceResolver>().Resolve(
+            model.GetSnapshot().Resources.Single(r => r.Name == "frontend"));
+        var variables = await new JavaScriptAppServiceDiscoveryEnvironmentResolver(model).ResolveAsync(resource);
+        Assert.Equal("https://storage.example.test", variables["CLOUDSHELL_BLOB_ORDERS_ENDPOINT"]);
+        Assert.Equal("orders", variables["CLOUDSHELL_BLOB_ORDERS_CONTAINER"]);
+        Assert.DoesNotContain(variables.Keys, key => key.Contains("TOKEN", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Theory]
+    [InlineData("orders", "https://storage.example.test", true)]
+    [InlineData("orders", "http://127.0.0.1:5088", true)]
+    [InlineData("Orders", "https://storage.example.test", false)]
+    [InlineData("orders", "https://user@storage.example.test", false)]
+    [InlineData("orders", "https://storage.example.test/?token=bad", false)]
+    [InlineData("orders", "http://storage.example.test", false)]
+    public async Task BlobContainerRegistersOnlySafeReferences(string name, string endpoint, bool valid)
+    {
+        var services = new ServiceCollection();
+        services.AddInMemoryResourceModelGraph();
+        services.AddStorageResourceType();
+        services.AddResourceModelGraphServices();
+        using var provider = services.BuildServiceProvider();
+        var graph = new ResourceGraphBuilder();
+        var container = graph.AddBlobContainer(name, endpoint);
+        var template = ResourceTemplateSerializer.DeserializeTemplate(ResourceTemplateSerializer.SerializeTemplate(
+            graph.BuildTemplate("files", environmentId: "local"), ResourceTemplateFormat.Yaml));
+        var result = await provider.GetRequiredService<ResourceModelGraphDefinitionApplyService>()
+            .ApplyTemplateAsync(template, new ResourceGraphCommitContext(PrincipalId: "developer", Timestamp: DateTimeOffset.UtcNow));
+        Assert.Equal(valid, result.IsCommitted);
+        Assert.Equal(!valid, result.HasErrors);
+        if (!valid) return;
+        Assert.Equal($"cloudshell.blob-container:{name}", container.EffectiveResourceId);
+        var state = Assert.Single(provider.GetRequiredService<ResourceGraphModel>().GetSnapshot().Resources);
+        var resource = provider.GetRequiredService<ResourceResolver>().Resolve(state);
+        var projection = provider.GetServices<IResourceModelResourceManagerEndpointProjectionProvider>()
+            .OfType<BlobContainerResourceTypeProvider>().Single();
+        var projected = ResourceModelResourceManagerMapper.ToResourceManagerResource(resource,
+            new ResourceModelResourceManagerProjectionOptions(EndpointProjectionResolver: projection.GetEndpointProjection));
+        Assert.Equal(CloudShell.Abstractions.ResourceManager.ResourceClass.Storage, projected.ResourceClass);
+        Assert.Equal($"{endpoint}/api/storage/v1/containers/orders/blobs",
+            Assert.Single(projected.ResourceEndpointNetworkMappings).Address);
+    }
+
+    [Fact]
     public void WithFileLogSource_AppendsResourceDeclaredFileSource()
     {
         var builder = new AspNetCoreProjectResourceDefinitionBuilder("api")
