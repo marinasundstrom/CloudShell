@@ -231,7 +231,11 @@ public sealed class InstallationSetupTests : IDisposable
         Assert.True(pending.Verify((await manager.BeginAsync(invited))!, proof, Now()));
         var id = manager.Review()!.Id;
         Assert.False(await manager.ConfirmAsync(review.Id));
+        var recovery = scope.ServiceProvider.GetRequiredService<IExternalOwnerRecovery>();
+        var beforeTransfer = Assert.IsType<string>(await recovery.BeginRecoveryAsync());
         Assert.True(await manager.ConfirmAsync(id));
+        Assert.False(await recovery.CompleteRecoveryAsync(beforeTransfer, proof, Now()));
+        Assert.False(await recovery.CompleteRecoveryAsync(beforeTransfer, External("member", invited), Now()));
         Assert.False(await manager.ConfirmAsync(id));
         var admission = app.Services.GetRequiredService<EnvironmentAdmission>();
         Assert.False(admission.Allows(owner));
@@ -240,6 +244,40 @@ public sealed class InstallationSetupTests : IDisposable
         await using var restarted = await StartProviderAsync();
         Assert.True((await PrincipalAsync(restarted, Email)).IsInRole("CloudShell.Reader"));
         Assert.True((await PrincipalAsync(restarted, invited)).IsInRole("CloudShell.TenantOwner"));
+    }
+
+    [Fact]
+    public async Task ExternalRecoveryRequiresCurrentLinkedSubjectAndRotatesOnlyOnce()
+    {
+        Assert.True(await new CloudShellInstallationSetup(ProviderHost()).CompleteExternalSignupAsync(External("owner", Email)));
+        var host = ProviderHost();
+        CloudShellInstallationSetup.Load(host);
+        host.AddCloudShellControlPlane();
+        await using var app = host.Build();
+        await app.UseCloudShellControlPlaneAsync();
+        var previous = await PrincipalAsync(app, Email);
+        await using var scope = app.Services.CreateAsyncScope();
+        var recovery = scope.ServiceProvider.GetRequiredService<IExternalOwnerRecovery>();
+        var challenge = Assert.IsType<string>(await recovery.BeginRecoveryAsync());
+        var parallel = Assert.IsType<string>(await recovery.BeginRecoveryAsync());
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var proof = External("owner", "changed@example.test");
+        var admission = app.Services.GetRequiredService<EnvironmentAdmission>();
+        Assert.False(await recovery.CompleteRecoveryAsync(challenge, External("other", Email), now));
+        Assert.False(await recovery.CompleteRecoveryAsync(challenge, External("owner", Email, "https://other.test"), now));
+        Assert.False(await recovery.CompleteRecoveryAsync(challenge, proof, now - 60));
+        Assert.False(await recovery.CompleteRecoveryAsync(challenge, proof, now + 300));
+        Assert.False(await recovery.CompleteRecoveryAsync(challenge + "0", proof, now));
+        Assert.True(admission.Allows(previous));
+        Assert.True(await recovery.CompleteRecoveryAsync(challenge, proof, now));
+        Assert.False(admission.Allows(previous));
+        Assert.False(await recovery.CompleteRecoveryAsync(challenge, proof, now));
+        Assert.False(await recovery.CompleteRecoveryAsync(parallel, proof, now));
+        var current = await PrincipalAsync(app, Email);
+        Assert.True(admission.Allows(current));
+        Assert.True(current.IsInRole("CloudShell.TenantOwner"));
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+        Assert.Null((await users.FindByEmailAsync(Email))!.PasswordHash);
     }
 
     private async Task<WebApplication> StartAsync()

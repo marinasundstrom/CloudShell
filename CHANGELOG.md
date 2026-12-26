@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Add [external owner recovery](docs/administration.md#ownership-changes)
+  with current-owner checks, replay protection and session invalidation
+  ([ADR-20261226-039](ADR.md#adr-20261226-039-keep-external-owner-credential-recovery-at-the-provider)).
+
 - Add [ownership transfer through OpenID Connect](docs/administration.md#ownership-changes)
   to the Tenant console and extend the Keycloak browser test to cover the handoff.
 

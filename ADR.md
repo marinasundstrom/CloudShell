@@ -11,6 +11,16 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-039: Keep external owner credential recovery at the provider
+
+A provider may reset credentials while retaining the same subject. Require
+fresh OIDC authentication as the current linked owner before invalidating
+CloudShell sessions. Bind the protected challenge to the installation,
+login and security stamp. Recovery rotates the stamp and membership version
+atomically, invalidating pending challenges and ownership approvals. Never
+change roles, link a replacement subject by email, or add a local password.
+See [ownership changes](docs/administration.md#ownership-changes).
+
 ### ADR-20261226-038: Require fresh provider authentication for ownership transfer
 
 Bind one short-lived request to the initiating CloudShell session, linked

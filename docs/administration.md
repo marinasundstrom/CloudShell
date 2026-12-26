@@ -72,6 +72,17 @@ account's login link or security stamp invalidate the transfer. The existing
 transaction demotes the former owner to Reader, promotes the recipient and
 invalidates both users' sessions.
 
+For external owner recovery, the provider restores access to the original
+account. The host calls `IExternalOwnerRecovery` with a challenge carried in
+protected OIDC state and the validated identity and authentication time.
+Only a fresh proof for the current owner's exact issuer and subject within
+ten minutes can rotate that owner's security stamp and membership version.
+The host records the outcome in the access audit. Recovery invalidates
+earlier CloudShell sessions, pending transfer approvals and concurrent
+recovery challenges. It preserves ownership and the existing login link.
+A deleted provider account recreated with the same email and a different
+subject cannot recover ownership.
+
 The combined host uses a short-lived protected cookie for the provider
 proof and a separate application cookie built solely from Identity. It
 does not persist provider tokens. A new sign-in checks admission and
