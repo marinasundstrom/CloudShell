@@ -255,6 +255,42 @@ public sealed class DelegatedEnvironmentAccessTests
         public HttpMessageHandler CreateHandler(string name) => handler;
     }
 
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task OpenLogReadEndsAfterHeadersWhenConnectionOrLoginEnds(bool disposeConnection, bool paused)
+    {
+        using var services = CreateServices();
+        using var scope = services.CreateScope();
+        var factory = scope.ServiceProvider.GetRequiredService<ControlPlaneEnvironmentConnectionFactory>();
+        using var connection = await factory.ConnectAsync("test");
+        var pipe = new System.IO.Pipelines.Pipe();
+        services.GetRequiredService<Transport>().LogStream = pipe.Reader.AsStream();
+        await using var session = await connection.ControlPlane.OpenLogSessionAsync(new(["live"]));
+        Assert.NotNull(session);
+        await using var stream = session.StreamAsync().GetAsyncEnumerator();
+        await pipe.Writer.WriteAsync("""{"sourceId":"live","entry":{"message":"first"}}"""u8.ToArray());
+        await pipe.Writer.WriteAsync("\n"u8.ToArray());
+        Assert.True(await stream.MoveNextAsync());
+        Assert.Equal("first", stream.Current.Entry.Message);
+        var pending = paused ? null : stream.MoveNextAsync().AsTask();
+        Assert.False(pending?.IsCompleted ?? false);
+
+        if (disposeConnection) connection.Dispose();
+        else ((Login)scope.ServiceProvider.GetRequiredService<AuthenticationStateProvider>()).Set("bob");
+
+        if (paused)
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            while (!(await pipe.Writer.WriteAsync("later"u8.ToArray(), timeout.Token)).IsCompleted)
+                await Task.Delay(10, timeout.Token);
+        }
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            (pending ?? stream.MoveNextAsync().AsTask()).WaitAsync(TimeSpan.FromSeconds(5)));
+        await pipe.Writer.CompleteAsync();
+    }
+
     [Fact]
     public async Task ChangingUsersInvalidatesExistingConnectionsEvenWhenBothUsersAreMembers()
     {
@@ -372,6 +408,7 @@ public sealed class DelegatedEnvironmentAccessTests
     private sealed class Transport : HttpMessageHandler, IHttpMessageHandlerFactory
     {
         public Action? Responding;
+        public Stream? LogStream;
         public ControlPlaneEnvironmentIdentity Identity { get; set; } = new("acme", "test");
         public List<string> Headers { get; } = [];
         public HttpMessageHandler CreateHandler(string name) => this;
@@ -379,6 +416,13 @@ public sealed class DelegatedEnvironmentAccessTests
         {
             Headers.Add(request.Headers.Authorization!.ToString());
             Responding?.Invoke();
+            if (LogStream is not null)
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = request.RequestUri!.AbsolutePath.EndsWith("/log-sources", StringComparison.Ordinal)
+                        ? new StringContent("""[{"id":"live","name":"Live","provider":"test","sourceName":"live"}]""")
+                        : new StreamContent(LogStream)
+                });
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content =
                 request.RequestUri!.AbsolutePath == "/api/control-plane/v1/environment"
                     ? JsonContent.Create(Identity) : new StringContent("[]") });

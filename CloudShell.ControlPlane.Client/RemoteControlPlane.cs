@@ -23,6 +23,16 @@ public sealed class RemoteControlPlane : IControlPlane
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web);
     private readonly HttpClient httpClient;
 
+    private readonly CancellationToken connectionEnded, sessionEnded, principalChanged;
+
+    internal RemoteControlPlane(HttpClient httpClient, CancellationToken connectionEnded,
+        CancellationToken sessionEnded, CancellationToken principalChanged) : this(httpClient)
+    {
+        this.connectionEnded = connectionEnded;
+        this.sessionEnded = sessionEnded;
+        this.principalChanged = principalChanged;
+    }
+
     public RemoteControlPlane(HttpClient httpClient)
     {
         ArgumentNullException.ThrowIfNull(httpClient);
@@ -877,7 +887,7 @@ public sealed class RemoteControlPlane : IControlPlane
             .Select(sourceId => (Name: "sourceId", Value: (string?)sourceId))
             .Append(("initialEntries", initialEntries.ToString(CultureInfo.InvariantCulture)))
             .ToArray();
-        var response = await httpClient.GetAsync(
+        using var response = await httpClient.GetAsync(
             BuildUri("log-sessions/stream", query),
             HttpCompletionOption.ResponseHeadersRead,
             cancellationToken);
@@ -889,6 +899,7 @@ public sealed class RemoteControlPlane : IControlPlane
         {
             cancellationToken.ThrowIfCancellationRequested();
             var line = await reader.ReadLineAsync(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             if (line is null)
             {
                 yield break;
@@ -902,6 +913,10 @@ public sealed class RemoteControlPlane : IControlPlane
             var entry = JsonSerializer.Deserialize<LogSessionEntryResponse>(line, SerializerOptions);
             if (entry is not null)
             {
+                // No read is pending while the consumer processes a yielded entry.
+                // Close the response on revocation even if it never asks for another.
+                using var paused = cancellationToken.Register(static state => ((HttpResponseMessage)state!).Dispose(), response);
+                cancellationToken.ThrowIfCancellationRequested();
                 yield return entry.ToLogSessionEntry();
             }
         }
@@ -1303,12 +1318,16 @@ public sealed class RemoteControlPlane : IControlPlane
             ObjectDisposedException.ThrowIf(Status == LogSourceSessionStatus.Closed, this);
             using var linkedCancellation = CancellationTokenSource.CreateLinkedTokenSource(
                 lifetimeCancellation.Token,
-                cancellationToken);
+                cancellationToken,
+                controlPlane.connectionEnded,
+                controlPlane.sessionEnded,
+                controlPlane.principalChanged);
             await foreach (var entry in controlPlane.StreamLogSessionAsync(
                 SourceIds,
                 initialEntries,
                 linkedCancellation.Token))
             {
+                linkedCancellation.Token.ThrowIfCancellationRequested();
                 yield return entry;
             }
         }

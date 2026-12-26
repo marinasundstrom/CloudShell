@@ -11,6 +11,14 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-002: Bind remote log streams to the admitted login
+
+Receiving HTTP headers ends the request phase while the response body can
+remain open indefinitely. Link the [stream lifetime](docs/hosting-model.md#delegated-log-streams)
+to the environment connection, authentication revision and delegated ticket.
+Cancel blocked reads and release paused responses without closing the shared
+transport or interrupting other logins. This requires no new wire protocol.
+
 ### ADR-20261226-001: Switch environments by ending the admitted circuit
 
 A shell grant can outlive destination membership. Check the destination identity

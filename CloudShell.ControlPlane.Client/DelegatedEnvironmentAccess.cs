@@ -34,6 +34,7 @@ internal sealed class DelegatedEnvironmentCredentialResolver : IEnvironmentCrede
     private readonly IDelegatedCookieSessions? sessions;
     private readonly Lock gate = new();
     private CancellationToken login;
+    private CancellationTokenSource revisionEnded = new();
     private long revision;
 
     public DelegatedEnvironmentCredentialResolver(AuthenticationStateProvider authentication,
@@ -51,6 +52,8 @@ internal sealed class DelegatedEnvironmentCredentialResolver : IEnvironmentCrede
         {
             if (sessions.IsSameLogin(login, state)) return;
             login = default;
+            _ = revisionEnded.CancelAsync();
+            revisionEnded = new();
             Interlocked.Increment(ref revision);
         }
     }
@@ -68,13 +71,19 @@ internal sealed class DelegatedEnvironmentCredentialResolver : IEnvironmentCrede
         if (!ReferenceEquals(caller, await GetCallerAsync(cancellationToken)))
             throw new UnauthorizedAccessException("The signed-in user changed.");
 
+        CancellationToken sessionEnded, principalChanged;
         lock (gate)
         {
             EnsureCurrent(version);
-            login = sessions?.GetSessionEnded(caller) ?? default;
+            sessionEnded = login = sessions?.GetSessionEnded(caller) ?? default;
+            principalChanged = revisionEnded.Token;
         }
         var snapshot = new ClaimsPrincipal(caller.Identities.Select(identity => identity.Clone()));
-        return new(new DelegatedCredential(this, version, snapshot, environment), []);
+        return new(new DelegatedCredential(this, version, snapshot, environment), [])
+        {
+            SessionEnded = sessionEnded,
+            PrincipalChanged = principalChanged
+        };
     }
 
     private void EnsureCurrent(long version)
@@ -86,7 +95,11 @@ internal sealed class DelegatedEnvironmentCredentialResolver : IEnvironmentCrede
     public void Dispose()
     {
         authentication.AuthenticationStateChanged -= Invalidate;
-        Interlocked.Increment(ref revision);
+        lock (gate)
+        {
+            Interlocked.Increment(ref revision);
+            _ = revisionEnded.CancelAsync();
+        }
     }
 
     private sealed class DelegatedCredential(DelegatedEnvironmentCredentialResolver owner,

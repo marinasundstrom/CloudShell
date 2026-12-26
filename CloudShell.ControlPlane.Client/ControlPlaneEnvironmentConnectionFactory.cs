@@ -21,7 +21,11 @@ public interface IControlPlaneEnvironmentAccess
 }
 
 public sealed record ControlPlaneEnvironmentAuthorization(
-    ControlPlaneCredential Credential, IReadOnlyList<string> Scopes);
+    ControlPlaneCredential Credential, IReadOnlyList<string> Scopes)
+{
+    internal CancellationToken SessionEnded { get; init; }
+    internal CancellationToken PrincipalChanged { get; init; }
+}
 
 /// <summary>Creates independent client bundles; it has no mutable current environment.</summary>
 public sealed class ControlPlaneEnvironmentConnectionFactory(
@@ -54,7 +58,7 @@ public sealed class ControlPlaneEnvironmentConnectionFactory(
         };
         var boundary = new DestinationBoundary(environment.BaseAddress) { InnerHandler = authentication };
         var client = new HttpClient(boundary) { BaseAddress = environment.BaseAddress };
-        return new BoundControlPlaneEnvironment(environment, client);
+        return new BoundControlPlaneEnvironment(environment, client, authorization);
     }
 
     // The factory owns the pooled transport lifetime; disposing one connection must
@@ -91,11 +95,12 @@ public sealed class BoundControlPlaneEnvironment : IDisposable
 {
     private readonly HttpClient client;
 
-    internal BoundControlPlaneEnvironment(ControlPlaneEnvironmentConnection environment, HttpClient client)
+    internal BoundControlPlaneEnvironment(ControlPlaneEnvironmentConnection environment, HttpClient client,
+        ControlPlaneEnvironmentAuthorization authorization)
     {
         this.client = client;
         Environment = environment;
-        ControlPlane = new RemoteControlPlane(client);
+        ControlPlane = new RemoteControlPlane(client, Ended, authorization.SessionEnded, authorization.PrincipalChanged);
         Settings = new RemoteCloudShellUserSettingsProvider(client);
         TagColors = new RemoteResourceTagColorManager(client);
         ContainerHostSettings = new RemoteDefaultContainerHostSettingsManager(client);

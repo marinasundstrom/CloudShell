@@ -792,7 +792,7 @@ when leaving the environment.
   acquiring a token. Repeated notifications for the [same verified ticket](#routed-circuit-reconnects)
   can preserve the original credentials.
   Authentication providers must notify state changes. Already dispatched
-  operations and open streams are outside this invalidation mechanism.
+  commands may still finish. [Log streams](#delegated-log-streams) follow the login lifetime.
 - An absent token or invalidated connection fails locally. No token is
   persisted by this adapter. Destination membership and permissions still
   apply independently. The host supplies the directory token provider.
@@ -891,6 +891,22 @@ start a new circuit. An expired or evicted circuit needs a fresh page load.
 A browser that is offline cannot receive sign-out or other server updates
 until it communicates with the host again. This check does not implement
 continuous roster synchronization or credential refresh.
+
+### Delegated log streams
+
+A remote `ILogSession.StreamAsync` obtained from an environment bundle follows
+the caller cancellation token, log session and bundle lifetime. Delegated
+streams also follow the captured authentication revision and, when available,
+the specific server ticket. Signing out, replacing that login or retiring the
+binding cancels pending reads. If a consumer pauses between entries, the client
+closes the response even before the next read. Dispose the session and enumerator
+normally. Start a new session after fresh admission. Custom provider adapters
+must cancel their own subscriptions on `BoundControlPlaneEnvironment.Ended`.
+
+These checks cover CloudShell sign-in changes. Directory logout, changes to
+the startup membership snapshot and grant changes at the destination have no
+automatic push channel to the shell. Standalone bearer clients, CLI and
+launchers do not share the browser ticket lifetime.
 
 ### Routed provider views
 

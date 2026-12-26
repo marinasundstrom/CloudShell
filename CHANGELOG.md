@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Stop [delegated log streams](docs/hosting-model.md#delegated-log-streams)
+  when the login or environment connection ends, including blocked reads
+  and paused consumers ([ADR-20261226-002](ADR.md#adr-20261226-002-bind-remote-log-streams-to-the-admitted-login)).
+
 - Add an [environment menu](docs/hosting-model.md#environment-selection) for users
   admitted to multiple environments. Verify denied switches, unsaved edits,
   keyboard navigation and a narrow dark viewport with live Keycloak and Chromium.
