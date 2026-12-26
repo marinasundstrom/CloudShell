@@ -122,6 +122,9 @@ public sealed partial class BoundControlPlaneEnvironment : IDisposable
     public ICloudShellControlPlaneUserSettingsProvider Settings { get; }
     public IResourceTagColorManager TagColors { get; }
     public IDefaultContainerHostSettingsManager ContainerHostSettings { get; }
+    public Task<CloudShellCaller?> GetCallerAsync(CancellationToken cancellationToken = default) =>
+        client.GetFromJsonAsync<CloudShellCaller>("api/control-plane/v1/whoami", cancellationToken);
+
     public Task<ControlPlaneEnvironmentIdentity?> GetIdentityAsync(CancellationToken cancellationToken = default) =>
         client.GetFromJsonAsync<ControlPlaneEnvironmentIdentity>("api/control-plane/v1/environment", cancellationToken);
 

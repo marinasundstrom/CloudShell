@@ -147,6 +147,14 @@ public static class BuiltInAuthorityEndpointExtensions
             return InvalidGrant(BuiltInIdentityUserLookup.InvalidCredentialsMessage(options));
         }
 
+        var scopes = GetRequestedScopes(form, options.BuiltInAuthority.Clients
+            .GetValueOrDefault(form["client_id"].ToString())?.Scopes);
+        return await IssueUserTokenAsync(user, userManager, options, authority, scopes);
+    }
+
+    internal static async Task<IResult> IssueUserTokenAsync(IdentityUser user, UserManager<IdentityUser> userManager,
+        CloudShellAuthenticationOptions options, BuiltInAuthorityTokenService authority, string[] scopes)
+    {
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, user.Id),
@@ -169,8 +177,6 @@ public static class BuiltInAuthorityEndpointExtensions
         }
 
         claims.AddRange(await userManager.GetClaimsAsync(user));
-        var scopes = GetRequestedScopes(form, options.BuiltInAuthority.Clients
-            .GetValueOrDefault(form["client_id"].ToString())?.Scopes);
         var token = authority.IssueToken(
             claims,
             options.BuiltInAuthority.Audience,

@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Add opt-in [CLI device authorization](docs/authentication-and-authorization.md#cli-device-authorization)
+  and admitted caller inspection ([ADR-20261226-029](ADR.md#adr-20261226-029-approve-cli-sessions-in-a-browser)).
+
 - Select [named CLI contexts](docs/cli.md#installation-contexts) for resource
   operations, template deployment and lifecycle administration.
 

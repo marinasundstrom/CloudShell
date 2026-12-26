@@ -66,6 +66,15 @@ public static class CloudShellControlPlaneApiExtensions
         }).WithMetadata(directory).RequireAuthorization().Produces<CloudShellInstallation>().Produces(403)
             .WithGroupName(CloudShellControlPlaneApiDefaults.DocumentName).WithName("CloudShell_GetInstallation");
 
+        api.MapGet("/whoami", (HttpContext http) =>
+        {
+            http.Response.Headers.CacheControl = "private, no-store";
+            var name = http.User.FindFirst("preferred_username")?.Value ?? http.User.Identity?.Name;
+            return directory.Identify(http.User) is { } identity
+                ? Results.Ok(new CloudShellCaller(identity, name)) : Results.StatusCode(403);
+        }).WithMetadata(directory).RequireAuthorization().Produces<CloudShellCaller>().Produces(403)
+            .WithName("CloudShell_GetCaller");
+
         api.MapGet("/connection", (HttpContext http) =>
         {
             http.Response.Headers.CacheControl = "private, no-store";

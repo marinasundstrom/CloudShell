@@ -33,6 +33,8 @@ public sealed class CloudShellAuthenticationOptions
 
     public OpenIdConnectProviderOptions OpenIdConnect { get; set; } = new();
 
+    public CliLoginOptions CliLogin { get; set; } = new();
+
     public BuiltInAuthorityOptions BuiltInAuthority { get; set; } = new();
 
     public BuiltInIdentityOptions BuiltInIdentity { get; set; } = new();
@@ -76,6 +78,13 @@ public sealed class CloudShellAuthenticationOptions
 public sealed class BuiltInIdentityOptions
 {
     public bool AllowUserNameSignIn { get; set; }
+}
+
+public sealed class CliLoginOptions
+{
+    public bool Enabled { get; set; }
+    public string? ClientId { get; set; }
+    public string Scope { get; set; } = "openid";
 }
 
 public sealed class BuiltInAuthorityOptions

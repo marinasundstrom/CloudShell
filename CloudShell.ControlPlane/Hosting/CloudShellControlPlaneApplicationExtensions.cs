@@ -62,6 +62,7 @@ public static class CloudShellControlPlaneApplicationExtensions
         ArgumentNullException.ThrowIfNull(endpoints);
 
         endpoints.MapCloudShellControlPlaneOpenApi();
+        endpoints.MapCliLogin();
         endpoints.MapCloudShellBuiltInAuthority();
         endpoints.ServiceProvider.GetService<ManagedBlobStorage>()?.Map(endpoints);
         endpoints.MapCloudShellControlPlaneApi();

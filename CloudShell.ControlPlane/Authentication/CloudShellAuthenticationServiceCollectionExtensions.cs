@@ -27,6 +27,7 @@ public static class CloudShellAuthenticationServiceCollectionExtensions
 
         services.Configure<CloudShellAuthenticationOptions>(
             configuration.GetSection(CloudShellAuthenticationOptions.SectionName));
+        if (options.CliLogin.Enabled) services.AddAntiforgery();
         services.AddHttpContextAccessor();
         services.AddScoped<ICloudShellAuthorizationService>(sp => new ClaimsCloudShellAuthorizationService(
             sp.GetRequiredService<IHttpContextAccessor>(),

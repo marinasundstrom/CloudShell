@@ -69,6 +69,46 @@ See [Resource identity and permissions](resource-identity-and-permissions.md)
 for resource identity providers, projected identity bindings, resource
 operation permissions, and the current resource operation catalog.
 
+## CLI device authorization
+
+First configure [installation discovery](connections.md). Then enable
+`Authentication:CliLogin:Enabled` on the normal installation entry point.
+The unauthenticated `GET /api/auth/v1/cli` returns the public client ID,
+scope and optional authority. Recovery hosts do not issue credentials.
+Use HTTPS and keep device codes, tokens and form bodies out of logs.
+
+### Built-in approval
+
+Use a combined host with the account pages, `Authentication:Mode=Identity`
+and `Authentication:BuiltInAuthority:Enabled=true`. Leave
+`Authentication:CliLogin:ClientId` unset. Enabling this flow explicitly
+authorizes the public `cloudshell-cli` client for `ControlPlane.Access`.
+No client secret or password grant is needed. Use a consistent signing key,
+issuer and audience for installations with separate destinations.
+
+The CLI requests a code at `POST /api/auth/v1/cli/device`. The user signs
+in at `/api/auth/v1/cli/approve`, enters the code from their own terminal
+and approves or denies the request. The page checks the Identity cookie,
+security stamp and antiforgery token. Approval expires after five minutes.
+The CLI polls `POST /api/auth/v1/cli/token` with the separate device code.
+The host consumes a decision once, checks the account and issues a
+short-lived bearer token with the user's current roles and claims.
+The approval queue is in memory on one host, limited to 256 outstanding
+requests. Route the three paths to the same instance and rate limit them
+at ingress. Restarting that instance cancels pending requests.
+
+### External approval
+
+Set `Authentication:CliLogin:ClientId` to a public client registered for
+the OAuth device grant at `Authentication:ServiceBearer:Authority`.
+Enable service bearer validation, configure its issuer and audience and
+make the provider include that audience in access tokens. Set
+`Authentication:CliLogin:Scope` if the default `openid` is insufficient.
+Use the exact issuer URL. The CLI reads its OpenID configuration and
+requires device authorization, token and verification URLs on that
+issuer's origin. Loopback HTTP is for local development only.
+The provider owns user authentication, consent and polling policy.
+
 ## Authentication modes
 
 Set `Authentication:Mode` to one of the following values.

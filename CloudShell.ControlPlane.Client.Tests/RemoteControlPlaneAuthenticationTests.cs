@@ -25,6 +25,67 @@ namespace CloudShell.ControlPlane.Client.Tests;
 
 public sealed class RemoteControlPlaneAuthenticationTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CliApprovalRequiresCookieAndAntiforgeryAndCanOnlyBeRedeemedOnce(bool approve)
+    {
+        await using var app = await CreateIdentityProtectedAppAsync(useInMemoryIdentity: true, cliLogin: true);
+        const string userName = "developer@example.test";
+        await CreateIdentityUserAsync(app, userName, "CloudShell123!");
+        using var cli = app.GetTestClient();
+        const string api = "/api/auth/v1/cli";
+        var login = (await cli.GetFromJsonAsync<CloudShellLogin>(api))!;
+        var start = await cli.PostAsync(api + "/device", new FormUrlEncodedContent(
+            new Dictionary<string, string> { ["client_id"] = login.ClientId, ["scope"] = login.Scope }));
+        var grant = await start.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        var fields = new Dictionary<string, string>
+        {
+            ["code"] = grant.GetProperty("user_code").GetString()!,
+            ["decision"] = approve ? "approve" : "deny"
+        };
+        using var browser = app.GetTestClient();
+        const string url = api + "/approve";
+        Assert.Equal(HttpStatusCode.Redirect, (await browser.GetAsync(url)).StatusCode);
+        await using var scope = app.Services.CreateAsyncScope();
+        var signIn = scope.ServiceProvider.GetRequiredService<SignInManager<IdentityUser>>();
+        var user = (await signIn.UserManager.FindByNameAsync(userName))!;
+        var principal = await signIn.CreateUserPrincipalAsync(user);
+        var cookie = scope.ServiceProvider.GetRequiredService<IOptionsMonitor<Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationOptions>>()
+            .Get(IdentityConstants.ApplicationScheme);
+        var ticket = cookie.TicketDataFormat.Protect(new AuthenticationTicket(principal, IdentityConstants.ApplicationScheme));
+        browser.DefaultRequestHeaders.Add("Cookie", $"{cookie.Cookie.Name}={ticket}");
+        var page = await browser.GetAsync(url);
+        page.EnsureSuccessStatusCode();
+        var html = await page.Content.ReadAsStringAsync();
+        Assert.DoesNotContain(grant.GetProperty("device_code").GetString()!, html);
+        browser.DefaultRequestHeaders.Add("Cookie", page.Headers.GetValues("Set-Cookie").First().Split(';')[0]);
+        Assert.Equal(HttpStatusCode.BadRequest, (await browser.PostAsync(url, new FormUrlEncodedContent(fields))).StatusCode);
+        fields["__RequestVerificationToken"] = html.Split("name=\"__RequestVerificationToken\" value=\"")[1].Split('"')[0];
+        (await browser.PostAsync(url, new FormUrlEncodedContent(fields))).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.BadRequest, (await browser.PostAsync(url, new FormUrlEncodedContent(fields))).StatusCode);
+        Task<HttpResponseMessage> Redeem() => cli.PostAsync(api + "/token", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["client_id"] = login.ClientId, ["grant_type"] = "urn:ietf:params:oauth:grant-type:device_code",
+            ["device_code"] = grant.GetProperty("device_code").GetString()!
+        }));
+        var response = await Redeem();
+        Assert.Equal(HttpStatusCode.BadRequest, (await Redeem()).StatusCode);
+        if (!approve)
+        {
+            Assert.Contains("access_denied", await response.Content.ReadAsStringAsync());
+            return;
+        }
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        var client = new CloudShellInstallationClient(cli.BaseAddress!,
+            new StaticBearerControlPlaneCredential(result.GetProperty("access_token").GetString()!), app.GetTestServer().CreateHandler());
+        using var connection = await client.ConnectAsync("test");
+        var caller = (await connection.GetCallerAsync())!;
+        Assert.Equal(userName, caller.DisplayName);
+        Assert.Equal(connection.Context!.Identity, caller.Identity);
+    }
+
     [Fact]
     public async Task InstallationFiltersMembershipAndRejectsMismatchedOperationContexts()
     {
@@ -1045,7 +1106,7 @@ public sealed class RemoteControlPlaneAuthenticationTests
         bool useInMemoryIdentity = false,
         bool allowUserNameSignIn = false,
         Action<InMemoryIdentitySetupOptions>? configureInMemoryIdentity = null,
-        string? dataDirectory = null)
+        string? dataDirectory = null, bool cliLogin = false)
     {
         var contentRoot = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(contentRoot);
@@ -1076,6 +1137,13 @@ public sealed class RemoteControlPlaneAuthenticationTests
             ["Identity:BuiltIn:Persistence:Provider"] = "Sqlite",
             ["Identity:BuiltIn:Persistence:ConnectionString"] = "Data Source=Data/identity-client-identity-auth.db"
         });
+
+        if (cliLogin)
+        {
+            builder.Configuration["Authentication:CliLogin:Enabled"] = "true";
+            builder.Configuration["CloudShell:Installation:Id"] = "team";
+            builder.Configuration["CloudShell:EnvironmentId"] = "test";
+        }
 
         if (dataDirectory is not null)
         {

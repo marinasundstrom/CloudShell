@@ -11,6 +11,14 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-029: Approve CLI sessions in a browser
+
+Use [device authorization](docs/authentication-and-authorization.md#cli-device-authorization)
+for interactive clients. Keep the password and provider challenge in the
+browser. Explicitly enable either the built-in Identity approval flow or a
+public device client at the trusted service bearer authority. Authorization
+still depends on destination admission and operation permissions.
+
 ### ADR-20261226-028: Verify installation contexts at each destination
 
 Use a caller-filtered [installation directory](docs/connections.md) and

@@ -21,6 +21,12 @@ environment admission where configured and a data grant for the operation.
 [Installation discovery and destination identity](connections.md) use
   `GET /api/control-plane/v1/installation` and `GET /api/control-plane/v1/connection`.
 
+`GET /api/control-plane/v1/whoami` returns a `CloudShellCaller` with
+the admitted caller's connection identity and optional display name.
+It is private and non-cacheable. Clients compare the identity with the
+selected context. See [CLI device authorization](authentication-and-authorization.md#cli-device-authorization)
+for the optional public login configuration and approval endpoints.
+
 ## Lifecycle administration
 
 `ILifecycleEventManager` provides the same typed operations in process and
