@@ -11,6 +11,14 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-024: Coordinate assignment creation through SQL Server
+
+Extend ADR-20261226-023 with an opt-in [shared journal](docs/resource-storage.md#shared-coordination).
+Use an exclusive SQL session lock per tenant or tenantless environment across
+pending and completion writes. Persist the ID before calling external scripts.
+Refuse local fallback on coordinator failure to avoid splitting the event
+history. Retain the local SQLite default for independent hosts.
+
 ### ADR-20261226-023: Register tenant and environment creation durably
 
 Use the first registration per assigned local state root to emit ordered

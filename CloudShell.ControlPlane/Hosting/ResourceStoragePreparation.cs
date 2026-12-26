@@ -38,7 +38,8 @@ internal static class ResourceStoragePreparation
 
         var tenantPartition = tenant is null ? null : partition.Split('/')[0];
         if (lifecycle.Exists())
-            AssignmentLifecycle.Register(lifecycleDatabase(), tenantPartition, environment is null ? null : partition, creationSeconds,
+            AssignmentLifecycle.Register(lifecycle.GetSection("Coordination"), lifecycleDatabase,
+                tenantPartition, environment is null ? null : partition, creationSeconds,
                 onTenant is null ? null : e => Execute(onTenant, "tenant", e.Partition, e),
                 onEnvironment is null ? null : e => Execute(onEnvironment, "environment", e.Partition, e));
 

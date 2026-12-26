@@ -28,6 +28,13 @@ core database, but their key-value entries and access tokens are stored by the
 configuration provider. The development sample stores them in
 `CloudShell.Host/Data/configuration-stores.json`.
 
+## Assignment lifecycle
+
+Tenant and environment creation can use a dedicated
+[shared SQL Server registry](resource-storage.md#shared-coordination).
+Configure it separately from resource and identity persistence. Neither
+of those connection strings implicitly opts the host into coordination.
+
 ## Programmatic Declarations
 
 Resources declared with `Resources` in the Control Plane application are

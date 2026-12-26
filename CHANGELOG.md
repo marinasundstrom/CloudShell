@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Coordinate tenant and environment creation across Control Plane hosts
+  with [SQL Server](docs/resource-storage.md#shared-coordination)
+  ([ADR-20261226-024](ADR.md#adr-20261226-024-coordinate-assignment-creation-through-sql-server)).
+
 - Exercise ordered creation scripts and recurring preparation across
   [three live SMB mounts](docs/resource-storage.md#live-smb-verification).
 

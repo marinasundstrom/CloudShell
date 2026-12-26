@@ -110,11 +110,12 @@ For example, create the share once in the tenant handler and grant the
 environment's service account access in the environment handler. Keep
 mount checks that must run on every boot in startup preparation.
 
-Registration persists in a private local `lifecycle/assignments.db` under the
+By default, registration persists in a private local `lifecycle/assignments.db` under the
 tenant partition or the tenantless environment partition on the state root.
 Back up this SQLite database with the local state. Hosts sharing a tenant
-must use the same local registry and consistent script settings. An independent
-state root has its own lifecycle. Never share SQLite over SMB.
+must use the same registry and consistent script settings. An independent
+state root has its own lifecycle unless [shared coordination](#shared-coordination)
+is enabled. Never share SQLite over SMB.
 
 The registry commits the event ID before delivery and serializes handlers
 within a tenant. A failed script stops registration and leaves its event
@@ -124,6 +125,47 @@ ID. Completed events stay completed even if a later mount check fails.
 An event without a configured handler is recorded as complete. Removing
 an assignment from configuration retains its registration and data.
 No sign-in, template, launcher resource or remote API can dispatch these events.
+
+## Shared coordination
+
+For separate Control Plane hosts, provision a dedicated SQL Server database
+per installation. Run [lifecycle.sql](../eng/sql/lifecycle.sql) as its
+administrator. Give each trusted host principal SELECT, INSERT and UPDATE
+on `dbo.CloudShellLifecycleAssignments` and access to SQL Server application
+locks. Use a protected host configuration source for the connection string.
+Configure the following alongside the [creation scripts](#creation-events)
+on **all** hosts, including administrative commands.
+
+| Host setting | Value |
+| --- | --- |
+| `CloudShell:Lifecycle:Coordination:Provider` | `SqlServer` |
+| `CloudShell:Lifecycle:Coordination:ConnectionString` | SQL Server connection string specifying server and database |
+
+Use a trusted server certificate. Keep credentials out of templates, scripts
+and command arguments. This database holds assignment digests, event kinds,
+handler presence, IDs and timestamps. Membership, provider files and normal
+Control Plane persistence stay separate. Protect the database as administrative
+state. Only participating hosts should be able to change completion records.
+
+The first host to obtain the [session lock](https://learn.microsoft.com/en-us/sql/relational-databases/system-stored-procedures/sp-getapplock-transact-sql)
+for a tenant registers it before its environment. Tenantless environments
+lock independently. The host holds the lock during delivery and checks
+ownership before marking completion. A waiting host has twice the creation
+script timeout plus ten seconds to acquire the lock. A missing schema,
+invalid coordinator, lost session or timeout fails registration without
+falling back to SQLite. Handler presence must match the initial registration.
+Changing an executable path does not replay a completed event.
+
+A failed host can leave external work running after the lock is released.
+Deduplicate by event ID at the provisioner, including overlapping retries.
+Each host still runs its own every-start preparation. A creation handler
+must prepare shared infrastructure accessible from whichever host wins.
+
+To switch registries, stop all registering hosts, finish pending work,
+back up existing journals and reconcile provisioned resources first.
+Local records are never automatically merged. An empty shared registry
+generates new events and IDs. Ensure handlers can safely adopt existing
+resources. Switch all hosts together to avoid independent deliveries.
 
 ## Administrator preparation
 

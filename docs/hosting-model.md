@@ -37,8 +37,8 @@ from resource declarations.
 
 An administrator can deliver [creation events](resource-storage.md#creation-events)
 before the first Control Plane startup. Run the combined host from its deployment
-directory with the same trusted configuration, local state root and service
-identity as the server. Configure script paths in host settings. Each command
+directory with the same trusted configuration, [lifecycle registry](resource-storage.md#shared-coordination)
+and service identity as the server. Configure script paths in host settings. Each command
 accepts one flag and exits without opening a listener.
 
 ```sh

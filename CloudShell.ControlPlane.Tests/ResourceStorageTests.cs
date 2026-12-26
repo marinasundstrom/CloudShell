@@ -77,6 +77,23 @@ public sealed class ResourceStorageTests : IDisposable
         Assert.Equal(["TenantCreated", "EnvironmentCreated"], File.ReadAllLines(events));
     }
 
+    [Theory]
+    [InlineData("Other", "Server=unused;Database=registry")]
+    [InlineData("SqlServer", null)]
+    [InlineData("SqlServer", "invalid-private-setting")]
+    [InlineData("SqlServer", "Server=unused;Password=invalid-private-setting")]
+    public void InvalidCoordinatorNeverFallsBackToLocalRegistration(string provider, string? connection)
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => Create("team", "test", c =>
+        {
+            c["CloudShell:Lifecycle:TenantCreatedScript"] = typeof(ResourceStorageTests).Assembly.Location;
+            c["CloudShell:Lifecycle:Coordination:Provider"] = provider;
+            c["CloudShell:Lifecycle:Coordination:ConnectionString"] = connection;
+        }));
+        Assert.DoesNotContain("private-setting", error.ToString());
+        Assert.Empty(root.GetFiles("assignments.db", SearchOption.AllDirectories));
+    }
+
     [Fact]
     public void InvalidCreationSettingsCannotRegisterAnAssignment()
     {
