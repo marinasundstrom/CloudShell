@@ -28,7 +28,8 @@ Usage:
   cloudshell blob upload <container> <name> <file> --endpoint <url> [--content-type <mime>] [--if-match <etag>]
   cloudshell blob download <container> <name> <file> --endpoint <url>
   cloudshell blob delete <container> <name> --endpoint <url> [--if-match <etag>]
-  cloudshell template apply <template.yaml|template.json> [--control-plane <url>] [--mode <mode>] [--start] [--host-project <path>] [--data-dir <path>] [--host-settings <path>] [--bearer-token <token>]
+  cloudshell template preview <file> [--control-plane <url>] [--mode <mode>]
+  cloudshell template apply <template.yaml|template.json> [--review-token <token>] [--control-plane <url>] [--mode <mode>] [--start] [--host-project <path>] [--data-dir <path>] [--host-settings <path>] [--bearer-token <token>]
   cloudshell host names add <host-name> <ip-address> [--hosts-file <path>] [--dry-run]
   cloudshell host names remove <host-name> [--hosts-file <path>] [--dry-run]
 
@@ -48,6 +49,7 @@ Commands:
   resource list          List resources from the selected Control Plane.
   resource show          Show resource details, endpoints, actions, attributes, and capabilities.
   resource action        Execute a resource action through the Control Plane API.
+  template preview       Print proposed graph changes and a review token as JSON.
   template apply         Apply a ResourceTemplate YAML or JSON document through the Control Plane API.
   host names             Add or remove local hosts-file mappings.
 

@@ -141,7 +141,8 @@ public sealed class ScopedTemplateDeploymentTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
-    private async Task Apply(string group, string image, string mode, int expected)
+    private async Task<string> Apply(string group, string image, string mode, int expected,
+        bool preview = false, string? reviewToken = null)
     {
         var bin = new DirectoryInfo(AppContext.BaseDirectory);
         var repository = bin.Parent!.Parent!.Parent!.Parent!;
@@ -164,9 +165,14 @@ public sealed class ScopedTemplateDeploymentTests : IAsyncLifetime
             UseShellExecute = false,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            ArgumentList = { cli, "template", "apply", file, "--control-plane", http.BaseAddress!.AbsoluteUri,
+            ArgumentList = { cli, "template", preview ? "preview" : "apply", file, "--control-plane", http.BaseAddress!.AbsoluteUri,
                 "--mode", mode, "--state-dir", root.FullName }
         };
+        if (reviewToken is not null)
+        {
+            start.ArgumentList.Add("--review-token");
+            start.ArgumentList.Add(reviewToken);
+        }
         start.Environment["CLOUDSHELL_CONTROL_PLANE_TOKEN"] = "orders";
         using var process = Process.Start(start)!;
         var stdout = process.StandardOutput.ReadToEndAsync();
@@ -176,8 +182,10 @@ public sealed class ScopedTemplateDeploymentTests : IAsyncLifetime
         finally { if (!process.HasExited) process.Kill(entireProcessTree: true); }
         var output = await stdout + await stderr;
         Assert.True(expected == process.ExitCode, output);
+        if (preview) return output;
         if (expected == 0) Assert.Contains("Template applied.", output);
         else if (live is { Staged: true }) Assert.Contains("Template committed with errors.", output);
+        return output;
     }
 
     [Fact]
@@ -237,7 +245,11 @@ public sealed class ScopedTemplateDeploymentTests : IAsyncLifetime
         await StartAsync();
         await Apply("billing", First, "create-only", 1);
         Assert.Empty(app.Services.GetRequiredService<ResourceGraphModel>().GetSnapshot().Resources);
-        await Apply("orders", First, "create-only", 0);
+        var output = await Apply("orders", First, "create-only", 0, preview: true);
+        using var json = System.Text.Json.JsonDocument.Parse(output);
+        Assert.Equal("Create", json.RootElement.GetProperty("changes")[0].GetProperty("kind").GetString());
+        Assert.Empty(await destination.ListResourceRegistrationsAsync());
+        await Apply("orders", First, "create-only", 0, reviewToken: json.RootElement.GetProperty("reviewToken").GetString());
         Assert.Equal(First, Image(Orders));
         await Apply("orders", First, "create-or-update", 0);
         await Apply("orders", Second, "update-existing", 0);
@@ -249,6 +261,38 @@ public sealed class ScopedTemplateDeploymentTests : IAsyncLifetime
         var registration = Assert.Single(await destination.ListResourceRegistrationsAsync());
         Assert.Equal(Orders, registration.ResourceId);
         Assert.Equal("orders", registration.ResourceGroupId);
+    }
+
+    [Fact]
+    public async Task PreviewChecksScopeAndModeWithoutPublishingAndRejectsStaleReviews()
+    {
+        await StartAsync();
+        var request = new ResourceTemplateApplyRequest(Template("orders", Container("orders", First)));
+        using var denied = await http.PostAsJsonAsync("api/control-plane/v1/resource-templates/preview",
+            new ResourceTemplateApplyRequest(Template("billing", Container("billing", First))));
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        var invalid = await destination.PreviewResourceTemplateAsync(request with { Mode = ResourceDefinitionApplyMode.UpdateExisting });
+        Assert.Null(invalid.ReviewToken);
+        Assert.NotEmpty(invalid.Diagnostics);
+        var preview = await destination.PreviewResourceTemplateAsync(request);
+        Assert.Equal("test", preview.EnvironmentId);
+        Assert.Equal("orders", preview.ResourceGroupId);
+        Assert.Equal(ResourceTemplateChangeKind.Create, Assert.Single(preview.Changes).Kind);
+        Assert.NotNull(preview.ReviewToken);
+        Assert.Empty(await destination.ListResourceRegistrationsAsync());
+        Assert.Empty(app.Services.GetRequiredService<ResourceGraphModel>().GetSnapshot().Resources);
+        Assert.Empty(Assert.IsType<DeploymentTestRuntime>(app.Services.GetRequiredService<IContainerApplicationRuntimeHandler>()).Images);
+
+        var reviewed = request with { ReviewToken = preview.ReviewToken };
+        var update = request with { Template = Template("orders", Container("orders", Second)) };
+        using var edited = await http.PostAsJsonAsync("api/control-plane/v1/resource-templates/apply",
+            update with { ReviewToken = preview.ReviewToken });
+        Assert.False(edited.IsSuccessStatusCode);
+        Assert.True((await destination.ApplyResourceTemplateAsync(reviewed)).IsCommitted);
+        using var stale = await http.PostAsJsonAsync("api/control-plane/v1/resource-templates/apply", reviewed);
+        Assert.False(stale.IsSuccessStatusCode);
+        Assert.Equal(ResourceTemplateChangeKind.Update, Assert.Single((await destination.PreviewResourceTemplateAsync(update)).Changes).Kind);
+        Assert.Equal(First, Image(Orders));
     }
 
     [Fact]

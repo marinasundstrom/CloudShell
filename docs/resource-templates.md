@@ -168,6 +168,24 @@ template and an apply mode:
 In all modes, provider validation runs before graph state is committed.
 Runtime reconciliation runs only after accepted state has been committed.
 
+### Deployment preview
+
+In **Resource Manager → Templates**, select **Preview changes** after pasting
+the document. Review the environment, group, mode and proposed creates,
+updates or unchanged graph resources. Diagnostics can block reviewed apply.
+**Apply template** submits the review token for the current preview. Editing,
+clearing or replacing the document or switching formats clears the preview.
+Preview again to protect the edited submission. [CLI](cli.md#apply-resource-templates)
+uses the same operations.
+
+Preview uses the destination planner and apply permissions. It skips commit,
+registration, metadata writes, provisioning, notifications and runtime work.
+Change kinds describe graph attributes and capabilities. An unchanged resource
+can still receive registration or declaration changes during apply. Preview
+does not check image availability or guarantee runtime readiness. Tokens are
+process-local. Preview again after a restart, routing to another process,
+or a graph change, including an unrelated commit.
+
 ### Scoped template deployment
 
 Use **Resource Manager → Templates → Import group** at

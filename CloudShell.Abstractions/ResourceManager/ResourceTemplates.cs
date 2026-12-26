@@ -55,4 +55,19 @@ public sealed record ResourceTemplateApplyResult(
 
 public sealed record ResourceTemplateApplyRequest(
     ResourceTemplate Template,
-    ResourceDefinitionApplyMode Mode = ResourceDefinitionApplyMode.CreateOrUpdate);
+    ResourceDefinitionApplyMode Mode = ResourceDefinitionApplyMode.CreateOrUpdate)
+{
+    public string? ReviewToken { get; init; }
+}
+
+public enum ResourceTemplateChangeKind { Create, Update, Unchanged }
+
+public sealed record ResourceTemplateChange(string ResourceId, ResourceTemplateChangeKind Kind);
+
+public sealed record ResourceTemplatePreview(
+    string? EnvironmentId,
+    string? ResourceGroupId,
+    ResourceDefinitionApplyMode Mode,
+    IReadOnlyList<ResourceTemplateChange> Changes,
+    IReadOnlyList<ResourceDefinitionDiagnostic> Diagnostics,
+    string? ReviewToken);

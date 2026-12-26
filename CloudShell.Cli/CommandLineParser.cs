@@ -80,7 +80,7 @@ internal static class CommandLineParser
 
         return args[0] switch
         {
-            "apply" => ParseTemplateApply(args.Skip(1).ToArray()),
+            "apply" or "preview" => ParseTemplateApply(args.Skip(1).ToArray(), args[0] == "preview"),
             _ => throw new CliUsageException($"Unknown template command '{args[0]}'.")
         };
     }
@@ -209,15 +209,17 @@ internal static class CommandLineParser
         return command;
     }
 
-    private static TemplateApplyCommand ParseTemplateApply(IReadOnlyList<string> args)
+    private static TemplateApplyCommand ParseTemplateApply(IReadOnlyList<string> args, bool preview)
     {
         var options = OptionReader.Read(args);
         if (options.Positionals.Count != 1)
         {
-            throw new CliUsageException("template apply requires exactly one template file path.");
+            throw new CliUsageException("Expected exactly one template file path.");
         }
 
         var command = new TemplateApplyCommand(
+            preview,
+            preview ? null : options.ReadOptionalString("--review-token"),
             options.Positionals[0],
             options.ReadString("--state-dir", DefaultStateDirectory),
             options.ReadOptionalUri("--control-plane"),

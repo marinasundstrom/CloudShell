@@ -99,10 +99,13 @@
             <FluentButton Appearance="Appearance.Neutral" Disabled="@IsBusy" OnClick="ClearImport">
                 @L["Clear"]
             </FluentButton>
+            <FluentButton Disabled="@(isReadOnly || IsBusy)" OnClick="@(() => ImportTemplate(true))">
+                @L["Preview changes"]
+            </FluentButton>
             <FluentButton Appearance="Appearance.Accent"
                           IconStart="@(new Icons.Regular.Size20.ArrowUpload())"
-                          Disabled="@(isReadOnly || IsBusy)"
-                          OnClick="ImportTemplate">
+                          Disabled="@(isReadOnly || IsBusy || Preview is { ReviewToken: null })"
+                          OnClick="@(() => ImportTemplate(false))">
                 @L["Apply template"]
             </FluentButton>
         </FormActions>
@@ -117,6 +120,18 @@
         }
     </div>
 </section>
+
+@if (Preview is { } plan)
+{
+    <section class="panel template-diagnostics">
+        <h2>@L["Deployment preview"]</h2>
+        <p>@L["Environment {0} · Group {1} · Mode {2}", plan.EnvironmentId ?? L["Default"].Value, plan.ResourceGroupId ?? L["Ungrouped"].Value, plan.Mode]</p>
+        @foreach (var change in plan.Changes)
+        {
+            <div><strong>@L[change.Kind.ToString()]</strong> <code>@change.ResourceId</code></div>
+        }
+    </section>
+}
 
 @if (Diagnostics.Count > 0)
 {
@@ -142,6 +157,7 @@
     private string? ExportDocument { get; set; }
     private string? ImportDocument { get; set; }
     private string ImportBaseline = string.Empty;
+    private ResourceTemplatePreview? Preview;
     private bool IsApplying;
     private UnsavedChangesState.Editor? NavigationEditor;
     private bool HasImportChanges => !string.Equals(ImportDocument ?? string.Empty, ImportBaseline, StringComparison.Ordinal);
@@ -149,6 +165,7 @@
     public void Dispose() => NavigationEditor?.Dispose();
     private void ImportDocumentChanged(string value)
     {
+        if (ImportDocument != value) Preview = null;
         ImportDocument = value;
         UpdateImportNavigationState();
     }
@@ -157,6 +174,7 @@
     private async Task PopulateImportFromExportAsync()
     {
         if (HasImportChanges) return;
+        Preview = null;
         ImportDocument = ExportDocument;
         ImportBaseline = ImportDocument ?? string.Empty;
         if (ImportEditor is not null) await ImportEditor.SetDocumentAsync(ImportBaseline, SelectedTemplateFormat == ResourceTemplateFormat.Json ? "json" : "yaml");
@@ -169,6 +187,7 @@
     private async Task ChangeFormatAsync(string value)
     {
         if (ImportEditor is not null) ImportDocument = await ImportEditor.GetValueAsync();
+        Preview = null;
         SelectedTemplateFormatValue = value;
         if (ImportEditor is not null) await ImportEditor.SetDocumentAsync(ImportDocument ?? string.Empty, SelectedTemplateFormat == ResourceTemplateFormat.Json ? "json" : "yaml");
     }
@@ -253,7 +272,7 @@
         }
     }
 
-    private async Task ImportTemplate()
+    private async Task ImportTemplate(bool preview)
     {
         if (IsBusy) return;
         if (IsReadOnly)
@@ -283,7 +302,20 @@
                 submittedDocument,
                 SelectedTemplateFormat,
                 catalog.CreateSerializerOptions());
-            var result = await Templates.ApplyResourceTemplateAsync(template);
+            var request = new ResourceTemplateApplyRequest(template);
+            if (preview)
+            {
+                Preview = null;
+                Preview = await Templates.PreviewResourceTemplateAsync(request);
+                Diagnostics.AddRange(Preview.Diagnostics);
+                StatusMessage = Preview.ReviewToken is null
+                    ? L["Preview failed. Check the diagnostics."].Value
+                    : L["Review the proposed changes before applying."].Value;
+                return;
+            }
+
+            var result = await Templates.ApplyResourceTemplateAsync(request with { ReviewToken = Preview?.ReviewToken });
+            Preview = null;
             Diagnostics.AddRange(result.Diagnostics);
             if (!result.IsCommitted)
             {
@@ -314,6 +346,7 @@
     private async Task ClearImport()
     {
         if (IsBusy) return;
+        Preview = null;
         ImportDocument = null;
         ImportBaseline = string.Empty;
         UpdateImportNavigationState();

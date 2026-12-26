@@ -226,6 +226,18 @@ internal static class CloudShellCli
                     apply.StateDirectory,
                     apply.ControlPlaneUrl);
 
+                if (apply.Preview)
+                {
+                    var preview = await ResourceTemplateApplyClient.PreviewAsync(templateControlPlaneUrl, apply, cancellationToken);
+                    var json = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)
+                    {
+                        WriteIndented = true,
+                        Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() }
+                    };
+                    console.WriteLine(System.Text.Json.JsonSerializer.Serialize(preview, json));
+                    return preview.ReviewToken is null ? 1 : 0;
+                }
+
                 var applyResult = await console
                     .Status()
                     .Spinner(Spinner.Known.Dots)
@@ -235,7 +247,7 @@ internal static class CloudShellCli
                             apply.TemplatePath,
                             apply.Mode,
                             apply.BearerToken,
-                            cancellationToken));
+                            cancellationToken, apply.ReviewToken));
 
                 console.MarkupLine(!applyResult.IsCommitted
                     ? "[yellow]Template was not committed.[/]"

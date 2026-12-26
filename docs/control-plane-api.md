@@ -287,6 +287,11 @@ template to the apply endpoint. Provider implementations remain installed in
 the Control Plane and are not transferred through this contract. See
 [Resource templates](resource-templates.md).
 
+`POST /api/control-plane/v1/resource-templates/preview` accepts the same
+`ResourceTemplateApplyRequest` as apply. `IResourceTemplateManager.PreviewResourceTemplateAsync`
+returns a [deployment preview](resource-templates.md#deployment-preview).
+Pass its optional `reviewToken` on apply to reject stale submissions.
+
 Application artifact upload is exposed as a resource-scoped Control Plane
 capability for Resource Manager create/edit workflows. The implementation
 still uses deployment-artifact contracts internally; the public route shape is

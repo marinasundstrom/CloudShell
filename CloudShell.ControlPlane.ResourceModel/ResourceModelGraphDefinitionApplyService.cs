@@ -33,19 +33,7 @@ public sealed class ResourceModelGraphDefinitionApplyService(
         ArgumentNullException.ThrowIfNull(commitContext);
         ArgumentNullException.ThrowIfNull(options);
 
-        var snapshot = await graphModel.GetSnapshotAsync(cancellationToken);
-        options.Authorize?.Invoke(snapshot);
-        var changes = await changeApplier.ApplyDefinitionsAsync(
-            snapshot,
-            definitions,
-            new ResourceChangeApplyContext(
-                commitContext.EnvironmentId,
-                commitContext.PrincipalId,
-                Commit: true),
-            new ResourceDefinitionGraphChangeApplierOptions(options.Mode),
-            cancellationToken);
-        // Planning may await providers. Check current permissions again before publishing.
-        options.Authorize?.Invoke(snapshot);
+        var (snapshot, changes) = await PlanAsync(definitions, commitContext, options, true, cancellationToken);
         var commit = await graphModel.CommitAsync(
             changes,
             commitContext,
@@ -60,6 +48,29 @@ public sealed class ResourceModelGraphDefinitionApplyService(
             cancellationToken);
 
         return new(snapshot, changes, commit, reconciliation);
+    }
+
+    internal async ValueTask<(ResourceGraphSnapshot Snapshot, ResourceGraphChangeSet Changes)> PlanAsync(
+        IEnumerable<ResourceDefinition> definitions,
+        ResourceGraphCommitContext commitContext,
+        ResourceModelGraphDefinitionApplyOptions options,
+        bool commit,
+        CancellationToken cancellationToken)
+    {
+        var snapshot = await graphModel.GetSnapshotAsync(cancellationToken);
+        options.Authorize?.Invoke(snapshot);
+        var changes = await changeApplier.ApplyDefinitionsAsync(
+            snapshot,
+            definitions,
+            new ResourceChangeApplyContext(
+                commitContext.EnvironmentId,
+                commitContext.PrincipalId,
+                Commit: commit),
+            new ResourceDefinitionGraphChangeApplierOptions(options.Mode),
+            cancellationToken);
+        // Planning may await providers. Check current permissions again before publishing.
+        options.Authorize?.Invoke(snapshot);
+        return (snapshot, changes);
     }
 
     public async ValueTask<ResourceModelGraphDefinitionApplyResult> ApplyTemplateAsync(

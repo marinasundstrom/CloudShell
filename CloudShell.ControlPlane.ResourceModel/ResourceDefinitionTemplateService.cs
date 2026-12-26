@@ -47,6 +47,13 @@ public sealed class ResourceDefinitionTemplateService(
             diagnostics);
     }
 
+    public async ValueTask<ResourceGraphChangeSet> PreviewTemplateAsync(
+        ResourceTemplate template,
+        ResourceGraphCommitContext context,
+        ResourceModelGraphDefinitionApplyOptions options,
+        CancellationToken cancellationToken) =>
+        (await definitionApply.PlanAsync(template.Resources, context, options, false, cancellationToken)).Changes;
+
     public async ValueTask<ResourceDefinitionTemplateApplyResult> ApplyTemplateAsync(
         ResourceTemplate template,
         ResourceGraphCommitContext commitContext,

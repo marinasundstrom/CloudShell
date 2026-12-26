@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Preview scoped template deployments in Resource Manager and the CLI,
+  with optional stale review detection on apply
+  ([ADR-20261226-043](ADR.md#adr-20261226-043-preview-through-the-destination-graph-planner)).
+
 - Show the active enrollment issuer and remaining migration count in
   [Tenant console](docs/administration.md#provider-migration). Verify
   sign-in, invitations and owner verification after removing the original

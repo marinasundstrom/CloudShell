@@ -1626,6 +1626,59 @@ public sealed class InProcessControlPlane(
             .ToArray();
     }
 
+    private static readonly byte[] ReviewKey = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
+
+    private string ReviewToken(ResourceTemplateApplyRequest request, long version)
+    {
+        var input = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            request.Template, request.Mode, version,
+            Actor = ResolveTriggeredBy(null),
+            Destination = environmentAdmission?.Identity
+        });
+        return Convert.ToHexString(System.Security.Cryptography.HMACSHA256.HashData(ReviewKey, input));
+    }
+
+    private ResourceGraphCommitContext TemplateContext(ResourceTemplateApplyRequest request) =>
+        new(EnvironmentId: environmentAdmission?.Identity.EnvironmentId ?? request.Template.EnvironmentId,
+            PrincipalId: ResolveTriggeredBy("resource-template-apply"),
+            Timestamp: DateTimeOffset.UtcNow);
+
+    private ResourceModelGraphDefinitionApplyOptions TemplateOptions(ResourceTemplateApplyRequest request) =>
+        new(request.Mode)
+        {
+            Authorize = snapshot =>
+            {
+                AuthorizeTemplate(request.Template, snapshot);
+                if (request.ReviewToken is { } token && token != ReviewToken(request, snapshot.Version.Value))
+                    throw new InvalidOperationException("Deployment preview is stale. Preview the template again.");
+            }
+        };
+
+    public async Task<ResourceTemplatePreview> PreviewResourceTemplateAsync(
+        ResourceTemplateApplyRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(request.Template);
+        var context = TemplateContext(request);
+        var group = GetTemplateResourceGroupId(request.Template);
+        var diagnostics = ValidateLocalPathResourceDefinitions(request.Template);
+        if (diagnostics.Count > 0)
+            return new(context.EnvironmentId, group, request.Mode, [], diagnostics, null);
+
+        foreach (var definition in request.Template.Resources)
+            if (definition.Tags is not null) ResourceTags.Validate(definition.Tags);
+
+        var plan = await templates.PreviewTemplateAsync(request.Template, context, TemplateOptions(request), cancellationToken);
+        var changes = plan.AcceptedResources.Select(r => new ResourceTemplateChange(
+            r.ChangeSet.Resource.EffectiveResourceId,
+            r.ChangeSet.IsNewResource ? ResourceTemplateChangeKind.Create :
+            r.ChangeSet.HasChanges ? ResourceTemplateChangeKind.Update : ResourceTemplateChangeKind.Unchanged)).ToArray();
+        return new(context.EnvironmentId, group, request.Mode, changes, plan.Diagnostics,
+            plan.HasErrors ? null : ReviewToken(request, plan.BaseVersion.Value));
+    }
+
     public async Task<ResourceTemplateApplyResult> ApplyResourceTemplateAsync(
         ResourceDefinitionTemplate template,
         CancellationToken cancellationToken = default) =>
@@ -1639,7 +1692,6 @@ public sealed class InProcessControlPlane(
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(request.Template);
-        var triggeredBy = ResolveTriggeredBy("resource-template-apply");
         var notificationRecipientKey = ResolveTriggeredBy(null) ?? UnauthenticatedRequestActor;
         var operationId = Guid.NewGuid().ToString("n");
         CreateOrUpdateTemplateApplyNotification(
@@ -1674,20 +1726,14 @@ public sealed class InProcessControlPlane(
         {
             apply = await templates.ApplyTemplateAsync(
                 request.Template,
-                new ResourceGraphCommitContext(
-                    EnvironmentId: environmentAdmission?.Identity.EnvironmentId ?? request.Template.EnvironmentId,
-                    PrincipalId: triggeredBy,
-                    Timestamp: DateTimeOffset.UtcNow),
-                new ResourceModelGraphDefinitionApplyOptions(request.Mode)
-                {
-                    Authorize = snapshot => AuthorizeTemplate(request.Template, snapshot)
-                },
+                TemplateContext(request),
+                TemplateOptions(request),
                 cancellationToken);
         }
-        catch (UnauthorizedAccessException)
+        catch (Exception exception) when (exception is UnauthorizedAccessException or InvalidOperationException)
         {
             CreateOrUpdateTemplateApplyNotification(request, notificationRecipientKey, operationId,
-                ResourceSignalSeverity.Error, CloudShellNotificationStatus.Failed, "Template deployment denied.");
+                ResourceSignalSeverity.Error, CloudShellNotificationStatus.Failed, "Template deployment failed.");
             throw;
         }
 

@@ -11,7 +11,8 @@ internal static class ResourceTemplateApplyClient
         string templatePath,
         ResourceDefinitionApplyMode mode,
         string? bearerToken,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? reviewToken = null)
     {
         using var client = await ControlPlaneClientFactory.CreateAsync(
             controlPlaneUrl,
@@ -24,8 +25,17 @@ internal static class ResourceTemplateApplyClient
             schemaCatalog.CreateSerializerOptions(),
             cancellationToken);
         return await client.ControlPlane.ApplyResourceTemplateAsync(
-            new ResourceTemplateApplyRequest(template, mode),
+            new ResourceTemplateApplyRequest(template, mode) { ReviewToken = reviewToken },
             cancellationToken);
+    }
+
+    public static async Task<ResourceTemplatePreview> PreviewAsync(
+        ControlPlaneTarget target, TemplateApplyCommand command, CancellationToken cancellationToken)
+    {
+        using var client = await ControlPlaneClientFactory.CreateAsync(target, command.BearerToken, cancellationToken);
+        var catalog = await client.ControlPlane.GetResourceDefinitionSchemaCatalogAsync(cancellationToken);
+        var template = await ReadTemplateAsync(command.TemplatePath, catalog.CreateSerializerOptions(), cancellationToken);
+        return await client.ControlPlane.PreviewResourceTemplateAsync(new(template, command.Mode), cancellationToken);
     }
 
     private static async Task<ResourceTemplate> ReadTemplateAsync(

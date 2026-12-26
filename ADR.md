@@ -11,6 +11,15 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-043: Preview through the destination graph planner
+
+Both clients ask the destination to plan with commit disabled. Providers must
+keep planning free of side effects. Return resource IDs and change kinds,
+without exporting attribute values. A reviewed apply checks an opaque token
+against the actor, admitted destination, template, mode and graph version,
+then repeats authorization and planning. Graph commit checks the version again.
+Direct apply stays available. See [template review](docs/resource-templates.md#deployment-preview).
+
 ### ADR-20261226-042: Switch enrollment before retiring tenant sign-in
 
 Extend ADR-20261226-041 with two durable host decisions. Pin the destination

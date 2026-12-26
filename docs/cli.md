@@ -324,6 +324,18 @@ dotnet run --project CloudShell.Cli -- resource action execute application:api s
 
 ## Apply Resource Templates
 
+Preview against the selected destination using the same mode as apply.
+The JSON result contains safe change summaries, diagnostics and a review
+token. Invalid plans exit nonzero. For example, with jq installed:
+
+```bash
+cloudshell template preview orders.yaml --mode update-existing > plan.json &&
+  token=$(jq -er .reviewToken plan.json) &&
+  cloudshell template apply orders.yaml --mode update-existing --review-token "$token"
+```
+
+See [deployment preview](resource-templates.md#deployment-preview) for review limits.
+
 Apply a ResourceTemplate document to the recorded local Control Plane:
 
 ```bash

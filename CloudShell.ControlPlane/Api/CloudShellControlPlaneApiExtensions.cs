@@ -291,6 +291,9 @@ public static class CloudShellControlPlaneApiExtensions
             .WithName("CloudShellControlPlane_GetResourceDefinitionSchemas")
             .Produces<ResourceDefinitionSchemaCatalogSnapshot>(StatusCodes.Status200OK);
 
+        api.MapPost("/resource-templates/preview", PreviewResourceTemplate)
+            .WithName("CloudShellControlPlane_PreviewResourceTemplate");
+
         api.MapPost("/resource-templates/apply", ApplyResourceTemplate)
             .WithName("CloudShellControlPlane_ApplyResourceTemplate");
 
@@ -1178,6 +1181,21 @@ public static class CloudShellControlPlaneApiExtensions
         IResourceTemplateManager templates,
         CancellationToken cancellationToken) =>
         Results.Ok(await templates.GetResourceDefinitionSchemaCatalogAsync(cancellationToken));
+
+    private static async Task<IResult> PreviewResourceTemplate(
+        ResourceTemplateApplyRequest request,
+        IResourceTemplateManager templates,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Results.Ok(await templates.PreviewResourceTemplateAsync(request, cancellationToken));
+        }
+        catch (Exception exception) when (exception is ControlPlaneException or InvalidOperationException or UnauthorizedAccessException)
+        {
+            return ToProblem(exception);
+        }
+    }
 
     private static async Task<IResult> ApplyResourceTemplate(
         ResourceTemplateApplyRequest request,

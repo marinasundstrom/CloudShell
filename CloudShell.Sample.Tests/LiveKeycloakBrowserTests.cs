@@ -374,6 +374,13 @@ public sealed partial class LiveKeycloakDelegationTests
                         editor.setValue(text);
                     }
                     """, document);
+                if (name is "Create" or "Update" or "First" or "Second")
+                {
+                    await panel.GetByRole(AriaRole.Button, new() { Name = "Preview changes" }).ClickAsync();
+                    var plan = page.Locator(".template-diagnostics").Filter(new() { HasText = "Deployment preview" });
+                    await Assertions.Expect(plan).ToContainTextAsync("application.container-app:" + app);
+                    await Assertions.Expect(plan).ToContainTextAsync(name == "Create" ? "Create" : "Update");
+                }
                 await panel.GetByRole(AriaRole.Button, new() { Name = "Apply template" }).ClickAsync();
             }
 

@@ -39,6 +39,8 @@ internal sealed record UiOpenCommand(
     Uri? Url) : CliCommand;
 
 internal sealed record TemplateApplyCommand(
+    bool Preview,
+    string? ReviewToken,
     string TemplatePath,
     string StateDirectory,
     Uri? ControlPlaneUrl,

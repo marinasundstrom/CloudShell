@@ -185,6 +185,10 @@ public interface IResourceTemplateManager
         ResourceTemplateExportRequest request,
         CancellationToken cancellationToken = default);
 
+    Task<ResourceTemplatePreview> PreviewResourceTemplateAsync(
+        ResourceTemplateApplyRequest request,
+        CancellationToken cancellationToken = default);
+
     Task<ResourceTemplateApplyResult> ApplyResourceTemplateAsync(
         ResourceTemplateApplyRequest request,
         CancellationToken cancellationToken = default);

@@ -627,6 +627,20 @@ public sealed class RemoteControlPlane : IControlPlane
             new ResourceTemplateApplyRequest(template),
             cancellationToken);
 
+    public async Task<ResourceTemplatePreview> PreviewResourceTemplateAsync(
+        ResourceTemplateApplyRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var response = await httpClient.PostAsJsonAsync(
+            BuildUri("resource-templates/preview"),
+            request,
+            SerializerOptions,
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadRequiredAsync<ResourceTemplatePreview>(response, cancellationToken);
+    }
+
     public async Task<ResourceTemplateApplyResult> ApplyResourceTemplateAsync(
         ResourceTemplateApplyRequest request,
         CancellationToken cancellationToken = default)
