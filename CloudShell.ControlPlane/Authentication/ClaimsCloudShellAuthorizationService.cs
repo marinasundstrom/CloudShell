@@ -103,18 +103,46 @@ public sealed class ClaimsCloudShellAuthorizationService(
             return false;
         }
 
-        var roles = User.Claims
+        return Roles().Any(role =>
+            grants.GetValueOrDefault(role, [])
+                .Any(grant =>
+                    string.Equals(grant, CloudShellPermissions.All, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(grant, value, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    private IEnumerable<string> Roles() =>
+        User.Claims
             .Where(claim =>
                 string.Equals(claim.Type, options.RoleClaimType, StringComparison.OrdinalIgnoreCase) ||
                 User.Identities.Any(identity =>
                     string.Equals(identity.RoleClaimType, claim.Type, StringComparison.OrdinalIgnoreCase)))
             .Select(claim => claim.Value);
 
-        return roles.Any(role =>
-            grants.GetValueOrDefault(role, [])
-                .Any(grant =>
-                    string.Equals(grant, CloudShellPermissions.All, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(grant, value, StringComparison.OrdinalIgnoreCase)));
+    internal IDisposable? WatchGrantChanges(Action revoke)
+    {
+        if (RoleMappings is null || BypassAuthorization) return null;
+        var roles = Roles().Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        if (roles.Length == 0) return null;
+
+        HashSet<string> Collect(Dictionary<string, string[]> grants) =>
+            roles.SelectMany(role => grants.GetValueOrDefault(role, []))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var initial = Grants;
+        var permissions = Collect(initial.RolePermissions);
+        var groups = Collect(initial.RoleResourceGroups);
+        void Check(CloudShellAuthenticationOptions next)
+        {
+            if (!permissions.SetEquals(Collect(next.RolePermissions)) ||
+                !groups.SetEquals(Collect(next.RoleResourceGroups))) revoke();
+        }
+
+        var subscription = RoleMappings.OnChange((next, name) =>
+        {
+            if (name == Options.DefaultName) Check(next);
+        });
+        Check(Grants); // Close the gap between capturing the grants and subscribing.
+        return subscription;
     }
 
     private bool HasAnyResourcePermissionClaim() =>

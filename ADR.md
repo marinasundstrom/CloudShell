@@ -11,6 +11,15 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-004: Retire log sessions when mapped grants change
+
+A log stream can wait indefinitely between entries. Watch the caller's
+combined role permissions and group scopes from before admission until session
+disposal. End the whole [log session](docs/observability.md#log-session-authorization)
+on any change to those sets, including additions. A new request must authorize
+the complete source selection again. This avoids polling the resource graph
+per entry and keeps the existing NDJSON format.
+
 ### ADR-20261226-003: Evaluate destination role mappings on configuration reload
 
 A valid delegated login can outlast a local role grant. Evaluate each claims

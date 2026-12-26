@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Retire [log sessions](docs/observability.md#log-session-authorization)
+  on destination role mapping changes and require fresh admission after
+  restoration ([ADR-20261226-004](ADR.md#adr-20261226-004-retire-log-sessions-when-mapped-grants-change)).
+
 - Apply [destination role changes](docs/authentication-and-authorization.md#destination-role-changes)
   to subsequent permission checks within the same login
   ([ADR-20261226-003](ADR.md#adr-20261226-003-evaluate-destination-role-mappings-on-configuration-reload)).

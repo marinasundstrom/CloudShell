@@ -122,6 +122,21 @@ the current snapshot and completes. Polling a provider-owned bounded process
 buffer is a valid live-follow implementation; it remains a provider concern and
 must honor cancellation promptly.
 
+### Log session authorization
+
+The Control Plane verifies log permission and readability of every selected
+source when a session opens. With the built-in claims service, changes to
+the combined [destination role mappings](authentication-and-authorization.md#destination-role-changes)
+for the caller end that session. Changes for unrelated roles and reordering
+the same grants have no effect. Any addition or removal in the caller's sets
+ends the whole selection, even if another claim still allows a source.
+
+An idle stream receives cancellation at the provider. Providers must honor
+the supplied token. The HTTP stream ends without an extra record. Clients
+must open a new stream to resume after access returns. A closed in-process
+session rejects further snapshot reads. Entries already sent can remain in
+client buffers. Custom authorization services own their own change signals.
+
 ### Built-in file sources
 
 The built-in `FileLogProvider` opens explicitly declared UTF-8 files through

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using CloudShell.Abstractions.Authorization;
 using CloudShell.Abstractions.ControlPlane;
 using CloudShell.Abstractions.Hosting;
@@ -4451,6 +4452,50 @@ public sealed class InProcessControlPlaneResourceStateTests
         Assert.Equal(1, statistic.Min);
         Assert.Equal(3, statistic.Max);
         Assert.Equal(3, statistic.LatestValue);
+    }
+
+    [Fact]
+    public async Task RoleReloadRetiresExistingLogSessionEvenAfterPermissionIsRestored()
+    {
+        const string permission = "Authentication:RolePermissions:Observer:0";
+        var config = new ConfigurationManager
+        {
+            ["Authentication:Mode"] = "Secret",
+            ["Authentication:Secret"] = Guid.NewGuid().ToString("N"),
+            [permission] = CloudShellPermissions.Observability.Logs.Read
+        };
+        var services = new ServiceCollection();
+        services.AddCloudShellAuthentication(config);
+        using var root = services.BuildServiceProvider();
+        using var scope = root.CreateScope();
+        scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = new DefaultHttpContext
+        {
+            User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Role, "Observer")], "test"))
+        };
+        var controlPlane = CreateControlPlane([],
+            authorization: scope.ServiceProvider.GetRequiredService<ICloudShellAuthorizationService>(),
+            logStore: new TestLogStore(new LogSource("source", "Provider", "test", "provider", LogSourceKind.Provider)));
+        var selection = new LogSessionOptions(["source"]);
+        await using var session = await controlPlane.OpenLogSessionAsync(selection);
+        Assert.NotNull(session);
+        config["Authentication:RolePermissions:Other:0"] = CloudShellPermissions.Shell.Read;
+        ((IConfigurationRoot)config).Reload();
+        Assert.Single(await session.ReadAsync());
+
+        config[permission] = CloudShellPermissions.Shell.Read;
+        ((IConfigurationRoot)config).Reload();
+        Assert.Equal(LogSourceSessionStatus.Closed, session.Status);
+        await Assert.ThrowsAnyAsync<UnauthorizedAccessException>(async () =>
+            await controlPlane.OpenLogSessionAsync(selection));
+
+        config[permission] = CloudShellPermissions.Observability.Logs.Read;
+        ((IConfigurationRoot)config).Reload();
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => session.ReadAsync());
+        await using var oldStream = session.StreamAsync().GetAsyncEnumerator();
+        Assert.False(await oldStream.MoveNextAsync());
+        await using var fresh = await controlPlane.OpenLogSessionAsync(selection);
+        Assert.NotNull(fresh);
+        Assert.Single(await fresh.ReadAsync());
     }
 
     [Fact]

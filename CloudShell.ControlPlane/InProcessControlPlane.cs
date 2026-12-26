@@ -1,3 +1,5 @@
+using CloudShell.ControlPlane.Authentication;
+using CloudShell.ControlPlane.Logs;
 using CloudShell.Abstractions.Authorization;
 using CloudShell.Abstractions.ControlPlane;
 using CloudShell.Abstractions.Logs;
@@ -2035,25 +2037,33 @@ public sealed class InProcessControlPlane(
             .ToArray();
     }
 
-    public ValueTask<ILogSession?> OpenLogSessionAsync(
+    public async ValueTask<ILogSession?> OpenLogSessionAsync(
         LogSessionOptions options,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(options.SourceIds);
-        EnsureCanReadLogs();
-
-        var sourceIds = options.SourceIds
-            .Where(id => !string.IsNullOrWhiteSpace(id))
-            .Select(id => id.Trim())
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-        if (sourceIds.Length == 0 || sourceIds.Any(id => GetReadableLogSource(id) is null))
+        var changed = new CancellationTokenSource();
+        var watch = (authorization as ClaimsCloudShellAuthorizationService)?.WatchGrantChanges(
+            () => _ = changed.CancelAsync());
+        try
         {
-            return ValueTask.FromResult<ILogSession?>(null);
-        }
+            EnsureCanReadLogs();
+            var sourceIds = options.SourceIds
+                .Where(id => !string.IsNullOrWhiteSpace(id))
+                .Select(id => id.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            if (sourceIds.Length == 0 || sourceIds.Any(id => GetReadableLogSource(id) is null))
+                return null;
 
-        return logs.OpenLogSessionAsync(sourceIds, cancellationToken);
+            var session = await logs.OpenLogSessionAsync(sourceIds, cancellationToken);
+            if (session is null || watch is null) return session;
+            var guarded = new RoleBoundLogSession(session, changed.Token, watch);
+            watch = null; // Ownership passes to the session.
+            return guarded;
+        }
+        finally { watch?.Dispose(); }
     }
 
     public Task<IReadOnlyList<TraceSpan>> ListTraceSpansAsync(
