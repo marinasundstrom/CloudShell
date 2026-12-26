@@ -37,6 +37,9 @@ internal static class CloudShellCli
         var daemon = new ControlPlaneDaemon();
         switch (command)
         {
+            case LifecycleCommand lifecycle:
+                var destination = await ResolveControlPlaneUrlAsync(daemon, lifecycle.StateDirectory, lifecycle.Destination);
+                return await lifecycle.ExecuteAsync(destination, console, cancellationToken);
             case BlobCommand blob:
                 return await blob.ExecuteAsync(console, cancellationToken);
             case HelpCommand:

@@ -19,6 +19,7 @@ internal static class CommandLineParser
 
         return args[0] switch
         {
+            "lifecycle" => LifecycleCommand.Parse(args.Skip(1).ToArray()),
             "blob" => BlobCommand.Parse(args.Skip(1).ToArray()),
             "run" => ParseRun(args.Skip(1).ToArray()),
             "control-plane" => ParseControlPlane(args.Skip(1).ToArray()),

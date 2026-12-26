@@ -140,6 +140,24 @@ Use an explicit URL when the UI is hosted elsewhere:
 dotnet run --project CloudShell.Cli -- ui open --url http://127.0.0.1:5096
 ```
 
+## Lifecycle events
+
+Use the active Control Plane profile or `CLOUDSHELL_CONTROL_PLANE_TOKEN`
+with an admitted Control Plane administrator account. Use HTTPS for a
+remote destination. For a local [recovery host](resource-storage.md#recovery-host)
+list events, correct the provisioning problem, then retry a single ID.
+
+```sh
+cloudshell lifecycle list --control-plane http://127.0.0.1:5097
+cloudshell lifecycle retry <event-id> --control-plane http://127.0.0.1:5097
+```
+
+Replace `<event-id>` with the GUID shown as incomplete and retryable.
+Both commands also accept `--state-dir` to discover a local daemon when
+no URL is supplied. Retry exits nonzero for stale events, lost access or
+unconfirmed delivery. Refresh the list before another attempt. The CLI
+never submits executable paths or script arguments.
+
 ## Resource Operations
 
 List resources from the recorded local Control Plane:

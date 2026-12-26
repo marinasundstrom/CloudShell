@@ -14,6 +14,8 @@ Usage:
   cloudshell resource list [--control-plane <url>] [--type <type>] [--class <class>] [--registered <true|false>]
   cloudshell resource show <resource-id> [--control-plane <url>]
   cloudshell resource action execute <resource-id> <action-id> [--control-plane <url>]
+  cloudshell lifecycle list [--control-plane <url>]
+  cloudshell lifecycle retry <event-id> [--control-plane <url>]
   cloudshell blob list <container> --endpoint <url> [--prefix <prefix>]
   cloudshell blob upload <container> <name> <file> --endpoint <url> [--content-type <mime>] [--if-match <etag>]
   cloudshell blob download <container> <name> <file> --endpoint <url>
@@ -23,6 +25,7 @@ Usage:
   cloudshell host names remove <host-name> [--hosts-file <path>] [--dry-run]
 
 Commands:
+  lifecycle              Review creation events or retry one incomplete preparation as a Control Plane administrator.
   blob                   Use CLOUDSHELL_BLOB_TOKEN for storage. Upload creates unless --if-match is supplied.
   run                    Run a ResourceTemplate with the foreground local development host.
   control-plane start    Start a local CloudShell Control Plane process and record daemon state.

@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- List and retry incomplete tenant and environment creation events from
+  the [CloudShell CLI](docs/cli.md#lifecycle-events).
+
 - Add scoped [lifecycle inspection and retry](docs/control-plane-api.md#lifecycle-administration)
   with an isolated recovery host ([ADR-20261226-025](ADR.md#adr-20261226-025-recover-existing-creation-events-through-the-destination)).
 

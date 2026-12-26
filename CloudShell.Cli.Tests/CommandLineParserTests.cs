@@ -5,6 +5,28 @@ namespace CloudShell.Cli.Tests;
 
 public sealed class CommandLineParserTests
 {
+    [Fact]
+    public void LifecycleCommandsBindOneEventAtTheSelectedDestination()
+    {
+        var id = Guid.NewGuid();
+        var list = Assert.IsType<LifecycleCommand>(CommandLineParser.Parse(["lifecycle", "list"]));
+        Assert.Null(list.EventId);
+        var retry = Assert.IsType<LifecycleCommand>(CommandLineParser.Parse(
+            ["lifecycle", "retry", id.ToString("N"), "--control-plane", "https://team.example"]));
+        Assert.Equal(id, retry.EventId);
+        Assert.Equal("team.example", retry.Destination!.Host);
+    }
+
+    [Theory]
+    [InlineData("retry")]
+    [InlineData("retry tenant")]
+    [InlineData("retry 00000000-0000-0000-0000-000000000000")]
+    [InlineData("list --script external")]
+    [InlineData("list --control-plane http://example.test")]
+    [InlineData("list --control-plane https://user@example.test")]
+    public void LifecycleRejectsUnsafeRequests(string args) =>
+        Assert.Throws<CliUsageException>(() => CommandLineParser.Parse(("lifecycle " + args).Split(' ')));
+
     [Theory]
     [InlineData("blob list orders")]
     [InlineData("blob list orders --endpoint http://storage.example.test")]
