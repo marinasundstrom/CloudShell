@@ -1,3 +1,8 @@
+using CloudShell.Abstractions.Authentication;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using System.Security.Claims;
 using CloudShell.Abstractions.Authorization;
 using CloudShell.Abstractions.ControlPlane;
 using CloudShell.ControlPlane.Authentication;
@@ -5,13 +10,54 @@ using CloudShell.ControlPlane.Authentication;
 namespace CloudShell.ControlPlane.Hosting;
 
 internal sealed class AdministrationManager(ICloudShellAuthorizationService authorization,
-    InstallationDirectory? directory = null, EnvironmentAdmission? admission = null,
+    IOptions<CloudShellAuthenticationOptions> options, IServiceScopeFactory scopes, AccessAudit audit,
+    IAccountService accounts, InstallationDirectory? directory = null, EnvironmentAdmission? admission = null,
     ResourceStorage? storage = null) : IAdministrationManager
 {
     public Task<ControlPlaneAdministration?> GetAdministrationAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         return Task.FromResult(Describe());
+    }
+
+    public async Task<MembershipDirectory?> GetMembershipDirectoryAsync(CancellationToken cancellationToken = default)
+    {
+        using var attempt = audit.Begin(authorization, "list-members", "directory", cancellationToken);
+        attempt.Outcome = "unavailable";
+        bool Allowed() => Describe() is { CanReadMembers: true } or { CanReadServiceDirectory: true };
+        if (!Allowed()) return null;
+
+        var rows = new List<DirectoryMember>();
+        await using var scope = scopes.CreateAsyncScope();
+        var users = accounts.SupportsLocalUserAdministration
+            ? scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>() : null;
+        var authority = options.Value.BuiltInAuthority;
+        var local = new HashSet<string>(StringComparer.Ordinal);
+        if (admission is not null)
+        {
+            foreach (var (issuer, subject) in admission.Members)
+            {
+                if (users is not null && (issuer == ClaimsIdentity.DefaultIssuer || authority.Enabled && issuer == authority.Issuer))
+                    local.Add(subject);
+                else
+                    rows.Add(new(subject, issuer, []));
+            }
+        }
+        else if (users is not null)
+            local.UnionWith(users.Users.Select(u => u.Id));
+
+        foreach (var id in local)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var user = await users!.FindByIdAsync(id);
+            if (user is null) rows.Add(new(id, "Unresolved", []));
+            else rows.Add(new(user.Email ?? user.UserName ?? id, "Identity", (await users.GetRolesAsync(user)).Order().ToArray()));
+        }
+
+        if (!Allowed()) return null;
+        attempt.Outcome = "listed";
+        return new(admission?.Identity.TenantId, admission?.Identity.EnvironmentId ?? directory?.EnvironmentId,
+            rows.OrderBy(r => r.Identifier, StringComparer.OrdinalIgnoreCase).ToArray());
     }
 
     private ControlPlaneAdministration? Describe()
@@ -21,10 +67,15 @@ internal sealed class AdministrationManager(ICloudShellAuthorizationService auth
         var read = configure || authorization.HasPermission(CloudShellPermissions.ControlPlane.Read);
         var caller = authorization as ClaimsCloudShellAuthorizationService;
         var operators = caller?.CanDiscoverOperatorReview == true;
-        if (!read && !operators) return null;
+        var service = options.Value.Enabled && authorization.HasPermission(CloudShellPermissions.Administration.ReadServiceDirectory);
+        var members = admission is not null && authorization.HasPermission(CloudShellPermissions.Administration.ReadMembers);
+        var invite = members && accounts.LocalUserStoreKind == CloudShellLocalUserStoreKind.Persistent &&
+            authorization.HasPermission(CloudShellPermissions.Administration.InviteMembers);
+        if (!read && !operators && !members && !service) return null;
 
         return new(directory?.InstallationId, admission?.Identity.TenantId,
             admission?.Identity.EnvironmentId ?? directory?.EnvironmentId,
-            read, configure, operators, storage?.Lifecycle is not null && caller?.CanAdministerLifecycle == true);
+            read, configure, operators, storage?.Lifecycle is not null && caller?.CanAdministerLifecycle == true,
+            service, members, invite);
     }
 }

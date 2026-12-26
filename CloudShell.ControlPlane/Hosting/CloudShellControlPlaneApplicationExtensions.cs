@@ -44,6 +44,7 @@ public static class CloudShellControlPlaneApplicationExtensions
             await scope.ServiceProvider
                 .GetRequiredService<CloudShellIdentitySeeder>()
                 .SeedAsync();
+            await scope.ServiceProvider.GetRequiredService<TenantInvitations>().RestoreAsync();
         }
 
         var extensionRegistry = app.Services.GetRequiredService<CloudShellExtensionRegistry>();

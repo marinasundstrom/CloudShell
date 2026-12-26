@@ -11,6 +11,16 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-033: Separate service inspection and tenant membership administration
+
+Read the [directory](docs/administration.md) at the admitted destination.
+Service staff can understand membership without receiving resource grants.
+Tenant administration can delegate bounded access to new members of that
+environment. Keep the two authorities independent and keep platform-wide
+account creation, role configuration and resource operations separate.
+Persist local invitations and accepted membership with Identity so acceptance
+commits credentials, role, scope and membership together.
+
 ### ADR-20261226-032: Discover administration capabilities at their owner
 
 Use [destination administration discovery](docs/control-plane-api.md#administration-discovery)

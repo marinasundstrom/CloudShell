@@ -23,7 +23,7 @@ destination through `GET /api/control-plane/v1/administration`. Combined hosts
 resolve the manager locally. Remote and routed shells use the admitted client.
 The response is private and uncached. It contains the assigned installation,
 tenant and environment IDs when available, shared settings read and configure
-flags, operator review availability and lifecycle review availability.
+flags, operator and lifecycle review availability, directory access and tenant invitation capabilities.
 No paths, scripts, credentials, grant lists or account details are returned.
 
 An admitted caller with no available administration tools receives 404.
@@ -32,6 +32,16 @@ operator discovery checks for compatible permission claims without enumerating
 assignments. These flags guide navigation only. Managers recheck authorization
 and the actual scope for each review or change. The destination cannot grant
 access to shell extensions or local user management.
+
+### Service directory and tenant membership
+
+`GET /api/control-plane/v1/administration/members` and
+`IAdministrationManager.GetMembershipDirectoryAsync` return
+[the current membership directory](administration.md). The caller must
+have `service.directory.read` or `tenant.members.read` in the admitted
+environment. The response is private and uncached. Unavailable directories
+return 404. Inspection records a `list-members` event. Local invitations
+remain host operations and have no Control Plane HTTP route.
 
 ## Installation discovery
 

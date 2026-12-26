@@ -852,6 +852,66 @@ public sealed class RemoteControlPlaneAuthenticationTests
     }
 
     [Theory]
+    [InlineData(TenantAccessLevel.Reader)]
+    [InlineData(TenantAccessLevel.Contributor)]
+    public async Task TenantInvitationsSeparateServiceSupportFromTenantMembership(TenantAccessLevel level)
+    {
+        await using var app = await CreateIdentityProtectedAppAsync(supportTenant: true);
+        const string email = "invitee@example.test";
+        const string password = "CloudShell123!";
+        ClaimsPrincipal Actor(string role) => new(new ClaimsIdentity([
+            new Claim(ClaimTypes.NameIdentifier, "agent"), new Claim(ClaimTypes.Role, role)], "test"));
+
+        await using var service = app.Services.CreateAsyncScope();
+        _ = AccountsFor(service.ServiceProvider, Actor("CloudShell.ServiceAdministrator"));
+        var support = service.ServiceProvider.GetRequiredService<IAdministrationManager>();
+        Assert.True(await support.GetAdministrationAsync() is { CanReadServiceDirectory: true,
+            CanReadMembers: false, CanInviteMembers: false, CanReadSettings: false });
+        var denied = service.ServiceProvider.GetRequiredService<ITenantInvitations>();
+        Assert.Null(await denied.InviteAsync(email, level));
+        var authority = service.ServiceProvider.GetRequiredService<ICloudShellAuthorizationService>();
+        Assert.False(authority.CanAccessResource("app", "dev", CloudShellPermissions.Resources.Manage));
+        Assert.False(authority.HasPermission(CloudShellPermissions.Identity.ManageUsers));
+
+        await using var tenant = app.Services.CreateAsyncScope();
+        _ = AccountsFor(tenant.ServiceProvider, Actor("CloudShell.TenantAdministrator"));
+        var directory = tenant.ServiceProvider.GetRequiredService<IAdministrationManager>();
+        Assert.True(await directory.GetAdministrationAsync() is { CanReadServiceDirectory: false,
+            CanReadMembers: true, CanInviteMembers: true, CanReadSettings: false });
+        var invitations = tenant.ServiceProvider.GetRequiredService<ITenantInvitations>();
+        Assert.Null(await invitations.InviteAsync(email, (TenantAccessLevel)99));
+        var first = await invitations.InviteAsync(email, level);
+        Assert.NotNull(first);
+        Assert.Null(await invitations.InviteAsync(email, level));
+        Assert.Empty(await denied.ListAsync());
+        Assert.False(await denied.CancelAsync(email));
+        Assert.True(await invitations.CancelAsync(email));
+        var code = await invitations.InviteAsync(email, level);
+        Assert.NotNull(code);
+        Assert.Equal(level, Assert.Single(await invitations.ListAsync()).Level);
+        Assert.DoesNotContain((await support.GetMembershipDirectoryAsync())!.Members, m => m.Identifier == email);
+        await using var anonymous = app.Services.CreateAsyncScope();
+        var redemption = anonymous.ServiceProvider.GetRequiredService<ITenantInvitations>();
+        Assert.False(await redemption.AcceptAsync(email, first, password));
+        Assert.False(await redemption.AcceptAsync(email, code, "short"));
+        Assert.True(await redemption.AcceptAsync(email, code, password));
+        Assert.False(await redemption.AcceptAsync(email, code, password));
+        Assert.False(await invitations.CancelAsync(email));
+        Assert.Empty(await invitations.ListAsync());
+        var members = (await support.GetMembershipDirectoryAsync())!;
+        Assert.Equal("team", members.TenantId);
+        Assert.Equal("test", members.EnvironmentId);
+        var member = Assert.Single(members.Members, m => m.Identifier == email);
+        Assert.Equal([$"CloudShell.{level}"], member.Roles);
+        using var http = app.GetTestClient();
+        var token = await GetPasswordTokenAsync(http, email, password);
+        var client = CreateClient(app, new StaticBearerControlPlaneCredential(token), CreateOptions());
+        Assert.Null(await client.GetMembershipDirectoryAsync());
+        Assert.Null(await client.GetAdministrationAsync());
+        await client.ListResourceGroupsAsync();
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task HelpDeskCanOnlyInspectOneLocalAccountAtATime(bool tenant)

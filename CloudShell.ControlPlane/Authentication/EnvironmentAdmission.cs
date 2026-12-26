@@ -14,9 +14,28 @@ public sealed class EnvironmentAdmission(TenantMembership membership, string env
     public ControlPlaneEnvironmentIdentity Identity { get; } =
         new(membership.TenantId, TenantMembership.RequireId(environmentId));
 
-    internal bool CanEnter(ClaimsPrincipal caller, string id) => membership.CanEnter(caller, id);
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<(string Issuer, string Subject), byte> accepted = new();
 
-    public bool Allows(ClaimsPrincipal caller) => membership.CanEnter(caller, Identity.EnvironmentId);
+    internal void AdmitLocal(string userId, string? bearerIssuer)
+    {
+        accepted.TryAdd((ClaimsIdentity.DefaultIssuer, userId), 0);
+        if (bearerIssuer is not null) accepted.TryAdd((bearerIssuer, userId), 0);
+    }
+
+    internal IEnumerable<(string Issuer, string Subject)> Members =>
+        membership.MembersOf(Identity.EnvironmentId).Union(accepted.Keys);
+
+    internal bool CanEnter(ClaimsPrincipal caller, string id)
+    {
+        if (membership.CanEnter(caller, id)) return true;
+        if (accepted.IsEmpty || !StringComparer.OrdinalIgnoreCase.Equals(id, Identity.EnvironmentId) ||
+            caller.Identities.ToArray() is not [{ IsAuthenticated: true } identity]) return false;
+        var subjects = identity.Claims.Where(c => c.Type is "sub" or ClaimTypes.NameIdentifier)
+            .Select(c => (c.Issuer, c.Value)).Distinct().ToArray();
+        return subjects is [var subject] && accepted.ContainsKey(subject);
+    }
+
+    public bool Allows(ClaimsPrincipal caller) => CanEnter(caller, Identity.EnvironmentId);
 
     internal static void Register(IServiceCollection services, IConfiguration configuration,
         CloudShellAuthenticationOptions authentication)

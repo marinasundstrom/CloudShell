@@ -37,6 +37,9 @@ public sealed class TenantMembership
 
     public string TenantId { get; }
 
+    public IEnumerable<(string Issuer, string Subject)> MembersOf(string environmentId) =>
+        grants.Where(entry => entry.Value.Contains(environmentId)).Select(entry => entry.Key);
+
     public bool CanEnter(ClaimsPrincipal caller, string environmentId)
     {
         // Never combine the subject of one identity with grants from another.

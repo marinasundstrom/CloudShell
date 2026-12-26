@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Separate service directory and tenant permissions. Add membership discovery,
+  audited local invitations and durable environment admission
+  ([ADR-20261226-033](ADR.md#adr-20261226-033-separate-service-inspection-and-tenant-membership-administration)).
+
 - Allow local servers to validate Blob Storage UI services without an environment
   router. A routed connection remains unavailable without its binding.
 

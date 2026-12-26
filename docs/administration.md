@@ -1,0 +1,62 @@
+# Service and tenant administration
+
+CloudShell separates support for the service from administration of a tenant.
+Grant the smallest role needed. Permissions are additive. An account with
+the wildcard administrator role retains every permission.
+
+| Built-in role | Scope and permissions |
+| --- | --- |
+| `CloudShell.ServiceAdministrator` | Read the directory with `service.directory.read` and inspect a local account with `identity.users.inspect`. |
+| `CloudShell.HelpDesk` | [Look up one local account](authentication-and-authorization.md#help-desk-account-inspection) by email. No directory listing. |
+| `CloudShell.TenantAdministrator` | Read members with `tenant.members.read` and invite new members with `tenant.members.invite`. |
+
+These roles grant no resource actions, shared settings, platform user creation
+or shell configuration. An authorized host administrator assigns administrative
+roles through Identity or trusted role mappings. Configure environment admission
+separately. Use different accounts when operators must be isolated from
+tenant administration. There is no billing or suspension switch.
+
+## Directory boundary
+
+[Directory discovery](control-plane-api.md#service-directory-and-tenant-membership)
+runs against the bound Control Plane. Each Control Plane serves one environment
+and at most one tenant. Only the current environment's members are listed.
+A standalone installation lists local accounts for service staff. External
+members appear under their configured issuer and subject. CloudShell does
+not enumerate an external provider's directory. Local cookie and built-in
+bearer entries for the same local ID represent one member. An unresolved
+local ID is shown explicitly. Local roles describe assignments and do not
+summarize all resource grants.
+
+Remote clients resolve `IAdministrationManager` through the same admitted
+connection as other managers. Clients must discard results when the binding
+ends and must not infer resource authority from a directory entry. No
+cross-tenant directory or billing system is configured by the combined host.
+
+## Local invitations
+
+`ITenantInvitations` runs on a combined host with persistent built-in
+Identity and a tenant. The host checks both tenant permissions. A tenant
+administrator can invite a new email as Reader or Contributor for **all
+resource groups of this environment**. Reader grants inspection. Contributor
+also permits resource and group management. Role mappings outside the
+supported permission set prevent delegation. Existing accounts cannot be
+adopted or overwritten. External directories retain their own provisioning
+workflow.
+
+A pending invitation reserves a local account without credentials, roles or
+admission. The administrator receives a one-time code for private delivery.
+Only its digest, expiry and access level are stored in the account's Identity
+token records. The code expires after 48 hours. Cancel the reservation and
+invite again if it expires or the code is lost. Acceptance requires the
+matching email, code and a new password. Identity commits the role, group
+scope, credentials and membership in one transaction. Cancellation only
+applies to pending invitations. The host audits issuance, cancellation and
+acceptance without recording the code or email.
+
+Accepted membership applies to the current tenant and environment. The
+issuing host restores it on startup and recognizes the local cookie and
+enabled built-in bearer issuer. This workflow targets one persistent host.
+It does not synchronize caches across replicas, change existing members'
+roles or revoke active sessions. Other destinations still require their own
+membership. Keep each environment's Identity database private and isolated.

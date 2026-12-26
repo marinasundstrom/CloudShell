@@ -246,6 +246,13 @@ public static class CloudShellPermissions
         }
     }
 
+    public static class Administration
+    {
+        public const string ReadServiceDirectory = "service.directory.read";
+        public const string ReadMembers = "tenant.members.read";
+        public const string InviteMembers = "tenant.members.invite";
+    }
+
     public static class Identity
     {
         public const string InspectUsers = "identity.users.inspect";
