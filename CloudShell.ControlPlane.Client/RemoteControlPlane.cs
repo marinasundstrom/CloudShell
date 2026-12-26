@@ -126,6 +126,19 @@ public sealed class RemoteControlPlane : IControlPlane
         string resourceId, CancellationToken cancellationToken = default) =>
         GetOptionalAsync<ResourceEffectiveAccess>($"resources/{Escape(resourceId)}/effective-access", cancellationToken);
 
+    public async Task<ResourceEffectiveAccess?> InspectResourceAccessAsync(
+        string resourceId, string identifier, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PostAsJsonAsync(
+            BuildUri($"resources/{Escape(resourceId)}/effective-access/inspect"), new { identifier },
+            SerializerOptions, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+        await EnsureSuccessAsync(response, cancellationToken);
+        var report = await ReadRequiredAsync<ResourceEffectiveAccess>(response, cancellationToken);
+        return report.IsDirectorySnapshot && string.Equals(report.ResourceId, resourceId, StringComparison.OrdinalIgnoreCase)
+            ? report : null;
+    }
+
     public async Task<IReadOnlyList<Resource>> ListResourceChildrenAsync(
         string resourceId,
         CancellationToken cancellationToken = default) =>

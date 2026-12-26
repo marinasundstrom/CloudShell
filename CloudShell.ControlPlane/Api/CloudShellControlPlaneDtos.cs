@@ -210,6 +210,8 @@ public sealed record ResourcePermissionGrantStatusResponse(
     string? ProviderId,
     DateTimeOffset? ObservedAt);
 
+public sealed record InspectResourceAccessRequest(string Identifier);
+
 public sealed record GrantResourcePermissionRequest(
     ResourcePrincipalReferenceResponse Principal,
     string TargetResourceId,

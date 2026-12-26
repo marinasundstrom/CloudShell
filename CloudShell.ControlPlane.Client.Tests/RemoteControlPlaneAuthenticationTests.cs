@@ -281,6 +281,51 @@ public sealed class RemoteControlPlaneAuthenticationTests
         Assert.True(capability.CanDelete);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ScopedInspectionUsesDestinationIdentityAndDoesNotImpersonate(bool memory)
+    {
+        await using var app = await CreateIdentityProtectedAppAsync(includeLifecycleResource: true, useInMemoryIdentity: memory);
+        const string id = ContractLifecycleResourceProvider.ResourceId;
+        const string inspector = "inspector@example.test";
+        const string user = "operator@example.test";
+        const string password = "CloudShell123!";
+        Claim Grant(string permission) => new(CloudShellAuthorizationClaimTypes.ResourcePermission,
+            ResourcePermissionClaimAuthorization.CreateResourcePermissionClaimValue(id, permission));
+        await CreateIdentityUserAsync(app, inspector, password, Grant(CloudShellPermissions.Resources.Read),
+            Grant(CloudShellPermissions.Resources.InspectAccess));
+        await CreateIdentityUserAsync(app, user, password, Grant(CloudShellPermissions.Resources.Manage));
+        using var client = app.GetTestClient();
+        var token = await GetPasswordTokenAsync(client, inspector, password);
+        var manager = CreateClient(app, new StaticBearerControlPlaneCredential(token), CreateOptions());
+        Assert.True((await manager.GetEffectiveAccessAsync(id))!.CanInspectPrincipals);
+        var snapshot = await manager.InspectResourceAccessAsync(id, user);
+        Assert.NotNull(snapshot);
+        Assert.True(snapshot.IsDirectorySnapshot);
+        Assert.False(snapshot.CanInspectPrincipals);
+        Assert.Equal(ResourceAccessLevel.Manage, snapshot.AccessLevel);
+        Assert.Equal(ResourceAccessLevel.Read, (await manager.GetEffectiveAccessAsync(id))!.AccessLevel);
+
+        const string path = "/api/control-plane/v1/resources/contract%3Alifecycle/effective-access/inspect";
+        client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        using var found = await client.PostAsJsonAsync(path, new { identifier = user });
+        found.EnsureSuccessStatusCode();
+        Assert.True(found.Headers.CacheControl?.Private);
+        Assert.True(found.Headers.CacheControl?.NoStore);
+        Assert.DoesNotContain(user, await found.Content.ReadAsStringAsync());
+        using var absent = await client.PostAsJsonAsync(path, new { identifier = "missing" });
+        Assert.Equal(HttpStatusCode.NotFound, absent.StatusCode);
+        var otherToken = await GetPasswordTokenAsync(app.GetTestClient(), user, password);
+        client.DefaultRequestHeaders.Authorization = new("Bearer", otherToken);
+        using var denied = await client.PostAsJsonAsync(path, new { identifier = inspector, roles = new[] { "CloudShell.Administrator" } });
+        Assert.Equal(absent.StatusCode, denied.StatusCode);
+        Assert.True(denied.Headers.CacheControl?.NoStore);
+        Assert.Equal(await absent.Content.ReadAsStringAsync(), await denied.Content.ReadAsStringAsync());
+        Assert.Null(await CreateClient(app, new StaticBearerControlPlaneCredential(otherToken), CreateOptions())
+            .InspectResourceAccessAsync(id, inspector));
+    }
+
     [Fact]
     public async Task IdentityUserResourcePermissionClaim_CanInspectManagedResource()
     {

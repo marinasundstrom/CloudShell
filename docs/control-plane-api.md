@@ -24,6 +24,25 @@ null, including on an older destination without the route. UI extensions,
 launchers and SDKs must keep reports scoped to that caller and destination.
 Never use a report to skip authorization or infer another user's grants.
 
+### Inspect a directory principal
+
+When the caller report has `canInspectPrincipals` set, use
+`IResourceManager.InspectResourceAccessAsync(resourceId, identifier)` or
+`POST /api/control-plane/v1/resources/{resourceId}/effective-access/inspect`.
+Supply the exact directory key in the JSON body to keep it out of URLs.
+
+```json
+{ "identifier": "operator@example.test" }
+```
+
+[Scoped inspection](authentication-and-authorization.md#scoped-principal-inspection)
+checks authority again on every call. The private, non-cacheable response is
+a resource report with `isDirectorySnapshot` set. It omits the lookup string,
+raw claims and unrelated grants. Invalid identifiers (empty, control characters
+or more than 256 characters), missing authority, unavailable directories and
+unknown or hidden principals produce the same 404 and null client result
+after environment admission. A malformed request can fail at JSON binding.
+
 ## Versioning
 
 The first HTTP API is versioned as `v1`:

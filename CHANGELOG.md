@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Add [scoped principal inspection](docs/control-plane-api.md#inspect-a-directory-principal)
+  to the remote manager and HTTP API. Verify local Identity users, private
+  responses and indistinguishable denied and missing lookups.
+
 - Authorize [directory access inspection](docs/authentication-and-authorization.md#scoped-principal-inspection)
   within a resource or group, with an Identity resolver and external extension
   point ([ADR-20261226-007](ADR.md#adr-20261226-007-separate-scoped-directory-inspection-from-self-access)).

@@ -128,6 +128,12 @@ public static class CloudShellControlPlaneApiExtensions
             .Produces<ResourceEffectiveAccess>()
             .Produces(StatusCodes.Status404NotFound);
 
+        api.MapPost("/resources/{resourceId}/effective-access/inspect", InspectResourceAccess)
+            .WithName("CloudShellControlPlane_InspectResourceAccess")
+            .Accepts<InspectResourceAccessRequest>("application/json")
+            .Produces<ResourceEffectiveAccess>()
+            .Produces(StatusCodes.Status404NotFound);
+
         api.MapGet("/resources/{resourceId}/children", ListResourceChildren)
             .WithName("CloudShellControlPlane_ListResourceChildren")
             .Produces<ResourceResponse[]>(StatusCodes.Status200OK);
@@ -484,6 +490,15 @@ public static class CloudShellControlPlaneApiExtensions
         response.Headers.CacheControl = "private, no-store";
         var access = await resourceManager.GetEffectiveAccessAsync(resourceId, cancellationToken);
         return access is null ? Results.NotFound() : Results.Ok(access);
+    }
+
+    private static async Task<IResult> InspectResourceAccess(
+        string resourceId, InspectResourceAccessRequest request, IResourceManager resourceManager,
+        HttpResponse response, CancellationToken cancellationToken)
+    {
+        response.Headers.CacheControl = "private, no-store";
+        var access = await resourceManager.InspectResourceAccessAsync(resourceId, request.Identifier, cancellationToken);
+        return access is { IsDirectorySnapshot: true } ? Results.Ok(access) : Results.NotFound();
     }
 
     private static async Task<IResult> ListResourceChildren(
