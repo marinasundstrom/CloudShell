@@ -157,6 +157,9 @@ The list shows the latest attempt for each creation event and startup phase.
 Use `--history` for the latest 50 attempts in each group, newest first,
 including earlier failures after a successful retry. Match the attempt ID
 to the provisioner logs. Retry takes the event ID, never the attempt ID.
+For manual retries, compare **Initiator fingerprint** across attempts and
+match **Access audit event** to the destination's private audit record.
+`Initiator not recorded` indicates a retry without attribution.
 See [preparation diagnostics](resource-storage.md#preparation-history).
 
 Replace `<event-id>` with the GUID shown as incomplete and retryable.

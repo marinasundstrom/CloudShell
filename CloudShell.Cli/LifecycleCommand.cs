@@ -103,6 +103,15 @@ internal sealed record LifecycleCommand(string StateDirectory, Uri? Destination,
                 _ => "unconfirmed, check external work before retrying"
             };
             yield return $"  #{attempt.Number} {source} — {outcome}";
+            if (attempt.Trigger == PreparationTrigger.Retry)
+            {
+                if (attempt.RetryAudit is { } audit)
+                {
+                    yield return $"  Initiator fingerprint {audit.Actor}";
+                    yield return $"  Access audit event {audit.AuditEventId:D}";
+                }
+                else yield return "  Initiator not recorded";
+            }
             yield return $"  Attempt {attempt.AttemptId:N}";
             yield return $"  Started {attempt.StartedUtc:u}" +
                 (attempt.FinishedUtc is { } finish ? $"  Finished {finish:u}" : "");

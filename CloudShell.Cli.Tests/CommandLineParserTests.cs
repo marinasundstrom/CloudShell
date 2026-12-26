@@ -15,12 +15,18 @@ public sealed class CommandLineParserTests
         var now = DateTimeOffset.UtcNow;
         PreparationAttempt[] attempts =
         [
-            new(Guid.NewGuid(), 3, PreparationTrigger.Retry, now, now, PreparationOutcome.Succeeded, 0),
+            new(Guid.NewGuid(), 3, PreparationTrigger.Retry, now, now, PreparationOutcome.Succeeded, 0)
+                { RetryAudit = new(new string('A', 64), Guid.NewGuid()) },
             new(Guid.NewGuid(), 2, PreparationTrigger.Registration, now, null, PreparationOutcome.Unconfirmed, null),
             new(Guid.NewGuid(), 1, PreparationTrigger.Registration, now, now, PreparationOutcome.NonZeroExit, 42)
         ];
         var summary = string.Join("\n", LifecycleCommand.DescribeAttempts(attempts, false));
         Assert.Contains("manual retry", summary);
+        Assert.Contains($"Initiator fingerprint {attempts[0].RetryAudit!.Actor}", summary);
+        Assert.Contains($"Access audit event {attempts[0].RetryAudit!.AuditEventId:D}", summary);
+        Assert.DoesNotContain("Initiator not recorded", summary);
+        var legacy = attempts[0] with { RetryAudit = null };
+        Assert.Contains("  Initiator not recorded", LifecycleCommand.DescribeAttempts([legacy], true));
         Assert.DoesNotContain("exit code 42", summary);
         var history = string.Join("\n", LifecycleCommand.DescribeAttempts(attempts, true));
         Assert.Contains(attempts[2].AttemptId.ToString("N"), history);

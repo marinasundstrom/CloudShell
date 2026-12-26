@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Show the initiator fingerprint and audit event for each manual retry in
+  [CLI lifecycle history](docs/cli.md#lifecycle-events).
+
 - Attribute manual preparation retries to the destination audit actor and
   event ([ADR-20261226-027](ADR.md#adr-20261226-027-attribute-manual-retries-at-the-destination)).
   Rerun [lifecycle.sql](eng/sql/lifecycle.sql) before upgrading SQL Server hosts.
