@@ -588,6 +588,24 @@ that the token was issued for the intended API resource. `SigningKeyPem` can
 be used for local development and tests when OIDC discovery metadata is not
 available.
 
+## Help desk account inspection
+
+Assign `CloudShell.HelpDesk` for `identity.users.inspect` on a built-in
+Identity host. `IAccountService.InspectUserAsync` accepts one exact email.
+The result includes the local roles, confirmation status, lockout status
+when supported and environment membership when required. Roles alone do
+not describe effective resource access. An inspection never returns claims,
+credentials or password reset links.
+
+For a tenant, help desk callers can only find accounts admitted to the
+current environment through local Identity. An unknown email and a
+nonmember have the same result. Administrators with `identity.users.manage`
+can also diagnose missing local membership. Inspection does not grant
+directory listing, user creation, resource access, shell configuration or
+Control Plane configuration. The host records `inspect-local-user` in
+the [access audit](#access-auditing) without logging search text.
+External identity providers use their own support tools.
+
 ## Administration boundaries
 
 Use separate roles for the UI host and the destination. The built-in

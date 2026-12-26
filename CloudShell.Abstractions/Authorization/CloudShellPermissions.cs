@@ -248,6 +248,7 @@ public static class CloudShellPermissions
 
     public static class Identity
     {
+        public const string InspectUsers = "identity.users.inspect";
         public const string ManageUsers = "identity.users.manage";
 
         public static class Actions

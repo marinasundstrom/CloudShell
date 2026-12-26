@@ -18,6 +18,10 @@ public interface IAccountService
 
     Task<AccountOperationResult> CreateAdministratorAsync(string email, string password);
 
+    /// <summary>Exact local email lookup. Unavailable and out-of-scope accounts have the same result.</summary>
+    Task<AccountSupportSummary?> InspectUserAsync(string email, CancellationToken cancellationToken = default) =>
+        Task.FromResult<AccountSupportSummary?>(null);
+
     Task<IReadOnlyList<CloudShellAccountUser>> ListUsersAsync(CancellationToken cancellationToken = default);
 
     Task<AccountOperationResult> CreateUserAsync(
@@ -26,6 +30,9 @@ public interface IAccountService
 
     Task SignOutAsync();
 }
+
+public sealed record AccountSupportSummary(string Email, bool EmailConfirmed, bool? LockedOut,
+    bool? EnvironmentMember, IReadOnlyList<string> Roles);
 
 public sealed record AccountOperationResult(bool Succeeded, IReadOnlyList<string> Errors)
 {

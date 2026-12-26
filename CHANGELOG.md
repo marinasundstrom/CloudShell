@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Add [read-only help desk lookup](docs/authentication-and-authorization.md#help-desk-account-inspection)
+  for a single local account, with environment membership checks and audit events.
+
 - Report [administration capabilities](docs/control-plane-api.md#administration-discovery)
   from the active Control Plane for combined and remote clients
   ([ADR-20261226-032](ADR.md#adr-20261226-032-discover-administration-capabilities-at-their-owner)).

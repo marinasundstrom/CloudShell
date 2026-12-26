@@ -852,6 +852,35 @@ public sealed class RemoteControlPlaneAuthenticationTests
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task HelpDeskCanOnlyInspectOneLocalAccountAtATime(bool tenant)
+    {
+        await using var app = await CreateIdentityProtectedAppAsync(useInMemoryIdentity: true, supportTenant: tenant);
+        const string email = "reader@example.test";
+        await CreateIdentityUserAsync(app, email, "CloudShell123!");
+        await using var scope = app.Services.CreateAsyncScope();
+        var accounts = AccountsFor(scope.ServiceProvider, new ClaimsPrincipal(new ClaimsIdentity([
+            new Claim(ClaimTypes.NameIdentifier, "agent"), new Claim(ClaimTypes.Role, "CloudShell.HelpDesk")
+        ], "test")));
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+        var member = new IdentityUser("member@example.test") { Id = "agent", Email = "member@example.test" };
+        Assert.True((await users.CreateAsync(member)).Succeeded);
+        Assert.True((await users.AddToRoleAsync(member, "CloudShell.Reader")).Succeeded);
+        var summary = await accounts.InspectUserAsync(member.Email);
+        Assert.NotNull(summary);
+        Assert.Equal(tenant ? true : (bool?)null, summary.EnvironmentMember);
+        Assert.Null(summary.LockedOut);
+        Assert.Equal(["CloudShell.Reader"], summary.Roles);
+        Assert.Empty(await accounts.ListUsersAsync());
+        Assert.False((await accounts.CreateUserAsync(new("new@example.test", "CloudShell123!", null))).Succeeded);
+        Assert.Null(await accounts.InspectUserAsync("reader"));
+        var result = await accounts.InspectUserAsync(email);
+        if (tenant) Assert.Null(result);
+        else Assert.Equal(email, result?.Email);
+    }
+
+    [Theory]
     [InlineData("CloudShell.ShellAdministrator")]
     [InlineData("CloudShell.ControlPlaneAdministrator")]
     [InlineData(null)]
@@ -864,6 +893,7 @@ public sealed class RemoteControlPlaneAuthenticationTests
             ? new ClaimsIdentity()
             : new ClaimsIdentity([new Claim(ClaimTypes.Role, role)], "test")));
         Assert.Empty(await accounts.ListUsersAsync());
+        Assert.Null(await accounts.InspectUserAsync("existing@example.test"));
         var result = await accounts.CreateUserAsync(new("admin@example.test", "CloudShell123!", "CloudShell.Administrator"));
         Assert.False(result.Succeeded);
         var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
@@ -895,6 +925,10 @@ public sealed class RemoteControlPlaneAuthenticationTests
                         ContractLifecycleResourceProvider.ResourceId,
                         CloudShellPermissions.Resources.Manage))
             ]));
+        var summary = await accounts.InspectUserAsync("reader@example.test");
+        Assert.NotNull(summary);
+        Assert.False(summary.LockedOut);
+        Assert.Equal(["CloudShell.Reader"], summary.Roles);
         var users = await accounts.ListUsersAsync();
 
         Assert.True(result.Succeeded, string.Join(", ", result.Errors));
@@ -1109,7 +1143,7 @@ public sealed class RemoteControlPlaneAuthenticationTests
         bool useInMemoryIdentity = false,
         bool allowUserNameSignIn = false,
         Action<InMemoryIdentitySetupOptions>? configureInMemoryIdentity = null,
-        string? dataDirectory = null, bool cliLogin = false)
+        string? dataDirectory = null, bool cliLogin = false, bool supportTenant = false)
     {
         var contentRoot = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(contentRoot);
@@ -1140,6 +1174,15 @@ public sealed class RemoteControlPlaneAuthenticationTests
             ["Identity:BuiltIn:Persistence:Provider"] = "Sqlite",
             ["Identity:BuiltIn:Persistence:ConnectionString"] = "Data Source=Data/identity-client-identity-auth.db"
         });
+
+        if (supportTenant)
+        {
+            builder.Configuration["CloudShell:EnvironmentAccess:TenantId"] = "team";
+            builder.Configuration["CloudShell:EnvironmentAccess:EnvironmentId"] = "test";
+            builder.Configuration["CloudShell:EnvironmentAccess:Members:0:Issuer"] = ClaimsIdentity.DefaultIssuer;
+            builder.Configuration["CloudShell:EnvironmentAccess:Members:0:Subject"] = "agent";
+            builder.Configuration["CloudShell:EnvironmentAccess:Members:0:EnvironmentIds:0"] = "test";
+        }
 
         if (cliLogin)
         {

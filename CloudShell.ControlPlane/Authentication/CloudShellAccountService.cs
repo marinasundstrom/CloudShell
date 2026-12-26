@@ -137,6 +137,34 @@ public sealed class CloudShellAccountService(
         return AccountOperationResult.Success();
     }
 
+    public async Task<AccountSupportSummary?> InspectUserAsync(string email, CancellationToken cancellationToken = default)
+    {
+        var authorization = services.GetRequiredService<ICloudShellAuthorizationService>();
+        var audit = services.GetRequiredService<AccessAudit>();
+        using var attempt = audit.Begin(authorization, "inspect-local-user", "identity", cancellationToken);
+        bool Allowed() => UsesLocalIdentity && authorization.IsAuthenticated &&
+            (authorization.HasPermission(CloudShellPermissions.Identity.InspectUsers) || CanManageUsers);
+        attempt.Outcome = "unavailable";
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!Allowed() || string.IsNullOrWhiteSpace(email) || email.Length > 256) return null;
+        var manager = services.GetRequiredService<UserManager<IdentityUser>>();
+        var user = await manager.FindByEmailAsync(email.Trim());
+        if (user?.Email is null) return null;
+
+        var admission = services.GetService<EnvironmentAdmission>();
+        bool? member = admission?.Allows(new System.Security.Claims.ClaimsPrincipal(
+            new System.Security.Claims.ClaimsIdentity([new(System.Security.Claims.ClaimTypes.NameIdentifier, user.Id)], "local")));
+        if (member == false && !CanManageUsers) return null;
+
+        var roles = await manager.GetRolesAsync(user);
+        bool? locked = manager.SupportsUserLockout ? await manager.IsLockedOutAsync(user) : null;
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!Allowed() || (member == false && !CanManageUsers)) return null;
+        attempt.Subject = AccessAudit.Reference(user.Id);
+        attempt.Outcome = "inspected";
+        return new(user.Email, user.EmailConfirmed, locked, member, roles.Order().ToArray());
+    }
+
     public async Task<IReadOnlyList<CloudShellAccountUser>> ListUsersAsync(
         CancellationToken cancellationToken = default)
     {
