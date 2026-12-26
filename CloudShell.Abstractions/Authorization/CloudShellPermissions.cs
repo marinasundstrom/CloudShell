@@ -33,6 +33,13 @@ public static class LoadBalancerResourceOperationPermissions
         "CloudShell.Network/loadBalancers/applyConfiguration/action";
 }
 
+public static class BlobContainerResourceOperationPermissions
+{
+    public const string Read = "CloudShell.Storage/containers/blobs/read/action";
+    public const string Write = "CloudShell.Storage/containers/blobs/write/action";
+    public const string Delete = "CloudShell.Storage/containers/blobs/delete/action";
+}
+
 public static class StorageVolumeResourceOperationPermissions
 {
     public const string MountRead =

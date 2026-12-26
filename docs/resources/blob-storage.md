@@ -1,0 +1,96 @@
+# Blob Storage
+
+CloudShell Blob Storage is a preview HTTP service for application files such
+as invoices, images and exports. Each configured container holds named
+binary objects. The service runs on one host with local SQLite and needs no
+external storage server. For applications that require mounted paths, use
+[Storage and Volumes](storage-and-volumes.md).
+
+## Run the service
+
+Use a separate instance, directory and bearer audience per environment.
+Configure these settings through the service host. This example uses an
+existing OpenID Connect issuer. Substitute your tenant's issuer and audience.
+
+```sh
+export CloudShell__BlobStorage__Directory="$HOME/.cloudshell/team-blobs"
+export CloudShell__BlobStorage__Containers__0=orders
+export Authentication__ServiceBearer__Enabled=true
+export Authentication__ServiceBearer__Authority=https://identity.example.test/realms/team
+export Authentication__ServiceBearer__Issuer="$Authentication__ServiceBearer__Authority"
+export Authentication__ServiceBearer__Audience=team-test-storage
+dotnet run --project CloudShell.BlobStorageService -- --urls http://127.0.0.1:5088
+```
+
+For offline validation, supply the authority's **public** PEM key through
+`Authentication:ServiceBearer:SigningKeyPem` in place of authority discovery.
+Keep the issuer and audience configured. The service uses CloudShell's
+existing bearer validation. Use TLS outside loopback and protect the database
+directory and temporary storage with host access controls.
+
+The service defaults to `Data/blobs` under its content root. To containerize
+it, build `CloudShell.BlobStorageService/Dockerfile` from the repository root,
+mount a writable persistent directory at `/app/Data/blobs` and configure the
+same settings with the corresponding container path. The image exposes port
+8080. Anonymous `GET /healthz` checks service availability.
+
+Container names have 1–63 lowercase ASCII letters, digits or hyphens and
+start with a letter or digit. Set one indexed configuration entry per
+container. Restart to change the allowlist. Removing a name disables access
+and retains data. Reusing the name exposes those same objects to its grantees.
+
+## Authorization
+
+Issue a token with a `cloudshell.resource-permission` claim per grant.
+Use `ResourcePermissionClaimAuthorization.CreateResourcePermissionClaimValue`
+with resource ID `cloudshell.blob-container:orders` and the appropriate
+`BlobContainerResourceOperationPermissions` constant.
+
+| Operation | Permission |
+| --- | --- |
+| List, inspect, download | `CloudShell.Storage/containers/blobs/read/action` |
+| Create or replace | `CloudShell.Storage/containers/blobs/write/action` |
+| Delete | `CloudShell.Storage/containers/blobs/delete/action` |
+
+These are independent grants. Existing resource claim wildcard rules apply.
+Invalid or missing credentials return 401. A missing grant, unconfigured
+container or missing object returns 404. The service checks signed claims on
+each request. Changes to grants take effect with new tokens. Use short token
+lifetimes and keep bearer credentials out of templates, logs and URLs.
+
+## HTTP contract
+
+The preview base path is `/api/storage/v1/containers/{container}/blobs`.
+Names are case-sensitive, nonempty UTF-8 strings up to 1,024 bytes with no
+control characters. URL-encode them as query parameters. Slashes and dots
+are part of the name and never resolve to filesystem paths.
+
+| Method and suffix | Result |
+| --- | --- |
+| `PUT /content?name=reports%2Fapril.csv` | Send raw bytes and optional Content-Type. Returns object metadata and a new quoted ETag. |
+| `HEAD /content?name=reports%2Fapril.csv` | Inspect length, media type, Last-Modified and ETag. |
+| `GET /content?name=reports%2Fapril.csv` | Stream an attachment. Supports byte ranges and conditional reads. |
+| `GET ?prefix=reports%2F&limit=100` | Return `items` sorted by name and a nullable `next` cursor. Pass that name as `after` on the next request. Limit is 1–1,000. |
+| `DELETE /content?name=reports%2Fapril.csv` | Remove the object and return 204. |
+
+Metadata contains `name`, `length`, `contentType`, `eTag` and `lastModified`.
+PUT replaces by default. Send `If-None-Match: *` for creation only, or
+one `If-Match` ETag on PUT or DELETE to guard against lost updates.
+A failed condition returns 412. A single upload can contain at most 64 MiB.
+Larger requests return 413. The service stages the body in temporary storage
+before committing metadata and content in one transaction. Reads use a
+consistent snapshot. List pages reflect live state between requests.
+
+## Scope and parity
+
+The service owns object bytes, ETags, listing and data access. The resource
+ID above scopes a grant. Provisioning is currently host configuration.
+Control Plane resource registration, template authoring, Resource Manager
+browsing, launcher bindings and CLI file commands remain follow-up work.
+Future providers and SDKs must preserve container isolation, binary content,
+literal key semantics, pagination, atomic conditional writes and error
+status codes. Keep data transfer outside resource inventory and diagnostics.
+
+This preview has no replication, object version history, public links,
+resumable uploads, quotas or automatic backup. Provide host-level encryption
+and backups. Azure Blob and S3 clients use different wire protocols.

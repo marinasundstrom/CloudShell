@@ -4,6 +4,8 @@ CloudShell models mountable storage as resources and resource attachments.
 Storage intent is part of the resource graph; runtime materialization is owned
 by providers and orchestrators.
 
+Applications that need an HTTP object store can use [Blob Storage](blob-storage.md).
+
 This document covers the current mountable-volume model. Object buckets,
 managed databases, backup policies, snapshots, encryption, and storage accounts
 are separate future resource types or provider features, not part of the

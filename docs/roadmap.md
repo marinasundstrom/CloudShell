@@ -36,6 +36,12 @@ from C# and a non-C# Launcher. Track missing support in
 
 ## Current Foundation
 
+[Blob Storage](resources/blob-storage.md) provides a local data service with
+container-scoped grants. Next, register containers in the resource graph,
+bind workload identities and endpoints through templates and launchers,
+then add Resource Manager browsing and CLI transfers. Preserve data on
+resource removal unless an explicit deletion is authorized.
+
 [Container app demand scaling](resources/container-apps.md#demand-based-scaling) covers single-host Docker, HTTP and RabbitMQ. Armed triggers recover after a Control Plane restart. Distributed activation, recovery after loss of the Docker host and additional work-stream providers remain follow-up work.
 
 The current foundation is a resource model with programmatic declarations,

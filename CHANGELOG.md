@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Add [Blob Storage](docs/resources/blob-storage.md) with local persistence,
+  scoped access, paginated listing, ranged downloads and conditional writes.
+  See [ADR-20261226-015](ADR.md#adr-20261226-015-serve-blob-content-through-a-dedicated-cloudshell-api).
+
 - Verify [Resource Manager traffic switching and automatic rollback](docs/resource-templates.md#live-docker-verification)
   through Keycloak and Chromium, including the Health page after recovery.
 

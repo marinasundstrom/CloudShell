@@ -11,6 +11,16 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-015: Serve blob content through a dedicated CloudShell API
+
+Applications need addressable objects with independent permissions and
+conditional updates. Keep object traffic outside resource inventory and
+mountable volumes. Start with a standalone [Blob Storage service](docs/resources/blob-storage.md)
+using local SQLite transactions and scoped bearer permissions. Configure
+containers at the host until graph provisioning, runtime identity bindings,
+UI and launcher contracts are available. Keep the native API independent
+of a particular third-party storage protocol.
+
 ### ADR-20261226-014: Stage Docker HTTP replicas behind the existing ingress
 
 An in-place replacement can destroy the serving revision before the new
