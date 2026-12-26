@@ -18,13 +18,16 @@ internal sealed class ResourceStorage : IResourceStorage
     private readonly string? filesRootId;
     private readonly string partition;
 
-    internal ResourceStorage(IConfiguration config, IHostEnvironment host)
+    internal AssignmentLifecycle? Lifecycle { get; }
+
+    internal ResourceStorage(IConfiguration config, IHostEnvironment host, bool recovery = false)
     {
-        (state, files, filesRootId, partition) = Prepare(config, host, AssignmentOperation.Startup);
-        VerifyFilesRoot();
+        (state, files, filesRootId, partition, Lifecycle) = Prepare(config, host,
+            recovery ? AssignmentOperation.Recovery : AssignmentOperation.Startup);
+        if (!recovery) VerifyFilesRoot();
     }
 
-    internal static (string State, string Files, string? FilesRootId, string Partition) Prepare(
+    internal static (string State, string Files, string? FilesRootId, string Partition, AssignmentLifecycle? Lifecycle) Prepare(
         IConfiguration config, IHostEnvironment host, AssignmentOperation operation)
     {
         var access = config.GetSection("CloudShell:EnvironmentAccess");
@@ -33,7 +36,7 @@ internal sealed class ResourceStorage : IResourceStorage
             throw new InvalidOperationException("Tenant creation requires a configured tenant ID.");
         var environment = operation == AssignmentOperation.CreateTenant ? null
             : access.Exists() ? TenantMembership.RequireId(access["EnvironmentId"] ?? "")
-            : config["CloudShell:EnvironmentId"] ?? (operation == AssignmentOperation.Startup
+            : config["CloudShell:EnvironmentId"] ?? (operation is AssignmentOperation.Startup or AssignmentOperation.Recovery
                 ? host.EnvironmentName : throw new InvalidOperationException("Environment creation requires an explicit ID."));
         var partition = tenant is null ? "environments" : "tenant-" + Key(tenant);
         if (environment is not null)
@@ -54,11 +57,11 @@ internal sealed class ResourceStorage : IResourceStorage
         }
         CheckRoot(state);
         CheckRoot(files);
-        ResourceStoragePreparation.Run(config, tenant, environment, state, files, partition, operation,
+        var lifecycle = ResourceStoragePreparation.Run(config, tenant, environment, state, files, partition, operation,
             () => LifecycleDatabase(state, partition));
         CheckRoot(state);
         CheckRoot(files);
-        return (state, files, filesRootId, partition);
+        return (state, files, filesRootId, partition, lifecycle);
 
         string Resolve(string value)
         {
@@ -72,6 +75,7 @@ internal sealed class ResourceStorage : IResourceStorage
 
     private static string LifecycleDatabase(string state, string partition)
     {
+        CheckRoot(state);
         var owner = partition.StartsWith("tenant-", StringComparison.Ordinal) ? partition.Split('/')[0] : partition;
         var directory = ResolveUnder(state, owner + "/lifecycle", directory: true);
         const string name = "assignments.db";

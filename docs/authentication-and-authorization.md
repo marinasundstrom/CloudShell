@@ -677,6 +677,15 @@ Role permissions and group scopes can be replaced in configuration:
 
 The role claim type is configured with `Authentication:RoleClaimType`.
 
+### Lifecycle administration
+
+The destination requires an authenticated principal with
+`control-plane.configure` for [lifecycle review and retry](control-plane-api.md#lifecycle-administration).
+This includes the Control Plane administrator role. Shell configuration and
+resource operator permissions alone grant no access. Each admitted destination
+exposes only its own environment and its parent tenant. Grant this permission
+only to administrators trusted to invoke the configured tenant preparation.
+
 ### Effective resource access
 
 In Resource Manager open **Overview → My access → Check my access**.

@@ -11,6 +11,13 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-025: Recover existing creation events through the destination
+
+Limit [lifecycle administration](docs/control-plane-api.md#lifecycle-administration)
+to the host assignment and configured handlers. Check completion and authority
+at delivery. Keep failed startups closed to workloads and provide a separate
+bearer-only recovery host using the same journal.
+
 ### ADR-20261226-024: Coordinate assignment creation through SQL Server
 
 Extend ADR-20261226-023 with an opt-in [shared journal](docs/resource-storage.md#shared-coordination).

@@ -140,6 +140,7 @@ public static class ControlPlaneClientServiceCollectionExtensions
 
     internal static void AddDomainManagers(IServiceCollection services)
     {
+        services.AddScoped<ILifecycleEventManager>(sp => sp.GetRequiredService<IControlPlane>());
         services.AddScoped<IResourceManager>(
             serviceProvider => serviceProvider.GetRequiredService<IControlPlane>());
         services.AddScoped<IResourceTemplateManager>(

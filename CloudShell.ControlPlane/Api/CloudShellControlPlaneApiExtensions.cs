@@ -45,6 +45,38 @@ public static class CloudShellControlPlaneApiExtensions
                 .RequireAssertion(context => admission.Allows(context.User)));
     }
 
+    internal static void MapLifecycleRecovery(this IEndpointRouteBuilder endpoints)
+    {
+        var api = endpoints.MapGroup(CloudShellControlPlaneApiDefaults.RoutePrefix);
+        RequireEnvironmentAdmission(endpoints, api);
+        if (endpoints.ServiceProvider.GetService<EnvironmentAdmission>() is { } admission)
+            api.MapGet("/environment", () => admission.Identity);
+        MapLifecycleEvents(api);
+    }
+
+    private static void MapLifecycleEvents(RouteGroupBuilder api)
+    {
+        api.MapGet("/lifecycle-events", async ([FromServices] ILifecycleEventManager manager,
+            HttpResponse response, CancellationToken token) =>
+        {
+            response.Headers.CacheControl = "private, no-store";
+            try
+            {
+                var report = await manager.ReviewLifecycleEventsAsync(token);
+                return report is null ? Results.NotFound() : Results.Ok(report);
+            }
+            catch (InvalidOperationException) { return Results.StatusCode(503); }
+        }).WithName("CloudShellControlPlane_ReviewLifecycleEvents").Produces<LifecycleEventReview>().Produces(404).Produces(503);
+
+        api.MapPost("/lifecycle-events/retry", async ([FromBody] Guid eventId, [FromServices] ILifecycleEventManager manager,
+            HttpResponse response, CancellationToken token) =>
+        {
+            response.Headers.CacheControl = "private, no-store";
+            var result = await manager.RetryLifecycleEventAsync(eventId, token);
+            return result is null ? Results.NotFound() : Results.Ok(result.Value);
+        }).WithName("CloudShellControlPlane_RetryLifecycleEvent").Produces<bool>().Produces(404);
+    }
+
     public static RouteGroupBuilder MapCloudShellControlPlaneApi(
         this IEndpointRouteBuilder endpoints)
     {
@@ -59,6 +91,7 @@ public static class CloudShellControlPlaneApiExtensions
             api.MapGet("/environment", () => admission.Identity)
                 .WithName("CloudShellControlPlane_GetEnvironment");
 
+        MapLifecycleEvents(api);
         api.MapGet("/resources", ListResources)
             .WithName("CloudShellControlPlane_ListResources")
             .Produces<ResourceResponse[]>(StatusCodes.Status200OK);

@@ -79,7 +79,8 @@ public sealed class InProcessControlPlane(
     IServiceScopeFactory? operationScopes = null,
     IResourceAccessPrincipalResolver? accessDirectory = null,
     AccessAudit? accessAudit = null,
-    EnvironmentAdmission? environmentAdmission = null) : IControlPlane
+    EnvironmentAdmission? environmentAdmission = null,
+    ILifecycleEventManager? lifecycle = null) : IControlPlane
 {
     private const string PreferredUsernameClaimType = "preferred_username";
     private const string UnauthenticatedRequestActor = "user";
@@ -282,6 +283,12 @@ public sealed class InProcessControlPlane(
         }
         return new Dictionary<string, bool>();
     }
+
+    public Task<LifecycleEventReview?> ReviewLifecycleEventsAsync(CancellationToken cancellationToken = default) =>
+        lifecycle?.ReviewLifecycleEventsAsync(cancellationToken) ?? Task.FromResult<LifecycleEventReview?>(null);
+
+    public Task<bool?> RetryLifecycleEventAsync(Guid eventId, CancellationToken cancellationToken = default) =>
+        lifecycle?.RetryLifecycleEventAsync(eventId, cancellationToken) ?? Task.FromResult<bool?>(null);
 
     public async Task<OperatorAssignmentReview?> ReviewOperatorAssignmentsAsync(CancellationToken cancellationToken = default)
     {

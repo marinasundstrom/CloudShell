@@ -11,7 +11,13 @@ using CloudShell.ControlPlane.Providers;
 using CloudShell.ControlPlane.Providers.UI;
 using CloudShell.ControlPlane.ResourceModel;
 
-if (args.Any(arg => arg is "--create-tenant" or "--create-environment"))
+if (args is ["--lifecycle-recovery"])
+{
+    await CloudShellLifecycle.BuildRecoveryHost(WebApplication.CreateBuilder()).RunAsync();
+    return;
+}
+
+if (args.Any(arg => arg is "--create-tenant" or "--create-environment" or "--lifecycle-recovery"))
 {
     if (args.Length != 1)
     {

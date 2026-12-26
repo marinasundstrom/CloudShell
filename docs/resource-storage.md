@@ -124,7 +124,10 @@ after external work but before completion can repeat delivery with the same
 ID. Completed events stay completed even if a later mount check fails.
 An event without a configured handler is recorded as complete. Removing
 an assignment from configuration retains its registration and data.
-No sign-in, template, launcher resource or remote API can dispatch these events.
+Only the host can register assignments. An admitted Control Plane administrator
+can [review and retry](control-plane-api.md#lifecycle-administration) an existing
+incomplete event. A retry uses the original event ID and pinned host settings.
+It cannot create missing records or rerun successful or recurring scripts.
 
 ## Shared coordination
 
@@ -184,6 +187,24 @@ delivery, checks recovery with the original ID, omits a required handler
 and takes the coordinator offline. Expected registration failures appear
 during those checks. The command exits zero only after verifying that no
 local journal was created. It removes the container and temporary files.
+
+## Recovery host
+
+A creation failure still prevents normal startup. To recover, run
+`dotnet CloudShell.Host.dll --lifecycle-recovery` with the affected host's
+trusted assignment, journal and script configuration. Custom hosts can use
+`CloudShellLifecycle.BuildRecoveryHost(builder)`. Use a protected listener
+and configure `Authentication:ServiceBearer` with a trusted issuer, audience
+and signing key or discovery settings. Recovery accepts validated service
+bearer tokens only. It exposes the lifecycle API and configured environment
+identity without starting resource providers, issuing tokens or opening the
+files mount. A split shell can target that endpoint.
+
+Correct the underlying problem before retrying. After tenant preparation
+succeeds, restart normally to register a missing environment and run startup
+checks. If a timeout or transport failure leaves the outcome unclear,
+refresh the event before acting. A failed recurring startup check requires
+repair and restart. It has no creation event to retry.
 
 ## Administrator preparation
 

@@ -15,7 +15,7 @@ public static class CloudShellDataDirectory
     // the same startup snapshot as providers, even when configuration reloads.
     private static readonly ConditionalWeakTable<IConfiguration, ResourceStorage> Stores = new();
 
-    internal static void Configure(WebApplicationBuilder builder)
+    internal static void Configure(WebApplicationBuilder builder, bool recovery = false)
     {
         var config = builder.Configuration;
         if (!config.GetSection("CloudShell:EnvironmentAccess").Exists() &&
@@ -23,7 +23,7 @@ public static class CloudShellDataDirectory
             !config.GetSection("CloudShell:ResourceStorage").Exists() &&
             config["CloudShell:EnvironmentId"] is null) return;
 
-        var storage = new ResourceStorage(config, builder.Environment);
+        var storage = new ResourceStorage(config, builder.Environment, recovery);
         Stores.Add(config, storage);
         builder.Services.AddSingleton(storage);
         builder.Services.AddSingleton<IResourceStorage>(storage);

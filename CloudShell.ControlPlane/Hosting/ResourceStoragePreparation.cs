@@ -6,10 +6,10 @@ using System.Diagnostics;
 namespace CloudShell.ControlPlane.Hosting;
 
 // Only the host administrator configures executable paths. No resource or request
-// can select a command, provide arguments or trigger another run.
+// can select a command or provide arguments. Retries reuse the pinned handler.
 internal static class ResourceStoragePreparation
 {
-    internal static void Run(IConfiguration config, string? tenant, string? environment, string state, string files, string partition,
+    internal static AssignmentLifecycle? Run(IConfiguration config, string? tenant, string? environment, string state, string files, string partition,
         AssignmentOperation operation, Func<string> lifecycleDatabase)
     {
         var section = config.GetSection("CloudShell:ResourceStorage:Preparation");
@@ -17,7 +17,7 @@ internal static class ResourceStoragePreparation
         var startup = operation == AssignmentOperation.Startup;
         if (!startup && !lifecycle.Exists())
             throw new InvalidOperationException("Explicit creation requires CloudShell lifecycle configuration.");
-        if (!section.Exists() && !lifecycle.Exists()) return;
+        if (!section.Exists() && !lifecycle.Exists()) return null;
         var onTenant = Script(lifecycle["TenantCreatedScript"]);
         var onEnvironment = environment is null ? null : Script(lifecycle["EnvironmentCreatedScript"]);
         if (lifecycle.Exists() && onTenant is null && onEnvironment is null)
@@ -37,17 +37,28 @@ internal static class ResourceStoragePreparation
                 ? value : throw new InvalidOperationException("Storage preparation timeout must be 1 to 300 seconds.");
 
         var tenantPartition = tenant is null ? null : partition.Split('/')[0];
+        AssignmentLifecycle? registration = null;
         if (lifecycle.Exists())
-            AssignmentLifecycle.Register(lifecycle.GetSection("Coordination"), lifecycleDatabase,
-                tenantPartition, environment is null ? null : partition, creationSeconds,
+        {
+            // Pin coordinator and script selection to the admitted startup assignment.
+            var snapshot = new ConfigurationBuilder().AddInMemoryCollection(
+                lifecycle.GetSection("Coordination").AsEnumerable()).Build().GetSection("CloudShell:Lifecycle:Coordination");
+            registration = new(tenant, environment, tenantPartition, environment is null ? null : partition,
+                snapshot.Exists()
+                    ? () => new SqlServerAssignmentJournal(snapshot, tenantPartition ?? partition, creationSeconds)
+                    : () => new LocalAssignmentJournal(lifecycleDatabase(), creationSeconds),
                 onTenant is null ? null : e => Execute(onTenant, "tenant", e.Partition, e),
                 onEnvironment is null ? null : e => Execute(onEnvironment, "environment", e.Partition, e));
+            if (operation != AssignmentOperation.Recovery) registration.Register();
+        }
 
         if (tenantScript is not null) Execute(tenantScript, "tenant", tenantPartition!);
         if (environmentScript is not null) Execute(environmentScript, "environment", partition);
+        return registration;
 
         void Execute(string script, string phase, string relative, AssignmentEvent? creation = null)
         {
+            Script(script);
             var start = new ProcessStartInfo(script)
             {
                 UseShellExecute = false,

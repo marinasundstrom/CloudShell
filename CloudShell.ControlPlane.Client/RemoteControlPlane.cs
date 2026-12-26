@@ -134,6 +134,18 @@ public sealed class RemoteControlPlane : IControlPlane
         string groupId, string identifier, bool grant, CancellationToken cancellationToken = default) =>
         ChangeOperatorAccessAsync($"resource-groups/{Escape(groupId)}", identifier, grant, cancellationToken);
 
+    public Task<LifecycleEventReview?> ReviewLifecycleEventsAsync(CancellationToken cancellationToken = default) =>
+        GetOptionalAsync<LifecycleEventReview>("lifecycle-events", cancellationToken);
+
+    public async Task<bool?> RetryLifecycleEventAsync(Guid eventId, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PostAsJsonAsync(BuildUri("lifecycle-events/retry"), eventId,
+            SerializerOptions, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadRequiredAsync<bool>(response, cancellationToken);
+    }
+
     public Task<OperatorAssignmentReview?> ReviewOperatorAssignmentsAsync(CancellationToken cancellationToken = default) =>
         GetOptionalAsync<OperatorAssignmentReview>("operator-assignments/review", cancellationToken);
 

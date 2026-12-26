@@ -16,6 +16,30 @@ A Control Plane with managed storage enabled hosts the
 the resource inventory. The destination requires a validated bearer token,
 environment admission where configured and a data grant for the operation.
 
+## Lifecycle administration
+
+`ILifecycleEventManager` provides the same typed operations in process and
+through `RemoteControlPlane`. The destination checks admission and
+`control-plane.configure` on both calls. Disabled authentication bypass
+cannot authorize retry. Responses use private, no-store caching.
+
+- `GET /api/control-plane/v1/lifecycle-events` returns the configured tenant
+  and environment IDs and their creation records. Each record includes
+  its event ID, kind, creation time, optional completion time and retry
+  availability. A missing completion means failed or interrupted delivery.
+  This is a registration history, not a log of individual script attempts.
+- `POST /api/control-plane/v1/lifecycle-events/retry` accepts a JSON string
+  containing the event GUID. The destination rechecks the ID and completion
+  under the journal lock. A successful response contains `true` for durable
+  completion or `false` if delivery could not be confirmed. Refresh before
+  retrying. No script, path, output or scope override crosses the API.
+
+Unavailable, completed or out-of-scope targets return 404. Authentication
+and admission may reject requests earlier. A failed journal read returns
+503. The destination records review and retry attempts in the access audit.
+See [recovery hosting](resource-storage.md#recovery-host) for unavailable
+destinations.
+
 ## Effective access
 
 `GET /api/control-plane/v1/resources/{resourceId}/effective-access` returns the
