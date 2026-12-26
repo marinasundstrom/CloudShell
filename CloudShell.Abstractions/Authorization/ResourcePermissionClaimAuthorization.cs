@@ -12,6 +12,22 @@ namespace CloudShell.Abstractions.Authorization;
 /// </remarks>
 public static class ResourcePermissionClaimAuthorization
 {
+    /// <summary>For navigation only. Does not authorize an operation on any target.</summary>
+    public static bool HasPermissionsOnAnyResource(ClaimsPrincipal user, IReadOnlyList<string> permissions)
+    {
+        if (user.Identity?.IsAuthenticated != true || permissions.Count == 0) return false;
+        var values = user.Claims.SelectMany(GetResourcePermissionClaimValues).ToArray();
+        foreach (var value in values)
+        {
+            var index = value.IndexOf(CloudShellAuthorizationClaimTypes.ResourcePermissionSeparator);
+            if (index <= 0) continue;
+            var target = value[..index];
+            if (permissions.All(permission => values.Any(v => ResourcePermissionClaimMatches(v, target, permission))))
+                return true;
+        }
+        return false;
+    }
+
     public static bool HasResourcePermission(
         ClaimsPrincipal? user,
         string resourceId,

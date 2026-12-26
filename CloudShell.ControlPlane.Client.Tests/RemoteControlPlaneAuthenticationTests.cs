@@ -484,6 +484,9 @@ public sealed class RemoteControlPlaneAuthenticationTests
             await GetPasswordTokenAsync(client, inspector, password)), CreateOptions());
         var reader = CreateClient(app, new StaticBearerControlPlaneCredential(
             await GetPasswordTokenAsync(client, user, password)), CreateOptions());
+        Assert.True((await manager.GetAdministrationAsync()) is { CanReviewOperators: true, CanReadSettings: false });
+        Assert.Null(await limited.GetAdministrationAsync());
+        Assert.Null(await reader.GetAdministrationAsync());
         Assert.False((await limited.GetEffectiveAccessAsync(id))!.CanManageOperators);
         Assert.Null(await limited.SetOperatorAccessAsync(id, user, true));
         Assert.Null(await manager.SetOperatorAccessAsync(id, admin, true));

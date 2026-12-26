@@ -77,6 +77,13 @@ public sealed class RemoteControlPlaneContractTests
         var client = app.GetTestClient();
         var colors = new RemoteResourceTagColorManager(client);
         var hosts = new RemoteDefaultContainerHostSettingsManager(client);
+        var access = await CreateClient(app).GetAdministrationAsync();
+        Assert.Equal(read, access?.CanReadSettings == true);
+        Assert.Equal(configure, access?.CanConfigureSettings == true);
+        if (!read) Assert.Null(access);
+        using var response = await client.GetAsync("/api/control-plane/v1/administration");
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        Assert.Equal(read ? HttpStatusCode.OK : HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal(configure, await colors.CanConfigureAsync());
         if (read) Assert.Equal(configure, (await hosts.GetAsync()).CanConfigure);
         else await Assert.ThrowsAsync<UnauthorizedAccessException>(() => hosts.GetAsync());

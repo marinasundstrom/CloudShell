@@ -132,6 +132,13 @@ public static class CloudShellControlPlaneApiExtensions
 
         MapInstallation(endpoints, api);
         MapLifecycleEvents(api);
+        api.MapGet("/administration", async ([FromServices] IAdministrationManager manager,
+            HttpResponse response, CancellationToken token) =>
+        {
+            response.Headers.CacheControl = "private, no-store";
+            return await manager.GetAdministrationAsync(token) is { } access ? Results.Ok(access) : Results.NotFound();
+        }).WithName("CloudShellControlPlane_GetAdministration").Produces<ControlPlaneAdministration>().Produces(404);
+
         api.MapGet("/resources", ListResources)
             .WithName("CloudShellControlPlane_ListResources")
             .Produces<ResourceResponse[]>(StatusCodes.Status200OK);

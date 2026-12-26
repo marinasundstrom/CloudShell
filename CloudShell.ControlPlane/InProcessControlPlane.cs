@@ -80,7 +80,8 @@ public sealed class InProcessControlPlane(
     IResourceAccessPrincipalResolver? accessDirectory = null,
     AccessAudit? accessAudit = null,
     EnvironmentAdmission? environmentAdmission = null,
-    ILifecycleEventManager? lifecycle = null) : IControlPlane
+    ILifecycleEventManager? lifecycle = null,
+    IAdministrationManager? administration = null) : IControlPlane
 {
     private const string PreferredUsernameClaimType = "preferred_username";
     private const string UnauthenticatedRequestActor = "user";
@@ -283,6 +284,9 @@ public sealed class InProcessControlPlane(
         }
         return new Dictionary<string, bool>();
     }
+
+    public Task<ControlPlaneAdministration?> GetAdministrationAsync(CancellationToken cancellationToken = default) =>
+        administration?.GetAdministrationAsync(cancellationToken) ?? Task.FromResult<ControlPlaneAdministration?>(null);
 
     public Task<LifecycleEventReview?> ReviewLifecycleEventsAsync(CancellationToken cancellationToken = default) =>
         lifecycle?.ReviewLifecycleEventsAsync(cancellationToken) ?? Task.FromResult<LifecycleEventReview?>(null);

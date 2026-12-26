@@ -11,6 +11,7 @@ using ResourceDefinitionValidationResult = CloudShell.ResourceModel.ResourceDefi
 namespace CloudShell.Abstractions.ControlPlane;
 
 public interface IControlPlane :
+    IAdministrationManager,
     ILifecycleEventManager,
     IResourceManager,
     IResourceTemplateManager,

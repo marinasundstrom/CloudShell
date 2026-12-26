@@ -11,6 +11,14 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-032: Discover administration capabilities at their owner
+
+Use [destination administration discovery](docs/control-plane-api.md#administration-discovery)
+for shared environment tools. Evaluate shell composition and local accounts
+in the UI host. Keep navigation advisory and enforce each operation through
+its existing manager. A routed shell must never infer destination authority
+from a local role or fall back to another environment on failure.
+
 ### ADR-20261226-031: Pin the first environment before initializing state
 
 Keep [installation](docs/installation.md) under host administration. Record

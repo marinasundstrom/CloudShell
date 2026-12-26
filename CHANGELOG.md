@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Report [administration capabilities](docs/control-plane-api.md#administration-discovery)
+  from the active Control Plane for combined and remote clients
+  ([ADR-20261226-032](ADR.md#adr-20261226-032-discover-administration-capabilities-at-their-owner)).
+
 - Guide server administrators through [first-time setup](docs/installation.md#guided-setup)
   with a loopback browser wizard, one-time code and optional CLI sign-in.
 

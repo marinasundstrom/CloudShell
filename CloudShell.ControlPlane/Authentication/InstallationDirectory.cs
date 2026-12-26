@@ -10,6 +10,8 @@ internal sealed class InstallationDirectory
     private readonly EnvironmentAdmission? admission;
     private readonly string id;
     private readonly string environment;
+    internal string InstallationId => id;
+    internal string EnvironmentId => environment;
     private readonly CloudShellEnvironmentRoute[] routes;
 
     internal InstallationDirectory(IConfiguration config, EnvironmentAdmission? admission)

@@ -39,6 +39,20 @@ public sealed class ClaimsCloudShellAuthorizationService : ICloudShellAuthorizat
             Allows(CloudShellPermissions.Resources.InspectAccess) && Allows(CloudShellPermissions.Resources.Manage);
     }
 
+    // A grant can be scoped to one resource. The review still evaluates each original target.
+    internal bool CanDiscoverOperatorReview
+    {
+        get
+        {
+            if (Operators is not { Enabled: true } || BypassAuthorization || !IsAuthenticated || Subject is null)
+                return false;
+            string[] required = [CloudShellPermissions.Resources.ManageAccess,
+                CloudShellPermissions.Resources.InspectAccess, CloudShellPermissions.Resources.Manage];
+            var scoped = required.Where(permission => !HasPermission(permission)).ToArray();
+            return scoped.Length == 0 || ResourcePermissionClaimAuthorization.HasPermissionsOnAnyResource(User, scoped);
+        }
+    }
+
     internal bool CanAdministerLifecycle => !BypassAuthorization && IsAuthenticated &&
         HasPermission(CloudShellPermissions.ControlPlane.Configure);
 

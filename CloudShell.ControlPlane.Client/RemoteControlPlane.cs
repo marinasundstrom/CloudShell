@@ -134,6 +134,9 @@ public sealed class RemoteControlPlane : IControlPlane
         string groupId, string identifier, bool grant, CancellationToken cancellationToken = default) =>
         ChangeOperatorAccessAsync($"resource-groups/{Escape(groupId)}", identifier, grant, cancellationToken);
 
+    public Task<ControlPlaneAdministration?> GetAdministrationAsync(CancellationToken cancellationToken = default) =>
+        GetOptionalAsync<ControlPlaneAdministration>("administration", cancellationToken);
+
     public Task<LifecycleEventReview?> ReviewLifecycleEventsAsync(CancellationToken cancellationToken = default) =>
         GetOptionalAsync<LifecycleEventReview>("lifecycle-events", cancellationToken);
 
