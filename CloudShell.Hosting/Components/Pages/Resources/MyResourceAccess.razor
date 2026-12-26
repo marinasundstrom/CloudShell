@@ -14,7 +14,7 @@
             <FluentButton Appearance="Appearance.Stealth" OnClick="Hide">@L["Hide details"]</FluentButton>
         }
     </div>
-    @if (Loading)
+    @if (Loading && Report is null)
     {
         <span role="status">@L["Checking access at the Control Plane…"]</span>
     }
@@ -26,11 +26,34 @@
     {
         <strong role="status">@L["My access • {0}", L[report.AccessLevel.ToString()].Value]</strong>
         <span>@L["These permissions apply to your current sign-in. Actions also depend on resource state and provider support."]</span>
-        @Decisions(report.ResourcePermissions)
-        @if (report.ResourceGroupId is { } group)
+        @Details(report)
+        @if (report.CanInspectPrincipals)
         {
-            <strong>@L["Resource group"] · @group</strong>
-            @Decisions(report.GroupPermissions)
+            <section class="principal-inspection">
+                <h4>@L["Inspect another principal"]</h4>
+                <span>@L["Enter an exact directory identifier. Current directory grants may differ from an existing session."]</span>
+                <div class="access-commands">
+                    <FluentTextField Id="access-principal-id" Label="@L["Directory identifier"].Value"
+                                     Immediate="true" @bind-Value="Identifier" @bind-Value:after="ClearInspection"
+                                     Disabled="@Loading" AutoComplete="off" />
+                    <FluentButton OnClick="InspectAsync" Disabled="@(Loading || string.IsNullOrWhiteSpace(Identifier) || Identifier.Length > 256)">
+                        @L["Inspect access"]
+                    </FluentButton>
+                </div>
+                @if (Loading)
+                {
+                    <span role="status">@L["Checking directory access…"]</span>
+                }
+                else if (InspectionUnavailable)
+                {
+                    <span role="alert">@L["No access report is available for this principal in your scope."]</span>
+                }
+                else if (Inspection is { } snapshot)
+                {
+                    <strong role="status">@L["Directory snapshot • {0}", L[snapshot.AccessLevel.ToString()].Value]</strong>
+                    @Details(snapshot)
+                }
+            </section>
         }
     }
 </div>
@@ -42,6 +65,19 @@
     private ResourceEffectiveAccess? Report;
     private bool Loading => Request is not null;
     private bool Unavailable;
+
+    private string? Identifier;
+    private ResourceEffectiveAccess? Inspection;
+    private bool InspectionUnavailable;
+
+    private RenderFragment Details(ResourceEffectiveAccess report) => @<text>
+        @Decisions(report.ResourcePermissions)
+        @if (report.ResourceGroupId is { } group)
+        {
+            <strong>@L["Resource group"] · @group</strong>
+            @Decisions(report.GroupPermissions)
+        }
+    </text>;
 
     private RenderFragment Decisions(IReadOnlyList<ResourcePermissionDecision> decisions) => @<dl class="detail-list">
         @foreach (var decision in decisions)
@@ -102,8 +138,40 @@
         finally { if (Request == request) Request = null; }
     }
 
+    private async Task InspectAsync()
+    {
+        if (Loading || Report?.CanInspectPrincipals != true || string.IsNullOrWhiteSpace(Identifier)) return;
+        ClearInspection();
+        using var request = new CancellationTokenSource();
+        Request = request;
+        try
+        {
+            var result = await Resources.InspectResourceAccessAsync(ResourceId, Identifier.Trim(), request.Token);
+            if (request.IsCancellationRequested) return;
+            if (result is { IsDirectorySnapshot: true } &&
+                string.Equals(result.ResourceId, ResourceId, StringComparison.OrdinalIgnoreCase))
+                Inspection = result;
+            else InspectionUnavailable = true;
+        }
+        catch (Exception)
+        {
+            if (!request.IsCancellationRequested) InspectionUnavailable = true;
+        }
+        finally { if (Request == request) Request = null; }
+    }
+
+    private void ClearInspection()
+    {
+        Request?.Cancel();
+        Request = null;
+        Inspection = null;
+        InspectionUnavailable = false;
+    }
+
     private void Hide()
     {
+        ClearInspection();
+        Identifier = null;
         Unavailable = false;
         Report = null;
     }

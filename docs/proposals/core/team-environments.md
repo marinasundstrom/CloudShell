@@ -5,7 +5,7 @@
 - Status: Partially implemented
 - Strategy fit: High. Teams need to deploy, operate and diagnose apps together.
 - Canonical feature docs: [Hosting](../../hosting-model.md), [authorization](../../authentication-and-authorization.md), [container apps](../../resources/container-apps.md) and [deployments](../../orchestration-and-deployments.md).
-- Remaining action: Authorize inspection of other principals within explicitly administered scopes.
+- Remaining action: Audit privileged inspection and access changes within explicitly administered scopes.
 - Out of scope: Shared multi-tenant Control Planes, cluster scheduling, host shells and autonomous changes.
 
 ## Environment admission follow-up
@@ -26,9 +26,10 @@ grants and privileged operations as administration becomes available.
 ## Access administration
 
 [My access](../../authentication-and-authorization.md#effective-resource-access)
-explains the signed-in caller's grants. Define explicit administrative authority
-for inspecting another principal. Prevent enumeration outside that scope and
-distinguish directory membership from claims actually issued to a session.
+explains the signed-in caller's grants.
+[Scoped inspection](../../authentication-and-authorization.md#scoped-principal-inspection)
+provides a directory snapshot for one exact principal on a readable resource.
+Extend the same boundaries to grant mutations and their audit records.
 
 Give administrators a way to inspect, grant and revoke access for users,
 groups and automation identities. Show the source and scope of each grant.

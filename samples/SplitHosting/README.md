@@ -151,4 +151,9 @@ repopulate on the same connection when Test group access is removed and restored
 The browser checks [My access](../../docs/authentication-and-authorization.md#effective-resource-access)
 on Orders, refreshes after losing access and retries after restoration. The
 HTTP fixture checks the matching reader role and group scope at the destination.
+Production alone maps Alice's inspector role. The fixture supplies a test
+directory entry for Bob alongside the live Keycloak sign-in. Chromium verifies
+[scoped inspection](../../docs/authentication-and-authorization.md#scoped-principal-inspection),
+clearing a previous result and losing inspection authority without signing out.
+The test directory is not a Keycloak directory connector.
 The default test build does not require Playwright.

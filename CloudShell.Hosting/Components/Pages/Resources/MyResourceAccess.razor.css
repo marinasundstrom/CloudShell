@@ -8,10 +8,23 @@
 .access-commands {
     display: flex;
     flex-wrap: wrap;
+    align-items: end;
     gap: .5rem;
 }
 
 code {
     display: block;
     font-size: .75rem;
+}
+
+.principal-inspection {
+    display: grid;
+    gap: .75rem;
+    min-width: 0;
+    padding-top: 1rem;
+    border-top: 1px solid var(--neutral-stroke-divider-rest);
+}
+
+.principal-inspection h4 {
+    margin: 0;
 }

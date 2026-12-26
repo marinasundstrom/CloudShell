@@ -655,11 +655,18 @@ claims, unrelated roles and unmatched grants. Custom authorization services
 report policy decisions without inferred role names.
 
 Reports are transient. Never persist one as a grant or reuse one to authorize
-a command. Inspecting another principal requires separate authority and is
-outside this operation. [Declared workload grants](resource-identity-and-permissions.md)
+a command. [Inspecting another principal](#scoped-principal-inspection)
+requires separate authority. [Declared workload grants](resource-identity-and-permissions.md)
 and provider materialization status remain separate.
 
 ### Scoped principal inspection
+
+Open **Overview → My access → Check my access** or use **My access** on
+the Access control tab. When authorized and a resolver is installed,
+**Inspect another principal** appears beneath your own report. Enter
+the exact identifier and choose **Inspect access**. The result is a separate
+directory snapshot. Changing the identifier, hiding details or refreshing
+your own access clears the lookup result. Recheck after changes to grants.
 
 `IResourceManager.InspectResourceAccessAsync(resourceId, identifier)` explains
 one directory principal's access to one resource. The caller needs both

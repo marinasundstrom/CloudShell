@@ -1,3 +1,4 @@
+using CloudShell.ControlPlane.Authentication;
 using CloudShell.Abstractions.Authorization;
 using CloudShell.Abstractions.Logs;
 using CloudShell.EventBroker.Client;
@@ -379,6 +380,8 @@ public sealed partial class LiveKeycloakDelegationTests
         config["CloudShell:EnvironmentAccess:Members:0:EnvironmentIds:0"] = id;
         if (browserPort is not null && id == "production")
         {
+            config[InspectorPermission] = CloudShellPermissions.Resources.InspectAccess;
+            builder.Services.AddScoped<IResourceAccessPrincipalResolver>(_ => new TestDirectory(issuer));
             // The browser exercises switching. The two-user HTTP test retains disjoint grants.
             config["CloudShell:EnvironmentAccess:Members:1:Issuer"] = issuer;
             config["CloudShell:EnvironmentAccess:Members:1:Subject"] = Alice;
@@ -420,6 +423,19 @@ public sealed partial class LiveKeycloakDelegationTests
         app.MapCloudShellControlPlane();
         await app.StartAsync(ct);
         return app;
+    }
+
+    private const string InspectorPermission = "Authentication:RolePermissions:CloudShell.Inspector:0";
+
+    // A trusted destination adapter for the fixture's directory, independent
+    // of Alice's live Keycloak login and delegated access token.
+    private sealed class TestDirectory(string issuer) : IResourceAccessPrincipalResolver
+    {
+        public Task<ClaimsPrincipal?> ResolveAsync(string identifier, CancellationToken cancellationToken) =>
+            Task.FromResult<ClaimsPrincipal?>(identifier == "bob" ? new ClaimsPrincipal(new ClaimsIdentity([
+                new Claim("sub", Bob, ClaimValueTypes.String, issuer),
+                new Claim("roles", "CloudShell.Reader")
+            ], "directory")) : null);
     }
 
     private sealed class LiveLogs(string environment, string? resourceId = null) : ILogProvider
@@ -574,7 +590,7 @@ public sealed partial class LiveKeycloakDelegationTests
         static object User(string id, string username, string password) => new
         {
             id, username, enabled = true, firstName = username, lastName = "Member",
-            email = $"{username}@example.org", emailVerified = true, realmRoles = new[] { "CloudShell.Reader" },
+            email = $"{username}@example.org", emailVerified = true, realmRoles = id == Alice ? new[] { "CloudShell.Reader", "CloudShell.Inspector" } : new[] { "CloudShell.Reader" },
             credentials = new[] { new { type = "password", value = password, temporary = false } }
         };
         static object Audience(string id) => new
@@ -585,7 +601,7 @@ public sealed partial class LiveKeycloakDelegationTests
         return new
         {
             realm = "team", enabled = true, sslRequired = "none",
-            roles = new { realm = new[] { new { name = "CloudShell.Reader" } } },
+            roles = new { realm = new[] { new { name = "CloudShell.Reader" }, new { name = "CloudShell.Inspector" } } },
             users = new[] { User(Alice, "alice", alicePassword), User(Bob, "bob", bobPassword) },
             clients = new object[]
             {

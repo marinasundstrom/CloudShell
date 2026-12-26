@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Show [Inspect another principal](docs/authentication-and-authorization.md#scoped-principal-inspection)
+  beneath My access for authorized inspectors. Exercise exact lookup and
+  revocation during a live Keycloak session in Chromium.
+
 - Add [scoped principal inspection](docs/control-plane-api.md#inspect-a-directory-principal)
   to the remote manager and HTTP API. Verify local Identity users, private
   responses and indistinguishable denied and missing lookups.

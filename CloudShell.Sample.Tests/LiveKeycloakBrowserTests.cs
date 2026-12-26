@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
@@ -31,7 +32,7 @@ public sealed partial class LiveKeycloakDelegationTests
         using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddHours(1));
         var connections = new ConnectionTracker();
 
-        await WithShellAsync(async (shell, issuer, test, _, routes, ct) =>
+        await WithShellAsync(async (shell, issuer, test, production, routes, ct) =>
         {
             shell.UseWebSockets();
             shell.Use(async (context, next) =>
@@ -88,7 +89,7 @@ public sealed partial class LiveKeycloakDelegationTests
             await image.WaitForAsync();
             await VerifyRegistrationGuardAsync(page);
             await VerifyGroupGuardAsync(page);
-            await VerifySwitchAsync(page, routes);
+            await VerifySwitchAsync(page, routes, production);
 
             // The inventory polls on the existing circuit. A role change leaves
             // the shell ticket valid and must not require a page load.
@@ -113,6 +114,7 @@ public sealed partial class LiveKeycloakDelegationTests
             await access.GetByText("Role CloudShell.Reader grants this permission").First.WaitForAsync();
             await access.GetByText("Role CloudShell.Reader covers all groups").First.WaitForAsync();
             await access.GetByText("Not granted").First.WaitForAsync();
+            Assert.Equal(0, await access.Locator(".principal-inspection").CountAsync());
             SetReaderScope(test, "another-group");
             await access.GetByRole(AriaRole.Button, new() { Name = "Refresh my access" }).ClickAsync();
             await access.GetByRole(AriaRole.Alert).WaitForAsync();
@@ -170,7 +172,7 @@ public sealed partial class LiveKeycloakDelegationTests
         });
     }
 
-    private async Task VerifySwitchAsync(IPage page, Destinations routes)
+    private async Task VerifySwitchAsync(IPage page, Destinations routes, WebApplication production)
     {
         await page.GotoAsync(Shell("test") + "/resources/add?type=cloudshell.network");
         var picker = page.Locator(".environment-switcher fluent-button").First;
@@ -207,6 +209,35 @@ public sealed partial class LiveKeycloakDelegationTests
         await page.Locator("#resource-inventory").WaitForAsync();
         Assert.Equal("/resources", new Uri(page.Url).AbsolutePath);
         await page.SetViewportSizeAsync(1280, 800);
+        await page.GotoAsync(Shell("production") + "/resources/cloudshell.network%3Aorders/details?tab=general%3Aoverview");
+        await picker.WaitForAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Check my access" }).ClickAsync();
+        var inspection = page.Locator(".principal-inspection");
+        var identifier = inspection.Locator("#access-principal-id input");
+        var inspect = inspection.GetByRole(AriaRole.Button, new() { Name = "Inspect access" });
+        await identifier.FillAsync("bob");
+        await inspect.ClickAsync();
+        await inspection.GetByText("Directory snapshot • Read").WaitForAsync();
+        await inspection.GetByText("Role CloudShell.Reader grants this permission").First.WaitForAsync();
+        await identifier.FillAsync("unknown");
+        await inspection.Locator("dl").First.WaitForAsync(new() { State = WaitForSelectorState.Detached });
+        await inspect.ClickAsync();
+        var missing = inspection.GetByRole(AriaRole.Alert);
+        await missing.WaitForAsync();
+        var message = await missing.InnerTextAsync();
+        production.Configuration[InspectorPermission] = "shell.read";
+        ((IConfigurationRoot)production.Configuration).Reload();
+        await identifier.FillAsync("bob");
+        await missing.WaitForAsync(new() { State = WaitForSelectorState.Detached });
+        await inspect.ClickAsync();
+        await missing.WaitForAsync();
+        Assert.Equal(message, await missing.InnerTextAsync());
+        Assert.Equal(0, await inspection.Locator("dl").CountAsync());
+        await page.GetByRole(AriaRole.Button, new() { Name = "Refresh my access" }).ClickAsync();
+        // The caller's read level is identical before and after the refresh.
+        await inspection.WaitForAsync(new() { State = WaitForSelectorState.Detached });
+        await page.GetByText("My access • Read").WaitForAsync();
+        Assert.Equal(0, await inspection.CountAsync());
         await page.GotoAsync(Shell("production") + AppDetails + "deployment");
         await page.GetByText("example/api:production", new() { Exact = true }).WaitForAsync();
         Assert.Equal(0, await page.GetByText("example/api:test").CountAsync());
