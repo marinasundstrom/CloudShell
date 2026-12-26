@@ -67,12 +67,29 @@ for user in one two three; do
 done
 docker exec -d "$server" smbd -F --no-process-group
 docker exec -i "$client" bash -seu -- "$ip" <<'EOF'
+cat >/usr/local/bin/create-assignment <<'SCRIPT'
+#!/bin/sh
+# Exclusive writes make duplicate delivery fail the test.
+set -euC
+umask 077
+test -n "$CLOUDSHELL_EVENT_ID"
+if test "$CLOUDSHELL_EVENT" = TenantCreated; then
+  printf '%s' "$CLOUDSHELL_TENANT_ID" > "$CLOUDSHELL_STATE_ROOT/$CLOUDSHELL_PARTITION/tenant.created"
+else
+  test "$CLOUDSHELL_EVENT" = EnvironmentCreated
+  test "$(cat "$CLOUDSHELL_STATE_ROOT/$(dirname "$CLOUDSHELL_PARTITION")/tenant.created")" = "$CLOUDSHELL_TENANT_ID"
+  test "$(cat "$CLOUDSHELL_FILES_ROOT/.cloudshell-root-id")" = fixture
+  mkdir "$CLOUDSHELL_FILES_ROOT/$CLOUDSHELL_PARTITION/files"
+  printf '%s/%s' "$CLOUDSHELL_TENANT_ID" "$CLOUDSHELL_ENVIRONMENT_ID" > "$CLOUDSHELL_FILES_ROOT/$CLOUDSHELL_PARTITION/files/created"
+fi
+SCRIPT
+chmod 755 /usr/local/bin/create-assignment
 cat >/usr/local/bin/prepare-environment <<'SCRIPT'
 #!/bin/sh
 set -eu
 umask 077
 test "$(cat "$CLOUDSHELL_FILES_ROOT/.cloudshell-root-id")" = fixture
-mkdir -p "$CLOUDSHELL_FILES_ROOT/$CLOUDSHELL_PARTITION/files"
+test -f "$CLOUDSHELL_FILES_ROOT/$CLOUDSHELL_PARTITION/files/created"
 printf '%s/%s' "$CLOUDSHELL_TENANT_ID" "$CLOUDSHELL_ENVIRONMENT_ID" > "$CLOUDSHELL_FILES_ROOT/$CLOUDSHELL_PARTITION/files/prepared"
 SCRIPT
 chmod 755 /usr/local/bin/prepare-environment

@@ -29,6 +29,9 @@ public sealed partial class BlobServiceTests
                 line.Contains($" {mount} ") && line.Contains(" - cifs ")), "Expected a CIFS mount.");
             await using var app = await StartManagedAsync(user, config =>
             {
+                config["CloudShell:ResourceStorage:Root"] = IOPath.Combine(root.FullName, "state");
+                config["CloudShell:Lifecycle:TenantCreatedScript"] = "/usr/local/bin/create-assignment";
+                config["CloudShell:Lifecycle:EnvironmentCreatedScript"] = "/usr/local/bin/create-assignment";
                 config["CloudShell:ResourceStorage:FilesRoot"] = mount;
                 config["CloudShell:ResourceStorage:FilesRootId"] = "fixture";
                 config["CloudShell:ResourceStorage:Preparation:EnvironmentScript"] = "/usr/local/bin/prepare-environment";
@@ -55,6 +58,8 @@ public sealed partial class BlobServiceTests
             var prepared = IOPath.GetFullPath("../../prepared", directory);
             Assert.Equal($"{tenant}/{environment}", File.ReadAllText(prepared));
             File.Delete(prepared);
+            var receipt = IOPath.GetFullPath("../../created", directory);
+            Assert.Equal($"{tenant}/{environment}", File.ReadAllText(receipt));
             var file = Assert.Single(Directory.GetFiles(directory, "*.blob"));
             Assert.Equal(user, File.ReadAllText(file));
             foreach (var other in assignments.Where(a => a.User != user))

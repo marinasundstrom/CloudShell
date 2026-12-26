@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Exercise ordered creation scripts and recurring preparation across
+  [three live SMB mounts](docs/resource-storage.md#live-smb-verification).
+
 - Support [local tenant and environment creation](docs/hosting-model.md#local-tenant-and-environment-creation)
   from the combined host or a custom administrative host before server startup.
 

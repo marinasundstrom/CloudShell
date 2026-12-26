@@ -199,9 +199,12 @@ network and image tags on exit.
 
 The server provisions private directories for alpha/test, alpha/prod and
 beta/test. The client mounts the same signed SMB 3.1.1 export separately
-with three temporary credentials. A host preparation script writes a scope
-receipt on each startup. The test exercises the same blob key through each
-Control Plane, reopens it after restart, verifies the mounted bytes and
+with three temporary credentials. The Control Planes share a local state root.
+The tenant handler records creation locally. The environment handler checks
+that record and creates the files directory and a receipt on the share.
+Exclusive creation makes duplicate delivery fail the test. Recurring
+preparation checks the receipt and writes a fresh one on every startup.
+The test exercises the same blob key through each Control Plane, reopens it after restart, verifies the mounted bytes and
 deletes it. It also checks that the two other credentials cannot read the
 file or create a sibling file. This exercises server permissions and Linux
 CIFS semantics. It does not validate Windows ACLs, NFS or simultaneous
