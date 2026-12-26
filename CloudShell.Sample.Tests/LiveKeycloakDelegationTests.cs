@@ -40,6 +40,7 @@ public sealed partial class LiveKeycloakDelegationTests
     private const string AppDetails = "/resources/application.container-app%3Aapi/details?tab=application%3A";
     private static int Replicas(string id) => id == "test" ? 2 : 5;
     private int? browserPort = null;
+    private LiveContainerRollout? liveRollout = null;
     private string Shell(string id) => browserPort is null
         ? $"https://{id}.shell.example.org" : $"https://{id}.localhost:{browserPort}";
     private readonly string alicePassword = Guid.NewGuid().ToString("N");
@@ -414,6 +415,7 @@ public sealed partial class LiveKeycloakDelegationTests
         builder.AddCloudShellControlPlane().DefineResources(resources =>
         {
             var group = resources.AddResourceGroup("team", "Team", "Team");
+            if (deployment) liveRollout?.Declare(resources, "team");
             var host = resources.AddDockerHost("sample").WithResourceGroup(group).WithAutoStart(false);
             resources.AddContainerApplication("api").WithResourceGroup(group).WithAutoStart(false)
                 .UseDockerHost(host).WithImage($"example/api:{id}").WithReplicas(Replicas(id));
@@ -436,8 +438,8 @@ public sealed partial class LiveKeycloakDelegationTests
             .UseStorageBackedSqlServerResourceProvider().UseSqlDatabaseResourceProvider()
             .UseConfigurationStoreResourceProvider().UseSecretsVaultResourceProvider()
             .UseDeviceRegistryResourceProvider().UseEventBrokerResourceProvider().UseRabbitMQResourceProvider();
-        if (deployment)
-            builder.Services.AddSingleton<IContainerApplicationRuntimeHandler, DeploymentTestRuntime>();
+        if (deployment && liveRollout is not null) liveRollout.Configure(builder.Services);
+        else if (deployment) builder.Services.AddSingleton<IContainerApplicationRuntimeHandler, DeploymentTestRuntime>();
         builder.Services.AddKeyedSingleton("scoped", new LiveLogs(id, "cloudshell.network:orders"));
         builder.Services.AddSingleton<ILogProvider>(sp => sp.GetRequiredKeyedService<LiveLogs>("scoped"));
         builder.Services.AddSingleton(new LiveLogs(id));

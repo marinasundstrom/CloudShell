@@ -27,6 +27,18 @@ public sealed partial class LiveKeycloakDelegationTests
     [Trait("Category", "BrowserIntegration")]
     public Task ResourceManagerDeploysOnlyInTheAdmittedGroup() => RunBrowserAsync(deployment: true);
 
+    [Fact]
+    [Trait("Category", "Integration")]
+    [Trait("Category", "DockerIntegration")]
+    [Trait("Category", "BrowserIntegration")]
+    public async Task ResourceManagerPullsColdDigestsAndServesHealthyRevisions()
+    {
+        await using var rollout = new LiveContainerRollout();
+        liveRollout = rollout;
+        await rollout.StartAsync();
+        await RunBrowserAsync(deployment: true);
+    }
+
     private async Task RunBrowserAsync(bool deployment)
     {
         // Keycloak needs an exact callback origin before the shell starts.
@@ -328,7 +340,10 @@ public sealed partial class LiveKeycloakDelegationTests
             await page.GotoAsync(Shell("test") + "/resources/templates");
             await page.WaitForSelectorAsync("#navmenu-toggle.collapsed");
             var panel = page.Locator(".template-panel").Filter(new() { HasText = "Import group" });
-            async Task Apply(string name, string environment, char digest)
+            Task Apply(string name, string environment, char digest) =>
+                SubmitAsync(name, environment, "scoped-orders", "registry.example.test/orders@sha256:" + new string(digest, 64));
+
+            async Task SubmitAsync(string name, string environment, string app, string image)
             {
                 var document = $$"""
                     name: {{name}}
@@ -337,8 +352,8 @@ public sealed partial class LiveKeycloakDelegationTests
                       resourceGroup.id: team
                     resources:
                       - type: application.container-app
-                        name: scoped-orders
-                        image: registry.example.test/orders@sha256:{{new string(digest, 64)}}
+                        name: {{app}}
+                        image: {{image}}
                     """;
                 await panel.Locator(".monaco-editor").WaitForAsync();
                 await panel.EvaluateAsync("""
@@ -350,8 +365,37 @@ public sealed partial class LiveKeycloakDelegationTests
                 await panel.GetByRole(AriaRole.Button, new() { Name = "Apply template" }).ClickAsync();
             }
 
-            await Apply("Wrong", "production", 'c');
             var status = page.Locator(".procedure-message").First;
+            if (liveRollout is { } live)
+            {
+                var first = await live.PublishAsync("first");
+                await SubmitAsync("First", "test", "orders", first);
+                await Assertions.Expect(status).ToContainTextAsync("Applied template First", new() { Timeout = 120000 });
+                await live.AssertServingAsync(first, "first");
+                var second = await live.PublishAsync("second");
+                SetReaderScope(test, "other");
+                await SubmitAsync("Denied", "test", "orders", second);
+                await Assertions.Expect(status).ToContainTextAsync("Template operation denied.");
+                await live.AssertColdAsync(second);
+                await live.AssertServingAsync(first, "first");
+                SetReaderScope(test, "team");
+                await SubmitAsync("Second", "test", "orders", second);
+                await Assertions.Expect(status).ToContainTextAsync("Applied template Second", new() { Timeout = 120000 });
+                await live.AssertServingAsync(second, "second");
+
+                await page.GotoAsync(Shell("test") + "/health");
+                await page.WaitForSelectorAsync("#navmenu-toggle.collapsed");
+                await page.GetByRole(AriaRole.Button, new() { Name = "Refresh", Exact = true }).ClickAsync();
+                var orders = page.Locator(".health-resource").Filter(new()
+                {
+                    Has = page.Locator("fluent-anchor[href*='application.container-app'][href*='orders']")
+                });
+                await orders.Locator(".health-resource-heading").GetByText("Healthy", new() { Exact = true })
+                    .WaitForAsync();
+                return;
+            }
+
+            await Apply("Wrong", "production", 'c');
             await Assertions.Expect(status).ToContainTextAsync("Template operation denied.");
             await Apply("Create", "test", 'a');
             await Assertions.Expect(status).ToContainTextAsync("Applied template Create");

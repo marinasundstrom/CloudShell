@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Verify [Resource Manager container rollouts](docs/resource-templates.md#live-docker-verification)
+  in Chromium with Keycloak, live scope changes, Docker and the Health page.
+
 - Verify [CLI container rollouts](docs/resource-templates.md#live-docker-verification)
   with cold Docker pulls, scoped denials, retry and version-specific HTTP health checks.
 

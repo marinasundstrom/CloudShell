@@ -237,6 +237,23 @@ group move leaves the first version serving and the second digest absent.
 The authorized update must serve the second version. These checks are
 external observations. A successful apply alone does not establish readiness.
 
+Run the Resource Manager check with Playwright Chromium installed.
+
+```bash
+dotnet test CloudShell.Sample.Tests -p:BrowserTests=true --filter FullyQualifiedName~ResourceManagerPullsColdDigestsAndServesHealthyRevisions
+```
+
+This signs into the split shell through Keycloak and submits two image
+digests through **Templates → Import group**. It checks the registry,
+running replica and HTTP response after each rollout. Removing the caller's
+group scope between updates must prevent the pull while the original version
+continues to serve. Restoring access allows the update. The test refreshes
+**Health** and checks the Orders app's status.
+
+These live scenarios cover image deployments to an existing app on a
+local Docker daemon. They do not verify first-time app creation, automatic
+rollback, a remote Docker context or multi-replica traffic switching.
+
 ### Seeded Settings And Secrets
 
 Configuration Store and Secrets Vault resources support create-only seed
