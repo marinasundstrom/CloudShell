@@ -18,6 +18,19 @@ namespace CloudShell.BlobStorageService.Tests;
 
 public sealed partial class BlobServiceTests
 {
+    [Fact]
+    public void LocalServerValidatesWithoutARouteAndCannotOpenARoutedConnection()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
+        services.AddBlobStorageConnections();
+        using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+        using var scope = provider.CreateScope();
+        Assert.IsType<LocalBlobStorageConnection>(scope.ServiceProvider.GetRequiredService<IBlobStorageConnection>());
+        var routed = scope.ServiceProvider.GetRequiredKeyedService<IBlobStorageConnection>(typeof(ICloudShellEnvironmentBinding));
+        Assert.Null(routed.Connect("cloudshell.blob-container:a", "https://example.test", BlobContainerResourceOperationPermissions.Read));
+    }
+
     [Theory]
     [InlineData(true, true, false, "invoice")]
     [InlineData(false, true, false, "do not have permission")]

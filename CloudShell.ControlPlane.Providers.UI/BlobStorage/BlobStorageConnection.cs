@@ -22,7 +22,7 @@ public static class BlobStorageConnectionExtensions
         services.TryAddKeyedScoped<IBlobStorageConnection, RoutedBlobStorageConnection>(typeof(ICloudShellEnvironmentBinding));
     }
 
-    private sealed class RoutedBlobStorageConnection(ICloudShellEnvironmentBinding binding) : IBlobStorageConnection
+    private sealed class RoutedBlobStorageConnection(ICloudShellEnvironmentBinding? binding = null) : IBlobStorageConnection
     {
         public HttpClient? Connect(string resourceId, string endpoint, string permission) =>
             (binding as IManagedBlobStorageBinding)?.ConnectBlobStorage(resourceId, endpoint, permission);

@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Allow local servers to validate Blob Storage UI services without an environment
+  router. A routed connection remains unavailable without its binding.
+
 - Add [read-only help desk lookup](docs/authentication-and-authorization.md#help-desk-account-inspection)
   for a single local account, with environment membership checks and audit events.
 
