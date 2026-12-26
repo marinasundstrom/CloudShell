@@ -1,0 +1,137 @@
+@using CloudShell.Abstractions.Authorization
+@using CloudShell.Abstractions.ControlPlane
+@inject IResourceManager Resources
+@inject IStringLocalizer<SharedResource> L
+@implements IDisposable
+
+<FluentStack Orientation="Orientation.Vertical" VerticalGap="12">
+    <span>@L["Check for removed users, missing targets and changed resource registrations in scopes you manage."]</span>
+    <FluentStack Wrap="true">
+        <FluentButton Appearance="Appearance.Accent" OnClick="ReviewAsync" Disabled="@busy"
+                      IconStart="@(new Icons.Regular.Size20.ArrowSync())">
+            @L[report is null ? "Review assignments" : "Refresh review"]
+        </FluentButton>
+        @if (report is not null)
+        {
+            <FluentButton OnClick="Clear">@L["Hide details"]</FluentButton>
+        }
+    </FluentStack>
+    @if (busy)
+    {
+        <span role="status">@L["Checking assignments at the Control Plane…"]</span>
+    }
+    else if (message is not null)
+    {
+        <span role="status">@L[message]</span>
+    }
+    @if (report is not null)
+    {
+        @if (report.PrincipalCheckIncomplete)
+        {
+            <span role="alert">@L["Some identities could not be verified. Unknown directory results do not qualify for revocation."]</span>
+        }
+        @if (report.Findings.Count == 0)
+        {
+            <span role="status">@L["No assignments flagged in your available scopes."]</span>
+        }
+        @foreach (var item in report.Findings)
+        {
+            <section @key="item.AssignmentId">
+                <h4>@L[Reason(item.Issue)]</h4>
+                @if (item.Issue == OperatorAssignmentIssue.LegacyUnverified)
+                {
+                    <p>@L["This older assignment may still be active, including for you. Revoking it disconnects all guarded operator streams."]</p>
+                }
+                else
+                {
+                    @if (item.ResourceId is not null)
+                    {
+                        <div>@L["Resource"] <code>@item.ResourceId</code></div>
+                    }
+                    @if (item.ResourceGroupId is not null)
+                    {
+                        <div>@L["Resource group"] <code>@item.ResourceGroupId</code></div>
+                    }
+                    <div>@L["Subject fingerprint"] <code>@item.SubjectReference</code></div>
+                }
+                <div>@L["Assignment ID"] <code>@item.AssignmentId</code></div>
+                @if (pending == item)
+                {
+                    <p role="alert">@L["Revoke this assignment? Other access grants will remain in effect."]</p>
+                    <FluentStack Wrap="true">
+                        <FluentButton OnClick="ConfirmAsync" Appearance="Appearance.Accent">@L["Confirm revocation"]</FluentButton>
+                        <FluentButton OnClick="@(() => pending = null)">@L["Cancel"]</FluentButton>
+                    </FluentStack>
+                }
+                else
+                {
+                    <FluentButton OnClick="@(() => SelectAssignment(item))">@L["Revoke assignment"]</FluentButton>
+                }
+            </section>
+        }
+    }
+</FluentStack>
+
+@code {
+    private readonly CancellationTokenSource lifetime = new();
+    private OperatorAssignmentReview? report;
+    private OperatorAssignmentFinding? pending;
+    private bool busy;
+    private string? message;
+
+    private static string Reason(OperatorAssignmentIssue issue) => issue switch
+    {
+        OperatorAssignmentIssue.ResourceMissing => "Resource no longer registered",
+        OperatorAssignmentIssue.RegistrationChanged => "Provider or group changed",
+        OperatorAssignmentIssue.GroupMissing => "Resource group no longer exists",
+        OperatorAssignmentIssue.PrincipalMissing => "Directory identity no longer exists",
+        _ => "Unverified legacy assignment"
+    };
+
+    private void Clear()
+    {
+        report = null;
+        pending = null;
+        message = null;
+    }
+
+    protected void SelectAssignment(OperatorAssignmentFinding item)
+    {
+        if (report?.Findings.Contains(item) == true) pending = item;
+    }
+
+    protected Task ReviewAsync() => ExecuteAsync(null);
+    protected Task ConfirmAsync() => pending is { } item ? ExecuteAsync(item) : Task.CompletedTask;
+
+    private async Task ExecuteAsync(OperatorAssignmentFinding? item)
+    {
+        if (busy) return;
+        busy = true;
+        Clear();
+        var token = lifetime.Token;
+        try
+        {
+            if (item is not null)
+            {
+                var result = await Resources.RevokeOperatorAssignmentAsync(item.AssignmentId, item.Issue, token);
+                message = result is { Granted: false, Changed: true }
+                    ? "Assignment revoked."
+                    : "Assignment or access changed. Review the current results.";
+            }
+            report = await Resources.ReviewOperatorAssignmentsAsync(token);
+            if (report is null) message = "Review unavailable. Check your access and try again.";
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception)
+        {
+            message = "Could not verify the current assignments. Refresh before trying again.";
+        }
+        finally { busy = false; }
+    }
+
+    public void Dispose()
+    {
+        lifetime.Cancel();
+        lifetime.Dispose();
+    }
+}

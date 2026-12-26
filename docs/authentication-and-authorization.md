@@ -846,6 +846,13 @@ use a group reference and omit the resource reference.
 
 ### Operator assignment review
 
+In **Settings → Resource Management → Operator assignments** select
+**Review assignments**. Compare the original target and subject fingerprint
+with your records. Choose **Revoke assignment** on one finding and confirm.
+Refresh clears pending confirmation. The screen refreshes automatically
+after the command. Use **Hide details** to dismiss the snapshot.
+Hosts without Resource Manager settings can use the remote client.
+
 Use [review and revocation](control-plane-api.md#review-operator-assignments)
 before reusing identifiers. The destination checks the same administrative
 permissions against the original resource or group, even after deletion.

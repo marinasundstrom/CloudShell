@@ -232,6 +232,11 @@ public sealed class ResourceManagerExtension(bool includeSettings = true) : IClo
                             ResourceManagerShellIds.SettingsContainerHostSection,
                             "Default container host",
                             50,
+                            ResourceManagementSettingsGroup)
+                        .AddSection<OperatorAssignmentsSection>(
+                            ResourceManagerShellIds.SettingsOperatorAssignmentsSection,
+                            "Operator assignments",
+                            60,
                             ResourceManagementSettingsGroup);
                 });
 

@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Add [operator assignment review](docs/authentication-and-authorization.md#operator-assignment-review)
+  to Resource Management settings with individual confirmation and refresh.
+
 - Review and revoke [orphaned operator assignments](docs/authentication-and-authorization.md#operator-assignment-review)
   through the destination and remote client ([ADR-20261226-012](ADR.md#adr-20261226-012-review-operator-grants-in-their-original-scope)).
 

@@ -5,7 +5,7 @@
 - Status: Partially implemented
 - Strategy fit: High. Teams need to deploy, operate and diagnose apps together.
 - Canonical feature docs: [Hosting](../../hosting-model.md), [authorization](../../authentication-and-authorization.md), [container apps](../../resources/container-apps.md) and [deployments](../../orchestration-and-deployments.md).
-- Remaining action: Review and revoke orphaned operator assignments.
+- Remaining action: Verify scoped deployment from Resource Manager and the CLI.
 - Out of scope: Shared multi-tenant Control Planes, cluster scheduling, host shells and autonomous changes.
 
 ## Environment admission follow-up
@@ -32,7 +32,8 @@ provides a directory snapshot for one exact principal on a readable resource.
 [Access auditing](../../authentication-and-authorization.md#access-auditing)
 covers inspections, permission commands and role mapping reloads. [Operator access](../../authentication-and-authorization.md#operator-access)
 covers individual registered resources and [resource groups](../../authentication-and-authorization.md#group-operator-access).
-Handle orphaned assignments when resources or directory identities change.
+[Assignment review](../../authentication-and-authorization.md#operator-assignment-review)
+covers missing targets, registration changes and confirmed identity removal.
 
 Give administrators a way to inspect, grant and revoke access for users,
 groups and automation identities. Show the source and scope of each grant.
