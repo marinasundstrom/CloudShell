@@ -106,6 +106,10 @@ else
                     </div>
                 }
             }
+            else if (item.Id == "usage" && workspace.Destination is { CanReadUsage: true } scope)
+            {
+                <AdministrationUsageView Scope="scope" />
+            }
             else if (item.Id == "tenant")
             {
                 <TenantEnrollment />
@@ -182,6 +186,8 @@ else
             if (!Tenant && current.ManageTenant) Add("tenant", "Tenant settings", "settings");
             if (!Tenant && current.Support) Add("support", "Account lookup", "users");
             if (Tenant && current.Tenant && current.Invitations) Add("invitations", "Invitations", "identity");
+            if (current.Destination is { CanReadUsage: true } scope && (Tenant ? current.Tenant : scope.CanReadServiceDirectory))
+                Add("usage", "Usage", "usage");
             if (items.FirstOrDefault()?.Id == "members" &&
                 (Section is null || string.Equals(Section, "members", StringComparison.OrdinalIgnoreCase)))
             {

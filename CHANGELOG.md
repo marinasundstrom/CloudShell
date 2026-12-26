@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Show [environment usage summaries](docs/administration.md#usage) in both
+  administration consoles without granting access to individual resources.
+
 - Let service administrators [pause or resume tenant invitations](docs/administration.md#tenant-settings)
   without changing existing memberships or workloads.
 

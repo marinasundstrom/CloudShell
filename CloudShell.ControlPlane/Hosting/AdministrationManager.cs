@@ -1,3 +1,4 @@
+using CloudShell.Abstractions.Usage;
 using CloudShell.Abstractions.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,13 +12,34 @@ namespace CloudShell.ControlPlane.Hosting;
 
 internal sealed class AdministrationManager(ICloudShellAuthorizationService authorization,
     IOptions<CloudShellAuthenticationOptions> options, IServiceScopeFactory scopes, AccessAudit audit,
-    IAccountService accounts, InstallationDirectory? directory = null, EnvironmentAdmission? admission = null,
+    IAccountService accounts, IUsageStore usage, InstallationDirectory? directory = null, EnvironmentAdmission? admission = null,
     ResourceStorage? storage = null) : IAdministrationManager
 {
     public Task<ControlPlaneAdministration?> GetAdministrationAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         return Task.FromResult(Describe());
+    }
+
+    public Task<AdministrationUsage?> GetAdministrationUsageAsync(CancellationToken cancellationToken = default)
+    {
+        using var attempt = audit.Begin(authorization, "summarize-usage", "environment", cancellationToken);
+        attempt.Outcome = "unavailable";
+        cancellationToken.ThrowIfCancellationRequested();
+        if (Describe() is not { CanReadUsage: true } access) return Task.FromResult<AdministrationUsage?>(null);
+
+        var now = DateTimeOffset.UtcNow;
+        var from = now.AddHours(-24);
+        var samples = usage.GetSamples(maxSamples: 10_000, from: from, to: now)
+            .Where(s => double.IsFinite(s.Value)).ToArray();
+        var measurements = samples.GroupBy(s => (s.Name, s.Unit))
+            .Select(g => new UsageMeasurement(g.Key.Name, g.Key.Unit, g.Count(), g.Average(s => s.Value), g.Max(s => s.Value)))
+            .OrderBy(row => row.Name).ThenBy(row => row.Unit).ToArray();
+        cancellationToken.ThrowIfCancellationRequested();
+        if (Describe()?.CanReadUsage != true) return Task.FromResult<AdministrationUsage?>(null);
+        attempt.Outcome = "summarized";
+        return Task.FromResult<AdministrationUsage?>(new(access.TenantId, access.EnvironmentId, from, now,
+            samples.Select(s => s.ResourceId).Distinct(StringComparer.OrdinalIgnoreCase).Count(), measurements));
     }
 
     public async Task<MembershipDirectory?> GetMembershipDirectoryAsync(CancellationToken cancellationToken = default)
@@ -81,6 +103,7 @@ internal sealed class AdministrationManager(ICloudShellAuthorizationService auth
         return new(directory?.InstallationId, admission?.Identity.TenantId,
             admission?.Identity.EnvironmentId ?? directory?.EnvironmentId,
             read, configure, operators, storage?.Lifecycle is not null && caller?.CanAdministerLifecycle == true,
-            service, members, invite);
+            service, members, invite,
+            (service || members) && authorization.HasPermission(CloudShellPermissions.Administration.ReadUsage));
     }
 }

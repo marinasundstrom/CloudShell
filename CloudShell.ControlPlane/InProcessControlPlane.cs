@@ -285,6 +285,9 @@ public sealed class InProcessControlPlane(
         return new Dictionary<string, bool>();
     }
 
+    public Task<AdministrationUsage?> GetAdministrationUsageAsync(CancellationToken cancellationToken = default) =>
+        administration?.GetAdministrationUsageAsync(cancellationToken) ?? Task.FromResult<AdministrationUsage?>(null);
+
     public Task<MembershipDirectory?> GetMembershipDirectoryAsync(CancellationToken cancellationToken = default) =>
         administration?.GetMembershipDirectoryAsync(cancellationToken) ?? Task.FromResult<MembershipDirectory?>(null);
 

@@ -134,6 +134,9 @@ public sealed class RemoteControlPlane : IControlPlane
         string groupId, string identifier, bool grant, CancellationToken cancellationToken = default) =>
         ChangeOperatorAccessAsync($"resource-groups/{Escape(groupId)}", identifier, grant, cancellationToken);
 
+    public Task<AdministrationUsage?> GetAdministrationUsageAsync(CancellationToken cancellationToken = default) =>
+        GetOptionalAsync<AdministrationUsage>("administration/usage", cancellationToken);
+
     public Task<MembershipDirectory?> GetMembershipDirectoryAsync(CancellationToken cancellationToken = default) =>
         GetOptionalAsync<MembershipDirectory>("administration/members", cancellationToken);
 

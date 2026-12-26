@@ -6,15 +6,15 @@ the wildcard administrator role retains every permission.
 
 | Built-in role | Scope and permissions |
 | --- | --- |
-| `CloudShell.ServiceAdministrator` | Read the directory with `service.directory.read` and inspect a local account with `identity.users.inspect`. |
+| `CloudShell.ServiceAdministrator` | Read the directory, inspect local accounts, see aggregate usage and manage enrollment with `service.directory.read`, `identity.users.inspect`, `administration.usage.read` and `service.tenants.manage`. |
 | `CloudShell.HelpDesk` | [Look up one local account](authentication-and-authorization.md#help-desk-account-inspection) by email. No directory listing. |
-| `CloudShell.TenantAdministrator` | Read members with `tenant.members.read` invite new members with `tenant.members.invite` and change invited accounts with `tenant.members.manage`. |
+| `CloudShell.TenantAdministrator` | Read members and usage, invite users and manage their access with `tenant.members.read`, `administration.usage.read`, `tenant.members.invite` and `tenant.members.manage`. |
 
 These roles grant no resource actions, shared settings, platform user creation
 or shell configuration. An authorized host administrator assigns administrative
 roles through Identity or trusted role mappings. Configure environment admission
 separately. Use different accounts when operators must be isolated from
-tenant administration. There is no billing or suspension switch.
+tenant administration. Billing and tenant-wide workload suspension remain future work.
 
 ## Open a console
 
@@ -35,6 +35,16 @@ Navigation hides unavailable consoles. Direct links repeat permission checks.
 The two consoles share a layout and have independent routes and tools.
 Launchers keep their existing local workspace. They do not gain any access
 or a requirement to provision a tenant.
+
+## Usage
+
+Open **Usage** at `/administration/usage` or `/tenant/usage`. Both report
+measurements for the current environment only. The summary uses up to
+10,000 recent retained samples over the last 24 hours. It counts distinct
+reporting resources and groups samples by measurement name and unit.
+Average and peak describe those samples. Retention and sampling frequency
+affect the results. An empty view means no measurements were available.
+Use this view for operations only. Billing needs separate metering.
 
 ## Tenant settings
 

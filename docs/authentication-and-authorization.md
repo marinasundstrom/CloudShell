@@ -135,6 +135,11 @@ When `AllowLocalSetup` is enabled and no users exist, `/account/setup` creates
 the first administrator. Keep this option disabled in production after
 provisioning accounts.
 
+For a tenant installation use [Tenant console](administration.md#manage-users-in-tenant-console)
+to invite users, grant Reader or Contributor access, or suspend a membership.
+The first administrator or a trusted host administrator sets up the delegated
+tenant administrator role and admission separately.
+
 When CloudShell runs in `Identity` mode, administrators with
 `identity.users.manage` can use the shell Users page to create additional local test
 users. This is a rudimentary built-in identity-provider surface for local
@@ -652,6 +657,9 @@ A UI capability snapshot only controls presentation.
 Roles map to permissions through configuration. The default roles are:
 
 - `CloudShell.Administrator`: all permissions and all scopes.
+- `CloudShell.ServiceAdministrator` grants [directory inspection, usage and enrollment controls](administration.md#tenant-settings).
+- `CloudShell.HelpDesk` grants [individual account inspection](#help-desk-account-inspection).
+- `CloudShell.TenantAdministrator` grants membership administration and aggregate usage in the admitted tenant environment.
 - `CloudShell.ShellAdministrator` grants shell read and configuration.
 - `CloudShell.ControlPlaneAdministrator` grants Control Plane read and configuration.
 - `CloudShell.Contributor`: shell read plus resource read, runtime-managed
@@ -665,6 +673,13 @@ Available permissions are:
 - `shell.configure`
 - `control-plane.read`
 - `control-plane.configure`
+- `identity.users.inspect`
+- `administration.usage.read`
+- `service.directory.read`
+- `service.tenants.manage`
+- `tenant.members.read`
+- `tenant.members.invite`
+- `tenant.members.manage`
 - `identity.users.manage`
 - `resource-groups.read`
 - `resource-groups.create`

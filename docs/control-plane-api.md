@@ -43,6 +43,15 @@ environment. The response is private and uncached. Unavailable directories
 return 404. Inspection records a `list-members` event. Local invitations
 remain host operations and have no Control Plane HTTP route.
 
+### Administration usage
+
+`GET /api/control-plane/v1/administration/usage` maps to
+`IAdministrationManager.GetAdministrationUsageAsync`. It requires
+`administration.usage.read` plus directory or tenant member read permission.
+The [usage summary](administration.md#usage) excludes resource IDs, individual
+samples and attributes. It does not grant resource-level usage access.
+The API returns 404 when unavailable and disables caching.
+
 ## Installation discovery
 
 [Installation discovery and destination identity](connections.md) use

@@ -1,0 +1,74 @@
+@inject IAdministrationManager Manager
+@inject IStringLocalizer<SharedResource> L
+@implements IDisposable
+
+<FluentStack Orientation="Orientation.Vertical" VerticalGap="14">
+    <FluentStack Wrap="true">
+        <FluentButton IconStart="@(new Icons.Regular.Size20.ArrowSync())" Disabled="@busy" OnClick="LoadAsync">@L["Refresh"]</FluentButton>
+        <span>@L["Last 24 hours · Up to 10,000 recent retained samples"]</span>
+    </FluentStack>
+    @if (busy)
+    {
+        <span role="status">@L["Loading usage…"]</span>
+    }
+    else if (report is null)
+    {
+        <span role="alert">@L["Usage is unavailable. Check your access and try again."]</span>
+    }
+    else if (report.Measurements.Count == 0)
+    {
+        <EmptyState Title="@L["No recorded usage"].Value" Message="@L["No measurements were recorded for this environment during the last 24 hours."].Value" />
+    }
+    else
+    {
+        <strong>@L["{0} reporting resources", report.ReportingResources]</strong>
+        <span>@L["Updated {0:u}", report.To]</span>
+        <div style="max-width:100%;overflow:auto">
+            <table class="data-table">
+                <thead><tr>
+                    <th>@L["Measurement"]</th><th>@L["Unit"]</th><th>@L["Samples"]</th>
+                    <th>@L["Average"]</th><th>@L["Peak"]</th>
+                </tr></thead>
+                <tbody>
+                    @foreach (var metric in report.Measurements)
+                    {
+                        <tr>
+                            <td>@metric.Name</td><td>@(metric.Unit ?? "—")</td><td>@metric.Samples</td>
+                            <td>@metric.Average.ToString("G5")</td><td>@metric.Peak.ToString("G5")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</FluentStack>
+
+@code {
+    [Parameter, EditorRequired] public ControlPlaneAdministration Scope { get; set; } = default!;
+    private readonly CancellationTokenSource lifetime = new();
+    private AdministrationUsage? report;
+    private bool busy;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        if (busy) return;
+        busy = true;
+        report = null;
+        try
+        {
+            var result = await Manager.GetAdministrationUsageAsync(lifetime.Token);
+            if (result?.TenantId == Scope.TenantId && result?.EnvironmentId == Scope.EnvironmentId)
+                report = result;
+        }
+        catch (Exception) { report = null; }
+        finally { busy = false; }
+    }
+
+    public void Dispose()
+    {
+        lifetime.Cancel();
+        lifetime.Dispose();
+    }
+}

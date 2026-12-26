@@ -867,6 +867,14 @@ public sealed class RemoteControlPlaneAuthenticationTests
         var support = service.ServiceProvider.GetRequiredService<IAdministrationManager>();
         Assert.True(await support.GetAdministrationAsync() is { CanReadServiceDirectory: true,
             CanReadMembers: false, CanInviteMembers: false, CanReadSettings: false });
+        var usage = service.ServiceProvider.GetRequiredService<CloudShell.Abstractions.Usage.IUsageStore>();
+        var now = DateTimeOffset.UtcNow;
+        usage.AddSamples([new("cpu", "private-resource", 5, now, "%"), new("cpu", "private-2", 15, now, "%"),
+            new("cpu", "old", 100, now.AddDays(-2), "%")]);
+        var report = await support.GetAdministrationUsageAsync();
+        Assert.Equal(2, report!.ReportingResources);
+        Assert.Equal(new UsageMeasurement("cpu", "%", 2, 10, 15), Assert.Single(report.Measurements));
+        Assert.DoesNotContain("private", System.Text.Json.JsonSerializer.Serialize(report));
         var denied = service.ServiceProvider.GetRequiredService<ITenantInvitations>();
         Assert.Null(await denied.InviteAsync(email, level));
         var authority = service.ServiceProvider.GetRequiredService<ICloudShellAuthorizationService>();
@@ -878,6 +886,9 @@ public sealed class RemoteControlPlaneAuthenticationTests
         var directory = tenant.ServiceProvider.GetRequiredService<IAdministrationManager>();
         Assert.True(await directory.GetAdministrationAsync() is { CanReadServiceDirectory: false,
             CanReadMembers: true, CanInviteMembers: true, CanReadSettings: false });
+        var tenantUsage = await directory.GetAdministrationUsageAsync();
+        Assert.Equal("team", tenantUsage!.TenantId);
+        Assert.Equal(report.Measurements, tenantUsage.Measurements);
         var invitations = tenant.ServiceProvider.GetRequiredService<ITenantInvitations>();
         Assert.Null(await invitations.InviteAsync(email, (TenantAccessLevel)99));
         var first = await invitations.InviteAsync(email, level);
@@ -914,6 +925,7 @@ public sealed class RemoteControlPlaneAuthenticationTests
         var token = await GetPasswordTokenAsync(http, email, password);
         var client = CreateClient(app, new StaticBearerControlPlaneCredential(token), CreateOptions());
         Assert.Null(await client.GetMembershipDirectoryAsync());
+        Assert.Null(await client.GetAdministrationUsageAsync());
         Assert.Null(await client.GetAdministrationAsync());
         await client.ListResourceGroupsAsync();
         Assert.False(await denied.SetAccessAsync(email, null));

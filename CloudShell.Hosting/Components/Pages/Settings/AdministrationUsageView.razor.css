@@ -1,0 +1,4 @@
+.data-table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+.data-table :is(th,td) { text-align:end; padding:.75rem; border-bottom:1px solid var(--cloudshell-stroke); }
+.data-table :is(th,td):nth-child(-n+2) { text-align:start; overflow-wrap:anywhere; }
+.data-table th { color:var(--cloudshell-text-muted); font-weight:600; }

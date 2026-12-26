@@ -248,6 +248,7 @@ public static class CloudShellPermissions
 
     public static class Administration
     {
+        public const string ReadUsage = "administration.usage.read";
         public const string ManageTenants = "service.tenants.manage";
         public const string ReadServiceDirectory = "service.directory.read";
         public const string ReadMembers = "tenant.members.read";

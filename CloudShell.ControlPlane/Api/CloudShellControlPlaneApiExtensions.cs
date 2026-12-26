@@ -139,6 +139,13 @@ public static class CloudShellControlPlaneApiExtensions
             return await manager.GetAdministrationAsync(token) is { } access ? Results.Ok(access) : Results.NotFound();
         }).WithName("CloudShellControlPlane_GetAdministration").Produces<ControlPlaneAdministration>().Produces(404);
 
+        api.MapGet("/administration/usage", async ([FromServices] IAdministrationManager manager,
+            HttpResponse response, CancellationToken token) =>
+        {
+            response.Headers.CacheControl = "private, no-store";
+            return await manager.GetAdministrationUsageAsync(token) is { } result ? Results.Ok(result) : Results.NotFound();
+        }).WithName("CloudShellControlPlane_GetAdministrationUsage").Produces<AdministrationUsage>().Produces(404);
+
         api.MapGet("/administration/members", async ([FromServices] IAdministrationManager manager,
             HttpResponse response, CancellationToken token) =>
         {

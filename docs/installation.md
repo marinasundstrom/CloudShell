@@ -93,9 +93,10 @@ the assignment with its databases and any configured external storage.
   If publication was interrupted after creation, supply the original
   administrator credentials on retry. External work cannot be rolled back.
 - For a tenant, the host admits that user's Identity cookie and, if enabled,
-  its built-in bearer identity. Other accounts need separate
+  its built-in bearer identity. Host-created accounts need separate
   [environment membership](authentication-and-authorization.md#tenant-membership-and-environment-admission)
-  and resource permissions. Additional host-configured member entries can
+  and resource permissions. [Tenant invitations](administration.md#local-invitations)
+  provision both on acceptance. Additional host-configured member entries can
   use numeric keys. The installer reserves `setup-cookie` and `setup-bearer`.
 - Startup reloads the assignment for every run. Do not edit the assignment
   to rename an environment, switch tenants or move data. Setup provides
