@@ -11,6 +11,28 @@ using CloudShell.ControlPlane.Providers;
 using CloudShell.ControlPlane.Providers.UI;
 using CloudShell.ControlPlane.ResourceModel;
 
+if (args.Contains("--setup"))
+{
+    if (args.Length != 1)
+    {
+        Console.Error.WriteLine("Run --setup alone using host configuration.");
+        Environment.ExitCode = 2;
+        return;
+    }
+    try
+    {
+        var installation = new CloudShellInstallationSetup(WebApplication.CreateBuilder());
+        if (!await CloudShell.Host.Setup.ServerSetup.RunAsync(installation)) return;
+        args = [];
+    }
+    catch (Exception)
+    {
+        Console.Error.WriteLine("Setup unavailable. Check for an existing installation, incompatible host configuration or inaccessible local storage.");
+        Environment.ExitCode = 1;
+        return;
+    }
+}
+
 if (args is ["--lifecycle-recovery"])
 {
     var recovery = WebApplication.CreateBuilder();

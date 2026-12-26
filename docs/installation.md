@@ -1,5 +1,52 @@
 # Installing a CloudShell server
 
+## Guided setup
+
+Publish the combined host to a new directory. From a source checkout, run
+
+```sh
+dotnet publish CloudShell.Host -c Release -o ./server
+cd server
+dotnet CloudShell.Host.dll --setup
+```
+
+Run setup as the account that will operate the server. Use a private working
+directory and private temporary directory. Configure storage, preparation
+scripts and the normal server addresses before setup. For a service deployment,
+set `CloudShell__SetupDirectory` to a persistent private location outside the
+publish directory so replacing binaries keeps the installation intact.
+
+1. Open the temporary `http://127.0.0.1` address printed in the terminal.
+   Read the one-time code from the indicated file and enter it in the browser.
+   For a remote server, use an SSH local port forward to its loopback address
+   with the same port at both ends. Keep the setup port private.
+2. Name the installation and first environment. Leave the tenant blank for
+   standalone use or supply the tenant ID for membership checks. Choose whether
+   developers can approve CLI sign-in in their browser.
+3. Review the assignment and create the first full administrator. Enter an
+   email and confirm a password of 12–256 characters with uppercase and
+   lowercase letters, a digit and a symbol. Use **Edit environment** to
+   correct IDs before selecting **Install CloudShell**.
+4. Choose **Start CloudShell**. Open the normal server address from the
+   terminal and sign in with the new account. Configure HTTPS before making
+   the server available to the team. If CLI login is enabled, verify
+   [sign-in](cli.md#interactive-sign-in) from a workstation using your URL.
+
+```sh
+cloudshell login https://team.example.org
+cloudshell whoami
+```
+
+The installer listens only on loopback for up to 30 minutes. Unlocking
+deletes the code file. Continue in the same tab. If interrupted before
+completion, stop the process and repeat `--setup` using the same settings.
+Once provisioning begins the assignment is fixed. Resolve any storage or
+preparation failures on the host and retry with the same account details.
+
+After installation, run `dotnet CloudShell.Host.dll` from the same directory
+on every start. This also works if you closed the wizard on the completion
+screen. The host refuses another installation over the saved assignment.
+
 ## Installation ownership
 
 The combined host supports a new single-environment installation with

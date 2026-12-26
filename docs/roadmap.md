@@ -18,8 +18,9 @@ terminal on the affected replica. Neither user gains Production access.
 [Installation discovery and CLI contexts](cli.md#installation-contexts)
 now support [browser-approved sign-in](cli.md#interactive-sign-in),
 identity inspection, OS credential storage and local logout alongside
-unattended credentials. Next, guide administrators through first-time
-installation and environment setup. Preserve local launcher workflows.
+unattended credentials. [Guided installation](installation.md) creates the
+first environment and administrator while preserving local launcher workflows.
+Next, bring ongoing server management into a dedicated Administration area.
 
 Use this queue for new feature work. The
 [team environments proposal](proposals/core/team-environments.md) tracks

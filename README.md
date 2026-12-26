@@ -55,6 +55,13 @@ The main package entry points are:
 Prerelease versions must be selected explicitly when adding a package, for
 example `dotnet add package CloudShell.AppHost --version 0.1.0-preview.6`.
 
+## Team server setup
+
+For a new team server, run `dotnet CloudShell.Host.dll --setup` from the
+published host directory. The [installation guide](docs/installation.md)
+covers the local browser wizard, first administrator, optional tenant and
+developer CLI sign-in. Local development with `cloudshell run` needs no setup.
+
 ## Getting Started
 
 The first CloudShell MVP experience uses the installed CLI, a project-local

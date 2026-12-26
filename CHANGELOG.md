@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Guide server administrators through [first-time setup](docs/installation.md#guided-setup)
+  with a loopback browser wizard, one-time code and optional CLI sign-in.
+
 - Provision and restore a [first environment and administrator](docs/installation.md)
   with resumable host-owned setup
   ([ADR-20261226-031](ADR.md#adr-20261226-031-pin-the-first-environment-before-initializing-state)).
