@@ -23,7 +23,7 @@ using System.Text.Json.Serialization;
 
 namespace CloudShell.ControlPlane.Client.Tests;
 
-public sealed class RemoteControlPlaneAuthenticationTests
+public sealed partial class RemoteControlPlaneAuthenticationTests
 {
     [Theory]
     [InlineData(true)]
@@ -1299,6 +1299,9 @@ public sealed class RemoteControlPlaneAuthenticationTests
 
         if (serviceTenant is not null)
         {
+            builder.Configuration["CloudShell:EnvironmentAccess:Members:1:Issuer"] = "https://directory.example";
+            builder.Configuration["CloudShell:EnvironmentAccess:Members:1:Subject"] = $"{serviceTenant}-user";
+            builder.Configuration["CloudShell:EnvironmentAccess:Members:1:EnvironmentIds:0"] = "test";
             builder.Configuration["CloudShell:Installation:Id"] = "team";
             builder.Configuration["CloudShell:EnvironmentAccess:TenantId"] = serviceTenant;
             builder.Configuration["CloudShell:EnvironmentAccess:EnvironmentId"] = "test";

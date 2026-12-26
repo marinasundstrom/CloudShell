@@ -10,6 +10,7 @@ public sealed record ServiceTenantCatalog(IReadOnlyList<ServiceTenantTarget> Tar
 /// <summary>Caller-bound service operations only. No workspace or resource connection is exposed.</summary>
 public interface IServiceAdministration
 {
+    bool CanBrowse { get; }
     Task<ServiceTenantCatalog> ListAsync(CancellationToken token = default);
     Task<ServiceTenantReport?> InspectAsync(string id, CancellationToken token = default);
     Task<bool> SetInvitationsPausedAsync(string id, bool paused, CancellationToken token = default);

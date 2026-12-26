@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Add a [delegated service directory](docs/administration.md#multiple-control-planes)
+  across independent Control Planes without opening resource workspaces.
+
 - Require a validated bearer and pinned caller context for
   [service directory reports and enrollment changes](docs/control-plane-api.md#remote-service-administration)
   ([ADR-20261226-034](ADR.md#adr-20261226-034-separate-the-service-directory-from-workspace-connections)).

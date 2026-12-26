@@ -73,6 +73,23 @@ connection as other managers. Clients must discard results when the binding
 ends and must not infer resource authority from a directory entry. No
 cross-tenant directory or billing system is configured by the combined host.
 
+## Multiple Control Planes
+
+Register `AddServiceAdministration(destinations)` on the UI host with a
+scoped `IDelegatedEnvironmentTokenProvider` and Blazor authentication state.
+The host owns the HTTPS addresses and audience profiles. Each unique alias
+pins one installation, tenant and environment. These entries never populate
+the environment switcher or register additional resource clients.
+
+`IServiceAdministration` requires service directory permission on the host
+and at each destination. It obtains credentials for the signed-in caller,
+checks the destination identity and sends the pinned context on each operation.
+There is no shared administrator credential. Usage and enrollment controls
+also require their corresponding permissions on both sides. A failed or
+mismatched probe omits that entry and marks the result incomplete. Reports
+stay separate even when names repeat across installations. Refresh after an
+uncertain write before deciding whether to repeat it.
+
 ## Manage users in Tenant console
 
 Open **Members** and choose **Manage access** beside an invited user.
