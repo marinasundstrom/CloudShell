@@ -728,6 +728,15 @@ issuer and value for sub, name identifier, client ID or name in that order.
 Issuer differences can produce different references across providers.
 Treat fingerprints as sensitive. Short identifiers can be guessed.
 
+Grant and revoke commands record the requested principal (kind name,
+provider ID and principal ID) and permission (one string) as references.
+The declaration store distinguishes `applied` from `unchanged` under its
+lock. This describes declared access only. Provider enforcement can lag or
+fail independently. Rejected, invalid and cancelled operations use `denied`,
+`failed` and `cancelled`. Disabled authorization uses actor `bypass` and
+custom authorization services without caller attribution use `custom`.
+Startup declarations and direct store edits bypass command auditing.
+
 The built-in host appends to `Data/access-audit.jsonl` under its content
 root. Give each process a private writable volume outside served paths,
 restrict directory permissions and arrange rotation and retention. New Unix

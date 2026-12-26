@@ -465,35 +465,44 @@ public sealed class InProcessControlPlane(
         GrantResourcePermissionCommand command,
         CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(command);
-
-        var grant = CreatePermissionGrant(
-            command.Principal,
-            command.TargetResourceId,
-            command.Permission);
-        declarations.AddPermissionGrant(grant);
-
-        NotifyResourcesChanged(new ResourceChangeNotification(
-            ResourceChangeKind.ResourcePermissionGrantsChanged,
-            grant.ResourceIdentity?.ResourceId,
-            AffectedResourceIds: GetGrantAffectedResourceIds(grant)));
-
-        return Task.CompletedTask;
+        return ChangePermissionAsync(command.Principal, command.TargetResourceId, command.Permission,
+            revoke: false, cancellationToken);
     }
 
     public Task RevokeResourcePermissionAsync(
         RevokeResourcePermissionCommand command,
         CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(command);
+        return ChangePermissionAsync(command.Principal, command.TargetResourceId, command.Permission,
+            revoke: true, cancellationToken);
+    }
 
-        var grant = CreatePermissionGrant(
-            command.Principal,
-            command.TargetResourceId,
-            command.Permission);
-        declarations.RemovePermissionGrant(grant);
+    private Task ChangePermissionAsync(ResourcePrincipalReference principal, string targetResourceId,
+        string permission, bool revoke, CancellationToken cancellationToken)
+    {
+        using var audit = accessAudit?.Begin(authorization, revoke ? "revoke" : "grant", targetResourceId, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(principal);
+        audit?.Permission = AccessAudit.Reference(permission);
+        audit?.Subject = AccessAudit.Reference(principal.Kind.ToString(), principal.ProviderId, principal.Id);
+
+        ResourcePermissionGrant grant;
+        try
+        {
+            grant = CreatePermissionGrant(principal, targetResourceId, permission);
+        }
+        catch (ControlPlaneAccessDeniedException)
+        {
+            audit?.Outcome = "denied";
+            throw;
+        }
+
+        var changed = revoke
+            ? declarations.TryRemovePermissionGrant(grant)
+            : declarations.TryAddPermissionGrant(grant);
+        audit?.Outcome = changed ? "applied" : "unchanged";
 
         NotifyResourcesChanged(new ResourceChangeNotification(
             ResourceChangeKind.ResourcePermissionGrantsChanged,

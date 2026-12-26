@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- [Audit permission grants and revocations](docs/authentication-and-authorization.md#access-auditing)
+  with separate outcomes for applied changes and idempotent retries.
+
 - Record [principal inspections](docs/authentication-and-authorization.md#access-auditing)
   in a private Control Plane audit sink ([ADR-20261226-008](ADR.md#adr-20261226-008-keep-access-audits-private-to-the-destination)).
 

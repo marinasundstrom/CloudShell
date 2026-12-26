@@ -913,7 +913,9 @@ public sealed class ResourceDeclarationStore : IResourcePermissionGrantReader
         });
     }
 
-    public void AddPermissionGrant(ResourcePermissionGrant grant)
+    public void AddPermissionGrant(ResourcePermissionGrant grant) => TryAddPermissionGrant(grant);
+
+    public bool TryAddPermissionGrant(ResourcePermissionGrant grant)
     {
         ArgumentNullException.ThrowIfNull(grant);
 
@@ -924,23 +926,26 @@ public sealed class ResourceDeclarationStore : IResourcePermissionGrantReader
                     string.Equals(existing.Permission, grant.Permission, StringComparison.OrdinalIgnoreCase) &&
                     SamePrincipal(existing.Principal, grant.Principal)))
             {
-                return;
+                return false;
             }
 
             _permissionGrants.Add(grant);
+            return true;
         }
     }
 
-    public void RemovePermissionGrant(ResourcePermissionGrant grant)
+    public void RemovePermissionGrant(ResourcePermissionGrant grant) => TryRemovePermissionGrant(grant);
+
+    public bool TryRemovePermissionGrant(ResourcePermissionGrant grant)
     {
         ArgumentNullException.ThrowIfNull(grant);
 
         lock (_gate)
         {
-            _permissionGrants.RemoveAll(existing =>
+            return _permissionGrants.RemoveAll(existing =>
                 string.Equals(existing.TargetResourceId, grant.TargetResourceId, StringComparison.OrdinalIgnoreCase) &&
                 string.Equals(existing.Permission, grant.Permission, StringComparison.OrdinalIgnoreCase) &&
-                SamePrincipal(existing.Principal, grant.Principal));
+                SamePrincipal(existing.Principal, grant.Principal)) > 0;
         }
     }
 

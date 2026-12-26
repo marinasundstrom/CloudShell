@@ -14,7 +14,7 @@ public sealed record AccessAuditEntry(
     Guid EventId, DateTimeOffset Timestamp, string? TraceId,
     string InstanceId, string? TenantId, string EnvironmentId,
     string Actor, string Operation, string ResourceReference, string? SubjectReference,
-    string Outcome);
+    string Outcome, string? PermissionReference = null);
 
 /// <summary>Register a thread-safe singleton to replace the host's local audit file.</summary>
 public interface IAccessAuditSink
@@ -71,12 +71,14 @@ public sealed class AccessAudit(IAccessAuditSink sink, ResourceEnvironmentScope 
     internal sealed class Attempt(AccessAudit audit, AccessAuditEntry entry, CancellationToken token) : IDisposable
     {
         public string Outcome { get; set; } = "failed";
+        public string? Permission { get; set; }
         public string? Subject { get; set; }
 
         public void Dispose() => audit.Write(entry with
         {
             Outcome = Outcome == "failed" && token.IsCancellationRequested ? "cancelled" : Outcome,
-            SubjectReference = Subject
+            SubjectReference = Subject,
+            PermissionReference = Permission
         });
     }
 

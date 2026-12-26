@@ -805,6 +805,56 @@ public sealed class InProcessControlPlaneResourceStateTests
         Assert.Equal("test.status", status.ProviderId);
     }
 
+    private sealed class TestAuditSink : IAccessAuditSink
+    {
+        public List<AccessAuditEntry> Entries { get; } = [];
+        public bool Fail { get; set; }
+        public void Append(AccessAuditEntry entry)
+        {
+            if (Fail) throw new IOException("private storage details");
+            Entries.Add(entry);
+        }
+    }
+
+    [Fact]
+    public async Task AuditTracksPermissionOutcomesWithoutChangingAuthorizationOrExposingInputs()
+    {
+        var sink = new TestAuditSink();
+        var audit = new AccessAudit(sink, new("test", "production"),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<AccessAudit>.Instance);
+        IControlPlane Plane(ICloudShellAuthorizationService authorization) =>
+            CreateControlPlaneHost([CreateResource("target", ResourceState.Running)],
+                authorization: authorization, accessAudit: audit).ControlPlane;
+        var principal = new ResourcePrincipalReference(ResourcePrincipalKind.User, "private-id", "private-name", "private-provider");
+        var add = new GrantResourcePermissionCommand(principal, "target", "private-permission");
+        var remove = new RevokeResourcePermissionCommand(principal, "target", "private-permission");
+        var plane = Plane(new AllowAllAuthorizationService());
+        await plane.GrantResourcePermissionAsync(add);
+        await plane.GrantResourcePermissionAsync(add);
+        await plane.RevokeResourcePermissionAsync(remove);
+        await plane.RevokeResourcePermissionAsync(remove);
+        await Assert.ThrowsAsync<ControlPlaneAccessDeniedException>(() =>
+            Plane(new DenyAuthorizationService()).GrantResourcePermissionAsync(add));
+        await Assert.ThrowsAsync<OperationCanceledException>(() =>
+            plane.RevokeResourcePermissionAsync(remove, new CancellationToken(true)));
+
+        Assert.Equal(["applied", "unchanged", "applied", "unchanged", "denied", "cancelled"],
+            sink.Entries.Select(e => e.Outcome));
+        Assert.Equal(["grant", "grant", "revoke", "revoke", "grant", "revoke"], sink.Entries.Select(e => e.Operation));
+        Assert.All(sink.Entries.Take(5), e =>
+        {
+            Assert.NotNull(e.SubjectReference);
+            Assert.Equal(sink.Entries[0].SubjectReference, e.SubjectReference);
+            Assert.NotNull(e.PermissionReference);
+            Assert.Equal("production", e.EnvironmentId);
+            Assert.DoesNotContain("private-", e.ToString());
+        });
+
+        sink.Fail = true;
+        await plane.GrantResourcePermissionAsync(add);
+        Assert.Single(await plane.ListResourcePermissionGrantsAsync(new ResourcePermissionGrantQuery(Principal: principal)));
+    }
+
     [Fact]
     public async Task GrantResourcePermissionAsync_AddsUserPrincipalGrant()
     {
@@ -4834,7 +4884,8 @@ public sealed class InProcessControlPlaneResourceStateTests
         ICloudShellNotificationStore? notifications = null,
         bool allowLocalPathResourceDefinitions = true,
         IServiceScopeFactory? operationScopes = null,
-        IResourceAccessPrincipalResolver? accessDirectory = null)
+        IResourceAccessPrincipalResolver? accessDirectory = null,
+        AccessAudit? accessAudit = null)
     {
         provider ??= new TestResourceProvider();
         var registrations = new TestResourceRegistrationStore(
@@ -4935,7 +4986,8 @@ public sealed class InProcessControlPlaneResourceStateTests
             resourceEventSink: resourceEventSink,
             notifications: notifications,
             operationScopes: operationScopes,
-            accessDirectory: accessDirectory);
+            accessDirectory: accessDirectory,
+            accessAudit: accessAudit);
 
         return new ControlPlaneTestHost(controlPlane, replicaGroupReconciliation, replicaReconciliationStore);
     }
