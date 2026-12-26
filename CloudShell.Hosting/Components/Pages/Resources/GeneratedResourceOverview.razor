@@ -87,6 +87,7 @@
     {
         var sections = new List<GeneratedResourceViewSection>
         {
+            new("my-access", L["My access"], 50, @<MyResourceAccess @key="Resource.Id" ResourceId="@Resource.Id" />),
             new("essentials", L["Essentials"], 0, RenderEssentials())
         };
 

@@ -512,7 +512,10 @@ Resource Manager stores a `Required` binding through
 `SetResourceIdentityAsync(...)`, so the binding resolves through the
 environment default provider instead of hard-coding a provider ID.
 
-The generated Access control tab shows who can access the current resource.
+The generated Overview and Access control tabs offer
+[My access](authentication-and-authorization.md#effective-resource-access).
+This is a destination check for the signed-in caller. The separate assignment
+area shows declared inbound grants and their provider status.
 It treats the current resource as the protected target and does not require the
 target to have its own identity binding. For the current MVP, the assignable
 principals come from the Control Plane principal lookup API, filtered to

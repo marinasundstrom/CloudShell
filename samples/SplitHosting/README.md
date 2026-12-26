@@ -148,4 +148,7 @@ also verifies cancellation at both ends of an active log stream.
 Both fixtures exercise [destination role changes](../../docs/authentication-and-authorization.md#destination-role-changes)
 while the shell ticket stays active. The browser inventory should clear and
 repopulate on the same connection when Test group access is removed and restored.
+The browser checks [My access](../../docs/authentication-and-authorization.md#effective-resource-access)
+on Orders, refreshes after losing access and retries after restoration. The
+HTTP fixture checks the matching reader role and group scope at the destination.
 The default test build does not require Playwright.

@@ -1,3 +1,4 @@
+using CloudShell.Abstractions.Authorization;
 using CloudShell.Abstractions.Logs;
 using CloudShell.EventBroker.Client;
 using System.Net;
@@ -238,6 +239,15 @@ public sealed partial class LiveKeycloakDelegationTests
         var path = "/api/control-plane/v1/resources/" + Uri.EscapeDataString(id);
         using var before = await api.GetAsync(path, ct);
         before.EnsureSuccessStatusCode();
+        var report = await manager.GetEffectiveAccessAsync(id, ct);
+        Assert.NotNull(report);
+        Assert.Equal(ResourceAccessLevel.Read, report.AccessLevel);
+        Assert.NotNull(report.ResourceGroupId);
+        Assert.Contains(report.GroupPermissions, p => p.Permission == CloudShellPermissions.ResourceGroups.Read && p.Allowed);
+        var read = report.ResourcePermissions.Single(p => p.Permission == CloudShellPermissions.Resources.Read);
+        Assert.Contains(new ResourceGrantSource(ResourceGrantSourceKind.RolePermission, "CloudShell.Reader"), read.Sources);
+        Assert.Contains(new ResourceGrantSource(ResourceGrantSourceKind.RoleResourceGroup, "CloudShell.Reader", true), read.Sources);
+        Assert.DoesNotContain(report.ResourcePermissions, p => p.Permission == CloudShellPermissions.Resources.Manage && p.Allowed);
         await using var logs = await bundle.ControlPlane.OpenLogSessionAsync(selection, ct);
         Assert.NotNull(logs);
         await using var stream = logs.StreamAsync(0, ct).GetAsyncEnumerator();
@@ -251,6 +261,7 @@ public sealed partial class LiveKeycloakDelegationTests
         using var denied = await api.GetAsync(path, ct);
         Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
         Assert.Null(await manager.GetResourceAsync(id, ct));
+        Assert.Null(await manager.GetEffectiveAccessAsync(id, ct));
         Assert.DoesNotContain(await manager.ListResourcesAsync(cancellationToken: ct), resource => resource.Id == id);
         Assert.Null(await bundle.ControlPlane.OpenLogSessionAsync(selection, ct));
         Assert.NotNull(binding.DisplayName);
@@ -259,6 +270,7 @@ public sealed partial class LiveKeycloakDelegationTests
         SetReaderScope(plane, "*");
         using var restored = await api.GetAsync(path, ct);
         restored.EnsureSuccessStatusCode();
+        Assert.NotNull(await manager.GetEffectiveAccessAsync(id, ct));
         Assert.NotNull(await manager.GetResourceAsync(id, ct));
         await using var fresh = await bundle.ControlPlane.OpenLogSessionAsync(selection, ct);
         Assert.NotNull(fresh);

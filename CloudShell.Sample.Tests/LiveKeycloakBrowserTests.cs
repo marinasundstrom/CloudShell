@@ -105,6 +105,24 @@ public sealed partial class LiveKeycloakDelegationTests
             await rows.First.WaitForAsync();
             Assert.Equal(connected, connections.Circuits.Reader.Count);
 
+            await page.GotoAsync(Shell("test") + "/resources/cloudshell.network%3Aorders/details?tab=general%3Aoverview");
+            await page.Locator(".environment-switcher").WaitForAsync();
+            var access = page.Locator(".my-resource-access");
+            await access.GetByRole(AriaRole.Button, new() { Name = "Check my access" }).ClickAsync();
+            await access.GetByText("My access • Read").WaitForAsync();
+            await access.GetByText("Role CloudShell.Reader grants this permission").First.WaitForAsync();
+            await access.GetByText("Role CloudShell.Reader covers all groups").First.WaitForAsync();
+            await access.GetByText("Not granted").First.WaitForAsync();
+            SetReaderScope(test, "another-group");
+            await access.GetByRole(AriaRole.Button, new() { Name = "Refresh my access" }).ClickAsync();
+            await access.GetByRole(AriaRole.Alert).WaitForAsync();
+            Assert.Equal(0, await access.Locator("dl").CountAsync());
+            SetReaderScope(test, "*");
+            await access.GetByRole(AriaRole.Button, new() { Name = "Check my access" }).ClickAsync();
+            await access.GetByText("My access • Read").WaitForAsync();
+            await access.GetByRole(AriaRole.Button, new() { Name = "Hide details" }).ClickAsync();
+            await access.Locator("dl").First.WaitForAsync(new() { State = WaitForSelectorState.Detached });
+
             await page.GotoAsync(Shell("test") + AppDetails + "deployment");
             await page.WaitForSelectorAsync("#navmenu-toggle.collapsed");
             await image.WaitForAsync();

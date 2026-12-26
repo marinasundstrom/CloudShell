@@ -1,0 +1,112 @@
+@using CloudShell.Abstractions.Authorization
+@using CloudShell.Abstractions.ControlPlane
+@inject IResourceManager Resources
+@inject IStringLocalizer<SharedResource> L
+@implements IDisposable
+
+<div class="my-resource-access" aria-busy="@Loading">
+    <div class="access-commands">
+        <FluentButton OnClick="CheckAsync" Disabled="@Loading" IconStart="@(new Icons.Regular.Size20.ArrowSync())">
+            @L[Report is null ? "Check my access" : "Refresh my access"]
+        </FluentButton>
+        @if (Report is not null)
+        {
+            <FluentButton Appearance="Appearance.Stealth" OnClick="Hide">@L["Hide details"]</FluentButton>
+        }
+    </div>
+    @if (Loading)
+    {
+        <span role="status">@L["Checking access at the Control Plane…"]</span>
+    }
+    else if (Unavailable)
+    {
+        <span role="alert">@L["Access details are unavailable. Check your access again or refresh the resource."]</span>
+    }
+    else if (Report is { } report)
+    {
+        <strong role="status">@L["My access • {0}", L[report.AccessLevel.ToString()].Value]</strong>
+        <span>@L["These permissions apply to your current sign-in. Actions also depend on resource state and provider support."]</span>
+        @Decisions(report.ResourcePermissions)
+        @if (report.ResourceGroupId is { } group)
+        {
+            <strong>@L["Resource group"] · @group</strong>
+            @Decisions(report.GroupPermissions)
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string ResourceId { get; set; } = string.Empty;
+
+    private CancellationTokenSource? Request;
+    private ResourceEffectiveAccess? Report;
+    private bool Loading => Request is not null;
+    private bool Unavailable;
+
+    private RenderFragment Decisions(IReadOnlyList<ResourcePermissionDecision> decisions) => @<dl class="detail-list">
+        @foreach (var decision in decisions)
+        {
+            <dt>@L[Label(decision.Permission)]<code>@decision.Permission</code></dt>
+            <dd>
+                <strong>@L[decision.Allowed ? "Allowed" : "Not granted"]</strong>
+                @foreach (var source in decision.Sources)
+                {
+                    <div>@Describe(source)</div>
+                }
+            </dd>
+        }
+    </dl>;
+
+    private static string Label(string permission) => permission switch
+    {
+        CloudShellPermissions.Resources.Read => "Read resource",
+        CloudShellPermissions.Resources.Manage => "Manage resource",
+        CloudShellPermissions.Resources.Create => "Create resources",
+        CloudShellPermissions.ResourceGroups.Read => "Read group",
+        CloudShellPermissions.ResourceGroups.Manage => "Manage group",
+        CommonResourceOperationPermissions.LifecycleAction => "Run lifecycle actions",
+        CommonResourceOperationPermissions.ExecuteCustomAction => "Run custom actions",
+        _ => "Resource action"
+    };
+
+    private string Describe(ResourceGrantSource source) => source.Kind switch
+    {
+        ResourceGrantSourceKind.RolePermission => L[source.Wildcard ? "Role {0} grants all permissions" : "Role {0} grants this permission", source.Role!],
+        ResourceGrantSourceKind.RoleResourceGroup => L[source.Wildcard ? "Role {0} covers all groups" : "Role {0} covers this group", source.Role!],
+        ResourceGrantSourceKind.PermissionClaim => L[source.Wildcard ? "Claim grants all permissions" : "Permission claim"],
+        ResourceGrantSourceKind.ResourceGroupClaim => L[source.Wildcard ? "Claim covers all groups" : "Resource group claim"],
+        ResourceGrantSourceKind.ResourceClaim => L[source.Wildcard ? "Claim covers all resources" : "Resource scope claim"],
+        ResourceGrantSourceKind.ResourcePermissionClaim => L["Direct resource permission claim"],
+        ResourceGrantSourceKind.ManagePermission => L["Included in Manage resource"],
+        ResourceGrantSourceKind.AuthorizationDisabled => L["Authorization disabled on this Control Plane"],
+        _ => L["Control Plane policy"]
+    };
+
+    private async Task CheckAsync()
+    {
+        if (Loading) return;
+        Hide();
+        using var request = new CancellationTokenSource();
+        Request = request;
+        try
+        {
+            var report = await Resources.GetEffectiveAccessAsync(ResourceId, request.Token);
+            if (request.IsCancellationRequested) return;
+            if (string.Equals(report?.ResourceId, ResourceId, StringComparison.OrdinalIgnoreCase)) Report = report;
+            else Unavailable = true;
+        }
+        catch (Exception)
+        {
+            if (!request.IsCancellationRequested) Unavailable = true;
+        }
+        finally { if (Request == request) Request = null; }
+    }
+
+    private void Hide()
+    {
+        Unavailable = false;
+        Report = null;
+    }
+
+    public void Dispose() => Request?.Cancel();
+}

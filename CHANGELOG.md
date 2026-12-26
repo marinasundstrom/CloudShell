@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Show [My access](docs/authentication-and-authorization.md#effective-resource-access)
+  on resource Overview and Access control. Verify scoped results and refresh
+  after revocation and restoration with live Keycloak and Chromium.
+
 - Serve [caller-scoped access reports](docs/control-plane-api.md#effective-access)
   through the Control Plane API and remote resource manager.
 

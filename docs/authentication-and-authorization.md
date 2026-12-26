@@ -627,6 +627,12 @@ The role claim type is configured with `Authentication:RoleClaimType`.
 
 ### Effective resource access
 
+In Resource Manager open **Overview → My access → Check my access**.
+The same check appears on **Access control** when that tab is available.
+Use **Refresh my access** after a grant change. A new check clears the old
+snapshot first. **Hide details** clears the report. The panel loads on demand,
+including on hosts without a default resource identity provider.
+
 `IResourceManager.GetEffectiveAccessAsync(resourceId)` reports the current
 caller's access at the selected Control Plane. It accepts no subject or scope
 override. Missing and unreadable targets yield no report. A group ID and

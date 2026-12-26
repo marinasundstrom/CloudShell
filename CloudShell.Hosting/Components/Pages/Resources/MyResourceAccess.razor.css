@@ -1,0 +1,17 @@
+.my-resource-access {
+    display: grid;
+    gap: .75rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.access-commands {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+code {
+    display: block;
+    font-size: .75rem;
+}

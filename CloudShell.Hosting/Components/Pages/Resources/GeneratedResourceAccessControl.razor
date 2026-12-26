@@ -108,6 +108,7 @@
 
     private IReadOnlyList<GeneratedResourceViewSection> BuildSections() =>
     [
+        new("my-access", L["My access"], -10, @<MyResourceAccess @key="ResourceId" ResourceId="@ResourceId" />),
         new("assign-access", L["Assign access"], 0, RenderAssignAccess()),
         new("assigned-principals", string.Empty, 100, RenderAssignedPrincipals())
     ];
