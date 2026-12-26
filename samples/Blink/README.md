@@ -90,7 +90,7 @@ For the Android client, install the .NET 10 SDK, the MAUI Android workload and A
 dotnet build -t:Run
 ```
 
-Enter the tunnel HTTPS URL, operator key and a connect-scoped tunnel token. Obtain the token on the host with `devtunnel token <tunnel-id> --scope connect`. The app sends it in the tunnel authorization header on both HTTP and SignalR connections. Credentials stay in the current view. [Microsoft dev tunnels access](https://learn.microsoft.com/azure/developer/dev-tunnels/security)
+Enter the tunnel HTTPS URL, operator key and a connect-scoped tunnel token. On the host, run `devtunnel list` to find the connected tunnel and `devtunnel port list <tunnel-id>` to verify port 7281. Use the full tunnel ID from the list, including its region, with `devtunnel token <tunnel-id> --scope connect`. The app takes the HTTPS URL shown by CloudShell. The app sends it in the tunnel authorization header on both HTTP and SignalR connections. Credentials stay in the current view. [Microsoft dev tunnels access](https://learn.microsoft.com/azure/developer/dev-tunnels/security)
 
 ## Messaging and registry boundaries
 
