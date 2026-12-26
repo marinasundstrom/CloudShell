@@ -11,10 +11,5 @@ public class MainActivity : MauiAppCompatActivity { }
 [Application]
 public class MainApplication(IntPtr handle, JniHandleOwnership ownership) : MauiApplication(handle, ownership)
 {
-    protected override MauiApp CreateMauiApp()
-    {
-        var builder = MauiApp.CreateBuilder().UseMauiApp<App>();
-        builder.Services.AddMauiBlazorWebView();
-        return builder.Build();
-    }
+    protected override MauiApp CreateMauiApp() => MauiProgram.CreateMauiApp();
 }

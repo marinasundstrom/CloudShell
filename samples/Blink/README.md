@@ -9,7 +9,7 @@ Control a smart LED individually or turn a room of lights on and off together. A
 | Contracts | Defines the command, group publication, completion and reported-state contracts in Raven. |
 | Broker | Hosts a local password-protected MQTT listener. Both application processes use the MyServiceBus MQTT package. |
 | Service | Exposes device inventory, the blink operation, the SignalR hub and the web app. |
-| Client / Mobile | Shares one Blazor component between interactive server rendering and a native Android BlazorWebView. |
+| Client / Mobile | Shares one Blazor component between interactive server rendering and native Android and Mac Catalyst BlazorWebViews. |
 
 ## Run locally
 
@@ -87,10 +87,16 @@ Sign in with `devtunnel user login` on the CloudShell host. In the dashboard ope
 For the Android client, install the .NET 10 SDK, the MAUI Android workload and Android SDK. Run the following in the **Mobile** directory, which selects the mobile SDK:
 
 ```sh
-dotnet build -t:Run
+dotnet build -t:Run -f net10.0-android
 ```
 
-Enter the tunnel HTTPS URL, operator key and a connect-scoped tunnel token. On the host, run `devtunnel list` to find the connected tunnel and `devtunnel port list <tunnel-id>` to verify port 7281. Use the full tunnel ID from the list, including its region, with `devtunnel token <tunnel-id> --scope connect`. The app takes the HTTPS URL shown by CloudShell. The app sends it in the tunnel authorization header on both HTTP and SignalR connections. Credentials stay in the current view. [Microsoft dev tunnels access](https://learn.microsoft.com/azure/developer/dev-tunnels/security)
+On an Apple silicon Mac with the .NET 10 Mac Catalyst and MAUI workloads and the Xcode version required by the workload, launch the same panel in a native Mac window from **Mobile**:
+
+```sh
+dotnet build -t:Run -f net10.0-maccatalyst26.0 -r maccatalyst-arm64
+```
+
+Enter the tunnel HTTPS URL, operator key and a connect-scoped tunnel token. On the host, run `devtunnel list` to find the connected tunnel and `devtunnel port list <tunnel-id>` to verify port 7281. Use the full tunnel ID from the list, including its region, with `devtunnel token <tunnel-id> --scope connect`. Use the HTTPS URL shown by CloudShell. The app sends the connect token in the tunnel authorization header on both HTTP and SignalR connections. Credentials stay in the current view. [Microsoft dev tunnels access](https://learn.microsoft.com/azure/developer/dev-tunnels/security)
 
 ## Messaging and registry boundaries
 
