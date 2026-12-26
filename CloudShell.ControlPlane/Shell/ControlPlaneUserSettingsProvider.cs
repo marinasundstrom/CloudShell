@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text.Json;
+using CloudShell.Abstractions.Hosting;
 using CloudShell.Abstractions.Authorization;
 using CloudShell.Abstractions.Shell;
 using CloudShell.ControlPlane.Hosting;
@@ -19,7 +20,10 @@ public sealed class ControlPlaneUserSettingsProvider : ICloudShellControlPlaneUs
     private static readonly SemaphoreSlim Gate = new(1, 1);
     private readonly IHttpContextAccessor httpContextAccessor;
     private readonly ICloudShellAuthorizationService authorization;
-    private readonly string settingsPath;
+    private readonly string legacyPath;
+    private readonly IUserStorage? userStorage;
+    private string SettingsPath => userStorage is null ? legacyPath :
+        Path.Combine(userStorage.GetDirectory("settings"), "environment-settings.json");
 
     public ControlPlaneUserSettingsProvider(
         IHttpContextAccessor httpContextAccessor,
@@ -33,11 +37,12 @@ public sealed class ControlPlaneUserSettingsProvider : ICloudShellControlPlaneUs
         IHttpContextAccessor httpContextAccessor,
         ICloudShellAuthorizationService authorization,
         IConfiguration configuration,
-        IHostEnvironment environment)
+        IHostEnvironment environment, IUserStorage? userStorage = null)
     {
         this.httpContextAccessor = httpContextAccessor;
         this.authorization = authorization;
-        settingsPath = CloudShellDataDirectory.ResolvePath(
+        this.userStorage = userStorage;
+        legacyPath = CloudShellDataDirectory.ResolvePath(
             "Data/environment-settings.json",
             configuration,
             environment);
@@ -155,6 +160,7 @@ public sealed class ControlPlaneUserSettingsProvider : ICloudShellControlPlaneUs
 
     private async Task<SettingsDocument> LoadAsync(CancellationToken cancellationToken)
     {
+        var settingsPath = SettingsPath;
         if (!File.Exists(settingsPath))
         {
             return new SettingsDocument();
@@ -179,6 +185,7 @@ public sealed class ControlPlaneUserSettingsProvider : ICloudShellControlPlaneUs
         SettingsDocument document,
         CancellationToken cancellationToken)
     {
+        var settingsPath = SettingsPath;
         Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!);
         var temporaryPath = $"{settingsPath}.{Guid.NewGuid():N}.tmp";
 

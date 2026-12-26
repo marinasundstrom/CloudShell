@@ -69,6 +69,10 @@ See [Programmatic resources](programmatic-resources.md).
 
 ## SQLite
 
+On [scoped hosts](resource-storage.md), use relative SQLite data sources.
+CloudShell places them inside the assigned tenant or environment state.
+The following defaults describe unscoped hosts.
+
 SQLite is the default. Relative data-source paths resolve from
 `CloudShell:DataDirectory` when that setting is configured, otherwise from the
 consuming host's content root.

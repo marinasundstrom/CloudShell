@@ -8,8 +8,11 @@ internal sealed class LocalBlobStore
 {
     private readonly string connectionString;
 
-    public LocalBlobStore(string directory)
+    public string TemporaryDirectory { get; }
+
+    public LocalBlobStore(string directory, string? temporaryDirectory)
     {
+        TemporaryDirectory = temporaryDirectory ?? Path.GetTempPath();
         Directory.CreateDirectory(directory);
         connectionString = new SqliteConnectionStringBuilder
         {

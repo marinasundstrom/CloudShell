@@ -68,6 +68,7 @@ public static class CloudShellControlPlaneApplicationBuilderExtensions
         builder.Services.Configure<FileLogProviderOptions>(
             builder.Configuration.GetSection(FileLogProviderOptions.SectionName));
 
+        CloudShellDataDirectory.Configure(builder);
         ConfigurePersistence(builder);
         var authentication = builder.Services.AddCloudShellAuthentication(builder.Configuration);
         EnvironmentAdmission.Register(builder.Services, builder.Configuration, authentication);
@@ -360,19 +361,20 @@ public static class CloudShellControlPlaneApplicationBuilderExtensions
         IConfiguration configuration,
         IHostEnvironment environment)
     {
+        var storage = CloudShellDataDirectory.Storage(configuration);
         var dataRootPath = CloudShellDataDirectory.ResolveRoot(configuration, environment);
         if (options.Provider.Equals("Sqlite", StringComparison.OrdinalIgnoreCase))
         {
             options.ConnectionString = ResolveSqlitePath(
                 options.ConnectionString,
-                dataRootPath);
+                dataRootPath, storage);
         }
 
         if (identityOptions.Provider.Equals("Sqlite", StringComparison.OrdinalIgnoreCase))
         {
             identityOptions.ConnectionString = ResolveSqlitePath(
                 identityOptions.ConnectionString,
-                dataRootPath);
+                dataRootPath, storage);
         }
     }
 
@@ -397,17 +399,17 @@ public static class CloudShellControlPlaneApplicationBuilderExtensions
     private static string NormalizeConnectionString(string connectionString) =>
         connectionString.Trim().TrimEnd(';');
 
-    private static string ResolveSqlitePath(string connectionString, string contentRootPath)
+    private static string ResolveSqlitePath(string connectionString, string contentRootPath, ResourceStorage? storage)
     {
         var builder = new SqliteConnectionStringBuilder(connectionString);
         if (string.IsNullOrWhiteSpace(builder.DataSource) ||
             builder.DataSource.Equals(":memory:", StringComparison.OrdinalIgnoreCase) ||
-            Path.IsPathRooted(builder.DataSource))
+            storage is null && Path.IsPathRooted(builder.DataSource))
         {
             return connectionString;
         }
 
-        var fullPath = Path.GetFullPath(builder.DataSource, contentRootPath);
+        var fullPath = storage?.ControlPlanePath(builder.DataSource) ?? Path.GetFullPath(builder.DataSource, contentRootPath);
         Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
         builder.DataSource = fullPath;
         return builder.ConnectionString;

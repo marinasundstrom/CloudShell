@@ -11,6 +11,15 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-019: Resolve storage in the destination host
+
+Bind [storage allocation](docs/resource-storage.md) to the host's immutable
+tenant and environment or to its environment alone. Give providers purpose-
+and resource-specific directories and derive private user storage from the
+authenticated issuer and subject. Separate local database state from files
+that can live on a mounted share. Retain legacy paths for unconfigured hosts.
+Filesystem ACLs and process isolation remain deployment responsibilities.
+
 ### ADR-20261226-018: Share Blob Storage across server and local hosts
 
 Use one [storage implementation](docs/resources/blob-storage.md#server-and-local-hosting)

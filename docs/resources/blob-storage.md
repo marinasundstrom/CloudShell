@@ -28,14 +28,12 @@ remains an independent service reference. Removing the registration stops
 access without purging data. Registering the same name again in that partition
 makes retained objects accessible to its grantees.
 
-The administrator can set `CloudShell:BlobStorage:Directory` to an allocated
-persistent root. The default is `Data/managed-blobs` under the content root.
-CloudShell creates a SQLite database on demand beneath
-`tenant-<tenantId>/environment-<environmentId>` using the host's environment
-access settings, or beneath `local` for an unbound host. These paths organize
-data. They provide no OS-level isolation between tenants. Use a dedicated
-root or mount per installation, restrict filesystem access to the service
-account and back up the data. Never take a directory from a resource template.
+On a [scoped host](../resource-storage.md), CloudShell allocates the
+database and temporary upload files beneath local state for that tenant
+and environment. The service uses the same implementation for an
+environment without a tenant. An unscoped host uses the `local` subdirectory
+of `CloudShell:BlobStorage:Directory` (default `Data/managed-blobs`).
+Restrict filesystem access to the service account and back up the data.
 
 ### Automatic workload identity
 

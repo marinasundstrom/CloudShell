@@ -40,7 +40,9 @@ from C# and a non-C# Launcher. Track missing support in
 locally and on servers. The Control Plane can provision containers and workload
 identities. All five launchers support references. Resource Manager and the
 CLI transfer objects. Routed connections use the admitted Control Plane.
-Next, centralize tenant and environment storage allocation across providers.
+[Resource storage](resource-storage.md) assigns Control Plane state, files
+and user settings by tenant and environment. Next, migrate provider-owned
+runtime files to the same allocation API.
 
 [Container app demand scaling](resources/container-apps.md#demand-based-scaling) covers single-host Docker, HTTP and RabbitMQ. Armed triggers recover after a Control Plane restart. Distributed activation, recovery after loss of the Docker host and additional work-stream providers remain follow-up work.
 

@@ -292,10 +292,8 @@ public sealed class FileSystemDeploymentArtifactStore(
 
     private string GetRootDirectory(bool create = false)
     {
-        var root = CloudShellDataDirectory.ResolvePath(
-            GetStoreOptions().RootPath,
-            configuration,
-            environment);
+        var root = CloudShellDataDirectory.Storage(configuration)?.GetFileDirectory("deployment-artifacts")
+            ?? CloudShellDataDirectory.ResolvePath(GetStoreOptions().RootPath, configuration, environment);
         if (create)
         {
             Directory.CreateDirectory(root);

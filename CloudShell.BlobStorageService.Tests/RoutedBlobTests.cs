@@ -61,6 +61,7 @@ public sealed partial class BlobServiceTests
         };
         Task<WebApplication> Start(string id) => StartManagedAsync(id, config =>
         {
+            config["CloudShell:ResourceStorage:Root"] = root.CreateSubdirectory("shared").FullName;
             config["CloudShell:EnvironmentAccess:TenantId"] = "acme";
             config["CloudShell:EnvironmentAccess:EnvironmentId"] = id;
             config["CloudShell:EnvironmentAccess:Members:0:Issuer"] = Issuer;

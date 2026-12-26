@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Assign [Control Plane storage](docs/resource-storage.md) by tenant,
+  environment and authenticated user, with separate roots for state and files.
+
 - Bind [managed blob transfers](docs/resources/blob-storage.md#resource-manager)
   to the active routed environment and verify two live HTTPS destinations.
 

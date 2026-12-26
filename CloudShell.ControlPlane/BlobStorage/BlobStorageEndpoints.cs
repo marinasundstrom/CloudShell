@@ -13,8 +13,8 @@ public static class BlobStorageEndpoints
 {
     private const int MaxBytes = 64 * 1024 * 1024;
 
-    public static void AddLocalBlobStorage(this IServiceCollection services, string directory) =>
-        services.AddSingleton(_ => new LocalBlobStore(directory));
+    public static void AddLocalBlobStorage(this IServiceCollection services, string directory, string? temporaryDirectory = null) =>
+        services.AddSingleton(_ => new LocalBlobStore(directory, temporaryDirectory));
 
     public static void MapBlobStorage(this IEndpointRouteBuilder endpoints,
         Func<HttpContext, string, string, ValueTask<bool>> authorize)
@@ -75,7 +75,7 @@ public static class BlobStorageEndpoints
             return Results.BadRequest();
         if (request.ContentLength > MaxBytes) return Results.StatusCode(413);
 
-        var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        var path = Path.Combine(store.TemporaryDirectory, Path.GetRandomFileName());
         var options = new FileStreamOptions
         {
             Mode = FileMode.CreateNew,
