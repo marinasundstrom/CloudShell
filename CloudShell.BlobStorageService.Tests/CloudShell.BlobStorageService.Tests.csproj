@@ -22,6 +22,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../CloudShell.ControlPlane.Client/CloudShell.ControlPlane.Client.csproj" />
     <ProjectReference Include="../CloudShell.ControlPlane.Providers.UI/CloudShell.ControlPlane.Providers.UI.csproj" />
     <ProjectReference Include="../CloudShell.BlobStorageService/CloudShell.BlobStorageService.csproj" />
     <ProjectReference Include="../CloudShell.BlobStorage.Client/CloudShell.BlobStorage.Client.csproj" />

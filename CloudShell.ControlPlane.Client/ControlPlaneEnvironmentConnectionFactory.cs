@@ -58,7 +58,7 @@ public sealed class ControlPlaneEnvironmentConnectionFactory(
         };
         var boundary = new DestinationBoundary(environment.BaseAddress) { InnerHandler = authentication };
         var client = new HttpClient(boundary) { BaseAddress = environment.BaseAddress };
-        return new BoundControlPlaneEnvironment(environment, client, authorization);
+        return new BoundControlPlaneEnvironment(environment, client, authorization, boundary);
     }
 
     // The factory owns the pooled transport lifetime; disposing one connection must
@@ -91,13 +91,14 @@ public sealed class ControlPlaneEnvironmentConnectionFactory(
 /// An owned connection to one environment. Dispose after its operations finish or
 /// are cancelled. All projections share the same destination and credential binding.
 /// </summary>
-public sealed class BoundControlPlaneEnvironment : IDisposable
+public sealed partial class BoundControlPlaneEnvironment : IDisposable
 {
     private readonly HttpClient client;
 
     internal BoundControlPlaneEnvironment(ControlPlaneEnvironmentConnection environment, HttpClient client,
-        ControlPlaneEnvironmentAuthorization authorization)
+        ControlPlaneEnvironmentAuthorization authorization, HttpMessageHandler transport)
     {
+        this.transport = transport;
         this.client = client;
         Environment = environment;
         ControlPlane = new RemoteControlPlane(client, Ended, authorization.SessionEnded, authorization.PrincipalChanged);

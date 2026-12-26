@@ -10,6 +10,9 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Bind [managed blob transfers](docs/resources/blob-storage.md#resource-manager)
+  to the active routed environment and verify two live HTTPS destinations.
+
 - Provision [managed Blob Storage](docs/resources/blob-storage.md#managed-provisioning)
   from the resource graph and generate per-workload credentials at startup.
 

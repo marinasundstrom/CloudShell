@@ -69,7 +69,7 @@ public static class EnvironmentRouteExtensions
     }
 }
 
-internal sealed class EnvironmentBinding : ICloudShellEnvironmentBinding, ICloudShellEnvironmentSwitcher, IDisposable
+internal sealed class EnvironmentBinding : ICloudShellEnvironmentBinding, IManagedBlobStorageBinding, ICloudShellEnvironmentSwitcher, IDisposable
 {
     private readonly EnvironmentRoutes routes;
     private readonly ControlPlaneEnvironmentConnectionFactory factory;
@@ -98,6 +98,11 @@ internal sealed class EnvironmentBinding : ICloudShellEnvironmentBinding, ICloud
     internal BoundControlPlaneEnvironment Connection
     {
         get { lock (gate) return connection ?? throw new UnauthorizedAccessException("No authorized environment."); }
+    }
+
+    public HttpClient? ConnectBlobStorage(string resourceId, string endpoint, string permission)
+    {
+        lock (gate) return connection?.ConnectBlobStorage(resourceId, endpoint, permission);
     }
 
     public async Task<bool> BindAsync(Uri location, CancellationToken cancellationToken)

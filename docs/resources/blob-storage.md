@@ -211,11 +211,16 @@ public verification key. The shell issues a bearer token limited to one
 container and operation. It disables redirects and never uses a credential
 supplied by a template.
 
-A routed shell must register an `IBlobStorageConnection` keyed by
-`typeof(ICloudShellEnvironmentBinding)` for the admitted environment. The
-adapter owns destination validation and service credentials and returns a
-caller-owned HttpClient. Without that adapter the pane reports unavailable
-and never falls back to the shell host's storage connection.
+For a routed shell, use the HTTPS Control Plane catalog base URL as the
+managed endpoint. The built-in UI registers an `IBlobStorageConnection`
+keyed by `typeof(ICloudShellEnvironmentBinding)`. The admitted binding
+implements `IManagedBlobStorageBinding` and lends the caller a client for
+one container and operation. It checks the destination, URL path and method
+before obtaining a delegated credential. The remote service enforces
+membership and data grants for each request. Signing out or changing
+environment invalidates the connection. There is no UI-host fallback.
+Independent services on other origins require a custom keyed adapter with
+separate service credentials.
 
 ## CLI
 
@@ -280,6 +285,9 @@ The tests use temporary storage and signed tokens over loopback. The browser
 fixture mounts the Blobs pane with a test resource manager and a real service.
 It verifies binary upload, download, stale deletion protection and deletion
 after refresh. Separate rendering tests cover denied and untrusted destinations.
+The routed test runs two live HTTPS Control Planes and separate shell scopes
+with a test token issuer. It checks the same container in both environments,
+permission loss, invalid membership, audience mismatch and logout.
 
 ## Scope and parity
 

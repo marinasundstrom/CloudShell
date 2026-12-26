@@ -39,8 +39,8 @@ from C# and a non-C# Launcher. Track missing support in
 [Blob Storage](resources/blob-storage.md) uses the same implementation
 locally and on servers. The Control Plane can provision containers and workload
 identities. All five launchers support references. Resource Manager and the
-CLI transfer objects. Next, verify routed access to remote managed storage.
-Filesystem isolation remains future work.
+CLI transfer objects. Routed connections use the admitted Control Plane.
+Next, centralize tenant and environment storage allocation across providers.
 
 [Container app demand scaling](resources/container-apps.md#demand-based-scaling) covers single-host Docker, HTTP and RabbitMQ. Armed triggers recover after a Control Plane restart. Distributed activation, recovery after loss of the Docker host and additional work-stream providers remain follow-up work.
 

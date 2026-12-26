@@ -3,6 +3,7 @@ using CloudShell.Abstractions.Hosting;
 using CloudShell.Abstractions.ControlPlane;
 using CloudShell.Abstractions.ResourceManager;
 using CloudShell.ControlPlane.Providers;
+using CloudShell.ControlPlane.Providers.UI.BlobStorage;
 using CloudShell.Hosting.Components.Pages.Resources;
 using CloudShell.Hosting.ResourceManager;
 using CoreShell;
@@ -53,7 +54,7 @@ public sealed class BuiltInProviderResourceManagerUiExtension(
 
     public void Configure(ICloudShellExtensionBuilder builder)
     {
-        builder.Services.TryAddScoped<BlobStorage.IBlobStorageConnection, BlobStorage.LocalBlobStorageConnection>();
+        builder.Services.AddBlobStorageConnections();
         builder.Services.TryAddScoped<IResourceDeploymentManager, EmptyResourceDeploymentManager>();
         builder.Services.TryAddScoped<IResourceReplicaSlotStateManager, EmptyResourceReplicaSlotStateManager>();
         builder.Services.TryAddSingleton<IRabbitMQBrokerTopologyProvider, NoopRabbitMQBrokerTopologyProvider>();

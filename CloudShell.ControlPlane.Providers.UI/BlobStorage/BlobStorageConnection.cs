@@ -1,4 +1,6 @@
 using CloudShell.Abstractions.Authorization;
+using CloudShell.Abstractions.Shell;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using CloudShell.ControlPlane.Authentication;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,6 +12,21 @@ namespace CloudShell.ControlPlane.Providers.UI.BlobStorage;
 public interface IBlobStorageConnection
 {
     HttpClient? Connect(string resourceId, string endpoint, string permission);
+}
+
+public static class BlobStorageConnectionExtensions
+{
+    public static void AddBlobStorageConnections(this IServiceCollection services)
+    {
+        services.TryAddScoped<IBlobStorageConnection, LocalBlobStorageConnection>();
+        services.TryAddKeyedScoped<IBlobStorageConnection, RoutedBlobStorageConnection>(typeof(ICloudShellEnvironmentBinding));
+    }
+
+    private sealed class RoutedBlobStorageConnection(ICloudShellEnvironmentBinding binding) : IBlobStorageConnection
+    {
+        public HttpClient? Connect(string resourceId, string endpoint, string permission) =>
+            (binding as IManagedBlobStorageBinding)?.ConnectBlobStorage(resourceId, endpoint, permission);
+    }
 }
 
 public sealed class LocalBlobStorageConnection(IConfiguration configuration, IServiceProvider services)

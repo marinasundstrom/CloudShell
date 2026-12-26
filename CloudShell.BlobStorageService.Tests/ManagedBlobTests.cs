@@ -21,15 +21,17 @@ public sealed partial class BlobServiceTests
         return $"http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}";
     }
 
-    private async Task<WebApplication> StartManagedAsync(string id, Action<IConfiguration>? configure = null)
+    private async Task<WebApplication> StartManagedAsync(string id, Action<IConfiguration>? configure = null,
+        System.Security.Cryptography.X509Certificates.X509Certificate2? certificate = null)
     {
-        var address = NewAddress();
+        var address = certificate is null ? NewAddress() : NewAddress().Replace("http:", "https:");
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
             ContentRootPath = root.CreateSubdirectory(id).FullName,
             Args = ["--hostBuilder:reloadConfigOnChange=false"]
         });
         builder.WebHost.UseUrls(address);
+        if (certificate is not null) builder.WebHost.ConfigureKestrel(k => k.ConfigureHttpsDefaults(h => h.ServerCertificate = certificate));
         builder.Logging.ClearProviders();
         var config = builder.Configuration;
         config["Authentication:Mode"] = "Secret";
