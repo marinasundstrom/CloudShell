@@ -133,9 +133,10 @@ It cannot create missing records or rerun successful or recurring scripts.
 
 For separate Control Plane hosts, provision a dedicated SQL Server database
 per installation. Run [lifecycle.sql](../eng/sql/lifecycle.sql) as its
-administrator. Give each trusted host principal SELECT, INSERT and UPDATE
-on `dbo.CloudShellLifecycleAssignments` and access to SQL Server application
-locks. Use a protected host configuration source for the connection string.
+administrator on both new and existing databases before upgrading any host.
+Grant each trusted host principal SELECT, INSERT and UPDATE on both
+`dbo.CloudShellLifecycleAssignments` and `dbo.CloudShellPreparationAttempts`,
+plus access to SQL Server application locks. Use a protected host configuration source for the connection string.
 Configure the following alongside the [creation scripts](#creation-events)
 on **all** hosts, including administrative commands.
 
@@ -146,14 +147,14 @@ on **all** hosts, including administrative commands.
 
 Use a trusted server certificate. Keep credentials out of templates, scripts
 and command arguments. This database holds assignment digests, event kinds,
-handler presence, IDs and timestamps. Membership, provider files and normal
+handler presence, attempt outcomes, exit codes, IDs and timestamps. Membership, provider files and normal
 Control Plane persistence stay separate. Protect the database as administrative
 state. Only participating hosts should be able to change completion records.
 
 The first host to obtain the [session lock](https://learn.microsoft.com/en-us/sql/relational-databases/system-stored-procedures/sp-getapplock-transact-sql)
 for a tenant registers it before its environment. Tenantless environments
 lock independently. The host holds the lock during delivery and checks
-ownership before marking completion. A waiting host has twice the creation
+ownership before marking completion. A waiting host has twice the longer configured
 script timeout plus ten seconds to acquire the lock. A missing schema,
 invalid coordinator, lost session or timeout fails registration without
 falling back to SQLite. Handler presence must match the initial registration.
@@ -187,6 +188,39 @@ delivery, checks recovery with the original ID, omits a required handler
 and takes the coordinator offline. Expected registration failures appear
 during those checks. The command exits zero only after verifying that no
 local journal was created. It removes the container and temporary files.
+
+## Preparation history
+
+The journal records a start before invoking a configured script. Each attempt
+gets a fresh `CLOUDSHELL_ATTEMPT_ID`. Use it to find the corresponding
+provisioner logs. Continue to deduplicate external creation work by
+`CLOUDSHELL_EVENT_ID`, which stays stable across retries.
+
+| Outcome | Administrator action |
+| --- | --- |
+| Succeeded | No action required. |
+| NonZeroExit | Check the numeric exit code in the provisioner documentation. |
+| ScriptUnavailable | Verify the configured file exists, is accessible and is not a link. |
+| LaunchFailed | Check the service identity, execute permissions and interpreter. |
+| TimedOut | Check whether external work finished before adjusting the timeout. |
+| ExecutionFailed | Check host process and I/O health. |
+| Unconfirmed | Check for external side effects before retrying. No final result was committed. |
+
+A successful creation commits the attempt result and event completion
+together. Rejected requests and registrations without a script produce no
+attempt. Earlier installations retain event status without invented
+history. Recurring startup scripts record attempts separately for each
+environment, including the tenant phase. Startup attempts never enable
+manual replay. An administrator can also use recovery hosting with only
+recurring preparation configured.
+
+The journal retains all attempts. Review returns the latest 50 per event
+and per recurring phase, newest first. Attempt numbers count from the first
+recorded execution. Plan storage and backups accordingly. SQLite adds the
+history table automatically and uses a separate local `assignments.db.lock`
+SQLite file to serialize delivery across committed starts and results.
+Stop old hosts before upgrading. Keep script output, credentials and paths
+in protected external systems. CloudShell stores none of them in history.
 
 ## Review and retry
 
@@ -266,6 +300,7 @@ PATH or Windows SystemRoot plus the following inputs.
 
 | Variable | Value |
 | --- | --- |
+| `CLOUDSHELL_ATTEMPT_ID` | Unique invocation ID in compact GUID format |
 | `CLOUDSHELL_PHASE` | `tenant` or `environment` |
 | `CLOUDSHELL_TENANT_ID` | Configured tenant ID or empty |
 | `CLOUDSHELL_ENVIRONMENT_ID` | Environment ID during environment preparation only |
@@ -278,8 +313,8 @@ to retry across environments and restarts. Return zero only when ready.
 A launch error, nonzero exit or timeout stops startup. The timeout applies
 per script and defaults to 30 seconds (1–300). The host attempts to stop the
 process tree on timeout. It cannot undo external changes or cancel detached
-tasks. Keep sanitized diagnostics with the provisioner. No completion record
-or automatic deprovisioning is maintained for every-start scripts.
+tasks. Every-start scripts keep [attempt history](#preparation-history)
+without suppressing future runs. There is no automatic deprovisioning.
 
 ## Live SMB verification
 

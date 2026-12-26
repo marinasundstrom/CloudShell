@@ -10,6 +10,11 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Record [preparation attempts](docs/resource-storage.md#preparation-history)
+  for creation, retries and recurring checks in SQLite and SQL Server.
+  Existing shared deployments must rerun the schema script and grant access
+  to the attempts table ([ADR-20261226-026](ADR.md#adr-20261226-026-journal-each-preparation-invocation)).
+
 - Add [lifecycle review and confirmed retries](docs/resource-storage.md#review-and-retry)
   to Resource Manager settings.
 

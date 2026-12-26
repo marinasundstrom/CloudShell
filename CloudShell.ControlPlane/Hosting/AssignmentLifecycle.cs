@@ -5,17 +5,18 @@ namespace CloudShell.ControlPlane.Hosting;
 
 internal enum AssignmentEventKind { TenantCreated, EnvironmentCreated }
 
-internal sealed record AssignmentEvent(AssignmentEventKind Kind, string Id, string Partition);
+internal sealed record AssignmentEvent(AssignmentEventKind Kind, string Id, string Partition, Guid AttemptId);
 
 internal interface IAssignmentJournal : IDisposable
 {
+    PreparationHistory History { get; }
     LifecycleEvent? Read(AssignmentEventKind kind, string scope, bool hasHandler);
-    bool Apply(AssignmentEventKind kind, string scope, Action<AssignmentEvent>? deliver, Guid? retry = null);
+    bool Apply(AssignmentEventKind kind, string scope, Func<AssignmentEvent, ScriptResult>? deliver, Guid? retry = null, Func<bool>? authorized = null);
 }
 
 internal sealed record AssignmentLifecycle(string? Tenant, string? Environment, string? TenantPartition,
-    string? Partition, Func<IAssignmentJournal> Open, Action<AssignmentEvent>? TenantCreated,
-    Action<AssignmentEvent>? EnvironmentCreated)
+    string? Partition, Func<IAssignmentJournal> Open, Func<AssignmentEvent, ScriptResult>? TenantCreated,
+    Func<AssignmentEvent, ScriptResult>? EnvironmentCreated)
 {
     internal void Register()
     {
@@ -32,11 +33,16 @@ internal sealed record AssignmentLifecycle(string? Tenant, string? Environment, 
         var events = new List<LifecycleEvent>();
         var parent = TenantPartition is null ? null :
             journal.Read(AssignmentEventKind.TenantCreated, TenantPartition, TenantCreated is not null);
-        if (parent is not null) events.Add(parent);
+        if (parent is not null)
+            events.Add(parent with { Attempts = journal.History.Read(TenantPartition!, parent.EventId.ToString("N"), "tenant") });
         var ready = TenantPartition is null || parent?.CompletedUtc is not null;
         if (journal.Read(AssignmentEventKind.EnvironmentCreated, Partition!, ready && EnvironmentCreated is not null) is { } child)
-            events.Add(child);
-        return new(Tenant, Environment!, events);
+            events.Add(child with { Attempts = journal.History.Read(Partition!, child.EventId.ToString("N"), "environment") });
+        return new(Tenant, Environment!, events)
+        {
+            TenantStartupAttempts = TenantPartition is null ? [] : journal.History.Read(Partition!, null, "tenant"),
+            EnvironmentStartupAttempts = journal.History.Read(Partition!, null, "environment")
+        };
     }
 
     internal bool Retry(Guid id, Func<bool> authorized)
@@ -46,53 +52,71 @@ internal sealed record AssignmentLifecycle(string? Tenant, string? Environment, 
         {
             var parent = journal.Read(AssignmentEventKind.TenantCreated, TenantPartition, TenantCreated is not null);
             if (parent?.EventId == id)
-                return parent.CanRetry && journal.Apply(AssignmentEventKind.TenantCreated, TenantPartition, Guard(TenantCreated!), id);
+                return parent.CanRetry && journal.Apply(AssignmentEventKind.TenantCreated, TenantPartition, TenantCreated, id, authorized);
             if (parent?.CompletedUtc is null) return false;
         }
         var child = journal.Read(AssignmentEventKind.EnvironmentCreated, Partition!, EnvironmentCreated is not null);
         return child?.EventId == id && child.CanRetry &&
-            journal.Apply(AssignmentEventKind.EnvironmentCreated, Partition!, Guard(EnvironmentCreated!), id);
-
-        Action<AssignmentEvent> Guard(Action<AssignmentEvent> handler) => e =>
-        {
-            if (!authorized()) throw new UnauthorizedAccessException();
-            handler(e);
-        };
+            journal.Apply(AssignmentEventKind.EnvironmentCreated, Partition!, EnvironmentCreated, id, authorized);
     }
 }
 
 internal sealed class LocalAssignmentJournal : IAssignmentJournal
 {
     private readonly SqliteConnection db;
+    private readonly SqliteConnection gate;
+    public PreparationHistory History { get; }
+
 
     internal LocalAssignmentJournal(string database, int timeout)
     {
-        db = new SqliteConnection(new SqliteConnectionStringBuilder
+        SqliteConnection Connect(string path) => new(new SqliteConnectionStringBuilder
         {
-            DataSource = database,
+            DataSource = path,
             Pooling = false,
-            DefaultTimeout = timeout + 10
+            DefaultTimeout = 2 * timeout + 10
         }.ToString());
+        db = Connect(database);
+        gate = Connect(database + ".lock");
+        History = new(db);
         try
         {
+            // The separate, non-pooled connection holds the writer lock across durable
+            // attempt commits. Closing the connection releases it even on process exit.
+            gate.Open();
+            using var acquire = gate.CreateCommand();
+            acquire.CommandText = "BEGIN IMMEDIATE";
+            acquire.ExecuteNonQuery();
             db.Open();
             using var schema = db.CreateCommand();
             schema.CommandText = """
                 CREATE TABLE IF NOT EXISTS assignments (
                     partition TEXT PRIMARY KEY, kind TEXT NOT NULL, event_id TEXT NOT NULL UNIQUE,
                     created_utc TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, completed_utc TEXT
-                )
+                );
+                CREATE TABLE IF NOT EXISTS preparation_attempts (
+                    AttemptSequence INTEGER PRIMARY KEY, AttemptId TEXT NOT NULL UNIQUE,
+                    ScopeKey TEXT NOT NULL, EventKey TEXT NOT NULL, Phase TEXT NOT NULL,
+                    TriggerKind TEXT NOT NULL, StartedUtc TEXT NOT NULL,
+                    FinishedUtc TEXT, Outcome TEXT, ExitCode INTEGER
+                );
+                CREATE INDEX IF NOT EXISTS preparation_history
+                    ON preparation_attempts(ScopeKey, EventKey, Phase, AttemptSequence);
                 """;
             schema.ExecuteNonQuery();
         }
         catch
         {
-            db.Dispose();
+            Dispose();
             throw;
         }
     }
 
-    public void Dispose() => db.Dispose();
+    public void Dispose()
+    {
+        db.Dispose();
+        gate.Dispose();
+    }
 
     public LifecycleEvent? Read(AssignmentEventKind kind, string scope, bool hasHandler)
     {
@@ -107,21 +131,25 @@ internal sealed class LocalAssignmentJournal : IAssignmentJournal
             reader.IsDBNull(2) ? null : Utc(2), hasHandler && reader.IsDBNull(2));
     }
 
-    public bool Apply(AssignmentEventKind kind, string scope, Action<AssignmentEvent>? deliver, Guid? retry = null)
+    public bool Apply(AssignmentEventKind kind, string scope, Func<AssignmentEvent, ScriptResult>? deliver, Guid? retry = null, Func<bool>? authorized = null)
     {
         if (retry is null) Insert(kind, scope, deliver is null);
 
-        using var transaction = db.BeginTransaction(deferred: false);
         using var command = db.CreateCommand();
-        command.Transaction = transaction;
         command.Parameters.AddWithValue("$scope", scope);
         command.CommandText = "SELECT event_id FROM assignments WHERE partition = $scope AND completed_utc IS NULL";
         if (command.ExecuteScalar() is not string id || retry.HasValue && id != retry.Value.ToString("N")) return false;
         if (deliver is null) throw new InvalidOperationException($"Pending {kind} requires a preparation script.");
-        deliver(new(kind, id, scope));
-        command.CommandText = "UPDATE assignments SET completed_utc = CURRENT_TIMESTAMP WHERE partition = $scope";
-        command.ExecuteNonQuery();
-        transaction.Commit();
+        if (authorized is not null && !authorized()) return false;
+        History.Run(scope, id, kind == AssignmentEventKind.TenantCreated ? "tenant" : "environment",
+            retry.HasValue ? PreparationTrigger.Retry : PreparationTrigger.Registration,
+            attempt => deliver(new(kind, id, scope, attempt)), transaction =>
+            {
+                command.Transaction = (SqliteTransaction)transaction;
+                command.CommandText = "UPDATE assignments SET completed_utc = CURRENT_TIMESTAMP WHERE partition = $scope AND event_id = $id AND completed_utc IS NULL";
+                command.Parameters.AddWithValue("$id", id);
+                if (command.ExecuteNonQuery() != 1) throw new InvalidOperationException("Assignment changed.");
+            });
         return true;
     }
 

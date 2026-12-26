@@ -30,6 +30,7 @@ sql -d Lifecycle <<SQL
 CREATE LOGIN fixture WITH PASSWORD = '$client';
 CREATE USER fixture FOR LOGIN fixture;
 GRANT SELECT, INSERT, UPDATE ON dbo.CloudShellLifecycleAssignments TO fixture;
+GRANT SELECT, INSERT, UPDATE ON dbo.CloudShellPreparationAttempts TO fixture;
 SQL
 port=$(docker port "$name" 1433/tcp | cut -d: -f2)
 export CloudShell__Lifecycle__Coordination__Provider=SqlServer
@@ -40,6 +41,7 @@ cat > create <<'EOF'
 #!/bin/sh
 set -eu
 test -z "${CloudShell__Lifecycle__Coordination__ConnectionString-}"
+test -n "$CLOUDSHELL_ATTEMPT_ID"
 tenant=$CLOUDSHELL_TENANT_ID
 env=${CLOUDSHELL_ENVIRONMENT_ID-}
 echo "$CLOUDSHELL_EVENT $tenant $env $CLOUDSHELL_EVENT_ID" >> events
@@ -113,6 +115,12 @@ register third alpha disconnect
 test "$(grep -c '^EnvironmentCreated alpha disconnect ' events)" -eq 2
 test "$(grep '^EnvironmentCreated alpha disconnect ' events | sort -u | wc -l)" -eq 1
 sql -d Lifecycle -Q "IF (SELECT COUNT(*) FROM dbo.CloudShellLifecycleAssignments WHERE CompletedUtc IS NOT NULL) <> 7 THROW 51000, 'Missing completion', 1;"
+sql -d Lifecycle <<'SQL'
+IF (SELECT COUNT(*) FROM dbo.CloudShellPreparationAttempts) <> 9 THROW 51000, 'Missing attempts', 1;
+IF (SELECT COUNT(*) FROM dbo.CloudShellPreparationAttempts WHERE Outcome = 'Succeeded') <> 7 THROW 51000, 'Missing success', 1;
+IF (SELECT COUNT(*) FROM dbo.CloudShellPreparationAttempts WHERE Outcome = 'NonZeroExit' AND ExitCode = 1) <> 1 THROW 51000, 'Missing failure', 1;
+IF (SELECT COUNT(*) FROM dbo.CloudShellPreparationAttempts WHERE FinishedUtc IS NULL AND Outcome IS NULL) <> 1 THROW 51000, 'Missing interruption', 1;
+SQL
 echo "Verified session loss and recovery"
 
 # A host lacking a previously configured handler must not silently skip it.

@@ -16,7 +16,8 @@ public static class CloudShellLifecycle
     /// <summary>Serve only authenticated recovery operations before destination storage is ready.</summary>
     public static WebApplication BuildRecoveryHost(WebApplicationBuilder builder)
     {
-        if (!builder.Configuration.GetSection("CloudShell:Lifecycle").Exists())
+        if (!builder.Configuration.GetSection("CloudShell:Lifecycle").Exists() &&
+            !builder.Configuration.GetSection("CloudShell:ResourceStorage:Preparation").Exists())
             throw new InvalidOperationException("Recovery requires lifecycle configuration.");
 
         // Do not open the normal identity database, accept cookies or expose token issuance.

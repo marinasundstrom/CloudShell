@@ -27,7 +27,14 @@ cannot authorize retry. Responses use private, no-store caching.
   and environment IDs and their creation records. Each record includes
   its event ID, kind, creation time, optional completion time and retry
   availability. A missing completion means failed or interrupted delivery.
-  This is a registration history, not a log of individual script attempts.
+  Each event includes `attempts`. The report also includes
+  `tenantStartupAttempts` and `environmentStartupAttempts` for that
+  environment. Each list has up to 50 entries in descending attempt order.
+  A `PreparationAttempt` carries a unique ID, number, trigger
+  (`Registration`, `Retry` or `Startup`), UTC start, optional finish,
+  [outcome](resource-storage.md#preparation-history) and optional numeric exit code.
+  `Retry` denotes a manual request. Repeated host registrations retain
+  `Registration`. Missing history on older servers defaults to empty lists.
 - `POST /api/control-plane/v1/lifecycle-events/retry` accepts a JSON string
   containing the event GUID. The destination rechecks the ID and completion
   under the journal lock. A successful response contains `true` for durable

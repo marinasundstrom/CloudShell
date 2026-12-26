@@ -1,10 +1,32 @@
+using System.Text.Json.Serialization;
+
 namespace CloudShell.Abstractions.ControlPlane;
+
+[JsonConverter(typeof(JsonStringEnumConverter<PreparationOutcome>))]
+public enum PreparationOutcome
+{
+    Unconfirmed, Succeeded, ScriptUnavailable, LaunchFailed, TimedOut, NonZeroExit, ExecutionFailed
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<PreparationTrigger>))]
+public enum PreparationTrigger { Registration, Retry, Startup }
+
+/// <summary>One invocation. Unconfirmed means no durable result was received.</summary>
+public sealed record PreparationAttempt(Guid AttemptId, long Number, PreparationTrigger Trigger,
+    DateTimeOffset StartedUtc, DateTimeOffset? FinishedUtc, PreparationOutcome Outcome, int? ExitCode);
 
 /// <summary>Creation events in the currently admitted destination. No executable or storage details.</summary>
 public sealed record LifecycleEvent(Guid EventId, string Kind, DateTimeOffset CreatedUtc,
-    DateTimeOffset? CompletedUtc, bool CanRetry);
+    DateTimeOffset? CompletedUtc, bool CanRetry)
+{
+    public IReadOnlyList<PreparationAttempt> Attempts { get; init; } = [];
+}
 
-public sealed record LifecycleEventReview(string? TenantId, string EnvironmentId, IReadOnlyList<LifecycleEvent> Events);
+public sealed record LifecycleEventReview(string? TenantId, string EnvironmentId, IReadOnlyList<LifecycleEvent> Events)
+{
+    public IReadOnlyList<PreparationAttempt> TenantStartupAttempts { get; init; } = [];
+    public IReadOnlyList<PreparationAttempt> EnvironmentStartupAttempts { get; init; } = [];
+}
 
 public interface ILifecycleEventManager
 {

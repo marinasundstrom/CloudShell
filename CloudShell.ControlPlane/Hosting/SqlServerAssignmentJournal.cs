@@ -2,6 +2,7 @@ using CloudShell.Abstractions.ControlPlane;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 using System.Data;
+using System.Data.Common;
 
 namespace CloudShell.ControlPlane.Hosting;
 
@@ -11,6 +12,7 @@ internal sealed class SqlServerAssignmentJournal : IAssignmentJournal
 {
     private readonly SqlConnection db;
     private readonly string resource;
+    public PreparationHistory History { get; }
 
     internal SqlServerAssignmentJournal(IConfigurationSection options, string owner, int timeout)
     {
@@ -31,6 +33,7 @@ internal sealed class SqlServerAssignmentJournal : IAssignmentJournal
                 throw new ArgumentException();
             db = new SqlConnection(settings.ConnectionString);
             db.Open();
+            History = new(db, resource);
             using var command = db.CreateCommand();
             command.CommandTimeout = 2 * timeout + 20;
             command.CommandText = """
@@ -69,7 +72,7 @@ internal sealed class SqlServerAssignmentJournal : IAssignmentJournal
             hasHandler && reader.IsDBNull(2) && reader.GetBoolean(3));
     }
 
-    public bool Apply(AssignmentEventKind kind, string scope, Action<AssignmentEvent>? deliver, Guid? retry = null)
+    public bool Apply(AssignmentEventKind kind, string scope, Func<AssignmentEvent, ScriptResult>? deliver, Guid? retry = null, Func<bool>? authorized = null)
     {
         var pending = Execute("""
             IF @register = 1 AND NOT EXISTS (SELECT 1 FROM dbo.CloudShellLifecycleAssignments WHERE ScopeKey = @scope)
@@ -83,21 +86,27 @@ internal sealed class SqlServerAssignmentJournal : IAssignmentJournal
         if (pending is not Guid id || deliver is null)
             throw new InvalidOperationException($"Inconsistent lifecycle handler configuration for {kind}.");
 
-        deliver(new(kind, id.ToString("N"), scope));
-        if (Execute("""
-            UPDATE dbo.CloudShellLifecycleAssignments SET CompletedUtc = SYSUTCDATETIME()
-            WHERE ScopeKey = @scope AND EventId = @id AND CompletedUtc IS NULL;
-            SELECT @@ROWCOUNT;
-            """, id) is not 1)
-            throw Unavailable();
-
+        if (authorized is not null && !authorized()) return false;
+        var key = id.ToString("N");
+        History.Run(scope, key, kind == AssignmentEventKind.TenantCreated ? "tenant" : "environment",
+            retry.HasValue ? PreparationTrigger.Retry : PreparationTrigger.Registration,
+            attempt => deliver(new(kind, key, scope, attempt)), transaction =>
+            {
+                if (Execute("""
+                    UPDATE dbo.CloudShellLifecycleAssignments SET CompletedUtc = SYSUTCDATETIME()
+                    WHERE ScopeKey = @scope AND EventId = @id AND CompletedUtc IS NULL;
+                    SELECT @@ROWCOUNT;
+                    """, id, transaction) is not 1)
+                    throw Unavailable();
+            });
         return true;
 
-        object? Execute(string sql, Guid? eventId = null)
+        object? Execute(string sql, Guid? eventId = null, DbTransaction? transaction = null)
         {
             try
             {
                 using var command = db.CreateCommand();
+                command.Transaction = (SqlTransaction?)transaction;
                 command.CommandText = """
                     IF ISNULL(APPLOCK_MODE('public', @resource, 'Session'), 'NoLock') <> 'Exclusive'
                         THROW 51000, 'Missing lifecycle lock.', 1;

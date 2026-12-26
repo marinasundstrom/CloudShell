@@ -1,4 +1,5 @@
 using CloudShell.Abstractions.Authorization;
+using CloudShell.Abstractions.ControlPlane;
 using CloudShell.ControlPlane.Authentication;
 using CloudShell.ControlPlane.Hosting;
 using Microsoft.AspNetCore.Builder;
@@ -24,6 +25,7 @@ public sealed class LifecycleAdministrationTests : IDisposable
         File.WriteAllText(script, """
             #!/bin/sh
             echo "$CLOUDSHELL_EVENT_ID" >> attempts
+            echo "$CLOUDSHELL_ATTEMPT_ID" >> invocations
             echo private-output >&2
             test -f ready
             """);
@@ -87,6 +89,14 @@ public sealed class LifecycleAdministrationTests : IDisposable
         Assert.Equal("alpha", review!.TenantId);
         Assert.Equal("test", review.EnvironmentId);
         Assert.Equal(2, review.Events.Count);
+        Assert.Empty(review.Events[0].Attempts);
+        var original = Assert.Single(review.Events[1].Attempts);
+        Assert.Equal(PreparationTrigger.Registration, original.Trigger);
+        Assert.Equal(PreparationOutcome.NonZeroExit, original.Outcome);
+        Assert.Equal(1, original.ExitCode);
+        Assert.Equal(1, original.Number);
+        Assert.True(original.FinishedUtc >= original.StartedUtc);
+        Assert.DoesNotContain(ids[0].ToString(), json);
         Assert.Equal(ids[1], Assert.Single(review.Events, e => e.CanRetry).EventId);
         Assert.Null(await client.RetryLifecycleEventAsync(ids[0]));
         Assert.Null(await client.RetryLifecycleEventAsync(review.Events[0].EventId));
@@ -96,9 +106,45 @@ public sealed class LifecycleAdministrationTests : IDisposable
         Assert.Single(results, r => r == true);
         Assert.Single(results, r => r is null);
         Assert.Null(await client.RetryLifecycleEventAsync(ids[1]));
-        Assert.All((await client.ReviewLifecycleEventsAsync())!.Events, e => Assert.NotNull(e.CompletedUtc));
+        var completed = (await client.ReviewLifecycleEventsAsync())!;
+        Assert.All(completed.Events, e => Assert.NotNull(e.CompletedUtc));
+        var history = completed.Events[1].Attempts;
+        Assert.Equal([3L, 2L, 1L], history.Select(a => a.Number));
+        Assert.Equal([PreparationOutcome.Succeeded, PreparationOutcome.NonZeroExit, PreparationOutcome.NonZeroExit],
+            history.Select(a => a.Outcome));
+        Assert.Equal(0, history[0].ExitCode);
+        Assert.All(history.Take(2), a => Assert.Equal(PreparationTrigger.Retry, a.Trigger));
+        Assert.Equal(original, history[2]);
+        Assert.Equal(File.ReadAllLines(Path.Combine(root.FullName, "invocations")).Skip(1).Reverse().Select(Guid.Parse),
+            history.Select(a => a.AttemptId));
+        Assert.Equal(3, history.Select(a => a.AttemptId).Distinct().Count());
         Assert.Equal(4, File.ReadAllLines(attempts).Length);
         Assert.False(Directory.Exists(Path.Combine(root.FullName, "missing")));
+
+        // Every-start checks are scoped to this environment and never become retryable creation events.
+        var startup = Builder("test");
+        startup.Configuration["CloudShell:ResourceStorage:Preparation:EnvironmentScript"] = Path.Combine(root.FullName, "gone");
+        Assert.Throws<InvalidOperationException>(() => startup.AddCloudShellControlPlane());
+        var other = Builder("prod");
+        other.Configuration["CloudShell:ResourceStorage:Preparation:TenantScript"] = script;
+        Assert.Throws<IOException>(() => other.AddCloudShellControlPlane());
+        var slow = Builder("test");
+        var timeout = Path.Combine(root.FullName, "timeout");
+        File.WriteAllText(timeout, "#!/bin/sh\nsleep 10\n");
+        File.SetUnixFileMode(timeout, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        slow.Configuration["CloudShell:ResourceStorage:Preparation:TimeoutSeconds"] = "1";
+        slow.Configuration["CloudShell:ResourceStorage:Preparation:EnvironmentScript"] = timeout;
+        Assert.Throws<TimeoutException>(() => slow.AddCloudShellControlPlane());
+        var latest = (await client.ReviewLifecycleEventsAsync())!;
+        Assert.Empty(latest.TenantStartupAttempts);
+        Assert.Equal([PreparationOutcome.TimedOut, PreparationOutcome.ScriptUnavailable],
+            latest.EnvironmentStartupAttempts.Select(a => a.Outcome));
+        Assert.All(latest.EnvironmentStartupAttempts, a =>
+        {
+            Assert.Null(a.ExitCode);
+            Assert.Equal(PreparationTrigger.Startup, a.Trigger);
+            Assert.NotNull(a.FinishedUtc);
+        });
     }
 
     public void Dispose() => root.Delete(true);

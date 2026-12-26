@@ -79,8 +79,9 @@ internal sealed class ResourceStorage : IResourceStorage
         var owner = partition.StartsWith("tenant-", StringComparison.Ordinal) ? partition.Split('/')[0] : partition;
         var directory = ResolveUnder(state, owner + "/lifecycle", directory: true);
         const string name = "assignments.db";
-        foreach (var suffix in new[] { "", "-journal", "-wal", "-shm" })
-            ResolveUnder(directory, name + suffix, directory: false, create: false);
+        foreach (var file in new[] { name, name + ".lock" })
+            foreach (var suffix in new[] { "", "-journal", "-wal", "-shm" })
+                ResolveUnder(directory, file + suffix, directory: false, create: false);
         return Path.Combine(directory, name);
     }
 

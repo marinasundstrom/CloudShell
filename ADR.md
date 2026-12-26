@@ -11,6 +11,15 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-026: Journal each preparation invocation
+
+Keep the creation event as the idempotency key and allocate a different
+[attempt ID](docs/resource-storage.md#preparation-history) for each delivery.
+Hold the destination lock across a durable start and a separate result
+transaction. Commit successful event completion with the attempt result.
+Treat a missing result as unconfirmed. Expose bounded, scoped history with
+controlled failure categories and numeric exit codes only.
+
 ### ADR-20261226-025: Recover existing creation events through the destination
 
 Limit [lifecycle administration](docs/control-plane-api.md#lifecycle-administration)
