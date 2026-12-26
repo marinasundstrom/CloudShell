@@ -52,6 +52,26 @@ of UTF-8 IDs, with the environment uppercased invariantly. Within that
 partition the allocator chooses the area, purpose and resource or user key.
 Providers must use the allocation API so this layout can evolve.
 
+## Private mounts
+
+Assign a different service identity to each environment. On a shared export,
+have the administrator own the root and tenant parents, pre-create the environment
+directories and grant each identity access only to its own directory. On Unix
+use mode 0700. The allocator refuses group or other permissions on existing
+environment directories and their allocated descendants, including lookups.
+Review existing permissions before upgrading. Windows requires administrator
+ACLs. On SMB enforce access on the server even when client mount options
+present private modes locally. Never give workloads the host mount credentials.
+
+For mounted storage set `CloudShell:ResourceStorage:FilesRootId` to an ID
+such as `team-files`. Put that exact text with an optional newline in a
+read-only `.cloudshell-root-id` at the explicit `FilesRoot`. Keep the underlying
+unmounted directory empty. A missing, redirected or mismatched marker blocks
+startup and further file allocations. Managed blob requests recheck storage
+after authorization and return 503 when unavailable. The marker detects
+mount mistakes. It provides no authentication. Checks do not revoke open
+handles or protect cached paths between allocations.
+
 ## Provider contract
 
 Control Plane providers inject `IResourceStorage` from

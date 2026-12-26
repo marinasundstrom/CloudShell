@@ -10,6 +10,10 @@ link to ADR entries when a change depends on a recorded decision.
 
 ## Changes
 
+- Check private [storage assignments](docs/resource-storage.md#private-mounts)
+  and optionally pin mounted roots across active managed blob requests
+  ([ADR-20261226-021](ADR.md#adr-20261226-021-fail-closed-on-unsafe-storage-assignments)).
+
 - Use [assigned storage](docs/resource-storage.md#provider-placement) for
   generated Compose and Traefik files, combined-host preferences and dashboards.
 

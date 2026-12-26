@@ -11,6 +11,14 @@ link to the decision so the dependency is visible.
 
 ## 2026-12-26
 
+### ADR-20261226-021: Fail closed on unsafe storage assignments
+
+Enforce private Unix environment directories in the allocator and allow
+an administrator to pin the [files root](docs/resource-storage.md#private-mounts)
+with a marker. Retain OS and share ACLs as the isolation boundary across
+service identities. Never repair permissions or create a missing marker
+automatically.
+
 ### ADR-20261226-020: Separate object files from the local storage index
 
 Keep SQLite on a local disk while [blob contents](docs/resources/blob-storage.md#operating-the-store)

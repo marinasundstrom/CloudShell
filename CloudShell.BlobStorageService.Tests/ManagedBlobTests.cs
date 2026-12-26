@@ -60,6 +60,31 @@ public sealed partial class BlobServiceTests
     }
 
     [Fact]
+    public async Task ActiveStoreRejectsMissingAndReplacedMounts()
+    {
+        var mount = root.CreateSubdirectory("mounted");
+        var marker = System.IO.Path.Combine(mount.FullName, ".cloudshell-root-id");
+        File.WriteAllText(marker, "primary");
+        host = await StartManagedAsync("local", config =>
+        {
+            config["CloudShell:ResourceStorage:FilesRoot"] = mount.FullName;
+            config["CloudShell:ResourceStorage:FilesRootId"] = "primary";
+        });
+        await using var scope = host.Services.CreateAsyncScope();
+        var connection = new LocalBlobStorageConnection(host.Configuration, scope.ServiceProvider);
+        using var writer = connection.Connect("cloudshell.blob-container:orders", host.Urls.Single(),
+            BlobContainerResourceOperationPermissions.Write)!;
+        (await writer.PutAsync(Content, new StringContent("original"))).EnsureSuccessStatusCode();
+        File.Delete(marker);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await writer.PutAsync(Content, new StringContent("lost"))).StatusCode);
+        File.WriteAllText(marker, "other");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await writer.PutAsync(Content, new StringContent("wrong"))).StatusCode);
+        Assert.Equal("original", File.ReadAllText(Assert.Single(mount.GetFiles("*.blob", SearchOption.AllDirectories)).FullName));
+        File.WriteAllText(marker, "primary");
+        (await writer.PutAsync(Content, new StringContent("restored"))).EnsureSuccessStatusCode();
+    }
+
+    [Fact]
     public async Task ManagedContainerUsesProvisionedReaderAndRejectsOtherOperations()
     {
         host = await StartManagedAsync("local");

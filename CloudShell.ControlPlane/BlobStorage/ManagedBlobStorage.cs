@@ -45,7 +45,24 @@ internal sealed class ManagedBlobStorage(string endpoint, bool evaluateClaims)
         builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
     }
 
-    internal void Map(IEndpointRouteBuilder endpoints) => endpoints.MapBlobStorage(AuthorizeAsync);
+    internal void Map(IEndpointRouteBuilder endpoints)
+    {
+        var storage = endpoints.ServiceProvider.GetService<ResourceStorage>();
+        endpoints.MapBlobStorage(AuthorizeAsync, storage is null ? null : ValidateStore);
+
+        void ValidateStore()
+        {
+            try
+            {
+                storage!.ValidateStateFiles("blobs", "blobs.db", "blobs.db-wal", "blobs.db-shm", "blobs.db-journal");
+                if (storage.FindFileDirectory("blob-objects") is null) throw new IOException("Missing object directory.");
+            }
+            catch (InvalidOperationException)
+            {
+                throw new IOException("The assigned object store is unavailable.");
+            }
+        }
+    }
 
     private async ValueTask<bool> AuthorizeAsync(HttpContext http, string container, string permission)
     {

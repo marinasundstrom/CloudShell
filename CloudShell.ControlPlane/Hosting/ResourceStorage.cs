@@ -15,6 +15,7 @@ internal sealed class ResourceStorage : IResourceStorage
 {
     private readonly string state;
     private readonly string files;
+    private readonly string? filesRootId;
     private readonly string partition;
 
     internal ResourceStorage(IConfiguration config, IHostEnvironment host)
@@ -30,6 +31,15 @@ internal sealed class ResourceStorage : IResourceStorage
             ?? host.ContentRootPath;
         state = Resolve(root);
         files = config["CloudShell:ResourceStorage:FilesRoot"] is { } mounted ? Resolve(mounted) : state;
+        if (config["CloudShell:ResourceStorage:FilesRootId"] is { } id)
+        {
+            if (config["CloudShell:ResourceStorage:FilesRoot"] is null)
+                throw new InvalidOperationException("FilesRootId requires an explicit FilesRoot.");
+            filesRootId = TenantMembership.RequireId(id);
+        }
+        CheckRoot(state);
+        CheckRoot(files);
+        VerifyFilesRoot();
 
         string Resolve(string value)
         {
@@ -39,6 +49,30 @@ internal sealed class ResourceStorage : IResourceStorage
             if (Within(web, path) || Within(web, Path.Combine(path, partition))) throw new InvalidOperationException("Storage must be outside the web root.");
             return path;
         }
+    }
+
+    private static void CheckRoot(string path)
+    {
+        if (new DirectoryInfo(path).LinkTarget is not null ||
+            Directory.Exists(path) && File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
+            throw new InvalidOperationException("Storage cannot follow a redirected directory.");
+    }
+
+    private void VerifyFilesRoot()
+    {
+        if (filesRootId is null) return;
+        var marker = new FileInfo(Path.Combine(files, ".cloudshell-root-id"));
+        if (!marker.Exists || marker.Attributes.HasFlag(FileAttributes.ReparsePoint) ||
+            marker.Length > 128 || File.ReadAllText(marker.FullName).TrimEnd('\r', '\n') != filesRootId)
+            throw new IOException("The assigned files root is missing or has the wrong identity.");
+    }
+
+    internal void ValidateStateFiles(string purpose, params ReadOnlySpan<string> names)
+    {
+        var directory = Allocate(state, "state", purpose, null, create: false);
+        if (!Directory.Exists(directory)) throw new IOException("Missing state directory.");
+        foreach (var name in names)
+            ResolveUnder(directory, name, directory: false, create: false);
     }
 
     private static string Key(string value) =>
@@ -72,6 +106,8 @@ internal sealed class ResourceStorage : IResourceStorage
             !purpose.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '-'))
             throw new ArgumentException("Expected a lowercase storage purpose.", nameof(purpose));
         if (id is not null) ArgumentException.ThrowIfNullOrWhiteSpace(id);
+        CheckRoot(root);
+        if (area != "state") VerifyFilesRoot();
         var suffix = id is null ? "shared" : Key(id);
         return ResolveUnder(root, $"{partition}/{area}/{purpose}/{suffix}", directory: true, create);
     }
@@ -87,17 +123,35 @@ internal sealed class ResourceStorage : IResourceStorage
         var target = Path.GetFullPath(relative, root);
         if (!Within(root, target)) throw new InvalidOperationException("Invalid storage location.");
 
-        // The administrator controls the root and ancestors. Refuse existing redirects beneath it.
+        // The administrator controls the root and its ancestors. The environment
+        // directory is the private boundary, even when its parent is shared.
+        var depth = 0;
         var current = root;
         foreach (var segment in Path.GetRelativePath(root, target).Split(Path.DirectorySeparatorChar))
         {
             current = Path.Combine(current, segment);
-            if (new FileInfo(current).LinkTarget is not null || new DirectoryInfo(current).LinkTarget is not null)
-                throw new InvalidOperationException("Storage cannot follow a link outside its allocation.");
-            if (!directory && current == target) break;
-            if (!create) continue;
-            if (OperatingSystem.IsWindows()) Directory.CreateDirectory(current);
-            else Directory.CreateDirectory(current, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            depth++;
+            CheckRoot(current);
+            if (!directory && current == target)
+            {
+                if (new FileInfo(current).LinkTarget is not null ||
+                    File.Exists(current) && File.GetAttributes(current).HasFlag(FileAttributes.ReparsePoint))
+                    throw new InvalidOperationException("Storage cannot follow a redirected file.");
+                break;
+            }
+            if (create)
+            {
+                if (OperatingSystem.IsWindows()) Directory.CreateDirectory(current);
+                else Directory.CreateDirectory(current, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+                CheckRoot(current);
+            }
+            if (directory && depth >= 2 && !OperatingSystem.IsWindows() && Directory.Exists(current))
+            {
+                const UnixFileMode shared = UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute |
+                    UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute;
+                if ((File.GetUnixFileMode(current) & shared) != 0)
+                    throw new InvalidOperationException("Assigned storage directories require private permissions.");
+            }
         }
         return target;
     }

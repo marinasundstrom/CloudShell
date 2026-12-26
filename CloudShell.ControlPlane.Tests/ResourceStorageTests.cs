@@ -14,7 +14,7 @@ public sealed class ResourceStorageTests : IDisposable
 {
     private readonly DirectoryInfo root = Directory.CreateTempSubdirectory();
 
-    private WebApplicationBuilder Create(string? tenant, string environment)
+    private WebApplicationBuilder Create(string? tenant, string environment, Action<Microsoft.Extensions.Configuration.IConfiguration>? configure = null)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
@@ -35,8 +35,27 @@ public sealed class ResourceStorageTests : IDisposable
             config["CloudShell:EnvironmentAccess:Members:0:Subject"] = "alice";
             config["CloudShell:EnvironmentAccess:Members:0:EnvironmentIds:0"] = environment;
         }
+        configure?.Invoke(config);
         builder.AddCloudShellControlPlane();
         return builder;
+    }
+
+    [Fact]
+    public async Task PrivateAssignmentsAreCheckedOnEveryLookup()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        Assert.Throws<IOException>(() => Create("team", "test",
+            c => c["CloudShell:ResourceStorage:FilesRootId"] = "primary"));
+        Assert.False(Directory.Exists(Path.Combine(root.FullName, "mounted")));
+        await using var app = Create("team", "test").Build();
+        var storage = app.Services.GetRequiredService<IResourceStorage>();
+        var path = storage.GetFileDirectory("exports");
+        File.SetUnixFileMode(path, File.GetUnixFileMode(path) | UnixFileMode.GroupRead);
+        Assert.Throws<InvalidOperationException>(() => storage.FindFileDirectory("exports"));
+        var mount = Path.Combine(root.FullName, "mounted");
+        Directory.Move(mount, mount + "-other");
+        Directory.CreateSymbolicLink(mount, mount + "-other");
+        Assert.Throws<InvalidOperationException>(() => storage.GetFileDirectory("exports"));
     }
 
     [Fact]
